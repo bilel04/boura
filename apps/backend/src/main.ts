@@ -1,0 +1,35 @@
+import { NestFactory } from '@nestjs/core';
+import { ValidationPipe } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { AppModule } from './app.module';
+
+async function bootstrap() {
+  const app = await NestFactory.create(AppModule);
+
+  const configService = app.get(ConfigService);
+  app.enableCors({
+    origin: [
+      process.env.FRONTEND_CLIENT_URL,
+      process.env.FRONTEND_ADMIN_URL,
+    ].filter((url) => url !== undefined),
+    credentials: true,
+  });
+
+  // Global validation pipe
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+    }),
+  );
+
+  // API prefix
+  app.setGlobalPrefix('api');
+
+  const port = configService.get<number>('PORT') || 3000;
+  await app.listen(port);
+
+  console.log(`🚀 Backend running on: http://localhost:${port}/api`);
+}
+bootstrap();
