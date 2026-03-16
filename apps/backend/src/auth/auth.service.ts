@@ -1,7 +1,4 @@
-import {
-  Injectable,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -32,20 +29,20 @@ export class AuthService {
     }
 
     // Vérifier password
-    const isPasswordValid = await bcrypt.compare(password, user.password_hash);
+    const isPasswordValid = await bcrypt.compare(password, user.passwordHash);
 
     if (!isPasswordValid) {
       throw new UnauthorizedException('Identifiants invalides');
     }
 
     // Vérifier si actif
-    if (!user.is_active) {
+    if (!user.isActive) {
       throw new UnauthorizedException('Compte désactivé');
     }
 
     // Mettre à jour last_login_at
     await this.usersRepository.update(user.id, {
-      last_login_at: new Date(),
+      lastLoginAt: new Date(),
     });
 
     // Générer tokens
@@ -73,7 +70,7 @@ export class AuthService {
 
       // Trouver user
       const user = await this.usersRepository.findOne({
-        where: { id: payload.sub, is_active: true },
+        where: { id: payload.sub, isActive: true },
       });
 
       if (!user) {
@@ -92,7 +89,7 @@ export class AuthService {
   async getMe(userId: string): Promise<User> {
     const user = await this.usersRepository.findOne({
       where: { id: userId },
-      select: ['id', 'email', 'name', 'role', 'is_active', 'created_at'],
+      select: ['id', 'email', 'name', 'role', 'isActive', 'createdAt'],
     });
 
     if (!user) {

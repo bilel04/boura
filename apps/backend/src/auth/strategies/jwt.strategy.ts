@@ -28,7 +28,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
 
   async validate(payload: JwtPayload): Promise<User> {
     const user = await this.usersRepository.findOne({
-      where: { id: payload.sub, is_active: true },
+      where: { id: payload.sub, isActive: true },
     });
 
     if (!user) {

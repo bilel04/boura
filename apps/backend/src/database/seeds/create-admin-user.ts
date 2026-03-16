@@ -27,10 +27,10 @@ async function createAdminUser() {
   // Créer admin
   const admin = userRepository.create({
     email: 'admin@boura.tn',
-    password_hash: passwordHash,
+    passwordHash: passwordHash,
     name: 'Admin Boura',
     role: Role.ADMIN,
-    is_active: true,
+    isActive: true,
   });
 
   await userRepository.save(admin);

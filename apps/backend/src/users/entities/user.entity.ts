@@ -14,33 +14,33 @@ export enum Role {
 @Entity('users')
 export class User {
   @PrimaryGeneratedColumn('uuid')
-  id: string;
+  id!: string;
 
   @Column({ unique: true })
-  email: string;
+  email!: string;
+
+  @Column({ name: 'password_hash' })
+  passwordHash!: string;
 
   @Column()
-  password_hash: string;
-
-  @Column()
-  name: string;
+  name!: string;
 
   @Column({
     type: 'enum',
     enum: Role,
     default: Role.FLEURISTE,
   })
-  role: Role;
+  role!: Role;
 
-  @Column({ default: true })
-  is_active: boolean;
+  @Column({ default: true, name: 'is_active' })
+  isActive!: boolean;
 
-  @Column({ type: 'timestamp', nullable: true })
-  last_login_at: Date;
+  @Column({ type: 'timestamp', nullable: true, name: 'last_login_at' })
+  lastLoginAt?: Date;
 
-  @CreateDateColumn()
-  created_at: Date;
+  @CreateDateColumn({ name: 'created_at' })
+  createdAt!: Date;
 
-  @UpdateDateColumn()
-  updated_at: Date;
+  @UpdateDateColumn({ name: 'updated_at' })
+  updatedAt?: Date;
 }
