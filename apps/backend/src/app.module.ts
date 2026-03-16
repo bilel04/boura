@@ -4,6 +4,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
+import { CategoriesModule } from './categories/categories.module';
 import { dataSourceOptions } from './typeorm.config';
 
 @Module({
@@ -20,10 +21,10 @@ import { dataSourceOptions } from './typeorm.config';
       autoLoadEntities: true, // Important pour auto-découverte
     }),
     AuthModule,
+    CategoriesModule,
 
     // Modules métier (à ajouter au fur et à mesure)
     // UsersModule,
-    // CategoriesModule,
     // ProductsModule,
     // BouquetsModule,
     // OrdersModule,
