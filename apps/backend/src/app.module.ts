@@ -3,22 +3,25 @@ import { ConfigModule } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
+import { AuthModule } from './auth/auth.module';
 import { dataSourceOptions } from './typeorm.config';
 
 @Module({
   imports: [
+    // Configuration globale
     ConfigModule.forRoot({
       isGlobal: true,
-      envFilePath: '../../../.env', // Pointe vers racine monorepo
+      envFilePath: '../../.env', // Pointe vers racine monorepo
     }),
 
+    // TypeORM avec config externalisée
     TypeOrmModule.forRoot({
       ...dataSourceOptions,
       autoLoadEntities: true, // Important pour auto-découverte
     }),
+    AuthModule,
 
     // Modules métier (à ajouter au fur et à mesure)
-    // AuthModule,
     // UsersModule,
     // CategoriesModule,
     // ProductsModule,
