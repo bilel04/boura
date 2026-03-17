@@ -1,0 +1,71 @@
+import {
+  Entity,
+  PrimaryGeneratedColumn,
+  Column,
+  ManyToOne,
+  OneToMany,
+  JoinColumn,
+  CreateDateColumn,
+  UpdateDateColumn,
+} from 'typeorm';
+import { Category } from '../../categories/entities/category.entity';
+import { BouquetComposition } from './bouquet-composition.entity';
+
+@Entity('bouquets')
+export class Bouquet {
+  @PrimaryGeneratedColumn('uuid')
+  id!: string;
+
+  @ManyToOne(() => Category, { eager: true })
+  @JoinColumn({ name: 'category_id' })
+  category!: Category;
+
+  @Column({ name: 'category_id' })
+  categoryId!: string;
+
+  @Column()
+  name!: string;
+
+  @Column({ type: 'text' })
+  description!: string;
+
+  @Column({ type: 'decimal', precision: 10, scale: 2, nullable: true })
+  price?: number; // Null = calculé automatiquement
+
+  @Column({ type: 'jsonb', nullable: true })
+  images?: string[];
+
+  @Column({ default: false, name: 'is_featured' })
+  isFeatured!: boolean;
+
+  @Column({ default: true, name: 'is_available' })
+  isAvailable!: boolean;
+
+  @OneToMany(() => BouquetComposition, (composition) => composition.bouquet, {
+    eager: true,
+    cascade: true,
+  })
+  compositions!: BouquetComposition[];
+
+  @CreateDateColumn({ name: 'created_at' })
+  createdAt!: Date;
+
+  @UpdateDateColumn({ name: 'updated_at' })
+  updatedAt?: Date;
+
+  // Helper: Prix calculé ou manuel
+  get calculated_price(): number {
+    if (this.price !== null && this.price !== undefined) {
+      return this.price;
+    }
+
+    // Calculer depuis compositions
+    if (!this.compositions || this.compositions.length === 0) {
+      return 0;
+    }
+
+    return this.compositions.reduce((total, comp) => {
+      return total + (comp.product?.price || 0) * comp.quantity;
+    }, 0);
+  }
+}

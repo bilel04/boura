@@ -7,6 +7,7 @@ import { AuthModule } from './auth/auth.module';
 import { CategoriesModule } from './categories/categories.module';
 import { dataSourceOptions } from './typeorm.config';
 import { ProductsModule } from './products/products.module';
+import { BouquetsModule } from './bouquets/bouquets.module';
 
 @Module({
   imports: [
@@ -24,6 +25,7 @@ import { ProductsModule } from './products/products.module';
     AuthModule,
     CategoriesModule,
     ProductsModule,
+    BouquetsModule,
 
     // Modules métier (à ajouter au fur et à mesure)
     // UsersModule,
