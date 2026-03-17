@@ -1,0 +1,183 @@
+import {
+    BadRequestException,
+    Injectable,
+    NotFoundException,
+} from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { CreateProductDto } from './dto/create-product.dto';
+import { QueryProductsDto } from './dto/query-products.dto';
+import { UpdateProductDto } from './dto/update-product.dto';
+import { UpdateStockDto } from './dto/update-stock.dto';
+import { Product } from './entities/product.entity';
+
+export interface PaginatedProducts {
+  data: Product[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+@Injectable()
+export class ProductsService {
+  constructor(
+    @InjectRepository(Product)
+    private productsRepository: Repository<Product>,
+  ) {}
+
+  // Public: Liste avec search, filters et pagination
+  async findAll(query: QueryProductsDto): Promise<PaginatedProducts> {
+    const {
+      page = 1,
+      limit = 20,
+      search,
+      minPrice,
+      maxPrice,
+      available,
+      lowStock,
+      sortBy = 'created_at',
+      order = 'DESC',
+    } = query;
+
+    const queryBuilder = this.productsRepository.createQueryBuilder('product');
+
+    // Search dans name + description
+    if (search) {
+      queryBuilder.andWhere(
+        '(product.name ILIKE :search OR product.description ILIKE :search)',
+        { search: `%${search}%` },
+      );
+    }
+
+    // Filtres prix
+    if (minPrice !== undefined) {
+      queryBuilder.andWhere('product.price >= :minPrice', { minPrice });
+    }
+    if (maxPrice !== undefined) {
+      queryBuilder.andWhere('product.price <= :maxPrice', { maxPrice });
+    }
+
+    // Filtre disponibilité
+    if (available !== undefined) {
+      queryBuilder.andWhere('product.is_available = :available', { available });
+    }
+
+    // Filtre stock faible
+    if (lowStock) {
+      queryBuilder.andWhere('product.stock_quantity <= product.stock_alert_threshold');
+    }
+
+    // Tri
+    queryBuilder.orderBy(`product.${sortBy}`, order);
+
+    // Pagination
+    const skip = (page - 1) * limit;
+    queryBuilder.skip(skip).take(limit);
+
+    const [data, total] = await queryBuilder.getManyAndCount();
+
+    return {
+      data,
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+    };
+  }
+
+  // Admin: Liste tous (sans pagination par défaut)
+  async findAllAdmin(): Promise<Product[]> {
+    return this.productsRepository.find({
+      order: { createdAt: 'DESC' },
+    });
+  }
+
+  async findOne(id: string): Promise<Product> {
+    const product = await this.productsRepository.findOne({
+      where: { id },
+    });
+
+    if (!product) {
+      throw new NotFoundException(`Produit avec ID ${id} introuvable`);
+    }
+
+    return product;
+  }
+
+  async create(createProductDto: CreateProductDto): Promise<Product> {
+    const product = this.productsRepository.create(createProductDto);
+    return this.productsRepository.save(product);
+  }
+
+  async update(id: string, updateProductDto: UpdateProductDto): Promise<Product> {
+    await this.findOne(id); // Vérifier existence
+
+    await this.productsRepository.update(id, updateProductDto);
+
+    return this.findOne(id);
+  }
+
+  async remove(id: string): Promise<{ message: string }> {
+    const product = await this.findOne(id);
+
+    // Soft delete
+    await this.productsRepository.update(id, { isAvailable: false });
+
+    return {
+      message: `Produit "${product.name}" désactivé avec succès`,
+    };
+  }
+
+  // Gestion Stock
+  async updateStock(id: string, updateStockDto: UpdateStockDto): Promise<Product> {
+    const product = await this.findOne(id);
+    const { quantity, operation } = updateStockDto;
+
+    let newStock: number;
+
+    switch (operation) {
+      case 'SET':
+        newStock = quantity;
+        break;
+
+      case 'ADD':
+        newStock = product.stockQuantity + quantity;
+        break;
+
+      case 'SUBTRACT':
+        newStock = product.stockQuantity - quantity;
+        if (newStock < 0) {
+          throw new BadRequestException(
+            `Stock insuffisant. Stock actuel: ${product.stockQuantity}, demandé: ${quantity}`,
+          );
+        }
+        break;
+
+      default:
+        throw new BadRequestException('Opération invalide');
+    }
+
+    await this.productsRepository.update(id, {
+      stockQuantity: newStock,
+    });
+
+    return this.findOne(id);
+  }
+
+  // Helper: Produits stock faible
+  async findLowStock(): Promise<Product[]> {
+    return this.productsRepository
+      .createQueryBuilder('product')
+      .where('product.stockQuantity <= product.stockAlertThreshold')
+      .andWhere('product.isAvailable = :available', { available: true })
+      .orderBy('product.stockQuantity', 'ASC')
+      .getMany();
+  }
+
+  // Helper: Vérifier stock disponible
+  async checkStockAvailable(productId: string, quantity: number): Promise<boolean> {
+    const product = await this.findOne(productId);
+    return product.stockQuantity >= quantity && product.isAvailable;
+  }
+}

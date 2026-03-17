@@ -6,6 +6,7 @@ import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
 import { CategoriesModule } from './categories/categories.module';
 import { dataSourceOptions } from './typeorm.config';
+import { ProductsModule } from './products/products.module';
 
 @Module({
   imports: [
@@ -22,6 +23,7 @@ import { dataSourceOptions } from './typeorm.config';
     }),
     AuthModule,
     CategoriesModule,
+    ProductsModule,
 
     // Modules métier (à ajouter au fur et à mesure)
     // UsersModule,
