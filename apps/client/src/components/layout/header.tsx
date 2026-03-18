@@ -1,61 +1,195 @@
 'use client';
 
 import Link from 'next/link';
-import { ShoppingCart, User } from 'lucide-react';
-import { useCartStore } from '@/stores/cart-store';
+import { ShoppingCart, Search, Menu, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
 
 export function Header() {
-  const itemCount = useCartStore((state) => state.itemCount());
+  const [isScrolled, setIsScrolled] = useState(false);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    const handleScroll = () => {
+      setIsScrolled(window.scrollY > 50);
+    };
+
+    window.addEventListener('scroll', handleScroll);
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
+
+  // Empêcher le scroll quand le menu est ouvert
+  useEffect(() => {
+    if (isMobileMenuOpen) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = 'unset';
+    }
+    return () => {
+      document.body.style.overflow = 'unset';
+    };
+  }, [isMobileMenuOpen]);
+
+  const navLinks = [
+    { href: '/', label: 'Accueil' },
+    { href: '/bouquets', label: 'Bouquets' },
+    { href: '/categories', label: 'Catégories' },
+    { href: '/contact', label: 'Contact' },
+  ];
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-      <div className="container mx-auto flex h-16 items-center justify-between px-4">
-        <Link href="/" className="font-heading text-2xl font-bold text-primary">
-          FleurArt
-        </Link>
+    <>
+      <header
+        className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 py-3 ${
+          isScrolled
+            ? 'bg-white/98 backdrop-blur-xl shadow-md'
+            : 'bg-transparent'
+        }`}
+      >
+        <div className="container mx-auto px-4 md:px-6">
+          <div className="flex items-center justify-between">
+            {/* Logo */}
+            <Link
+              href="/"
+              className={`text-2xl md:text-3xl font-bold transition-colors duration-300 ${
+                isScrolled ? 'text-[#2d5f3f]' : 'text-white'
+              }`}
+              style={{ fontFamily: 'Playfair Display, serif' }}
+              onClick={() => setIsMobileMenuOpen(false)}
+            >
+              FleurArt
+            </Link>
 
-        <nav className="hidden md:flex items-center gap-6">
-          <Link
-            href="/"
-            className="text-sm font-medium transition-colors hover:text-primary"
-          >
-            Accueil
-          </Link>
-          <Link
-            href="/bouquets"
-            className="text-sm font-medium transition-colors hover:text-primary"
-          >
-            Nos Bouquets
-          </Link>
-          <Link
-            href="/contact"
-            className="text-sm font-medium transition-colors hover:text-primary"
-          >
-            Contact
-          </Link>
-        </nav>
+            {/* Desktop Navigation */}
+            <nav className="hidden md:flex items-center gap-8">
+              {navLinks.slice(1).map((link) => (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  className={`text-sm font-semibold uppercase tracking-wider transition-colors duration-300 ${
+                    isScrolled
+                      ? 'text-gray-900 hover:text-[#2d5f3f]'
+                      : 'text-white hover:text-[#e8b4b8]'
+                  }`}
+                >
+                  {link.label}
+                </Link>
+              ))}
+            </nav>
 
-        <div className="flex items-center gap-4">
-          <Link
-            href="/panier"
-            className="relative rounded-full p-2 hover:bg-muted"
-          >
-            <ShoppingCart className="h-5 w-5" />
-            {itemCount > 0 && (
-              <span className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-primary text-xs text-white">
-                {itemCount}
-              </span>
-            )}
-          </Link>
+            {/* Actions */}
+            <div className="flex items-center gap-2 md:gap-3">
+              {/* Search */}
+              <button
+                className={`w-11 h-11 rounded-full flex items-center justify-center transition-all duration-300 ${
+                  isScrolled
+                    ? 'bg-[#2d5f3f]/10 text-[#2d5f3f] hover:bg-[#2d5f3f]/20'
+                    : 'bg-white/20 text-white hover:bg-white/30 backdrop-blur-lg'
+                }`}
+                aria-label="Rechercher"
+              >
+                <Search className="w-5 h-5" />
+              </button>
 
-          <Link
-            href="/compte/login"
-            className="rounded-full p-2 hover:bg-muted"
-          >
-            <User className="h-5 w-5" />
-          </Link>
+              {/* Cart */}
+              <Link
+                href="/panier"
+                className={`relative w-11 h-11 rounded-full flex items-center justify-center transition-all duration-300 ${
+                  isScrolled
+                    ? 'bg-[#2d5f3f]/10 text-[#2d5f3f] hover:bg-[#2d5f3f]/20'
+                    : 'bg-white/20 text-white hover:bg-white/30 backdrop-blur-lg'
+                }`}
+                aria-label="Panier"
+              >
+                <ShoppingCart className="w-5 h-5" />
+                <span className="absolute -top-1 -right-1 bg-[#d4af37] text-white text-xs font-bold rounded-full min-w-[20px] h-5 px-1.5 flex items-center justify-center">
+                  0
+                </span>
+              </Link>
+
+              {/* Hamburger - Mobile */}
+              <button
+                onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+                className={`w-11 h-11 rounded-full flex md:hidden items-center justify-center transition-all duration-300 ${
+                  isScrolled
+                    ? 'bg-[#2d5f3f]/10 text-[#2d5f3f] hover:bg-[#2d5f3f]/20'
+                    : 'bg-white/20 text-white hover:bg-white/30 backdrop-blur-lg'
+                }`}
+                aria-label="Menu"
+              >
+                {isMobileMenuOpen ? (
+                  <X className="w-5 h-5" />
+                ) : (
+                  <Menu className="w-5 h-5" />
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      {/* Mobile Menu Fullscreen */}
+      <div
+        className={`fixed inset-0 z-40 bg-white transform transition-transform duration-300 ease-in-out md:hidden ${
+          isMobileMenuOpen ? 'translate-x-0' : 'translate-x-full'
+        }`}
+      >
+        {/* Menu Content */}
+        <div className="flex flex-col h-full pt-24 pb-8 px-6">
+          {/* Navigation Links */}
+          <nav className="flex-1 flex flex-col gap-2">
+            {navLinks.map((link) => (
+              <Link
+                key={link.href}
+                href={link.href}
+                onClick={() => setIsMobileMenuOpen(false)}
+                className="text-2xl font-bold text-[#2d5f3f] py-4 border-b border-gray-100 hover:text-[#1d4f2f] transition-colors"
+                style={{ fontFamily: 'Playfair Display, serif' }}
+              >
+                {link.label}
+              </Link>
+            ))}
+          </nav>
+
+          {/* Categories Quick Links */}
+          <div className="py-6 border-t border-gray-200">
+            <h3 className="text-sm font-semibold text-gray-500 uppercase tracking-wider mb-4">
+              Catégories
+            </h3>
+            <div className="flex flex-wrap gap-2">
+              {[
+                { emoji: '🌹', label: 'Mariage', slug: 'mariage' },
+                { emoji: '🎂', label: 'Anniversaire', slug: 'anniversaire' },
+                { emoji: '💝', label: 'Saint-Valentin', slug: 'saint-valentin' },
+                { emoji: '👩', label: 'Fête des Mères', slug: 'fete-des-meres' },
+              ].map((cat) => (
+                <Link
+                  key={cat.slug}
+                  href={`/bouquets?category=${cat.slug}`}
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gray-100 rounded-full text-sm font-medium text-gray-700 hover:bg-[#2d5f3f] hover:text-white transition-colors"
+                >
+                  <span>{cat.emoji}</span>
+                  <span>{cat.label}</span>
+                </Link>
+              ))}
+            </div>
+          </div>
+
+          {/* Contact Info */}
+          <div className="py-6 border-t border-gray-200">
+            <p className="text-sm text-gray-600 mb-2">📧 contact@fleurart.tn</p>
+            <p className="text-sm text-gray-600">📱 +216 12 345 678</p>
+          </div>
         </div>
       </div>
-    </header>
+
+      {/* Backdrop overlay */}
+      {isMobileMenuOpen && (
+        <div
+          className="fixed inset-0 bg-black/50 z-30 md:hidden"
+          onClick={() => setIsMobileMenuOpen(false)}
+        />
+      )}
+    </>
   );
 }

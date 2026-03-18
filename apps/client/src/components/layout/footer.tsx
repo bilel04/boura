@@ -1,35 +1,92 @@
+import { Facebook, Instagram, Mail, Phone, Pin, Smartphone } from 'lucide-react';
 import Link from 'next/link';
 
 export function Footer() {
   return (
-    <footer className="border-t bg-muted/50">
-      <div className="container mx-auto px-4 py-12">
-        <div className="grid grid-cols-1 gap-8 md:grid-cols-3">
+    <footer
+      className="text-white py-12 px-6"
+      style={{
+        background: 'linear-gradient(135deg, #2d5f3f, #1d4f2f)',
+      }}
+    >
+      <div className="container mx-auto">
+        {/* Footer Content Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mb-8">
+          {/* Section 1: About */}
           <div>
-            <h3 className="font-heading text-lg font-semibold text-primary">
+            <h3
+              className="text-xl font-bold mb-4"
+              style={{ 
+                fontFamily: 'Playfair Display, serif',
+                color: '#d4af37' // Or
+              }}
+            >
               FleurArt
             </h3>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Votre fleuriste en ligne en Tunisie. Livraison de bouquets frais
-              partout en Tunisie.
+            <p className="text-white/85 text-sm leading-relaxed mb-4">
+              L&rsquo;art floral à portée de main. Livraison de bouquets frais partout en Tunisie.
             </p>
+            {/* Social Links */}
+            <div className="flex gap-3">
+              <a
+                href="https://instagram.com/fleurart"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-11 h-11 rounded-full bg-white/15 hover:bg-[#d4af37] flex items-center justify-center transition-all duration-300 hover:-translate-y-1"
+                aria-label="Instagram"
+              >
+                <Instagram  className="text-white" size={20} />
+              </a>
+
+              <a
+                href="https://facebook.com/fleurart"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-11 h-11 rounded-full bg-white/15 hover:bg-[#d4af37] flex items-center justify-center transition-all duration-300 hover:-translate-y-1"
+                aria-label="Facebook"
+              >
+               <Facebook className="text-white" size={20} />
+              </a>
+            </div>
           </div>
 
+          {/* Section 2: Navigation */}
           <div>
-            <h3 className="font-semibold">Liens rapides</h3>
-            <ul className="mt-2 space-y-2 text-sm">
+            <h3
+              className="text-lg font-bold mb-4"
+              style={{ color: '#d4af37' }}
+            >
+              Navigation
+            </h3>
+            <ul className="space-y-2">
               <li>
                 <Link
                   href="/bouquets"
-                  className="text-muted-foreground hover:text-primary"
+                  className="text-white/85 hover:text-white text-sm transition-colors"
                 >
                   Nos Bouquets
                 </Link>
               </li>
               <li>
                 <Link
+                  href="/categories"
+                  className="text-white/85 hover:text-white text-sm transition-colors"
+                >
+                  Catégories
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/about"
+                  className="text-white/85 hover:text-white text-sm transition-colors"
+                >
+                  À Propos
+                </Link>
+              </li>
+              <li>
+                <Link
                   href="/contact"
-                  className="text-muted-foreground hover:text-primary"
+                  className="text-white/85 hover:text-white text-sm transition-colors"
                 >
                   Contact
                 </Link>
@@ -37,7 +94,7 @@ export function Footer() {
               <li>
                 <Link
                   href="/cgv"
-                  className="text-muted-foreground hover:text-primary"
+                  className="text-white/85 hover:text-white text-sm transition-colors"
                 >
                   CGV
                 </Link>
@@ -45,17 +102,46 @@ export function Footer() {
             </ul>
           </div>
 
+          {/* Section 3: Contact */}
           <div>
-            <h3 className="font-semibold">Contact</h3>
-            <ul className="mt-2 space-y-2 text-sm text-muted-foreground">
-              <li>Email: contact@fleurart.tn</li>
-              <li>Tél: +216 12 345 678</li>
+            <h3
+              className="text-lg font-bold mb-4"
+              style={{ color: '#d4af37' }}
+            >
+              Contact
+            </h3>
+            <ul className="space-y-2 text-sm">
+              <li className="flex items-start gap-2 text-white/85">
+                <span><Mail className="text-white" size={16} /></span>
+                <a
+                  href="mailto:contact@fleurart.tn"
+                  className="hover:text-white transition-colors"
+                >
+                  contact@fleurart.tn
+                </a>
+              </li>
+              <li className="flex items-start gap-2 text-white/85">
+                <span><Phone className="text-white" size={16} /></span>
+                <a
+                  href="tel:+21612345678"
+                  className="hover:text-white transition-colors"
+                >
+                  +216 12 345 678
+                </a>
+              </li>
+              <li className="flex items-start gap-2 text-white/85">
+                <span><Pin className="text-white" size={16} /></span>
+                <span>Tunisie</span>
+              </li>
             </ul>
           </div>
         </div>
 
-        <div className="mt-8 border-t pt-8 text-center text-sm text-muted-foreground">
-          <p>&copy; {new Date().getFullYear()} FleurArt. Tous droits réservés.</p>
+        {/* Footer Bottom */}
+        <div className="pt-6 border-t border-white/20 text-center">
+          <p className="text-white/70 text-sm">
+            &copy; {new Date().getFullYear()} FleurArt. Fait avec 💚 en Tunisie
+          </p>
         </div>
       </div>
     </footer>

@@ -1,7 +1,7 @@
 import type { Config } from "tailwindcss";
 
 const config: Config = {
-  darkMode: ["class"],
+  darkMode: "class", // ← FIX 1: string, pas array
   content: [
     "./src/pages/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/components/**/*.{js,ts,jsx,tsx,mdx}",
@@ -10,32 +10,40 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
+        background: "hsl(var(--background))",
+        foreground: "hsl(var(--foreground))",
         primary: {
-          DEFAULT: '#2d5f3f',
-          light: '#3d7f5f',
-          dark: '#1d4f2f',
-          foreground: '#ffffff',
+          DEFAULT: "hsl(var(--primary))",
+          foreground: "hsl(var(--primary-foreground))",
         },
         secondary: {
-          DEFAULT: '#e8b4b8',
-          light: '#f8d4d8',
-          dark: '#d89498',
-          foreground: '#1d4f2f',
+          DEFAULT: "hsl(var(--secondary))",
+          foreground: "hsl(var(--secondary-foreground))",
         },
         accent: {
-          DEFAULT: '#d4af37',
-          light: '#e4cf67',
-          dark: '#c49f27',
-          foreground: '#1d4f2f',
+          DEFAULT: "hsl(var(--accent))",
+          foreground: "hsl(var(--accent-foreground))",
         },
+        muted: {
+          DEFAULT: "hsl(var(--muted))",
+          foreground: "hsl(var(--muted-foreground))",
+        },
+        border: "hsl(var(--border))",
       },
       fontFamily: {
         heading: ['var(--font-playfair)', 'serif'],
         body: ['var(--font-inter)', 'sans-serif'],
       },
+      borderRadius: {
+        lg: "var(--radius)",
+        md: "calc(var(--radius) - 2px)",
+        sm: "calc(var(--radius) - 4px)",
+      },
     },
   },
-  plugins: [require("tailwindcss-animate")],
+  plugins: [
+    import("tailwindcss-animate"), // ← FIX 2: import() au lieu de require()
+  ],
 };
 
 export default config;
