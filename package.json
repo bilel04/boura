@@ -7,8 +7,9 @@
     "dev:backend": "pnpm --filter backend dev",
     "dev:client": "pnpm --filter client dev",
     "dev:admin": "pnpm --filter admin dev",
-    "dev": "pnpm -r --parallel dev",
+    "dev": "concurrently \"pnpm dev:backend\" \"pnpm dev:client\" \"pnpm dev:admin\"",
     "build": "pnpm -r build",
+    "build:client": "pnpm --filter @boura/client build",
     "test": "pnpm -r test",
     "lint": "pnpm -r lint",
     "clean": "pnpm -r clean && rm -rf node_modules"

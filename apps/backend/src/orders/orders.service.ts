@@ -48,7 +48,6 @@ export class OrdersService {
       where: { id },
       relations: ['items'],
     });
-    console.log('Order found:', order);
 
     if (!order) {
       throw new NotFoundException(`Commande avec ID ${id} introuvable`);
