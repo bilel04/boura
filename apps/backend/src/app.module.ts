@@ -4,10 +4,11 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
-import { CategoriesModule } from './categories/categories.module';
-import { dataSourceOptions } from './typeorm.config';
-import { ProductsModule } from './products/products.module';
 import { BouquetsModule } from './bouquets/bouquets.module';
+import { CategoriesModule } from './categories/categories.module';
+import { OrdersModule } from './orders/orders.module';
+import { ProductsModule } from './products/products.module';
+import { dataSourceOptions } from './typeorm.config';
 
 @Module({
   imports: [
@@ -26,6 +27,7 @@ import { BouquetsModule } from './bouquets/bouquets.module';
     CategoriesModule,
     ProductsModule,
     BouquetsModule,
+    OrdersModule,
 
     // Modules métier (à ajouter au fur et à mesure)
     // UsersModule,

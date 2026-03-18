@@ -1,0 +1,242 @@
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository, DataSource, Between } from 'typeorm';
+import { Order, OrderStatus } from './entities/order.entity';
+import { OrderItem, ProductType } from './entities/order-item.entity';
+import { Product } from '../products/entities/product.entity';
+import { Bouquet } from '../bouquets/entities/bouquet.entity';
+import { CreateOrderDto } from './dto/create-order.dto';
+import { UpdateStatusDto } from './dto/update-status.dto';
+
+@Injectable()
+export class OrdersService {
+  // Transitions autorisées par statut
+  private readonly ALLOWED_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
+    [OrderStatus.PENDING]: [OrderStatus.CONFIRMED, OrderStatus.CANCELLED],
+    [OrderStatus.CONFIRMED]: [OrderStatus.PREPARING, OrderStatus.CANCELLED],
+    [OrderStatus.PREPARING]: [OrderStatus.READY, OrderStatus.CANCELLED],
+    [OrderStatus.READY]: [OrderStatus.DELIVERED, OrderStatus.CANCELLED],
+    [OrderStatus.DELIVERED]: [],
+    [OrderStatus.CANCELLED]: [],
+  };
+
+  constructor(
+    @InjectRepository(Order)
+    private ordersRepository: Repository<Order>,
+    @InjectRepository(OrderItem)
+    private orderItemsRepository: Repository<OrderItem>,
+    @InjectRepository(Product)
+    private productsRepository: Repository<Product>,
+    @InjectRepository(Bouquet)
+    private bouquetsRepository: Repository<Bouquet>,
+    private dataSource: DataSource,
+  ) {}
+
+  async findAll(): Promise<Order[]> {
+    return this.ordersRepository.find({
+      relations: ['items'],
+      order: { createdAt: 'DESC' },
+    });
+  }
+
+  async findOne(id: string): Promise<Order> {
+    const order = await this.ordersRepository.findOne({
+      where: { id },
+      relations: ['items'],
+    });
+    console.log('Order found:', order);
+
+    if (!order) {
+      throw new NotFoundException(`Commande avec ID ${id} introuvable`);
+    }
+
+    return order;
+  }
+
+  async create(createOrderDto: CreateOrderDto): Promise<Order> {
+    return this.dataSource.transaction(async (manager) => {
+      // 1. Vérifier stock pour tous les items
+      for (const item of createOrderDto.items) {
+        if (item.productType === 'BOUQUET') {
+          const bouquet = await manager.findOne(Bouquet, {
+            where: { id: item.bouquetId },
+            relations: ['compositions', 'compositions.product'],
+          });
+
+          if (!bouquet) {
+            throw new NotFoundException(
+              `Bouquet ${item.bouquetId} introuvable`,
+            );
+          }
+
+          // Vérifier stock de chaque produit du bouquet
+          for (const comp of bouquet.compositions) {
+            const requiredQty = comp.quantity * item.quantity;
+            if (comp.product.stockQuantity < requiredQty) {
+              throw new BadRequestException(
+                `Stock insuffisant pour ${comp.product.name}. Disponible: ${comp.product.stockQuantity}, Requis: ${requiredQty}`,
+              );
+            }
+          }
+        } else {
+          // Custom composition
+          if (item.customComposition && item.customComposition.length > 0) {
+            for (const comp of item.customComposition) {
+              const product = await manager.findOne(Product, {
+                where: { id: comp.productId },
+              });
+
+              if (!product) {
+                throw new NotFoundException(
+                  `Produit ${comp.productId} introuvable`,
+                );
+              }
+
+              if (product.stockQuantity < comp.quantity) {
+                throw new BadRequestException(
+                  `Stock insuffisant pour ${comp.productName}. Disponible: ${product.stockQuantity}, Requis: ${comp.quantity}`,
+                );
+              }
+            }
+          }
+        }
+      }
+
+      // 2. Créer la commande
+      const order = manager.create(Order, {
+        customerName: createOrderDto.customerName,
+        customerEmail: createOrderDto.customerEmail,
+        customerPhone: createOrderDto.customerPhone,
+        deliveryAddress: createOrderDto.deliveryAddress,
+        deliveryDate: new Date(createOrderDto.deliveryDate),
+        deliveryNotes: createOrderDto.deliveryNotes,
+        totalAmount: createOrderDto.totalAmount,
+        status: OrderStatus.PENDING,
+      });
+
+      const savedOrder = await manager.save(order);
+
+      // 3. Créer les order_items
+      for (const itemDto of createOrderDto.items) {
+        const orderItem = manager.create(OrderItem, {
+          orderId: savedOrder.id,
+          productType: itemDto.productType ?? ProductType.BOUQUET,
+          bouquetId: itemDto.bouquetId,
+          customComposition: itemDto.customComposition,
+          quantity: itemDto.quantity,
+          unitPrice: itemDto.unitPrice,
+          subtotal: itemDto.quantity * itemDto.unitPrice,
+        });
+
+        await manager.save(orderItem);
+      }
+
+      // 4. Déduire le stock
+      for (const item of createOrderDto.items) {
+        if (item.productType === ProductType.BOUQUET) {
+          const bouquet = await manager.findOne(Bouquet, {
+            where: { id: item.bouquetId },
+            relations: ['compositions'],
+          });
+
+          if (bouquet) {
+            for (const comp of bouquet.compositions) {
+              await manager.decrement(
+                Product,
+                { id: comp.productId },
+                'stockQuantity',
+                comp.quantity * item.quantity,
+              );
+            }
+          }
+        } else {
+          if (item.customComposition && item.customComposition.length > 0) {
+            for (const comp of item.customComposition) {
+              await manager.decrement(
+                Product,
+                { id: comp.productId },
+                'stockQuantity',
+                comp.quantity,
+              );
+            }
+          }
+        }
+      }
+      const finalOrder = await manager.findOne(Order, {
+        where: { id: savedOrder.id },
+        relations: ['items'],
+      });
+
+      if (!finalOrder) {
+        throw new NotFoundException(
+          `Commande avec ID ${savedOrder.id} introuvable`,
+        );
+      }
+
+      return finalOrder;
+    });
+  }
+
+  async updateStatus(
+    id: string,
+    updateStatusDto: UpdateStatusDto,
+  ): Promise<Order> {
+    const order = await this.findOne(id);
+    const newStatus = updateStatusDto.status;
+
+    // Vérifier transition autorisée
+    if (!this.ALLOWED_TRANSITIONS[order.status].includes(newStatus)) {
+      throw new BadRequestException(
+        `Transition de ${order.status} vers ${newStatus} non autorisée`,
+      );
+    }
+
+    await this.ordersRepository.update(id, { status: newStatus });
+
+    return this.findOne(id);
+  }
+
+  async getStats(): Promise<any> {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    const tomorrow = new Date(today);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+
+    const [
+      ordersToday,
+      revenueToday,
+      pendingCount,
+      preparingCount,
+      readyCount,
+    ] = await Promise.all([
+      this.ordersRepository.count({
+        where: {
+          createdAt: Between(today, tomorrow),
+        },
+      }),
+      this.ordersRepository
+        .createQueryBuilder('order')
+        .select('SUM(order.total_amount)', 'total')
+        .where('order.created_at >= :today', { today })
+        .getRawOne(),
+      this.ordersRepository.count({ where: { status: OrderStatus.PENDING } }),
+      this.ordersRepository.count({ where: { status: OrderStatus.PREPARING } }),
+      this.ordersRepository.count({ where: { status: OrderStatus.READY } }),
+    ]);
+
+    return {
+      today: {
+        count: ordersToday,
+        revenue: parseFloat(revenueToday?.total || '0'),
+      },
+      pending: pendingCount,
+      preparing: preparingCount,
+      ready: readyCount,
+    };
+  }
+}

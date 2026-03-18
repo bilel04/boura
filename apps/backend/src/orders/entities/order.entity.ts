@@ -1,0 +1,86 @@
+import {
+  Entity,
+  PrimaryGeneratedColumn,
+  Column,
+  OneToMany,
+  CreateDateColumn,
+  UpdateDateColumn,
+  BeforeInsert,
+} from 'typeorm';
+import { OrderItem } from './order-item.entity';
+
+export enum OrderStatus {
+  PENDING = 'PENDING',
+  CONFIRMED = 'CONFIRMED',
+  PREPARING = 'PREPARING',
+  READY = 'READY',
+  DELIVERED = 'DELIVERED',
+  CANCELLED = 'CANCELLED',
+}
+
+@Entity('orders')
+export class Order {
+  @PrimaryGeneratedColumn('uuid')
+  id!: string;
+
+  @Column({ unique: true, name: 'order_number' })
+  orderNumber!: string;
+
+  // Informations client
+  @Column({ name: 'customer_name' })
+  customerName!: string;
+
+  @Column({ name: 'customer_email' })
+  customerEmail!: string;
+
+  @Column({ name: 'customer_phone' })
+  customerPhone!: string;
+
+  // Livraison
+  @Column({ type: 'text', name: 'delivery_address' })
+  deliveryAddress!: string;
+
+  @Column({ type: 'date', name: 'delivery_date' })
+  deliveryDate!: Date;
+
+  @Column({ type: 'text', name: 'delivery_notes', nullable: true })
+  deliveryNotes!: string;
+
+  // Montant
+  @Column({ type: 'decimal', precision: 10, scale: 2, name: 'total_amount' })
+  totalAmount!: number;
+
+  // Statut
+  @Column({
+    type: 'enum',
+    enum: OrderStatus,
+    default: OrderStatus.PENDING,
+  })
+  status!: OrderStatus;
+
+  // Relations
+  @OneToMany(() => OrderItem, (item) => item.order, {
+    eager: true,
+    cascade: true,
+  })
+  items!: OrderItem[];
+
+  @CreateDateColumn({ name: 'created_at' })
+  createdAt!: Date;
+
+  @UpdateDateColumn({ name: 'updated_at' })
+  updatedAt?: Date;
+
+  // Hook: Générer order_number unique
+  @BeforeInsert()
+  generateOrderNumber() {
+    if (!this.orderNumber) {
+      const date = new Date();
+      const dateStr = date.toISOString().slice(0, 10).replace(/-/g, '');
+      const random = Math.floor(Math.random() * 1000)
+        .toString()
+        .padStart(3, '0');
+      this.orderNumber = `BOU-${dateStr}-${random}`;
+    }
+  }
+}
