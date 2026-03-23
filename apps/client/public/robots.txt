@@ -1,0 +1,15 @@
+# robots.txt pour Boura
+
+# Permettre tous les robots
+User-agent: *
+Allow: /
+
+# Bloquer les pages admin et API
+Disallow: /admin/
+Disallow: /api/
+
+# Bloquer les pages de compte utilisateur
+Disallow: /compte/
+
+# Sitemap
+Sitemap: https://boura.tn/sitemap.xml

@@ -1,8 +1,9 @@
-'use client';
+"use client";
 
-import Link from 'next/link';
-import { ShoppingCart, Search, Menu, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import Link from "next/link";
+import { ShoppingCart, Search, Menu, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import Image from 'next/image';
 
 export function Header() {
   const [isScrolled, setIsScrolled] = useState(false);
@@ -13,27 +14,27 @@ export function Header() {
       setIsScrolled(window.scrollY > 50);
     };
 
-    window.addEventListener('scroll', handleScroll);
-    return () => window.removeEventListener('scroll', handleScroll);
+    window.addEventListener("scroll", handleScroll);
+    return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
   // Empêcher le scroll quand le menu est ouvert
   useEffect(() => {
     if (isMobileMenuOpen) {
-      document.body.style.overflow = 'hidden';
+      document.body.style.overflow = "hidden";
     } else {
-      document.body.style.overflow = 'unset';
+      document.body.style.overflow = "unset";
     }
     return () => {
-      document.body.style.overflow = 'unset';
+      document.body.style.overflow = "unset";
     };
   }, [isMobileMenuOpen]);
 
   const navLinks = [
-    { href: '/', label: 'Accueil' },
-    { href: '/bouquets', label: 'Bouquets' },
-    { href: '/categories', label: 'Catégories' },
-    { href: '/contact', label: 'Contact' },
+    { href: "/", label: "Accueil" },
+    { href: "/bouquets", label: "Bouquets" },
+    { href: "/categories", label: "Catégories" },
+    { href: "/contact", label: "Contact" },
   ];
 
   return (
@@ -41,8 +42,8 @@ export function Header() {
       <header
         className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 py-3 ${
           isScrolled
-            ? 'bg-white/98 backdrop-blur-xl shadow-md'
-            : 'bg-transparent'
+            ? "bg-white/98 backdrop-blur-xl shadow-md"
+            : "bg-transparent"
         }`}
       >
         <div className="container mx-auto px-4 md:px-6">
@@ -51,12 +52,18 @@ export function Header() {
             <Link
               href="/"
               className={`text-2xl md:text-3xl font-bold transition-colors duration-300 ${
-                isScrolled ? 'text-[#2d5f3f]' : 'text-white'
+                isScrolled ? "text-[#2d5f3f]" : "text-white"
               }`}
-              style={{ fontFamily: 'Playfair Display, serif' }}
+              style={{ fontFamily: "Playfair Display, serif" }}
               onClick={() => setIsMobileMenuOpen(false)}
             >
-              FleurArt
+              <Image
+                src="/logo.svg"
+                alt="FleurArt"
+                width={150}
+                height={45}
+                priority
+              />
             </Link>
 
             {/* Desktop Navigation */}
@@ -67,8 +74,8 @@ export function Header() {
                   href={link.href}
                   className={`text-sm font-semibold uppercase tracking-wider transition-colors duration-300 ${
                     isScrolled
-                      ? 'text-gray-900 hover:text-[#2d5f3f]'
-                      : 'text-white hover:text-[#e8b4b8]'
+                      ? "text-gray-900 hover:text-[#2d5f3f]"
+                      : "text-white hover:text-[#e8b4b8]"
                   }`}
                 >
                   {link.label}
@@ -82,8 +89,8 @@ export function Header() {
               <button
                 className={`w-11 h-11 rounded-full flex items-center justify-center transition-all duration-300 ${
                   isScrolled
-                    ? 'bg-[#2d5f3f]/10 text-[#2d5f3f] hover:bg-[#2d5f3f]/20'
-                    : 'bg-white/20 text-white hover:bg-white/30 backdrop-blur-lg'
+                    ? "bg-[#2d5f3f]/10 text-[#2d5f3f] hover:bg-[#2d5f3f]/20"
+                    : "bg-white/20 text-white hover:bg-white/30 backdrop-blur-lg"
                 }`}
                 aria-label="Rechercher"
               >
@@ -95,8 +102,8 @@ export function Header() {
                 href="/panier"
                 className={`relative w-11 h-11 rounded-full flex items-center justify-center transition-all duration-300 ${
                   isScrolled
-                    ? 'bg-[#2d5f3f]/10 text-[#2d5f3f] hover:bg-[#2d5f3f]/20'
-                    : 'bg-white/20 text-white hover:bg-white/30 backdrop-blur-lg'
+                    ? "bg-[#2d5f3f]/10 text-[#2d5f3f] hover:bg-[#2d5f3f]/20"
+                    : "bg-white/20 text-white hover:bg-white/30 backdrop-blur-lg"
                 }`}
                 aria-label="Panier"
               >
@@ -111,8 +118,8 @@ export function Header() {
                 onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
                 className={`w-11 h-11 rounded-full flex md:hidden items-center justify-center transition-all duration-300 ${
                   isScrolled
-                    ? 'bg-[#2d5f3f]/10 text-[#2d5f3f] hover:bg-[#2d5f3f]/20'
-                    : 'bg-white/20 text-white hover:bg-white/30 backdrop-blur-lg'
+                    ? "bg-[#2d5f3f]/10 text-[#2d5f3f] hover:bg-[#2d5f3f]/20"
+                    : "bg-white/20 text-white hover:bg-white/30 backdrop-blur-lg"
                 }`}
                 aria-label="Menu"
               >
@@ -130,7 +137,7 @@ export function Header() {
       {/* Mobile Menu Fullscreen */}
       <div
         className={`fixed inset-0 z-40 bg-white transform transition-transform duration-300 ease-in-out md:hidden ${
-          isMobileMenuOpen ? 'translate-x-0' : 'translate-x-full'
+          isMobileMenuOpen ? "translate-x-0" : "translate-x-full"
         }`}
       >
         {/* Menu Content */}
@@ -143,7 +150,7 @@ export function Header() {
                 href={link.href}
                 onClick={() => setIsMobileMenuOpen(false)}
                 className="text-2xl font-bold text-[#2d5f3f] py-4 border-b border-gray-100 hover:text-[#1d4f2f] transition-colors"
-                style={{ fontFamily: 'Playfair Display, serif' }}
+                style={{ fontFamily: "Playfair Display, serif" }}
               >
                 {link.label}
               </Link>
@@ -157,10 +164,18 @@ export function Header() {
             </h3>
             <div className="flex flex-wrap gap-2">
               {[
-                { emoji: '🌹', label: 'Mariage', slug: 'mariage' },
-                { emoji: '🎂', label: 'Anniversaire', slug: 'anniversaire' },
-                { emoji: '💝', label: 'Saint-Valentin', slug: 'saint-valentin' },
-                { emoji: '👩', label: 'Fête des Mères', slug: 'fete-des-meres' },
+                { emoji: "🌹", label: "Mariage", slug: "mariage" },
+                { emoji: "🎂", label: "Anniversaire", slug: "anniversaire" },
+                {
+                  emoji: "💝",
+                  label: "Saint-Valentin",
+                  slug: "saint-valentin",
+                },
+                {
+                  emoji: "👩",
+                  label: "Fête des Mères",
+                  slug: "fete-des-meres",
+                },
               ].map((cat) => (
                 <Link
                   key={cat.slug}
@@ -177,7 +192,7 @@ export function Header() {
 
           {/* Contact Info */}
           <div className="py-6 border-t border-gray-200">
-            <p className="text-sm text-gray-600 mb-2">📧 contact@fleurart.tn</p>
+            <p className="text-sm text-gray-600 mb-2">📧 contact@boura.tn</p>
             <p className="text-sm text-gray-600">📱 +216 12 345 678</p>
           </div>
         </div>

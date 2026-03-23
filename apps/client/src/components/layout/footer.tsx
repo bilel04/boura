@@ -1,12 +1,12 @@
-import { Facebook, Instagram, Mail, Phone, Pin, Smartphone } from 'lucide-react';
-import Link from 'next/link';
-
+import { Facebook, Instagram, Mail, Phone, Pin } from "lucide-react";
+import Image from "next/image";
+import Link from "next/link";
 export function Footer() {
   return (
     <footer
       className="text-white py-12 px-6"
       style={{
-        background: 'linear-gradient(135deg, #2d5f3f, #1d4f2f)',
+        background: "linear-gradient(135deg, #2d5f3f, #1d4f2f)",
       }}
     >
       <div className="container mx-auto">
@@ -16,46 +16,44 @@ export function Footer() {
           <div>
             <h3
               className="text-xl font-bold mb-4"
-              style={{ 
-                fontFamily: 'Playfair Display, serif',
-                color: '#d4af37' // Or
+              style={{
+                fontFamily: "Playfair Display, serif",
+                color: "#d4af37", // Or
               }}
             >
-              FleurArt
+              <Image src="/logo.svg" alt="FleurArt" width={180} height={54} />
             </h3>
             <p className="text-white/85 text-sm leading-relaxed mb-4">
-              L&rsquo;art floral à portée de main. Livraison de bouquets frais partout en Tunisie.
+              L&rsquo;art floral à portée de main. Livraison de bouquets frais
+              partout en Tunisie.
             </p>
             {/* Social Links */}
             <div className="flex gap-3">
               <a
-                href="https://instagram.com/fleurart"
+                href="https://instagram.com/boura"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="w-11 h-11 rounded-full bg-white/15 hover:bg-[#d4af37] flex items-center justify-center transition-all duration-300 hover:-translate-y-1"
                 aria-label="Instagram"
               >
-                <Instagram  className="text-white" size={20} />
+                <Instagram className="text-white" size={20} />
               </a>
 
               <a
-                href="https://facebook.com/fleurart"
+                href="https://facebook.com/boura"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="w-11 h-11 rounded-full bg-white/15 hover:bg-[#d4af37] flex items-center justify-center transition-all duration-300 hover:-translate-y-1"
                 aria-label="Facebook"
               >
-               <Facebook className="text-white" size={20} />
+                <Facebook className="text-white" size={20} />
               </a>
             </div>
           </div>
 
           {/* Section 2: Navigation */}
           <div>
-            <h3
-              className="text-lg font-bold mb-4"
-              style={{ color: '#d4af37' }}
-            >
+            <h3 className="text-lg font-bold mb-4" style={{ color: "#d4af37" }}>
               Navigation
             </h3>
             <ul className="space-y-2">
@@ -104,24 +102,25 @@ export function Footer() {
 
           {/* Section 3: Contact */}
           <div>
-            <h3
-              className="text-lg font-bold mb-4"
-              style={{ color: '#d4af37' }}
-            >
+            <h3 className="text-lg font-bold mb-4" style={{ color: "#d4af37" }}>
               Contact
             </h3>
             <ul className="space-y-2 text-sm">
               <li className="flex items-start gap-2 text-white/85">
-                <span><Mail className="text-white" size={16} /></span>
+                <span>
+                  <Mail className="text-white" size={16} />
+                </span>
                 <a
-                  href="mailto:contact@fleurart.tn"
+                  href="mailto:contact@boura.tn"
                   className="hover:text-white transition-colors"
                 >
-                  contact@fleurart.tn
+                  contact@boura.tn
                 </a>
               </li>
               <li className="flex items-start gap-2 text-white/85">
-                <span><Phone className="text-white" size={16} /></span>
+                <span>
+                  <Phone className="text-white" size={16} />
+                </span>
                 <a
                   href="tel:+21612345678"
                   className="hover:text-white transition-colors"
@@ -130,7 +129,9 @@ export function Footer() {
                 </a>
               </li>
               <li className="flex items-start gap-2 text-white/85">
-                <span><Pin className="text-white" size={16} /></span>
+                <span>
+                  <Pin className="text-white" size={16} />
+                </span>
                 <span>Tunisie</span>
               </li>
             </ul>
@@ -140,7 +141,7 @@ export function Footer() {
         {/* Footer Bottom */}
         <div className="pt-6 border-t border-white/20 text-center">
           <p className="text-white/70 text-sm">
-            &copy; {new Date().getFullYear()} FleurArt. Fait avec 💚 en Tunisie
+            &copy; {new Date().getFullYear()} Boura. Fait avec 💚 en Tunisie
           </p>
         </div>
       </div>
