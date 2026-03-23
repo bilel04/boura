@@ -1,77 +1,18 @@
-import { Metadata } from 'next';
+'use client';
+
+import { QuickCategories } from '@/components/quick-categories';
+import { ProductCard } from '@/components/cards/product-card';
+import { ProductGridSkeleton } from '@/components/loading/product-card-skeleton';
+import { ErrorState } from '@/components/errors/error-state';
+import { NoProductsState } from '@/components/errors/empty-state';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
-import { QuickCategories } from '@/components/quick-categories-test';
-import { ProductCard } from '@/components/cards/product-card';
-
-// SEO Metadata
-export const metadata: Metadata = {
-  title: 'Boura - Fleuriste en Ligne Tunisie | Livraison de Bouquets Frais',
-  description: 'Commandez vos bouquets de fleurs fraîches en ligne. Boura livre partout en Tunisie avec soin. Roses, pivoines, lys et compositions artisanales pour toutes occasions.',
-  keywords: [
-    'fleuriste tunisie',
-    'bouquet fleurs tunisie',
-    'livraison fleurs tunisie',
-    'fleurs mariage tunisie',
-    'roses tunisie',
-    'fleuriste en ligne',
-    'commander fleurs',
-    'bouquet anniversaire',
-    'fleurs saint valentin',
-    'boura',
-  ],
-  authors: [{ name: 'Boura' }],
-  creator: 'Boura',
-  publisher: 'Boura',
-  formatDetection: {
-    email: false,
-    address: false,
-    telephone: false,
-  },
-  metadataBase: new URL('https://boura.tn'),
-  alternates: {
-    canonical: '/',
-  },
-  openGraph: {
-    type: 'website',
-    locale: 'fr_TN',
-    url: 'https://boura.tn',
-    title: 'Boura - Fleuriste en Ligne Tunisie',
-    description: 'Commandez vos bouquets de fleurs fraîches en ligne. Livraison rapide partout en Tunisie.',
-    siteName: 'Boura',
-    images: [
-      {
-        url: '/og-image.jpg',
-        width: 1200,
-        height: 630,
-        alt: 'Boura - Bouquets de fleurs frais',
-      },
-    ],
-  },
-  twitter: {
-    card: 'summary_large_image',
-    title: 'Boura - Fleuriste en Ligne Tunisie',
-    description: 'Commandez vos bouquets de fleurs fraîches en ligne. Livraison rapide partout en Tunisie.',
-    images: ['/og-image.jpg'],
-  },
-  robots: {
-    index: true,
-    follow: true,
-    googleBot: {
-      index: true,
-      follow: true,
-      'max-video-preview': -1,
-      'max-image-preview': 'large',
-      'max-snippet': -1,
-    },
-  },
-  verification: {
-    // google: 'your-google-verification-code', // À ajouter
-    // yandex: 'your-yandex-verification-code',
-  },
-};
 
 export default function HomePage() {
+  // Simulation des états (à remplacer par React Query plus tard)
+  const isLoading = false;
+  const isError = false;
+
   const featuredProducts = [
     {
       id: '1',
@@ -188,8 +129,9 @@ export default function HomePage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
 
-      {/* Hero Section */}
+      {/* Hero Section - Full Screen */}
       <section className="relative h-screen flex items-end justify-center overflow-hidden">
+        {/* Background Image avec gradient overlay */}
         <div
           className="absolute inset-0 bg-cover bg-center"
           style={{
@@ -197,9 +139,11 @@ export default function HomePage() {
               'url(https://images.unsplash.com/photo-1487070183336-b863922373d4?w=1920&h=1080&fit=crop)',
           }}
         >
+          {/* Gradient overlay - Plus sombre en bas */}
           <div className="absolute inset-0 bg-gradient-to-b from-black/20 via-[#2d5f3f]/40 to-[#2d5f3f]/70" />
         </div>
 
+        {/* Hero Content */}
         <div className="relative z-10 text-center text-white pb-16 px-4 w-full max-w-4xl">
           <h1
             className="text-4xl md:text-5xl lg:text-6xl font-bold mb-4 md:mb-6 leading-tight"
@@ -219,6 +163,7 @@ export default function HomePage() {
           </Link>
         </div>
 
+        {/* Scroll Indicator */}
         <div className="absolute bottom-8 left-1/2 -translate-x-1/2 text-white text-sm animate-bounce">
           <div className="flex flex-col items-center gap-2">
             <span className="hidden md:block">Défiler</span>
@@ -236,11 +181,13 @@ export default function HomePage() {
         </div>
       </section>
 
+      {/* Quick Categories */}
       <QuickCategories />
 
-      {/* Featured Products */}
+      {/* Featured Products Section */}
       <section className="py-12 md:py-16 bg-white">
         <div className="container mx-auto px-4">
+          {/* Section Header */}
           <div className="flex items-center justify-between mb-8 md:mb-12">
             <div>
               <h2
@@ -253,34 +200,57 @@ export default function HomePage() {
                 Nos bouquets les plus populaires, composés avec soin
               </p>
             </div>
-            <Link
-              href="/bouquets"
-              className="hidden md:flex items-center gap-1 text-[#2d5f3f] font-semibold hover:gap-2 transition-all"
-            >
-              Tout voir
-              <ArrowRight className="w-4 h-4" />
-            </Link>
+            {!isLoading && !isError && featuredProducts.length > 0 && (
+              <Link
+                href="/bouquets"
+                className="hidden md:flex items-center gap-1 text-[#2d5f3f] font-semibold hover:gap-2 transition-all"
+              >
+                Tout voir
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+            )}
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
-            {featuredProducts.map((product) => (
-              <ProductCard key={product.id} {...product} />
-            ))}
-          </div>
+          {/* Loading State */}
+          {isLoading && <ProductGridSkeleton count={6} />}
 
-          <div className="mt-8 text-center md:hidden">
-            <Link
-              href="/bouquets"
-              className="inline-flex items-center gap-2 text-[#2d5f3f] font-semibold"
-            >
-              Voir tous les bouquets
-              <ArrowRight className="w-4 h-4" />
-            </Link>
-          </div>
+          {/* Error State */}
+          {isError && !isLoading && (
+            <ErrorState
+              title="Impossible de charger les bouquets"
+              message="Une erreur est survenue lors du chargement. Veuillez réessayer."
+              onRetry={() => window.location.reload()}
+            />
+          )}
+
+          {/* Empty State */}
+          {!isLoading && !isError && featuredProducts.length === 0 && <NoProductsState />}
+
+          {/* Success State - Products Grid */}
+          {!isLoading && !isError && featuredProducts.length > 0 && (
+            <>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
+                {featuredProducts.map((product) => (
+                  <ProductCard key={product.id} {...product} />
+                ))}
+              </div>
+
+              {/* View All - Mobile */}
+              <div className="mt-8 text-center md:hidden">
+                <Link
+                  href="/bouquets"
+                  className="inline-flex items-center gap-2 text-[#2d5f3f] font-semibold"
+                >
+                  Voir tous les bouquets
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
+              </div>
+            </>
+          )}
         </div>
       </section>
 
-      {/* Why Choose Us */}
+      {/* Why Choose Us Section */}
       <section className="py-12 md:py-16 bg-gray-50">
         <div className="container mx-auto px-4">
           <h2
@@ -291,6 +261,7 @@ export default function HomePage() {
           </h2>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-8">
+            {/* Feature 1 */}
             <div className="text-center p-6">
               <div className="w-16 h-16 bg-[#2d5f3f]/10 rounded-full flex items-center justify-center mx-auto mb-4">
                 <span className="text-3xl">🌸</span>
@@ -302,6 +273,7 @@ export default function HomePage() {
               </p>
             </div>
 
+            {/* Feature 2 */}
             <div className="text-center p-6">
               <div className="w-16 h-16 bg-[#2d5f3f]/10 rounded-full flex items-center justify-center mx-auto mb-4">
                 <span className="text-3xl">🚚</span>
@@ -312,6 +284,7 @@ export default function HomePage() {
               </p>
             </div>
 
+            {/* Feature 3 */}
             <div className="text-center p-6">
               <div className="w-16 h-16 bg-[#2d5f3f]/10 rounded-full flex items-center justify-center mx-auto mb-4">
                 <span className="text-3xl">✨</span>
