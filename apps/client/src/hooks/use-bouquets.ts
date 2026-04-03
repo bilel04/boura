@@ -1,60 +1,75 @@
-import { useQuery } from '@tanstack/react-query';
-import { get } from '@/lib/api/client';
-import { Category } from './use-categories';
+import { useQuery, UseQueryOptions } from '@tanstack/react-query';
+import bouquetsService from '@/lib/api/bouquets-service';
+import type { Bouquet, GetBouquetsParams, PaginatedResponse } from '@/lib/api/types';
 
-export interface BouquetComposition {
-  id: string;
-  product_id: string;
-  quantity: number;
-  product: {
-    id: string;
-    name: string;
-    price: number;
-    unit: string;
-  };
-}
+// Query keys (pour cache management)
+export const bouquetKeys = {
+  all: ['bouquets'] as const,
+  lists: () => [...bouquetKeys.all, 'list'] as const,
+  list: (params?: GetBouquetsParams) => [...bouquetKeys.lists(), params] as const,
+  featured: () => [...bouquetKeys.all, 'featured'] as const,
+  details: () => [...bouquetKeys.all, 'detail'] as const,
+  detail: (id: string) => [...bouquetKeys.details(), id] as const,
+  bySlug: (slug: string) => [...bouquetKeys.details(), 'slug', slug] as const,
+};
 
-export interface Bouquet {
-  id: string;
-  category_id: string;
-  category: Category;
-  name: string;
-  description: string;
-  price: number | null;
-  images: string[] | null;
-  is_featured: boolean;
-  is_available: boolean;
-  compositions: BouquetComposition[];
-  created_at: string;
-  updated_at: string;
-}
-
-interface UseBouquetsParams {
-  categorySlug?: string;
-}
-
-export function useBouquets(params?: UseBouquetsParams) {
-  const queryParams = params?.categorySlug
-    ? `?category=${params.categorySlug}`
-    : '';
-
+/**
+ * Hook pour récupérer tous les bouquets
+ */
+export function useBouquets(
+  params?: GetBouquetsParams,
+  options?: Omit<UseQueryOptions<PaginatedResponse<Bouquet>>, 'queryKey' | 'queryFn'>
+) {
   return useQuery({
-    queryKey: ['bouquets', params],
-    queryFn: () => get<Bouquet[]>(`/bouquets${queryParams}`),
+    queryKey: bouquetKeys.list(params),
+    queryFn: () => bouquetsService.getBouquets(params),
+    staleTime: 5 * 60 * 1000, // 5 minutes
+    ...options,
   });
 }
 
-export function useFeaturedBouquets() {
+/**
+ * Hook pour récupérer les bouquets featured
+ */
+export function useFeaturedBouquets(
+  options?: Omit<UseQueryOptions<Bouquet[]>, 'queryKey' | 'queryFn'>
+) {
   return useQuery({
-    queryKey: ['bouquets', 'featured'],
-    queryFn: () => get<Bouquet[]>('/bouquets/featured'),
+    queryKey: bouquetKeys.featured(),
+    queryFn: () => bouquetsService.getFeaturedBouquets(),
+    staleTime: 5 * 60 * 1000, // 5 minutes
+    ...options,
   });
 }
 
-export function useBouquet(id: string) {
+/**
+ * Hook pour récupérer un bouquet par ID
+ */
+export function useBouquet(
+  id: string,
+  options?: Omit<UseQueryOptions<Bouquet>, 'queryKey' | 'queryFn'>
+) {
   return useQuery({
-    queryKey: ['bouquet', id],
-    queryFn: () => get<Bouquet>(`/bouquets/${id}`),
+    queryKey: bouquetKeys.detail(id),
+    queryFn: () => bouquetsService.getBouquetById(id),
     enabled: !!id,
+    staleTime: 10 * 60 * 1000, // 10 minutes
+    ...options,
+  });
+}
+
+/**
+ * Hook pour récupérer un bouquet par slug
+ */
+export function useBouquetBySlug(
+  slug: string,
+  options?: Omit<UseQueryOptions<Bouquet>, 'queryKey' | 'queryFn'>
+) {
+  return useQuery({
+    queryKey: bouquetKeys.bySlug(slug),
+    queryFn: () => bouquetsService.getBouquetBySlug(slug),
+    enabled: !!slug,
+    staleTime: 10 * 60 * 1000, // 10 minutes
+    ...options,
   });
 }

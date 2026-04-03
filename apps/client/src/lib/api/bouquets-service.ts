@@ -1,0 +1,52 @@
+import apiClient from './api-client';
+import type { Bouquet, GetBouquetsParams, PaginatedResponse } from './types';
+
+// API endpoints
+const ENDPOINTS = {
+  BOUQUETS: '/bouquets',
+  BOUQUET_BY_ID: (id: string) => `/bouquets/${id}`,
+  BOUQUET_BY_SLUG: (slug: string) => `/bouquets/slug/${slug}`,
+  FEATURED_BOUQUETS: '/bouquets/featured',
+};
+
+// Service pour les bouquets
+export const bouquetsService = {
+  /**
+   * Récupérer tous les bouquets avec pagination
+   */
+  async getBouquets(params?: GetBouquetsParams): Promise<PaginatedResponse<Bouquet>> {
+    const response = await apiClient.get<PaginatedResponse<Bouquet>>(ENDPOINTS.BOUQUETS, {
+      params,
+    });
+    return response.data;
+  },
+
+  /**
+   * Récupérer les bouquets featured
+   */
+  async getFeaturedBouquets(): Promise<Bouquet[]> {
+  const response = await apiClient.get(ENDPOINTS.FEATURED_BOUQUETS);
+  
+  
+  // Adapter selon ce que tu vois dans la console
+  return response.data.data ?? response.data ?? [];
+},
+
+  /**
+   * Récupérer un bouquet par ID
+   */
+  async getBouquetById(id: string): Promise<Bouquet> {
+    const response = await apiClient.get<Bouquet>(ENDPOINTS.BOUQUET_BY_ID(id));
+    return response.data;
+  },
+
+  /**
+   * Récupérer un bouquet par slug
+   */
+  async getBouquetBySlug(slug: string): Promise<Bouquet> {
+    const response = await apiClient.get<Bouquet>(ENDPOINTS.BOUQUET_BY_SLUG(slug));
+    return response.data;
+  },
+};
+
+export default bouquetsService;

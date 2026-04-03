@@ -15,7 +15,7 @@ interface ProductCardProps {
   name: string;
   description: string;
   price: number;
-  imageUrl: string;
+  imageUrl?: string;
   isFeatured?: boolean;
   isAvailable?: boolean;
   slug?: string;

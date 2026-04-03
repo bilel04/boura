@@ -1,123 +1,139 @@
-'use client';
+"use client";
 
-import { QuickCategories } from '@/components/quick-categories';
-import { ProductCard } from '@/components/cards/product-card';
-import { ProductGridSkeleton } from '@/components/loading/product-card-skeleton';
-import { ErrorState } from '@/components/errors/error-state';
-import { NoProductsState } from '@/components/errors/empty-state';
-import Link from 'next/link';
-import { ArrowRight } from 'lucide-react';
+import { QuickCategories } from "@/components/quick-categories";
+import { ProductCard } from "@/components/cards/product-card";
+import { ProductGridSkeleton } from "@/components/loading/product-card-skeleton";
+import { ErrorState } from "@/components/errors/error-state";
+import { NoProductsState } from "@/components/errors/empty-state";
+import Link from "next/link";
+import { ArrowRight } from "lucide-react";
+import { useFeaturedBouquets } from "@/hooks/use-bouquets";
+import { transformBouquetsToCards } from "@/lib/api/transform-utils";
 
 export default function HomePage() {
   // Simulation des états (à remplacer par React Query plus tard)
-  const isLoading = false;
-  const isError = false;
+  /* const isLoading = false;
+  const isError = false; */
+  const { data: bouquets, isLoading, isError, refetch } = useFeaturedBouquets();
+  const featuredProducts = bouquets ? transformBouquetsToCards(bouquets) : [];
+  console.log('bouquets', bouquets);
+  console.log('featuredBouquets', featuredProducts);
 
-  const featuredProducts = [
+  /*  const featuredProducts = [
     {
-      id: '1',
-      name: 'Élégance',
-      description: 'Roses rouges et blanches avec gypsophile délicat et eucalyptus parfumé',
+      id: "1",
+      name: "Élégance",
+      description:
+        "Roses rouges et blanches avec gypsophile délicat et eucalyptus parfumé",
       price: 82.0,
       imageUrl:
-        'https://images.unsplash.com/photo-1490750967868-88aa4486c946?w=600&h=600&fit=crop',
+        "https://images.unsplash.com/photo-1490750967868-88aa4486c946?w=600&h=600&fit=crop",
       isFeatured: true,
       isAvailable: true,
-      slug: 'elegance',
+      slug: "elegance",
     },
     {
-      id: '2',
-      name: 'Romance',
-      description: "Composition tendre de roses roses et pivoines pour célébrer l'amour",
+      id: "2",
+      name: "Romance",
+      description:
+        "Composition tendre de roses roses et pivoines pour célébrer l'amour",
       price: 95.0,
       imageUrl:
-        'https://images.unsplash.com/photo-1518895949257-7621c3c786d7?w=600&h=600&fit=crop',
+        "https://images.unsplash.com/photo-1518895949257-7621c3c786d7?w=600&h=600&fit=crop",
       isFeatured: false,
       isAvailable: true,
-      slug: 'romance',
+      slug: "romance",
     },
     {
-      id: '3',
-      name: 'Soleil',
-      description: 'Éclat de tournesols et gerberas jaunes pour apporter joie et lumière',
+      id: "3",
+      name: "Soleil",
+      description:
+        "Éclat de tournesols et gerberas jaunes pour apporter joie et lumière",
       price: 68.0,
       imageUrl:
-        'https://images.unsplash.com/photo-1597848212624-e215ad8b34f8?w=600&h=600&fit=crop',
+        "https://images.unsplash.com/photo-1597848212624-e215ad8b34f8?w=600&h=600&fit=crop",
       isFeatured: true,
       isAvailable: true,
-      slug: 'soleil',
+      slug: "soleil",
     },
     {
-      id: '4',
-      name: 'Pureté',
-      description: 'Lys blancs élégants et parfumés pour moments solennels',
+      id: "4",
+      name: "Pureté",
+      description: "Lys blancs élégants et parfumés pour moments solennels",
       price: 78.0,
       imageUrl:
-        'https://images.unsplash.com/photo-1524386416438-98b9b2d4b433?w=600&h=600&fit=crop',
+        "https://images.unsplash.com/photo-1524386416438-98b9b2d4b433?w=600&h=600&fit=crop",
       isFeatured: false,
       isAvailable: true,
-      slug: 'purete',
+      slug: "purete",
     },
     {
-      id: '5',
+      id: "5",
       name: "Jardin d'Été",
-      description: 'Mix coloré de fleurs de saison fraîches du jour',
+      description: "Mix coloré de fleurs de saison fraîches du jour",
       price: 75.0,
       imageUrl:
-        'https://images.unsplash.com/photo-1582794543139-8ac9cb0f7b11?w=600&h=600&fit=crop',
+        "https://images.unsplash.com/photo-1582794543139-8ac9cb0f7b11?w=600&h=600&fit=crop",
       isFeatured: true,
       isAvailable: true,
-      slug: 'jardin-ete',
+      slug: "jardin-ete",
     },
     {
-      id: '6',
-      name: 'Tendresse',
-      description: 'Pivoines roses délicates et gypsophile blanc',
+      id: "6",
+      name: "Tendresse",
+      description: "Pivoines roses délicates et gypsophile blanc",
       price: 88.0,
       imageUrl:
-        'https://images.unsplash.com/photo-1587814213271-7a8c8fc217c9?w=600&h=600&fit=crop',
+        "https://images.unsplash.com/photo-1587814213271-7a8c8fc217c9?w=600&h=600&fit=crop",
       isFeatured: false,
       isAvailable: true,
-      slug: 'tendresse',
+      slug: "tendresse",
     },
-  ];
+  ]; */
 
   // JSON-LD Schema pour rich snippets Google
   const jsonLd = {
-    '@context': 'https://schema.org',
-    '@type': 'LocalBusiness',
-    name: 'Boura',
-    image: 'https://boura.tn/logo.png',
-    '@id': 'https://boura.tn',
-    url: 'https://boura.tn',
-    telephone: '+216-12-345-678',
-    priceRange: '$$',
+    "@context": "https://schema.org",
+    "@type": "LocalBusiness",
+    name: "Boura",
+    image: "https://boura.tn/logo.png",
+    "@id": "https://boura.tn",
+    url: "https://boura.tn",
+    telephone: "+216-12-345-678",
+    priceRange: "$$",
     address: {
-      '@type': 'PostalAddress',
-      addressCountry: 'TN',
-      addressRegion: 'Tunisie',
+      "@type": "PostalAddress",
+      addressCountry: "TN",
+      addressRegion: "Tunisie",
     },
     geo: {
-      '@type': 'GeoCoordinates',
+      "@type": "GeoCoordinates",
       latitude: 36.8065,
       longitude: 10.1815,
     },
     openingHoursSpecification: [
       {
-        '@type': 'OpeningHoursSpecification',
-        dayOfWeek: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
-        opens: '09:00',
-        closes: '18:00',
+        "@type": "OpeningHoursSpecification",
+        dayOfWeek: [
+          "Monday",
+          "Tuesday",
+          "Wednesday",
+          "Thursday",
+          "Friday",
+          "Saturday",
+        ],
+        opens: "09:00",
+        closes: "18:00",
       },
     ],
     sameAs: [
-      'https://www.facebook.com/boura',
-      'https://www.instagram.com/boura',
+      "https://www.facebook.com/boura",
+      "https://www.instagram.com/boura",
     ],
     aggregateRating: {
-      '@type': 'AggregateRating',
-      ratingValue: '4.8',
-      reviewCount: '127',
+      "@type": "AggregateRating",
+      ratingValue: "4.8",
+      reviewCount: "127",
     },
   };
 
@@ -136,7 +152,7 @@ export default function HomePage() {
           className="absolute inset-0 bg-cover bg-center"
           style={{
             backgroundImage:
-              'url(https://images.unsplash.com/photo-1487070183336-b863922373d4?w=1920&h=1080&fit=crop)',
+              "url(https://images.unsplash.com/photo-1487070183336-b863922373d4?w=1920&h=1080&fit=crop)",
           }}
         >
           {/* Gradient overlay - Plus sombre en bas */}
@@ -147,7 +163,7 @@ export default function HomePage() {
         <div className="relative z-10 text-center text-white pb-16 px-4 w-full max-w-4xl">
           <h1
             className="text-4xl md:text-5xl lg:text-6xl font-bold mb-4 md:mb-6 leading-tight"
-            style={{ fontFamily: 'Playfair Display, serif' }}
+            style={{ fontFamily: "Playfair Display, serif" }}
           >
             Offrez de la Beauté
           </h1>
@@ -192,7 +208,7 @@ export default function HomePage() {
             <div>
               <h2
                 className="text-3xl md:text-4xl font-bold text-[#2d5f3f] mb-2"
-                style={{ fontFamily: 'Playfair Display, serif' }}
+                style={{ fontFamily: "Playfair Display, serif" }}
               >
                 Coups de Cœur
               </h2>
@@ -224,7 +240,9 @@ export default function HomePage() {
           )}
 
           {/* Empty State */}
-          {!isLoading && !isError && featuredProducts.length === 0 && <NoProductsState />}
+          {!isLoading && !isError && featuredProducts.length === 0 && (
+            <NoProductsState />
+          )}
 
           {/* Success State - Products Grid */}
           {!isLoading && !isError && featuredProducts.length > 0 && (
@@ -255,7 +273,7 @@ export default function HomePage() {
         <div className="container mx-auto px-4">
           <h2
             className="text-3xl md:text-4xl font-bold text-[#2d5f3f] mb-10 md:mb-12 text-center"
-            style={{ fontFamily: 'Playfair Display, serif' }}
+            style={{ fontFamily: "Playfair Display, serif" }}
           >
             Pourquoi Boura ?
           </h2>
@@ -266,10 +284,12 @@ export default function HomePage() {
               <div className="w-16 h-16 bg-[#2d5f3f]/10 rounded-full flex items-center justify-center mx-auto mb-4">
                 <span className="text-3xl">🌸</span>
               </div>
-              <h3 className="text-xl font-semibold text-[#2d5f3f] mb-2">Fleurs Fraîches</h3>
+              <h3 className="text-xl font-semibold text-[#2d5f3f] mb-2">
+                Fleurs Fraîches
+              </h3>
               <p className="text-gray-600 text-sm">
-                Livrées quotidiennement, nos fleurs sont sélectionnées avec soin pour leur
-                fraîcheur
+                Livrées quotidiennement, nos fleurs sont sélectionnées avec soin
+                pour leur fraîcheur
               </p>
             </div>
 
@@ -278,7 +298,9 @@ export default function HomePage() {
               <div className="w-16 h-16 bg-[#2d5f3f]/10 rounded-full flex items-center justify-center mx-auto mb-4">
                 <span className="text-3xl">🚚</span>
               </div>
-              <h3 className="text-xl font-semibold text-[#2d5f3f] mb-2">Livraison Rapide</h3>
+              <h3 className="text-xl font-semibold text-[#2d5f3f] mb-2">
+                Livraison Rapide
+              </h3>
               <p className="text-gray-600 text-sm">
                 Partout en Tunisie, livraison soignée dans les délais convenus
               </p>

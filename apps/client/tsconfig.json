@@ -21,7 +21,9 @@
     "paths": {
       "@/*": ["./src/*"],
       "@boura/shared": ["../../packages/shared/src"]
-    }
+    },
+    "noUnusedLocals": true,
+    "noUnusedParameters": true
   },
   "include": [
     "next-env.d.ts",
