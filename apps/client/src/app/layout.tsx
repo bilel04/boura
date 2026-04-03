@@ -1,67 +1,68 @@
-import type { Metadata } from 'next';
-import { Playfair_Display, Inter } from 'next/font/google';
-import './globals.css';
-import { QueryProvider } from '@/lib/providers/query-provider';
-import { Header } from '@/components/layout/header';
-import { Footer } from '@/components/layout/footer';
+import type { Metadata } from "next";
+import { Playfair_Display, Inter } from "next/font/google";
+import "./globals.css";
+import { QueryProvider } from "@/lib/providers/query-provider";
+import { Header } from "@/components/layout/header";
+import { Footer } from "@/components/layout/footer";
+import { CartProvider } from "@/contexts/cart";
 
 const playfair = Playfair_Display({
-  subsets: ['latin'],
-  variable: '--font-playfair',
-  display: 'swap',
+  subsets: ["latin"],
+  variable: "--font-playfair",
+  display: "swap",
 });
 
 const inter = Inter({
-  subsets: ['latin'],
-  variable: '--font-inter',
-  display: 'swap',
+  subsets: ["latin"],
+  variable: "--font-inter",
+  display: "swap",
 });
 
 // Metadata globale pour toute l'application
 export const metadata: Metadata = {
-  metadataBase: new URL('https://boura.tn'),
-  
+  metadataBase: new URL("https://boura.tn"),
+
   // Title configuration
   title: {
-    default: 'Boura - Fleuriste en Ligne Tunisie | Livraison de Bouquets Frais',
-    template: '%s | Boura',
+    default: "Boura - Fleuriste en Ligne Tunisie | Livraison de Bouquets Frais",
+    template: "%s | Boura",
   },
-  
+
   // Description
   description:
-    'Commandez vos bouquets de fleurs fraîches en ligne. Boura livre partout en Tunisie avec soin. Roses, pivoines, lys et compositions artisanales pour toutes occasions.',
-  
+    "Commandez vos bouquets de fleurs fraîches en ligne. Boura livre partout en Tunisie avec soin. Roses, pivoines, lys et compositions artisanales pour toutes occasions.",
+
   // Keywords
   keywords: [
-    'fleuriste tunisie',
-    'bouquet fleurs tunisie',
-    'livraison fleurs tunisie',
-    'fleurs mariage tunisie',
-    'roses tunisie',
-    'fleuriste en ligne',
-    'commander fleurs',
-    'bouquet anniversaire',
-    'fleurs saint valentin',
-    'boura',
+    "fleuriste tunisie",
+    "bouquet fleurs tunisie",
+    "livraison fleurs tunisie",
+    "fleurs mariage tunisie",
+    "roses tunisie",
+    "fleuriste en ligne",
+    "commander fleurs",
+    "bouquet anniversaire",
+    "fleurs saint valentin",
+    "boura",
   ],
-  
+
   // Application info
-  applicationName: 'Boura',
-  authors: [{ name: 'Boura', url: 'https://boura.tn' }],
-  generator: 'Next.js',
-  creator: 'Boura',
-  publisher: 'Boura',
-  
+  applicationName: "Boura",
+  authors: [{ name: "Boura", url: "https://boura.tn" }],
+  generator: "Next.js",
+  creator: "Boura",
+  publisher: "Boura",
+
   // Format detection
   formatDetection: {
     email: false,
     address: false,
     telephone: false,
   },
-  
+
   // Referrer
-  referrer: 'origin-when-cross-origin',
-  
+  referrer: "origin-when-cross-origin",
+
   // Robots
   robots: {
     index: true,
@@ -71,80 +72,80 @@ export const metadata: Metadata = {
       index: true,
       follow: true,
       noimageindex: false,
-      'max-video-preview': -1,
-      'max-image-preview': 'large',
-      'max-snippet': -1,
+      "max-video-preview": -1,
+      "max-image-preview": "large",
+      "max-snippet": -1,
     },
   },
-  
+
   // Icons & Favicons
   icons: {
     icon: [
-      { url: '/favicon.ico', sizes: 'any' },
-      { url: '/favicon.svg', type: 'image/svg+xml' },
-      { url: '/favicon-96x96.png', sizes: '96x96', type: 'image/png' },
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/favicon.svg", type: "image/svg+xml" },
+      { url: "/favicon-96x96.png", sizes: "96x96", type: "image/png" },
     ],
     apple: [
-      { url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' },
+      { url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
     ],
   },
-  
+
   // PWA Manifest
-  manifest: '/site.webmanifest',
-  
+  manifest: "/site.webmanifest",
+
   // Theme Color
-  themeColor: '#2d5f3f',
-  
+  themeColor: "#2d5f3f",
+
   // Open Graph
   openGraph: {
-    type: 'website',
-    locale: 'fr_TN',
-    url: 'https://boura.tn',
-    siteName: 'Boura',
-    title: 'Boura - Fleuriste en Ligne Tunisie',
+    type: "website",
+    locale: "fr_TN",
+    url: "https://boura.tn",
+    siteName: "Boura",
+    title: "Boura - Fleuriste en Ligne Tunisie",
     description:
-      'Commandez vos bouquets de fleurs fraîches en ligne avec livraison rapide partout en Tunisie.',
+      "Commandez vos bouquets de fleurs fraîches en ligne avec livraison rapide partout en Tunisie.",
     images: [
       {
-        url: '/og-image.jpg',
+        url: "/og-image.jpg",
         width: 1200,
         height: 630,
-        alt: 'Boura - Bouquets de fleurs frais',
+        alt: "Boura - Bouquets de fleurs frais",
       },
     ],
   },
-  
+
   // Twitter Card
   twitter: {
-    card: 'summary_large_image',
-    site: '@boura',
-    creator: '@boura',
-    title: 'Boura - Fleuriste en Ligne Tunisie',
+    card: "summary_large_image",
+    site: "@boura",
+    creator: "@boura",
+    title: "Boura - Fleuriste en Ligne Tunisie",
     description:
-      'Commandez vos bouquets de fleurs fraîches en ligne avec livraison rapide partout en Tunisie.',
-    images: ['/og-image.jpg'],
+      "Commandez vos bouquets de fleurs fraîches en ligne avec livraison rapide partout en Tunisie.",
+    images: ["/og-image.jpg"],
   },
-  
+
   // Viewport
   viewport: {
-    width: 'device-width',
+    width: "device-width",
     initialScale: 1,
     maximumScale: 5,
-    themeColor: '#2d5f3f',
+    themeColor: "#2d5f3f",
   },
-  
+
   // Verification (à remplir après création des comptes)
   verification: {
     // google: 'your-google-verification-code',
     // yandex: 'your-yandex-verification-code',
   },
-  
+
   // Category
-  category: 'E-commerce',
-  
+  category: "E-commerce",
+
   // Canonical
   alternates: {
-    canonical: '/',
+    canonical: "/",
   },
 };
 
@@ -174,9 +175,11 @@ export default function RootLayout({
       </head>
       <body className="font-body antialiased">
         <QueryProvider>
-          <Header />
-          <main className="pt-0">{children}</main>
-          <Footer />
+          <CartProvider>
+            <Header />
+            <main className="pt-0">{children}</main>
+            <Footer />
+          </CartProvider>
         </QueryProvider>
       </body>
     </html>

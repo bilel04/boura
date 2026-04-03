@@ -4,18 +4,21 @@ import Link from "next/link";
 import { ShoppingCart, Search, Menu, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import Image from 'next/image';
+import { useCartCount } from "@/contexts/cart/use-cart";
 
 export function Header() {
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
-  useEffect(() => {
+  const cartCount = useCartCount();
+  
+ useEffect(() => {
     const handleScroll = () => {
       setIsScrolled(window.scrollY > 50);
     };
 
-    window.addEventListener("scroll", handleScroll);
-    return () => window.removeEventListener("scroll", handleScroll);
+    window.addEventListener('scroll', handleScroll);
+    return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
   // Empêcher le scroll quand le menu est ouvert
@@ -109,7 +112,7 @@ export function Header() {
               >
                 <ShoppingCart className="w-5 h-5" />
                 <span className="absolute -top-1 -right-1 bg-[#d4af37] text-white text-xs font-bold rounded-full min-w-[20px] h-5 px-1.5 flex items-center justify-center">
-                  0
+                  {cartCount}
                 </span>
               </Link>
 
