@@ -2,7 +2,7 @@ import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 
 export function formatPrice(amount: number): string {
-  return `${amount.toFixed(2).replace('.', ',')} TND`;
+  return `${Number(amount).toFixed(2).replace('.', ',')} TND`;
 }
 
 export function formatDate(date: string | Date, formatStr = 'd MMMM yyyy'): string {

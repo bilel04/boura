@@ -11,7 +11,7 @@ async function bootstrap() {
     origin: [
       process.env.FRONTEND_CLIENT_URL,
       process.env.FRONTEND_ADMIN_URL,
-      'http://192.168.1.49:3001'
+      'http://192.168.1.119:3001'
     ].filter((url) => url !== undefined),
     credentials: true,
   });

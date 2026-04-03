@@ -1,14 +1,14 @@
-'use client';
+"use client";
 
-import Image from 'next/image';
-import Link from 'next/link';
-import { ShoppingCart } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
-import { formatPrice } from '@/lib/format';
-import { useCartStore } from '@/stores/cart-store';
-import { useState } from 'react';
+import Image from "next/image";
+import Link from "next/link";
+import { ShoppingCart } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { formatPrice } from "@/lib/format";
+import { useCartStore } from "@/stores/cart-store";
+import { useState } from "react";
 
 interface ProductCardProps {
   id: string;
@@ -41,7 +41,7 @@ export function ProductCard({
     setIsAdding(true);
     addItem({
       id,
-      type: 'BOUQUET',
+      type: "BOUQUET",
       bouquet_id: id,
       bouquet_name: name,
       quantity: 1,
@@ -66,7 +66,7 @@ export function ProductCard({
         {/* Image */}
         <div className="relative aspect-square overflow-hidden bg-gray-100">
           <Image
-            src={imageUrl}
+            src={imageUrl || "/placeholder-image.jpg"}
             alt={name}
             fill
             className="object-cover transition-transform duration-300 group-hover:scale-105"
@@ -91,7 +91,7 @@ export function ProductCard({
               className="bg-[#2d5f3f] hover:bg-[#1d4f2f] text-white font-bold text-xs rounded gap-1.5"
             >
               <ShoppingCart className="w-3.5 h-3.5" />
-              {isAdding ? 'Ajouté' : 'Ajouter'}
+              {isAdding ? "Ajouté" : "Ajouter"}
             </Button>
           </div>
         </div>
@@ -101,7 +101,7 @@ export function ProductCard({
           {/* Nom */}
           <h3
             className="text-lg md:text-xl font-semibold text-[#2d5f3f] mb-2 line-clamp-1"
-            style={{ fontFamily: 'Playfair Display, serif' }}
+            style={{ fontFamily: "Playfair Display, serif" }}
           >
             {name}
           </h3>
@@ -113,7 +113,7 @@ export function ProductCard({
 
           {/* Prix */}
           <div className="text-xl md:text-2xl font-bold text-[#d4af37] mb-3 md:mb-0">
-            {formatPrice(price)}
+            {price ? formatPrice(price) : "Prix indisponible"}
           </div>
 
           {/* Bouton Mobile - En dessous du prix */}
@@ -125,7 +125,7 @@ export function ProductCard({
               className="w-full bg-[#2d5f3f] hover:bg-[#1d4f2f] text-white font-bold text-xs rounded gap-1.5 py-2"
             >
               <ShoppingCart className="w-3.5 h-3.5" />
-              {isAdding ? 'Ajouté au panier' : 'Ajouter au panier'}
+              {isAdding ? "Ajouté au panier" : "Ajouter au panier"}
             </Button>
           </div>
         </div>

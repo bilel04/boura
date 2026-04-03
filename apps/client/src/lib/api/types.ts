@@ -39,7 +39,7 @@ export interface Bouquet {
   created_at: string;
   updated_at: string;
   products: BouquetProduct[];
-  total_price: number;
+  price: number;
   is_available: boolean;
 }
 

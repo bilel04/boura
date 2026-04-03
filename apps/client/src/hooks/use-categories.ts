@@ -6,11 +6,11 @@ export interface Category {
   name: string;
   slug: string;
   description: string | null;
-  image_url: string | null;
-  display_order: number;
-  is_active: boolean;
-  created_at: string;
-  updated_at: string;
+  imageUrl: string | null;
+  displayOrder: number;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export function useCategories() {

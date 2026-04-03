@@ -16,6 +16,9 @@ const categoryEmojis: Record<string, string> = {
 export function QuickCategories() {
   const { data: categories, isLoading } = useCategories();
 
+  for(const cat of categories || []) {
+    console.log(cat.name, cat.isActive);
+  }
   if (isLoading) {
     return (
       <div className="bg-gray-50 py-4 border-b border-gray-200">
@@ -50,8 +53,8 @@ export function QuickCategories() {
           }}
         >
           {categories
-            .filter((cat) => cat.is_active)
-            .sort((a, b) => a.display_order - b.display_order)
+            .filter((cat) => cat.isActive)
+            .sort((a, b) => a.displayOrder - b.displayOrder)
             .map((category) => {
               const emoji = categoryEmojis[category.slug] || '🌸';
               

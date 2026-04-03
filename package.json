@@ -7,7 +7,7 @@
     "dev:backend": "pnpm --filter backend dev",
     "dev:client": "pnpm --filter client dev",
     "dev:admin": "pnpm --filter admin dev",
-    "dev": "concurrently \"pnpm dev:backend\" \"pnpm dev:client\"", 
+    "dev": "concurrently \"pnpm dev:backend\" \"pnpm dev:client\"",
     "build": "pnpm -r build",
     "build:client": "pnpm --filter @boura/client build",
     "test": "pnpm -r test",
@@ -16,12 +16,15 @@
   },
   "devDependencies": {
     "@types/node": "^20.11.0",
-    "typescript": "^5.3.3",
+    "eslint": "^8.56.0",
     "prettier": "^3.2.4",
-    "eslint": "^8.56.0"
+    "typescript": "^5.3.3"
   },
   "engines": {
     "node": ">=20.0.0",
     "pnpm": ">=8.0.0"
+  },
+  "dependencies": {
+    "pnpm": "^10.33.0"
   }
 }
