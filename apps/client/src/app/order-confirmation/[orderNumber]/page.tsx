@@ -121,10 +121,10 @@ export default function OrderConfirmationPage() {
               </div>
               <div className="space-y-1 text-sm text-gray-600">
                 <p>{order.deliveryAddress}</p>
-                <p>
-                  {order.deliveryCity} {order.deliveryPostalCode}
+                <p className="font-semibold">
+                  Date de livraison:{" "}
+                  {new Date(order.deliveryDate).toLocaleDateString()}
                 </p>
-                <p>{order.deliveryRegion}</p>
               </div>
             </div>
 
@@ -162,10 +162,10 @@ export default function OrderConfirmationPage() {
             </div>
           </div>
 
-          {order.notes && (
+          {order.deliveryNotes && (
             <div className="mt-6 pt-6 border-t">
               <h3 className="font-semibold text-gray-900 mb-2">Notes</h3>
-              <p className="text-sm text-gray-600">{order.notes}</p>
+              <p className="text-sm text-gray-600">{order.deliveryNotes}</p>
             </div>
           )}
         </div>
@@ -191,7 +191,7 @@ export default function OrderConfirmationPage() {
                   </p>
                 </div>
                 <p className="font-semibold text-gray-900">
-                  {(item.unitPrice * item.quantity).toFixed(2)} TND
+                  {formatPrice(item.unitPrice * item.quantity)}
                 </p>
               </div>
             ))}
@@ -201,7 +201,7 @@ export default function OrderConfirmationPage() {
             <div className="flex justify-between text-sm">
               <span className="text-gray-600">Sous-total</span>
               <span className="font-semibold">
-                {order.subtotal.toFixed(2)} TND
+                {formatPrice(order.totalAmount)}
               </span>
             </div>
             <div className="flex justify-between text-sm">
@@ -215,7 +215,7 @@ export default function OrderConfirmationPage() {
             <div className="flex justify-between items-baseline pt-2 border-t">
               <span className="text-lg font-bold text-gray-900">Total</span>
               <span className="text-2xl font-bold text-[#d4af37]">
-                {formatPrice(order.total)}
+                {formatPrice(order.totalAmount + (order.deliveryFee || 0))}
               </span>
             </div>
           </div>
