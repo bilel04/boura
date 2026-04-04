@@ -52,7 +52,7 @@ export function cartReducer(state: CartState, action: CartAction): CartState {
     }
 
     case 'REMOVE_ITEM': {
-      const newItems = state.items.filter((item) => item.id !== action.payload.id);
+      const newItems = state.items.filter((item) => item.bouquetId !== action.payload.id);
 
       return {
         items: newItems,

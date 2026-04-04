@@ -29,7 +29,7 @@ export default function OrderConfirmationPage() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center mt-48">
         <div className="text-center">
           <div className="w-16 h-16 border-4 border-[#2d5f3f] border-t-transparent rounded-full animate-spin mx-auto mb-4" />
           <p className="text-gray-600">Chargement de votre commande...</p>
@@ -40,7 +40,7 @@ export default function OrderConfirmationPage() {
 
   if (isError || !order) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center px-4">
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center px-4 mt-48">
         <div className="text-center">
           <h1 className="text-2xl font-bold text-gray-900 mb-4">
             Commande introuvable
@@ -61,7 +61,7 @@ export default function OrderConfirmationPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 py-12">
+    <div className="min-h-screen bg-gray-50 py-12 mt-48">
       <div className="container mx-auto px-4 max-w-4xl">
         {/* Success Header */}
         <div className="bg-white rounded-lg shadow-sm p-8 mb-6 text-center">

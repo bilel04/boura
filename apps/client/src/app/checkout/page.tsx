@@ -49,7 +49,7 @@ export default function CheckoutPage() {
   // Rediriger si panier vide
   if (cartState.items.length === 0) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center px-4">
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center px-4 mt-48">
         <div className="text-center">
           <h1 className="text-2xl font-bold text-gray-900 mb-4">
             Votre panier est vide
@@ -124,7 +124,7 @@ export default function CheckoutPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 py-12">
+    <div className="min-h-screen bg-gray-50 py-12 mt-48">
       <div className="container mx-auto px-4 max-w-6xl">
         {/* Progress Steps */}
         <div className="mb-8">

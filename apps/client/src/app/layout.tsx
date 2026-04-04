@@ -5,6 +5,7 @@ import { QueryProvider } from "@/lib/providers/query-provider";
 import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
 import { CartProvider } from "@/contexts/cart";
+import { ToastProvider } from "@/contexts/toast";
 
 const playfair = Playfair_Display({
   subsets: ["latin"],
@@ -176,9 +177,11 @@ export default function RootLayout({
       <body className="font-body antialiased">
         <QueryProvider>
           <CartProvider>
-            <Header />
-            <main className="pt-0">{children}</main>
-            <Footer />
+            <ToastProvider>
+              <Header />
+              <main className="pt-0">{children}</main>
+              <Footer />
+            </ToastProvider>
           </CartProvider>
         </QueryProvider>
       </body>

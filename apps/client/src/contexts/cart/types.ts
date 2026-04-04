@@ -1,5 +1,3 @@
-// Types pour le panier d'achat
-
 export interface CartItem {
   id: string;
   bouquetId: string;

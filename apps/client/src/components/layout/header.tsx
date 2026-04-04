@@ -4,12 +4,15 @@ import Link from "next/link";
 import { ShoppingCart, Search, Menu, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import Image from 'next/image';
+import { usePathname } from "next/navigation";
 import { useCartCount } from "@/contexts/cart/use-cart";
 
 export function Header() {
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
+  const pathname = usePathname();
+  const isHomePage = pathname === "/";
   const cartCount = useCartCount();
   
  useEffect(() => {
@@ -44,7 +47,7 @@ export function Header() {
     <>
       <header
         className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 py-3 ${
-          isScrolled
+          !isHomePage || isScrolled
             ? "bg-white/98 backdrop-blur-xl shadow-md"
             : "bg-transparent"
         }`}
@@ -55,7 +58,7 @@ export function Header() {
             <Link
               href="/"
               className={`text-2xl md:text-3xl font-bold transition-colors duration-300 ${
-                isScrolled ? "text-[#2d5f3f]" : "text-white"
+                !isHomePage || isScrolled ? "text-[#2d5f3f]" : "text-white"
               }`}
               style={{ fontFamily: "Playfair Display, serif" }}
               onClick={() => setIsMobileMenuOpen(false)}
@@ -76,7 +79,7 @@ export function Header() {
                   key={link.href}
                   href={link.href}
                   className={`text-sm font-semibold uppercase tracking-wider transition-colors duration-300 ${
-                    isScrolled
+                    !isHomePage || isScrolled
                       ? "text-gray-900 hover:text-[#2d5f3f]"
                       : "text-white hover:text-[#e8b4b8]"
                   }`}
@@ -91,7 +94,7 @@ export function Header() {
               {/* Search */}
               <button
                 className={`w-11 h-11 rounded-full flex items-center justify-center transition-all duration-300 ${
-                  isScrolled
+                  !isHomePage || isScrolled
                     ? "bg-[#2d5f3f]/10 text-[#2d5f3f] hover:bg-[#2d5f3f]/20"
                     : "bg-white/20 text-white hover:bg-white/30 backdrop-blur-lg"
                 }`}
@@ -104,7 +107,7 @@ export function Header() {
               <Link
                 href="/panier"
                 className={`relative w-11 h-11 rounded-full flex items-center justify-center transition-all duration-300 ${
-                  isScrolled
+                  !isHomePage || isScrolled
                     ? "bg-[#2d5f3f]/10 text-[#2d5f3f] hover:bg-[#2d5f3f]/20"
                     : "bg-white/20 text-white hover:bg-white/30 backdrop-blur-lg"
                 }`}
@@ -120,7 +123,7 @@ export function Header() {
               <button
                 onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
                 className={`w-11 h-11 rounded-full flex md:hidden items-center justify-center transition-all duration-300 ${
-                  isScrolled
+                  !isHomePage || isScrolled
                     ? "bg-[#2d5f3f]/10 text-[#2d5f3f] hover:bg-[#2d5f3f]/20"
                     : "bg-white/20 text-white hover:bg-white/30 backdrop-blur-lg"
                 }`}

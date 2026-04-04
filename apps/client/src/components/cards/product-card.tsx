@@ -1,8 +1,9 @@
 "use client";
 
 import { useCart } from "@/contexts/cart";
+import { useToast } from "@/contexts/toast";
 import { formatPrice } from "@/lib/format";
-import { Check, ShoppingCart } from "lucide-react";
+import { ShoppingCart, Trash2 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
@@ -28,7 +29,8 @@ export function ProductCard({
   isAvailable = true,
   slug,
 }: ProductCardProps) {
-  const { addItem, isInCart } = useCart();
+  const { addItem, removeItem, isInCart } = useCart();
+  const { success, warning } = useToast();
   const [isAdding, setIsAdding] = useState(false);
   const inCart = isInCart(id);
 
@@ -36,18 +38,15 @@ export function ProductCard({
     e.preventDefault();
     e.stopPropagation();
 
-    setIsAdding(!isAdding);
-    addItem({
-      bouquetId: id,
-      name,
-      price: price,
-      imageUrl: imageUrl,
-      slug,
-    });
-
-    setTimeout(() => {
-      setIsAdding(false);
-    }, 1500);
+    if (inCart) {
+      removeItem(id);
+      warning(`"${name}" a été retiré du panier.`);
+    } else {
+      setIsAdding(true);
+      addItem({ bouquetId: id, name, price, imageUrl, slug });
+      success(`"${name}" a été ajouté au panier !`);
+      setTimeout(() => setIsAdding(false), 1500);
+    }
   };
 
   if (!isAvailable) {
@@ -84,15 +83,15 @@ export function ProductCard({
         {/* Quick Add Button (Desktop) */}
         <button
           onClick={handleAddToCart}
-          disabled={isAdding || inCart}
-          className={`absolute bottom-3 right-3 w-10 h-10 rounded-full flex items-center justify-center transition-all duration-200 opacity-0 group-hover:opacity-100 ${
+          disabled={isAdding}
+          className={`cursor-pointer absolute bottom-3 right-3 w-10 h-10 rounded-full flex items-center justify-center transition-all duration-200  ${
             inCart
-              ? "bg-green-500 text-white"
-              : "bg-white text-[#2d5f3f] hover:bg-[#2d5f3f] hover:text-white"
+              ? "bg-red-500 text-white hover:bg-red-600 "
+              : "bg-white text-[#2d5f3f] hover:bg-[#2d5f3f] hover:text-white opacity-0 group-hover:opacity-100"
           }`}
         >
           {inCart ? (
-            <Check className="w-5 h-5" />
+            <Trash2 className="w-5 h-5" />
           ) : (
             <ShoppingCart className="w-5 h-5" />
           )}
@@ -122,17 +121,17 @@ export function ProductCard({
           {/* Add to Cart Button (Mobile) */}
           <button
             onClick={handleAddToCart}
-            disabled={isAdding || inCart}
+            disabled={isAdding}
             className={`md:hidden flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold transition-all duration-200 ${
               inCart
-                ? "bg-green-500 text-white"
+                ? "bg-red-500 text-white hover:bg-red-600"
                 : "bg-[#2d5f3f] text-white hover:bg-[#1d4f2f]"
             }`}
           >
             {inCart ? (
               <>
-                <Check className="w-4 h-4" />
-                Ajouté
+                <Trash2 className="w-4 h-4" />
+                Retirer
               </>
             ) : isAdding ? (
               <>
