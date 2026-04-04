@@ -17,37 +17,11 @@ import type { CheckoutStep, CreateOrderDTO } from "@/lib/api/types";
 
 const steps = [
   { number: 1, title: "Informations", description: "Vos coordonnées" },
-  { number: 2, title: "Livraison", description: "Adresse de livraison" },
+  { number: 2, title: "Livraison", description: "Adresse et date de livraison" },
   { number: 3, title: "Paiement", description: "Mode de paiement" },
   { number: 4, title: "Confirmation", description: "Vérification finale" },
 ];
 
-const tunisianCities = [
-  "Tunis",
-  "Sfax",
-  "Sousse",
-  "Kairouan",
-  "Bizerte",
-  "Gabès",
-  "Ariana",
-  "Gafsa",
-  "Monastir",
-  "Ben Arous",
-  "Kasserine",
-  "Médenine",
-  "Nabeul",
-  "Tataouine",
-  "Béja",
-  "Jendouba",
-  "Mahdia",
-  "Sidi Bouzid",
-  "Zaghouan",
-  "Siliana",
-  "Kébili",
-  "Tozeur",
-  "Manouba",
-  "Kef",
-];
 
 export default function CheckoutPage() {
   const router = useRouter();
@@ -100,7 +74,7 @@ export default function CheckoutPage() {
     if (currentStep === 1) {
       fieldsToValidate = ["firstName", "lastName", "email", "phone"];
     } else if (currentStep === 2) {
-      fieldsToValidate = ["address", "city", "postalCode", "region"];
+      fieldsToValidate = ["address", "deliveryDate"];
     } else if (currentStep === 3) {
       fieldsToValidate = ["paymentMethod"];
     }
@@ -119,19 +93,20 @@ export default function CheckoutPage() {
   };
 
   const onSubmit = async (data: CheckoutFormSchema) => {
+    const totalAmount = cartState.total;
     const orderData: CreateOrderDTO = {
       customerName: `${data.firstName} ${data.lastName}`,
       customerEmail: data.email,
       customerPhone: data.phone,
       deliveryAddress: data.address,
-      deliveryCity: data.city,
-      deliveryPostalCode: data.postalCode,
-      deliveryRegion: data.region,
-      notes: data.notes,
+      deliveryDate: data.deliveryDate,
+      deliveryNotes: data.deliveryNotes,
+      totalAmount,
       items: cartState.items.map((item) => ({
+        productType: "BOUQUET",
         bouquetId: item.bouquetId,
         quantity: item.quantity,
-        unitPrice: item.price,
+        unitPrice: Number(item.price),
       })),
     };
 
@@ -322,70 +297,21 @@ export default function CheckoutPage() {
                       )}
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-2">
-                          Ville *
-                        </label>
-                        <select
-                          {...register("city")}
-                          className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-[#2d5f3f] focus:border-transparent ${
-                            errors.city ? "border-red-500" : "border-gray-300"
-                          }`}
-                        >
-                          <option value="">Sélectionnez une ville</option>
-                          {tunisianCities.map((city) => (
-                            <option key={city} value={city}>
-                              {city}
-                            </option>
-                          ))}
-                        </select>
-                        {errors.city && (
-                          <p className="mt-1 text-sm text-red-600">
-                            {errors.city.message}
-                          </p>
-                        )}
-                      </div>
-
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-2">
-                          Code postal *
-                        </label>
-                        <input
-                          {...register("postalCode")}
-                          type="text"
-                          maxLength={4}
-                          className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-[#2d5f3f] focus:border-transparent ${
-                            errors.postalCode
-                              ? "border-red-500"
-                              : "border-gray-300"
-                          }`}
-                          placeholder="1000"
-                        />
-                        {errors.postalCode && (
-                          <p className="mt-1 text-sm text-red-600">
-                            {errors.postalCode.message}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Région *
+                        Date de livraison *
                       </label>
                       <input
-                        {...register("region")}
-                        type="text"
+                        {...register("deliveryDate")}
+                        type="date"
                         className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-[#2d5f3f] focus:border-transparent ${
-                          errors.region ? "border-red-500" : "border-gray-300"
+                          errors.deliveryDate ? "border-red-500" : "border-gray-300"
                         }`}
-                        placeholder="Tunisie"
-                        defaultValue="Tunisie"
+                        placeholder="2023-12-31"
                       />
-                      {errors.region && (
+                      {errors.deliveryDate && (
                         <p className="mt-1 text-sm text-red-600">
-                          {errors.region.message}
+                          {errors.deliveryDate.message}
                         </p>
                       )}
                     </div>
@@ -480,16 +406,13 @@ export default function CheckoutPage() {
 
                       <div className="bg-gray-50 p-4 rounded-lg">
                         <h3 className="font-semibold mb-2">
-                          Adresse de livraison
+                          Adresse et date de livraison
                         </h3>
                         <p className="text-sm text-gray-600">
                           {formData.address}
                         </p>
                         <p className="text-sm text-gray-600">
-                          {formData.city} {formData.postalCode}
-                        </p>
-                        <p className="text-sm text-gray-600">
-                          {formData.region}
+                          {formData.deliveryDate}
                         </p>
                       </div>
 
@@ -502,11 +425,11 @@ export default function CheckoutPage() {
                         </p>
                       </div>
 
-                      {formData.notes && (
+                      {formData.deliveryNotes && (
                         <div className="bg-gray-50 p-4 rounded-lg">
-                          <h3 className="font-semibold mb-2">Notes</h3>
+                          <h3 className="font-semibold mb-2">Notes de livraison</h3>
                           <p className="text-sm text-gray-600">
-                            {formData.notes}
+                            {formData.deliveryNotes}
                           </p>
                         </div>
                       )}

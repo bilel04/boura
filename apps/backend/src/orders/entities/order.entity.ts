@@ -71,6 +71,7 @@ export class Order {
     type: 'enum',
     enum: PaymentStatus,
     default: PaymentStatus.PENDING,
+    name: 'payment_status'
   })
   paymentStatus!: PaymentStatus;
 

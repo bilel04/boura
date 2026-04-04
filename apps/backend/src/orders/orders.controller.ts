@@ -8,6 +8,7 @@ import {
   UseGuards,
   HttpCode,
   HttpStatus,
+  NotFoundException,
 } from '@nestjs/common';
 import { OrdersService } from './orders.service';
 import { CreateOrderDto } from './dto/create-order.dto';
@@ -31,6 +32,20 @@ export class OrdersPublicController {
   @HttpCode(HttpStatus.CREATED)
   async create(@Body() createOrderDto: CreateOrderDto): Promise<Order> {
     return this.ordersService.create(createOrderDto);
+  }
+
+  @Public()
+  @Get('number/:orderNumber')
+  async findByOrderNumber(@Param('orderNumber') orderNumber: string) {
+    const order = await this.ordersService.findByOrderNumber(orderNumber);
+
+    if (!order) {
+      throw new NotFoundException(
+        `Commande avec le numéro ${orderNumber} introuvable`,
+      );
+    }
+
+    return order;
   }
 }
 

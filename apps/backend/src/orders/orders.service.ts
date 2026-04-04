@@ -56,6 +56,13 @@ export class OrdersService {
     return order;
   }
 
+  async findByOrderNumber(orderNumber: string): Promise<Order | null> {
+    return await this.ordersRepository.findOne({
+      where: { orderNumber },
+      relations: ['items'],
+    });
+  }
+
   async create(createOrderDto: CreateOrderDto): Promise<Order> {
     return this.dataSource.transaction(async (manager) => {
       // 1. Vérifier stock pour tous les items

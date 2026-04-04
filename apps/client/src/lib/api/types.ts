@@ -92,6 +92,7 @@ export interface CheckoutFormData {
 }
  
 export interface OrderItem {
+  productType: 'BOUQUET' | 'CUSTOM';
   bouquetId: string;
   quantity: number;
   unitPrice: number;
@@ -102,11 +103,10 @@ export interface CreateOrderDTO {
   customerEmail: string;
   customerPhone: string;
   deliveryAddress: string;
-  deliveryCity: string;
-  deliveryPostalCode: string;
-  deliveryRegion: string;
-  notes?: string;
+  deliveryDate: string;
+  deliveryNotes?: string;
   items: OrderItem[];
+  totalAmount: number;
 }
  
 export enum OrderStatus {

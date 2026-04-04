@@ -76,8 +76,8 @@ export class CreateOrderDto {
   customerEmail!: string;
 
   @Column({ name: 'customer_phone' })
-  @Matches(/^\+216\s?\d{2}\s?\d{3}\s?\d{3}$/, {
-    message: 'Format téléphone invalide. Ex: +216 12 345 678',
+  @Matches(/^\d{2}\s?\d{3}\s?\d{3}$/, {
+    message: 'Format téléphone invalide. Ex: 23 345 678',
   })
   customerPhone!: string;
 
