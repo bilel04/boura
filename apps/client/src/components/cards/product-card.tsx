@@ -29,6 +29,7 @@ export function ProductCard({
   isAvailable = true,
   slug,
 }: ProductCardProps) {
+  console.log(`Rendering ProductCard for "${name}" (ID: ${id}) - In Cart: ${imageUrl}`);
   const { addItem, removeItem, isInCart } = useCart();
   const { success, warning } = useToast();
   const [isAdding, setIsAdding] = useState(false);

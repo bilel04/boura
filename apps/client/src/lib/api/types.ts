@@ -33,7 +33,11 @@ export interface Bouquet {
   name: string;
   description: string;
   slug: string;
-  image_url?: string;
+  images?: {
+    main?: string;
+    gallery?: string[];
+    thumbnail?: string;
+  };
   is_featured: boolean;
   is_active: boolean;
   created_at: string;

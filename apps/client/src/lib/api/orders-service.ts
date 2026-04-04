@@ -37,10 +37,10 @@ export const ordersService = {
   /**
    * Récupérer toutes les commandes (pour historique client)
    */
-  async getOrders(): Promise<Order[]> {
+ /*  async getOrders(): Promise<Order[]> {
     const response = await apiClient.get<Order[]>(ENDPOINTS.ORDERS);
     return response.data;
-  },
+  }, */
 };
 
 export default ordersService;

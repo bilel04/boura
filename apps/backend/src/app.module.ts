@@ -9,6 +9,7 @@ import { CategoriesModule } from './categories/categories.module';
 import { OrdersModule } from './orders/orders.module';
 import { ProductsModule } from './products/products.module';
 import { dataSourceOptions } from './typeorm.config';
+import { MediaModule } from './media/media.module';
 
 @Module({
   imports: [
@@ -28,6 +29,7 @@ import { dataSourceOptions } from './typeorm.config';
     ProductsModule,
     BouquetsModule,
     OrdersModule,
+    MediaModule,
 
     // Modules métier (à ajouter au fur et à mesure)
     // UsersModule,

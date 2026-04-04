@@ -32,8 +32,6 @@ export class Bouquet {
   @Column({ type: 'decimal', precision: 10, scale: 2, nullable: true })
   price?: number; // Null = calculé automatiquement
 
-  @Column({ type: 'jsonb', nullable: true })
-  images?: string[];
 
   @Column({ default: false, name: 'is_featured' })
   isFeatured!: boolean;
@@ -46,6 +44,13 @@ export class Bouquet {
     cascade: true,
   })
   compositions!: BouquetComposition[];
+
+  @Column('jsonb', { nullable: true, default: {} })
+  images?: {
+    main?: string;
+    gallery?: string[];
+    thumbnail?: string;
+  };
 
   @CreateDateColumn({ name: 'created_at' })
   createdAt!: Date;

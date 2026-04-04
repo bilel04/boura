@@ -9,7 +9,7 @@ export function transformBouquetToCard(bouquet: Bouquet): BouquetCardProps {
     name: bouquet.name,
     description: bouquet.description,
     price: bouquet.price,
-    imageUrl: bouquet.image_url,
+    imageUrl: bouquet.images?.main,
     isFeatured: bouquet.is_featured,
     isAvailable: bouquet.is_available,
     slug: bouquet.slug,
