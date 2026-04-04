@@ -73,3 +73,75 @@ export interface BouquetCardProps {
   isAvailable: boolean;
   slug: string;
 }
+
+export interface CheckoutFormData {
+  // Informations personnelles
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+ 
+  // Adresse de livraison
+  address: string;
+  city: string;
+  postalCode: string;
+  region: string;
+ 
+  // Notes (optionnel)
+  notes?: string;
+}
+ 
+export interface OrderItem {
+  bouquetId: string;
+  quantity: number;
+  unitPrice: number;
+}
+ 
+export interface CreateOrderDTO {
+  customerName: string;
+  customerEmail: string;
+  customerPhone: string;
+  deliveryAddress: string;
+  deliveryCity: string;
+  deliveryPostalCode: string;
+  deliveryRegion: string;
+  notes?: string;
+  items: OrderItem[];
+}
+ 
+export enum OrderStatus {
+  PENDING = 'PENDING',
+  CONFIRMED = 'CONFIRMED',
+  PREPARING = 'PREPARING',
+  READY = 'READY',
+  DELIVERED = 'DELIVERED',
+  CANCELLED = 'CANCELLED',
+}
+
+export enum PaymentStatus {
+  PENDING = 'PENDING',
+  PAID = 'PAID',
+  FAILED = 'FAILED',
+  REFUNDED = 'REFUNDED',
+  CANCELLED = 'CANCELLED',
+}
+
+export interface Order extends CreateOrderDTO {
+  id: string;
+  orderNumber: string;
+  paymentStatus: PaymentStatus;
+  status: OrderStatus;
+  subtotal: number;
+  deliveryFee: number;
+  total: number;
+  createdAt: string;
+  updatedAt: string;
+}
+ 
+export type CheckoutStep = 1 | 2 | 3 | 4;
+ 
+export interface CheckoutStepConfig {
+  number: CheckoutStep;
+  title: string;
+  description: string;
+}

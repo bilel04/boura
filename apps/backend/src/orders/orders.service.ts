@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource, Between } from 'typeorm';
-import { Order, OrderStatus } from './entities/order.entity';
+import { Order, OrderStatus, PaymentStatus } from './entities/order.entity';
 import { OrderItem, ProductType } from './entities/order-item.entity';
 import { Product } from '../products/entities/product.entity';
 import { Bouquet } from '../bouquets/entities/bouquet.entity';
@@ -115,6 +115,7 @@ export class OrdersService {
         deliveryNotes: createOrderDto.deliveryNotes,
         totalAmount: createOrderDto.totalAmount,
         status: OrderStatus.PENDING,
+        paymentStatus: PaymentStatus.PENDING,
       });
 
       const savedOrder = await manager.save(order);
