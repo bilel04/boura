@@ -1,0 +1,11 @@
+[build]
+  base    = "."
+  command = "npm install -g pnpm && pnpm install --frozen-lockfile && pnpm --filter client build"
+  publish = "apps/client/.next"
+
+[build.environment]
+  NODE_VERSION = "20"
+  PNPM_VERSION = "10"
+
+[[plugins]]
+  package = "@netlify/plugin-nextjs"
