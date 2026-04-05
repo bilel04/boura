@@ -1,6 +1,6 @@
 [build]
   base    = "."
-  command = "npm install -g pnpm && pnpm install --frozen-lockfile && pnpm --filter client build"
+  command = "pnpm install --frozen-lockfile && pnpm --filter client build"
   publish = "apps/client/.next"
 
 [build.environment]
