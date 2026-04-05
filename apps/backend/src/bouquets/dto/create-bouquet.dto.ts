@@ -46,7 +46,11 @@ export class CreateBouquetDto {
   @IsArray()
   @IsUrl({}, { each: true, message: "Chaque URL d'image doit être valide" })
   @IsOptional()
-  images?: string[];
+  images?: {
+    main?: string;
+    gallery?: string[];
+    thumbnail?: string;
+  };
 
   @Column({ name: 'is_featured', default: false })
   @IsBoolean()

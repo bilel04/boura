@@ -1,14 +1,15 @@
-import { useMutation, useQuery, UseQueryOptions } from '@tanstack/react-query';
-import ordersService from '@/lib/api/orders-service';
-import type { CreateOrderDTO, Order } from '@/lib/api/types';
+import ordersService from "@/lib/api/orders-service";
+import type { CreateOrderDTO, Order } from "@/lib/api/types";
+import { useMutation, useQuery, UseQueryOptions } from "@tanstack/react-query";
 
 // Query keys
 export const orderKeys = {
-  all: ['orders'] as const,
-  lists: () => [...orderKeys.all, 'list'] as const,
-  details: () => [...orderKeys.all, 'detail'] as const,
+  all: ["orders"] as const,
+  lists: () => [...orderKeys.all, "list"] as const,
+  details: () => [...orderKeys.all, "detail"] as const,
   detail: (id: string) => [...orderKeys.details(), id] as const,
-  byNumber: (orderNumber: string) => [...orderKeys.details(), 'number', orderNumber] as const,
+  byNumber: (orderNumber: string) =>
+    [...orderKeys.details(), "number", orderNumber] as const,
 };
 
 /**
@@ -25,7 +26,7 @@ export function useCreateOrder() {
  */
 export function useOrder(
   id: string,
-  options?: Omit<UseQueryOptions<Order>, 'queryKey' | 'queryFn'>
+  options?: Omit<UseQueryOptions<Order>, "queryKey" | "queryFn">,
 ) {
   return useQuery({
     queryKey: orderKeys.detail(id),
@@ -40,7 +41,7 @@ export function useOrder(
  */
 export function useOrderByNumber(
   orderNumber: string,
-  options?: Omit<UseQueryOptions<Order>, 'queryKey' | 'queryFn'>
+  options?: Omit<UseQueryOptions<Order>, "queryKey" | "queryFn">,
 ) {
   return useQuery({
     queryKey: orderKeys.byNumber(orderNumber),
@@ -51,12 +52,35 @@ export function useOrderByNumber(
 }
 
 /**
+ * Hook pour récupérer une commande par numéro et token
+ */
+
+export function useOrderByNumberWithToken(orderNumber: string, token: string) {
+  return useQuery({
+    queryKey: ["order", orderNumber, token],
+    queryFn: () => ordersService.getOrderByNumberWithToken(orderNumber, token),
+    enabled: !!orderNumber && !!token,
+  });
+}
+
+/**
+ * Hook pour vérifier une commande par email (pour vérification avant confirmation)
+ */
+
+export function useVerifyOrder() {
+  return useMutation({
+    mutationFn: ({ orderNumber, email }: { orderNumber: string; email: string }) =>
+      ordersService.verifyOrder(orderNumber, email),
+  });
+}
+
+/**
  * Hook pour récupérer l'historique des commandes
  */
-export function useOrders(options?: Omit<UseQueryOptions<Order[]>, 'queryKey' | 'queryFn'>) {
+/* export function useOrders(options?: Omit<UseQueryOptions<Order[]>, 'queryKey' | 'queryFn'>) {
   return useQuery({
     queryKey: orderKeys.lists(),
     queryFn: () => ordersService.getOrders(),
     ...options,
-  });
-}
+  }); 
+}*/

@@ -1,9 +1,10 @@
 "use client";
 
-import { useOrderByNumber } from "@/hooks/use-orders";
-import { OrderStatus, PaymentStatus } from "@/lib/api/types";
+import { useOrderByNumberWithToken } from "@/hooks/use-orders";
+import { OrderItem, OrderStatus, PaymentStatus } from "@/lib/api/types";
 import { formatPrice } from "@/lib/format";
 import {
+  AlertCircle,
   CheckCircle,
   CreditCard,
   Mail,
@@ -12,15 +13,31 @@ import {
   Truck,
 } from "lucide-react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useEffect } from "react";
 
 export default function OrderConfirmationPage() {
   const params = useParams();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const orderNumber = params.orderNumber as string;
+  const token = searchParams.get("token");
 
-  const { data: order, isLoading, isError } = useOrderByNumber(orderNumber);
+  //const { data: order, isLoading, isError } = useOrderByNumber(orderNumber, token);
+  
+  useEffect(() => {
+    if (!token) {
+      // Proposer de vérifier avec email
+      router.push(`/order-verify?orderNumber=${orderNumber}`);
+    }
+  }, [token, orderNumber, router]);
+
+  const {
+    data: order,
+    isLoading,
+    isError,
+  } = useOrderByNumberWithToken(orderNumber, token || "");
+
 
   useEffect(() => {
     // Scroll to top
@@ -29,10 +46,10 @@ export default function OrderConfirmationPage() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center mt-48">
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
           <div className="w-16 h-16 border-4 border-[#2d5f3f] border-t-transparent rounded-full animate-spin mx-auto mb-4" />
-          <p className="text-gray-600">Chargement de votre commande...</p>
+          <p className="text-gray-600">Vérification de votre commande...</p>
         </div>
       </div>
     );
@@ -40,26 +57,25 @@ export default function OrderConfirmationPage() {
 
   if (isError || !order) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center px-4 mt-48">
-        <div className="text-center">
-          <h1 className="text-2xl font-bold text-gray-900 mb-4">
-            Commande introuvable
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center px-4">
+        <div className="max-w-md text-center">
+          <AlertCircle className="w-16 h-16 text-red-500 mx-auto mb-4" />
+          <h1 className="text-2xl font-bold text-gray-900 mb-2">
+            Accès refusé
           </h1>
           <p className="text-gray-600 mb-6">
-            Impossible de trouver cette commande. Vérifiez le numéro de
-            commande.
+            Le lien de confirmation est invalide ou a expiré.
           </p>
           <Link
-            href="/"
+            href={`/order-verify?orderNumber=${orderNumber}`}
             className="inline-block bg-[#2d5f3f] text-white px-6 py-3 rounded-lg font-semibold hover:bg-[#1d4f2f] transition"
           >
-            Retour à l'accueil
+            Vérifier avec votre email
           </Link>
         </div>
       </div>
     );
   }
-
   return (
     <div className="min-h-screen bg-gray-50 py-12 mt-48">
       <div className="container mx-auto px-4 max-w-4xl">
@@ -177,7 +193,7 @@ export default function OrderConfirmationPage() {
           </h2>
 
           <div className="space-y-4">
-            {order.items.map((item, index) => (
+            {order.items.map((item: OrderItem, index: number) => (
               <div
                 key={index}
                 className="flex justify-between items-center py-3 border-b last:border-0"

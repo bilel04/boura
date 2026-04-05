@@ -56,9 +56,31 @@ export class OrdersService {
     return order;
   }
 
-  async findByOrderNumber(orderNumber: string): Promise<Order | null> {
+  async findByOrderNumberWithToken(
+    orderNumber: string,
+    verificationToken: string,
+  ): Promise<Order | null> {
     return await this.ordersRepository.findOne({
-      where: { orderNumber },
+      where: {
+        orderNumber: orderNumber,
+        verificationToken: verificationToken,
+      },
+      relations: ['items'],
+    });
+  }
+
+   /**
+   * Récupérer commande par numéro + email (ALTERNATIVE)
+   */
+  async findByOrderNumberAndEmail(
+    orderNumber: string,
+    email: string,
+  ): Promise<Order | null> {
+    return await this.ordersRepository.findOne({
+      where: {
+        orderNumber: orderNumber,
+        customerEmail: email.toLowerCase().trim(),
+      },
       relations: ['items'],
     });
   }
@@ -184,6 +206,9 @@ export class OrdersService {
         );
       }
 
+      // TODO in prod
+      //await this.sendOrderConfirmationEmail(savedOrder);
+
       return finalOrder;
     });
   }
@@ -246,4 +271,18 @@ export class OrdersService {
       ready: readyCount,
     };
   }
+
+  /* private async sendOrderConfirmationEmail(order: Order): Promise<void> {
+    const secureUrl = `${process.env.FRONTEND_CLIENT_URL}/order-confirmation/${order.order_number}?token=${order.verification_token}`;
+ 
+    // Email avec lien sécurisé
+    await this.emailService.sendOrderConfirmation({
+      customerEmail: order.customer_email,
+      customerName: order.customer_name,
+      orderNumber: order.order_number,
+      orderTotal: order.total,
+      orderDate: new Date(order.created_at).toLocaleDateString('fr-FR'),
+      secureUrl, // 👈 Lien avec token
+    });
+  } */
 }

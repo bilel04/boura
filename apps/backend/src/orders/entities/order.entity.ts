@@ -8,6 +8,7 @@ import {
   BeforeInsert,
 } from 'typeorm';
 import { OrderItem } from './order-item.entity';
+import * as crypto from 'crypto';
 
 export enum OrderStatus {
   PENDING = 'PENDING',
@@ -33,6 +34,9 @@ export class Order {
 
   @Column({ unique: true, name: 'order_number' })
   orderNumber!: string;
+
+  @Column({ unique: true, name: 'verification_token' })
+  verificationToken!: string;
 
   // Informations client
   @Column({ name: 'customer_name' })
@@ -71,7 +75,7 @@ export class Order {
     type: 'enum',
     enum: PaymentStatus,
     default: PaymentStatus.PENDING,
-    name: 'payment_status'
+    name: 'payment_status',
   })
   paymentStatus!: PaymentStatus;
 
@@ -98,6 +102,16 @@ export class Order {
         .toString()
         .padStart(3, '0');
       this.orderNumber = `BOU-${dateStr}-${random}`;
+    }
+  }
+
+  /**
+   * Générer token de vérification avant insertion
+   */
+  @BeforeInsert()
+  generateVerificationToken() {
+    if (!this.verificationToken) {
+      this.verificationToken = crypto.randomBytes(32).toString('hex');
     }
   }
 }

@@ -9,6 +9,8 @@ import {
   HttpCode,
   HttpStatus,
   NotFoundException,
+  Query,
+  ForbiddenException,
 } from '@nestjs/common';
 import { OrdersService } from './orders.service';
 import { CreateOrderDto } from './dto/create-order.dto';
@@ -19,6 +21,9 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { Role } from '../users/entities/user.entity';
+import { ApiOperation } from '@nestjs/swagger/dist/decorators/api-operation.decorator';
+import { ApiParam } from '@nestjs/swagger/dist/decorators/api-param.decorator';
+import { ApiQuery } from '@nestjs/swagger/dist/decorators/api-query.decorator';
 
 // ========================================
 // ROUTES PUBLIQUES (Frontend Client)
@@ -36,13 +41,67 @@ export class OrdersPublicController {
 
   @Public()
   @Get('number/:orderNumber')
-  async findByOrderNumber(@Param('orderNumber') orderNumber: string) {
-    const order = await this.ordersService.findByOrderNumber(orderNumber);
+  @ApiOperation({
+    summary: 'Récupérer une commande (sécurisé avec token)',
+    description: 'Nécessite le numéro de commande ET le token de vérification',
+  })
+  @ApiParam({
+    name: 'orderNumber',
+    description: 'Numéro de commande',
+    example: 'BOU-20220404-768',
+  })
+  @ApiQuery({
+    name: 'token',
+    description: 'Token de vérification (reçu par email)',
+    example: 'a3f5d8c9e2b1...',
+    required: true,
+  })
+  async findByOrderNumber(
+    @Param('orderNumber') orderNumber: string,
+    @Query('token') token: string,
+  ) {
+    if (!token) {
+      throw new ForbiddenException(
+        'Token de vérification requis. Vérifiez votre email de confirmation.',
+      );
+    }
+
+    const order = await this.ordersService.findByOrderNumberWithToken(
+      orderNumber,
+      token,
+    );
 
     if (!order) {
       throw new NotFoundException(
         `Commande avec le numéro ${orderNumber} introuvable`,
       );
+    }
+
+    return order;
+  }
+
+  /**
+   * ALTERNATIVE: Vérifier avec email
+   */
+  @Get('verify')
+  @ApiOperation({ summary: 'Vérifier commande avec email' })
+  @ApiQuery({ name: 'orderNumber', example: 'BOU-20260404-768' })
+  @ApiQuery({ name: 'email', example: 'client@example.com' })
+  async verifyOrder(
+    @Query('orderNumber') orderNumber: string,
+    @Query('email') email: string,
+  ) {
+    if (!orderNumber || !email) {
+      throw new ForbiddenException('Numéro de commande et email requis');
+    }
+
+    const order = await this.ordersService.findByOrderNumberAndEmail(
+      orderNumber,
+      email,
+    );
+
+    if (!order) {
+      throw new NotFoundException('Commande introuvable avec ces informations');
     }
 
     return order;
