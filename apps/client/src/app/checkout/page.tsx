@@ -14,14 +14,17 @@ import { ChevronLeft, ChevronRight, Check, Loader2 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import type { CheckoutStep, CreateOrderDTO } from "@/lib/api/types";
+import { DeliveryType } from "@/lib/api/types";
+import Flatpickr from "react-flatpickr";
+import { French } from "flatpickr/dist/l10n/fr.js";
+import { format } from "date-fns/format";
 
 const steps = [
   { number: 1, title: "Informations", description: "Vos coordonnées" },
-  { number: 2, title: "Livraison", description: "Adresse et date de livraison" },
+  { number: 2, title: "Livraison", description: "Mode et date de livraison" },
   { number: 3, title: "Paiement", description: "Mode de paiement" },
   { number: 4, title: "Confirmation", description: "Vérification finale" },
 ];
-
 
 export default function CheckoutPage() {
   const router = useRouter();
@@ -31,14 +34,17 @@ export default function CheckoutPage() {
   const {
     register,
     handleSubmit,
-    formState: { errors, isValid },
+    setValue,
+    formState: { errors },
     trigger,
     watch,
+    setError,
   } = useForm<CheckoutFormSchema>({
     resolver: zodResolver(checkoutFormSchema),
     mode: "onChange",
     defaultValues: {
       paymentMethod: "cash_on_delivery",
+      deliveryType: DeliveryType.LIVRAISON,
     },
   });
 
@@ -74,7 +80,27 @@ export default function CheckoutPage() {
     if (currentStep === 1) {
       fieldsToValidate = ["firstName", "lastName", "email", "phone"];
     } else if (currentStep === 2) {
-      fieldsToValidate = ["address", "deliveryDate"];
+      fieldsToValidate = ["deliveryType", "deliveryDate", "deliveryTime"];
+
+      const isStepValid = await trigger(fieldsToValidate);
+
+      if (isStepValid && formData.deliveryType === "LIVRAISON") {
+        const address = formData.address;
+        if (!address || address.trim().length < 5) {
+          setError("address", {
+            type: "manual",
+            message: !address?.trim()
+              ? "Ce champ est requis"
+              : "Minimum 5 caractères",
+          });
+          return;
+        }
+      }
+
+      if (isStepValid) {
+        setCurrentStep((prev) => (prev + 1) as CheckoutStep);
+      }
+      return;
     } else if (currentStep === 3) {
       fieldsToValidate = ["paymentMethod"];
     }
@@ -94,17 +120,27 @@ export default function CheckoutPage() {
 
   const onSubmit = async (data: CheckoutFormSchema) => {
     const totalAmount = cartState.total;
+
+    // Convertir dd/MM/yyyy → yyyy-MM-dd pour l'API
+    const [day, month, year] = data.deliveryDate.split("/");
+    const isoDate = `${year}-${month}-${day}`;
+
     const orderData: CreateOrderDTO = {
       customerName: `${data.firstName} ${data.lastName}`,
       customerEmail: data.email,
       customerPhone: data.phone,
-      deliveryAddress: data.address,
-      deliveryDate: data.deliveryDate,
+      deliveryType: data.deliveryType as DeliveryType,
+      deliveryAddress:
+        data.deliveryType === DeliveryType.LIVRAISON ? data.address : undefined,
+      deliveryDate: isoDate,
+      deliveryTime: data.deliveryTime,
       deliveryNotes: data.deliveryNotes,
       totalAmount,
       items: cartState.items.map((item) => ({
         productType: "BOUQUET",
         bouquetId: item.bouquetId,
+        bouquetName: item.name,
+        bouquetImage: item.imageUrl,
         quantity: item.quantity,
         unitPrice: Number(item.price),
       })),
@@ -117,7 +153,9 @@ export default function CheckoutPage() {
       clearCart();
 
       // Rediriger vers page de confirmation
-      router.push(`/order-confirmation/${order.orderNumber}`);
+      router.push(
+        `/order-confirmation/${order.orderNumber}?token=${order.verificationToken}`,
+      );
     } catch (error) {
       console.error("Erreur lors de la création de la commande:", error);
     }
@@ -268,46 +306,118 @@ export default function CheckoutPage() {
                   </div>
                 )}
 
-                {/* Étape 2: Adresse */}
+                {/* Étape 2: Mode de récupération, date et heure */}
                 {currentStep === 2 && (
                   <div className="space-y-6">
                     <h2
                       className="text-2xl font-bold text-[#2d5f3f] mb-6"
                       style={{ fontFamily: "Playfair Display, serif" }}
                     >
-                      Adresse de livraison
+                      Livraison
                     </h2>
 
+                    {/* Type de récupération */}
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Adresse complète *
+                      <label className="block text-sm font-medium text-gray-700 mb-3">
+                        Mode de récupération *
                       </label>
-                      <input
-                        {...register("address")}
-                        type="text"
-                        className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-[#2d5f3f] focus:border-transparent ${
-                          errors.address ? "border-red-500" : "border-gray-300"
-                        }`}
-                        placeholder="12 Rue de la République, Apt 4"
-                      />
-                      {errors.address && (
+                      <div className="grid grid-cols-2 gap-4">
+                        <label
+                          className={`flex items-center p-4 border-2 rounded-lg cursor-pointer transition-colors ${
+                            formData.deliveryType === "LIVRAISON"
+                              ? "border-[#2d5f3f] bg-[#2d5f3f]/5"
+                              : "border-gray-300 hover:border-[#2d5f3f]"
+                          }`}
+                        >
+                          <input
+                            {...register("deliveryType")}
+                            type="radio"
+                            value="LIVRAISON"
+                            className="mr-3"
+                          />
+                          <div>
+                            <p className="font-semibold text-gray-900">
+                              Livraison
+                            </p>
+                            <p className="text-xs text-gray-500">À domicile</p>
+                          </div>
+                        </label>
+
+                        <label
+                          className={`flex items-center p-4 border-2 rounded-lg cursor-pointer transition-colors ${
+                            formData.deliveryType === "MAGASIN"
+                              ? "border-[#2d5f3f] bg-[#2d5f3f]/5"
+                              : "border-gray-300 hover:border-[#2d5f3f]"
+                          }`}
+                        >
+                          <input
+                            {...register("deliveryType")}
+                            type="radio"
+                            value="MAGASIN"
+                            className="mr-3"
+                          />
+                          <div>
+                            <p className="font-semibold text-gray-900">
+                              Retrait magasin
+                            </p>
+                            <p className="text-xs text-gray-500">En boutique</p>
+                          </div>
+                        </label>
+                      </div>
+                      {errors.deliveryType && (
                         <p className="mt-1 text-sm text-red-600">
-                          {errors.address.message}
+                          {errors.deliveryType.message}
                         </p>
                       )}
                     </div>
 
+                    {/* Adresse (seulement pour livraison à domicile) */}
+                    {formData.deliveryType === "LIVRAISON" && (
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-2">
+                          Adresse complète *
+                        </label>
+                        <input
+                          {...register("address")}
+                          type="text"
+                          className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-[#2d5f3f] focus:border-transparent ${
+                            errors.address
+                              ? "border-red-500"
+                              : "border-gray-300"
+                          }`}
+                          placeholder="12 Rue de la République, Apt 4"
+                        />
+                        {errors.address && (
+                          <p className="mt-1 text-sm text-red-600">
+                            {errors.address.message}
+                          </p>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Date et Heure souhaitées */}
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Date de livraison *
+                        Date et heure souhaitées *
                       </label>
-                      <input
-                        {...register("deliveryDate")}
-                        type="date"
+                      <Flatpickr
+                        options={{
+                          minDate: "today",
+                          dateFormat: "d/m/Y H:i",
+                          locale: French,
+                          time_24hr: true,
+                          enableTime: true,
+                          minuteIncrement: 15,
+                        }}
+                        onChange={([date]) => {
+                          setValue("deliveryDate", format(date, "dd/MM/yyyy"));
+                          setValue("deliveryTime", format(date, "HH:mm"));
+                        }}
                         className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-[#2d5f3f] focus:border-transparent ${
-                          errors.deliveryDate ? "border-red-500" : "border-gray-300"
+                          errors.deliveryDate
+                            ? "border-red-500"
+                            : "border-gray-300"
                         }`}
-                        placeholder="2023-12-31"
                       />
                       {errors.deliveryDate && (
                         <p className="mt-1 text-sm text-red-600">
@@ -345,23 +455,6 @@ export default function CheckoutPage() {
                           </p>
                         </div>
                       </label>
-
-                      {/* <label className="flex items-start p-4 border-2 rounded-lg cursor-pointer hover:border-[#2d5f3f] transition-colors">
-                        <input
-                          {...register("paymentMethod")}
-                          type="radio"
-                          value="bank_transfer"
-                          className="mt-1 mr-3"
-                        />
-                        <div>
-                          <p className="font-semibold text-gray-900">
-                            Virement bancaire
-                          </p>
-                          <p className="text-sm text-gray-600">
-                            Coordonnées bancaires envoyées par email
-                          </p>
-                        </div>
-                      </label> */}
                     </div>
 
                     <div>
@@ -369,7 +462,7 @@ export default function CheckoutPage() {
                         Notes (optionnel)
                       </label>
                       <textarea
-                        {...register("notes")}
+                        {...register("deliveryNotes")}
                         rows={4}
                         className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#2d5f3f] focus:border-transparent"
                         placeholder="Instructions de livraison, message pour le destinataire..."
@@ -406,13 +499,17 @@ export default function CheckoutPage() {
 
                       <div className="bg-gray-50 p-4 rounded-lg">
                         <h3 className="font-semibold mb-2">
-                          Adresse et date de livraison
+                          {formData.deliveryType === "MAGASIN"
+                            ? "Retrait en magasin"
+                            : "Livraison à domicile"}
                         </h3>
+                        {formData.deliveryType === "LIVRAISON" && (
+                          <p className="text-sm text-gray-600">
+                            {formData.address}
+                          </p>
+                        )}
                         <p className="text-sm text-gray-600">
-                          {formData.address}
-                        </p>
-                        <p className="text-sm text-gray-600">
-                          {formData.deliveryDate}
+                          Le {formData.deliveryDate}
                         </p>
                       </div>
 
@@ -427,7 +524,7 @@ export default function CheckoutPage() {
 
                       {formData.deliveryNotes && (
                         <div className="bg-gray-50 p-4 rounded-lg">
-                          <h3 className="font-semibold mb-2">Notes de livraison</h3>
+                          <h3 className="font-semibold mb-2">Notes</h3>
                           <p className="text-sm text-gray-600">
                             {formData.deliveryNotes}
                           </p>

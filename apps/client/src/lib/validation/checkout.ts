@@ -1,42 +1,63 @@
-import { z } from 'zod';
+import { z } from "zod";
+import { DeliveryType } from "../api/types";
 
 // Messages d'erreur en français
-const required = 'Ce champ est requis';
-const invalidEmail = 'Email invalide';
-const invalidPhone = 'Numéro de téléphone invalide';
+const required = "Ce champ est requis";
+const invalidEmail = "Email invalide";
+const invalidPhone = "Numéro de téléphone invalide";
 const minLength = (min: number) => `Minimum ${min} caractères`;
 
 // Regex pour téléphone tunisien
 const TUNISIA_PHONE_REGEX = /^(\+216|00216)?[2-9]\d{7}$/;
+// Regex pour date dd/MM/yyyy
+const DATE_REGEX = /^\d{2}\/\d{2}\/\d{4}$/;
 
 // Schema étape 1: Informations personnelles
 export const step1Schema = z.object({
   firstName: z.string().min(1, required).min(2, minLength(2)),
   lastName: z.string().min(1, required).min(2, minLength(2)),
   email: z.string().min(1, required).email(invalidEmail),
-  phone: z
+  phone: z.string().min(1, required).regex(TUNISIA_PHONE_REGEX, invalidPhone),
+});
+
+// Schema étape 2: Mode de récupération, adresse (optionnelle), date et heure
+export const step2Schema = z.object({
+  deliveryType: z.enum(
+    [DeliveryType.LIVRAISON, DeliveryType.MAGASIN],
+    required,
+  ),
+  address: z.string().optional(),
+  deliveryDate: z
     .string()
     .min(1, required)
-    .regex(TUNISIA_PHONE_REGEX, invalidPhone),
+    .regex(DATE_REGEX, "Format requis: jj/MM/aaaa"),
+  deliveryTime: z.string().min(1, required),
 });
 
-// Schema étape 2: Adresse et date de livraison
-export const step2Schema = z.object({
-  address: z.string().min(1, required).min(5, minLength(5)),
-  deliveryDate: z.string().min(1, required),
-});
-
-// Schema étape 3: Notes (optionnel)
+// Schema étape 3: Paiement + notes (optionnel)
 export const step3Schema = z.object({
   deliveryNotes: z.string().optional(),
-  paymentMethod: z.enum(['cash_on_delivery', 'bank_transfer']),
+  paymentMethod: z.enum(["cash_on_delivery", "bank_transfer"]),
 });
 
-// Schema complet formulaire
-export const checkoutFormSchema = z.object({
-  ...step1Schema.shape,
-  ...step2Schema.shape,
-  ...step3Schema.shape,
-});
+// Schema complet formulaire avec validation conditionnelle de l'adresse
+export const checkoutFormSchema = z
+  .object({
+    ...step1Schema.shape,
+    ...step2Schema.shape,
+    ...step3Schema.shape,
+  })
+  .refine(
+    (data) => {
+      if (data.deliveryType === "LIVRAISON") {
+        return data.address && data.address.trim().length >= 5;
+      }
+      return true;
+    },
+    {
+      message: "Adresse requise pour la livraison (minimum 5 caractères)",
+      path: ["address"],
+    },
+  );
 
 export type CheckoutFormSchema = z.infer<typeof checkoutFormSchema>;

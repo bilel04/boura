@@ -36,6 +36,12 @@ export class OrderItem {
   @Column({ name: 'bouquet_id', nullable: true })
   bouquetId?: string;
 
+  @Column({ name: 'bouquet_name' })
+  bouquetName!: string;
+
+  @Column({ name: 'bouquet_image', nullable: true })
+  bouquetImage?: string;
+
   // Composition custom (si CUSTOM)
   @Column({ type: 'jsonb', nullable: true, name: 'custom_composition' })
   customComposition?: {

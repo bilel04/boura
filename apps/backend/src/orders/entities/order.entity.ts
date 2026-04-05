@@ -27,6 +27,11 @@ export enum PaymentStatus {
   CANCELLED = 'CANCELLED',
 }
 
+export enum DeliveryType {
+  MAGASIN = 'MAGASIN',
+  LIVRAISON = 'LIVRAISON',
+}
+
 @Entity('orders')
 export class Order {
   @PrimaryGeneratedColumn('uuid')
@@ -49,14 +54,25 @@ export class Order {
   customerPhone!: string;
 
   // Livraison
-  @Column({ type: 'text', name: 'delivery_address' })
-  deliveryAddress!: string;
+  @Column({
+    type: 'enum',
+    enum: DeliveryType,
+    default: DeliveryType.LIVRAISON,
+    name: 'delivery_type',
+  })
+  deliveryType!: DeliveryType;
+
+  @Column({ type: 'text', name: 'delivery_address', nullable: true })
+  deliveryAddress?: string;
 
   @Column({ type: 'date', name: 'delivery_date' })
   deliveryDate!: Date;
 
+  @Column({ type: 'time', name: 'delivery_time', nullable: true })
+  deliveryTime?: string;
+
   @Column({ type: 'text', name: 'delivery_notes', nullable: true })
-  deliveryNotes!: string;
+  deliveryNotes?: string;
 
   // Montant
   @Column({ type: 'decimal', precision: 10, scale: 2, name: 'total_amount' })

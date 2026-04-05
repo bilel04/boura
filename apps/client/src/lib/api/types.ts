@@ -98,6 +98,8 @@ export interface CheckoutFormData {
 export interface OrderItem {
   productType: 'BOUQUET' | 'CUSTOM';
   bouquetId: string;
+  bouquetName: string;
+  bouquetImage?: string;
   quantity: number;
   unitPrice: number;
 }
@@ -106,13 +108,21 @@ export interface CreateOrderDTO {
   customerName: string;
   customerEmail: string;
   customerPhone: string;
-  deliveryAddress: string;
+  deliveryAddress?: string;
   deliveryDate: string;
+  deliveryTime?: string;
+  deliveryType: DeliveryType;
   deliveryNotes?: string;
+  verificationToken?: string; // Pour vérification avant confirmation
   items: OrderItem[];
   totalAmount: number;
 }
  
+export enum DeliveryType {
+  MAGASIN = 'MAGASIN',
+  LIVRAISON = 'LIVRAISON',
+}
+
 export enum OrderStatus {
   PENDING = 'PENDING',
   CONFIRMED = 'CONFIRMED',

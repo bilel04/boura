@@ -2,7 +2,7 @@
 
 import { useOrderByNumberWithToken } from "@/hooks/use-orders";
 import { OrderItem, OrderStatus, PaymentStatus } from "@/lib/api/types";
-import { formatPrice } from "@/lib/format";
+import { formatDate, formatPrice } from "@/lib/format";
 import {
   AlertCircle,
   CheckCircle,
@@ -12,6 +12,7 @@ import {
   Phone,
   Truck,
 } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useEffect } from "react";
@@ -24,7 +25,7 @@ export default function OrderConfirmationPage() {
   const token = searchParams.get("token");
 
   //const { data: order, isLoading, isError } = useOrderByNumber(orderNumber, token);
-  
+
   useEffect(() => {
     if (!token) {
       // Proposer de vérifier avec email
@@ -37,7 +38,6 @@ export default function OrderConfirmationPage() {
     isLoading,
     isError,
   } = useOrderByNumberWithToken(orderNumber, token || "");
-
 
   useEffect(() => {
     // Scroll to top
@@ -132,14 +132,21 @@ export default function OrderConfirmationPage() {
               <div className="flex items-center gap-2 mb-3">
                 <Truck className="w-5 h-5 text-[#2d5f3f]" />
                 <h3 className="font-semibold text-gray-900">
-                  Adresse de livraison
+                  {order.deliveryType === "LIVRAISON"
+                    ? "Adresse de livraison"
+                    : "Retrait en magasin"}
                 </h3>
               </div>
               <div className="space-y-1 text-sm text-gray-600">
                 <p>{order.deliveryAddress}</p>
                 <p className="font-semibold">
-                  Date de livraison:{" "}
-                  {new Date(order.deliveryDate).toLocaleDateString()}
+                  Date:{" "}
+                  <b>
+                    {formatDate(order.deliveryDate)} à{" "}
+                    {order.deliveryTime
+                      ? order.deliveryTime
+                      : "heure à confirmer"}
+                  </b>
                 </p>
               </div>
             </div>
@@ -149,7 +156,7 @@ export default function OrderConfirmationPage() {
               <div className="flex items-center gap-2 mb-3">
                 <CreditCard className="w-5 h-5 text-[#2d5f3f]" />
                 <h3 className="font-semibold text-gray-900">
-                  Mode de paiement
+                  Paiement en espèces
                 </h3>
               </div>
               <p className="text-xs text-gray-500 mt-1">
@@ -198,17 +205,40 @@ export default function OrderConfirmationPage() {
                 key={index}
                 className="flex justify-between items-center py-3 border-b last:border-0"
               >
-                <div>
-                  <p className="font-medium text-gray-900">
-                    Bouquet #{item.bouquetId}
-                  </p>
-                  <p className="text-sm text-gray-600">
-                    Quantité: {item.quantity}
-                  </p>
+                <div className="relative w-20 h-20 flex-shrink-0 rounded-lg overflow-hidden bg-gray-100">
+                  {item.bouquetImage ? (
+                    <Image
+                      src={item.bouquetImage}
+                      alt={item.bouquetName}
+                      fill
+                      className="object-cover"
+                    />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center text-2xl">
+                      🌸
+                    </div>
+                  )}
                 </div>
-                <p className="font-semibold text-gray-900">
-                  {formatPrice(item.unitPrice * item.quantity)}
-                </p>
+                <div className="flex-1 min-w-0 px-4">
+                  <div className="flex items-start justify-between gap-4">
+                    <div>
+                      <p className="font-semibold text-gray-900 mb-1">
+                        Bouquet: {item.bouquetName}  
+                      </p>
+                      <p className="text-sm text-gray-600">
+                        Prix unitaire: {formatPrice(item.unitPrice)} 
+                      </p>
+                       <p className="text-sm text-gray-600">
+                        Quantité: {item.quantity}
+                      </p>
+                    </div>
+
+                    {/* Prix total */}
+                    <p className="font-bold text-gray-900 text-lg">
+                      {formatPrice(item.unitPrice * item.quantity)}
+                    </p>
+                  </div>
+                </div>
               </div>
             ))}
           </div>

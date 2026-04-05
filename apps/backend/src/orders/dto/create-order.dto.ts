@@ -5,6 +5,7 @@ import {
   IsDateString,
   IsEmail,
   IsEnum,
+  IsNotEmpty,
   IsNumber,
   IsOptional,
   IsString,
@@ -15,6 +16,7 @@ import {
 } from 'class-validator';
 import { Column } from 'typeorm';
 import { ProductType } from '../entities/order-item.entity';
+import { DeliveryType } from '../entities/order.entity';
 
 export class CustomCompositionItemDto {
   @Column({ name: 'product_id' })
@@ -49,6 +51,18 @@ export class OrderItemDto {
   @IsOptional()
   bouquetId?: string;
 
+  @Column({
+   name: 'bouquet_name',
+  })
+  @IsNotEmpty()
+  @IsString()
+  bouquetName!: string;
+
+  @Column({name: 'bouquet_image'})
+  @IsOptional()
+  @IsString()
+  bouquetImage?: string;
+
   @Column({ name: 'custom_composition' })
   @IsArray()
   @ValidateNested({ each: true })
@@ -81,13 +95,27 @@ export class CreateOrderDto {
   })
   customerPhone!: string;
 
+  @Column({
+    type: 'enum',
+    enum: DeliveryType,
+    name: 'delivery_type',
+  })
+  @IsEnum(DeliveryType)
+  deliveryType!: DeliveryType;
+
   @Column({ name: 'delivery_address' })
   @IsString()
-  deliveryAddress!: string;
+  @IsOptional()
+  deliveryAddress?: string;
 
   @Column({ name: 'delivery_date' })
   @IsDateString()
   deliveryDate!: string;
+
+  @Column({ name: 'delivery_time' })
+  @IsString()
+  @IsOptional()
+  deliveryTime?: string;
 
   @Column({ name: 'delivery_notes' })
   @IsString()
