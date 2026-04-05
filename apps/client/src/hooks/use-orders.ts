@@ -1,3 +1,5 @@
+import { useToast } from "@/contexts/toast";
+import { ApiError } from "@/lib/api/api-client";
 import ordersService from "@/lib/api/orders-service";
 import type { CreateOrderDTO, Order } from "@/lib/api/types";
 import { useMutation, useQuery, UseQueryOptions } from "@tanstack/react-query";
@@ -58,8 +60,19 @@ export function useOrderByNumber(
 export function useOrderByNumberWithToken(orderNumber: string, token: string) {
   return useQuery({
     queryKey: ["order", orderNumber, token],
-    queryFn: () => ordersService.getOrderByNumberWithToken(orderNumber, token),
+    queryFn: async () => {
+      try {
+        return await ordersService.getOrderByNumberWithToken(
+          orderNumber,
+          token,
+        );
+      } catch (err) {
+        // Erreur déjà gérée par intercepteur
+        throw err;
+      }
+    },
     enabled: !!orderNumber && !!token,
+    retry: false, // Pas de retry sur 404/403
   });
 }
 
@@ -69,8 +82,13 @@ export function useOrderByNumberWithToken(orderNumber: string, token: string) {
 
 export function useVerifyOrder() {
   return useMutation({
-    mutationFn: ({ orderNumber, email }: { orderNumber: string; email: string }) =>
-      ordersService.verifyOrder(orderNumber, email),
+    mutationFn: ({
+      orderNumber,
+      email,
+    }: {
+      orderNumber: string;
+      email: string;
+    }) => ordersService.verifyOrder(orderNumber, email),
   });
 }
 

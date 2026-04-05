@@ -6,6 +6,7 @@ import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
 import { CartProvider } from "@/contexts/cart";
 import { ToastProvider } from "@/contexts/toast";
+import { ErrorBoundary } from "@/components/errors/error-boundary";
 
 const playfair = Playfair_Display({
   subsets: ["latin"],
@@ -175,15 +176,17 @@ export default function RootLayout({
         */}
       </head>
       <body className="font-body antialiased">
-        <QueryProvider>
-          <CartProvider>
-            <ToastProvider>
-              <Header />
-              <main className="pt-0">{children}</main>
-              <Footer />
-            </ToastProvider>
-          </CartProvider>
-        </QueryProvider>
+        <ErrorBoundary>
+          <QueryProvider>
+            <CartProvider>
+              <ToastProvider>
+                <Header />
+                <main className="pt-0">{children}</main>
+                <Footer />
+              </ToastProvider>
+            </CartProvider>
+          </QueryProvider>
+        </ErrorBoundary>
       </body>
     </html>
   );
