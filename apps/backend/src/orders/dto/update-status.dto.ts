@@ -1,0 +1,10 @@
+import { IsEnum } from 'class-validator';
+import { OrderStatus } from '../entities/order.entity';
+
+export class UpdateStatusDto {
+  @IsEnum(OrderStatus, {
+    message:
+      'Statut invalide. Doit être: PENDING, CONFIRMED, PREPARING, READY, DELIVERED ou CANCELLED',
+  })
+  status!: OrderStatus;
+}

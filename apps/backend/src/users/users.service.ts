@@ -1,0 +1,136 @@
+import {
+  Injectable,
+  NotFoundException,
+  ConflictException,
+  BadRequestException,
+} from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import * as bcryptjs from 'bcryptjs';
+import { User } from './entities/user.entity';
+import { CreateUserDto } from './dto/create-user.dto';
+import { UpdateUserDto } from './dto/update-user.dto';
+
+@Injectable()
+export class UsersService {
+  constructor(
+    @InjectRepository(User)
+    private usersRepository: Repository<User>,
+  ) {}
+
+  async findAll(): Promise<User[]> {
+    return this.usersRepository.find({
+      select: [
+        'id',
+        'email',
+        'name',
+        'role',
+        'isActive',
+        'lastLoginAt',
+        'createdAt',
+        'updatedAt',
+      ],
+      order: { createdAt: 'DESC' },
+    });
+  }
+
+  async findOne(id: string): Promise<User> {
+    const user = await this.usersRepository.findOne({
+      where: { id },
+      select: [
+        'id',
+        'email',
+        'name',
+        'role',
+        'isActive',
+        'lastLoginAt',
+        'createdAt',
+        'updatedAt',
+      ],
+    });
+
+    if (!user) {
+      throw new NotFoundException(`User avec ID ${id} introuvable`);
+    }
+
+    return user;
+  }
+
+  async create(createUserDto: CreateUserDto): Promise<User> {
+    const { email, password, name, role, isActive } = createUserDto;
+
+    // Vérifier si email existe déjà
+    const existingUser = await this.usersRepository.findOne({
+      where: { email },
+    });
+
+    if (existingUser) {
+      throw new ConflictException('Un utilisateur avec cet email existe déjà');
+    }
+
+    // Hash password
+    const passwordHash = await bcryptjs.hash(password, 10);
+
+    // Créer user
+    const user = this.usersRepository.create({
+      email,
+      passwordHash,
+      name,
+      role,
+      isActive: isActive,
+    });
+
+    const savedUser = await this.usersRepository.save(user);
+
+    // Retourner sans password_hash
+    const { passwordHash: passwordH, ...result } = savedUser;
+    return result as User;
+  }
+
+  async update(id: string, updateUserDto: UpdateUserDto): Promise<User> {
+    const user = await this.findOne(id);
+
+    // Si email change, vérifier qu'il n'existe pas déjà
+    if (updateUserDto.email && updateUserDto.email !== user.email) {
+      const existingUser = await this.usersRepository.findOne({
+        where: { email: updateUserDto.email },
+      });
+
+      if (existingUser) {
+        throw new ConflictException(
+          'Un utilisateur avec cet email existe déjà',
+        );
+      }
+    }
+
+    // Si password change, hasher
+    if (updateUserDto.password) {
+      updateUserDto['password_hash'] = await bcryptjs.hash(
+        updateUserDto.password,
+        10,
+      );
+      delete updateUserDto.password; // Supprimer password en clair
+    }
+
+    // Mettre à jour
+    await this.usersRepository.update(id, updateUserDto);
+
+    return this.findOne(id);
+  }
+
+  async remove(id: string): Promise<{ message: string }> {
+    const user = await this.findOne(id);
+
+    // Soft delete: mettre is_active à false
+    await this.usersRepository.update(id, { isActive: false });
+
+    return {
+      message: `Utilisateur ${user.email} désactivé avec succès`,
+    };
+  }
+
+  // Helper pour Auth module (déjà utilisé)
+  async findByEmail(email: string): Promise<User | null> {
+    return this.usersRepository.findOne({ where: { email } });
+  }
+}
