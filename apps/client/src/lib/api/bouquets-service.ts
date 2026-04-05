@@ -1,12 +1,12 @@
-import apiClient from './api-client';
-import type { Bouquet, GetBouquetsParams, PaginatedResponse } from './types';
+import apiClient from "./api-client";
+import type { Bouquet, GetBouquetsParams, PaginatedResponse } from "./types";
 
 // API endpoints
 const ENDPOINTS = {
-  BOUQUETS: '/bouquets',
+  BOUQUETS: "/bouquets",
   BOUQUET_BY_ID: (id: string) => `/bouquets/${id}`,
   BOUQUET_BY_SLUG: (slug: string) => `/bouquets/slug/${slug}`,
-  FEATURED_BOUQUETS: '/bouquets/featured',
+  FEATURED_BOUQUETS: "/bouquets/featured",
 };
 
 // Service pour les bouquets
@@ -14,10 +14,39 @@ export const bouquetsService = {
   /**
    * Récupérer tous les bouquets avec pagination
    */
-  async getBouquets(params?: GetBouquetsParams): Promise<PaginatedResponse<Bouquet>> {
-    const response = await apiClient.get<PaginatedResponse<Bouquet>>(ENDPOINTS.BOUQUETS, {
-      params,
+  async getBouquets(
+    params: GetBouquetsParams,
+  ): Promise<PaginatedResponse<Bouquet>> {
+    const {
+      page = 1,
+      limit = 12,
+      search,
+      categories,
+      minPrice,
+      maxPrice,
+      sortBy,
+    } = params;
+
+    const queryParams = new URLSearchParams({
+      page: page.toString(),
+      limit: limit.toString(),
     });
+
+    if (search) queryParams.append("search", search);
+    if (categories && categories.length > 0) {
+      categories.forEach((cat: string) =>
+        queryParams.append("categories[]", cat),
+      );
+    }
+    if (minPrice !== undefined)
+      queryParams.append("minPrice", minPrice.toString());
+    if (maxPrice !== undefined)
+      queryParams.append("maxPrice", maxPrice.toString());
+    if (sortBy) queryParams.append("sortBy", sortBy);
+
+    const response = await apiClient.get<PaginatedResponse<Bouquet>>(
+      `${ENDPOINTS.BOUQUETS}?${queryParams.toString()}`,
+    );
     return response.data;
   },
 
@@ -25,12 +54,11 @@ export const bouquetsService = {
    * Récupérer les bouquets featured
    */
   async getFeaturedBouquets(): Promise<Bouquet[]> {
-  const response = await apiClient.get(ENDPOINTS.FEATURED_BOUQUETS);
-  
-  
-  // Adapter selon ce que tu vois dans la console
-  return response.data.data ?? response.data ?? [];
-},
+    const response = await apiClient.get(ENDPOINTS.FEATURED_BOUQUETS);
+
+    // Adapter selon ce que tu vois dans la console
+    return response.data.data ?? response.data ?? [];
+  },
 
   /**
    * Récupérer un bouquet par ID
@@ -44,7 +72,9 @@ export const bouquetsService = {
    * Récupérer un bouquet par slug
    */
   async getBouquetBySlug(slug: string): Promise<Bouquet> {
-    const response = await apiClient.get<Bouquet>(ENDPOINTS.BOUQUET_BY_SLUG(slug));
+    const response = await apiClient.get<Bouquet>(
+      ENDPOINTS.BOUQUET_BY_SLUG(slug),
+    );
     return response.data;
   },
 };

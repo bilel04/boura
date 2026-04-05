@@ -51,18 +51,21 @@ export interface Bouquet {
 export interface GetBouquetsParams {
   page?: number;
   limit?: number;
-  featured?: boolean;
   search?: string;
-  category?: string;
+  categories?: string[];
+  minPrice?: number;
+  maxPrice?: number;
+  sortBy?: "price_asc" | "price_desc" | "name_asc" | "name_desc" | "newest";
 }
 
 export interface PaginatedResponse<T> {
   data: T[];
-  meta: {
+  pagination: {
     page: number;
     limit: number;
     total: number;
     totalPages: number;
+    hasMore: boolean;
   };
 }
 
@@ -84,26 +87,26 @@ export interface CheckoutFormData {
   lastName: string;
   email: string;
   phone: string;
- 
+
   // Adresse de livraison
   address: string;
   city: string;
   postalCode: string;
   region: string;
- 
+
   // Notes (optionnel)
   notes?: string;
 }
- 
+
 export interface OrderItem {
-  productType: 'BOUQUET' | 'CUSTOM';
+  productType: "BOUQUET" | "CUSTOM";
   bouquetId: string;
   bouquetName: string;
   bouquetImage?: string;
   quantity: number;
   unitPrice: number;
 }
- 
+
 export interface CreateOrderDTO {
   customerName: string;
   customerEmail: string;
@@ -117,27 +120,27 @@ export interface CreateOrderDTO {
   items: OrderItem[];
   totalAmount: number;
 }
- 
+
 export enum DeliveryType {
-  MAGASIN = 'MAGASIN',
-  LIVRAISON = 'LIVRAISON',
+  MAGASIN = "MAGASIN",
+  LIVRAISON = "LIVRAISON",
 }
 
 export enum OrderStatus {
-  PENDING = 'PENDING',
-  CONFIRMED = 'CONFIRMED',
-  PREPARING = 'PREPARING',
-  READY = 'READY',
-  DELIVERED = 'DELIVERED',
-  CANCELLED = 'CANCELLED',
+  PENDING = "PENDING",
+  CONFIRMED = "CONFIRMED",
+  PREPARING = "PREPARING",
+  READY = "READY",
+  DELIVERED = "DELIVERED",
+  CANCELLED = "CANCELLED",
 }
 
 export enum PaymentStatus {
-  PENDING = 'PENDING',
-  PAID = 'PAID',
-  FAILED = 'FAILED',
-  REFUNDED = 'REFUNDED',
-  CANCELLED = 'CANCELLED',
+  PENDING = "PENDING",
+  PAID = "PAID",
+  FAILED = "FAILED",
+  REFUNDED = "REFUNDED",
+  CANCELLED = "CANCELLED",
 }
 
 export interface Order extends CreateOrderDTO {
@@ -151,9 +154,9 @@ export interface Order extends CreateOrderDTO {
   createdAt: string;
   updatedAt: string;
 }
- 
+
 export type CheckoutStep = 1 | 2 | 3 | 4;
- 
+
 export interface CheckoutStepConfig {
   number: CheckoutStep;
   title: string;

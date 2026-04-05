@@ -1,7 +1,7 @@
 import {
-    ConflictException,
-    Injectable,
-    NotFoundException
+  ConflictException,
+  Injectable,
+  NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -12,6 +12,16 @@ import { CreateBouquetDto } from './dto/create-bouquet.dto';
 import { UpdateBouquetDto } from './dto/update-bouquet.dto';
 import { BouquetComposition } from './entities/bouquet-composition.entity';
 import { Bouquet } from './entities/bouquet.entity';
+
+interface FindAllParams {
+  page: number;
+  limit: number;
+  search?: string;
+  categories?: string[];
+  minPrice?: number;
+  maxPrice?: number;
+  sortBy?: 'price_asc' | 'price_desc' | 'name_asc' | 'name_desc' | 'newest';
+}
 
 @Injectable()
 export class BouquetsService {
@@ -25,6 +35,86 @@ export class BouquetsService {
     @InjectRepository(Category)
     private categoriesRepository: Repository<Category>,
   ) {}
+
+  async findAllPaginated(params: FindAllParams) {
+    const {
+      page = 1,
+      limit = 12,
+      search,
+      categories,
+      minPrice,
+      maxPrice,
+      sortBy = 'newest',
+    } = params;
+
+    // Query builder
+    const query = this.bouquetsRepository.createQueryBuilder('bouquet');
+
+    // Filtre recherche
+    if (search) {
+      query.andWhere(
+        '(bouquet.name ILIKE :search OR bouquet.description ILIKE :search)',
+        { search: `%${search}%` },
+      );
+    }
+
+    // Filtre catégories
+    if (categories && categories.length > 0) {
+      query.andWhere('bouquet.category IN (:...categories)', { categories });
+    }
+
+    // Filtre prix
+    if (minPrice !== undefined && maxPrice !== undefined) {
+      query.andWhere('bouquet.price BETWEEN :minPrice AND :maxPrice', {
+        minPrice,
+        maxPrice,
+      });
+    } else if (minPrice !== undefined) {
+      query.andWhere('bouquet.price >= :minPrice', { minPrice });
+    } else if (maxPrice !== undefined) {
+      query.andWhere('bouquet.price <= :maxPrice', { maxPrice });
+    }
+
+    // Tri
+    switch (sortBy) {
+      case 'price_asc':
+        query.orderBy('bouquet.price', 'ASC');
+        break;
+      case 'price_desc':
+        query.orderBy('bouquet.price', 'DESC');
+        break;
+      case 'name_asc':
+        query.orderBy('bouquet.name', 'ASC');
+        break;
+      case 'name_desc':
+        query.orderBy('bouquet.name', 'DESC');
+        break;
+      case 'newest':
+      default:
+        query.orderBy('bouquet.created_at', 'DESC');
+        break;
+    }
+
+    // Pagination
+    const skip = (page - 1) * limit;
+    query.skip(skip).take(limit);
+
+    // Exécuter
+    const [data, total] = await query.getManyAndCount();
+
+    const totalPages = Math.ceil(total / limit);
+
+    return {
+      data,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages,
+        hasMore: page < totalPages,
+      },
+    };
+  }
 
   // Public: Liste bouquets actifs (optionnel: filter par catégorie)
   async findAllPublic(categorySlug?: string): Promise<Bouquet[]> {

@@ -162,7 +162,7 @@ export default function CheckoutPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 py-12 mt-48">
+    <div className="min-h-screen bg-gray-50 mt-48 transition-colors duration-500">
       <div className="container mx-auto px-4 max-w-6xl">
         {/* Progress Steps */}
         <div className="mb-8">
