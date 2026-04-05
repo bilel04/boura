@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { Playfair_Display, Inter } from "next/font/google";
 import "./globals.css";
 import { QueryProvider } from "@/lib/providers/query-provider";
@@ -7,6 +6,7 @@ import { Footer } from "@/components/layout/footer";
 import { CartProvider } from "@/contexts/cart";
 import { ToastProvider } from "@/contexts/toast";
 import { ErrorBoundary } from "@/components/errors/error-boundary";
+import { Metadata, Viewport } from "next";
 
 const playfair = Playfair_Display({
   subsets: ["latin"],
@@ -96,7 +96,6 @@ export const metadata: Metadata = {
   manifest: "/site.webmanifest",
 
   // Theme Color
-  themeColor: "#2d5f3f",
 
   // Open Graph
   openGraph: {
@@ -128,14 +127,6 @@ export const metadata: Metadata = {
     images: ["/og-image.jpg"],
   },
 
-  // Viewport
-  viewport: {
-    width: "device-width",
-    initialScale: 1,
-    maximumScale: 5,
-    themeColor: "#2d5f3f",
-  },
-
   // Verification (à remplir après création des comptes)
   verification: {
     // google: 'your-google-verification-code',
@@ -149,6 +140,13 @@ export const metadata: Metadata = {
   alternates: {
     canonical: "/",
   },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#2d5f3f",
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 5,
 };
 
 export default function RootLayout({

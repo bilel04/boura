@@ -57,7 +57,7 @@ const config: Config = {
     },
   },
   plugins: [
-    import("tailwindcss-animate"), 
+    require("tailwindcss-animate"), 
   ],
 };
 

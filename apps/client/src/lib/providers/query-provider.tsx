@@ -28,13 +28,6 @@ export function QueryProvider({ children }: { children: React.ReactNode }) {
 
             // Stale time
             staleTime: 5 * 60 * 1000, // 5 minutes
-
-            // Error handling global
-            onError: (error) => {
-              if (error instanceof ApiError) {
-                console.error('Query error:', error.messages);
-              }
-            },
           },
           mutations: {
             // Retry pour mutations
