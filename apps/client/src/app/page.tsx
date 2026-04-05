@@ -1,20 +1,20 @@
 "use client";
 
-import { QuickCategories } from "@/components/quick-categories";
 import { ProductCard } from "@/components/cards/product-card";
-import { ProductGridSkeleton } from "@/components/loading/product-card-skeleton";
-import { ErrorState } from "@/components/errors/error-state";
 import { NoProductsState } from "@/components/errors/empty-state";
-import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ErrorState } from "@/components/errors/error-state";
+import { ProductGridSkeleton } from "@/components/loading/product-card-skeleton";
+import { QuickCategories } from "@/components/quick-categories";
 import { useFeaturedBouquets } from "@/hooks/use-bouquets";
 import { transformBouquetsToCards } from "@/lib/api/transform-utils";
+import { ArrowRight } from "lucide-react";
+import Link from "next/link";
 
 export default function HomePage() {
   // Simulation des états (à remplacer par React Query plus tard)
   /* const isLoading = false;
   const isError = false; */
-  const { data: bouquets, isLoading, isError, refetch } = useFeaturedBouquets();
+  const { data: bouquets, isLoading, isError } = useFeaturedBouquets();
   const featuredProducts = bouquets ? transformBouquetsToCards(bouquets) : [];
 
   // JSON-LD Schema pour rich snippets Google
