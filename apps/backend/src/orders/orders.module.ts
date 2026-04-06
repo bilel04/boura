@@ -9,9 +9,10 @@ import {
   OrdersPublicController,
   OrdersAdminController,
 } from './orders.controller';
+import { RedisModule } from 'src/redis/redis.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Order, OrderItem, Product, Bouquet])],
+  imports: [TypeOrmModule.forFeature([Order, OrderItem, Product, Bouquet]), RedisModule],
   controllers: [OrdersPublicController, OrdersAdminController],
   providers: [OrdersService],
   exports: [TypeOrmModule, OrdersService],

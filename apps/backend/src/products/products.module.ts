@@ -1,14 +1,15 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { RedisModule } from 'src/redis/redis.module';
 import { Product } from './entities/product.entity';
-import { ProductsService } from './products.service';
 import {
-  ProductsPublicController,
   ProductsAdminController,
+  ProductsPublicController,
 } from './products.controller';
+import { ProductsService } from './products.service';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Product])],
+  imports: [TypeOrmModule.forFeature([Product]), RedisModule],
   controllers: [ProductsPublicController, ProductsAdminController],
   providers: [ProductsService],
   exports: [TypeOrmModule, ProductsService],

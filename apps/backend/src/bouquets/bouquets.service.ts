@@ -1,5 +1,6 @@
 import {
   ConflictException,
+  Inject,
   Injectable,
   Logger,
   NotFoundException,
@@ -13,6 +14,8 @@ import { CreateBouquetDto } from './dto/create-bouquet.dto';
 import { UpdateBouquetDto } from './dto/update-bouquet.dto';
 import { BouquetComposition } from './entities/bouquet-composition.entity';
 import { Bouquet } from './entities/bouquet.entity';
+import { Redis } from '@upstash/redis';
+import { RedisService } from 'src/redis/redis.service';
 
 interface FindAllParams {
   page: number;
@@ -37,6 +40,7 @@ export class BouquetsService {
     private productsRepository: Repository<Product>,
     @InjectRepository(Category)
     private categoriesRepository: Repository<Category>,
+    private redisService: RedisService,
   ) {}
 
   async findAllPaginated(params: FindAllParams) {
@@ -49,6 +53,14 @@ export class BouquetsService {
       maxPrice,
       sortBy = 'newest',
     } = params;
+
+    const cacheKey = `bouquets:${JSON.stringify(params)}`;
+
+    const cached = await this.redisService.get(cacheKey);
+
+    if (cached) {
+      return cached;
+    }
 
     // Query builder
     const query = this.bouquetsRepository.createQueryBuilder('bouquet');
@@ -107,6 +119,22 @@ export class BouquetsService {
 
     const totalPages = Math.ceil(total / limit);
 
+    // 3. Set cache (5 minutes)
+    await this.redisService.set(
+      cacheKey,
+      {
+        data,
+        pagination: {
+          page,
+          limit,
+          total,
+          totalPages,
+          hasMore: page < totalPages,
+        },
+      },
+      300,
+    );
+
     return {
       data,
       pagination: {
@@ -157,6 +185,11 @@ export class BouquetsService {
   }
 
   async findOne(id: string): Promise<Bouquet> {
+    const cacheKey = `bouquet:${id}`;
+
+    const cached: Bouquet | null = await this.redisService.get(cacheKey);
+    if (cached) return cached;
+
     const bouquet = await this.bouquetsRepository.findOne({
       where: { id },
       relations: ['category', 'compositions', 'compositions.product'],
@@ -165,6 +198,8 @@ export class BouquetsService {
     if (!bouquet) {
       throw new NotFoundException(`Bouquet avec ID ${id} introuvable`);
     }
+
+    await this.redisService.set(cacheKey, bouquet, 600); // 10 min
 
     return bouquet;
   }

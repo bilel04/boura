@@ -11,6 +11,7 @@ import { QueryProductsDto } from './dto/query-products.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { UpdateStockDto } from './dto/update-stock.dto';
 import { Product } from './entities/product.entity';
+import { RedisService } from 'src/redis/redis.service';
 
 export interface PaginatedProducts {
   data: Product[];
@@ -27,10 +28,15 @@ export class ProductsService {
   constructor(
     @InjectRepository(Product)
     private productsRepository: Repository<Product>,
+    private redisService: RedisService,
   ) {}
 
   // Public: Liste avec search, filters et pagination
   async findAll(query: QueryProductsDto): Promise<PaginatedProducts> {
+    const cacheKey = `products:list:${JSON.stringify(query)}`;
+    const cached = await this.redisService.get<PaginatedProducts>(cacheKey);
+    if (cached) return cached;
+
     const {
       page = 1,
       limit = 20,
@@ -80,23 +86,37 @@ export class ProductsService {
 
     const [data, total] = await queryBuilder.getManyAndCount();
 
-    return {
+    const result: PaginatedProducts = {
       data,
       total,
       page,
       limit,
       totalPages: Math.ceil(total / limit),
     };
+
+    await this.redisService.set(cacheKey, result, 300); // 5 min
+    return result;
   }
 
   // Admin: Liste tous (sans pagination par défaut)
   async findAllAdmin(): Promise<Product[]> {
-    return this.productsRepository.find({
+    const cacheKey = 'products:admin';
+    const cached = await this.redisService.get<Product[]>(cacheKey);
+    if (cached) return cached;
+
+    const result = await this.productsRepository.find({
       order: { createdAt: 'DESC' },
     });
+
+    await this.redisService.set(cacheKey, result, 300); // 5 min
+    return result;
   }
 
   async findOne(id: string): Promise<Product> {
+    const cacheKey = `product:${id}`;
+    const cached = await this.redisService.get<Product>(cacheKey);
+    if (cached) return cached;
+
     const product = await this.productsRepository.findOne({
       where: { id },
     });
@@ -105,6 +125,7 @@ export class ProductsService {
       throw new NotFoundException(`Produit avec ID ${id} introuvable`);
     }
 
+    await this.redisService.set(cacheKey, product, 600); // 10 min
     return product;
   }
 
@@ -112,6 +133,12 @@ export class ProductsService {
     const product = this.productsRepository.create(createProductDto);
     const saved = await this.productsRepository.save(product);
     this.logger.log(`Produit créé: "${saved.name}" (ID: ${saved.id})`);
+
+    await Promise.all([
+      this.redisService.del('products:admin'),
+      this.redisService.del('products:low_stock'),
+    ]);
+
     return saved;
   }
 
@@ -119,6 +146,12 @@ export class ProductsService {
     await this.findOne(id); // Vérifier existence
 
     await this.productsRepository.update(id, updateProductDto);
+
+    await Promise.all([
+      this.redisService.del(`product:${id}`),
+      this.redisService.del('products:admin'),
+      this.redisService.del('products:low_stock'),
+    ]);
 
     return this.findOne(id);
   }
@@ -129,6 +162,12 @@ export class ProductsService {
     // Soft delete
     await this.productsRepository.update(id, { isAvailable: false });
     this.logger.log(`Produit désactivé: "${product.name}" (ID: ${id})`);
+
+    await Promise.all([
+      this.redisService.del(`product:${id}`),
+      this.redisService.del('products:admin'),
+      this.redisService.del('products:low_stock'),
+    ]);
 
     return {
       message: `Produit "${product.name}" désactivé avec succès`,
@@ -169,17 +208,30 @@ export class ProductsService {
     });
     this.logger.log(`Stock mis à jour: produit ${id} - ${operation} ${quantity} → stock: ${newStock}`);
 
+    await Promise.all([
+      this.redisService.del(`product:${id}`),
+      this.redisService.del('products:admin'),
+      this.redisService.del('products:low_stock'),
+    ]);
+
     return this.findOne(id);
   }
 
   // Helper: Produits stock faible
   async findLowStock(): Promise<Product[]> {
-    return this.productsRepository
+    const cacheKey = 'products:low_stock';
+    const cached = await this.redisService.get<Product[]>(cacheKey);
+    if (cached) return cached;
+
+    const result = await this.productsRepository
       .createQueryBuilder('product')
       .where('product.stockQuantity <= product.stockAlertThreshold')
       .andWhere('product.isAvailable = :available', { available: true })
       .orderBy('product.stockQuantity', 'ASC')
       .getMany();
+
+    await this.redisService.set(cacheKey, result, 120); // 2 min (données sensibles)
+    return result;
   }
 
   // Helper: Vérifier stock disponible

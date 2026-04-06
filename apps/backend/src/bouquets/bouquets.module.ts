@@ -9,10 +9,12 @@ import {
   BouquetsPublicController,
   BouquetsAdminController,
 } from './bouquets.controller';
+import { RedisModule } from 'src/redis/redis.module';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([Bouquet, BouquetComposition, Product, Category]),
+    RedisModule,
   ],
   controllers: [BouquetsPublicController, BouquetsAdminController],
   providers: [BouquetsService],
