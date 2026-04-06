@@ -1,6 +1,7 @@
 import {
     BadRequestException,
     Injectable,
+    Logger,
     NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -21,6 +22,8 @@ export interface PaginatedProducts {
 
 @Injectable()
 export class ProductsService {
+  private readonly logger = new Logger(ProductsService.name);
+
   constructor(
     @InjectRepository(Product)
     private productsRepository: Repository<Product>,
@@ -107,7 +110,9 @@ export class ProductsService {
 
   async create(createProductDto: CreateProductDto): Promise<Product> {
     const product = this.productsRepository.create(createProductDto);
-    return this.productsRepository.save(product);
+    const saved = await this.productsRepository.save(product);
+    this.logger.log(`Produit créé: "${saved.name}" (ID: ${saved.id})`);
+    return saved;
   }
 
   async update(id: string, updateProductDto: UpdateProductDto): Promise<Product> {
@@ -123,6 +128,7 @@ export class ProductsService {
 
     // Soft delete
     await this.productsRepository.update(id, { isAvailable: false });
+    this.logger.log(`Produit désactivé: "${product.name}" (ID: ${id})`);
 
     return {
       message: `Produit "${product.name}" désactivé avec succès`,
@@ -161,6 +167,7 @@ export class ProductsService {
     await this.productsRepository.update(id, {
       stockQuantity: newStock,
     });
+    this.logger.log(`Stock mis à jour: produit ${id} - ${operation} ${quantity} → stock: ${newStock}`);
 
     return this.findOne(id);
   }

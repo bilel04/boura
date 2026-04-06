@@ -1,5 +1,6 @@
 import {
   Injectable,
+  Logger,
   NotFoundException,
   BadRequestException,
 } from '@nestjs/common';
@@ -14,6 +15,8 @@ import { UpdateStatusDto } from './dto/update-status.dto';
 
 @Injectable()
 export class OrdersService {
+  private readonly logger = new Logger(OrdersService.name);
+
   // Transitions autorisées par statut
   private readonly ALLOWED_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
     [OrderStatus.PENDING]: [OrderStatus.CONFIRMED, OrderStatus.CANCELLED],
@@ -213,6 +216,7 @@ export class OrdersService {
       // TODO in prod
       //await this.sendOrderConfirmationEmail(savedOrder);
 
+      this.logger.log(`Commande créée: ${finalOrder.orderNumber} - ${finalOrder.customerEmail} - ${finalOrder.totalAmount}€`);
       return finalOrder;
     });
   }
@@ -232,6 +236,7 @@ export class OrdersService {
     }
 
     await this.ordersRepository.update(id, { status: newStatus });
+    this.logger.log(`Statut commande ${order.orderNumber} mis à jour: ${order.status} → ${newStatus}`);
 
     return this.findOne(id);
   }

@@ -1,6 +1,7 @@
 import {
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -25,6 +26,8 @@ interface FindAllParams {
 
 @Injectable()
 export class BouquetsService {
+  private readonly logger = new Logger(BouquetsService.name);
+
   constructor(
     @InjectRepository(Bouquet)
     private bouquetsRepository: Repository<Bouquet>,
@@ -195,7 +198,9 @@ export class BouquetsService {
       }
     }
 
-    return this.findOne(savedBouquet.id);
+    const result = await this.findOne(savedBouquet.id);
+    this.logger.log(`Bouquet créé: "${result.name}" (ID: ${result.id})`);
+    return result;
   }
 
   async update(
@@ -227,6 +232,7 @@ export class BouquetsService {
 
     // Soft delete
     await this.bouquetsRepository.update(id, { isAvailable: false });
+    this.logger.log(`Bouquet désactivé: "${bouquet.name}" (ID: ${id})`);
 
     return {
       message: `Bouquet "${bouquet.name}" désactivé avec succès`,

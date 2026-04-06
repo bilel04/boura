@@ -1,5 +1,6 @@
 import {
   Injectable,
+  Logger,
   NotFoundException,
   ConflictException,
 } from '@nestjs/common';
@@ -11,6 +12,8 @@ import { UpdateCategoryDto } from './dto/update-category.dto';
 
 @Injectable()
 export class CategoriesService {
+  private readonly logger = new Logger(CategoriesService.name);
+
   constructor(
     @InjectRepository(Category)
     private categoriesRepository: Repository<Category>,
@@ -82,6 +85,7 @@ export class CategoriesService {
     });
 
     const savedCategory = await this.categoriesRepository.save(category);
+    this.logger.log(`Catégorie créée: "${savedCategory.name}" (slug: ${savedCategory.slug})`);
 
     return savedCategory;
   }
@@ -111,6 +115,7 @@ export class CategoriesService {
 
     // Soft delete
     await this.categoriesRepository.update(id, { isActive: false });
+    this.logger.log(`Catégorie désactivée: "${category.name}" (ID: ${id})`);
 
     return {
       message: `Catégorie "${category.name}" désactivée avec succès`,

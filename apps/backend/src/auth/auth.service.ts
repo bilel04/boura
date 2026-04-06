@@ -1,4 +1,4 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -11,6 +11,8 @@ import { JwtPayload } from './strategies/jwt.strategy';
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     @InjectRepository(User)
     private usersRepository: Repository<User>,
@@ -25,6 +27,7 @@ export class AuthService {
     const user = await this.usersRepository.findOne({ where: { email } });
 
     if (!user) {
+      this.logger.warn(`Tentative de connexion échouée pour email inconnu: ${email}`);
       throw new UnauthorizedException('Identifiants invalides');
     }
 
@@ -32,11 +35,13 @@ export class AuthService {
     const isPasswordValid = await bcrypt.compare(password, user.passwordHash);
 
     if (!isPasswordValid) {
+      this.logger.warn(`Mot de passe incorrect pour: ${email}`);
       throw new UnauthorizedException('Identifiants invalides');
     }
 
     // Vérifier si actif
     if (!user.isActive) {
+      this.logger.warn(`Compte désactivé - tentative de connexion: ${email}`);
       throw new UnauthorizedException('Compte désactivé');
     }
 
@@ -44,6 +49,8 @@ export class AuthService {
     await this.usersRepository.update(user.id, {
       lastLoginAt: new Date(),
     });
+
+    this.logger.log(`Connexion réussie: ${email} (${user.role})`);
 
     // Générer tokens
     const accessToken = this.generateAccessToken(user);
