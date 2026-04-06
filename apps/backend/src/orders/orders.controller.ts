@@ -24,11 +24,13 @@ import { Role } from '../users/entities/user.entity';
 import { ApiOperation } from '@nestjs/swagger/dist/decorators/api-operation.decorator';
 import { ApiParam } from '@nestjs/swagger/dist/decorators/api-param.decorator';
 import { ApiQuery } from '@nestjs/swagger/dist/decorators/api-query.decorator';
+import { RateLimitGuard } from 'src/common/rate-limit.guard';
 
 // ========================================
 // ROUTES PUBLIQUES (Frontend Client)
 // ========================================
 @Controller('orders')
+@UseGuards(RateLimitGuard)
 export class OrdersPublicController {
   constructor(private readonly ordersService: OrdersService) {}
 

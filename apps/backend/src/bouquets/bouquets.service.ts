@@ -168,12 +168,20 @@ export class BouquetsService {
 
   // Public: Bouquets featured
   async findFeatured(): Promise<Bouquet[]> {
-    return this.bouquetsRepository.find({
+    const cacheKey = 'bouquets:featured';
+
+    const cached: any = await this.redisService.get(cacheKey);
+    if (cached) return cached;
+
+    const featuredBouquets = await this.bouquetsRepository.find({
       where: { isFeatured: true, isAvailable: true },
       relations: ['category', 'compositions', 'compositions.product'],
       order: { createdAt: 'DESC' },
       take: 6, // Max 6 featured
     });
+    await this.redisService.set(cacheKey, featuredBouquets, 600); // 10 min
+
+    return featuredBouquets;
   }
 
   // Admin: Tous les bouquets

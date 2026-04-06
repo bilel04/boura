@@ -28,10 +28,11 @@ export class RedisService {
     if (!this.isEnabled || !this.redisClient) return null;
 
     try {
-      const value = await this.redisClient.get<string>(key);
-      if (!value) return null;
+      const value = await this.redisClient.get<T>(key);
+      if (value === null || value === undefined) return null;
+      this.logger.debug(`Cache HIT: ${key}`);
 
-      return JSON.parse(value) as T;
+      return value;
     } catch (error) {
       this.logger.error(`Redis GET error for key "${key}":`, error);
       return null;
@@ -45,13 +46,11 @@ export class RedisService {
     if (!this.isEnabled || !this.redisClient) return;
 
     try {
-      const serialized = JSON.stringify(value);
-
       if (ttl) {
-        await this.redisClient.setex(key, ttl, serialized);
+        await this.redisClient.setex(key, ttl, value);
         this.logger.debug(`Cache SET: ${key} (TTL: ${ttl}s)`);
       } else {
-        await this.redisClient.set(key, serialized);
+        await this.redisClient.set(key, value);
         this.logger.debug(`Cache SET: ${key} (no TTL)`);
       }
     } catch (error) {
@@ -123,8 +122,8 @@ export class RedisService {
     }
 
     try {
-      const values = await this.redisClient.mget<string[]>(...keys);
-      return values.map((v) => (v ? JSON.parse(v) : null));
+      const values = await this.redisClient.mget<T[]>(...keys);
+      return values.map((v) => (v !== null && v !== undefined ? v : null));
     } catch (error) {
       this.logger.error(`Redis MGET error:`, error);
       return keys.map(() => null);
