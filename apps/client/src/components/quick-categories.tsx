@@ -16,9 +16,6 @@ const categoryEmojis: Record<string, string> = {
 export function QuickCategories() {
   const { data: categories, isLoading } = useCategories();
 
-  for(const cat of categories || []) {
-    console.log(cat.name, cat.isActive);
-  }
   if (isLoading) {
     return (
       <div className="bg-gray-50 py-4 border-b border-gray-200">

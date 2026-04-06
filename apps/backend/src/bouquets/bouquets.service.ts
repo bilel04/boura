@@ -1,7 +1,9 @@
 import {
-    ConflictException,
-    Injectable,
-    NotFoundException
+  ConflictException,
+  Inject,
+  Injectable,
+  Logger,
+  NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -12,9 +14,23 @@ import { CreateBouquetDto } from './dto/create-bouquet.dto';
 import { UpdateBouquetDto } from './dto/update-bouquet.dto';
 import { BouquetComposition } from './entities/bouquet-composition.entity';
 import { Bouquet } from './entities/bouquet.entity';
+import { Redis } from '@upstash/redis';
+import { RedisService } from 'src/redis/redis.service';
+
+interface FindAllParams {
+  page: number;
+  limit: number;
+  search?: string;
+  categories?: string[];
+  minPrice?: number;
+  maxPrice?: number;
+  sortBy?: 'price_asc' | 'price_desc' | 'name_asc' | 'name_desc' | 'newest';
+}
 
 @Injectable()
 export class BouquetsService {
+  private readonly logger = new Logger(BouquetsService.name);
+
   constructor(
     @InjectRepository(Bouquet)
     private bouquetsRepository: Repository<Bouquet>,
@@ -24,7 +40,112 @@ export class BouquetsService {
     private productsRepository: Repository<Product>,
     @InjectRepository(Category)
     private categoriesRepository: Repository<Category>,
+    private redisService: RedisService,
   ) {}
+
+  async findAllPaginated(params: FindAllParams) {
+    const {
+      page = 1,
+      limit = 12,
+      search,
+      categories,
+      minPrice,
+      maxPrice,
+      sortBy = 'newest',
+    } = params;
+
+    const cacheKey = `bouquets:${JSON.stringify(params)}`;
+
+    const cached = await this.redisService.get(cacheKey);
+
+    if (cached) {
+      return cached;
+    }
+
+    // Query builder
+    const query = this.bouquetsRepository.createQueryBuilder('bouquet');
+
+    // Filtre recherche
+    if (search) {
+      query.andWhere(
+        '(bouquet.name ILIKE :search OR bouquet.description ILIKE :search)',
+        { search: `%${search}%` },
+      );
+    }
+
+    // Filtre catégories
+    if (categories && categories.length > 0) {
+      query.andWhere('bouquet.category IN (:...categories)', { categories });
+    }
+
+    // Filtre prix
+    if (minPrice !== undefined && maxPrice !== undefined) {
+      query.andWhere('bouquet.price BETWEEN :minPrice AND :maxPrice', {
+        minPrice,
+        maxPrice,
+      });
+    } else if (minPrice !== undefined) {
+      query.andWhere('bouquet.price >= :minPrice', { minPrice });
+    } else if (maxPrice !== undefined) {
+      query.andWhere('bouquet.price <= :maxPrice', { maxPrice });
+    }
+
+    // Tri
+    switch (sortBy) {
+      case 'price_asc':
+        query.orderBy('bouquet.price', 'ASC');
+        break;
+      case 'price_desc':
+        query.orderBy('bouquet.price', 'DESC');
+        break;
+      case 'name_asc':
+        query.orderBy('bouquet.name', 'ASC');
+        break;
+      case 'name_desc':
+        query.orderBy('bouquet.name', 'DESC');
+        break;
+      case 'newest':
+      default:
+        query.orderBy('bouquet.created_at', 'DESC');
+        break;
+    }
+
+    // Pagination
+    const skip = (page - 1) * limit;
+    query.skip(skip).take(limit);
+
+    // Exécuter
+    const [data, total] = await query.getManyAndCount();
+
+    const totalPages = Math.ceil(total / limit);
+
+    // 3. Set cache (5 minutes)
+    await this.redisService.set(
+      cacheKey,
+      {
+        data,
+        pagination: {
+          page,
+          limit,
+          total,
+          totalPages,
+          hasMore: page < totalPages,
+        },
+      },
+      300,
+    );
+
+    return {
+      data,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages,
+        hasMore: page < totalPages,
+      },
+    };
+  }
 
   // Public: Liste bouquets actifs (optionnel: filter par catégorie)
   async findAllPublic(categorySlug?: string): Promise<Bouquet[]> {
@@ -47,12 +168,20 @@ export class BouquetsService {
 
   // Public: Bouquets featured
   async findFeatured(): Promise<Bouquet[]> {
-    return this.bouquetsRepository.find({
+    const cacheKey = 'bouquets:featured';
+
+    const cached: any = await this.redisService.get(cacheKey);
+    if (cached) return cached;
+
+    const featuredBouquets = await this.bouquetsRepository.find({
       where: { isFeatured: true, isAvailable: true },
       relations: ['category', 'compositions', 'compositions.product'],
       order: { createdAt: 'DESC' },
       take: 6, // Max 6 featured
     });
+    await this.redisService.set(cacheKey, featuredBouquets, 600); // 10 min
+
+    return featuredBouquets;
   }
 
   // Admin: Tous les bouquets
@@ -64,6 +193,11 @@ export class BouquetsService {
   }
 
   async findOne(id: string): Promise<Bouquet> {
+    const cacheKey = `bouquet:${id}`;
+
+    const cached: Bouquet | null = await this.redisService.get(cacheKey);
+    if (cached) return cached;
+
     const bouquet = await this.bouquetsRepository.findOne({
       where: { id },
       relations: ['category', 'compositions', 'compositions.product'],
@@ -72,6 +206,8 @@ export class BouquetsService {
     if (!bouquet) {
       throw new NotFoundException(`Bouquet avec ID ${id} introuvable`);
     }
+
+    await this.redisService.set(cacheKey, bouquet, 600); // 10 min
 
     return bouquet;
   }
@@ -105,7 +241,9 @@ export class BouquetsService {
       }
     }
 
-    return this.findOne(savedBouquet.id);
+    const result = await this.findOne(savedBouquet.id);
+    this.logger.log(`Bouquet créé: "${result.name}" (ID: ${result.id})`);
+    return result;
   }
 
   async update(
@@ -137,6 +275,7 @@ export class BouquetsService {
 
     // Soft delete
     await this.bouquetsRepository.update(id, { isAvailable: false });
+    this.logger.log(`Bouquet désactivé: "${bouquet.name}" (ID: ${id})`);
 
     return {
       message: `Bouquet "${bouquet.name}" désactivé avec succès`,

@@ -29,7 +29,6 @@ export function ProductCard({
   isAvailable = true,
   slug,
 }: ProductCardProps) {
-  console.log(`Rendering ProductCard for "${name}" (ID: ${id}) - In Cart: ${imageUrl}`);
   const { addItem, removeItem, isInCart } = useCart();
   const { success, warning } = useToast();
   const [isAdding, setIsAdding] = useState(false);
@@ -57,10 +56,12 @@ export function ProductCard({
   return (
     <Link
       href={`/bouquets/${slug}`}
-      className="group block bg-white rounded-lg border border-gray-200 overflow-hidden hover:shadow-lg transition-all duration-300"
+      className="group block bg-white rounded-lg border border-gray-200 overflow-hidden 
+                 hover:shadow-lg transition-all duration-300 
+                 h-full flex flex-col"
     >
-      {/* Image Container */}
-      <div className="relative aspect-square overflow-hidden bg-gray-100">
+      {/* Image Container - Ratio fixe */}
+      <div className="relative aspect-square overflow-hidden bg-gray-100 flex-shrink-0">
         {imageUrl ? (
           <Image
             src={imageUrl}
@@ -85,11 +86,13 @@ export function ProductCard({
         <button
           onClick={handleAddToCart}
           disabled={isAdding}
-          className={`cursor-pointer absolute bottom-3 right-3 w-10 h-10 rounded-full flex items-center justify-center transition-all duration-200  ${
-            inCart
-              ? "bg-red-500 text-white hover:bg-red-600 "
-              : "bg-white text-[#2d5f3f] hover:bg-[#2d5f3f] hover:text-white opacity-0 group-hover:opacity-100"
-          }`}
+          className={`cursor-pointer absolute bottom-3 right-3 w-10 h-10 rounded-full 
+                     flex items-center justify-center transition-all duration-200  
+                     ${
+                       inCart
+                         ? "bg-red-500 text-white hover:bg-red-600"
+                         : "bg-white text-[#2d5f3f] hover:bg-[#2d5f3f] hover:text-white opacity-0 group-hover:opacity-100"
+                     }`}
         >
           {inCart ? (
             <Trash2 className="w-5 h-5" />
@@ -99,21 +102,23 @@ export function ProductCard({
         </button>
       </div>
 
-      {/* Content */}
-      <div className="p-4 space-y-3">
-        {/* Title */}
+      {/* Content - Hauteur fixe */}
+      <div className="p-4 flex-1 flex flex-col">
+        {/* Title - Hauteur fixe 2 lignes */}
         <h3
-          className="text-xl font-bold text-[#2d5f3f] line-clamp-1"
+          className="text-xl font-bold text-[#2d5f3f] line-clamp-2 min-h-[3.5rem]"
           style={{ fontFamily: "Playfair Display, serif" }}
         >
           {name}
         </h3>
 
-        {/* Description */}
-        <p className="text-sm text-gray-600 line-clamp-2">{description}</p>
+        {/* Description - Hauteur fixe 2 lignes */}
+        <p className="text-sm text-gray-600 line-clamp-2 min-h-[2.5rem] mt-2 mb-3">
+          {description}
+        </p>
 
-        {/* Footer */}
-        <div className="flex items-center justify-between pt-2">
+        {/* Footer - Toujours en bas */}
+        <div className="flex items-center justify-between pt-2 mt-auto border-t border-gray-100">
           {/* Price */}
           <div className="text-2xl font-bold text-[#d4af37]">
             {price ? formatPrice(price) : "Prix indisponible"}
@@ -123,11 +128,13 @@ export function ProductCard({
           <button
             onClick={handleAddToCart}
             disabled={isAdding}
-            className={`md:hidden flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold transition-all duration-200 ${
-              inCart
-                ? "bg-red-500 text-white hover:bg-red-600"
-                : "bg-[#2d5f3f] text-white hover:bg-[#1d4f2f]"
-            }`}
+            className={`md:hidden flex items-center gap-2 px-4 py-2 rounded-full 
+                       text-sm font-semibold transition-all duration-200 
+                       ${
+                         inCart
+                           ? "bg-red-500 text-white hover:bg-red-600"
+                           : "bg-[#2d5f3f] text-white hover:bg-[#1d4f2f]"
+                       }`}
           >
             {inCart ? (
               <>

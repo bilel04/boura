@@ -1,5 +1,6 @@
 import {
   Injectable,
+  Logger,
   NotFoundException,
   ConflictException,
 } from '@nestjs/common';
@@ -8,31 +9,55 @@ import { Repository } from 'typeorm';
 import { Category } from './entities/category.entity';
 import { CreateCategoryDto } from './dto/create-category.dto';
 import { UpdateCategoryDto } from './dto/update-category.dto';
+import { RedisService } from 'src/redis/redis.service';
+
+const CACHE_TTL = 600; // 10 min
 
 @Injectable()
 export class CategoriesService {
+  private readonly logger = new Logger(CategoriesService.name);
+
   constructor(
     @InjectRepository(Category)
     private categoriesRepository: Repository<Category>,
+    private redisService: RedisService,
   ) {}
 
   // Public: Liste catégories actives (pour frontend client)
   async findAllPublic(): Promise<Category[]> {
-    return this.categoriesRepository.find({
+    const cacheKey = 'categories:public';
+    const cached = await this.redisService.get<Category[]>(cacheKey);
+    if (cached) return cached;
+
+    const result = await this.categoriesRepository.find({
       where: { isActive: true },
       order: { displayOrder: 'ASC', name: 'ASC' },
     });
+
+    await this.redisService.set(cacheKey, result, CACHE_TTL);
+    return result;
   }
 
   // Admin: Liste toutes les catégories
   async findAll(): Promise<Category[]> {
-    return this.categoriesRepository.find({
+    const cacheKey = 'categories:all';
+    const cached = await this.redisService.get<Category[]>(cacheKey);
+    if (cached) return cached;
+
+    const result = await this.categoriesRepository.find({
       order: { displayOrder: 'ASC', name: 'ASC' },
     });
+
+    await this.redisService.set(cacheKey, result, CACHE_TTL);
+    return result;
   }
 
   // Public: Get par slug (pour URL friendly)
   async findBySlug(slug: string): Promise<Category> {
+    const cacheKey = `category:slug:${slug}`;
+    const cached = await this.redisService.get<Category>(cacheKey);
+    if (cached) return cached;
+
     const category = await this.categoriesRepository.findOne({
       where: { slug, isActive: true },
     });
@@ -41,11 +66,16 @@ export class CategoriesService {
       throw new NotFoundException(`Catégorie avec slug "${slug}" introuvable`);
     }
 
+    await this.redisService.set(cacheKey, category, CACHE_TTL);
     return category;
   }
 
   // Admin: Get par ID
   async findOne(id: string): Promise<Category> {
+    const cacheKey = `category:${id}`;
+    const cached = await this.redisService.get<Category>(cacheKey);
+    if (cached) return cached;
+
     const category = await this.categoriesRepository.findOne({
       where: { id },
     });
@@ -54,6 +84,7 @@ export class CategoriesService {
       throw new NotFoundException(`Catégorie avec ID ${id} introuvable`);
     }
 
+    await this.redisService.set(cacheKey, category, CACHE_TTL);
     return category;
   }
 
@@ -82,6 +113,12 @@ export class CategoriesService {
     });
 
     const savedCategory = await this.categoriesRepository.save(category);
+    this.logger.log(`Catégorie créée: "${savedCategory.name}" (slug: ${savedCategory.slug})`);
+
+    await Promise.all([
+      this.redisService.del('categories:public'),
+      this.redisService.del('categories:all'),
+    ]);
 
     return savedCategory;
   }
@@ -100,8 +137,14 @@ export class CategoriesService {
       }
     }
 
-    // Mettre à jour
     await this.categoriesRepository.update(id, updateCategoryDto);
+
+    await Promise.all([
+      this.redisService.del('categories:public'),
+      this.redisService.del('categories:all'),
+      this.redisService.del(`category:${id}`),
+      this.redisService.del(`category:slug:${category.slug}`),
+    ]);
 
     return this.findOne(id);
   }
@@ -109,8 +152,15 @@ export class CategoriesService {
   async remove(id: string): Promise<{ message: string }> {
     const category = await this.findOne(id);
 
-    // Soft delete
     await this.categoriesRepository.update(id, { isActive: false });
+    this.logger.log(`Catégorie désactivée: "${category.name}" (ID: ${id})`);
+
+    await Promise.all([
+      this.redisService.del('categories:public'),
+      this.redisService.del('categories:all'),
+      this.redisService.del(`category:${id}`),
+      this.redisService.del(`category:slug:${category.slug}`),
+    ]);
 
     return {
       message: `Catégorie "${category.name}" désactivée avec succès`,

@@ -1,5 +1,6 @@
 import {
   Injectable,
+  Logger,
   NotFoundException,
   BadRequestException,
 } from '@nestjs/common';
@@ -11,9 +12,12 @@ import { Product } from '../products/entities/product.entity';
 import { Bouquet } from '../bouquets/entities/bouquet.entity';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { UpdateStatusDto } from './dto/update-status.dto';
+import { RedisService } from 'src/redis/redis.service';
 
 @Injectable()
 export class OrdersService {
+  private readonly logger = new Logger(OrdersService.name);
+
   // Transitions autorisées par statut
   private readonly ALLOWED_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
     [OrderStatus.PENDING]: [OrderStatus.CONFIRMED, OrderStatus.CANCELLED],
@@ -34,6 +38,7 @@ export class OrdersService {
     @InjectRepository(Bouquet)
     private bouquetsRepository: Repository<Bouquet>,
     private dataSource: DataSource,
+    private redisService: RedisService,
   ) {}
 
   async findAll(): Promise<Order[]> {
@@ -213,6 +218,10 @@ export class OrdersService {
       // TODO in prod
       //await this.sendOrderConfirmationEmail(savedOrder);
 
+      this.logger.log(`Commande créée: ${finalOrder.orderNumber} - ${finalOrder.customerEmail} - ${finalOrder.totalAmount}€`);
+
+      await this.redisService.del('orders:stats');
+
       return finalOrder;
     });
   }
@@ -232,11 +241,18 @@ export class OrdersService {
     }
 
     await this.ordersRepository.update(id, { status: newStatus });
+    this.logger.log(`Statut commande ${order.orderNumber} mis à jour: ${order.status} → ${newStatus}`);
+
+    await this.redisService.del('orders:stats');
 
     return this.findOne(id);
   }
 
   async getStats(): Promise<any> {
+    const cacheKey = 'orders:stats';
+    const cached = await this.redisService.get(cacheKey);
+    if (cached) return cached;
+
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
@@ -265,7 +281,7 @@ export class OrdersService {
       this.ordersRepository.count({ where: { status: OrderStatus.READY } }),
     ]);
 
-    return {
+    const stats = {
       today: {
         count: ordersToday,
         revenue: parseFloat(revenueToday?.total || '0'),
@@ -274,6 +290,9 @@ export class OrdersService {
       preparing: preparingCount,
       ready: readyCount,
     };
+
+    await this.redisService.set(cacheKey, stats, 60); // 1 min
+    return stats;
   }
 
   /* private async sendOrderConfirmationEmail(order: Order): Promise<void> {

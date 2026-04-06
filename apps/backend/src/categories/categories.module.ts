@@ -6,9 +6,10 @@ import {
   CategoriesPublicController,
   CategoriesAdminController,
 } from './categories.controller';
+import { RedisModule } from 'src/redis/redis.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Category])],
+  imports: [TypeOrmModule.forFeature([Category]), RedisModule],
   controllers: [CategoriesPublicController, CategoriesAdminController],
   providers: [CategoriesService],
   exports: [TypeOrmModule, CategoriesService],

@@ -22,18 +22,65 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { Role } from '../users/entities/user.entity';
+import { ApiQuery } from '@nestjs/swagger/dist/decorators/api-query.decorator';
+import { ApiOperation } from '@nestjs/swagger/dist/decorators/api-operation.decorator';
+import { RateLimitGuard } from 'src/common/rate-limit.guard';
 
 // ========================================
 // ROUTES PUBLIQUES (Frontend Client)
 // ========================================
 @Controller('bouquets')
+@UseGuards(RateLimitGuard)
 export class BouquetsPublicController {
   constructor(private readonly bouquetsService: BouquetsService) {}
 
-  @Public()
+  /*   @Public()
   @Get()
   async findAll(@Query('category') categorySlug?: string): Promise<Bouquet[]> {
     return this.bouquetsService.findAllPublic(categorySlug);
+  }
+ */
+
+  @Get()
+  @ApiOperation({ summary: 'Liste bouquets avec filtres et pagination' })
+  @ApiQuery({ name: 'page', required: false, type: Number })
+  @ApiQuery({ name: 'limit', required: false, type: Number })
+  @ApiQuery({ name: 'search', required: false, type: String })
+  @ApiQuery({
+    name: 'categories',
+    required: false,
+    isArray: true,
+    type: String,
+  })
+  @ApiQuery({ name: 'minPrice', required: false, type: Number })
+  @ApiQuery({ name: 'maxPrice', required: false, type: Number })
+  @ApiQuery({
+    name: 'sortBy',
+    required: false,
+    enum: ['price_asc', 'price_desc', 'name_asc', 'name_desc', 'newest'],
+  })
+  async findAll(
+    @Query('page') page: number = 1,
+    @Query('limit') limit: number = 10,
+    @Query('search') search?: string,
+    @Query('categories') categories?: string[],
+    @Query('minPrice') minPrice?: number,
+    @Query('maxPrice') maxPrice?: number,
+    @Query('sortBy') sortBy?: string,
+  ) {
+    return this.bouquetsService.findAllPaginated({
+      page: Number(page),
+      limit: Number(limit),
+      search,
+      categories: Array.isArray(categories)
+        ? categories
+        : categories
+          ? [categories]
+          : undefined,
+      minPrice: minPrice ? Number(minPrice) : undefined,
+      maxPrice: maxPrice ? Number(maxPrice) : undefined,
+      sortBy: sortBy as any,
+    });
   }
 
   @Public()

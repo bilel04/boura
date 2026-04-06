@@ -1,10 +1,10 @@
-import { useQuery, UseQueryOptions } from "@tanstack/react-query";
 import bouquetsService from "@/lib/api/bouquets-service";
-import type {
-  Bouquet,
-  GetBouquetsParams,
-  PaginatedResponse,
-} from "@/lib/api/types";
+import type { Bouquet, GetBouquetsParams } from "@/lib/api/types";
+import {
+  useInfiniteQuery,
+  useQuery,
+  UseQueryOptions,
+} from "@tanstack/react-query";
 
 // Query keys (pour cache management)
 export const bouquetKeys = {
@@ -21,20 +21,39 @@ export const bouquetKeys = {
 /**
  * Hook pour récupérer tous les bouquets
  */
-export function useBouquets(
-  params?: GetBouquetsParams,
-  options?: Omit<
-    UseQueryOptions<PaginatedResponse<Bouquet>>,
-    "queryKey" | "queryFn"
-  >,
-) {
-  return useQuery({
+export function useBouquets(params: GetBouquetsParams) {
+  return useInfiniteQuery({
     queryKey: bouquetKeys.list(params),
-    queryFn: () => bouquetsService.getBouquets(params),
-    staleTime: 5 * 60 * 1000, // 5 minutes
-    ...options,
+    queryFn: ({ pageParam }) =>
+      bouquetsService.getBouquets({ ...params, page: pageParam as number }),
+    initialPageParam: 1,
+    getNextPageParam: (lastPage) => {
+      if (lastPage.pagination.hasMore) {
+        return lastPage.pagination.page + 1;
+      }
+      return undefined;
+    },
+    staleTime: 5 * 60 * 1000,
   });
 }
+
+/*  queryKey: ['bouquets', filters],
+    queryFn: ({ pageParam = 1 }) =>
+      bouquetsService.getBouquets({
+        page: pageParam,
+        limit: 12,
+        search: filters.search || undefined,
+        categories: filters.categories.length > 0 ? filters.categories : undefined,
+        minPrice: filters.minPrice,
+        maxPrice: filters.maxPrice,
+        sortBy: filters.sortBy,
+      }),
+    getNextPageParam: (lastPage, pages) => {
+      if (lastPage.pagination.hasMore) {
+        return lastPage.pagination.page + 1;
+      }
+      return undefined;
+    }, */
 
 /**
  * Hook pour récupérer les bouquets featured
