@@ -30,7 +30,7 @@ export function Footer() {
             {/* Social Links */}
             <div className="flex gap-3">
               <a
-                href="https://instagram.com/boura"
+                href="https://www.instagram.com/boura_by_cha"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="w-11 h-11 rounded-full bg-white/15 hover:bg-[#d4af37] flex items-center justify-center transition-all duration-300 hover:-translate-y-1"
@@ -40,7 +40,7 @@ export function Footer() {
               </a>
 
               <a
-                href="https://facebook.com/boura"
+                href="https://www.facebook.com/EntretienJardinVentePlanteDecor"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="w-11 h-11 rounded-full bg-white/15 hover:bg-[#d4af37] flex items-center justify-center transition-all duration-300 hover:-translate-y-1"
@@ -125,7 +125,7 @@ export function Footer() {
                   href="tel:+21612345678"
                   className="hover:text-white transition-colors"
                 >
-                  +216 12 345 678
+                  +216 27 273 760
                 </a>
               </li>
               <li className="flex items-start gap-2 text-white/85">
