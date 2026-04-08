@@ -27,6 +27,7 @@ export const step2Schema = z.object({
     required,
   ),
   address: z.string().optional(),
+  deliveryZone: z.string().optional(),
   deliveryDate: z
     .string()
     .min(1, required)
@@ -57,6 +58,18 @@ export const checkoutFormSchema = z
     {
       message: "Adresse requise pour la livraison (minimum 5 caractères)",
       path: ["address"],
+    },
+  )
+  .refine(
+    (data) => {
+      if (data.deliveryType === DeliveryType.LIVRAISON && !data.deliveryZone) {
+        return false;
+      }
+      return true;
+    },
+    {
+      message: "La zone de livraison est requise",
+      path: ["deliveryZone"],
     },
   );
 

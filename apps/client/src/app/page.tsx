@@ -53,8 +53,8 @@ export default function HomePage() {
       },
     ],
     sameAs: [
-      "https://www.facebook.com/boura",
-      "https://www.instagram.com/boura",
+      "https://www.facebook.com/EntretienJardinVentePlanteDecor",
+      "https://www.instagram.com/boura_by_cha",
     ],
     aggregateRating: {
       "@type": "AggregateRating",

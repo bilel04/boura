@@ -5,7 +5,8 @@ import { useBouquets } from "@/hooks/use-bouquets";
 import { useCategories } from "@/hooks/use-categories";
 import { transformBouquetsToCards } from "@/lib/api/transform-utils";
 import { Loader2, Search, SlidersHorizontal, X, Sparkles } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/dist/client/components/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 interface BouquetsFilters {
   search: string;
@@ -25,6 +26,24 @@ const SORT_OPTIONS = [
 
 export default function BouquetsPage() {
   const [showFilters, setShowFilters] = useState(false);
+
+  const [categories, setCategories] = useState<any[]>([]);
+  const [isVisible, setIsVisible] = useState(false);
+
+  const searchParams = useSearchParams();
+  const categoryFromUrl = searchParams.get("category");
+
+  useEffect(() => {
+    if (categoryFromUrl && categories.length > 0) {
+      const category = categories.find(
+        (cat) => cat.label.toLowerCase() === categoryFromUrl.toLowerCase(),
+      );
+      if (category) {
+        setFilters((prev) => ({ ...prev, categories: [category.id] }));
+      }
+    }
+  }, [categoryFromUrl, categories]);
+
   const [filters, setFilters] = useState<BouquetsFilters>({
     search: "",
     categories: [],
@@ -32,9 +51,6 @@ export default function BouquetsPage() {
     maxPrice: 500,
     sortBy: "newest",
   });
-
-  const [categories, setCategories] = useState<any[]>([]);
-  const [isVisible, setIsVisible] = useState(false);
 
   const { data: categoriesData } = useCategories();
 
@@ -44,7 +60,7 @@ export default function BouquetsPage() {
         categoriesData.map((cat) => ({
           id: cat.id,
           label: cat.name,
-        }))
+        })),
       );
     }
   }, [categoriesData]);
@@ -66,7 +82,7 @@ export default function BouquetsPage() {
   }, [filters.search]);
 
   const observerTarget = useRef<HTMLDivElement>(null);
-
+  console.log("categoryId:", filters);
   // Infinite Query
   const {
     data,
@@ -91,7 +107,7 @@ export default function BouquetsPage() {
           fetchNextPage();
         }
       },
-      { threshold: 0.5 }
+      { threshold: 0.5 },
     );
 
     if (observerTarget.current) {
@@ -202,9 +218,11 @@ export default function BouquetsPage() {
               <SlidersHorizontal className="w-5 h-5" />
               <span className="hidden sm:inline cursor-pointer">Filtres</span>
               {activeFiltersCount > 0 && (
-                <span className="absolute -top-2 -right-2 w-6 h-6 bg-[#2d5f3f] text-white text-xs rounded-full 
+                <span
+                  className="absolute -top-2 -right-2 w-6 h-6 bg-[#2d5f3f] text-white text-xs rounded-full 
                                flex items-center justify-center animate-bounce
-                               shadow-lg hover:shadow-xl transition-shadow cursor-pointer">
+                               shadow-lg hover:shadow-xl transition-shadow cursor-pointer"
+                >
                   {activeFiltersCount}
                 </span>
               )}
@@ -302,7 +320,10 @@ export default function BouquetsPage() {
                     type="number"
                     value={filters.minPrice}
                     onChange={(e) =>
-                      handlePriceChange(Number(e.target.value), filters.maxPrice)
+                      handlePriceChange(
+                        Number(e.target.value),
+                        filters.maxPrice,
+                      )
                     }
                     min="0"
                     className="w-24 px-3 py-2 border border-gray-300 rounded-lg
@@ -315,7 +336,10 @@ export default function BouquetsPage() {
                     type="number"
                     value={filters.maxPrice}
                     onChange={(e) =>
-                      handlePriceChange(filters.minPrice, Number(e.target.value))
+                      handlePriceChange(
+                        filters.minPrice,
+                        Number(e.target.value),
+                      )
                     }
                     min="0"
                     className="w-24 px-3 py-2 border border-gray-300 rounded-lg
@@ -348,14 +372,18 @@ export default function BouquetsPage() {
         {isLoading ? (
           <div className="flex flex-col items-center justify-center py-20">
             <Loader2 className="w-12 h-12 animate-spin text-[#2d5f3f] mb-4" />
-            <p className="text-gray-600 animate-pulse">Chargement des bouquets...</p>
+            <p className="text-gray-600 animate-pulse">
+              Chargement des bouquets...
+            </p>
           </div>
         ) : isError ? (
           <div className="text-center py-20 animate-fade-in">
             <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
               <X className="w-8 h-8 text-red-600" />
             </div>
-            <p className="text-gray-600">Erreur lors du chargement des bouquets</p>
+            <p className="text-gray-600">
+              Erreur lors du chargement des bouquets
+            </p>
           </div>
         ) : allBouquets.length === 0 ? (
           <div className="text-center py-20 animate-fade-in">
@@ -402,7 +430,7 @@ export default function BouquetsPage() {
                 <div className="flex flex-col items-center gap-2 animate-fade-in">
                   <div className="w-12 h-px bg-gradient-to-r from-transparent via-gray-300 to-transparent"></div>
                   <p className="text-sm text-gray-500 flex items-center gap-2">
-                    Vous avez tout vu ! 
+                    Vous avez tout vu !
                     <span className="animate-bounce inline-block">🌸</span>
                   </p>
                   <div className="w-12 h-px bg-gradient-to-r from-transparent via-gray-300 to-transparent"></div>

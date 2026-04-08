@@ -199,7 +199,7 @@ export function Header() {
           {/* Contact Info */}
           <div className="py-6 border-t border-gray-200">
             <p className="text-sm text-gray-600 mb-2">📧 contact@boura.tn</p>
-            <p className="text-sm text-gray-600">📱 +216 12 345 678</p>
+            <p className="text-sm text-gray-600">📱 +216 27 273 760</p>
           </div>
         </div>
       </div>

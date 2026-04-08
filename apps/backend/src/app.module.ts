@@ -12,6 +12,7 @@ import { ProductsModule } from './products/products.module';
 import { dataSourceOptions } from './typeorm.config';
 import { MediaModule } from './media/media.module';
 import { RedisModule } from './redis/redis.module';
+import { DeliveryZonesModule } from './delivery-zones/delivery-zones.module';
 
 @Module({
   imports: [
@@ -32,7 +33,8 @@ import { RedisModule } from './redis/redis.module';
     BouquetsModule,
     OrdersModule,
     MediaModule,
-    RedisModule
+    RedisModule,
+    DeliveryZonesModule
 
     // Modules métier (à ajouter au fur et à mesure)
     // UsersModule,

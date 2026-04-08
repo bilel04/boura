@@ -10,9 +10,10 @@ import {
   OrdersAdminController,
 } from './orders.controller';
 import { RedisModule } from 'src/redis/redis.module';
+import { DeliveryZone } from 'src/delivery-zones/entities/delivery-zone.entity';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Order, OrderItem, Product, Bouquet]), RedisModule],
+  imports: [TypeOrmModule.forFeature([Order, OrderItem, Product, Bouquet, DeliveryZone]), RedisModule],
   controllers: [OrdersPublicController, OrdersAdminController],
   providers: [OrdersService],
   exports: [TypeOrmModule, OrdersService],

@@ -17,7 +17,7 @@ import {
 import { Column } from 'typeorm';
 import { ProductType } from '../entities/order-item.entity';
 import { DeliveryType } from '../entities/order.entity';
-
+import { ValidateIf } from 'class-validator';
 export class CustomCompositionItemDto {
   @Column({ name: 'product_id' })
   @IsUUID()
@@ -52,13 +52,13 @@ export class OrderItemDto {
   bouquetId?: string;
 
   @Column({
-   name: 'bouquet_name',
+    name: 'bouquet_name',
   })
   @IsNotEmpty()
   @IsString()
   bouquetName!: string;
 
-  @Column({name: 'bouquet_image'})
+  @Column({ name: 'bouquet_image' })
   @IsOptional()
   @IsString()
   bouquetImage?: string;
@@ -121,6 +121,16 @@ export class CreateOrderDto {
   @IsString()
   @IsOptional()
   deliveryNotes?: string;
+
+  @ValidateIf((o) => o.deliveryType === DeliveryType.LIVRAISON)
+  @IsString()
+  @IsNotEmpty({ message: 'La zone de livraison est requise' })
+  deliveryZone?: string;
+
+  @IsNotEmpty()
+  @IsNumber()
+  @Min(0)
+  deliveryPrice!: number;
 
   @IsArray()
   @ArrayMinSize(1)

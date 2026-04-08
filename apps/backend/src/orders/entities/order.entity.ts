@@ -74,6 +74,16 @@ export class Order {
   @Column({ type: 'text', name: 'delivery_notes', nullable: true })
   deliveryNotes?: string;
 
+  @Column({
+    name: 'delivery_zone',
+  })
+  deliveryZone?: string;
+
+  @Column({
+    name: 'delivery_price',
+  })
+  deliveryPrice!: number;
+
   // Montant
   @Column({ type: 'decimal', precision: 10, scale: 2, name: 'total_amount' })
   totalAmount!: number;

@@ -116,6 +116,8 @@ export interface CreateOrderDTO {
   deliveryTime?: string;
   deliveryType: DeliveryType;
   deliveryNotes?: string;
+  deliveryZone?: string;
+  deliveryPrice?: number;
   verificationToken?: string; // Pour vérification avant confirmation
   items: OrderItem[];
   totalAmount: number;
@@ -149,7 +151,8 @@ export interface Order extends CreateOrderDTO {
   paymentStatus: PaymentStatus;
   status: OrderStatus;
   subtotal: number;
-  deliveryFee: number;
+  deliveryZone?: string;
+  deliveryPrice: number;
   total: number;
   createdAt: string;
   updatedAt: string;
