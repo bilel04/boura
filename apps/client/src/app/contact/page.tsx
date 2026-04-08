@@ -1,8 +1,7 @@
 "use client";
 
-import { useToast } from "@/contexts/toast";
-import { Mail, Phone, MapPin, Clock, Send, Sparkles } from "lucide-react";
-import { useState, useEffect } from "react";
+import { Clock, Mail, MapPin, Phone, Send, Sparkles } from "lucide-react";
+import { useEffect, useState } from "react";
 
 export default function ContactPage() {
   const [isVisible, setIsVisible] = useState(false);
@@ -14,7 +13,6 @@ export default function ContactPage() {
     message: "",
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const toast = useToast();
 
   useEffect(() => {
     setIsVisible(true);
@@ -23,7 +21,6 @@ export default function ContactPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
-
 
     // TODO in prod
     /*try {
