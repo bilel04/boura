@@ -4,9 +4,9 @@ import { ProductCard } from "@/components/cards/product-card";
 import { useBouquets } from "@/hooks/use-bouquets";
 import { useCategories } from "@/hooks/use-categories";
 import { transformBouquetsToCards } from "@/lib/api/transform-utils";
-import { Loader2, Search, SlidersHorizontal, X, Sparkles } from "lucide-react";
-import { useSearchParams } from "next/dist/client/components/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Loader2, Search, SlidersHorizontal, Sparkles, X } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 
 interface BouquetsFilters {
   search: string;
@@ -25,6 +25,14 @@ const SORT_OPTIONS = [
 ];
 
 export default function BouquetsPage() {
+  return (
+    <Suspense>
+      <BouquetsContent />
+    </Suspense>
+  );
+}
+
+function BouquetsContent() {
   const [showFilters, setShowFilters] = useState(false);
 
   const [categories, setCategories] = useState<any[]>([]);

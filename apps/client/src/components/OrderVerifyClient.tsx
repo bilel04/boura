@@ -1,7 +1,7 @@
 "use client";
 
 import { useVerifyOrder } from "@/hooks/use-orders";
-import { CheckCircle, Search, Sparkles, XCircle } from "lucide-react";
+import { Search, Sparkles, XCircle } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
