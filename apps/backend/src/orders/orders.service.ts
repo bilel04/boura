@@ -1,18 +1,25 @@
 import {
+  BadRequestException,
   Injectable,
   Logger,
   NotFoundException,
-  BadRequestException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, DataSource, Between } from 'typeorm';
-import { Order, OrderStatus, PaymentStatus } from './entities/order.entity';
-import { OrderItem, ProductType } from './entities/order-item.entity';
-import { Product } from '../products/entities/product.entity';
+import { DeliveryZonesService } from 'src/delivery-zones/delivery-zones.service';
+import { DeliveryZone } from 'src/delivery-zones/entities/delivery-zone.entity';
+import { RedisService } from 'src/redis/redis.service';
+import { Between, DataSource, Repository } from 'typeorm';
 import { Bouquet } from '../bouquets/entities/bouquet.entity';
+import { Product } from '../products/entities/product.entity';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { UpdateStatusDto } from './dto/update-status.dto';
-import { RedisService } from 'src/redis/redis.service';
+import { OrderItem, ProductType } from './entities/order-item.entity';
+import {
+  DeliveryType,
+  Order,
+  OrderStatus,
+  PaymentStatus,
+} from './entities/order.entity';
 
 @Injectable()
 export class OrdersService {
@@ -37,6 +44,8 @@ export class OrdersService {
     private productsRepository: Repository<Product>,
     @InjectRepository(Bouquet)
     private bouquetsRepository: Repository<Bouquet>,
+    @InjectRepository(DeliveryZone)
+    private readonly deliveryZonesService: DeliveryZonesService,
     private dataSource: DataSource,
     private redisService: RedisService,
   ) {}
@@ -74,7 +83,7 @@ export class OrdersService {
     });
   }
 
-   /**
+  /**
    * Récupérer commande par numéro + email (ALTERNATIVE)
    */
   async findByOrderNumberAndEmail(
@@ -92,6 +101,16 @@ export class OrdersService {
 
   async create(createOrderDto: CreateOrderDto): Promise<Order> {
     return this.dataSource.transaction(async (manager) => {
+      let deliveryPrice = 0;
+      if (createOrderDto.deliveryType === DeliveryType.LIVRAISON) {
+        if (!createOrderDto.deliveryZone) {
+          throw new BadRequestException('La zone de livraison est requise');
+        }
+
+        deliveryPrice = await this.deliveryZonesService.calculateDeliveryPrice(
+          createOrderDto.deliveryZone,
+        );
+      }
       // 1. Vérifier stock pour tous les items
       for (const item of createOrderDto.items) {
         if (item.productType === 'BOUQUET') {
@@ -149,6 +168,8 @@ export class OrdersService {
         deliveryDate: new Date(createOrderDto.deliveryDate),
         deliveryTime: createOrderDto.deliveryTime,
         deliveryNotes: createOrderDto.deliveryNotes,
+        deliveryZone: createOrderDto.deliveryZone,
+        deliveryPrice,
         totalAmount: createOrderDto.totalAmount,
         status: OrderStatus.PENDING,
         paymentStatus: PaymentStatus.PENDING,
@@ -218,7 +239,9 @@ export class OrdersService {
       // TODO in prod
       //await this.sendOrderConfirmationEmail(savedOrder);
 
-      this.logger.log(`Commande créée: ${finalOrder.orderNumber} - ${finalOrder.customerEmail} - ${finalOrder.totalAmount}€`);
+      this.logger.log(
+        `Commande créée: ${finalOrder.orderNumber} - ${finalOrder.customerEmail} - ${finalOrder.totalAmount}€`,
+      );
 
       await this.redisService.del('orders:stats');
 
@@ -241,7 +264,9 @@ export class OrdersService {
     }
 
     await this.ordersRepository.update(id, { status: newStatus });
-    this.logger.log(`Statut commande ${order.orderNumber} mis à jour: ${order.status} → ${newStatus}`);
+    this.logger.log(
+      `Statut commande ${order.orderNumber} mis à jour: ${order.status} → ${newStatus}`,
+    );
 
     await this.redisService.del('orders:stats');
 

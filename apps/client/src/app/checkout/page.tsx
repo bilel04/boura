@@ -10,7 +10,14 @@ import {
   checkoutFormSchema,
   type CheckoutFormSchema,
 } from "@/lib/validation/checkout";
-import { ChevronLeft, ChevronRight, Check, Loader2, ShoppingBag, Sparkles } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Check,
+  Loader2,
+  ShoppingBag,
+  Sparkles,
+} from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import type { CheckoutStep, CreateOrderDTO } from "@/lib/api/types";
@@ -18,6 +25,8 @@ import { DeliveryType } from "@/lib/api/types";
 import Flatpickr from "react-flatpickr";
 import { French } from "flatpickr/dist/l10n/fr.js";
 import { format } from "date-fns/format";
+import { useDeliveryZones, getDeliveryPrice } from "@/hooks/use-delivery-zones";
+import { formatPrice } from "@/lib/format";
 
 const steps = [
   { number: 1, title: "Informations", description: "Vos coordonnées" },
@@ -58,6 +67,13 @@ export default function CheckoutPage() {
 
   const formData = watch();
 
+  const { data: deliveryZones, isLoading: zonesLoading } = useDeliveryZones();
+
+  const deliveryPrice =
+    formData.deliveryType === DeliveryType.LIVRAISON
+      ? getDeliveryPrice(deliveryZones, formData.deliveryZone)
+      : 0;
+
   // Rediriger si panier vide
   if (cartState.items.length === 0) {
     return (
@@ -65,15 +81,18 @@ export default function CheckoutPage() {
         <div className="text-center max-w-md mx-auto">
           {/* Icon avec animation float */}
           <ShoppingBag className="w-20 h-20 text-gray-300 mx-auto mb-6 animate-float" />
-          
+
           {/* Texte avec fade-in-up */}
           <h1 className="text-2xl font-bold text-gray-900 mb-4 animate-fade-in-up">
             Votre panier est vide
           </h1>
-          <p className="text-gray-600 mb-6 animate-fade-in-up" style={{ animationDelay: '100ms' }}>
+          <p
+            className="text-gray-600 mb-6 animate-fade-in-up"
+            style={{ animationDelay: "100ms" }}
+          >
             Ajoutez des bouquets à votre panier avant de passer commande
           </p>
-          
+
           {/* Button avec scale-in */}
           <Link
             href="/bouquets"
@@ -81,7 +100,7 @@ export default function CheckoutPage() {
                      hover:bg-[#1d4f2f] transition-all duration-300 
                      hover:-translate-y-1 hover:shadow-xl active:translate-y-0
                      animate-scale-in"
-            style={{ animationDelay: '200ms' }}
+            style={{ animationDelay: "200ms" }}
           >
             Découvrir nos bouquets
           </Link>
@@ -100,7 +119,7 @@ export default function CheckoutPage() {
 
       const isStepValid = await trigger(fieldsToValidate);
 
-      if (isStepValid && formData.deliveryType === "LIVRAISON") {
+      if (isStepValid && formData.deliveryType === DeliveryType.LIVRAISON) {
         const address = formData.address;
         if (!address || address.trim().length < 5) {
           setError("address", {
@@ -108,6 +127,14 @@ export default function CheckoutPage() {
             message: !address?.trim()
               ? "Ce champ est requis"
               : "Minimum 5 caractères",
+          });
+          return;
+        }
+
+        if (!formData.deliveryZone) {
+          setError("deliveryZone", {
+            type: "manual",
+            message: "La zone de livraison est requise",
           });
           return;
         }
@@ -148,10 +175,15 @@ export default function CheckoutPage() {
       deliveryType: data.deliveryType as DeliveryType,
       deliveryAddress:
         data.deliveryType === DeliveryType.LIVRAISON ? data.address : undefined,
+      deliveryZone:
+        data.deliveryType === DeliveryType.LIVRAISON
+          ? data.deliveryZone
+          : undefined,
+      deliveryPrice,
       deliveryDate: isoDate,
       deliveryTime: data.deliveryTime,
       deliveryNotes: data.deliveryNotes,
-      totalAmount,
+      totalAmount: totalAmount + deliveryPrice,
       items: cartState.items.map((item) => ({
         productType: "BOUQUET",
         bouquetId: item.bouquetId,
@@ -183,7 +215,7 @@ export default function CheckoutPage() {
         {/* Header avec animation */}
         <div
           className={`text-center mb-8 transition-all duration-700 ${
-            isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-4'
+            isVisible ? "opacity-100 translate-y-0" : "opacity-0 -translate-y-4"
           }`}
         >
           <div className="inline-flex items-center gap-2 mb-2">
@@ -196,11 +228,16 @@ export default function CheckoutPage() {
             </h1>
             <Sparkles className="w-5 h-5 text-[#d4af37] animate-pulse-soft" />
           </div>
-          <p className="text-gray-600">Complétez votre commande en quelques étapes</p>
+          <p className="text-gray-600">
+            Complétez votre commande en quelques étapes
+          </p>
         </div>
 
         {/* Progress Steps avec animations */}
-        <div className="mb-8 animate-fade-in-scale" style={{ animationDelay: '100ms' }}>
+        <div
+          className="mb-8 animate-fade-in-scale"
+          style={{ animationDelay: "100ms" }}
+        >
           <div className="flex items-center justify-between">
             {steps.map((step, index) => (
               <div key={step.number} className="flex items-center flex-1">
@@ -224,9 +261,13 @@ export default function CheckoutPage() {
                     )}
                   </div>
                   <div className="mt-2 text-center hidden md:block">
-                    <p className={`text-sm font-semibold transition-colors duration-300 ${
-                      currentStep >= step.number ? 'text-gray-900' : 'text-gray-500'
-                    }`}>
+                    <p
+                      className={`text-md font-semibold transition-colors duration-300 ${
+                        currentStep >= step.number
+                          ? "text-gray-900"
+                          : "text-gray-500"
+                      }`}
+                    >
                       {step.title}
                     </p>
                     <p className="text-xs text-gray-500">{step.description}</p>
@@ -251,12 +292,15 @@ export default function CheckoutPage() {
           <div className="lg:col-span-2">
             <div
               className="bg-white rounded-lg shadow-sm p-6 md:p-8 animate-fade-in"
-              style={{ animationDelay: '200ms' }}
+              style={{ animationDelay: "200ms" }}
             >
               <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
                 {/* Étape 1: Informations avec key pour forcer re-render */}
                 {currentStep === 1 && (
-                  <div key="step-1" className="space-y-6 animate-fade-in scale-100">
+                  <div
+                    key="step-1"
+                    className="space-y-6 animate-fade-in scale-100"
+                  >
                     <h2
                       className="text-2xl font-bold text-[#2d5f3f] mb-6"
                       style={{ fontFamily: "Playfair Display, serif" }}
@@ -267,7 +311,7 @@ export default function CheckoutPage() {
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       {/* Prénom */}
                       <div className="group">
-                        <label className="block text-sm font-medium text-gray-700 mb-2 transition-colors duration-300">
+                        <label className="block text-md font-medium text-gray-700 mb-2 transition-colors duration-300">
                           Prénom *
                         </label>
                         <input
@@ -279,7 +323,7 @@ export default function CheckoutPage() {
                           placeholder="Mohamed"
                         />
                         {errors.firstName && (
-                          <p className="mt-1 text-sm text-red-600 animate-fade-in">
+                          <p className="mt-1 text-md text-red-600 animate-fade-in">
                             {errors.firstName.message}
                           </p>
                         )}
@@ -287,7 +331,7 @@ export default function CheckoutPage() {
 
                       {/* Nom */}
                       <div className="group">
-                        <label className="block text-sm font-medium text-gray-700 mb-2 transition-colors duration-300">
+                        <label className="block text-md font-medium text-gray-700 mb-2 transition-colors duration-300">
                           Nom *
                         </label>
                         <input
@@ -299,7 +343,7 @@ export default function CheckoutPage() {
                           placeholder="Ben Ahmed"
                         />
                         {errors.lastName && (
-                          <p className="mt-1 text-sm text-red-600 animate-fade-in">
+                          <p className="mt-1 text-md text-red-600 animate-fade-in">
                             {errors.lastName.message}
                           </p>
                         )}
@@ -308,7 +352,7 @@ export default function CheckoutPage() {
 
                     {/* Email */}
                     <div className="group">
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                      <label className="block text-md font-medium text-gray-700 mb-2">
                         Email *
                       </label>
                       <input
@@ -320,7 +364,7 @@ export default function CheckoutPage() {
                         placeholder="exemple@email.com"
                       />
                       {errors.email && (
-                        <p className="mt-1 text-sm text-red-600 animate-fade-in">
+                        <p className="mt-1 text-md text-red-600 animate-fade-in">
                           {errors.email.message}
                         </p>
                       )}
@@ -328,7 +372,7 @@ export default function CheckoutPage() {
 
                     {/* Téléphone */}
                     <div className="group">
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                      <label className="block text-md font-medium text-gray-700 mb-2">
                         Téléphone *
                       </label>
                       <input
@@ -340,7 +384,7 @@ export default function CheckoutPage() {
                         placeholder="+216 12 345 678"
                       />
                       {errors.phone && (
-                        <p className="mt-1 text-sm text-red-600 animate-fade-in">
+                        <p className="mt-1 text-md text-red-600 animate-fade-in">
                           {errors.phone.message}
                         </p>
                       )}
@@ -360,14 +404,16 @@ export default function CheckoutPage() {
 
                     {/* Type de livraison */}
                     <div className="space-y-3">
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                      <label className="block text-md font-medium text-gray-700 mb-2">
                         Mode de livraison *
                       </label>
 
                       <div className="space-y-3">
-                        <label className="flex items-start p-4 border-2 border-gray-300 rounded-lg cursor-pointer 
+                        <label
+                          className="flex items-start p-4 border-2 border-gray-300 rounded-lg cursor-pointer 
                                        hover:border-[#2d5f3f] transition-all duration-300 
-                                       hover:shadow-md hover:-translate-y-0.5 active:translate-y-0">
+                                       hover:shadow-md hover:-translate-y-0.5 active:translate-y-0"
+                        >
                           <input
                             type="radio"
                             {...register("deliveryType")}
@@ -378,15 +424,17 @@ export default function CheckoutPage() {
                             <p className="font-semibold text-gray-900">
                               Livraison à domicile
                             </p>
-                            <p className="text-sm text-gray-600">
+                            <p className="text-md text-gray-600">
                               Recevez votre commande chez vous
                             </p>
                           </div>
                         </label>
 
-                        <label className="flex items-start p-4 border-2 border-gray-300 rounded-lg cursor-pointer 
+                        <label
+                          className="flex items-start p-4 border-2 border-gray-300 rounded-lg cursor-pointer 
                                        hover:border-[#2d5f3f] transition-all duration-300 
-                                       hover:shadow-md hover:-translate-y-0.5 active:translate-y-0">
+                                       hover:shadow-md hover:-translate-y-0.5 active:translate-y-0"
+                        >
                           <input
                             type="radio"
                             {...register("deliveryType")}
@@ -397,7 +445,7 @@ export default function CheckoutPage() {
                             <p className="font-semibold text-gray-900">
                               Retrait en magasin
                             </p>
-                            <p className="text-sm text-gray-600">
+                            <p className="text-md text-gray-600">
                               Venez récupérer votre commande
                             </p>
                           </div>
@@ -407,30 +455,70 @@ export default function CheckoutPage() {
 
                     {/* Adresse si livraison */}
                     {formData.deliveryType === DeliveryType.LIVRAISON && (
-                      <div className="group animate-fade-in-scale">
-                        <label className="block text-sm font-medium text-gray-700 mb-2">
-                          Adresse de livraison *
-                        </label>
-                        <textarea
-                          {...register("address")}
-                          rows={3}
-                          className="w-full px-4 py-3 border border-gray-300 rounded-lg 
+                      <>
+                        <div className="group animate-fade-in-scale">
+                          <label className="block text-md font-medium text-gray-700 mb-2">
+                            Adresse de livraison *
+                          </label>
+                          <textarea
+                            {...register("address")}
+                            rows={3}
+                            className="w-full px-4 py-3 border border-gray-300 rounded-lg 
                                    focus:ring-2 focus:ring-[#2d5f3f] focus:border-transparent 
                                    transition-all duration-300 group-hover:border-gray-400"
-                          placeholder="Rue, numéro, ville..."
-                        />
-                        {errors.address && (
-                          <p className="mt-1 text-sm text-red-600 animate-fade-in">
-                            {errors.address.message}
-                          </p>
-                        )}
-                      </div>
+                            placeholder="Rue, numéro, ville..."
+                          />
+                          {errors.address && (
+                            <p className="mt-1 text-md text-red-600 animate-fade-in">
+                              {errors.address.message}
+                            </p>
+                          )}
+                        </div>
+
+                        <div
+                          className="group animate-fade-in-scale"
+                          style={{ animationDelay: "50ms" }}
+                        >
+                          <label className="block text-md font-medium text-gray-700 mb-2">
+                            Zone de livraison *
+                          </label>
+                          <select
+                            {...register("deliveryZone")}
+                            className="w-full px-4 py-3 border border-gray-300 rounded-lg 
+                                      focus:ring-2 focus:ring-[#2d5f3f] focus:border-transparent 
+                                      transition-all duration-300 group-hover:border-gray-400"
+                            disabled={zonesLoading}
+                          >
+                            <option value="">
+                              {zonesLoading
+                                ? "Chargement..."
+                                : "Sélectionner votre zone"}
+                            </option>
+                            {deliveryZones?.map((zone) => (
+                              <option key={zone.id} value={zone.name}>
+                                {zone.name} ({formatPrice(zone.price)})
+                              </option>
+                            ))}
+                          </select>
+                          {errors.deliveryZone && (
+                            <p className="mt-1 text-md text-red-600 animate-fade-in">
+                              {errors.deliveryZone.message}
+                            </p>
+                          )}
+                          {formData.deliveryZone && (
+                            <p className="mt-2 text-md text-gray-600 animate-fade-in">
+                              💡 Frais de livraison :{" "}
+                              <strong>{formatPrice(deliveryPrice)}</strong>
+                            </p>
+                          )}
+                        </div>
+                      </>
                     )}
 
                     {/* Date et heure */}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div className="group">
-                        <label className="block text-sm font-medium text-gray-700 mb-2">
+                        <label className="block text-md font-medium text-gray-700 mb-2">
                           Date *
                         </label>
                         <Flatpickr
@@ -453,14 +541,14 @@ export default function CheckoutPage() {
                           placeholder="Choisir une date"
                         />
                         {errors.deliveryDate && (
-                          <p className="mt-1 text-sm text-red-600 animate-fade-in">
+                          <p className="mt-1 text-md text-red-600 animate-fade-in">
                             {errors.deliveryDate.message}
                           </p>
                         )}
                       </div>
 
                       <div className="group">
-                        <label className="block text-sm font-medium text-gray-700 mb-2">
+                        <label className="block text-md font-medium text-gray-700 mb-2">
                           Heure *
                         </label>
                         <select
@@ -475,7 +563,7 @@ export default function CheckoutPage() {
                           <option value="17:00-20:00">17h - 20h</option>
                         </select>
                         {errors.deliveryTime && (
-                          <p className="mt-1 text-sm text-red-600 animate-fade-in">
+                          <p className="mt-1 text-md text-red-600 animate-fade-in">
                             {errors.deliveryTime.message}
                           </p>
                         )}
@@ -495,9 +583,11 @@ export default function CheckoutPage() {
                     </h2>
 
                     <div className="space-y-3">
-                      <label className="flex items-start p-4 border-2 border-gray-300 rounded-lg cursor-pointer 
+                      <label
+                        className="flex items-start p-4 border-2 border-gray-300 rounded-lg cursor-pointer 
                                      hover:border-[#2d5f3f] transition-all duration-300 
-                                     hover:shadow-md hover:-translate-y-0.5 active:translate-y-0">
+                                     hover:shadow-md hover:-translate-y-0.5 active:translate-y-0"
+                      >
                         <input
                           type="radio"
                           {...register("paymentMethod")}
@@ -508,7 +598,7 @@ export default function CheckoutPage() {
                           <p className="font-semibold text-gray-900">
                             Paiement à la livraison
                           </p>
-                          <p className="text-sm text-gray-600">
+                          <p className="text-md text-gray-600">
                             Payez en espèces lors de la réception
                           </p>
                         </div>
@@ -516,7 +606,7 @@ export default function CheckoutPage() {
                     </div>
 
                     <div className="group">
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                      <label className="block text-md font-medium text-gray-700 mb-2">
                         Notes (optionnel)
                       </label>
                       <textarea
@@ -542,40 +632,55 @@ export default function CheckoutPage() {
                     </h2>
 
                     <div className="space-y-4">
-                      <div className="bg-gray-50 p-4 rounded-lg animate-fade-in" style={{ animationDelay: '50ms' }}>
+                      <div
+                        className="bg-gray-50 p-4 rounded-lg animate-fade-in"
+                        style={{ animationDelay: "50ms" }}
+                      >
                         <h3 className="font-semibold mb-2">
                           Informations personnelles
                         </h3>
-                        <p className="text-sm text-gray-600">
+                        <p className="text-md text-gray-600">
                           {formData.firstName} {formData.lastName}
                         </p>
-                        <p className="text-sm text-gray-600">
+                        <p className="text-md text-gray-600">
                           {formData.email}
                         </p>
-                        <p className="text-sm text-gray-600">
+                        <p className="text-md text-gray-600">
                           {formData.phone}
                         </p>
                       </div>
 
-                      <div className="bg-gray-50 p-4 rounded-lg animate-fade-in" style={{ animationDelay: '100ms' }}>
+                      <div
+                        className="bg-gray-50 p-4 rounded-lg animate-fade-in"
+                        style={{ animationDelay: "100ms" }}
+                      >
                         <h3 className="font-semibold mb-2">
                           {formData.deliveryType === "MAGASIN"
                             ? "Retrait en magasin"
                             : "Livraison à domicile"}
                         </h3>
-                        {formData.deliveryType === "LIVRAISON" && (
-                          <p className="text-sm text-gray-600">
-                            {formData.address}
-                          </p>
+                        {formData.deliveryType === DeliveryType.LIVRAISON && (
+                          <>
+                            <p className="text-md text-gray-600">
+                              {formData.address}
+                            </p>
+                            <p className="text-md text-gray-600 mt-1">
+                              Zone : <strong>{formData.deliveryZone}</strong> (
+                              {formatPrice(deliveryPrice)})
+                            </p>
+                          </>
                         )}
-                        <p className="text-sm text-gray-600">
+                        <p className="text-md text-gray-600">
                           Le {formData.deliveryDate} à {formData.deliveryTime}
                         </p>
                       </div>
 
-                      <div className="bg-gray-50 p-4 rounded-lg animate-fade-in" style={{ animationDelay: '150ms' }}>
+                      <div
+                        className="bg-gray-50 p-4 rounded-lg animate-fade-in"
+                        style={{ animationDelay: "150ms" }}
+                      >
                         <h3 className="font-semibold mb-2">Mode de paiement</h3>
-                        <p className="text-sm text-gray-600">
+                        <p className="text-md text-gray-600">
                           {formData.paymentMethod === "cash_on_delivery"
                             ? "Paiement à la livraison"
                             : "Virement bancaire"}
@@ -583,9 +688,12 @@ export default function CheckoutPage() {
                       </div>
 
                       {formData.deliveryNotes && (
-                        <div className="bg-gray-50 p-4 rounded-lg animate-fade-in" style={{ animationDelay: '200ms' }}>
+                        <div
+                          className="bg-gray-50 p-4 rounded-lg animate-fade-in"
+                          style={{ animationDelay: "200ms" }}
+                        >
                           <h3 className="font-semibold mb-2">Notes</h3>
-                          <p className="text-sm text-gray-600">
+                          <p className="text-md text-gray-600">
                             {formData.deliveryNotes}
                           </p>
                         </div>
@@ -603,7 +711,7 @@ export default function CheckoutPage() {
                     className="flex items-center gap-2 px-6 py-3 border border-gray-300 rounded-lg font-semibold text-gray-700 
                              hover:bg-gray-50 transition-all duration-300 
                              hover:-translate-y-0.5 active:translate-y-0
-                             disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0"
+                             disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0 cursor-pointer"
                   >
                     <ChevronLeft className="w-5 h-5" />
                     Précédent
@@ -615,7 +723,7 @@ export default function CheckoutPage() {
                       onClick={handleNext}
                       className="flex items-center gap-2 px-6 py-3 bg-[#2d5f3f] text-white rounded-lg font-semibold 
                                hover:bg-[#1d4f2f] transition-all duration-300 
-                               hover:-translate-y-1 hover:shadow-xl active:translate-y-0"
+                               hover:-translate-y-1 hover:shadow-xl active:translate-y-0 cursor-pointer"
                     >
                       Suivant
                       <ChevronRight className="w-5 h-5" />
@@ -651,7 +759,7 @@ export default function CheckoutPage() {
           <div className="lg:col-span-1">
             <div
               className="bg-white rounded-lg shadow-sm p-6 sticky top-24 animate-fade-in-scale"
-              style={{ animationDelay: '300ms' }}
+              style={{ animationDelay: "300ms" }}
             >
               <h3 className="text-lg font-bold text-gray-900 mb-4">
                 Votre commande
@@ -679,16 +787,16 @@ export default function CheckoutPage() {
                       )}
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-gray-900 truncate">
+                      <p className="text-md font-medium text-gray-900 truncate">
                         {item.name}
                       </p>
-                      <p className="text-sm text-gray-600">
+                      <p className="text-md text-gray-600">
                         Qté: {item.quantity}
                       </p>
                     </div>
                     <div className="text-right">
-                      <p className="text-sm font-semibold text-gray-900">
-                        {(item.price * item.quantity).toFixed(2)} TND
+                      <p className="text-md font-semibold text-gray-900">
+                        {formatPrice(item.price * item.quantity)}
                       </p>
                     </div>
                   </div>
@@ -696,23 +804,35 @@ export default function CheckoutPage() {
               </div>
 
               <div className="border-t pt-4 space-y-2">
-                <div className="flex justify-between text-sm">
+                <div className="flex justify-between text-md">
                   <span className="text-gray-600">Sous-total</span>
                   <span className="font-semibold">
-                    {cartState.total.toFixed(2)} TND
+                    {formatPrice(cartState.total)}
                   </span>
                 </div>
-                <div className="flex justify-between text-sm">
-                  <span className="text-gray-600">Livraison</span>
-                  <span className="font-semibold text-green-600">Gratuite</span>
-                </div>
+                {((formData.deliveryType === DeliveryType.LIVRAISON &&
+                  formData.deliveryZone) ||
+                  formData.deliveryType === DeliveryType.MAGASIN) && (
+                  <div className="flex justify-between text-md">
+                    <span className="text-gray-600">Livraison</span>
+                    <span
+                      className={`font-semibold ${
+                        deliveryPrice > 0 ? "text-gray-900" : "text-green-600"
+                      }`}
+                    >
+                      {deliveryPrice > 0
+                        ? `${formatPrice(deliveryPrice)}`
+                        : "Gratuite"}
+                    </span>
+                  </div>
+                )}
               </div>
 
               <div className="border-t mt-4 pt-4">
                 <div className="flex justify-between items-baseline">
                   <span className="text-lg font-bold text-gray-900">Total</span>
                   <span className="text-2xl font-bold text-[#d4af37]">
-                    {cartState.total.toFixed(2)} TND
+                    {formatPrice(cartState.total + deliveryPrice)}
                   </span>
                 </div>
               </div>
