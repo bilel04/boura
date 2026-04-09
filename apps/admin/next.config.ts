@@ -1,8 +1,10 @@
-/** @type {import('next').NextConfig} */
-const nextConfig = {
+import type { NextConfig } from "next";
+
+const nextConfig: NextConfig = {
   images: {
-    domains: ["localhost", "your-supabase-url.supabase.co"],
     remotePatterns: [
+      { protocol: "http", hostname: "localhost" },
+      { protocol: "https", hostname: "your-supabase-url.supabase.co" },
       {
         protocol: "https",
         hostname: "images.unsplash.com",
@@ -20,9 +22,6 @@ const nextConfig = {
         hostname: "oimhvxwdydxqwbmqavob.supabase.co",
       },
     ],
-  },
-  experimental: {
-    serverActions: true,
   },
 };
 

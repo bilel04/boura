@@ -1,0 +1,16 @@
+import { format } from 'date-fns';
+import { fr } from 'date-fns/locale';
+
+export function formatPrice(amount: number): string {
+  return `${Number(amount).toFixed(2).replace('.', ',')} TND`;
+}
+
+export function formatDate(date: string | Date, formatStr = 'd MMMM yyyy'): string {
+  const dateObj = typeof date === 'string' ? new Date(date) : date;
+  return format(dateObj, formatStr, { locale: fr });
+}
+
+export function truncate(text: string, maxLength: number): string {
+  if (text.length <= maxLength) return text;
+  return text.slice(0, maxLength).trim() + '...';
+}

@@ -1,0 +1,52 @@
+import { type LucideIcon } from "lucide-react";
+
+interface KpiCardProps {
+  title: string;
+  value: string | number;
+  delta?: number; // percentage change vs yesterday
+  icon: LucideIcon;
+  variant?: "default" | "warning" | "error";
+}
+
+export function KpiCard(card: KpiCardProps) {
+  const iconBg = {
+    default: "bg-primary-container text-on-primary-container",
+    warning: "bg-tertiary-fixed text-tertiary",
+    error: "bg-error-container text-on-error-container",
+  }[card.variant ?? "default"];
+
+  const deltaPositive = card.delta !== undefined && card.delta >= 0;
+
+  return (
+    <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5">
+      <div className="flex items-start justify-between mb-4">
+        <div
+          className={`w-10 h-10 rounded-lg flex items-center justify-center ${iconBg}`}
+        >
+          <card.icon className="w-5 h-5 flex-shrink-0" />
+        </div>
+
+        {card.delta !== undefined && (
+          <span
+            className={`inline-flex items-center gap-0.5 text-xs font-medium px-2 py-1 rounded-full ${
+              deltaPositive
+                ? "bg-primary-fixed text-primary"
+                : "bg-error-container text-on-error-container"
+            }`}
+          >
+            <span className="material-symbols-outlined text-sm">
+              {deltaPositive ? "trending_up" : "trending_down"}
+            </span>
+            {deltaPositive ? "+" : ""}
+            {card.delta}%
+          </span>
+        )}
+      </div>
+
+      <p className="text-2xl font-bold text-on-surface font-headline">
+        {card.value}
+      </p>
+      <p className="text-sm text-on-surface-variant mt-1">{card.title}</p>
+    </div>
+  );
+}
