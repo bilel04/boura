@@ -13,6 +13,7 @@ import { dataSourceOptions } from './typeorm.config';
 import { MediaModule } from './media/media.module';
 import { RedisModule } from './redis/redis.module';
 import { DeliveryZonesModule } from './delivery-zones/delivery-zones.module';
+import { DashboardModule } from './dashboard/dashboard.module';
 
 @Module({
   imports: [
@@ -34,7 +35,8 @@ import { DeliveryZonesModule } from './delivery-zones/delivery-zones.module';
     OrdersModule,
     MediaModule,
     RedisModule,
-    DeliveryZonesModule
+    DeliveryZonesModule,
+    DashboardModule,
 
     // Modules métier (à ajouter au fur et à mesure)
     // UsersModule,

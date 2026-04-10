@@ -1,4 +1,13 @@
 import type { OrderStatus } from "@/types";
+import {
+  BookCheck,
+  CheckCircle,
+  CircleX,
+  ClipboardClock,
+  Clock12,
+  PackageCheck,
+  type LucideIcon,
+} from "lucide-react";
 
 interface StatusBadgeProps {
   status: OrderStatus;
@@ -6,37 +15,37 @@ interface StatusBadgeProps {
 
 const STATUS_CONFIG: Record<
   OrderStatus,
-  { label: string; className: string; icon: string }
+  { label: string; className: string; icon: LucideIcon }
 > = {
   PENDING: {
     label: "En attente",
     className: "bg-secondary-container text-on-secondary-container",
-    icon: "schedule",
+    icon: ClipboardClock,
   },
   CONFIRMED: {
     label: "Confirmée",
     className: "bg-primary-fixed text-primary",
-    icon: "check_circle",
+    icon: CheckCircle,
   },
   PREPARING: {
     label: "En préparation",
     className: "bg-tertiary-fixed text-tertiary",
-    icon: "garden_cart",
+    icon: Clock12,
   },
   READY: {
     label: "Prête",
     className: "bg-primary-fixed-dim text-primary",
-    icon: "inventory_2",
+    icon: BookCheck,
   },
   DELIVERED: {
     label: "Livrée",
     className: "bg-primary-container text-on-primary-container",
-    icon: "local_shipping",
+    icon: PackageCheck,
   },
   CANCELLED: {
     label: "Annulée",
     className: "bg-error-container text-on-error-container",
-    icon: "cancel",
+    icon: CircleX,
   },
 };
 
@@ -47,9 +56,7 @@ export function StatusBadge({ status }: StatusBadgeProps) {
     <span
       className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${config.className}`}
     >
-      <span className="material-symbols-outlined text-sm leading-none">
-        {config.icon}
-      </span>
+      <config.icon className="w-3 h-3" />
       {config.label}
     </span>
   );

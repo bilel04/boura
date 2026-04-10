@@ -1,4 +1,4 @@
-import { type LucideIcon } from "lucide-react";
+import { TrendingDown, TrendingUp, type LucideIcon } from "lucide-react";
 
 interface KpiCardProps {
   title: string;
@@ -34,9 +34,11 @@ export function KpiCard(card: KpiCardProps) {
                 : "bg-error-container text-on-error-container"
             }`}
           >
-            <span className="material-symbols-outlined text-sm">
-              {deltaPositive ? "trending_up" : "trending_down"}
-            </span>
+            {deltaPositive ? (
+              <TrendingUp className="w-3.5 h-3.5" />
+            ) : (
+              <TrendingDown className="w-3.5 h-3.5" />
+            )}
             {deltaPositive ? "+" : ""}
             {card.delta}%
           </span>

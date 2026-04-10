@@ -19,6 +19,8 @@ export interface ApiError {
 
 // ─── Orders ─────────────────────────────────────────────────────────────────
 
+export type DeliveryType = "MAGASIN" | "LIVRAISON";
+
 export type OrderStatus =
   | "PENDING"
   | "CONFIRMED"
@@ -26,6 +28,13 @@ export type OrderStatus =
   | "READY"
   | "DELIVERED"
   | "CANCELLED";
+
+export type PaymentStatus =
+  | "PENDING"
+  | "PAID"
+  | "CANCELLED"
+  | "FAILED"
+  | "REFUNDED";
 
 export interface OrderItem {
   id: string;
@@ -38,18 +47,23 @@ export interface OrderItem {
 
 export interface Order {
   id: string;
-  reference: string;
-  customer_name: string;
-  customer_email: string;
-  customer_phone: string;
-  delivery_address: string;
-  city: string;
+  orderNumber: string;
+  customerName: string;
+  customerEmail: string;
+  customerPhone: string;
+  deliveryAddress?: string;
+  deliveryDate: string;
+  deliveryNotes?: string;
+  deliveryZone?: string;
+  deliveryPrice?: number; // fee of delivery
+  totalAmount: number;
+  deliveryType: DeliveryType;
   status: OrderStatus;
-  total_amount: number;
-  items: OrderItem[];
+  paymentStatus: PaymentStatus;
   notes?: string;
-  created_at: string;
-  updated_at: string;
+  createdAt: string;
+  updatedAt: string;
+  itemCount?: number;
 }
 
 export interface OrdersResponse {
@@ -61,19 +75,25 @@ export interface OrdersResponse {
 
 // ─── Dashboard KPIs ──────────────────────────────────────────────────────────
 
+export interface DailyStats {
+  count: number;
+  revenue: number;
+  delta: number; // % vs yesterday
+}
+
 export interface DashboardStats {
-  orders_today: number;
-  orders_today_delta: number; // % vs yesterday
-  revenue_today: number;
-  revenue_today_delta: number;
-  pending_orders: number;
-  low_stock_count: number;
-  weekly_sales: WeeklySale[];
-  recent_orders: Order[];
+  today: DailyStats;
+  preparing: number;
+  pending: number;
+  ready: number;
+  lowStockCount: number;
+  weeklySales: WeeklySale[];
+  recentOrders: Order[];
 }
 
 export interface WeeklySale {
-  day: string; // "Lun", "Mar", ...
+  date: string;
+  day: string;
   orders: number;
   revenue: number;
 }

@@ -15,7 +15,6 @@ import {
 import Link from "next/link";
 export default function DashboardPage() {
   const { data: stats, isLoading } = useDashboardStats();
-
   return (
     <>
       <Header
@@ -38,30 +37,30 @@ export default function DashboardPage() {
               <>
                 <KpiCard
                   title="Commandes aujourd'hui"
-                  value={stats?.orders_today ?? 0}
-                  delta={stats?.orders_today_delta}
+                  value={stats?.today.count ?? 0}
+                  delta={stats?.today.delta}
                   icon={ListChecks}
                 />
                 <KpiCard
                   title="Revenus du jour"
-                  value={formatPrice(stats?.revenue_today ?? 0)}
-                  delta={stats?.revenue_today_delta}
+                  value={formatPrice(stats?.today.revenue ?? 0)}
+                  delta={stats?.today.delta}
                   icon={Euro}
                 />
                 <KpiCard
                   title="En attente"
-                  value={stats?.pending_orders ?? 0}
+                  value={stats?.today.count ?? 0}
                   icon={CalendarCheck2}
                   variant={
-                    (stats?.pending_orders ?? 0) > 5 ? "warning" : "default"
+                    (stats?.today.count ?? 0) > 5 ? "warning" : "default"
                   }
                 />
                 <KpiCard
                   title="Stock faible"
-                  value={stats?.low_stock_count ?? 0}
+                  value={stats?.lowStockCount ?? 0}
                   icon={CalendarCheck2}
                   variant={
-                    (stats?.low_stock_count ?? 0) > 0 ? "error" : "default"
+                    (stats?.lowStockCount ?? 0) > 0 ? "error" : "default"
                   }
                 />
               </>
@@ -80,9 +79,9 @@ export default function DashboardPage() {
             <div className="h-40 animate-pulse bg-surface-container rounded-lg" />
           ) : (
             <div className="flex items-end gap-3 h-40">
-              {(stats?.weekly_sales ?? []).map((day) => {
+              {(stats?.weeklySales ?? []).map((day) => {
                 const maxRevenue = Math.max(
-                  ...(stats?.weekly_sales ?? []).map((d) => d.revenue),
+                  ...(stats?.weeklySales ?? []).map((d) => d.revenue),
                   1,
                 );
                 const heightPct = Math.round((day.revenue / maxRevenue) * 100);
@@ -105,7 +104,7 @@ export default function DashboardPage() {
                       />
                     </div>
                     <span className="text-xs font-medium text-on-surface-variant">
-                      {day.day}
+                      {day.day} {day.date === new Date().toISOString().split("T")[0] ? "(aujourd'hui)" : ""}
                     </span>
                   </div>
                 );
@@ -154,7 +153,7 @@ export default function DashboardPage() {
               <tbody className="divide-y divide-outline-variant">
                 {isLoading
                   ? Array.from({ length: 5 }).map((_, i) => (
-                      <tr key={i}>
+                      <tr key={i} className="animate-pulse">
                         {Array.from({ length: 6 }).map((_, j) => (
                           <td key={j} className="px-6 py-4">
                             <div className="h-4 bg-surface-container animate-pulse rounded" />
@@ -162,29 +161,29 @@ export default function DashboardPage() {
                         ))}
                       </tr>
                     ))
-                  : (stats?.recent_orders ?? []).map((order) => (
+                  : (stats?.recentOrders ?? []).map((order) => (
                       <tr
-                        key={order.id}
+                        key={order.createdAt + order.id}
                         className="hover:bg-surface-container-low transition-colors"
                       >
                         <td className="px-6 py-4 font-mono text-xs text-on-surface font-medium">
-                          #{order.reference}
+                          #{order.orderNumber}
                         </td>
                         <td className="px-6 py-4">
                           <div>
                             <p className="font-medium text-on-surface">
-                              {order.customer_name}
+                              {order.customerName}
                             </p>
                             <p className="text-xs text-on-surface-variant">
-                              {order.customer_phone}
+                              {order.customerPhone}
                             </p>
                           </div>
                         </td>
                         <td className="px-6 py-4 text-on-surface-variant text-xs">
-                          {formatDate(order.created_at)}
+                          {formatDate(order.createdAt)}
                         </td>
                         <td className="px-6 py-4 font-semibold text-on-surface">
-                          {formatPrice(order.total_amount)}
+                          {formatPrice(order.totalAmount)}
                         </td>
                         <td className="px-6 py-4">
                           <StatusBadge status={order.status} />
@@ -202,7 +201,7 @@ export default function DashboardPage() {
               </tbody>
             </table>
 
-            {!isLoading && (stats?.recent_orders ?? []).length === 0 && (
+            {!isLoading && (stats?.recentOrders ?? []).length === 0 && (
               <div className="py-12 text-center text-on-surface-variant">
                 <Receipt className="mx-auto mb-3 w-8 h-8" />
                 Aucune commande récente

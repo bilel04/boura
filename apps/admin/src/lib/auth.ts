@@ -16,7 +16,7 @@ export const authOptions: AuthOptions = {
 
         try {
           const res = await fetch(
-            `${process.env.API_URL}/api/auth/login`,
+            `${process.env.API_URL}/auth/login`,
             {
               method: "POST",
               headers: { "Content-Type": "application/json" },
@@ -26,6 +26,7 @@ export const authOptions: AuthOptions = {
               }),
             },
           );
+          console.log("Login API response status:", res.status);
 
           if (!res.ok) return null;
 
@@ -38,7 +39,8 @@ export const authOptions: AuthOptions = {
             role: data.user.role,
             accessToken: data.accessToken,
           };
-        } catch {
+        } catch(error) {
+          console.log("Login API request failed", error);
           return null;
         }
       },

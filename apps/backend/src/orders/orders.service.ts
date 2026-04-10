@@ -38,13 +38,6 @@ export class OrdersService {
   constructor(
     @InjectRepository(Order)
     private ordersRepository: Repository<Order>,
-    @InjectRepository(OrderItem)
-    private orderItemsRepository: Repository<OrderItem>,
-    @InjectRepository(Product)
-    private productsRepository: Repository<Product>,
-    @InjectRepository(Bouquet)
-    private bouquetsRepository: Repository<Bouquet>,
-    @InjectRepository(DeliveryZone)
     private readonly deliveryZonesService: DeliveryZonesService,
     private dataSource: DataSource,
     private redisService: RedisService,
@@ -101,6 +94,7 @@ export class OrdersService {
 
   async create(createOrderDto: CreateOrderDto): Promise<Order> {
     return this.dataSource.transaction(async (manager) => {
+      console.log(this.deliveryZonesService);
       let deliveryPrice = 0;
       if (createOrderDto.deliveryType === DeliveryType.LIVRAISON) {
         if (!createOrderDto.deliveryZone) {

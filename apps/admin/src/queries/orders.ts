@@ -1,6 +1,5 @@
-import { api } from "@/lib/api/axios";
+import { dashboardService, ordersService } from "@/services/orders";
 import type {
-  DashboardStats,
   Order,
   OrderStatus,
   OrdersResponse,
@@ -25,14 +24,10 @@ export const orderKeys = {
 // ─── Dashboard ───────────────────────────────────────────────────────────────
 
 export function useDashboardStats() {
-  return useQuery<DashboardStats>({
+  return useQuery({
     queryKey: dashboardKeys.stats(),
-    queryFn: async () => {
-      const { data } = await api.get("/admin/dashboard/stats");
-      return data;
-    },
-    refetchInterval: 30_000, // polling toutes les 30s
-    staleTime: 20_000,
+    queryFn: dashboardService.getStats,
+    staleTime: 5 * 60 * 1000, // 5 minutes
   });
 }
 
@@ -43,20 +38,14 @@ export function useOrders(
 ) {
   return useQuery<OrdersResponse>({
     queryKey: orderKeys.list(params),
-    queryFn: async () => {
-      const { data } = await api.get("/admin/orders", { params });
-      return data;
-    },
+    queryFn: () => ordersService.getAll(params),
   });
 }
 
 export function useOrder(id: string) {
   return useQuery<Order>({
     queryKey: orderKeys.detail(id),
-    queryFn: async () => {
-      const { data } = await api.get(`/admin/orders/${id}`);
-      return data;
-    },
+    queryFn: () => ordersService.getById(id),
     enabled: !!id,
   });
 }
@@ -69,17 +58,10 @@ export function useUpdateOrderStatus() {
     Error,
     { orderId: string; status: OrderStatus; reason?: string }
   >({
-    mutationFn: async ({ orderId, status, reason }) => {
-      const { data } = await api.patch(`/admin/orders/${orderId}/status`, {
-        status,
-        reason,
-      });
-      return data;
-    },
+    mutationFn: ({ orderId, status, reason }) =>
+      ordersService.updateStatus(orderId, status, reason),
     onSuccess: (updatedOrder) => {
-      // Update detail cache
       queryClient.setQueryData(orderKeys.detail(updatedOrder.id), updatedOrder);
-      // Invalidate list + dashboard stats
       queryClient.invalidateQueries({ queryKey: orderKeys.list() });
       queryClient.invalidateQueries({ queryKey: dashboardKeys.stats() });
     },
