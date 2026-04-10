@@ -1,17 +1,19 @@
-import { Injectable, BadRequestException, InternalServerErrorException } from '@nestjs/common';
+import {
+  Injectable,
+  BadRequestException,
+  InternalServerErrorException,
+} from '@nestjs/common';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
-import { SUPABASE_CONFIG, getPublicUrl } from '../config/supabase.config';
+import { getPublicUrl, getSupabaseConfig } from '../config/supabase.config';
 import { UploadedFileResponseDto, BucketType } from './dto/upload-file.dto';
 
 @Injectable()
 export class MediaService {
   private supabase: SupabaseClient;
-
+  private config: ReturnType<typeof getSupabaseConfig>;
   constructor() {
-    this.supabase = createClient(
-      SUPABASE_CONFIG.url,
-      SUPABASE_CONFIG.serviceRoleKey,
-    );
+    this.config = getSupabaseConfig();
+    this.supabase = createClient(this.config.url, this.config.serviceRoleKey);
   }
 
   /**
@@ -63,7 +65,9 @@ export class MediaService {
       if (error instanceof InternalServerErrorException) {
         throw error;
       }
-      throw new InternalServerErrorException('Erreur lors de l\'upload du fichier');
+      throw new InternalServerErrorException(
+        "Erreur lors de l'upload du fichier",
+      );
     }
   }
 
@@ -72,9 +76,7 @@ export class MediaService {
    */
   async deleteFile(bucket: BucketType, path: string): Promise<void> {
     try {
-      const { error } = await this.supabase.storage
-        .from(bucket)
-        .remove([path]);
+      const { error } = await this.supabase.storage.from(bucket).remove([path]);
 
       if (error) {
         throw new InternalServerErrorException(
@@ -110,7 +112,7 @@ export class MediaService {
       return data.signedUrl;
     } catch (error) {
       throw new InternalServerErrorException(
-        'Erreur lors de la génération de l\'URL signée',
+        "Erreur lors de la génération de l'URL signée",
       );
     }
   }
@@ -119,17 +121,18 @@ export class MediaService {
    * Valider le fichier
    */
   private validateFile(file: Express.Multer.File): void {
+    const config = getSupabaseConfig();
     // Vérifier taille
-    if (file.size > SUPABASE_CONFIG.maxFileSize) {
+    if (file.size > this.config.maxFileSize) {
       throw new BadRequestException(
-        `Fichier trop volumineux. Taille max: ${SUPABASE_CONFIG.maxFileSize / 1024 / 1024}MB`,
+        `Fichier trop volumineux. Taille max: ${this.config.maxFileSize / 1024 / 1024}MB`,
       );
     }
 
     // Vérifier type MIME
-    if (!SUPABASE_CONFIG.allowedMimeTypes.includes(file.mimetype)) {
+    if (!this.config.allowedMimeTypes.includes(file.mimetype)) {
       throw new BadRequestException(
-        `Type de fichier non autorisé. Types acceptés: ${SUPABASE_CONFIG.allowedMimeTypes.join(', ')}`,
+        `Type de fichier non autorisé. Types acceptés: ${this.config.allowedMimeTypes.join(', ')}`,
       );
     }
   }

@@ -15,19 +15,14 @@ export const authOptions: AuthOptions = {
         if (!parsed.success) return null;
 
         try {
-          const res = await fetch(
-            `${process.env.API_URL}/auth/login`,
-            {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                email: parsed.data.email,
-                password: parsed.data.password,
-              }),
-            },
-          );
-          console.log("Login API response status:", res.status);
-
+          const res = await fetch(`${process.env.API_URL}/auth/login`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              email: parsed.data.email,
+              password: parsed.data.password,
+            }),
+          });
           if (!res.ok) return null;
 
           const data = await res.json();
@@ -39,8 +34,7 @@ export const authOptions: AuthOptions = {
             role: data.user.role,
             accessToken: data.accessToken,
           };
-        } catch(error) {
-          console.log("Login API request failed", error);
+        } catch (error) {
           return null;
         }
       },
