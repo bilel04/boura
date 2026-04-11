@@ -4,9 +4,17 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DeliveryZonesService } from 'src/delivery-zones/delivery-zones.service';
-import { DeliveryZone } from 'src/delivery-zones/entities/delivery-zone.entity';
+import {
+  LOW_STOCK_EVENT,
+  LowStockEvent,
+} from 'src/notifications/events/low-stock.event';
+import {
+  ORDER_CREATED_EVENT,
+  OrderCreatedEvent,
+} from 'src/notifications/events/order-created.event';
 import { RedisService } from 'src/redis/redis.service';
 import { Between, DataSource, Repository } from 'typeorm';
 import { Bouquet } from '../bouquets/entities/bouquet.entity';
@@ -20,6 +28,10 @@ import {
   OrderStatus,
   PaymentStatus,
 } from './entities/order.entity';
+import {
+  ORDER_CANCELLED_EVENT,
+  OrderCancelledEvent,
+} from 'src/notifications/events/order-cancelled.event';
 
 @Injectable()
 export class OrdersService {
@@ -41,6 +53,7 @@ export class OrdersService {
     private readonly deliveryZonesService: DeliveryZonesService,
     private dataSource: DataSource,
     private redisService: RedisService,
+    private readonly eventEmitter: EventEmitter2,
   ) {}
 
   async findAll(): Promise<Order[]> {
@@ -94,7 +107,6 @@ export class OrdersService {
 
   async create(createOrderDto: CreateOrderDto): Promise<Order> {
     return this.dataSource.transaction(async (manager) => {
-      console.log(this.deliveryZonesService);
       let deliveryPrice = 0;
       if (createOrderDto.deliveryType === DeliveryType.LIVRAISON) {
         if (!createOrderDto.deliveryZone) {
@@ -188,6 +200,18 @@ export class OrdersService {
         await manager.save(orderItem);
       }
 
+      this.eventEmitter.emit(
+        ORDER_CREATED_EVENT,
+        new OrderCreatedEvent({
+          orderId: order.id,
+          orderNumber: order.orderNumber,
+          customerName: order.customerName,
+          totalAmount: order.totalAmount,
+          itemCount: createOrderDto.items?.length ?? 0,
+          deliveryZone: order.deliveryZone ?? DeliveryType.MAGASIN,
+        }),
+      );
+
       // 4. Déduire le stock
       for (const item of createOrderDto.items) {
         if (item.productType === ProductType.BOUQUET) {
@@ -204,6 +228,24 @@ export class OrdersService {
                 'stockQuantity',
                 comp.quantity * item.quantity,
               );
+
+              const product = await manager.findOne(Product, {
+                where: { id: comp.productId },
+              });
+              if (
+                product &&
+                product.stockQuantity <= product.stockAlertThreshold
+              ) {
+                this.eventEmitter.emit(
+                  LOW_STOCK_EVENT,
+                  new LowStockEvent({
+                    productId: product.id,
+                    productName: product.name,
+                    currentStock: product.stockQuantity,
+                    threshold: product.stockAlertThreshold,
+                  }),
+                );
+              }
             }
           }
         } else {
@@ -215,6 +257,24 @@ export class OrdersService {
                 'stockQuantity',
                 comp.quantity,
               );
+
+              const product = await manager.findOne(Product, {
+                where: { id: comp.productId },
+              });
+              if (
+                product &&
+                product.stockQuantity <= product.stockAlertThreshold
+              ) {
+                this.eventEmitter.emit(
+                  LOW_STOCK_EVENT,
+                  new LowStockEvent({
+                    productId: product.id,
+                    productName: product.name,
+                    currentStock: product.stockQuantity,
+                    threshold: product.stockAlertThreshold,
+                  }),
+                );
+              }
             }
           }
         }
@@ -261,6 +321,18 @@ export class OrdersService {
     this.logger.log(
       `Statut commande ${order.orderNumber} mis à jour: ${order.status} → ${newStatus}`,
     );
+
+    if (newStatus === OrderStatus.CANCELLED) {
+      this.eventEmitter.emit(
+        ORDER_CANCELLED_EVENT,
+        new OrderCancelledEvent({
+          orderId: order.id,
+          orderNumber: order.orderNumber,
+          customerName: order.customerName,
+          totalAmount: order.totalAmount,
+        }),
+      );
+    }
 
     await this.redisService.del('orders:stats');
 

@@ -1,26 +1,55 @@
 "use client";
 
 import { SessionProvider, useSession } from "next-auth/react";
+import type { Session } from "next-auth";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "@/lib/query-client";
 import { Sidebar } from "./Sidebar/Sidebar";
+import { useNotifications } from "@/hooks/useNotifications";
+import { NotificationToastContainer } from "./Notification/NotificationToast";
 
 function AppShell({ children }: { children: React.ReactNode }) {
-  const { data: session } = useSession();
+  const { status } = useSession();
+
+  // status ne sera jamais "loading" car la session est déjà connue
+  // grâce au prop session passé à SessionProvider depuis le serveur
+  const isAuthenticated = status === "authenticated";
 
   return (
     <div className="flex min-h-screen">
-      {session && <Sidebar />}
-      <main className={`flex-1 ${session ? "ml-64" : ""}`}>{children}</main>
+      {isAuthenticated && <Sidebar />}
+      <main className={`flex-1 ${isAuthenticated ? "ml-64" : ""}`}>
+        {children}
+      </main>
     </div>
   );
 }
 
-export function Providers({ children }: { children: React.ReactNode }) {
+function NotificationsLayer() {
+  const { status } = useSession();
+  if (status !== "authenticated") return null;
+  return <NotificationsLayerInner />;
+}
+
+function NotificationsLayerInner() {
+  useNotifications();
+  return <NotificationToastContainer />;
+}
+
+interface ProvidersProps {
+  children: React.ReactNode;
+  session: Session | null;
+}
+
+export function Providers({ children, session }: ProvidersProps) {
   return (
-    <SessionProvider>
+    // session prop hydrate le state côté client immédiatement —
+    // useSession() retourne directement "authenticated" ou "unauthenticated"
+    // sans passer par "loading", ce qui stoppe la boucle de re-renders
+    <SessionProvider session={session}>
       <QueryClientProvider client={queryClient}>
         <AppShell>{children}</AppShell>
+        <NotificationsLayer />
       </QueryClientProvider>
     </SessionProvider>
   );

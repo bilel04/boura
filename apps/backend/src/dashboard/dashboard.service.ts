@@ -86,7 +86,6 @@ export class DashboardService {
     const rows = await this.dataSource.query<
       { sale_date: string; order_count: string; revenue: string }[]
     >('SELECT sale_date::TEXT, order_count, revenue FROM weekly_sales');
-    console.log('🚀 ~ file: dashboard.service.ts:128 ~ DashboardService ~ readWeeklySales ~ byDate:', rows);
 
     const byDate = new Map(
       rows.map((r) => [new Date(r.sale_date).toISOString().split('T')[0], r]),
@@ -98,7 +97,6 @@ export class DashboardService {
       d.setDate(d.getDate() - (WEEKLY_DAYS - 1 - i));
       const isoDate = d.toISOString().split('T')[0];
       const row = byDate.get(isoDate);
-      console.log('🚀 ~ file: dashboard.service.ts:138 ~ DashboardService ~ readWeeklySales ~ day:', { isoDate, row });
       return {
         date: isoDate,
         day: d.toLocaleDateString('fr-FR', { weekday: 'short' }),

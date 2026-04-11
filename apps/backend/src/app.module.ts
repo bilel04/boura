@@ -1,5 +1,4 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
-import { HttpLoggerMiddleware } from './common/http-logger.middleware';
 import { ConfigModule } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AppController } from './app.controller';
@@ -7,13 +6,16 @@ import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
 import { BouquetsModule } from './bouquets/bouquets.module';
 import { CategoriesModule } from './categories/categories.module';
+import { HttpLoggerMiddleware } from './common/http-logger.middleware';
+import { DashboardModule } from './dashboard/dashboard.module';
+import { DeliveryZonesModule } from './delivery-zones/delivery-zones.module';
+import { MediaModule } from './media/media.module';
+import { NotificationsModule } from './notifications/notifications.module';
 import { OrdersModule } from './orders/orders.module';
 import { ProductsModule } from './products/products.module';
-import { dataSourceOptions } from './typeorm.config';
-import { MediaModule } from './media/media.module';
 import { RedisModule } from './redis/redis.module';
-import { DeliveryZonesModule } from './delivery-zones/delivery-zones.module';
-import { DashboardModule } from './dashboard/dashboard.module';
+import { dataSourceOptions } from './typeorm.config';
+import { EventEmitterModule } from '@nestjs/event-emitter';
 
 @Module({
   imports: [
@@ -22,7 +24,7 @@ import { DashboardModule } from './dashboard/dashboard.module';
       isGlobal: true,
       envFilePath: '../../.env', // Pointe vers racine monorepo
     }),
-
+    EventEmitterModule.forRoot(),
     // TypeORM avec config externalisée
     TypeOrmModule.forRoot({
       ...dataSourceOptions,
@@ -37,6 +39,7 @@ import { DashboardModule } from './dashboard/dashboard.module';
     RedisModule,
     DeliveryZonesModule,
     DashboardModule,
+    NotificationsModule,
 
     // Modules métier (à ajouter au fur et à mesure)
     // UsersModule,

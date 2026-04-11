@@ -2,6 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 import { Bell, Settings } from "lucide-react";
+import { NotificationBell } from "../Notification/NotificationBell";
 
 interface HeaderProps {
   title: string;
@@ -40,22 +41,24 @@ export function Header({ title, subtitle }: HeaderProps) {
           </div>
 
           {/* Notifications */}
-          <Button
+          {/* <Button
             className="relative p-2 text-on-surface-variant hover:bg-surface-container rounded-lg transition-colors"
             title="Notifications"
             variant="outline"
           >
             <Bell className="w-5 h-5"></Bell>
             <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-error rounded-full" />
-          </Button>
+          </Button> */}
+           <NotificationBell />
 
           {/* Settings */}
           <Button
             className="p-2 text-on-surface-variant hover:bg-surface-container rounded-lg transition-colors"
             title="Paramètres"
             variant="outline"
+            size={"lg"}
           >
-            <Settings className="w-5 h-5"></Settings>
+            <Settings ></Settings>
           </Button>
         </div>
       </div>

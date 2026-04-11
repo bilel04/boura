@@ -277,6 +277,11 @@
   to   { transform: scale(1);   opacity: 1; }
 }
 
+@keyframes shrink {
+  from { width: 100%; }
+  to   { width: 0%; }
+}
+
 @theme inline {
   --animate-slide-in:      slide-in      0.3s ease-out;
   --animate-float:         float         2s   ease-in-out infinite;
