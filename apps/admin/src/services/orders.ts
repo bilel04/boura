@@ -2,9 +2,11 @@ import { api } from "@/lib/api/axios";
 import type {
   DashboardStats,
   Order,
+  OrderFilters,
   OrderStatus,
   OrdersResponse,
   PaginationParams,
+  UpdateOrderStatusDto,
 } from "@/types";
 
 const ENDPOINTS = {
@@ -23,6 +25,19 @@ export const dashboardService = {
 };
 
 export const ordersService = {
+  async getOrders(filters: OrderFilters = {}): Promise<OrdersResponse> {
+    const params = new URLSearchParams();
+    if (filters.status) params.set("status", filters.status);
+    if (filters.search) params.set("search", filters.search);
+    if (filters.page) params.set("page", String(filters.page));
+    if (filters.limit) params.set("limit", String(filters.limit ?? 10));
+
+    const { data } = await api.get<OrdersResponse>(
+      `/admin/orders?${params.toString()}`,
+    );
+    return data;
+  },
+
   getAll: async (
     params?: PaginationParams & { status?: OrderStatus },
   ): Promise<OrdersResponse> => {
@@ -35,15 +50,11 @@ export const ordersService = {
     return data;
   },
 
-  updateStatus: async (
+  updateOrderStatus: async (
     orderId: string,
-    status: OrderStatus,
-    reason?: string,
+    dto: UpdateOrderStatusDto,
   ): Promise<Order> => {
-    const { data } = await api.patch(ENDPOINTS.ORDER_BY_STATUS(orderId), {
-      status,
-      reason,
-    });
+    const { data } = await api.patch(ENDPOINTS.ORDER_BY_STATUS(orderId), dto);
     return data;
   },
 };

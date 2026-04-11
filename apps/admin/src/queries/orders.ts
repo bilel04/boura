@@ -1,9 +1,11 @@
 import { dashboardService, ordersService } from "@/services/orders";
 import type {
   Order,
+  OrderFilters,
   OrderStatus,
   OrdersResponse,
   PaginationParams,
+  UpdateOrderStatusDto,
 } from "@/types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -16,7 +18,8 @@ export const dashboardKeys = {
 
 export const orderKeys = {
   all: ["orders"] as const,
-  list: (params?: PaginationParams & { status?: OrderStatus }) =>
+  list: (filters: OrderFilters) => [...orderKeys.all, "list", filters] as const,
+  oldList: (params?: PaginationParams & { status?: OrderStatus }) =>
     [...orderKeys.all, "list", params] as const,
   detail: (id: string) => [...orderKeys.all, "detail", id] as const,
 };
@@ -33,11 +36,18 @@ export function useDashboardStats() {
 
 // ─── Orders ──────────────────────────────────────────────────────────────────
 
+export function useAllOrders(filters: OrderFilters = {}) {
+  return useQuery({
+    queryKey: orderKeys.list(filters),
+    queryFn: () => ordersService.getOrders(filters),
+  });
+}
+
 export function useOrders(
   params?: PaginationParams & { status?: OrderStatus },
 ) {
   return useQuery<OrdersResponse>({
-    queryKey: orderKeys.list(params),
+    queryKey: orderKeys.oldList(params),
     queryFn: () => ordersService.getAll(params),
   });
 }
@@ -50,20 +60,19 @@ export function useOrder(id: string) {
   });
 }
 
-export function useUpdateOrderStatus() {
+export function useUpdateOrderStatus(orderId: string) {
   const queryClient = useQueryClient();
-
   return useMutation<
-    Order,
+    Awaited<ReturnType<typeof ordersService.updateOrderStatus>>,
     Error,
-    { orderId: string; status: OrderStatus; reason?: string }
+    UpdateOrderStatusDto
   >({
-    mutationFn: ({ orderId, status, reason }) =>
-      ordersService.updateStatus(orderId, status, reason),
+    mutationFn: (dto) => ordersService.updateOrderStatus(orderId, dto),
     onSuccess: (updatedOrder) => {
-      queryClient.setQueryData(orderKeys.detail(updatedOrder.id), updatedOrder);
-      queryClient.invalidateQueries({ queryKey: orderKeys.list() });
-      queryClient.invalidateQueries({ queryKey: dashboardKeys.stats() });
+      // Update detail cache
+      queryClient.setQueryData(orderKeys.detail(orderId), updatedOrder);
+      // Invalidate list to reflect new status
+      queryClient.invalidateQueries({ queryKey: orderKeys.all });
     },
   });
 }

@@ -32,6 +32,8 @@ import {
   ORDER_CANCELLED_EVENT,
   OrderCancelledEvent,
 } from 'src/notifications/events/order-cancelled.event';
+import { PaginatedResponseDto } from './dto/paginated-orders.dto';
+import { FindAllOrdersDto } from './dto/find-all-orders.dto';
 
 @Injectable()
 export class OrdersService {
@@ -61,6 +63,35 @@ export class OrdersService {
       relations: ['items'],
       order: { createdAt: 'DESC' },
     });
+  }
+
+  async findAllPaginated(
+    dto: FindAllOrdersDto,
+  ): Promise<PaginatedResponseDto<Order>> {
+    const { status, search, page = 1, limit = 10 } = dto;
+    const skip = (page - 1) * limit;
+
+    const qb = this.ordersRepository
+      .createQueryBuilder('order')
+      .leftJoinAndSelect('order.items', 'items')
+      .orderBy('order.createdAt', 'DESC')
+      .skip(skip)
+      .take(limit);
+
+    if (status) {
+      qb.andWhere('order.status = :status', { status });
+    }
+
+    if (search?.trim()) {
+      qb.andWhere(
+        '(order.orderNumber ILIKE :search OR order.customerEmail ILIKE :search OR order.customerName ILIKE :search)',
+        { search: `%${search.trim()}%` },
+      );
+    }
+
+    const [data, total] = await qb.getManyAndCount();
+
+    return new PaginatedResponseDto(data, total, page, limit);
   }
 
   async findOne(id: string): Promise<Order> {

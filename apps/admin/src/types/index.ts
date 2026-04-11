@@ -36,13 +36,20 @@ export type PaymentStatus =
   | "FAILED"
   | "REFUNDED";
 
+export type ProductType = "BOUQUET" | "CUSTOM";
+
 export interface OrderItem {
   id: string;
-  bouquet_id: string;
-  bouquet_name: string;
+  bouquetId: string;
+  bouquetName: string;
+  bouquetImage?: string;
+  productId: string;
+  productName: string;
+  productType: ProductType;
   quantity: number;
-  unit_price: number;
-  image_url?: string;
+  unitPrice: number;
+  subtotal: number;
+  imageUrl?: string;
 }
 
 export interface Order {
@@ -60,10 +67,12 @@ export interface Order {
   deliveryType: DeliveryType;
   status: OrderStatus;
   paymentStatus: PaymentStatus;
+  statusHistory?: OrderStatusHistory[];
   notes?: string;
   createdAt: string;
   updatedAt: string;
   itemCount?: number;
+  items?: OrderItem[];
 }
 
 export interface OrdersResponse {
@@ -71,6 +80,24 @@ export interface OrdersResponse {
   total: number;
   page: number;
   limit: number;
+}
+
+export interface OrderStatusHistory {
+  status: OrderStatus;
+  changedAt: string;
+  note?: string;
+}
+
+export interface OrderFilters {
+  status?: OrderStatus | "";
+  search?: string;
+  page?: number;
+  limit?: number;
+}
+
+export interface UpdateOrderStatusDto {
+  status: OrderStatus;
+  notes?: string;
 }
 
 // ─── Dashboard KPIs ──────────────────────────────────────────────────────────

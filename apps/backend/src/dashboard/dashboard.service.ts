@@ -111,6 +111,7 @@ export class DashboardService {
   private async readRecentOrders(): Promise<RecentOrderDto[]> {
     const rows = await this.dataSource.query<
       {
+        id: string;
         order_number: string;
         customer_name: string;
         customer_email: string;
@@ -125,6 +126,7 @@ export class DashboardService {
     >(`SELECT * FROM recent_orders LIMIT ${RECENT_ORDERS_LIMIT}`);
 
     return rows.map((r) => ({
+      id: r.id,
       orderNumber: r.order_number,
       customerName: r.customer_name,
       customerEmail: r.customer_email,

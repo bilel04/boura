@@ -15,7 +15,7 @@ import {
 import { OrdersService } from './orders.service';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { UpdateStatusDto } from './dto/update-status.dto';
-import { Order } from './entities/order.entity';
+import { Order, OrderStatus } from './entities/order.entity';
 import { Public } from '../auth/decorators/public.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
@@ -25,6 +25,7 @@ import { ApiOperation } from '@nestjs/swagger/dist/decorators/api-operation.deco
 import { ApiParam } from '@nestjs/swagger/dist/decorators/api-param.decorator';
 import { ApiQuery } from '@nestjs/swagger/dist/decorators/api-query.decorator';
 import { RateLimitGuard } from 'src/common/rate-limit.guard';
+import { FindAllOrdersDto } from './dto/find-all-orders.dto';
 
 // ========================================
 // ROUTES PUBLIQUES (Frontend Client)
@@ -118,6 +119,20 @@ export class OrdersPublicController {
 @Roles(Role.ADMIN)
 export class OrdersAdminController {
   constructor(private readonly ordersService: OrdersService) {}
+
+  @Get()
+  @ApiOperation({ summary: 'Liste paginée des commandes avec filtres' })
+  @ApiQuery({ name: 'status', enum: OrderStatus, required: false })
+  @ApiQuery({
+    name: 'search',
+    required: false,
+    description: 'Numéro, email ou nom client',
+  })
+  @ApiQuery({ name: 'page', required: false, type: Number, example: 1 })
+  @ApiQuery({ name: 'limit', required: false, type: Number, example: 10 })
+  findAllPaginatedOrders(@Query() dto: FindAllOrdersDto) {
+    return this.ordersService.findAllPaginated(dto);
+  }
 
   @Get()
   async findAll(): Promise<Order[]> {
