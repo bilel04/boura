@@ -22,10 +22,10 @@ export default function DashboardPage() {
         subtitle="Bienvenue sur votre espace de gestion Boura"
       />
 
-      <main className="flex-1 p-8 space-y-8">
+      <main className="flex-1 p-4 sm:p-6 lg:p-8 space-y-6 lg:space-y-8">
         {/* KPI Cards */}
         <section>
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {isLoading ? (
               Array.from({ length: 4 }).map((_, i) => (
                 <div
@@ -78,7 +78,7 @@ export default function DashboardPage() {
           {isLoading ? (
             <div className="h-40 animate-pulse bg-surface-container rounded-lg" />
           ) : (
-            <div className="flex items-end gap-3 h-40">
+            <div className="flex items-end gap-3 h-40 mt-5">
               {(stats?.weeklySales ?? []).map((day) => {
                 const maxRevenue = Math.max(
                   ...(stats?.weeklySales ?? []).map((d) => d.revenue),
@@ -99,12 +99,17 @@ export default function DashboardPage() {
                       style={{ height: 96 }}
                     >
                       <div
-                        className="w-full bg-primary-container rounded-t-md transition-all"
+                        className="w-full bg-primary-container rounded-t-md transition-all self-end"
                         style={{ height: `${Math.max(heightPct, 4)}%` }}
                       />
                     </div>
                     <span className="text-xs font-medium text-on-surface-variant">
-                      {day.day} {day.date === new Date().toISOString().split("T")[0] ? "(aujourd'hui)" : ""}
+                      {day.day}{" "}
+                      <span className="hidden min-[900px]:inline">
+                        {day.date === new Date().toISOString().split("T")[0]
+                          ? "(aujourd'hui)"
+                          : ""}
+                      </span>
                     </span>
                   </div>
                 );

@@ -146,7 +146,7 @@ export function NotificationDetailModal({
     >
       <div className="absolute inset-0 bg-black/40" />
       <div
-        className="relative bg-surface-container-lowest border border-outline-variant rounded-2xl shadow-xl w-full max-w-sm p-6 flex flex-col gap-4"
+        className="relative bg-surface-container-lowest border border-outline-variant rounded-2xl shadow-xl w-full max-w-sm p-4 sm:p-6 flex flex-col gap-4 max-h-[90vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">

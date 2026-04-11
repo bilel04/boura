@@ -44,7 +44,7 @@ export function LoginForm() {
 
   return (
     <div
-      className="bg-surface-container-lowest border border-outline-variant border-outline-[#c0c9bf] p-8 md:p-10 rounded-xl shadow-sm w-full max-w-md animate-fade-in-up transition-all"
+      className="bg-surface-container-lowest border border-outline-variant border-outline-[#c0c9bf] p-5 sm:p-7 md:p-10 rounded-xl shadow-sm w-full max-w-md animate-fade-in-up transition-all"
       style={{ background: "var(--secondary)" }}
     >
       {/* Branding Header */}

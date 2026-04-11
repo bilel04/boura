@@ -18,7 +18,7 @@ export function KpiCard(card: KpiCardProps) {
   const deltaPositive = card.delta !== undefined && card.delta >= 0;
 
   return (
-    <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5">
+    <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-4 sm:p-5">
       <div className="flex items-start justify-between mb-4">
         <div
           className={`w-10 h-10 rounded-lg flex items-center justify-center ${iconBg}`}
@@ -45,7 +45,7 @@ export function KpiCard(card: KpiCardProps) {
         )}
       </div>
 
-      <p className="text-2xl font-bold text-on-surface font-headline">
+      <p className="text-xl sm:text-2xl font-bold text-on-surface font-headline">
         {card.value}
       </p>
       <p className="text-sm text-on-surface-variant mt-1">{card.title}</p>

@@ -10,15 +10,15 @@ export default function LoginPage() {
         {/* Cercles décoratifs */}
         <div className="absolute inset-0 pointer-events-none">
           <div
-            className="absolute -top-20 -left-20 w-80 h-80 rounded-full"
+            className="absolute -top-10 -left-10 w-40 h-40 sm:-top-20 sm:-left-20 sm:w-80 sm:h-80 rounded-full"
             style={{ backgroundColor: "#2d5f3f" }}
           />
           <div
-            className="absolute -bottom-28 -right-16 w-96 h-96 rounded-full"
+            className="absolute -bottom-16 -right-8 w-48 h-48 sm:-bottom-28 sm:-right-16 sm:w-96 sm:h-96 rounded-full"
             style={{ backgroundColor: "#1d5031" }}
           />
           <div
-            className="absolute top-1/2 left-1/4 w-48 h-48 rounded-full opacity-30"
+            className="absolute top-1/2 left-1/4 w-24 h-24 sm:w-48 sm:h-48 rounded-full opacity-30"
             style={{ backgroundColor: "#366848" }}
           />
         </div>

@@ -32,7 +32,7 @@ export function NotificationPanel({ open, onClose }: NotificationPanelProps) {
     <>
       <div className="fixed inset-0 z-30" onClick={onClose} />
 
-      <div className="absolute top-full right-0 mt-2 w-80 bg-surface-container-lowest border border-outline-variant rounded-xl shadow-lg z-40 flex flex-col overflow-hidden">
+      <div className="fixed sm:absolute top-16 sm:top-full left-2 right-2 sm:left-auto sm:right-0 sm:mt-2 sm:w-80 bg-surface-container-lowest border border-outline-variant rounded-xl shadow-lg z-40 flex flex-col overflow-hidden">
         <div className="flex items-center justify-between px-4 py-3 border-b border-outline-variant">
           <div className="flex items-center gap-2">
             <h2 className="text-sm font-semibold text-on-surface">
@@ -65,7 +65,7 @@ export function NotificationPanel({ open, onClose }: NotificationPanelProps) {
           </div>
         </div>
 
-        <div className="overflow-y-auto max-h-[400px]">
+        <div className="overflow-y-auto max-h-[60vh] sm:max-h-[400px]">
           {notifications.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-12 text-on-surface-variant">
               <CircleOff className="w-10 h-10 mb-2" />

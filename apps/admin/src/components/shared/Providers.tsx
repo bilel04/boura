@@ -5,6 +5,7 @@ import type { Session } from "next-auth";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "@/lib/query-client";
 import { Sidebar } from "./Sidebar/Sidebar";
+import { SidebarProvider } from "./Sidebar/SidebarContext";
 import { useNotifications } from "@/hooks/useNotifications";
 import { NotificationToastContainer } from "./Notification/NotificationToast";
 
@@ -16,12 +17,14 @@ function AppShell({ children }: { children: React.ReactNode }) {
   const isAuthenticated = status === "authenticated";
 
   return (
-    <div className="flex min-h-screen">
-      {isAuthenticated && <Sidebar />}
-      <main className={`flex-1 ${isAuthenticated ? "ml-64" : ""}`}>
-        {children}
-      </main>
-    </div>
+    <SidebarProvider>
+      <div className="flex min-h-screen w-full overflow-x-hidden">
+        {isAuthenticated && <Sidebar />}
+        <main className={`flex-1 min-w-0 overflow-x-hidden ${isAuthenticated ? "lg:ml-64" : ""}`}>
+          {children}
+        </main>
+      </div>
+    </SidebarProvider>
   );
 }
 

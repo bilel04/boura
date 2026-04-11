@@ -11,7 +11,9 @@ import {
   Package,
   type LucideIcon,
   LogOut,
+  X,
 } from "lucide-react";
+import { useSidebar } from "./SidebarContext";
 
 const NAV_ITEMS: { href: string; icon: LucideIcon; label: string }[] = [
   { href: "/dashboard", icon: LayoutDashboard, label: "Tableau de bord" },
@@ -24,6 +26,7 @@ const NAV_ITEMS: { href: string; icon: LucideIcon; label: string }[] = [
 export function Sidebar() {
   const pathname = usePathname();
   const { data: session } = useSession();
+  const { isOpen, close } = useSidebar();
 
   const initials =
     session?.user?.name
@@ -34,79 +37,112 @@ export function Sidebar() {
       .slice(0, 2) ?? "AD";
 
   return (
-    <aside className="fixed top-0 left-0 h-full w-64 bg-surface-container-lowest border-r border-outline-variant flex flex-col z-20">
-      {/* Logo */}
-      <div className="px-6 py-5 border-b border-outline-variant">
-        <div className="flex items-center gap-3">
-          <img src="/logo.svg" alt="Boura" width={100} height={100} />
-          <div>
-            <p
-              className="text-sm font-bold text-primary leading-tight"
-              style={{ fontVariantCaps: "small-caps" }}
+    <>
+      {/* Overlay — mobile only */}
+      {isOpen && (
+        <div
+          className="fixed inset-0 bg-black/40 z-30 lg:hidden"
+          onClick={close}
+          aria-hidden="true"
+        />
+      )}
+
+      <aside
+        className={`
+          fixed top-0 left-0 h-full z-40
+          w-4/5 max-w-xs lg:w-64
+          bg-surface-container-lowest border-r border-outline-variant
+          flex flex-col
+          transition-transform duration-300 ease-in-out
+          lg:translate-x-0
+          ${isOpen ? "translate-x-0" : "-translate-x-full"}
+        `}
+      >
+        {/* Logo + close button */}
+        <div className="px-6 py-5 border-b border-outline-variant">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <img src="/logo.svg" alt="Boura" width={100} height={100} />
+              <div>
+                <p
+                  className="text-sm font-bold text-primary leading-tight"
+                  style={{ fontVariantCaps: "small-caps" }}
+                >
+                  Boura
+                </p>
+                <p
+                  className="text-xs text-on-surface-variant"
+                  style={{ fontVariantCaps: "small-caps" }}
+                >
+                  Portal admin
+                </p>
+              </div>
+            </div>
+
+            {/* Bouton X — mobile uniquement */}
+            <button
+              onClick={close}
+              className="lg:hidden p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container transition-colors"
+              aria-label="Fermer le menu"
             >
-              Boura
-            </p>
-            <p
-              className="text-xs text-on-surface-variant"
-              style={{ fontVariantCaps: "small-caps" }}
-            >
-              Portal admin
-            </p>
+              <X className="w-5 h-5" />
+            </button>
           </div>
         </div>
-      </div>
 
-      {/* Nav */}
-      <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
-        {NAV_ITEMS.map((item) => {
-          const isActive =
-            pathname === item.href || pathname.startsWith(item.href + "/");
+        {/* Nav */}
+        <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
+          {NAV_ITEMS.map((item) => {
+            const isActive =
+              pathname === item.href || pathname.startsWith(item.href + "/");
 
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
-                isActive
-                  ? "bg-primary-container text-on-primary-container"
-                  : "text-on-surface-variant hover:bg-surface-container hover:text-on-surface"
-              }`}
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={close}
+                className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
+                  isActive
+                    ? "bg-primary-container text-on-primary-container"
+                    : "text-on-surface-variant hover:bg-surface-container hover:text-on-surface"
+                }`}
+              >
+                <item.icon className="w-5 h-5 flex-shrink-0" />
+                {item.label}
+              </Link>
+            );
+          })}
+        </nav>
+
+        {/* User */}
+        <div className="px-3 py-4 border-t border-outline-variant">
+          <div className="flex items-center gap-3 px-3 py-2">
+            <div className="w-9 h-9 bg-primary rounded-full flex items-center justify-center text-on-primary text-sm font-semibold flex-shrink-0">
+              {initials}
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-medium text-on-surface truncate">
+                {session?.user?.name ?? "Administrateur"}
+              </p>
+              <p className="text-xs text-on-surface-variant truncate">
+                {session?.user?.email}
+              </p>
+            </div>
+            <button
+              onClick={() => signOut({ callbackUrl: `${process.env.NEXT_PUBLIC_APP_URL}/login` })}
+              className="text-outline hover:text-on-surface transition-colors flex-shrink-0"
+              title="Déconnexion"
             >
-              <item.icon className="w-5 h-5 flex-shrink-0" />
-              {item.label}
-            </Link>
-          );
-        })}
-      </nav>
-
-      {/* User */}
-      <div className="px-3 py-4 border-t border-outline-variant">
-        <div className="flex items-center gap-3 px-3 py-2">
-          <div className="w-9 h-9 bg-primary rounded-full flex items-center justify-center text-on-primary text-sm font-semibold flex-shrink-0">
-            {initials}
+              <span
+                className="material-symbols-outlined text-sm cursor-pointer"
+                style={{ color: "var(--primary)" }}
+              >
+                <LogOut className="w-5 h-5" aria-label="logout" />
+              </span>
+            </button>
           </div>
-          <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium text-on-surface truncate">
-              {session?.user?.name ?? "Administrateur"}
-            </p>
-            <p className="text-xs text-on-surface-variant truncate">
-              {session?.user?.email}
-            </p>
-          </div>
-          <button
-            onClick={() => signOut({ callbackUrl: `${process.env.NEXT_PUBLIC_APP_URL}/login` })}
-            className="text-outline hover:text-on-surface transition-colors flex-shrink-0"
-            title="Déconnexion"
-          >
-            <span
-              className="material-symbols-outlined text-sm cursor-pointer"
-              style={{ color: "var(--primary)" }}
-            >
-              <LogOut className="w-5 h-5" aria-label="logout"></LogOut>
-            </span>
-          </button>
         </div>
-      </div>
-    </aside>
+      </aside>
+    </>
   );
 }

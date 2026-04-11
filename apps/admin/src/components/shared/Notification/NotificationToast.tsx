@@ -137,7 +137,7 @@ function ToastItem({ notification }: ToastItemProps) {
   const { label, Icon, color } = NOTIFICATION_META[notification.type];
 
   return (
-    <div className="bg-surface-container-lowest border border-outline-variant rounded-xl shadow-sm w-80 overflow-hidden">
+    <div className="bg-surface-container-lowest border border-outline-variant rounded-xl shadow-sm w-full overflow-hidden">
       <div className="h-0.5 bg-primary-container animate-[shrink_5s_linear_forwards]" />
 
       <div className="p-4">
@@ -180,7 +180,7 @@ export function NotificationToastContainer() {
   if (toasts.length === 0) return null;
 
   return (
-    <div className="fixed top-4 right-4 z-50 flex flex-col gap-3">
+    <div className="fixed top-2 right-2 sm:top-4 sm:right-4 z-50 flex flex-col gap-3 max-w-[calc(100vw-1rem)] w-80">
       {toasts.map((notif) => (
         <ToastItem key={notif.id} notification={notif} />
       ))}
