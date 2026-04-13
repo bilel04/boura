@@ -7,7 +7,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { CurrentUser } from 'src/common/decorators/current-user.decorator';
-import { Role } from 'src/users/entities/user.entity';
+import { Role, User } from 'src/users/entities/user.entity';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
@@ -21,13 +21,13 @@ export class NotificationsController {
 
   // Notifs non lues — chargées au montage du panneau
   @Get()
-  findUnread(@CurrentUser() user: any) {
+  findUnread(@CurrentUser() user: User) {
     return this.notificationsService.findUnreadForAdmin(user?.id);
   }
 
   // Badge count — polled par le front si le WS est indisponible
   @Get('count')
-  countUnread(@CurrentUser() user: any) {
+  countUnread(@CurrentUser() user: User) {
     return this.notificationsService.countUnread(user?.id);
   }
 
@@ -35,14 +35,14 @@ export class NotificationsController {
   @Patch(':id/read')
   markAsRead(
     @Param('id', ParseUUIDPipe) id: string,
-    @CurrentUser() user: any,
+    @CurrentUser() user: User,
   ) {
     return this.notificationsService.markAsRead(id, user?.id);
   }
 
   // Tout marquer comme lu
   @Patch('read-all')
-  markAllAsRead(@CurrentUser() user: any) {
+  markAllAsRead(@CurrentUser() user: User) {
     return this.notificationsService.markAllAsRead(user?.id);
   }
 }

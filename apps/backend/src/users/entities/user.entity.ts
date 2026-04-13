@@ -5,6 +5,7 @@ import {
   CreateDateColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import { Exclude } from 'class-transformer';
 
 export enum Role {
   ADMIN = 'ADMIN',
@@ -19,6 +20,7 @@ export class User {
   @Column({ unique: true })
   email!: string;
 
+  @Exclude()
   @Column({ name: 'password_hash' })
   passwordHash!: string;
 

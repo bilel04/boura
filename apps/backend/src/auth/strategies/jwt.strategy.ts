@@ -4,12 +4,12 @@ import { ExtractJwt, Strategy } from 'passport-jwt';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { User } from '../../users/entities/user.entity';
+import { Role, User } from '../../users/entities/user.entity';
 
 export interface JwtPayload {
   sub: string; // user id
   email: string;
-  role: string;
+  role: Role;
 }
 
 @Injectable()
@@ -26,7 +26,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     });
   }
 
-  async validate(payload: JwtPayload): Promise<User> {
+  async validate(payload: JwtPayload): Promise<any> {
     const user = await this.usersRepository.findOne({
       where: { id: payload.sub, isActive: true },
     });
@@ -35,6 +35,10 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       throw new UnauthorizedException('User not found or inactive');
     }
 
-    return user; // Attaché à request.user
+    return {
+      id: payload.sub, // ← juste ce dont on a besoin
+      email: payload.email,
+      role: payload.role,
+    };
   }
 }
