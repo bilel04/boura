@@ -9,6 +9,7 @@ export enum NotificationType {
   NEW_ORDER = 'NEW_ORDER',
   LOW_STOCK = 'LOW_STOCK',
   ORDER_CANCELLED = 'ORDER_CANCELLED',
+  DRAFT_ORDER_CONFIRMED = 'DRAFT_ORDER_CONFIRMED',
 }
 
 export interface NewOrderPayload {
@@ -34,11 +35,19 @@ export interface LowStockPayload {
   threshold: number;
 }
 
+export interface DraftOrderConfirmedPayload {
+  orderId: string;
+  orderNumber: string;
+  customerName: string;
+  totalAmount: number;
+}
+
 // Union type — s'étend avec chaque nouveau NotificationType
 export type NotificationPayload =
   | NewOrderPayload
   | OrderCancelledPayload
-  | LowStockPayload;
+  | LowStockPayload
+  | DraftOrderConfirmedPayload;
 
 @Entity('notifications')
 export class Notification {

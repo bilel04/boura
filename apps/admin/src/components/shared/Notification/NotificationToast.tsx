@@ -8,6 +8,7 @@ import type {
   NewOrderPayload,
   OrderCancelledPayload,
   LowStockPayload,
+  DraftOrderConfirmedPayload,
 } from "@/types/notification";
 import { NotificationType } from "@/types/notification";
 import { useNotificationsStore } from "@/stores/notif-store";
@@ -43,6 +44,11 @@ const NOTIFICATION_META: Record<
     Icon: XCircle,
     color: "text-error",
   },
+  DRAFT_ORDER_CONFIRMED: {
+    label: "Pré-commande confirmée",
+    Icon: Flower,
+    color: "text-primary",
+  },
 };
 
 // ─── Type guards ──────────────────────────────────────────────────────────────
@@ -63,6 +69,12 @@ function isLowStock(
   n: Notification,
 ): n is Notification & { payload: LowStockPayload } {
   return n.type === "LOW_STOCK";
+}
+
+export function isOrderDraftConfirmed(
+  n: Notification,
+): n is Notification & { payload: DraftOrderConfirmedPayload } {
+  return n.type === "DRAFT_ORDER_CONFIRMED";
 }
 
 // ─── Toast Item ───────────────────────────────────────────────────────────────
@@ -130,6 +142,18 @@ function ToastItem({ notification }: ToastItemProps) {
     );
     actionHref = `/products/${p.productId}`;
     actionLabel = "Voir le produit";
+  } else if (isOrderDraftConfirmed(notification)) {
+    const p = notification.payload;
+    body = (
+      <>
+        <p className="text-sm font-medium text-on-surface">{p.customerName}</p>
+        <p className="text-xs text-on-surface-variant mt-0.5">
+          Commande #{p.orderNumber} · {formatPrice(p.totalAmount)}
+        </p>
+      </>
+    );
+    actionHref = `/orders/${p.orderId}`;
+    actionLabel = "Voir la commande";
   } else {
     return null;
   }

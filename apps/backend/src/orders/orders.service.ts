@@ -12,6 +12,14 @@ import {
   LowStockEvent,
 } from 'src/notifications/events/low-stock.event';
 import {
+  ORDER_CANCELLED_EVENT,
+  OrderCancelledEvent,
+} from 'src/notifications/events/order-cancelled.event';
+import {
+  DRAFT_ORDER_CONFIRMED_EVENT,
+  DraftOrderConfirmedEvent,
+} from 'src/notifications/events/order-confirmed.event ';
+import {
   ORDER_CREATED_EVENT,
   OrderCreatedEvent,
 } from 'src/notifications/events/order-created.event';
@@ -19,21 +27,24 @@ import { RedisService } from 'src/redis/redis.service';
 import { Between, DataSource, Repository } from 'typeorm';
 import { Bouquet } from '../bouquets/entities/bouquet.entity';
 import { Product } from '../products/entities/product.entity';
+import { CreateDraftOrderDto } from './dto/create-draft.dto';
 import { CreateOrderDto } from './dto/create-order.dto';
+import { FindAllOrdersDto } from './dto/find-all-orders.dto';
+import { PaginatedResponseDto } from './dto/paginated-orders.dto';
 import { UpdateStatusDto } from './dto/update-status.dto';
 import { OrderItem, ProductType } from './entities/order-item.entity';
 import {
+  OrderPayment,
+  PaymentMethod,
+  PaymentType,
+} from './entities/order-payment.entity';
+import {
   DeliveryType,
   Order,
+  OrderSource,
   OrderStatus,
   PaymentStatus,
 } from './entities/order.entity';
-import {
-  ORDER_CANCELLED_EVENT,
-  OrderCancelledEvent,
-} from 'src/notifications/events/order-cancelled.event';
-import { PaginatedResponseDto } from './dto/paginated-orders.dto';
-import { FindAllOrdersDto } from './dto/find-all-orders.dto';
 
 @Injectable()
 export class OrdersService {
@@ -41,6 +52,7 @@ export class OrdersService {
 
   // Transitions autorisées par statut
   private readonly ALLOWED_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
+    [OrderStatus.DRAFT]: [OrderStatus.CONFIRMED, OrderStatus.CANCELLED],
     [OrderStatus.PENDING]: [OrderStatus.CONFIRMED, OrderStatus.CANCELLED],
     [OrderStatus.CONFIRMED]: [OrderStatus.PREPARING, OrderStatus.CANCELLED],
     [OrderStatus.PREPARING]: [OrderStatus.READY, OrderStatus.CANCELLED],
@@ -210,6 +222,8 @@ export class OrdersService {
         totalAmount: createOrderDto.totalAmount,
         status: OrderStatus.PENDING,
         paymentStatus: PaymentStatus.PENDING,
+        orderSource: OrderSource.APP, // toujours APP pour les commandes client
+        createdBy: null, // pas d'admin impliqué
       });
 
       const savedOrder = await manager.save(order);
@@ -243,73 +257,6 @@ export class OrdersService {
         }),
       );
 
-      // 4. Déduire le stock
-      for (const item of createOrderDto.items) {
-        if (item.productType === ProductType.BOUQUET) {
-          const bouquet = await manager.findOne(Bouquet, {
-            where: { id: item.bouquetId },
-            relations: ['compositions'],
-          });
-
-          if (bouquet) {
-            for (const comp of bouquet.compositions) {
-              await manager.decrement(
-                Product,
-                { id: comp.productId },
-                'stockQuantity',
-                comp.quantity * item.quantity,
-              );
-
-              const product = await manager.findOne(Product, {
-                where: { id: comp.productId },
-              });
-              if (
-                product &&
-                product.stockQuantity <= product.stockAlertThreshold
-              ) {
-                this.eventEmitter.emit(
-                  LOW_STOCK_EVENT,
-                  new LowStockEvent({
-                    productId: product.id,
-                    productName: product.name,
-                    currentStock: product.stockQuantity,
-                    threshold: product.stockAlertThreshold,
-                  }),
-                );
-              }
-            }
-          }
-        } else {
-          if (item.customComposition && item.customComposition.length > 0) {
-            for (const comp of item.customComposition) {
-              await manager.decrement(
-                Product,
-                { id: comp.productId },
-                'stockQuantity',
-                comp.quantity,
-              );
-
-              const product = await manager.findOne(Product, {
-                where: { id: comp.productId },
-              });
-              if (
-                product &&
-                product.stockQuantity <= product.stockAlertThreshold
-              ) {
-                this.eventEmitter.emit(
-                  LOW_STOCK_EVENT,
-                  new LowStockEvent({
-                    productId: product.id,
-                    productName: product.name,
-                    currentStock: product.stockQuantity,
-                    threshold: product.stockAlertThreshold,
-                  }),
-                );
-              }
-            }
-          }
-        }
-      }
       const finalOrder = await manager.findOne(Order, {
         where: { id: savedOrder.id },
         relations: ['items'],
@@ -326,6 +273,100 @@ export class OrdersService {
 
       this.logger.log(
         `Commande créée: ${finalOrder.orderNumber} - ${finalOrder.customerEmail} - ${finalOrder.totalAmount}€`,
+      );
+
+      await this.redisService.del('orders:stats');
+
+      return finalOrder;
+    });
+  }
+
+  async createDraft(dto: CreateDraftOrderDto, adminId: string): Promise<Order> {
+    return this.dataSource.transaction(async (manager) => {
+      // ─── 1. Prix de livraison ────────────────────────────────────────────────
+      let deliveryPrice = 0;
+      if (dto.deliveryType === DeliveryType.LIVRAISON) {
+        if (!dto.deliveryZone) {
+          throw new BadRequestException('La zone de livraison est requise');
+        }
+        deliveryPrice = await this.deliveryZonesService.calculateDeliveryPrice(
+          dto.deliveryZone,
+        );
+      }
+
+      // ─── 2. Créer la commande DRAFT ──────────────────────────────────────────
+      // Pas de vérification stock — les items ne sont pas encore choisis
+      // Pas de déduction stock — elle se fera à la transition DRAFT -> CONFIRMED
+
+      const order = new Order();
+      order.customerName = dto.customerName;
+      order.customerEmail = dto.customerEmail ?? '';
+      order.customerPhone = dto.customerPhone;
+      order.deliveryType = dto.deliveryType;
+      order.deliveryAddress = dto.deliveryAddress ?? '';
+      order.deliveryDate = new Date(dto.deliveryDate);
+      order.deliveryTime = dto.deliveryTime ?? '';
+      order.deliveryNotes = dto.deliveryNotes ?? '';
+      order.deliveryZone = dto.deliveryZone;
+      order.deliveryPrice = deliveryPrice;
+      order.totalAmount = dto.totalAmount ?? 0;
+      order.finalAmount = dto.totalAmount ?? 0;
+      order.discountAmount = 0;
+      order.depositAmount = dto.depositAmount ?? 0;
+      order.paidAmount = dto.depositAmount ?? 0;
+      order.status = OrderStatus.DRAFT;
+      order.paymentStatus = PaymentStatus.PENDING;
+      order.orderSource = dto.orderSource;
+      order.createdBy = adminId;
+
+      const savedOrder = await manager.save(order);
+
+      // ─── 3. Items — optionnels en DRAFT ─────────────────────────────────────
+      if (dto.items && dto.items.length > 0) {
+        for (const itemDto of dto.items) {
+          const orderItem = manager.create(OrderItem, {
+            orderId: savedOrder.id,
+            productType: itemDto.productType ?? ProductType.BOUQUET,
+            bouquetId: itemDto.bouquetId,
+            bouquetName: itemDto.bouquetName,
+            bouquetImage: itemDto.bouquetImage,
+            customComposition: itemDto.customComposition,
+            quantity: itemDto.quantity,
+            unitPrice: itemDto.unitPrice,
+            subtotal: itemDto.quantity * itemDto.unitPrice,
+          });
+          await manager.save(orderItem);
+        }
+      }
+
+      // ─── 4. Enregistrer l'acompte dans order_payments si présent ────────────
+      if (dto.depositAmount && dto.depositAmount > 0) {
+        const payment = manager.create(OrderPayment, {
+          amount: dto.depositAmount,
+          discountAmount: 0,
+          paymentMethod: PaymentMethod.CASH,
+          paymentType: PaymentType.DEPOSIT,
+          paymentStatus: PaymentStatus.PARTIAL,
+          notes: dto.depositNotes ?? undefined,
+        });
+        payment.orderId = savedOrder.id;
+        await manager.save(payment);
+      }
+
+      // ─── 5. Récupérer la commande complète ───────────────────────────────────
+      const finalOrder = await manager.findOne(Order, {
+        where: { id: savedOrder.id },
+        relations: ['items'],
+      });
+
+      if (!finalOrder) {
+        throw new NotFoundException(
+          `Commande DRAFT avec ID ${savedOrder.id} introuvable`,
+        );
+      }
+
+      this.logger.log(
+        `Commande DRAFT créée: ${finalOrder.orderNumber} - ${finalOrder.customerName} - source: ${finalOrder.orderSource} - admin: ${adminId}`,
       );
 
       await this.redisService.del('orders:stats');
@@ -353,6 +394,28 @@ export class OrdersService {
       `Statut commande ${order.orderNumber} mis à jour: ${order.status} → ${newStatus}`,
     );
 
+    // ─── CONFIRMED — déduction stock + event ────────────────────────────────
+    // Déclenché depuis DRAFT ou PENDING
+    // C'est le seul endroit où le stock est déduit pour les commandes admin
+    // Les commandes client (create) déduisent déjà le stock à la création
+
+    if (
+      newStatus === OrderStatus.CONFIRMED &&
+      order.status === OrderStatus.DRAFT
+    ) {
+      await this.deductStockForOrder(order);
+
+      this.eventEmitter.emit(
+        DRAFT_ORDER_CONFIRMED_EVENT,
+        new DraftOrderConfirmedEvent({
+          orderId: order.id,
+          orderNumber: order.orderNumber,
+          customerName: order.customerName,
+          totalAmount: order.totalAmount,
+        }),
+      );
+    }
+
     if (newStatus === OrderStatus.CANCELLED) {
       this.eventEmitter.emit(
         ORDER_CANCELLED_EVENT,
@@ -364,7 +427,6 @@ export class OrdersService {
         }),
       );
     }
-
     await this.redisService.del('orders:stats');
 
     return this.findOne(id);
@@ -415,6 +477,94 @@ export class OrdersService {
 
     await this.redisService.set(cacheKey, stats, 60); // 1 min
     return stats;
+  }
+
+  // ─── Déduction stock — extraite en méthode privée ─────────────────────────
+  // Réutilisable proprement, séparée de la logique de transition
+
+  private async deductStockForOrder(order: Order): Promise<void> {
+    const fullOrder = await this.ordersRepository.findOne({
+      where: { id: order.id },
+      relations: ['items'],
+    });
+
+    if (!fullOrder?.items?.length) return;
+
+    await this.dataSource.transaction(async (manager) => {
+      for (const item of fullOrder.items) {
+        if (item.productType === ProductType.BOUQUET && item.bouquetId) {
+          const bouquet = await manager.findOne(Bouquet, {
+            where: { id: item.bouquetId },
+            relations: ['compositions'],
+          });
+
+          if (bouquet) {
+            for (const comp of bouquet.compositions) {
+              await manager.decrement(
+                Product,
+                { id: comp.productId },
+                'stockQuantity',
+                comp.quantity * item.quantity,
+              );
+
+              const product = await manager.findOne(Product, {
+                where: { id: comp.productId },
+              });
+
+              if (
+                product &&
+                product.stockQuantity <= product.stockAlertThreshold
+              ) {
+                this.eventEmitter.emit(
+                  LOW_STOCK_EVENT,
+                  new LowStockEvent({
+                    productId: product.id,
+                    productName: product.name,
+                    currentStock: product.stockQuantity,
+                    threshold: product.stockAlertThreshold,
+                  }),
+                );
+              }
+            }
+          }
+        } else if (
+          item.productType === ProductType.CUSTOM &&
+          item.customComposition?.length
+        ) {
+          for (const comp of item.customComposition) {
+            await manager.decrement(
+              Product,
+              { id: comp.productId },
+              'stockQuantity',
+              comp.quantity,
+            );
+
+            const product = await manager.findOne(Product, {
+              where: { id: comp.productId },
+            });
+
+            if (
+              product &&
+              product.stockQuantity <= product.stockAlertThreshold
+            ) {
+              this.eventEmitter.emit(
+                LOW_STOCK_EVENT,
+                new LowStockEvent({
+                  productId: product.id,
+                  productName: product.name,
+                  currentStock: product.stockQuantity,
+                  threshold: product.stockAlertThreshold,
+                }),
+              );
+            }
+          }
+        }
+      }
+    });
+
+    this.logger.log(
+      `Stock déduit pour commande ${order.orderNumber} (transition -> CONFIRMED)`,
+    );
   }
 
   /* private async sendOrderConfirmationEmail(order: Order): Promise<void> {

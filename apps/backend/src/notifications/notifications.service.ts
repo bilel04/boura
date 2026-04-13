@@ -15,10 +15,12 @@ import {
   OrderCancelledEvent,
   ORDER_CANCELLED_EVENT,
 } from './events/order-cancelled.event';
+import { LowStockEvent, LOW_STOCK_EVENT } from './events/low-stock.event';
 import {
-  LowStockEvent,
-  LOW_STOCK_EVENT,
-} from './events/low-stock.event';
+  DraftOrderConfirmedEvent,
+  DRAFT_ORDER_CONFIRMED_EVENT,
+} from './events/order-confirmed.event ';
+
 import { NotificationsGateway } from './notifications.gateway';
 
 @Injectable()
@@ -59,6 +61,16 @@ export class NotificationsService {
     this.gateway.broadcastToAdmins('notification:new', notification);
   }
 
+  @OnEvent(DRAFT_ORDER_CONFIRMED_EVENT, { async: true })
+  async handleDraftOrderConfirmed(
+    event: DraftOrderConfirmedEvent,
+  ): Promise<void> {
+    const notification = await this.persist(
+      NotificationType.DRAFT_ORDER_CONFIRMED,
+      event.payload,
+    );
+    this.gateway.broadcastToAdmins('notification:new', notification);
+  }
 
   // ─── Persister ────────────────────────────────────────────────────────────
 

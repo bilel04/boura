@@ -10,6 +10,13 @@ export const ORDER_STATUS_CONFIG: Record<
     dotColor: string;
   }
 > = {
+  DRAFT: {
+    label: "Pré-commande",
+    color: "gray",
+    bgColor: "bg-gray-100",
+    textColor: "text-gray-800",
+    dotColor: "bg-gray-400",
+  },
   PENDING: {
     label: "En attente",
     color: "yellow",
@@ -56,6 +63,7 @@ export const ORDER_STATUS_CONFIG: Record<
 
 // Which statuses can transition from a given status
 export const STATUS_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
+  DRAFT: ["CONFIRMED", "CANCELLED"],
   PENDING: ["CONFIRMED", "CANCELLED"],
   CONFIRMED: ["PREPARING", "CANCELLED"],
   PREPARING: ["READY", "CANCELLED"],
@@ -65,6 +73,7 @@ export const STATUS_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
 };
 
 export const STATUS_ORDER: OrderStatus[] = [
+  "DRAFT",
   "PENDING",
   "CONFIRMED",
   "PREPARING",

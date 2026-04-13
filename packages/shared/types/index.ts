@@ -4,6 +4,7 @@ export enum Role {
 }
 
 export enum OrderStatus {
+  DRAFT= 'DRAFT',
   PENDING = 'PENDING',
   CONFIRMED = 'CONFIRMED',
   PREPARING = 'PREPARING',

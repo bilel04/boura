@@ -22,6 +22,7 @@ export interface ApiError {
 export type DeliveryType = "MAGASIN" | "LIVRAISON";
 
 export type OrderStatus =
+  | "DRAFT"
   | "PENDING"
   | "CONFIRMED"
   | "PREPARING"
@@ -31,6 +32,7 @@ export type OrderStatus =
 
 export type PaymentStatus =
   | "PENDING"
+  | "PARTIAL"
   | "PAID"
   | "CANCELLED"
   | "FAILED"

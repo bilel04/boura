@@ -20,12 +20,14 @@ import { Public } from '../auth/decorators/public.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
-import { Role } from '../users/entities/user.entity';
+import { Role, User } from '../users/entities/user.entity';
 import { ApiOperation } from '@nestjs/swagger/dist/decorators/api-operation.decorator';
 import { ApiParam } from '@nestjs/swagger/dist/decorators/api-param.decorator';
 import { ApiQuery } from '@nestjs/swagger/dist/decorators/api-query.decorator';
 import { RateLimitGuard } from 'src/common/rate-limit.guard';
 import { FindAllOrdersDto } from './dto/find-all-orders.dto';
+import { CurrentUser } from 'src/auth/decorators/current-user.decorator';
+import { CreateDraftOrderDto } from './dto/create-draft.dto';
 
 // ========================================
 // ROUTES PUBLIQUES (Frontend Client)
@@ -155,5 +157,10 @@ export class OrdersAdminController {
     @Body() updateStatusDto: UpdateStatusDto,
   ): Promise<Order> {
     return this.ordersService.updateStatus(id, updateStatusDto);
+  }
+
+  @Post('draft')
+  createDraft(@Body() dto: CreateDraftOrderDto, @CurrentUser('id') user: User) {
+    return this.ordersService.createDraft(dto, user.id);
   }
 }

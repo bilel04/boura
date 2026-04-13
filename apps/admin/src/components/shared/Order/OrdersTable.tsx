@@ -111,7 +111,7 @@ export function OrdersTable() {
       {/* Table */}
       <div className="rounded-xl border bg-card overflow-hidden">
         {/* Mobile cards */}
-        <div className="divide-y sm:hidden">
+        <div key={`mobile-${page}-${isLoading}`} className="divide-y sm:hidden animate-fade-in-scale">
           {isLoading &&
             Array.from({ length: 5 }).map((_, i) => (
               <div key={i} className="p-4 space-y-2">
@@ -168,7 +168,7 @@ export function OrdersTable() {
                 <TableHead className="w-16" />
               </TableRow>
             </TableHeader>
-            <TableBody>
+            <TableBody key={`desktop-${page}-${isLoading}`} className="animate-fade-in-scale">
               {isLoading &&
                 Array.from({ length: 8 }).map((_, i) => (
                   <TableRow key={i}>

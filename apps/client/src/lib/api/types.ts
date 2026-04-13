@@ -129,6 +129,7 @@ export enum DeliveryType {
 }
 
 export enum OrderStatus {
+  DRAFT= 'DRAFT',
   PENDING = "PENDING",
   CONFIRMED = "CONFIRMED",
   PREPARING = "PREPARING",
@@ -139,6 +140,7 @@ export enum OrderStatus {
 
 export enum PaymentStatus {
   PENDING = "PENDING",
+  PARTIAL = "PARTIAL",
   PAID = "PAID",
   FAILED = "FAILED",
   REFUNDED = "REFUNDED",

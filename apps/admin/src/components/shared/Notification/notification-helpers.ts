@@ -3,6 +3,7 @@ import type {
   NewOrderPayload,
   OrderCancelledPayload,
   LowStockPayload,
+  DraftOrderConfirmedPayload,
 } from "@/types/notification";
 
 export function formatRelativeTime(dateStr: string): string {
@@ -19,19 +20,25 @@ export function formatRelativeTime(dateStr: string): string {
 }
 
 export function isNewOrder(
-  n: Notification
+  n: Notification,
 ): n is Notification & { payload: NewOrderPayload } {
   return n.type === "NEW_ORDER";
 }
 
 export function isOrderCancelled(
-  n: Notification
+  n: Notification,
 ): n is Notification & { payload: OrderCancelledPayload } {
   return n.type === "ORDER_CANCELLED";
 }
 
 export function isLowStock(
-  n: Notification
+  n: Notification,
 ): n is Notification & { payload: LowStockPayload } {
   return n.type === "LOW_STOCK";
+}
+
+export function isOrderDraftConfirmed(
+  n: Notification,
+): n is Notification & { payload: DraftOrderConfirmedPayload } {
+  return n.type === "DRAFT_ORDER_CONFIRMED";
 }

@@ -4,6 +4,7 @@ import { formatPrice } from "@/lib/format";
 import type { Notification } from "@/types/notification";
 import {
   AlertTriangle,
+  CheckCircle,
   ExternalLink,
   Hash,
   MapPin,
@@ -19,6 +20,7 @@ import {
   isLowStock,
   isNewOrder,
   isOrderCancelled,
+  isOrderDraftConfirmed,
 } from "./notification-helpers";
 
 interface NotificationDetailModalProps {
@@ -132,6 +134,35 @@ export function NotificationDetailModal({
           icon={<Hash className="w-4 h-4 text-outline" />}
           label="Seuil d'alerte"
           value={`${p.threshold} unités`}
+        />
+      </>
+    );
+  } else if (isOrderDraftConfirmed(notification)) {
+    const p = notification.payload;
+    icon = <CheckCircle className="w-5 h-5 text-primary" />;
+    title = "Pré-commande confirmée";
+    actionHref = `/orders/${p.orderId}`;
+    actionLabel = "Voir la commande";
+    body = (
+      <>
+        <DetailRow
+          icon={<Hash className="w-4 h-4 text-outline" />}
+          label="Numéro de commande"
+          value={`#${p.orderNumber}`}
+        />
+        <DetailRow
+          icon={<User className="w-4 h-4 text-outline" />}
+          label="Client"
+          value={p.customerName}
+        />
+        <DetailRow
+          icon={<Package className="w-4 h-4 text-outline" />}
+          label="Montant"
+          value={
+            <span className="text-primary font-semibold">
+              {formatPrice(p.totalAmount)}
+            </span>
+          }
         />
       </>
     );

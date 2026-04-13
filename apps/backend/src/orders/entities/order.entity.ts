@@ -9,8 +9,10 @@ import {
 } from 'typeorm';
 import { OrderItem } from './order-item.entity';
 import * as crypto from 'crypto';
+import { OrderPayment } from './order-payment.entity';
 
 export enum OrderStatus {
+  DRAFT = 'DRAFT',
   PENDING = 'PENDING',
   CONFIRMED = 'CONFIRMED',
   PREPARING = 'PREPARING',
@@ -21,6 +23,7 @@ export enum OrderStatus {
 
 export enum PaymentStatus {
   PENDING = 'PENDING',
+  PARTIAL = 'PARTIAL',
   PAID = 'PAID',
   FAILED = 'FAILED',
   REFUNDED = 'REFUNDED',
@@ -30,6 +33,12 @@ export enum PaymentStatus {
 export enum DeliveryType {
   MAGASIN = 'MAGASIN',
   LIVRAISON = 'LIVRAISON',
+}
+
+export enum OrderSource {
+  APP = 'APP',
+  PHONE = 'PHONE',
+  MAGASIN = 'MAGASIN',
 }
 
 @Entity('orders')
@@ -105,12 +114,74 @@ export class Order {
   })
   paymentStatus!: PaymentStatus;
 
+  @Column({
+    type: 'decimal',
+    precision: 10,
+    scale: 2,
+    name: 'discount_amount',
+    default: 0,
+  })
+  discountAmount!: number;
+
+  @Column({
+    type: 'text',
+    name: 'discount_notes',
+    nullable: true,
+  })
+  discountNotes?: string;
+
+  @Column({
+    type: 'decimal',
+    precision: 10,
+    scale: 2,
+    name: 'final_amount',
+    default: 0,
+  })
+  finalAmount!: number;
+
+  @Column({
+    type: 'decimal',
+    precision: 10,
+    scale: 2,
+    name: 'paid_amount',
+    default: 0,
+  })
+  paidAmount!: number;
+
+  @Column({
+    type: 'decimal',
+    precision: 10,
+    scale: 2,
+    name: 'deposit_amount',
+    default: 0,
+  })
+  depositAmount!: number;
+
   // Relations
   @OneToMany(() => OrderItem, (item) => item.order, {
     eager: true,
     cascade: true,
   })
   items!: OrderItem[];
+
+  @OneToMany(() => OrderPayment, (payment) => payment.order)
+  payments!: OrderPayment[];
+
+  @Column({
+    type: 'varchar',
+    length: 20,
+    name: 'order_source',
+    default: OrderSource.APP,
+  })
+  orderSource!: OrderSource;
+
+  @Column({
+    type: 'uuid',
+    name: 'created_by',
+    nullable: true,
+    default: null,
+  })
+  createdBy?: string | null;
 
   @CreateDateColumn({ name: 'created_at' })
   createdAt!: Date;

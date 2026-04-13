@@ -4,12 +4,13 @@ import { formatPrice } from "@/lib/format";
 import { useMarkAsRead } from "@/queries/notifications";
 import { useNotificationsStore } from "@/stores/notif-store";
 import type { Notification } from "@/types/notification";
-import { AlertTriangle, Package, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle, Package, XCircle } from "lucide-react";
 import {
   formatRelativeTime,
   isLowStock,
   isNewOrder,
   isOrderCancelled,
+  isOrderDraftConfirmed,
 } from "./notification-helpers";
 
 interface NotificationItemProps {
@@ -55,6 +56,11 @@ export function NotificationItem({
     );
     title = p.productName;
     subtitle = `Stock: ${p.currentStock} unité${p.currentStock !== 1 ? "s" : ""} (seuil: ${p.threshold})`;
+  } else if (isOrderDraftConfirmed(notification)) {
+    const p = notification.payload;
+    icon = <CheckCircle className="w-4 h-4 text-primary flex-shrink-0 mt-0.5" />;
+    title = p.customerName;
+    subtitle = `Pré-commande #${p.orderNumber} confirmée · ${formatPrice(p.totalAmount)}`;
   } else {
     return null;
   }
