@@ -83,17 +83,6 @@ export class CreateDraftOrderDto {
   @IsOptional()
   totalAmount?: number; // 0 si pas d'items encore
 
-  // ─── Acompte ───────────────────────────────────────────────────────────────
-
-  @Column({ type: 'decimal', precision: 10, scale: 2, name: 'deposit_amount' })
-  @IsNumber()
-  @Min(0)
-  @IsOptional()
-  depositAmount?: number; // acompte cash optionnel
-
-  @IsString()
-  @IsOptional()
-  depositNotes?: string; // ex: "Acompte reçu en espèces"
 
   // ─── Source ────────────────────────────────────────────────────────────────
   // APP est réservé aux commandes client — admin choisit PHONE ou MAGASIN

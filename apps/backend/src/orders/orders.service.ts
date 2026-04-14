@@ -298,6 +298,7 @@ export class OrdersService {
       // Pas de vérification stock — les items ne sont pas encore choisis
       // Pas de déduction stock — elle se fera à la transition DRAFT -> CONFIRMED
 
+      // Pas d'acompte ici — géré séparément via POST /payments/deposit
       const order = new Order();
       order.customerName = dto.customerName;
       order.customerEmail = dto.customerEmail ?? '';
@@ -312,8 +313,8 @@ export class OrdersService {
       order.totalAmount = dto.totalAmount ?? 0;
       order.finalAmount = dto.totalAmount ?? 0;
       order.discountAmount = 0;
-      order.depositAmount = dto.depositAmount ?? 0;
-      order.paidAmount = dto.depositAmount ?? 0;
+      order.depositAmount = 0;
+      order.paidAmount = 0;
       order.status = OrderStatus.DRAFT;
       order.paymentStatus = PaymentStatus.PENDING;
       order.orderSource = dto.orderSource;
@@ -339,21 +340,7 @@ export class OrdersService {
         }
       }
 
-      // ─── 4. Enregistrer l'acompte dans order_payments si présent ────────────
-      if (dto.depositAmount && dto.depositAmount > 0) {
-        const payment = manager.create(OrderPayment, {
-          amount: dto.depositAmount,
-          discountAmount: 0,
-          paymentMethod: PaymentMethod.CASH,
-          paymentType: PaymentType.DEPOSIT,
-          paymentStatus: PaymentStatus.PARTIAL,
-          notes: dto.depositNotes ?? undefined,
-        });
-        payment.orderId = savedOrder.id;
-        await manager.save(payment);
-      }
-
-      // ─── 5. Récupérer la commande complète ───────────────────────────────────
+      // ─── 4. Récupérer la commande complète ───────────────────────────────────
       const finalOrder = await manager.findOne(Order, {
         where: { id: savedOrder.id },
         relations: ['items'],

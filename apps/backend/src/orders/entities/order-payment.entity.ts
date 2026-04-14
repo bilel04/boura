@@ -6,7 +6,7 @@ import {
   JoinColumn,
   CreateDateColumn,
 } from 'typeorm';
-import { Order } from './order.entity';
+import { Order, PaymentStatus } from './order.entity';
 
 export enum PaymentMethod {
   CASH = 'CASH',
@@ -61,11 +61,11 @@ export class OrderPayment {
   paymentType!: PaymentType;
 
   @Column({
-    type: 'varchar',
+    enum: [PaymentStatus],
     length: 20,
     name: 'payment_status',
   })
-  paymentStatus!: string; // PAID | PARTIAL — choisi par l'admin
+  paymentStatus!: PaymentStatus; 
 
   @Column({ type: 'text', nullable: true })
   notes?: string;
