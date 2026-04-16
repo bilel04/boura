@@ -16,6 +16,7 @@ import { ProductsModule } from './products/products.module';
 import { RedisModule } from './redis/redis.module';
 import { dataSourceOptions } from './typeorm.config';
 import { EventEmitterModule } from '@nestjs/event-emitter';
+import { OrderPaymentsModule } from './order-payments/order-payment.module';
 
 @Module({
   imports: [
@@ -40,6 +41,7 @@ import { EventEmitterModule } from '@nestjs/event-emitter';
     DeliveryZonesModule,
     DashboardModule,
     NotificationsModule,
+    OrderPaymentsModule,
 
     // Modules métier (à ajouter au fur et à mesure)
     // UsersModule,

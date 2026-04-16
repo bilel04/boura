@@ -132,11 +132,12 @@ export class CreateOrderDto {
   @Min(0)
   deliveryPrice!: number;
 
+  // Items optionnels — requis uniquement pour les commandes client (ArrayMinSize conditionnel)
   @IsArray()
-  @ArrayMinSize(1)
+  @IsOptional()
   @ValidateNested({ each: true })
   @Type(() => OrderItemDto)
-  items!: OrderItemDto[];
+  items?: OrderItemDto[];
 
   @Column({ type: 'decimal', precision: 10, scale: 2, name: 'total_amount' })
   @IsNumber()

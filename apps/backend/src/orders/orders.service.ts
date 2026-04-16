@@ -45,6 +45,7 @@ import {
   OrderStatus,
   PaymentStatus,
 } from './entities/order.entity';
+import { ApplyDiscountDto } from './dto/apply-discount.dto';
 
 @Injectable()
 export class OrdersService {
@@ -160,47 +161,50 @@ export class OrdersService {
           createOrderDto.deliveryZone,
         );
       }
-      // 1. Vérifier stock pour tous les items
-      for (const item of createOrderDto.items) {
-        if (item.productType === 'BOUQUET') {
-          const bouquet = await manager.findOne(Bouquet, {
-            where: { id: item.bouquetId },
-            relations: ['compositions', 'compositions.product'],
-          });
 
-          if (!bouquet) {
-            throw new NotFoundException(
-              `Bouquet ${item.bouquetId} introuvable`,
-            );
-          }
+      if (createOrderDto.items) {
+        // 1. Vérifier stock pour tous les items
+        for (const item of createOrderDto.items) {
+          if (item.productType === 'BOUQUET') {
+            const bouquet = await manager.findOne(Bouquet, {
+              where: { id: item.bouquetId },
+              relations: ['compositions', 'compositions.product'],
+            });
 
-          // Vérifier stock de chaque produit du bouquet
-          for (const comp of bouquet.compositions) {
-            const requiredQty = comp.quantity * item.quantity;
-            if (comp.product.stockQuantity < requiredQty) {
-              throw new BadRequestException(
-                `Stock insuffisant pour ${comp.product.name}. Disponible: ${comp.product.stockQuantity}, Requis: ${requiredQty}`,
+            if (!bouquet) {
+              throw new NotFoundException(
+                `Bouquet ${item.bouquetId} introuvable`,
               );
             }
-          }
-        } else {
-          // Custom composition
-          if (item.customComposition && item.customComposition.length > 0) {
-            for (const comp of item.customComposition) {
-              const product = await manager.findOne(Product, {
-                where: { id: comp.productId },
-              });
 
-              if (!product) {
-                throw new NotFoundException(
-                  `Produit ${comp.productId} introuvable`,
+            // Vérifier stock de chaque produit du bouquet
+            for (const comp of bouquet.compositions) {
+              const requiredQty = comp.quantity * item.quantity;
+              if (comp.product.stockQuantity < requiredQty) {
+                throw new BadRequestException(
+                  `Stock insuffisant pour ${comp.product.name}. Disponible: ${comp.product.stockQuantity}, Requis: ${requiredQty}`,
                 );
               }
+            }
+          } else {
+            // Custom composition
+            if (item.customComposition && item.customComposition.length > 0) {
+              for (const comp of item.customComposition) {
+                const product = await manager.findOne(Product, {
+                  where: { id: comp.productId },
+                });
 
-              if (product.stockQuantity < comp.quantity) {
-                throw new BadRequestException(
-                  `Stock insuffisant pour ${comp.productName}. Disponible: ${product.stockQuantity}, Requis: ${comp.quantity}`,
-                );
+                if (!product) {
+                  throw new NotFoundException(
+                    `Produit ${comp.productId} introuvable`,
+                  );
+                }
+
+                if (product.stockQuantity < comp.quantity) {
+                  throw new BadRequestException(
+                    `Stock insuffisant pour ${comp.productName}. Disponible: ${product.stockQuantity}, Requis: ${comp.quantity}`,
+                  );
+                }
               }
             }
           }
@@ -229,22 +233,23 @@ export class OrdersService {
       const savedOrder = await manager.save(order);
 
       // 3. Créer les order_items
-      for (const itemDto of createOrderDto.items) {
-        const orderItem = manager.create(OrderItem, {
-          orderId: savedOrder.id,
-          productType: itemDto.productType ?? ProductType.BOUQUET,
-          bouquetId: itemDto.bouquetId,
-          bouquetName: itemDto.bouquetName,
-          bouquetImage: itemDto.bouquetImage,
-          customComposition: itemDto.customComposition,
-          quantity: itemDto.quantity,
-          unitPrice: itemDto.unitPrice,
-          subtotal: itemDto.quantity * itemDto.unitPrice,
-        });
+      if (createOrderDto.items) {
+        for (const itemDto of createOrderDto.items) {
+          const orderItem = manager.create(OrderItem, {
+            orderId: savedOrder.id,
+            productType: itemDto.productType ?? ProductType.BOUQUET,
+            bouquetId: itemDto.bouquetId,
+            bouquetName: itemDto.bouquetName,
+            bouquetImage: itemDto.bouquetImage,
+            customComposition: itemDto.customComposition,
+            quantity: itemDto.quantity,
+            unitPrice: itemDto.unitPrice,
+            subtotal: itemDto.quantity * itemDto.unitPrice,
+          });
 
-        await manager.save(orderItem);
+          await manager.save(orderItem);
+        }
       }
-
       this.eventEmitter.emit(
         ORDER_CREATED_EVENT,
         new OrderCreatedEvent({
@@ -279,6 +284,43 @@ export class OrdersService {
 
       return finalOrder;
     });
+  }
+
+  async applyDiscount(id: string, dto: ApplyDiscountDto): Promise<Order> {
+    const order = await this.findOne(id);
+
+    // Pas de remise sur commande annulée ou déjà livrée
+    if (
+      order.status === OrderStatus.CANCELLED ||
+      order.status === OrderStatus.DELIVERED
+    ) {
+      throw new BadRequestException(
+        `Impossible d'appliquer une remise sur une commande ${order.status}`,
+      );
+    }
+
+    // La remise ne peut pas dépasser le total
+    if (dto.discountAmount > order.totalAmount) {
+      throw new BadRequestException(
+        `La remise (${dto.discountAmount} TND) ne peut pas dépasser le total (${order.totalAmount} TND)`,
+      );
+    }
+
+    // final_amount = total_amount - remise commande
+    // Les remises sur paiements sont gérées dans OrderPaymentsService
+    const newFinalAmount = order.totalAmount - dto.discountAmount;
+
+    await this.ordersRepository.update(id, {
+      discountAmount: dto.discountAmount,
+      discountNotes: dto.discountNotes,
+      finalAmount: newFinalAmount,
+    });
+
+    this.logger.log(
+      `Remise appliquée — commande ${order.orderNumber} — remise: ${dto.discountAmount} TND — final: ${newFinalAmount} TND`,
+    );
+
+    return this.findOne(id);
   }
 
   async createDraft(dto: CreateDraftOrderDto, adminId: string): Promise<Order> {

@@ -66,6 +66,7 @@ export class OrderPaymentsService {
       );
     }
 
+
     return this.dataSource.transaction(async (manager) => {
       // 1. Créer le paiement
       const payment = manager.create(OrderPayment, {
@@ -80,16 +81,20 @@ export class OrderPaymentsService {
 
       await manager.save(payment);
 
-      // 2. Recalculer paid_amount = somme de tous les paiements de la commande
-      const sumResult = await manager
-        .createQueryBuilder(OrderPayment, 'p')
-        .select('COALESCE(SUM(p.amount), 0)', 'total')
-        .where('p.order_id = :orderId', { orderId })
-        .getRawOne<{ total: string }>();
+      // 2. Recalculer paid_amount = somme des montants effectifs (amount - discountAmount)
+      const [sumResult, sumDiscounts] = await Promise.all([
+        manager
+          .createQueryBuilder(OrderPayment, 'p')
+          .select('COALESCE(SUM(p.amount), 0)', 'total')
+          .where('p.order_id = :orderId', { orderId })
+          .getRawOne<{ total: string }>(),
+        this.sumPaymentDiscounts(manager, orderId),
+      ]);
 
-      const newPaidAmount = parseFloat(sumResult?.total ?? '0');
-
-      const sumDiscounts = await this.sumPaymentDiscounts(manager, orderId);
+      const newPaidAmount = Math.max(
+        0,
+        parseFloat(sumResult?.total ?? '0') - sumDiscounts,
+      );
 
       const newFinalAmount = Math.max(
         0,

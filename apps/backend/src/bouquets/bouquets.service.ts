@@ -192,6 +192,38 @@ export class BouquetsService {
     });
   }
 
+  // Admin: Recherche bouquets pour autocomplete (avec calculatedPrice)
+  async searchAdmin(q: string, page: number, limit: number) {
+    const query = this.bouquetsRepository
+      .createQueryBuilder('bouquet')
+      .leftJoinAndSelect('bouquet.compositions', 'compositions')
+      .leftJoinAndSelect('compositions.product', 'product')
+      .where('bouquet.name ILIKE :q', { q: `%${q}%` })
+      .andWhere('bouquet.is_available = true')
+      .orderBy('bouquet.name', 'ASC')
+      .skip((page - 1) * limit)
+      .take(limit);
+
+    const [bouquets, total] = await query.getManyAndCount();
+
+    const data = bouquets.map((b) => ({
+      id: b.id,
+      name: b.name,
+      calculatedPrice: b.calculated_price,
+      thumbnail: b.images?.thumbnail ?? b.images?.main ?? null,
+    }));
+
+    return {
+      data,
+      pagination: {
+        page,
+        limit,
+        total,
+        hasMore: page * limit < total,
+      },
+    };
+  }
+
   async findOne(id: string): Promise<Bouquet> {
     const cacheKey = `bouquet:${id}`;
 

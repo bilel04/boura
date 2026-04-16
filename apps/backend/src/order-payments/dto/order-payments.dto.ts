@@ -1,5 +1,6 @@
 import {
   IsEnum,
+  IsIn,
   IsNotEmpty,
   IsNumber,
   IsOptional,
@@ -30,7 +31,9 @@ export class CreateOrderPaymentDto {
   @IsOptional()
   paymentType?: PaymentType;
 
-  @IsEnum([PaymentStatus])
+  @IsIn(['PAID', 'PARTIAL'], {
+    message: 'Le statut doit être PAID ou PARTIAL',
+  })
   paymentStatus!: PaymentStatus;
 
   @IsString()

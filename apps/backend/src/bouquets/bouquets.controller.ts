@@ -126,6 +126,19 @@ export class BouquetsAdminController {
     return this.bouquetsService.findAll();
   }
 
+  @Get('search')
+  @ApiOperation({ summary: 'Recherche bouquets pour autocomplete (admin)' })
+  @ApiQuery({ name: 'q', required: true, type: String })
+  @ApiQuery({ name: 'page', required: false, type: Number })
+  @ApiQuery({ name: 'limit', required: false, type: Number })
+  async search(
+    @Query('q') q: string,
+    @Query('page') page: number = 1,
+    @Query('limit') limit: number = 10,
+  ) {
+    return this.bouquetsService.searchAdmin(q, Number(page), Number(limit));
+  }
+
   @Get(':id')
   async findOne(@Param('id') id: string): Promise<Bouquet> {
     return this.bouquetsService.findOne(id);

@@ -11,6 +11,7 @@ import {
   NotFoundException,
   Query,
   ForbiddenException,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import { OrdersService } from './orders.service';
 import { CreateOrderDto } from './dto/create-order.dto';
@@ -28,6 +29,7 @@ import { RateLimitGuard } from 'src/common/rate-limit.guard';
 import { FindAllOrdersDto } from './dto/find-all-orders.dto';
 import { CurrentUser } from 'src/auth/decorators/current-user.decorator';
 import { CreateDraftOrderDto } from './dto/create-draft.dto';
+import { ApplyDiscountDto } from './dto/apply-discount.dto';
 
 // ========================================
 // ROUTES PUBLIQUES (Frontend Client)
@@ -157,6 +159,15 @@ export class OrdersAdminController {
     @Body() updateStatusDto: UpdateStatusDto,
   ): Promise<Order> {
     return this.ordersService.updateStatus(id, updateStatusDto);
+  }
+
+  // POST /admin/orders/:id/discount
+  @Post(':id/discount')
+  applyDiscount(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ApplyDiscountDto,
+  ) {
+    return this.ordersService.applyDiscount(id, dto);
   }
 
   @Post('draft')
