@@ -19,62 +19,51 @@ export interface ApiError {
 
 // ─── Orders ─────────────────────────────────────────────────────────────────
 
-export type DeliveryType = "MAGASIN" | "LIVRAISON";
-
-export type OrderStatus =
-  | "DRAFT"
-  | "PENDING"
-  | "CONFIRMED"
-  | "PREPARING"
-  | "READY"
-  | "DELIVERED"
-  | "CANCELLED";
-
-export type PaymentStatus =
-  | "PENDING"
-  | "PARTIAL"
-  | "PAID"
-  | "CANCELLED"
-  | "FAILED"
-  | "REFUNDED";
-
-export type ProductType = "BOUQUET" | "CUSTOM";
-
-export interface OrderItem {
-  id: string;
-  bouquetId: string;
-  bouquetName: string;
-  bouquetImage?: string;
-  productId: string;
-  productName: string;
-  productType: ProductType;
-  quantity: number;
-  unitPrice: number;
-  subtotal: number;
-  imageUrl?: string;
-}
-
 export interface Order {
   id: string;
   orderNumber: string;
+
+  // Client
   customerName: string;
   customerEmail: string;
   customerPhone: string;
+
+  // Livraison
+  deliveryType: DeliveryType;
   deliveryAddress?: string;
   deliveryDate: string;
+  deliveryTime?: string;
   deliveryNotes?: string;
   deliveryZone?: string;
   deliveryPrice?: number; // fee of delivery
-  totalAmount: number;
-  deliveryType: DeliveryType;
+
+  // Montants
+  totalAmount: number; // prix original — ne change jamais
+  discountAmount: number; // remise sur la commande en TND
+  discountNotes?: string; // raison de la remise
+  finalAmount: number; // totalAmount - discountAmount - remises paiements
+  paidAmount: number; // cumul des versements reçus
+  depositAmount: number; // acompte encaissé sur commande DRAFT
+
+  // Statuts
   status: OrderStatus;
   paymentStatus: PaymentStatus;
-  statusHistory?: OrderStatusHistory[];
+
+  // Origine
+  orderSource: OrderSource;
+  createdBy?: string | null; // UUID admin — null si commande client
+
+  // Relations
+  items?: OrderItem[];
+  payments?: OrderPayment[];
+
+  // Méta
   notes?: string;
   createdAt: string;
   updatedAt: string;
+
+  statusHistory?: OrderStatusHistory[];
   itemCount?: number;
-  items?: OrderItem[];
 }
 
 export interface OrdersResponse {
@@ -102,6 +91,116 @@ export interface UpdateOrderStatusDto {
   notes?: string;
 }
 
+export interface ApplyDiscountDto {
+  discountAmount: number; // toujours en TND
+  discountNotes?: string;
+}
+
+export interface CreateOrderPaymentDto {
+  amount: number;
+  discountAmount?: number;
+  paymentMethod: PaymentMethod;
+  paymentType?: PaymentType;
+  paymentStatus: "PAID" | "PARTIAL";
+  notes?: string;
+}
+
+export interface CreateDepositDto {
+  amount: number;
+  notes?: string;
+}
+
+export type DeliveryType = "MAGASIN" | "LIVRAISON";
+
+export type OrderSource = "APP" | "PHONE" | "MAGASIN";
+
+export type PaymentMethod = "CASH" | "CARD" | "VIREMENT" | "CHEQUE";
+
+export type PaymentType = "DEPOSIT" | "PAYMENT";
+
+export type OrderStatus =
+  | "DRAFT"
+  | "PENDING"
+  | "CONFIRMED"
+  | "PREPARING"
+  | "READY"
+  | "DELIVERED"
+  | "CANCELLED";
+
+export type PaymentStatus =
+  | "PENDING"
+  | "PARTIAL"
+  | "PAID"
+  | "CANCELLED"
+  | "FAILED"
+  | "REFUNDED";
+
+export type ProductType = "BOUQUET" | "CUSTOM";
+
+// ─── OrderPayment ─────────────────────────────────────────────────────────────
+
+export interface OrderPayment {
+  id: string;
+  orderId: string;
+  amount: number;
+  discountAmount: number;
+  paymentMethod: PaymentMethod;
+  paymentType: PaymentType;
+  paymentStatus: "PAID" | "PARTIAL";
+  notes?: string;
+  paidAt: string;
+  createdAt: string;
+}
+
+// ─── OrderItem ────────────────────────────────────────────────────────────────
+
+export interface CustomCompositionItem {
+  productId: string;
+  productName: string;
+  quantity: number;
+  unitPrice: number;
+}
+
+export interface OrderItem {
+  id: string;
+  orderId: string;
+  productType: "BOUQUET" | "CUSTOM";
+  bouquetId?: string;
+  bouquetName: string;
+  bouquetImage?: string;
+  customComposition?: CustomCompositionItem[];
+  quantity: number;
+  unitPrice: number;
+  subtotal: number;
+}
+
+// ─── DTOs (appels API) ────────────────────────────────────────────────────────
+
+export interface DeliveryZone {
+  id: string;
+  name: string;
+  price: number;
+  description?: string;
+  isActive?: boolean;
+}
+
+export interface CreateDraftOrderDto {
+  customerName: string;
+  customerEmail?: string;
+  customerPhone: string;
+  deliveryType: DeliveryType;
+  deliveryDate: string;
+  deliveryTime?: string;
+  deliveryAddress?: string;
+  deliveryNotes?: string;
+  deliveryZone?: string;
+  deliveryPrice?: number;
+  orderSource: "PHONE" | "MAGASIN"; // APP non autorisé depuis le portail
+  totalAmount?: number;
+  items?: Partial<OrderItem>[];
+  notes?: string;
+}
+
 // ─── Dashboard KPIs ──────────────────────────────────────────────────────────
 
 export interface DailyStats {
@@ -125,6 +224,25 @@ export interface WeeklySale {
   day: string;
   orders: number;
   revenue: number;
+}
+
+// ─── Bouquet Search (autocomplete) ───────────────────────────────────────────
+
+export interface BouquetSearchResult {
+  id: string;
+  name: string;
+  calculatedPrice: number;
+  thumbnail: string | null;
+}
+
+export interface BouquetSearchResponse {
+  data: BouquetSearchResult[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    hasMore: boolean;
+  };
 }
 
 // ─── Products / Bouquets ─────────────────────────────────────────────────────

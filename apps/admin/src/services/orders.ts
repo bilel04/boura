@@ -1,21 +1,41 @@
 import { api } from "@/lib/api/axios";
 import type {
+  ApplyDiscountDto,
+  BouquetSearchResponse,
+  CreateDepositDto,
+  CreateDraftOrderDto,
+  CreateOrderPaymentDto,
   DashboardStats,
+  DeliveryZone,
   Order,
   OrderFilters,
-  OrderStatus,
+  OrderPayment,
   OrdersResponse,
+  OrderStatus,
   PaginationParams,
   UpdateOrderStatusDto,
 } from "@/types";
 
+// ─── Endpoints ────────────────────────────────────────────────────────────────
+
 const ENDPOINTS = {
-  ORDERS: "/admin/orders",
+  // Dashboard
   STATS: "/admin/dashboard/stats",
+
+  // Orders
+  ORDERS: "/admin/orders",
   ORDER_BY_ID: (id: string) => `/admin/orders/${id}`,
   ORDER_BY_STATUS: (id: string) => `/admin/orders/${id}/status`,
   FEATURED_ORDERS: "/admin/orders/featured",
-};
+  ORDER_DRAFT: "/admin/orders/draft",
+  ORDER_DISCOUNT: (id: string) => `/admin/orders/${id}/discount`,
+
+  // Payments
+  PAYMENTS: (orderId: string) => `/admin/orders/${orderId}/payments`,
+  DEPOSIT: (orderId: string) => `/admin/orders/${orderId}/payments/deposit`,
+} as const;
+
+// ─── Dashboard ────────────────────────────────────────────────────────────────
 
 export const dashboardService = {
   getStats: async (): Promise<DashboardStats> => {
@@ -23,6 +43,8 @@ export const dashboardService = {
     return data;
   },
 };
+
+// ─── Orders ───────────────────────────────────────────────────────────────────
 
 export const ordersService = {
   async getOrders(filters: OrderFilters = {}): Promise<OrdersResponse> {
@@ -55,6 +77,67 @@ export const ordersService = {
     dto: UpdateOrderStatusDto,
   ): Promise<Order> => {
     const { data } = await api.patch(ENDPOINTS.ORDER_BY_STATUS(orderId), dto);
+    return data;
+  },
+
+  // Créer une commande provisoire (DRAFT)
+  createDraft: async (dto: CreateDraftOrderDto): Promise<Order> => {
+    const { data } = await api.post<Order>(ENDPOINTS.ORDER_DRAFT, dto);
+    return data;
+  },
+
+  // Appliquer une remise sur une commande
+  applyDiscount: async (id: string, dto: ApplyDiscountDto): Promise<Order> => {
+    const { data } = await api.post<Order>(ENDPOINTS.ORDER_DISCOUNT(id), dto);
+    return data;
+  },
+};
+
+// ─── Bouquets (autocomplete) ──────────────────────────────────────────────────
+
+export const bouquetsService = {
+  search: async (q: string, page: number): Promise<BouquetSearchResponse> => {
+    const { data } = await api.get<BouquetSearchResponse>(
+      `/admin/bouquets/search`,
+      { params: { q, page, limit: 10 } },
+    );
+    return data;
+  },
+};
+
+// ─── Delivery Zones ───────────────────────────────────────────────────────────
+
+export const deliveryZonesService = {
+  getAll: async (): Promise<DeliveryZone[]> => {
+    const { data } = await api.get<DeliveryZone[]>("/delivery-zones");
+    return data;
+  },
+};
+
+// ─── Payments ─────────────────────────────────────────────────────────────────
+
+export const orderPaymentsService = {
+  // Historique des paiements d'une commande
+  getByOrder: async (orderId: string): Promise<OrderPayment[]> => {
+    const { data } = await api.get<OrderPayment[]>(ENDPOINTS.PAYMENTS(orderId));
+    return data;
+  },
+
+  // Enregistrer un paiement (PARTIAL ou PAID)
+  recordPayment: async (
+    orderId: string,
+    dto: CreateOrderPaymentDto,
+  ): Promise<OrderPayment> => {
+    const { data } = await api.post<OrderPayment>(ENDPOINTS.PAYMENTS(orderId), dto);
+    return data;
+  },
+
+  // Enregistrer un acompte sur commande DRAFT (toujours CASH)
+  recordDeposit: async (
+    orderId: string,
+    dto: CreateDepositDto,
+  ): Promise<OrderPayment> => {
+    const { data } = await api.post<OrderPayment>(ENDPOINTS.DEPOSIT(orderId), dto);
     return data;
   },
 };

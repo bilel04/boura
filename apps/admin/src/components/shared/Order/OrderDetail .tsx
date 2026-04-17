@@ -20,6 +20,7 @@ import { useState } from "react";
 import { OrderStatusTimeline } from "./OrderStatusTimeline";
 import { OrderStatusBadge } from "./StatusBadge";
 import { UpdateStatusModal } from "./UpdateStatusModal";
+import { OrderPaymentsPanel } from "./OrderPaymentsPanel";
 import { formatPrice } from "@/lib/format";
 
 interface OrderDetailProps {
@@ -30,6 +31,7 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
   const router = useRouter();
   const [modalOpen, setModalOpen] = useState(false);
   const { data: order, isLoading, isError } = useOrder(orderId);
+
   if (isLoading) return <OrderDetailSkeleton />;
 
   if (isError || !order) {
@@ -93,57 +95,71 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
-        {/* Left column - order items + summary */}
+        {/* Colonne gauche — articles + livraison */}
         <div className="space-y-6 lg:col-span-2">
-          {/* Items */}
+          {/* Articles */}
           <div className="rounded-xl border bg-card">
             <div className="flex items-center gap-2 border-b px-4 py-3">
               <Package className="h-4 w-4 text-muted-foreground" />
               <h2 className="font-semibold text-sm">
-                Articles ({order.items?.length})
+                Articles ({order.items?.length ?? 0})
               </h2>
             </div>
-            <div className="divide-y">
-              {order.items?.map((item) => (
-                <div
-                  key={item.id}
-                  className="flex items-center gap-4 px-4 py-3"
-                >
-                  {item.bouquetImage ? (
-                    <img
-                      src={item.bouquetImage}
-                      alt={item.productName}
-                      className="h-14 w-14 rounded-lg object-cover shrink-0 border"
-                    />
-                  ) : (
-                    <div className="h-14 w-14 rounded-lg bg-muted shrink-0 flex items-center justify-center">
-                      <Package className="h-5 w-5 text-muted-foreground" />
-                    </div>
-                  )}
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium truncate">
-                      {item.productName}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {formatPrice(item.unitPrice)} × {item.quantity}
-                    </p>
-                  </div>
-                  <span className="text-sm font-semibold shrink-0">
-                    {formatPrice(item.subtotal)}
-                  </span>
-                </div>
-              ))}
-            </div>
 
-            <div className="border-t px-4 py-3 flex justify-between items-center">
-              <span className="text-sm font-medium">Total</span>
-              <span className="text-base font-bold">
-                {formatPrice(order.totalAmount)}
-              </span>
-            </div>
+            {order.items && order.items.length > 0 ? (
+              <div className="divide-y">
+                {order.items.map((item) => (
+                  <div
+                    key={item.id}
+                    className="flex items-center gap-4 px-4 py-3"
+                  >
+                    {item.bouquetImage ? (
+                      <img
+                        src={item.bouquetImage}
+                        alt={item.bouquetName}
+                        className="h-14 w-14 rounded-lg object-cover shrink-0 border"
+                      />
+                    ) : (
+                      <div className="h-14 w-14 rounded-lg bg-muted shrink-0 flex items-center justify-center">
+                        <Package className="h-5 w-5 text-muted-foreground" />
+                      </div>
+                    )}
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium truncate">
+                        {item.bouquetName}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {formatPrice(item.unitPrice)} × {item.quantity}
+                      </p>
+                    </div>
+                    <span className="text-sm font-semibold shrink-0">
+                      {formatPrice(item.subtotal)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              // Commande DRAFT sans articles
+              <div className="flex flex-col items-center justify-center py-8 text-center text-muted-foreground">
+                <Package className="h-8 w-8 mb-2 opacity-30" />
+                <p className="text-sm">Aucun article sélectionné</p>
+                <p className="text-xs mt-1">
+                  Le client choisira son bouquet ultérieurement
+                </p>
+              </div>
+            )}
+
+            {order.items && order.items.length > 0 && (
+              <div className="border-t px-4 py-3 flex justify-between items-center">
+                <span className="text-sm font-medium">Total</span>
+                <span className="text-base font-bold">
+                  {formatPrice(order.totalAmount)}
+                </span>
+              </div>
+            )}
           </div>
 
-          {/* Delivery info */}
+          {/* Livraison */}
           <div className="rounded-xl border bg-card">
             <div className="flex items-center gap-2 border-b px-4 py-3">
               <MapPin className="h-4 w-4 text-muted-foreground" />
@@ -153,13 +169,26 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
             </div>
             <div className="px-4 py-4 space-y-2">
               <p className="text-sm">
-                Type:{" "}
+                Type :{" "}
                 {order.deliveryType === "MAGASIN"
                   ? "Retrait en magasin"
-                  : order.deliveryType}
+                  : "Livraison à domicile"}
               </p>
-              <p className="text-sm">{order.deliveryAddress}</p>
-              <p className="text-sm">{order.deliveryZone}</p>
+              {order.deliveryAddress && (
+                <p className="text-sm">{order.deliveryAddress}</p>
+              )}
+              {order.deliveryZone && (
+                <p className="text-sm">{order.deliveryZone}</p>
+              )}
+              {order.deliveryDate && (
+                <p className="text-sm text-muted-foreground">
+                  Date :{" "}
+                  {format(new Date(order.deliveryDate), "d MMMM yyyy", {
+                    locale: fr,
+                  })}
+                  {order.deliveryTime && ` à ${order.deliveryTime}`}
+                </p>
+              )}
               {order.deliveryNotes && (
                 <p className="text-xs text-muted-foreground italic">
                   Note : {order.deliveryNotes}
@@ -167,11 +196,16 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
               )}
             </div>
           </div>
+
+          {/* Paiements — intégré dans la colonne gauche sur mobile */}
+          <div className="lg:hidden">
+            <OrderPaymentsPanel order={order} />
+          </div>
         </div>
 
-        {/* Right column - customer + timeline */}
+        {/* Colonne droite — client + timeline + paiements */}
         <div className="space-y-6">
-          {/* Customer */}
+          {/* Client */}
           <div className="rounded-xl border bg-card">
             <div className="flex items-center gap-2 border-b px-4 py-3">
               <User className="h-4 w-4 text-muted-foreground" />
@@ -179,10 +213,12 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
             </div>
             <div className="px-4 py-4 space-y-3">
               <p className="text-sm font-medium">{order.customerName}</p>
-              <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Mail className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate">{order.customerEmail}</span>
-              </div>
+              {order.customerEmail && (
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Mail className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">{order.customerEmail}</span>
+                </div>
+              )}
               <div className="flex items-center gap-2 text-sm text-muted-foreground">
                 <Phone className="h-3.5 w-3.5 shrink-0" />
                 <span>{order.customerPhone}</span>
@@ -199,6 +235,11 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
             <div className="px-4 py-4">
               <OrderStatusTimeline order={order} />
             </div>
+          </div>
+
+          {/* Paiements — colonne droite sur desktop */}
+          <div className="hidden lg:block">
+            <OrderPaymentsPanel order={order} />
           </div>
         </div>
       </div>
@@ -230,6 +271,7 @@ function OrderDetailSkeleton() {
         <div className="space-y-4">
           <Skeleton className="h-32 rounded-xl" />
           <Skeleton className="h-64 rounded-xl" />
+          <Skeleton className="h-48 rounded-xl" />
         </div>
       </div>
     </div>

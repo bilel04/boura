@@ -1,5 +1,18 @@
 "use client";
 
+import { useState, useCallback } from "react";
+import { useRouter } from "next/navigation";
+import { format } from "date-fns";
+import { fr } from "date-fns/locale";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Eye,
+  Inbox,
+  Plus,
+  Search,
+  SlidersHorizontal,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -22,20 +35,8 @@ import { useDebounce } from "@/hooks/useDebounce";
 import { formatPrice } from "@/lib/format";
 import { ORDER_STATUS_CONFIG } from "@/lib/order-status.config";
 import { useAllOrders } from "@/queries/orders";
-import { OrderFilters, OrderStatus } from "@/types";
-import { format } from "date-fns";
-import { fr } from "date-fns/locale";
-import {
-  ChevronLeft,
-  ChevronRight,
-  Eye,
-  Inbox,
-  Search,
-  SlidersHorizontal,
-} from "lucide-react";
-import { useRouter } from "next/navigation";
-import { useCallback, useState } from "react";
 import { OrderStatusBadge } from "./StatusBadge";
+import type { OrderFilters, OrderStatus } from "@/types";
 
 const LIMIT = 10;
 
@@ -44,6 +45,7 @@ export function OrdersTable() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<OrderStatus | "all">("all");
   const [page, setPage] = useState(1);
+  const [createOpen, setCreateOpen] = useState(false);
 
   const debouncedSearch = useDebounce(search, 400);
 
@@ -55,7 +57,6 @@ export function OrdersTable() {
   };
 
   const { data, isLoading, isError } = useAllOrders(filters);
-
   const totalPages = data ? Math.ceil(data.total / LIMIT) : 1;
 
   const handleSearchChange = useCallback(
@@ -71,13 +72,9 @@ export function OrdersTable() {
     setPage(1);
   };
 
-  const orderNavigate = (orderId: string) => {
-    router.push(`/orders/${orderId}`);
-  };
-
   return (
     <div className="space-y-4">
-      {/* Filters */}
+      {/* Filters + bouton nouvelle commande */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -105,13 +102,17 @@ export function OrdersTable() {
               )}
             </SelectContent>
           </Select>
+
         </div>
       </div>
 
       {/* Table */}
       <div className="rounded-xl border bg-card overflow-hidden">
         {/* Mobile cards */}
-        <div key={`mobile-${page}-${isLoading}`} className="divide-y sm:hidden animate-fade-in-scale">
+        <div
+          key={`mobile-${page}-${isLoading}`}
+          className="divide-y sm:hidden animate-fade-in-scale"
+        >
           {isLoading &&
             Array.from({ length: 5 }).map((_, i) => (
               <div key={i} className="p-4 space-y-2">
@@ -120,16 +121,13 @@ export function OrdersTable() {
                 <Skeleton className="h-5 w-20" />
               </div>
             ))}
-          {!isLoading && data?.data && data?.data.length === 0 && (
-            <EmptyState />
-          )}
+          {!isLoading && data?.data?.length === 0 && <EmptyState />}
           {!isLoading &&
-            data?.data &&
-            data?.data.map((order) => (
+            data?.data?.map((order) => (
               <div
                 key={order.id}
                 className="p-4 space-y-2 cursor-pointer hover:bg-muted/50 transition-colors"
-                onClick={() => router.push(`/admin/orders/${order.id}`)}
+                onClick={() => router.push(`/orders/${order.id}`)}
               >
                 <div className="flex items-center justify-between">
                   <span className="font-medium text-sm">
@@ -168,20 +166,23 @@ export function OrdersTable() {
                 <TableHead className="w-16" />
               </TableRow>
             </TableHeader>
-            <TableBody key={`desktop-${page}-${isLoading}`} className="animate-fade-in-scale">
+            <TableBody
+              key={`desktop-${page}-${isLoading}`}
+              className="animate-fade-in-scale"
+            >
               {isLoading &&
                 Array.from({ length: 8 }).map((_, i) => (
                   <TableRow key={i}>
-                    {Array.from({ length: 6 }).map((_, j) => (
+                    {Array.from({ length: 7 }).map((_, j) => (
                       <TableCell key={j}>
                         <Skeleton className="h-4 w-full" />
                       </TableCell>
                     ))}
                   </TableRow>
                 ))}
-              {!isLoading && data?.data && data?.data.length === 0 && (
+              {!isLoading && data?.data?.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={6}>
+                  <TableCell colSpan={7}>
                     <EmptyState />
                   </TableCell>
                 </TableRow>
@@ -189,7 +190,7 @@ export function OrdersTable() {
               {isError && (
                 <TableRow>
                   <TableCell
-                    colSpan={6}
+                    colSpan={7}
                     className="text-center text-sm text-destructive py-8"
                   >
                     Erreur lors du chargement des commandes.
@@ -197,12 +198,11 @@ export function OrdersTable() {
                 </TableRow>
               )}
               {!isLoading &&
-                data?.data &&
-                data?.data.map((order) => (
+                data?.data?.map((order) => (
                   <TableRow
                     key={order.id}
                     className="cursor-pointer hover:bg-muted/50"
-                    onClick={() => orderNavigate(order.id)}
+                    onClick={() => router.push(`/orders/${order.id}`)}
                   >
                     <TableCell className="font-medium">
                       #{order.orderNumber}
@@ -213,14 +213,12 @@ export function OrdersTable() {
                       </p>
                     </TableCell>
                     <TableCell className="text-sm text-muted-foreground">
-                      <div>
-                        <p className="text-sm font-medium">
-                          {order.customerPhone}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          {order.customerEmail}
-                        </p>
-                      </div>
+                      <p className="text-sm font-medium">
+                        {order.customerPhone}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {order.customerEmail}
+                      </p>
                     </TableCell>
                     <TableCell className="text-sm text-muted-foreground">
                       {format(new Date(order.createdAt), "d MMM yyyy", {
@@ -239,7 +237,7 @@ export function OrdersTable() {
                         size="icon"
                         onClick={(e) => {
                           e.stopPropagation();
-                          router.push(`/admin/orders/${order.id}`);
+                          router.push(`/orders/${order.id}`);
                         }}
                       >
                         <Eye className="h-4 w-4" />
@@ -281,6 +279,7 @@ export function OrdersTable() {
           </div>
         </div>
       )}
+
     </div>
   );
 }
