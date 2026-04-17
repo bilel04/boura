@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import {
+  Calendar,
   ChevronLeft,
   ChevronRight,
   Eye,
@@ -37,6 +38,7 @@ import { ORDER_STATUS_CONFIG } from "@/lib/order-status.config";
 import { useAllOrders } from "@/queries/orders";
 import { OrderStatusBadge } from "./StatusBadge";
 import type { OrderFilters, OrderStatus } from "@/types";
+import { CreateDraftOrderModal } from "./CreateDraftOrderModal";
 
 const LIMIT = 10;
 
@@ -72,8 +74,16 @@ export function OrdersTable() {
     setPage(1);
   };
 
+  const [draftOpen, setDraftOpen] = useState(false);
+
   return (
     <div className="space-y-4">
+      <div>
+        <Button variant="infoSoft" onClick={() => setDraftOpen(true)}>
+          <Calendar className="h-4 w-4 mr-2" />
+          Créer une réservation
+        </Button>
+      </div>
       {/* Filters + bouton nouvelle commande */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="relative flex-1">
@@ -102,8 +112,11 @@ export function OrdersTable() {
               )}
             </SelectContent>
           </Select>
-
         </div>
+        <CreateDraftOrderModal
+          open={draftOpen}
+          onClose={() => setDraftOpen(false)}
+        />
       </div>
 
       {/* Table */}
@@ -279,7 +292,6 @@ export function OrdersTable() {
           </div>
         </div>
       )}
-
     </div>
   );
 }
