@@ -8,11 +8,10 @@ import {
 } from "@/queries/order-creation";
 import {
   depositSchema,
-  draftOrderSchema,
+  orderSchema,
   type DepositFormValues,
-  type DraftOrderFormValues,
-} from "@/schemas/order-creation.schema";
-import { OrderFormValues } from "@/schemas/order.schema";
+  type OrderFormValues,
+} from "@/schemas/order.schema";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { French } from "flatpickr/dist/l10n/fr.js";
 import {
@@ -98,8 +97,8 @@ function Stepper({ current }: { current: Step }) {
 // ─── Step 1 : Client ──────────────────────────────────────────────────────────
 
 interface Step1Props {
-  register: UseFormRegister<DraftOrderFormValues>;
-  errors: FieldErrors<DraftOrderFormValues>;
+  register: UseFormRegister<OrderFormValues>;
+  errors: FieldErrors<OrderFormValues>;
   onNext: () => void;
 }
 
@@ -171,10 +170,10 @@ function Step1Client({ register, errors, onNext }: Step1Props) {
 // ─── Step 2 : Livraison + Source + Notes ──────────────────────────────────────
 
 interface Step2Props {
-  register: UseFormRegister<DraftOrderFormValues>;
-  errors: FieldErrors<DraftOrderFormValues>;
-  watch: UseFormWatch<DraftOrderFormValues>;
-  setValue: UseFormSetValue<DraftOrderFormValues>;
+  register: UseFormRegister<OrderFormValues>;
+  errors: FieldErrors<OrderFormValues>;
+  watch: UseFormWatch<OrderFormValues>;
+  setValue: UseFormSetValue<OrderFormValues>;
   onBack: () => void;
   onSubmit: () => void;
   isPending: boolean;
@@ -543,8 +542,8 @@ export function CreateDraftOrderModal({
 
   const { mutateAsync: createDraftAsync, isPending } = useCreateDraftOrder();
 
-  const form = useForm<DraftOrderFormValues>({
-    resolver: zodResolver(draftOrderSchema),
+  const form = useForm<OrderFormValues>({
+    resolver: zodResolver(orderSchema),
     mode: "onSubmit",
     reValidateMode: "onChange",
     defaultValues: {
