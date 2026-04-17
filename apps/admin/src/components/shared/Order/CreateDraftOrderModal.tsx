@@ -1,11 +1,20 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useForm } from "react-hook-form";
+import { formatDate, formatPrice } from "@/lib/format";
+import { useDeliveryZones } from "@/queries/delivery-zones";
+import {
+  useCreateDraftOrder,
+  useRecordDeposit,
+} from "@/queries/order-creation";
+import {
+  depositSchema,
+  draftOrderSchema,
+  type DepositFormValues,
+  type DraftOrderFormValues,
+} from "@/schemas/order-creation.schema";
+import { OrderFormValues } from "@/schemas/order.schema";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
-import { useRouter } from "next/navigation";
-import { toast } from "sonner";
+import { French } from "flatpickr/dist/l10n/fr.js";
 import {
   Calendar,
   CheckCircle,
@@ -19,26 +28,17 @@ import {
   User,
   X,
 } from "lucide-react";
-import type {
-  UseFormRegister,
-  FieldErrors,
-  UseFormWatch,
-  UseFormSetValue,
-} from "react-hook-form";
-import { useDeliveryZones } from "@/queries/delivery-zones";
-import {
-  useCreateDraftOrder,
-  useRecordDeposit,
-} from "@/queries/order-creation";
-import {
-  draftOrderSchema,
-  depositSchema,
-  type DraftOrderFormValues,
-  type DepositFormValues,
-} from "@/schemas/order-creation.schema";
-import { formatDate, formatPrice } from "@/lib/format";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import Flatpickr from "react-flatpickr";
-import { French } from "flatpickr/dist/l10n/fr.js";
+import type {
+  FieldErrors,
+  UseFormRegister,
+  UseFormSetValue,
+  UseFormWatch,
+} from "react-hook-form";
+import { useForm } from "react-hook-form";
+import { toast } from "sonner";
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 interface CreateDraftOrderModalProps {
@@ -562,65 +562,17 @@ export function CreateDraftOrderModal({
     },
   });
 
-  // ── Step validation ────────────────────────────────────────────────────────
+  const stepFields: Record<number, (keyof OrderFormValues)[]> = {
+    1: ["customerName", "customerPhone"],
+    2: ["deliveryType", "deliveryDate", "orderSource", "deliveryZone"],
+  };
 
-  const step1Schema = z.object({
-    customerName: z
-      .string()
-      .min(2, "Le nom doit contenir au moins 2 caractères"),
-    customerPhone: z
-      .string()
-      .refine(
-        (val) => /^\d{2}\s?\d{3}\s?\d{3}$/.test(val),
-        "Format invalide. Ex: 23345678",
-      ),
-  });
-
-  const step2Schema = z
-    .object({
-      deliveryType: z.enum(["LIVRAISON", "MAGASIN"]),
-      deliveryDate: z.string().min(1, "La date de livraison est requise"),
-      orderSource: z.enum(["PHONE", "MAGASIN"]),
-      deliveryZone: z.string().optional(),
-    })
-    .superRefine((data, ctx) => {
-      if (data.deliveryType === "LIVRAISON" && !data.deliveryZone) {
-        ctx.addIssue({
-          path: ["deliveryZone"],
-          code: z.ZodIssueCode.custom,
-          message: "La zone de livraison est requise",
-        });
-      }
-    });
 
   async function goNext() {
-    const values = form.getValues();
-    const schema = step === 1 ? step1Schema : step2Schema;
-    const result = schema.safeParse(values);
-    form.setError("customerName", { message: "" });
-    form.setError("customerPhone", { message: "" });
-    if (!result.success) {
-      result.error.issues.forEach((issue) => {
-        const field = issue.path[0] as keyof DraftOrderFormValues;
-        form.setError(field, { message: issue.message });
-      });
-      return;
-    }
-
-    // Validation cross-field step 2 : zone requise si LIVRAISON
-    if (
-      step === 2 &&
-      values.deliveryType === "LIVRAISON" &&
-      !values.deliveryZone
-    ) {
-      form.setError("deliveryZone", {
-        message: "La zone de livraison est requise",
-      });
-      return;
-    }
-
-    form.clearErrors();
-    setStep((s) => (s + 1) as Step);
+    const fields = stepFields[step];
+    const isValid = await form.trigger(fields);
+    if (!isValid) return;
+    setStep((prev) => (prev + 1) as Step);
   }
 
   function goBack() {
@@ -631,21 +583,12 @@ export function CreateDraftOrderModal({
   // ── Submit ─────────────────────────────────────────────────────────────────
 
   async function handleSubmit() {
+    const fields = stepFields[step];
+    const isValid = await form.trigger(fields);
+    if (!isValid) return;
     const values = form.getValues();
-    setServerError(null);
-    const schema = step2Schema;
-    const result = schema.safeParse(values);
-    form.setError("deliveryDate", { message: "" });
-    form.setError("deliveryZone", { message: "" });
-    if (!result.success) {
-      result.error.issues.forEach((issue) => {
-        const field = issue.path[0] as keyof DraftOrderFormValues;
-        form.setError(field, { message: issue.message });
-      });
-      return;
-    }
+
     try {
-      // Convertir dd/MM/yyyy → yyyy-MM-dd pour l'API
       const [day, month, year] = values.deliveryDate.split("/");
       const isoDate = `${year}-${month}-${day}`;
 
@@ -662,7 +605,6 @@ export function CreateDraftOrderModal({
         orderSource: values.orderSource,
         notes: values.notes || undefined,
       });
-
       toast.success(`Réservation ${order.orderNumber} créée`);
       setCreatedOrderId(order.id);
       setStep(3);
@@ -685,6 +627,7 @@ export function CreateDraftOrderModal({
 
   function handleSuccess() {
     handleClose();
+    toast.error('Commande reservée');
     if (createdOrderId) router.push(`/orders/${createdOrderId}`);
   }
 

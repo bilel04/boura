@@ -4,6 +4,7 @@ import "./globals.css";
 import { Providers } from "@/components/shared/Providers";
 import { authOptions } from "@/lib/auth";
 import { getServerSession } from "next-auth";
+import { Toaster } from 'sonner';
 
 const inter = Inter({
   subsets: ["latin"],
@@ -34,7 +35,7 @@ export default async function RootLayout({
   return (
     <html lang="fr" className={`${inter.variable} ${playfair.variable}`}>
       <body className="min-h-screen bg-background font-body text-on-background">
-        <Providers session={session}>{children}</Providers>
+        <Providers session={session}>{children}<Toaster /></Providers>
       </body>
     </html>
   );
