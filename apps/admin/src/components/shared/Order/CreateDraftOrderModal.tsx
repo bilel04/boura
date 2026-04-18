@@ -1,5 +1,6 @@
 "use client";
 
+import { useExtraKeyframes } from "@/hooks/useExtraKeyframes";
 import { formatDate, formatPrice } from "@/lib/format";
 import { useDeliveryZones } from "@/queries/delivery-zones";
 import {
@@ -46,6 +47,51 @@ interface CreateDraftOrderModalProps {
 }
 
 type Step = 1 | 2 | 3;
+type Direction = "forward" | "backward";
+
+// ─── Field — stagger wrapper ──────────────────────────────────────────────────
+
+function Field({
+  children,
+  index,
+}: {
+  children: React.ReactNode;
+  index: number;
+}) {
+  return (
+    <div
+      style={{
+        animation: "fade-in-up 0.4s ease-out both",
+        animationDelay: `${index * 0.06}s`,
+      }}
+    >
+      {children}
+    </div>
+  );
+}
+
+// ─── StepWrapper — slide directionnel ────────────────────────────────────────
+// On force le remount via `key` dans le parent pour déclencher l'animation CSS.
+
+function StepWrapper({
+  children,
+  direction,
+}: {
+  children: React.ReactNode;
+  direction: Direction;
+}) {
+  return (
+    <div
+      style={{
+        animation: `${
+          direction === "forward" ? "step-enter-forward" : "step-enter-backward"
+        } 0.26s cubic-bezier(0.22, 1, 0.36, 1) both`,
+      }}
+    >
+      {children}
+    </div>
+  );
+}
 
 // ─── Stepper ──────────────────────────────────────────────────────────────────
 
@@ -205,40 +251,41 @@ function Step2Delivery({
     <div className="space-y-5">
       {/* Livraison */}
       <div className="space-y-3">
-        <h3 className="text-sm font-semibold text-on-surface flex items-center gap-2">
-          <MapPin className="w-4 h-4" />
-          Livraison
-        </h3>
+        <Field index={0}>
+          <h3 className="text-sm font-semibold text-on-surface flex items-center gap-2">
+            <MapPin className="w-4 h-4" />
+            Livraison
+          </h3>
+          <div className="grid grid-cols-2 gap-2">
+            {(["LIVRAISON", "MAGASIN"] as const).map((type) => (
+              <label
+                key={type}
+                className={`flex items-center gap-2 p-3 rounded-lg border cursor-pointer transition-colors ${
+                  deliveryType === type
+                    ? "border-primary bg-primary/5"
+                    : "border-outline-variant hover:bg-surface-container"
+                }`}
+              >
+                <input
+                  type="radio"
+                  value={type}
+                  {...register("deliveryType")}
+                  className="sr-only"
+                />
+                {type === "LIVRAISON" ? (
+                  <Truck className="w-4 h-4 text-primary" />
+                ) : (
+                  <Store className="w-4 h-4 text-primary" />
+                )}
+                <span className="text-sm">
+                  {type === "LIVRAISON" ? "Livraison" : "Retrait magasin"}
+                </span>
+              </label>
+            ))}
+          </div>
+        </Field>
 
-        <div className="grid grid-cols-2 gap-2">
-          {(["LIVRAISON", "MAGASIN"] as const).map((type) => (
-            <label
-              key={type}
-              className={`flex items-center gap-2 p-3 rounded-lg border cursor-pointer transition-colors ${
-                deliveryType === type
-                  ? "border-primary bg-primary/5"
-                  : "border-outline-variant hover:bg-surface-container"
-              }`}
-            >
-              <input
-                type="radio"
-                value={type}
-                {...register("deliveryType")}
-                className="sr-only"
-              />
-              {type === "LIVRAISON" ? (
-                <Truck className="w-4 h-4 text-primary" />
-              ) : (
-                <Store className="w-4 h-4 text-primary" />
-              )}
-              <span className="text-sm">
-                {type === "LIVRAISON" ? "Livraison" : "Retrait magasin"}
-              </span>
-            </label>
-          ))}
-        </div>
-
-        <div className="grid ">
+        <Field index={1}>
           <div>
             <label className="text-xs text-on-surface-variant mb-1 block">
               Date *
@@ -265,112 +312,122 @@ function Step2Delivery({
               </p>
             )}
           </div>
-        </div>
+        </Field>
 
-        {deliveryType === "LIVRAISON" && (
+        <Field index={2}>
+          {deliveryType === "LIVRAISON" && (
+            <div>
+              <label className="text-xs text-on-surface-variant mb-1 block">
+                Zone de livraison *
+              </label>
+              <select
+                {...zoneReg}
+                disabled={zonesLoading}
+                className="input-field w-full"
+              >
+                <option value="">
+                  {zonesLoading ? "Chargement..." : "Sélectionner une zone"}
+                </option>
+                {zones?.map(
+                  (zone: { id: string; name: string; price: number }) => (
+                    <option key={zone.id} value={zone.name}>
+                      {zone.name}
+                      {zone.price > 0
+                        ? ` — ${formatPrice(zone.price)}`
+                        : " — Gratuit"}
+                    </option>
+                  ),
+                )}
+              </select>
+              {errors.deliveryZone && (
+                <p className="mt-1 text-xs text-red-600 animate-fade-in ">
+                  {errors.deliveryZone.message}
+                </p>
+              )}
+            </div>
+          )}
+        </Field>
+
+        <Field index={3}>
           <div>
             <label className="text-xs text-on-surface-variant mb-1 block">
-              Zone de livraison *
+              Notes livraison{" "}
+              <span className="text-on-surface-variant">(optionnel)</span>
             </label>
-            <select
-              {...zoneReg}
-              disabled={zonesLoading}
+            <input
+              {...register("deliveryNotes")}
+              placeholder="Ex: Appeler avant de livrer"
               className="input-field w-full"
-            >
-              <option value="">
-                {zonesLoading ? "Chargement..." : "Sélectionner une zone"}
-              </option>
-              {zones?.map(
-                (zone: { id: string; name: string; price: number }) => (
-                  <option key={zone.id} value={zone.name}>
-                    {zone.name}
-                    {zone.price > 0
-                      ? ` — ${formatPrice(zone.price)}`
-                      : " — Gratuit"}
-                  </option>
-                ),
-              )}
-            </select>
-            {errors.deliveryZone && (
-              <p className="mt-1 text-xs text-red-600 animate-fade-in ">
-                {errors.deliveryZone.message}
-              </p>
-            )}
+            />
           </div>
-        )}
-
-        <div>
-          <label className="text-xs text-on-surface-variant mb-1 block">
-            Notes livraison{" "}
-            <span className="text-on-surface-variant">(optionnel)</span>
-          </label>
-          <input
-            {...register("deliveryNotes")}
-            placeholder="Ex: Appeler avant de livrer"
-            className="input-field w-full"
-          />
-        </div>
+        </Field>
       </div>
 
       {/* Origine */}
-      <div className="space-y-2">
-        <h3 className="text-sm font-semibold text-on-surface flex items-center gap-2">
-          <Phone className="w-4 h-4" />
-          Origine de la commande
-        </h3>
-        <div className="grid grid-cols-2 gap-2">
-          {(["PHONE", "MAGASIN"] as const).map((src) => (
-            <label
-              key={src}
-              className={`flex items-center gap-2 p-3 rounded-lg border cursor-pointer transition-colors ${
-                orderSource === src
-                  ? "border-primary bg-primary/5"
-                  : "border-outline-variant hover:bg-surface-container"
-              }`}
-            >
-              <input
-                type="radio"
-                value={src}
-                {...register("orderSource")}
-                className="sr-only"
-              />
-              {src === "PHONE" ? (
-                <Phone className="w-4 h-4 text-primary" />
-              ) : (
-                <Store className="w-4 h-4 text-primary" />
-              )}
-              <span className="text-sm">
-                {src === "PHONE" ? "Téléphone" : "En boutique"}
-              </span>
-            </label>
-          ))}
+      <Field index={4}>
+        <div className="space-y-2">
+          <h3 className="text-sm font-semibold text-on-surface flex items-center gap-2">
+            <Phone className="w-4 h-4" />
+            Origine de la commande
+          </h3>
+          <div className="grid grid-cols-2 gap-2">
+            {(["PHONE", "MAGASIN"] as const).map((src) => (
+              <label
+                key={src}
+                className={`flex items-center gap-2 p-3 rounded-lg border cursor-pointer transition-colors ${
+                  orderSource === src
+                    ? "border-primary bg-primary/5"
+                    : "border-outline-variant hover:bg-surface-container"
+                }`}
+              >
+                <input
+                  type="radio"
+                  value={src}
+                  {...register("orderSource")}
+                  className="sr-only"
+                />
+                {src === "PHONE" ? (
+                  <Phone className="w-4 h-4 text-primary" />
+                ) : (
+                  <Store className="w-4 h-4 text-primary" />
+                )}
+                <span className="text-sm">
+                  {src === "PHONE" ? "Téléphone" : "En boutique"}
+                </span>
+              </label>
+            ))}
+          </div>
+          {errors.orderSource && (
+            <p className="text-error text-xs">{errors.orderSource.message}</p>
+          )}
         </div>
-        {errors.orderSource && (
-          <p className="text-error text-xs">{errors.orderSource.message}</p>
-        )}
-      </div>
+      </Field>
 
       {/* Notes internes */}
-      <div>
-        <label className="text-xs text-on-surface-variant mb-1 block">
-          Notes internes{" "}
-          <span className="text-on-surface-variant">(optionnel)</span>
-        </label>
-        <textarea
-          {...register("notes")}
-          rows={2}
-          placeholder="Ex: Client rappellera dans 3 jours pour choisir son bouquet"
-          className="input-field w-full resize-none"
-        />
-      </div>
+      <Field index={5}>
+        <div>
+          <label className="text-xs text-on-surface-variant mb-1 block">
+            Notes internes{" "}
+            <span className="text-on-surface-variant">(optionnel)</span>
+          </label>
+          <textarea
+            {...register("notes")}
+            rows={2}
+            placeholder="Ex: Client rappellera dans 3 jours pour choisir son bouquet"
+            className="input-field w-full resize-none"
+          />
+        </div>
+      </Field>
 
-      <NavButtons
-        onBack={onBack}
-        onSubmit={onSubmit}
-        isLastStep
-        isPending={isPending}
-        submitLabel="Créer la réservation"
-      />
+      <Field index={6}>
+        <NavButtons
+          onBack={onBack}
+          onSubmit={onSubmit}
+          isLastStep
+          isPending={isPending}
+          submitLabel="Créer la réservation"
+        />
+      </Field>
     </div>
   );
 }
@@ -404,12 +461,14 @@ function Step3Deposit({ orderId, onSkip, onSuccess }: Step3Props) {
 
   return (
     <div className="space-y-5">
-      <div className="px-4 py-3 bg-primary/5 border border-primary/20 rounded-lg flex items-center gap-2">
-        <CheckCircle className="w-4 h-4 text-primary shrink-0" />
-        <p className="text-sm text-primary font-medium">
-          Réservation créée avec succès
-        </p>
-      </div>
+      <Field index={0}>
+        <div className="px-4 py-3 bg-primary/5 border border-primary/20 rounded-lg flex items-center gap-2">
+          <CheckCircle className="w-4 h-4 text-primary shrink-0" />
+          <p className="text-sm text-primary font-medium">
+            Réservation créée avec succès
+          </p>
+        </div>
+      </Field>
 
       <div className="space-y-3">
         <h3 className="text-sm font-semibold text-on-surface">
@@ -423,53 +482,58 @@ function Step3Deposit({ orderId, onSkip, onSuccess }: Step3Props) {
           ci-dessous.
         </p>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-3">
-          <div>
-            <label className="text-xs text-on-surface-variant mb-1 block">
-              Montant (TND)
-            </label>
-            <input
-              type="number"
-              min={0}
-              step="0.01"
-              placeholder="0.00"
-              {...register("amount", { valueAsNumber: true })}
-              className="input-field w-full"
-            />
-            {errors.amount && (
-              <p className="text-error text-xs mt-1">{errors.amount.message}</p>
-            )}
-          </div>
+        <Field index={1}>
+          <form onSubmit={handleSubmit(onSubmit)} className="space-y-3">
+            <div>
+              <label className="text-xs text-on-surface-variant mb-1 block">
+                Montant (TND)
+              </label>
+              <input
+                type="number"
+                min={0}
+                step="0.01"
+                placeholder="0.00"
+                {...register("amount", { valueAsNumber: true })}
+                className="input-field w-full"
+              />
+              {errors.amount && (
+                <p className="text-error text-xs mt-1">
+                  {errors.amount.message}
+                </p>
+              )}
+            </div>
 
-          <div>
-            <label className="text-xs text-on-surface-variant mb-1 block">
-              Notes <span className="text-on-surface-variant">(optionnel)</span>
-            </label>
-            <input
-              {...register("notes")}
-              placeholder="Ex: Acompte reçu en espèces"
-              className="input-field w-full"
-            />
-          </div>
+            <div>
+              <label className="text-xs text-on-surface-variant mb-1 block">
+                Notes{" "}
+                <span className="text-on-surface-variant">(optionnel)</span>
+              </label>
+              <input
+                {...register("notes")}
+                placeholder="Ex: Acompte reçu en espèces"
+                className="input-field w-full"
+              />
+            </div>
 
-          <div className="flex gap-3 pt-2">
-            <button
-              type="submit"
-              disabled={isPending}
-              className="btn-primary flex-1 flex items-center justify-center gap-2 cursor-pointer"
-            >
-              {isPending && <Loader2 className="w-4 h-4 animate-spin" />}
-              {isPending ? "Enregistrement..." : "Enregistrer l'acompte"}
-            </button>
-            <button
-              type="button"
-              onClick={onSkip}
-              className="btn-secondary flex-1 cursor-pointer"
-            >
-              Pas d'acompte
-            </button>
-          </div>
-        </form>
+            <div className="flex gap-3 pt-2">
+              <button
+                type="submit"
+                disabled={isPending}
+                className="btn-primary flex-1 flex items-center justify-center gap-2 cursor-pointer"
+              >
+                {isPending && <Loader2 className="w-4 h-4 animate-spin" />}
+                {isPending ? "Enregistrement..." : "Enregistrer l'acompte"}
+              </button>
+              <button
+                type="button"
+                onClick={onSkip}
+                className="btn-secondary flex-1 cursor-pointer"
+              >
+                Pas d'acompte
+              </button>
+            </div>
+          </form>
+        </Field>
       </div>
     </div>
   );
@@ -535,9 +599,14 @@ export function CreateDraftOrderModal({
   open,
   onClose,
 }: CreateDraftOrderModalProps) {
+  useExtraKeyframes();
+
   const router = useRouter();
   const [step, setStep] = useState<Step>(1);
   const [createdOrderId, setCreatedOrderId] = useState<string | null>(null);
+  const [direction, setDirection] = useState<Direction>("forward");
+  const [stepKey, setStepKey] = useState(0);
+  const [isClosing, setIsClosing] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
 
   const { mutateAsync: createDraftAsync, isPending } = useCreateDraftOrder();
@@ -566,17 +635,28 @@ export function CreateDraftOrderModal({
     2: ["deliveryType", "deliveryDate", "orderSource", "deliveryZone"],
   };
 
-
   async function goNext() {
     const fields = stepFields[step];
     const isValid = await form.trigger(fields);
     if (!isValid) return;
+    setDirection("forward");
+    setStepKey((k) => k + 1);
     setStep((prev) => (prev + 1) as Step);
   }
 
   function goBack() {
+    setDirection("forward");
+    setStepKey((k) => k + 1);
     setStep((s) => (s - 1) as Step);
     setServerError(null);
+  }
+
+  function triggerClose() {
+    setIsClosing(true);
+    setTimeout(() => {
+      setIsClosing(false);
+      handleClose();
+    }, 160);
   }
 
   // ── Submit ─────────────────────────────────────────────────────────────────
@@ -619,6 +699,8 @@ export function CreateDraftOrderModal({
   function handleClose() {
     form.reset();
     setStep(1);
+    setStepKey(0);
+    setDirection("forward");
     setCreatedOrderId(null);
     setServerError(null);
     onClose();
@@ -626,11 +708,9 @@ export function CreateDraftOrderModal({
 
   function handleSuccess() {
     handleClose();
-    toast.error('Commande reservée');
+    toast.error("Commande reservée");
     if (createdOrderId) router.push(`/orders/${createdOrderId}`);
   }
-
-  // ── Step titles ────────────────────────────────────────────────────────────
 
   const titles: Record<Step, string> = {
     1: "Informations client",
@@ -638,16 +718,31 @@ export function CreateDraftOrderModal({
     3: "Acompte",
   };
 
-  if (!open) return null;
+  if (!open && !isClosing) return null;
 
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      style={{ background: "rgba(0,0,0,0.45)" }}
+      style={{
+        background: "rgba(0,0,0,0.45)",
+        animation: isClosing
+          ? "fade-in 0.16s ease-in reverse both"
+          : "fade-in 0.2s ease-out both",
+      }}
     >
-      <div className="bg-surface-container-lowest border border-outline-variant rounded-xl w-full max-w-lg max-h-[90vh] flex flex-col shadow-lg">
+      <div
+        className="bg-surface-container-lowest border border-outline-variant rounded-xl w-full max-w-lg max-h-[90vh] flex flex-col shadow-lg"
+        style={{
+          animation: isClosing
+            ? "fade-in-scale 0.14s ease-in reverse both"
+            : "fade-in-scale 0.24s cubic-bezier(0.22, 1, 0.36, 1) both",
+        }}
+      >
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-outline-variant shrink-0">
+        <div
+          className="flex items-center justify-between px-6 py-4 border-b border-outline-variant shrink-0"
+          style={{ animation: "fade-in-up 0.3s ease-out 0.08s both" }}
+        >
           <div className="flex items-center gap-3">
             <Calendar className="w-4 h-4 text-primary" />
             <div>
@@ -658,7 +753,7 @@ export function CreateDraftOrderModal({
             </div>
           </div>
           <button
-            onClick={handleClose}
+            onClick={triggerClose}
             className="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
@@ -667,42 +762,46 @@ export function CreateDraftOrderModal({
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto px-6 py-5">
-          <Stepper current={step} />
+          <div style={{ animation: "fade-in-up 0.3s ease-out 0.14s both" }}>
+            <Stepper current={step} />
+          </div>
 
-          {step === 1 && (
-            <Step1Client
-              register={form.register}
-              errors={form.formState.errors}
-              onNext={goNext}
-            />
-          )}
-
-          {step === 2 && (
-            <>
-              <Step2Delivery
+          <StepWrapper key={stepKey} direction={direction}>
+            {step === 1 && (
+              <Step1Client
                 register={form.register}
                 errors={form.formState.errors}
-                watch={form.watch}
-                setValue={form.setValue}
-                onBack={goBack}
-                onSubmit={handleSubmit}
-                isPending={isPending}
+                onNext={goNext}
               />
-              {serverError && (
-                <p className="text-error text-xs text-center mt-3">
-                  {serverError}
-                </p>
-              )}
-            </>
-          )}
+            )}
 
-          {step === 3 && createdOrderId && (
-            <Step3Deposit
-              orderId={createdOrderId}
-              onSkip={handleSuccess}
-              onSuccess={handleSuccess}
-            />
-          )}
+            {step === 2 && (
+              <>
+                <Step2Delivery
+                  register={form.register}
+                  errors={form.formState.errors}
+                  watch={form.watch}
+                  setValue={form.setValue}
+                  onBack={goBack}
+                  onSubmit={handleSubmit}
+                  isPending={isPending}
+                />
+                {serverError && (
+                  <p className="text-error text-xs text-center mt-3">
+                    {serverError}
+                  </p>
+                )}
+              </>
+            )}
+
+            {step === 3 && createdOrderId && (
+              <Step3Deposit
+                orderId={createdOrderId}
+                onSkip={handleSuccess}
+                onSuccess={handleSuccess}
+              />
+            )}
+          </StepWrapper>
         </div>
       </div>
     </div>
