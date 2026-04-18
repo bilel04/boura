@@ -39,6 +39,7 @@ import { useAllOrders } from "@/queries/orders";
 import { OrderStatusBadge } from "./StatusBadge";
 import type { OrderFilters, OrderStatus } from "@/types";
 import { CreateDraftOrderModal } from "./CreateDraftOrderModal";
+import { CreateWalkInOrderModal } from "./CreateWalkInOrderModal";
 
 const LIMIT = 10;
 
@@ -47,7 +48,6 @@ export function OrdersTable() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<OrderStatus | "all">("all");
   const [page, setPage] = useState(1);
-  const [createOpen, setCreateOpen] = useState(false);
 
   const debouncedSearch = useDebounce(search, 400);
 
@@ -76,12 +76,18 @@ export function OrdersTable() {
 
   const [draftOpen, setDraftOpen] = useState(false);
 
+  const [currentOrderOpen, setCurrentOrderOpen] = useState(false);
+
   return (
     <div className="space-y-4">
       <div>
-        <Button variant="infoSoft" onClick={() => setDraftOpen(true)}>
-          <Calendar className="h-4 w-4 mr-2" />
+        <Button variant="infoSoft" onClick={() => setDraftOpen(true)} className="mr-4">
+          <Calendar className="h-4 w-4" />
           Créer une réservation
+        </Button>
+        <Button variant="purpleSoft" onClick={() => setCurrentOrderOpen(true)}>
+          <Calendar className="h-4 w-4" />
+          Créer une commande sur place
         </Button>
       </div>
       {/* Filters + bouton nouvelle commande */}
@@ -116,6 +122,10 @@ export function OrdersTable() {
         <CreateDraftOrderModal
           open={draftOpen}
           onClose={() => setDraftOpen(false)}
+        />
+        <CreateWalkInOrderModal
+          open={currentOrderOpen}
+          onClose={() => setCurrentOrderOpen(false)}
         />
       </div>
 

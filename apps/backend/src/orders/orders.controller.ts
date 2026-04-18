@@ -30,6 +30,7 @@ import { FindAllOrdersDto } from './dto/find-all-orders.dto';
 import { CurrentUser } from 'src/auth/decorators/current-user.decorator';
 import { CreateDraftOrderDto } from './dto/create-draft.dto';
 import { ApplyDiscountDto } from './dto/apply-discount.dto';
+import { CreateWalkInOrderDto } from './dto/create-walk-in-order.dto';
 
 // ========================================
 // ROUTES PUBLIQUES (Frontend Client)
@@ -173,5 +174,10 @@ export class OrdersAdminController {
   @Post('draft')
   createDraft(@Body() dto: CreateDraftOrderDto, @CurrentUser('id') user: User) {
     return this.ordersService.createDraft(dto, user.id);
+  }
+
+  @Post('walk-in')
+  createWalkIn(@Body() dto: CreateWalkInOrderDto, @CurrentUser('id') user: User) {
+    return this.ordersService.createWalkIn(dto, user.id);
   }
 }

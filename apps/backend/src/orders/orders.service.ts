@@ -36,7 +36,6 @@ import { OrderItem, ProductType } from './entities/order-item.entity';
 import {
   OrderPayment,
   PaymentMethod,
-  PaymentType,
 } from './entities/order-payment.entity';
 import {
   DeliveryType,
@@ -46,6 +45,7 @@ import {
   PaymentStatus,
 } from './entities/order.entity';
 import { ApplyDiscountDto } from './dto/apply-discount.dto';
+import { CreateWalkInOrderDto } from './dto/create-walk-in-order.dto';
 
 @Injectable()
 export class OrdersService {
@@ -594,6 +594,106 @@ export class OrdersService {
     this.logger.log(
       `Stock déduit pour commande ${order.orderNumber} (transition -> CONFIRMED)`,
     );
+  }
+
+  async createWalkIn(
+    dto: CreateWalkInOrderDto,
+    adminId: string,
+  ): Promise<Order> {
+    return this.dataSource.transaction(async (manager) => {
+      // ─── 1. Prix de livraison ──────────────────────────────────────────────
+      let deliveryPrice = 0;
+      if (dto.deliveryType === DeliveryType.LIVRAISON) {
+        if (!dto.deliveryZone) {
+          throw new BadRequestException('La zone de livraison est requise');
+        }
+        deliveryPrice = await this.deliveryZonesService.calculateDeliveryPrice(
+          dto.deliveryZone,
+        );
+      }
+
+      // ─── 2. Créer la commande directement CONFIRMED ────────────────────────
+      const discountAmount = dto.discountAmount ?? 0;
+      const totalAmount = dto.totalAmount ?? 0;
+      const finalAmount = Math.max(0, totalAmount - discountAmount);
+
+      const order = manager.create(Order, {
+        customerName: dto.customerName,
+        customerEmail: dto.customerEmail ?? '',
+        customerPhone: dto.customerPhone,
+        deliveryType: dto.deliveryType,
+        deliveryAddress: dto.deliveryAddress ?? '',
+        deliveryDate: new Date(dto.deliveryDate),
+        deliveryTime: dto.deliveryTime ?? '',
+        deliveryNotes: dto.deliveryNotes ?? '',
+        deliveryZone: dto.deliveryZone,
+        deliveryPrice,
+        totalAmount,
+        finalAmount,
+        discountAmount,
+        depositAmount: 0,
+        paidAmount: dto.paymentAmount,
+        notes: dto.notes ?? '',
+        status: OrderStatus.CONFIRMED,
+        paymentStatus: dto.paymentStatus,
+        orderSource: dto.orderSource,
+        createdBy: adminId,
+      });
+
+      const savedOrder = await manager.save(order);
+
+      // ─── 3. Items ──────────────────────────────────────────────────────────
+      for (const itemDto of dto.items ?? []) {
+        await manager.save(
+          manager.create(OrderItem, {
+            orderId: savedOrder.id,
+            productType: itemDto.productType ?? ProductType.BOUQUET,
+            bouquetId: itemDto.bouquetId,
+            bouquetName: itemDto.bouquetName,
+            bouquetImage: itemDto.bouquetImage,
+            quantity: itemDto.quantity,
+            unitPrice: itemDto.unitPrice,
+            subtotal: itemDto.quantity * itemDto.unitPrice,
+          }),
+        );
+      }
+
+      // ─── 4. Déduction stock ────────────────────────────────────────────────
+      await this.deductStockForOrder(savedOrder);
+
+      // ─── 5. Paiement ───────────────────────────────────────────────────────
+      if (dto.paymentStatus !== PaymentStatus.PENDING) {
+        await manager.save(
+          manager.create(OrderPayment, {
+            orderId: savedOrder.id,
+            amount: dto.paymentAmount,
+            discountAmount,
+            paymentMethod: PaymentMethod.CASH,
+            paymentType: dto.paymentType,
+            paymentStatus: dto.paymentStatus,
+            notes: dto.paymentNotes,
+          }),
+        );
+      }
+
+      // ─── 6. Event + cache ──────────────────────────────────────────────────
+      this.eventEmitter.emit(
+        DRAFT_ORDER_CONFIRMED_EVENT,
+        new DraftOrderConfirmedEvent({
+          orderId: savedOrder.id,
+          orderNumber: savedOrder.orderNumber,
+          customerName: savedOrder.customerName,
+          totalAmount,
+        }),
+      );
+
+      await this.redisService.del('orders:stats');
+
+      return manager.findOneOrFail(Order, {
+        where: { id: savedOrder.id },
+        relations: ['items'],
+      });
+    });
   }
 
   /* private async sendOrderConfirmationEmail(order: Order): Promise<void> {

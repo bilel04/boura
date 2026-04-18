@@ -66,6 +66,7 @@ export class CreateDraftOrderDto {
   @IsString()
   @IsNotEmpty({ message: 'La zone de livraison est requise' })
   deliveryZone?: string;
+  
 
   // ─── Articles ──────────────────────────────────────────────────────────────
   // Optionnels en DRAFT — le client choisira son bouquet plus tard

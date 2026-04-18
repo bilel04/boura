@@ -29,7 +29,7 @@ const ENDPOINTS = {
   FEATURED_ORDERS: "/admin/orders/featured",
   ORDER_DRAFT: "/admin/orders/draft",
   ORDER_DISCOUNT: (id: string) => `/admin/orders/${id}/discount`,
-
+  ORDER_WALK_IN: "/admin/orders/walk-in",
   // Payments
   PAYMENTS: (orderId: string) => `/admin/orders/${orderId}/payments`,
   DEPOSIT: (orderId: string) => `/admin/orders/${orderId}/payments/deposit`,
@@ -91,6 +91,12 @@ export const ordersService = {
     const { data } = await api.post<Order>(ENDPOINTS.ORDER_DISCOUNT(id), dto);
     return data;
   },
+
+  // Créer une commande normal
+  createWalkIn: async (dto: any): Promise<Order> => {
+    const { data } = await api.post<Order>(ENDPOINTS.ORDER_WALK_IN, dto);
+    return data;
+  },
 };
 
 // ─── Bouquets (autocomplete) ──────────────────────────────────────────────────
@@ -128,7 +134,10 @@ export const orderPaymentsService = {
     orderId: string,
     dto: CreateOrderPaymentDto,
   ): Promise<OrderPayment> => {
-    const { data } = await api.post<OrderPayment>(ENDPOINTS.PAYMENTS(orderId), dto);
+    const { data } = await api.post<OrderPayment>(
+      ENDPOINTS.PAYMENTS(orderId),
+      dto,
+    );
     return data;
   },
 
@@ -137,7 +146,10 @@ export const orderPaymentsService = {
     orderId: string,
     dto: CreateDepositDto,
   ): Promise<OrderPayment> => {
-    const { data } = await api.post<OrderPayment>(ENDPOINTS.DEPOSIT(orderId), dto);
+    const { data } = await api.post<OrderPayment>(
+      ENDPOINTS.DEPOSIT(orderId),
+      dto,
+    );
     return data;
   },
 };

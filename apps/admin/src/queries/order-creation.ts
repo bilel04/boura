@@ -1,16 +1,16 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type {
   CreateDraftOrderDto,
   CreateDepositDto,
   CreateOrderPaymentDto,
   UpdateOrderStatusDto,
   Order,
-} from '@/types';
-import { orderPaymentsService, ordersService } from '@/services/orders';
+} from "@/types";
+import { orderPaymentsService, ordersService } from "@/services/orders";
 
 const orderKeys = {
-  all:  ['orders'] as const,
-  list: () => [...orderKeys.all, 'list'] as const,
+  all: ["orders"] as const,
+  list: () => [...orderKeys.all, "list"] as const,
 };
 
 // ─── Flux 1 : DRAFT ───────────────────────────────────────────────────────────
@@ -39,7 +39,11 @@ export function useRecordDeposit(orderId: string) {
 
 export function useCreateOrder() {
   const queryClient = useQueryClient();
-  return useMutation<Order, Error, Parameters<typeof ordersService.createDraft>[0]>({
+  return useMutation<
+    Order,
+    Error,
+    Parameters<typeof ordersService.createDraft>[0]
+  >({
     // On réutilise l'endpoint orders standard (non-draft)
     mutationFn: (dto) => ordersService.createDraft(dto),
     onSuccess: () => {
@@ -50,7 +54,8 @@ export function useCreateOrder() {
 
 export function useConfirmOrder() {
   return useMutation<Order, Error, UpdateOrderStatusDto & { orderId: string }>({
-    mutationFn: ({ orderId, ...dto }) => ordersService.updateOrderStatus(orderId, dto),
+    mutationFn: ({ orderId, ...dto }) =>
+      ordersService.updateOrderStatus(orderId, dto),
   });
 }
 
@@ -60,6 +65,17 @@ export function useRecordPayment() {
     Error,
     CreateOrderPaymentDto & { orderId: string }
   >({
-    mutationFn: ({ orderId, ...dto }) => orderPaymentsService.recordPayment(orderId, dto),
+    mutationFn: ({ orderId, ...dto }) =>
+      orderPaymentsService.recordPayment(orderId, dto),
+  });
+}
+
+export function useCreateWalkInOrder() {
+  const queryClient = useQueryClient();
+  return useMutation<Order, Error, any>({
+    mutationFn: (dto) => ordersService.createWalkIn(dto),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: orderKeys.list() });
+    },
   });
 }
