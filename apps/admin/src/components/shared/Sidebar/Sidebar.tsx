@@ -20,7 +20,7 @@ const NAV_ITEMS: { href: string; icon: LucideIcon; label: string }[] = [
   { href: "/orders", icon: ScrollText, label: "Commandes" },
   { href: "/bouquets", icon: Flower2, label: "Bouquets" },
   { href: "/categories", icon: Tag, label: "Catégories" },
-  { href: "/products", icon: Package, label: "Produits" },
+  { href: "/inventory", icon: Package, label: "Produits" },
 ];
 
 export function Sidebar() {

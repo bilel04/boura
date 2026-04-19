@@ -12,7 +12,7 @@ export class QueryProductsDto {
   @IsNumber()
   @Min(1)
   @Transform(({ value }) => parseInt(value))
-  limit?: number = 20;
+  limit?: number = 5;
 
   @IsOptional()
   @IsString()

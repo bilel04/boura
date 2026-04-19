@@ -1,8 +1,8 @@
 import {
-    BadRequestException,
-    Injectable,
-    Logger,
-    NotFoundException,
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -12,6 +12,7 @@ import { UpdateProductDto } from './dto/update-product.dto';
 import { UpdateStockDto } from './dto/update-stock.dto';
 import { Product } from './entities/product.entity';
 import { RedisService } from 'src/redis/redis.service';
+import { ProductStatsDto } from './dto/product-stats.dto';
 
 export interface PaginatedProducts {
   data: Product[];
@@ -20,6 +21,8 @@ export interface PaginatedProducts {
   limit: number;
   totalPages: number;
 }
+
+const LIMIT = 5;
 
 @Injectable()
 export class ProductsService {
@@ -34,12 +37,12 @@ export class ProductsService {
   // Public: Liste avec search, filters et pagination
   async findAll(query: QueryProductsDto): Promise<PaginatedProducts> {
     const cacheKey = `products:list:${JSON.stringify(query)}`;
-    const cached = await this.redisService.get<PaginatedProducts>(cacheKey);
-    if (cached) return cached;
+    /* const cached = await this.redisService.get<PaginatedProducts>(cacheKey);
+    if (cached) return cached; */
 
     const {
       page = 1,
-      limit = 20,
+      limit = LIMIT,
       search,
       minPrice,
       maxPrice,
@@ -74,8 +77,12 @@ export class ProductsService {
 
     // Filtre stock faible
     if (lowStock) {
-      queryBuilder.andWhere('product.stock_quantity <= product.stock_alert_threshold');
+      queryBuilder.andWhere(
+        'product.stock_quantity <= product.stock_alert_threshold',
+      );
     }
+
+    console.log('limit', limit)
 
     // Tri
     queryBuilder.orderBy(`product.${sortBy}`, order);
@@ -137,12 +144,16 @@ export class ProductsService {
     await Promise.all([
       this.redisService.del('products:admin'),
       this.redisService.del('products:low_stock'),
+      this.redisService.del('products:stats'),
     ]);
 
     return saved;
   }
 
-  async update(id: string, updateProductDto: UpdateProductDto): Promise<Product> {
+  async update(
+    id: string,
+    updateProductDto: UpdateProductDto,
+  ): Promise<Product> {
     await this.findOne(id); // Vérifier existence
 
     await this.productsRepository.update(id, updateProductDto);
@@ -151,6 +162,7 @@ export class ProductsService {
       this.redisService.del(`product:${id}`),
       this.redisService.del('products:admin'),
       this.redisService.del('products:low_stock'),
+      this.redisService.del('products:stats'),
     ]);
 
     return this.findOne(id);
@@ -167,6 +179,7 @@ export class ProductsService {
       this.redisService.del(`product:${id}`),
       this.redisService.del('products:admin'),
       this.redisService.del('products:low_stock'),
+      this.redisService.del('products:stats'),
     ]);
 
     return {
@@ -175,7 +188,10 @@ export class ProductsService {
   }
 
   // Gestion Stock
-  async updateStock(id: string, updateStockDto: UpdateStockDto): Promise<Product> {
+  async updateStock(
+    id: string,
+    updateStockDto: UpdateStockDto,
+  ): Promise<Product> {
     const product = await this.findOne(id);
     const { quantity, operation } = updateStockDto;
 
@@ -206,12 +222,15 @@ export class ProductsService {
     await this.productsRepository.update(id, {
       stockQuantity: newStock,
     });
-    this.logger.log(`Stock mis à jour: produit ${id} - ${operation} ${quantity} → stock: ${newStock}`);
+    this.logger.log(
+      `Stock mis à jour: produit ${id} - ${operation} ${quantity} → stock: ${newStock}`,
+    );
 
     await Promise.all([
       this.redisService.del(`product:${id}`),
       this.redisService.del('products:admin'),
       this.redisService.del('products:low_stock'),
+      this.redisService.del('products:stats'),
     ]);
 
     return this.findOne(id);
@@ -235,8 +254,49 @@ export class ProductsService {
   }
 
   // Helper: Vérifier stock disponible
-  async checkStockAvailable(productId: string, quantity: number): Promise<boolean> {
+  async checkStockAvailable(
+    productId: string,
+    quantity: number,
+  ): Promise<boolean> {
     const product = await this.findOne(productId);
     return product.stockQuantity >= quantity && product.isAvailable;
+  }
+
+  // À ajouter dans products.service.ts
+
+  async getStats(): Promise<ProductStatsDto> {
+    const cacheKey = 'products:stats';
+    const cached = await this.redisService.get<ProductStatsDto>(cacheKey);
+    if (cached) return cached;
+
+    const [totalItems, lowStockItems, totalValueResult] = await Promise.all([
+      // Total produits disponibles
+      this.productsRepository.count({
+        where: { isAvailable: true },
+      }),
+
+      // Produits en stock faible
+      this.productsRepository
+        .createQueryBuilder('product')
+        .where('product.stock_quantity <= product.stock_alert_threshold')
+        .andWhere('product.is_available = :available', { available: true })
+        .getCount(),
+
+      // Valeur totale = SUM(stock_quantity * price)
+      this.productsRepository
+        .createQueryBuilder('product')
+        .select('SUM(product.stock_quantity * product.price)', 'totalValue')
+        .where('product.is_available = :available', { available: true })
+        .getRawOne<{ totalValue: string }>(),
+    ]);
+
+    const result: ProductStatsDto = {
+      totalItems,
+      lowStockCount: lowStockItems,
+      totalValue: parseFloat(totalValueResult?.totalValue ?? '0'),
+    };
+
+    await this.redisService.set(cacheKey, result, 120); // 2 min
+    return result;
   }
 }

@@ -1,0 +1,159 @@
+import { UpdateStockFormDto } from "@/schemas/inventory.schema";
+import { inventoryService } from "@/services/inventory";
+import {
+  InventoryFilters,
+  PaginatedInventory,
+  InventoryStats,
+  InventoryItem,
+} from "@/types/inventory";
+import {
+  useQuery,
+  useMutation,
+  useQueryClient,
+  useInfiniteQuery,
+} from "@tanstack/react-query";
+
+const PAGE_SIZE = 5;
+
+// ─── Query Keys ──────────────────────────────────────────────────────────────
+
+export const inventoryKeys = {
+  all: ["inventory"] as const,
+  lists: () => [...inventoryKeys.all, "list"] as const,
+  list: (filters?: Partial<InventoryFilters>) =>
+    [...inventoryKeys.lists(), filters] as const,
+  lowStock: () => [...inventoryKeys.all, "low-stock"] as const,
+  stats: () => [...inventoryKeys.all, "stats"] as const,
+  detail: (id: string) => [...inventoryKeys.all, "detail", id] as const,
+};
+
+// ─── Queries ─────────────────────────────────────────────────────────────────
+
+/**
+ * Liste paginée avec filtres — appelle GET /admin/products?...
+ */
+export function useInventoryItems(filters?: Partial<InventoryFilters>) {
+  return useInfiniteQuery<PaginatedInventory>({
+    queryKey: inventoryKeys.list(filters),
+    initialPageParam: 1,
+    queryFn: ({ pageParam }) => {
+      const params: Record<string, string | number | boolean | undefined> = {
+        page: pageParam as number,
+        limit: PAGE_SIZE,
+      };
+
+      if (filters?.search) params.search = filters.search;
+
+      if (filters?.sortBy) {
+        const sortMap: Record<string, string> = {
+          stock_level: "stock_quantity",
+          name: "name",
+          price: "price",
+        };
+        params.sortBy = sortMap[filters.sortBy] ?? filters.sortBy;
+        params.order = "ASC";
+      }
+
+      return inventoryService.getAll(params);
+    },
+    getNextPageParam: (lastPage) =>
+      lastPage.page < lastPage.totalPages ? lastPage.page + 1 : undefined,
+    staleTime: 30_000,
+  });
+}
+
+/**
+ * Stats globales (total value, low stock count) — GET /admin/products/stats
+ */
+export function useInventoryStats() {
+  return useQuery<InventoryStats>({
+    queryKey: inventoryKeys.stats(),
+    queryFn: () => inventoryService.getStats(),
+    staleTime: 30_000,
+  });
+}
+
+/**
+ * Articles en stock faible — GET /admin/products/low-stock
+ */
+export function useLowStockItems() {
+  return useQuery<InventoryItem[]>({
+    queryKey: inventoryKeys.lowStock(),
+    queryFn: () => inventoryService.getLowStock(),
+    staleTime: 60_000,
+  });
+}
+
+/**
+ * Détail d'un produit — GET /admin/products/:id
+ */
+export function useInventoryItem(id: string) {
+  return useQuery<InventoryItem>({
+    queryKey: inventoryKeys.detail(id),
+    queryFn: () => inventoryService.getById(id),
+    enabled: Boolean(id),
+    staleTime: 60_000,
+  });
+}
+
+// ─── Mutations ────────────────────────────────────────────────────────────────
+
+/**
+ * Mise à jour du stock — PATCH /admin/products/:id/stock
+ * mode "update" → operation SET
+ * mode "restock" → operation SET (valeur absolue saisie par l'admin)
+ */
+export function useUpdateStock(itemId: string, mode: "update" | "restock") {
+  const queryClient = useQueryClient();
+
+  return useMutation<InventoryItem, Error, UpdateStockFormDto>({
+    mutationFn: ({ stockQuantity }) =>
+      inventoryService.updateStock(itemId, {
+        quantity: stockQuantity,
+        operation: "SET",
+      }),
+    onSuccess: (updatedItem) => {
+      // Mettre à jour le cache du détail directement
+      queryClient.setQueryData(inventoryKeys.detail(itemId), updatedItem);
+
+      // Invalider les listes pour forcer le refetch
+      queryClient.invalidateQueries({ queryKey: inventoryKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: inventoryKeys.lowStock() });
+      queryClient.invalidateQueries({ queryKey: inventoryKeys.stats() });
+    },
+  });
+}
+
+/**
+ * Ajout de stock (réapprovisionnement) — PATCH /admin/products/:id/stock (ADD)
+ */
+export function useAddStock(itemId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation<InventoryItem, Error, { quantity: number }>({
+    mutationFn: ({ quantity }) =>
+      inventoryService.updateStock(itemId, { quantity, operation: "ADD" }),
+    onSuccess: (updatedItem) => {
+      queryClient.setQueryData(inventoryKeys.detail(itemId), updatedItem);
+      queryClient.invalidateQueries({ queryKey: inventoryKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: inventoryKeys.lowStock() });
+      queryClient.invalidateQueries({ queryKey: inventoryKeys.stats() });
+    },
+  });
+}
+
+/**
+ * Suppression (soft delete) — DELETE /admin/products/:id
+ */
+export function useRemoveProduct() {
+  const queryClient = useQueryClient();
+
+  return useMutation<{ message: string }, Error, string>({
+    mutationFn: (id) => inventoryService.remove(id),
+    onSuccess: (_result, id) => {
+      queryClient.removeQueries({ queryKey: inventoryKeys.detail(id) });
+      queryClient.invalidateQueries({ queryKey: inventoryKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: inventoryKeys.stats() });
+    },
+  });
+}

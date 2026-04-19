@@ -1,0 +1,50 @@
+import { z } from "zod";
+
+// ─── Aligned with NestJS UpdateStockDto ──────────────────────────────────────
+
+export const stockOperationSchema = z.enum(["SET", "ADD", "SUBTRACT"]);
+
+export const updateStockSchema = z.object({
+  quantity: z
+    .number({ error: "La quantité doit être un nombre" })
+    .int("La quantité doit être un entier")
+    .min(0, "La quantité ne peut pas être négative"),
+  operation: stockOperationSchema,
+});
+
+export type UpdateStockDto = z.infer<typeof updateStockSchema>;
+
+// ─── Aligned with NestJS CreateProductDto ────────────────────────────────────
+
+export const createInventoryItemSchema = z.object({
+  name: z.string().min(1, "Le nom est requis"),
+  description: z.string().min(1, "La description est requise"),
+  category: z.enum(["fresh_flowers", "greenery", "vases", "packaging"]),
+  stockQuantity: z
+    .number()
+    .int()
+    .min(0, "Le stock ne peut pas être négatif"),
+  stockAlertThreshold: z
+    .number()
+    .int()
+    .min(1, "Le seuil d'alerte doit être au moins 1"),
+  maxStock: z.number().int().positive("Le stock max doit être positif"),
+  unitPrice: z.number().positive("Le prix doit être positif"),
+});
+
+export type CreateInventoryItemDto = z.infer<typeof createInventoryItemSchema>;
+
+export const updateInventoryItemSchema = createInventoryItemSchema.partial();
+export type UpdateInventoryItemDto = z.infer<typeof updateInventoryItemSchema>;
+
+// ─── Form schema for UpdateStockDialog ───────────────────────────────────────
+
+/** Schema used by the dialog form (simpler UX: only quantity, operation fixed by context) */
+export const updateStockFormSchema = z.object({
+  stockQuantity: z
+    .number({ error: "La quantité doit être un nombre" })
+    .int("La quantité doit être un entier")
+    .min(0, "La quantité ne peut pas être négative"),
+});
+
+export type UpdateStockFormDto = z.infer<typeof updateStockFormSchema>;
