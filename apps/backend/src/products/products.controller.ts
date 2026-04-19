@@ -23,6 +23,8 @@ import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { Role } from '../users/entities/user.entity';
 import { ProductStatsDto } from './dto/product-stats.dto';
+import { StockMovement } from './entities/stock-movements/stock-movements.entity';
+import { CurrentUser } from 'src/common/decorators/current-user.decorator';
 
 // ========================================
 // ROUTES PUBLIQUES (Frontend Client)
@@ -86,6 +88,11 @@ export class ProductsAdminController {
     return this.productsService.findOne(id);
   }
 
+  @Get(':id/movements')
+  async getStockMovements(@Param('id') id: string): Promise<StockMovement[]> {
+    return this.productsService.findStockMovements(id);
+  }
+
   @Patch(':id')
   async update(
     @Param('id') id: string,
@@ -98,8 +105,9 @@ export class ProductsAdminController {
   async updateStock(
     @Param('id') id: string,
     @Body() updateStockDto: UpdateStockDto,
+    @CurrentUser('id') userId: string,
   ): Promise<Product> {
-    return this.productsService.updateStock(id, updateStockDto);
+    return this.productsService.updateStock(id ?? null, updateStockDto, userId);
   }
 
   @Delete(':id')

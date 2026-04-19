@@ -13,6 +13,10 @@ import { UpdateStockDto } from './dto/update-stock.dto';
 import { Product } from './entities/product.entity';
 import { RedisService } from 'src/redis/redis.service';
 import { ProductStatsDto } from './dto/product-stats.dto';
+import {
+  MovementType,
+  StockMovement,
+} from './entities/stock-movements/stock-movements.entity';
 
 export interface PaginatedProducts {
   data: Product[];
@@ -32,6 +36,8 @@ export class ProductsService {
     @InjectRepository(Product)
     private productsRepository: Repository<Product>,
     private redisService: RedisService,
+    @InjectRepository(StockMovement)
+    private stockMovementsRepository: Repository<StockMovement>,
   ) {}
 
   // Public: Liste avec search, filters et pagination
@@ -82,7 +88,7 @@ export class ProductsService {
       );
     }
 
-    console.log('limit', limit)
+    console.log('limit', limit);
 
     // Tri
     queryBuilder.orderBy(`product.${sortBy}`, order);
@@ -191,19 +197,23 @@ export class ProductsService {
   async updateStock(
     id: string,
     updateStockDto: UpdateStockDto,
+    createdById: string,
   ): Promise<Product> {
     const product = await this.findOne(id);
-    const { quantity, operation } = updateStockDto;
+    const { quantity, operation, reason } = updateStockDto;
 
     let newStock: number;
+    let movementType: MovementType;
 
     switch (operation) {
       case 'SET':
         newStock = quantity;
+        movementType = 'ADJUSTMENT';
         break;
 
       case 'ADD':
         newStock = product.stockQuantity + quantity;
+        movementType = 'IN';
         break;
 
       case 'SUBTRACT':
@@ -213,15 +223,27 @@ export class ProductsService {
             `Stock insuffisant. Stock actuel: ${product.stockQuantity}, demandé: ${quantity}`,
           );
         }
+        movementType = 'OUT';
         break;
 
       default:
         throw new BadRequestException('Opération invalide');
     }
 
-    await this.productsRepository.update(id, {
-      stockQuantity: newStock,
+    await this.productsRepository.manager.transaction(async (manager) => {
+      await manager.update(Product, id, { stockQuantity: newStock });
+
+      await manager.save(StockMovement, {
+        productId: id,
+        movementType,
+        quantity,
+        previousQuantity: product.stockQuantity,
+        newQuantity: newStock,
+        reason,
+        createdById,
+      });
     });
+
     this.logger.log(
       `Stock mis à jour: produit ${id} - ${operation} ${quantity} → stock: ${newStock}`,
     );
@@ -232,7 +254,6 @@ export class ProductsService {
       this.redisService.del('products:low_stock'),
       this.redisService.del('products:stats'),
     ]);
-
     return this.findOne(id);
   }
 
@@ -298,5 +319,14 @@ export class ProductsService {
 
     await this.redisService.set(cacheKey, result, 120); // 2 min
     return result;
+  }
+
+  async findStockMovements(productId: string): Promise<StockMovement[]> {
+    return this.stockMovementsRepository.find({
+      where: { productId },
+      relations: ['createdBy'],
+      order: { createdAt: 'DESC' },
+      take: 50,
+    });
   }
 }

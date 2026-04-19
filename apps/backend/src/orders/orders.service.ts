@@ -33,10 +33,7 @@ import { FindAllOrdersDto } from './dto/find-all-orders.dto';
 import { PaginatedResponseDto } from './dto/paginated-orders.dto';
 import { UpdateStatusDto } from './dto/update-status.dto';
 import { OrderItem, ProductType } from './entities/order-item.entity';
-import {
-  OrderPayment,
-  PaymentMethod,
-} from './entities/order-payment.entity';
+import { OrderPayment, PaymentMethod } from './entities/order-payment.entity';
 import {
   DeliveryType,
   Order,
@@ -46,6 +43,11 @@ import {
 } from './entities/order.entity';
 import { ApplyDiscountDto } from './dto/apply-discount.dto';
 import { CreateWalkInOrderDto } from './dto/create-walk-in-order.dto';
+import { ProductsService } from 'src/products/products.service';
+import {
+  MovementType,
+  StockMovement,
+} from 'src/products/entities/stock-movements/stock-movements.entity';
 
 @Injectable()
 export class OrdersService {
@@ -69,6 +71,8 @@ export class OrdersService {
     private dataSource: DataSource,
     private redisService: RedisService,
     private readonly eventEmitter: EventEmitter2,
+   /*  @InjectRepository(StockMovement)
+    private stockMovementsRepository: Repository<StockMovement>, */
   ) {}
 
   async findAll(): Promise<Order[]> {
@@ -224,6 +228,7 @@ export class OrdersService {
         deliveryZone: createOrderDto.deliveryZone,
         deliveryPrice,
         totalAmount: createOrderDto.totalAmount,
+        finalAmount: createOrderDto.totalAmount,
         status: OrderStatus.PENDING,
         paymentStatus: PaymentStatus.PENDING,
         orderSource: OrderSource.APP, // toujours APP pour les commandes client
@@ -430,7 +435,7 @@ export class OrdersService {
 
     if (
       newStatus === OrderStatus.CONFIRMED &&
-      order.status === OrderStatus.DRAFT
+      (order.status === OrderStatus.DRAFT || order.status === OrderStatus.PENDING)
     ) {
       await this.deductStockForOrder(order);
 
@@ -521,46 +526,73 @@ export class OrdersService {
 
     await this.dataSource.transaction(async (manager) => {
       for (const item of fullOrder.items) {
+        // ─── BOUQUET ────────────────────────────────────────────────────────
         if (item.productType === ProductType.BOUQUET && item.bouquetId) {
           const bouquet = await manager.findOne(Bouquet, {
             where: { id: item.bouquetId },
             relations: ['compositions'],
           });
 
-          if (bouquet) {
-            for (const comp of bouquet.compositions) {
-              await manager.decrement(
-                Product,
-                { id: comp.productId },
-                'stockQuantity',
-                comp.quantity * item.quantity,
+          if (!bouquet) continue;
+
+          for (const comp of bouquet.compositions) {
+            const deductedQty = comp.quantity * item.quantity;
+
+            const product = await manager.findOne(Product, {
+              where: { id: comp.productId },
+            });
+
+            if (!product) continue;
+
+            await manager.decrement(
+              Product,
+              { id: comp.productId },
+              'stockQuantity',
+              deductedQty,
+            );
+
+            // Log mouvement
+            await manager.save(StockMovement, {
+              productId: comp.productId,
+              movementType: 'OUT' as MovementType,
+              quantity: deductedQty,
+              previousQuantity: product.stockQuantity,
+              newQuantity: product.stockQuantity - deductedQty,
+              reason: `Commande ${order.orderNumber} confirmée`,
+            });
+
+            const updatedProduct = await manager.findOne(Product, {
+              where: { id: comp.productId },
+            });
+
+            if (
+              updatedProduct &&
+              updatedProduct.stockQuantity <= updatedProduct.stockAlertThreshold
+            ) {
+              this.eventEmitter.emit(
+                LOW_STOCK_EVENT,
+                new LowStockEvent({
+                  productId: updatedProduct.id,
+                  productName: updatedProduct.name,
+                  currentStock: updatedProduct.stockQuantity,
+                  threshold: updatedProduct.stockAlertThreshold,
+                }),
               );
-
-              const product = await manager.findOne(Product, {
-                where: { id: comp.productId },
-              });
-
-              if (
-                product &&
-                product.stockQuantity <= product.stockAlertThreshold
-              ) {
-                this.eventEmitter.emit(
-                  LOW_STOCK_EVENT,
-                  new LowStockEvent({
-                    productId: product.id,
-                    productName: product.name,
-                    currentStock: product.stockQuantity,
-                    threshold: product.stockAlertThreshold,
-                  }),
-                );
-              }
             }
           }
+
+          // ─── CUSTOM COMPOSITION ─────────────────────────────────────────────
         } else if (
           item.productType === ProductType.CUSTOM &&
           item.customComposition?.length
         ) {
           for (const comp of item.customComposition) {
+            const product = await manager.findOne(Product, {
+              where: { id: comp.productId },
+            });
+
+            if (!product) continue;
+
             await manager.decrement(
               Product,
               { id: comp.productId },
@@ -568,21 +600,31 @@ export class OrdersService {
               comp.quantity,
             );
 
-            const product = await manager.findOne(Product, {
+            // Log mouvement
+            await manager.save(StockMovement, {
+              productId: comp.productId,
+              movementType: 'OUT' as MovementType,
+              quantity: comp.quantity,
+              previousQuantity: product.stockQuantity,
+              newQuantity: product.stockQuantity - comp.quantity,
+              reason: `Commande ${order.orderNumber} confirmée`,
+            });
+
+            const updatedProduct = await manager.findOne(Product, {
               where: { id: comp.productId },
             });
 
             if (
-              product &&
-              product.stockQuantity <= product.stockAlertThreshold
+              updatedProduct &&
+              updatedProduct.stockQuantity <= updatedProduct.stockAlertThreshold
             ) {
               this.eventEmitter.emit(
                 LOW_STOCK_EVENT,
                 new LowStockEvent({
-                  productId: product.id,
-                  productName: product.name,
-                  currentStock: product.stockQuantity,
-                  threshold: product.stockAlertThreshold,
+                  productId: updatedProduct.id,
+                  productName: updatedProduct.name,
+                  currentStock: updatedProduct.stockQuantity,
+                  threshold: updatedProduct.stockAlertThreshold,
                 }),
               );
             }

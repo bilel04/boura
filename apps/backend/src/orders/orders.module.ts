@@ -10,12 +10,14 @@ import {
 import { OrdersService } from './orders.service';
 import { DeliveryZonesModule } from 'src/delivery-zones/delivery-zones.module';
 import { OrderPayment } from './entities/order-payment.entity';
+import { ProductsModule } from 'src/products/products.module';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([Order, DeliveryZone, OrderPayment]),
     RedisModule,
     DeliveryZonesModule,
+    ProductsModule
   ],
   controllers: [OrdersPublicController, OrdersAdminController],
   providers: [OrdersService],
