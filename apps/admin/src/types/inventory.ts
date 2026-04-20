@@ -9,32 +9,12 @@ export type StockStatus = "in_stock" | "low_stock" | "out_of_stock";
 
 export type SortOption = "stock_level" | "name" | "price" | "category";
 
-export interface InventoryItem {
-  id: string;
-  name: string;
-  description: string;
-  category: Exclude<InventoryCategory, "all">;
-  stockQuantity: number;
-  maxStock: number;
-  price: number;
-  status: StockStatus;
-}
-
-export interface InventoryFilters {
-  category: InventoryCategory;
-  sortBy: SortOption;
-  search: string;
-}
-
-export interface InventoryStats {
-  totalValue: number;
-  lowStockCount: number;
-  totalItems: number;
-}
 
 // ─── Aligned with NestJS Product entity ──────────────────────────────────────
 
 export type StockOperation = "SET" | "ADD" | "SUBTRACT";
+
+export type UnitType = "TIGE" | "BOUQUET" | "PIECE" | "PAPIER";
 
 /**
  * Mirrors the NestJS Product entity fields (camelCase after TypeORM mapping)
@@ -42,14 +22,15 @@ export type StockOperation = "SET" | "ADD" | "SUBTRACT";
 export interface InventoryItem {
   id: string;
   name: string;
-  description: string;
+  description?: string;
   category: Exclude<InventoryCategory, "all">;
   stockQuantity: number;
   stockAlertThreshold: number;
   maxStock: number;
-  unitPrice: number;
+  price: number;
   isAvailable: boolean;
   status: StockStatus;
+  unit: UnitType;
   createdAt: string;
   updatedAt: string;
 }

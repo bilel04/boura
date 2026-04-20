@@ -147,6 +147,17 @@ export class ProductsService {
     const saved = await this.productsRepository.save(product);
     this.logger.log(`Produit créé: "${saved.name}" (ID: ${saved.id})`);
 
+    if (saved.stockQuantity > 0) {
+      await this.stockMovementsRepository.save({
+        productId: saved.id,
+        movementType: 'IN' as MovementType,
+        quantity: saved.stockQuantity,
+        previousQuantity: 0,
+        newQuantity: saved.stockQuantity,
+        reason: 'Stock initial à la création',
+      });
+    }
+
     await Promise.all([
       this.redisService.del('products:admin'),
       this.redisService.del('products:low_stock'),

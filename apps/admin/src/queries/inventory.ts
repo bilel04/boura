@@ -1,4 +1,4 @@
-import { UpdateStockFormDto } from "@/schemas/inventory.schema";
+import { CreateInventoryItemDto, UpdateStockFormDto } from "@/schemas/inventory.schema";
 import { inventoryService } from "@/services/inventory";
 import {
   InventoryFilters,
@@ -28,6 +28,20 @@ export const inventoryKeys = {
 };
 
 // ─── Queries ─────────────────────────────────────────────────────────────────
+
+export function useCreateProduct() {
+  const queryClient = useQueryClient();
+ 
+  return useMutation<InventoryItem, Error, CreateInventoryItemDto>({
+    mutationFn: (dto) => inventoryService.create(dto),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: inventoryKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: inventoryKeys.stats() });
+      queryClient.invalidateQueries({ queryKey: inventoryKeys.lowStock() });
+    },
+  });
+}
+
 
 /**
  * Liste paginée avec filtres — appelle GET /admin/products?...

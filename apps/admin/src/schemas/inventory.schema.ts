@@ -17,22 +17,35 @@ export type UpdateStockDto = z.infer<typeof updateStockSchema>;
 // ─── Aligned with NestJS CreateProductDto ────────────────────────────────────
 
 export const createInventoryItemSchema = z.object({
-  name: z.string().min(1, "Le nom est requis"),
-  description: z.string().min(1, "La description est requise"),
-  category: z.enum(["fresh_flowers", "greenery", "vases", "packaging"]),
+  name: z.string().min(2, "Le nom doit contenir au moins 2 caractères"),
+  description: z
+    .string()
+    .optional(),
+  price: z
+    .number({ error: "Le prix doit être un nombre" })
+    .min(0, "Le prix doit être positif"),
   stockQuantity: z
     .number()
     .int()
-    .min(0, "Le stock ne peut pas être négatif"),
+    .min(0, "Le stock ne peut pas être négatif")
+    .default(0),
   stockAlertThreshold: z
     .number()
     .int()
-    .min(1, "Le seuil d'alerte doit être au moins 1"),
-  maxStock: z.number().int().positive("Le stock max doit être positif"),
-  unitPrice: z.number().positive("Le prix doit être positif"),
+    .min(1, "Le seuil d'alerte doit être au moins 1")
+    .default(10),
+  unit: z.enum(["TIGE", "BOUQUET", "PIECE", "PAPIER"]).default("PIECE"),
+  maxStock: z
+    .number()
+    .int()
+    .positive("Le stock max doit être positif")
+    .default(100),
+  images: z.array(z.string().url("URL invalide")).optional(),
+  isAvailable: z.boolean().default(true),
 });
 
 export type CreateInventoryItemDto = z.infer<typeof createInventoryItemSchema>;
+export type CreateInventoryItemInput = z.input<typeof createInventoryItemSchema>;
 
 export const updateInventoryItemSchema = createInventoryItemSchema.partial();
 export type UpdateInventoryItemDto = z.infer<typeof updateInventoryItemSchema>;
