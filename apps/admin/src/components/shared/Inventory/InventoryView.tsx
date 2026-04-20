@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatPrice } from "@/lib/format";
 import { useInventoryItems, useInventoryStats } from "@/queries/inventory";
-import { SortOption } from "@/types/inventory";
+import { DEFAULT_FILTERS, InventoryFilters } from "@/types/inventory";
 import { ChevronDown, Plus, Search } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useMemo, useState } from "react";
@@ -23,12 +23,11 @@ const CreateInventoryDrawer = dynamic(
 );
 
 export function InventoryView() {
-  const [sortBy, setSortBy] = useState<SortOption>("stock_level");
-  const [search, setSearch] = useState("");
+  const [filters, setFilters] = useState<InventoryFilters>(DEFAULT_FILTERS);
+  const [createOpen, setCreateOpen] = useState(false);
 
-  // data est PaginatedInventory { data[], total, page, totalPages }
   const { data, isLoading, isFetchingNextPage, hasNextPage, fetchNextPage } =
-    useInventoryItems({ sortBy, search });
+    useInventoryItems(filters);
 
   const { data: stats, isLoading: isLoadingStats } = useInventoryStats();
 
@@ -42,52 +41,50 @@ export function InventoryView() {
   const totalPages = lastPage?.totalPages ?? 1;
   const currentPage = lastPage?.page ?? 1;
 
-  const [createOpen, setCreateOpen] = useState(false);
-
-  function handleViewCritical() {
-    setSortBy("stock_level");
+  function handleFiltersChange(next: InventoryFilters) {
+    setFilters(next);
   }
 
   return (
     <>
       <div className="flex flex-col gap-6">
         {/* Page header */}
-          {/* TOP SECTION */}
-          <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
-            {/* LEFT */}
-            <div>
-              <h1 className="text-3xl font-bold text-gray-900">
-                Stock &amp; Actifs Botaniques
-              </h1>
-              <p className="mt-1 text-sm text-gray-500 max-w-xl">
-                Gérez vos tiges fraîches et emballages délicats avec une
-                précision de conservatoire.
+        {/* TOP SECTION */}
+        <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
+          {/* LEFT */}
+          <div>
+            <h1 className="text-3xl font-bold text-gray-900">
+              Stock &amp; Actifs Botaniques
+            </h1>
+            <p className="mt-1 text-sm text-gray-500 max-w-xl">
+              Gérez vos tiges fraîches et emballages délicats avec une précision
+              de conservatoire.
+            </p>
+          </div>
+
+          {/* RIGHT */}
+          {stats && (
+            <div className="md:text-right">
+              <p className="text-xs font-semibold uppercase tracking-widest text-gray-400">
+                Valeur totale de stock disponible
+              </p>
+              <p className="text-3xl font-bold text-[#2d5f3f]">
+                {formatPrice(stats.totalValue)}
               </p>
             </div>
+          )}
+        </div>
 
-            {/* RIGHT */}
-            {stats && (
-              <div className="md:text-right">
-                <p className="text-xs font-semibold uppercase tracking-widest text-gray-400">
-                  Valeur totale de stock disponible
-                </p>
-                <p className="text-3xl font-bold text-[#2d5f3f]">
-                  {formatPrice(stats.totalValue)}
-                </p>
-              </div>
-            )}
-          </div>
-
-          {/* BUTTON */}
-          <div>
-            <Button
-              onClick={() => setCreateOpen(true)}
-              className="bg-[#2d5f3f] hover:bg-[#234d32] text-white gap-2  md:w-auto"
-            >
-              <Plus className="h-4 w-4" />
-              Nouveau produit
-            </Button>
-          </div>
+        {/* BUTTON */}
+        <div>
+          <Button
+            onClick={() => setCreateOpen(true)}
+            className="bg-[#2d5f3f] hover:bg-[#234d32] text-white gap-2  md:w-auto"
+          >
+            <Plus className="h-4 w-4" />
+            Nouveau produit
+          </Button>
+        </div>
 
         {/* Low stock alert */}
         {isLoadingStats ? (
@@ -95,7 +92,14 @@ export function InventoryView() {
         ) : (
           <LowStockAlert
             count={stats?.lowStockCount ?? 0}
-            onViewCritical={handleViewCritical}
+            onViewCritical={() =>
+              setFilters((f) => ({
+                ...f,
+                lowStock: true,
+                sortBy: "stock_level",
+                order: "ASC",
+              }))
+            }
           />
         )}
 
@@ -104,14 +108,16 @@ export function InventoryView() {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
           <Input
             placeholder="Rechercher un article..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            value={filters.search}
+            onChange={(e) =>
+              setFilters((f) => ({ ...f, search: e.target.value }))
+            }
             className="pl-9"
           />
         </div>
 
         {/* Filters */}
-        <InventoryFiltersBar sortBy={sortBy} onSortChange={setSortBy} />
+        <InventoryFiltersBar filters={filters} onChange={handleFiltersChange} />
 
         {/* Table */}
         {isLoading ? (

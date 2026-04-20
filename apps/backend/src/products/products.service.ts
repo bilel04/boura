@@ -34,10 +34,10 @@ export class ProductsService {
 
   constructor(
     @InjectRepository(Product)
-    private productsRepository: Repository<Product>,
-    private redisService: RedisService,
+    private readonly productsRepository: Repository<Product>,
+    private readonly redisService: RedisService,
     @InjectRepository(StockMovement)
-    private stockMovementsRepository: Repository<StockMovement>,
+    private readonly stockMovementsRepository: Repository<StockMovement>,
   ) {}
 
   // Public: Liste avec search, filters et pagination
@@ -45,7 +45,6 @@ export class ProductsService {
     const cacheKey = `products:list:${JSON.stringify(query)}`;
     /* const cached = await this.redisService.get<PaginatedProducts>(cacheKey);
     if (cached) return cached; */
-
     const {
       page = 1,
       limit = LIMIT,
@@ -78,7 +77,9 @@ export class ProductsService {
 
     // Filtre disponibilité
     if (available !== undefined) {
-      queryBuilder.andWhere('product.is_available = :available', { available });
+      queryBuilder.andWhere('product.is_available = :available', {
+        available: available === 'true',
+      });
     }
 
     // Filtre stock faible
@@ -88,11 +89,10 @@ export class ProductsService {
       );
     }
 
-    console.log('limit', limit);
-
     // Tri
-    queryBuilder.orderBy(`product.${sortBy}`, order);
-
+    queryBuilder
+      .orderBy(`product.${sortBy}`, order)
+      .addOrderBy('product.id', 'ASC'); // ← tie-breaker stable;
     // Pagination
     const skip = (page - 1) * limit;
     queryBuilder.skip(skip).take(limit);

@@ -1,4 +1,7 @@
-import { CreateInventoryItemDto, UpdateStockFormDto } from "@/schemas/inventory.schema";
+import {
+  CreateInventoryItemDto,
+  UpdateStockFormDto,
+} from "@/schemas/inventory.schema";
 import { inventoryService } from "@/services/inventory";
 import {
   InventoryFilters,
@@ -31,7 +34,7 @@ export const inventoryKeys = {
 
 export function useCreateProduct() {
   const queryClient = useQueryClient();
- 
+
   return useMutation<InventoryItem, Error, CreateInventoryItemDto>({
     mutationFn: (dto) => inventoryService.create(dto),
     onSuccess: () => {
@@ -41,7 +44,6 @@ export function useCreateProduct() {
     },
   });
 }
-
 
 /**
  * Liste paginée avec filtres — appelle GET /admin/products?...
@@ -65,7 +67,25 @@ export function useInventoryItems(filters?: Partial<InventoryFilters>) {
           price: "price",
         };
         params.sortBy = sortMap[filters.sortBy] ?? filters.sortBy;
-        params.order = "ASC";
+        params.order = filters.order ?? "ASC";
+      }
+
+      // available: undefined → pas envoyé (backend retourne tout)
+      if (filters?.available !== undefined) {
+        params.available = String(filters.available);
+      }
+
+      // lowStock: true → backend filtre stock <= threshold
+      if (filters?.lowStock === true) {
+        params.lowStock = true;
+      }
+
+      if (filters?.minPrice !== undefined) {
+        params.minPrice = filters.minPrice;
+      }
+
+      if (filters?.maxPrice !== undefined) {
+        params.maxPrice = filters.maxPrice;
       }
 
       return inventoryService.getAll(params);
