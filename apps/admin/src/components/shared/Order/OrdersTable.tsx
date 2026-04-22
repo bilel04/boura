@@ -81,7 +81,11 @@ export function OrdersTable() {
   return (
     <div className="space-y-4">
       <div>
-        <Button variant="infoSoft" onClick={() => setDraftOpen(true)} className="mr-4">
+        <Button
+          variant="infoSoft"
+          onClick={() => setDraftOpen(true)}
+          className="mr-4"
+        >
           <Calendar className="h-4 w-4" />
           Créer une réservation
         </Button>
@@ -180,6 +184,7 @@ export function OrdersTable() {
           <Table>
             <TableHeader>
               <TableRow>
+                <TableHead>#</TableHead>
                 <TableHead>Référence</TableHead>
                 <TableHead>Client</TableHead>
                 <TableHead>Contact</TableHead>
@@ -221,12 +226,13 @@ export function OrdersTable() {
                 </TableRow>
               )}
               {!isLoading &&
-                data?.data?.map((order) => (
+                data?.data?.map((order, index) => (
                   <TableRow
                     key={order.id}
                     className="cursor-pointer hover:bg-muted/50"
                     onClick={() => router.push(`/orders/${order.id}`)}
                   >
+                    <TableCell className="font-medium">{index + 1}</TableCell>
                     <TableCell className="font-medium">
                       #{order.orderNumber}
                     </TableCell>

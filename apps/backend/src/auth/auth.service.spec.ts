@@ -1,0 +1,298 @@
+import { Test, TestingModule } from '@nestjs/testing';
+import { UnauthorizedException } from '@nestjs/common';
+import { getRepositoryToken } from '@nestjs/typeorm';
+import { JwtService } from '@nestjs/jwt';
+import { ConfigService } from '@nestjs/config';
+import * as bcrypt from 'bcryptjs';
+
+jest.mock('bcryptjs', () => ({ compare: jest.fn() }));
+
+import { AuthService } from './auth.service';
+import { RedisService } from '../redis/redis.service';
+import { Role, User } from '../users/entities/user.entity';
+
+// ── Helpers ──────────────────────────────────────────────────────────────────
+
+function makeUser(overrides: Partial<User> = {}): User {
+  return {
+    id: 'user-uuid',
+    email: 'test@example.com',
+    name: 'Test User',
+    role: Role.ADMIN,
+    passwordHash: '$2b$10$hashedpassword',
+    isActive: true,
+    lastLoginAt: new Date(),
+    createdAt: new Date(),
+    updatedAt: new Date(),
+    ...overrides,
+  } as User;
+}
+
+const ACCESS_JTI = 'access-jti-uuid';
+const REFRESH_JTI = 'refresh-jti-uuid';
+const FUTURE_EXP = Math.floor(Date.now() / 1000) + 3600; // 1 hour from now
+const PAST_EXP = Math.floor(Date.now() / 1000) - 10;    // already expired
+
+// ── Mocks ────────────────────────────────────────────────────────────────────
+
+const mockUsersRepository = {
+  findOne: jest.fn(),
+  update: jest.fn(),
+};
+
+const mockJwtService = {
+  sign: jest.fn(),
+  verify: jest.fn(),
+  decode: jest.fn(),
+};
+
+const mockConfigService = {
+  get: jest.fn((key: string) => {
+    const cfg: Record<string, string> = {
+      JWT_SECRET: 'test-secret',
+      JWT_EXPIRATION: '15m',
+      REFRESH_TOKEN_SECRET: 'refresh-secret',
+      REFRESH_TOKEN_EXPIRATION: '7d',
+    };
+    return cfg[key];
+  }),
+};
+
+const mockRedisService = {
+  exists: jest.fn(),
+  set: jest.fn(),
+  del: jest.fn(),
+  get: jest.fn(),
+};
+
+// ── Suite ─────────────────────────────────────────────────────────────────────
+
+describe('AuthService', () => {
+  let service: AuthService;
+
+  beforeEach(async () => {
+    jest.clearAllMocks();
+
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        AuthService,
+        { provide: getRepositoryToken(User), useValue: mockUsersRepository },
+        { provide: JwtService, useValue: mockJwtService },
+        { provide: ConfigService, useValue: mockConfigService },
+        { provide: RedisService, useValue: mockRedisService },
+      ],
+    }).compile();
+
+    service = module.get<AuthService>(AuthService);
+  });
+
+  // ── login / lockout ───────────────────────────────────────────────────────
+
+  describe('login()', () => {
+    const validDto = { email: 'test@example.com', password: 'Passw0rd!secure' };
+
+    it('succeeds and clears the attempt counter on valid credentials', async () => {
+      mockRedisService.get.mockResolvedValue(0);
+      mockUsersRepository.findOne.mockResolvedValue(makeUser());
+      // bcrypt.compare is called for real — use a pre-hashed value won't match,
+      // so we spy on it instead
+      jest.spyOn(bcrypt, 'compare').mockResolvedValue(true as never);
+      mockJwtService.sign.mockReturnValue('token');
+
+      await service.login(validDto);
+
+      expect(mockRedisService.del).toHaveBeenCalledWith(`login_attempts:${validDto.email}`);
+    });
+
+    it('increments the Redis counter on wrong password', async () => {
+      mockRedisService.get.mockResolvedValue(0);
+      mockUsersRepository.findOne.mockResolvedValue(makeUser());
+      jest.spyOn(bcrypt, 'compare').mockResolvedValue(false as never);
+
+      await expect(service.login(validDto)).rejects.toThrow(UnauthorizedException);
+
+      expect(mockRedisService.set).toHaveBeenCalledWith(
+        `login_attempts:${validDto.email}`,
+        1,
+        900,
+      );
+    });
+
+    it('increments the counter even when the email does not exist', async () => {
+      mockRedisService.get.mockResolvedValue(2);
+      mockUsersRepository.findOne.mockResolvedValue(null);
+
+      await expect(service.login(validDto)).rejects.toThrow(UnauthorizedException);
+
+      expect(mockRedisService.set).toHaveBeenCalledWith(
+        `login_attempts:${validDto.email}`,
+        3,
+        900,
+      );
+    });
+
+    it('rejects immediately when the account is locked (>= 5 attempts)', async () => {
+      mockRedisService.get.mockResolvedValue(5);
+
+      await expect(service.login(validDto)).rejects.toThrow(UnauthorizedException);
+
+      // Must not query the DB or touch the counter when already locked
+      expect(mockUsersRepository.findOne).not.toHaveBeenCalled();
+      expect(mockRedisService.set).not.toHaveBeenCalled();
+    });
+
+    it('rejects with the lockout message (not "identifiants invalides")', async () => {
+      mockRedisService.get.mockResolvedValue(5);
+
+      await expect(service.login(validDto)).rejects.toMatchObject({
+        message: expect.stringContaining('verrouillé'),
+      });
+    });
+  });
+
+  // ── refreshToken ───────────────────────────────────────────────────────────
+
+  describe('refreshToken()', () => {
+    it('returns both accessToken and refreshToken (rotation)', async () => {
+      mockJwtService.verify.mockReturnValue({
+        sub: 'user-uuid', email: 'test@example.com', role: Role.ADMIN,
+        jti: REFRESH_JTI, exp: FUTURE_EXP,
+      });
+      mockRedisService.exists.mockResolvedValue(false);
+      mockUsersRepository.findOne.mockResolvedValue(makeUser());
+      mockJwtService.sign
+        .mockReturnValueOnce('new-access-token')
+        .mockReturnValueOnce('new-refresh-token');
+
+      const result = await service.refreshToken('old-refresh-token');
+
+      expect(result).toEqual({
+        accessToken: 'new-access-token',
+        refreshToken: 'new-refresh-token',
+      });
+    });
+
+    it('blacklists the old refresh token in Redis after rotation', async () => {
+      mockJwtService.verify.mockReturnValue({
+        sub: 'user-uuid', email: 'test@example.com', role: Role.ADMIN,
+        jti: REFRESH_JTI, exp: FUTURE_EXP,
+      });
+      mockRedisService.exists.mockResolvedValue(false);
+      mockUsersRepository.findOne.mockResolvedValue(makeUser());
+      mockJwtService.sign.mockReturnValue('new-token');
+
+      await service.refreshToken('old-refresh-token');
+
+      expect(mockRedisService.set).toHaveBeenCalledWith(
+        `blacklist:${REFRESH_JTI}`,
+        1,
+        expect.any(Number),
+      );
+      const ttlArg = mockRedisService.set.mock.calls[0][2] as number;
+      expect(ttlArg).toBeGreaterThan(0);
+    });
+
+    it('rejects an already-blacklisted refresh token', async () => {
+      mockJwtService.verify.mockReturnValue({
+        sub: 'user-uuid', email: 'test@example.com', role: Role.ADMIN,
+        jti: REFRESH_JTI, exp: FUTURE_EXP,
+      });
+      mockRedisService.exists.mockResolvedValue(true); // already blacklisted
+
+      await expect(service.refreshToken('stolen-refresh-token'))
+        .rejects.toThrow(UnauthorizedException);
+
+      expect(mockUsersRepository.findOne).not.toHaveBeenCalled();
+      expect(mockRedisService.set).not.toHaveBeenCalled();
+    });
+
+    it('rejects when the user no longer exists', async () => {
+      mockJwtService.verify.mockReturnValue({
+        sub: 'user-uuid', email: 'test@example.com', role: Role.ADMIN,
+        jti: REFRESH_JTI, exp: FUTURE_EXP,
+      });
+      mockRedisService.exists.mockResolvedValue(false);
+      mockUsersRepository.findOne.mockResolvedValue(null);
+
+      await expect(service.refreshToken('valid-but-user-gone'))
+        .rejects.toThrow(UnauthorizedException);
+    });
+
+    it('rejects when the JWT signature is invalid', async () => {
+      mockJwtService.verify.mockImplementation(() => {
+        throw new Error('invalid signature');
+      });
+
+      await expect(service.refreshToken('tampered-token'))
+        .rejects.toThrow(UnauthorizedException);
+    });
+
+    it('does not write to Redis if token is already expired (ttl <= 0)', async () => {
+      mockJwtService.verify.mockReturnValue({
+        sub: 'user-uuid', email: 'test@example.com', role: Role.ADMIN,
+        jti: REFRESH_JTI, exp: PAST_EXP,
+      });
+      mockRedisService.exists.mockResolvedValue(false);
+      mockUsersRepository.findOne.mockResolvedValue(makeUser());
+      mockJwtService.sign.mockReturnValue('new-token');
+
+      await service.refreshToken('nearly-expired-token');
+
+      expect(mockRedisService.set).not.toHaveBeenCalled();
+    });
+  });
+
+  // ── logout ─────────────────────────────────────────────────────────────────
+
+  describe('logout()', () => {
+    it('blacklists the access token jti with the correct TTL', async () => {
+      mockJwtService.decode.mockReturnValue({
+        sub: 'user-uuid', email: 'test@example.com', role: Role.ADMIN,
+        jti: ACCESS_JTI, exp: FUTURE_EXP,
+      });
+
+      await service.logout('valid-access-token');
+
+      expect(mockRedisService.set).toHaveBeenCalledWith(
+        `blacklist:${ACCESS_JTI}`,
+        1,
+        expect.any(Number),
+      );
+      const ttlArg = mockRedisService.set.mock.calls[0][2] as number;
+      expect(ttlArg).toBeGreaterThan(0);
+    });
+
+    it('is a no-op when the token has no jti', async () => {
+      mockJwtService.decode.mockReturnValue({ sub: 'user-uuid', exp: FUTURE_EXP });
+
+      await service.logout('token-without-jti');
+
+      expect(mockRedisService.set).not.toHaveBeenCalled();
+    });
+
+    it('is a no-op when the token has no exp', async () => {
+      mockJwtService.decode.mockReturnValue({ sub: 'user-uuid', jti: ACCESS_JTI });
+
+      await service.logout('token-without-exp');
+
+      expect(mockRedisService.set).not.toHaveBeenCalled();
+    });
+
+    it('is a no-op when the token is already expired (ttl <= 0)', async () => {
+      mockJwtService.decode.mockReturnValue({
+        sub: 'user-uuid', jti: ACCESS_JTI, exp: PAST_EXP,
+      });
+
+      await service.logout('already-expired-token');
+
+      expect(mockRedisService.set).not.toHaveBeenCalled();
+    });
+
+    it('is a no-op when the token is malformed (decode throws)', async () => {
+      mockJwtService.decode.mockImplementation(() => { throw new Error('bad token'); });
+
+      await expect(service.logout('malformed')).resolves.not.toThrow();
+      expect(mockRedisService.set).not.toHaveBeenCalled();
+    });
+  });
+});

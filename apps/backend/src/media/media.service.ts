@@ -9,8 +9,8 @@ import { UploadedFileResponseDto, BucketType } from './dto/upload-file.dto';
 
 @Injectable()
 export class MediaService {
-  private supabase: SupabaseClient;
-  private config: ReturnType<typeof getSupabaseConfig>;
+  private readonly supabase: SupabaseClient;
+  private readonly config: ReturnType<typeof getSupabaseConfig>;
   constructor() {
     this.config = getSupabaseConfig();
     this.supabase = createClient(this.config.url, this.config.serviceRoleKey);
@@ -84,6 +84,7 @@ export class MediaService {
         );
       }
     } catch (error) {
+      console.log(`Exception lors de la suprression d'un fichier: ${error}`);
       throw new InternalServerErrorException(
         'Erreur lors de la suppression du fichier',
       );
@@ -111,6 +112,7 @@ export class MediaService {
 
       return data.signedUrl;
     } catch (error) {
+      console.log(`Exception lors l'obtention d'un URL singée : ${error}`);
       throw new InternalServerErrorException(
         "Erreur lors de la génération de l'URL signée",
       );

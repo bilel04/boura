@@ -3,6 +3,7 @@ import {
   Post,
   Delete,
   UseInterceptors,
+  UseGuards,
   UploadedFile,
   Body,
   Param,
@@ -10,11 +11,18 @@ import {
   HttpStatus,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { ApiTags, ApiConsumes, ApiBody, ApiOperation } from '@nestjs/swagger';
+import { ApiTags, ApiConsumes, ApiBody, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { RolesGuard } from '../auth/guards/roles.guard';
+import { Roles } from '../auth/decorators/roles.decorator';
+import { Role } from '../users/entities/user.entity';
 import { MediaService } from './media.service';
 import { UploadFileDto, UploadedFileResponseDto, BucketType } from './dto/upload-file.dto';
 
 @ApiTags('media')
+@ApiBearerAuth()
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles(Role.ADMIN)
 @Controller('media')
 export class MediaController {
   constructor(private readonly mediaService: MediaService) {}

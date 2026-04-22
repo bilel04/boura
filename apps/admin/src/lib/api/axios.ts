@@ -64,12 +64,10 @@ api.interceptors.response.use(
     }
 
     const apiError = new ApiError(status, messages, data.error, data.path);
-
     switch (status) {
       case 401:
         // Non authentifié
         if (typeof window !== "undefined") {
-          localStorage.removeItem("auth_token");
           window.location.href = "/login";
         }
         break;

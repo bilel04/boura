@@ -74,10 +74,13 @@ export function InventoryTable({ items }: InventoryTableProps) {
         <Table>
           <TableHeader>
             <TableRow className="bg-gray-50 hover:bg-gray-50">
-              <TableHead className="text-xs font-semibold uppercase tracking-widest text-gray-500 w-[22%]">
+              <TableHead className="text-xs font-semibold uppercase tracking-widest text-gray-500 w-[2%]">
+                #
+              </TableHead>
+              <TableHead className="text-xs font-semibold uppercase tracking-widest text-gray-500 w-[21%]">
                 Détails produit
               </TableHead>
-              <TableHead className="text-xs font-semibold uppercase tracking-widest text-gray-500 w-[22%]">
+              <TableHead className="text-xs font-semibold uppercase tracking-widest text-gray-500 w-[21%]">
                 État du stock
               </TableHead>
               <TableHead className="text-xs font-semibold uppercase tracking-widest text-gray-500 w-[14%]">
@@ -102,6 +105,12 @@ export function InventoryTable({ items }: InventoryTableProps) {
                   animationDelay: `${Math.min(index * 40, 400)}ms`,
                 }}
               >
+                <TableCell>
+                  <p className="font-semibold text-gray-900 text-sm">
+                     {index + 1}
+                  </p>
+                </TableCell>
+
                 {/* Détails produit */}
                 <TableCell>
                   <p className="font-semibold text-gray-900 text-sm">

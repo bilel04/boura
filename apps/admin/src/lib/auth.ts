@@ -35,6 +35,7 @@ export const authOptions: AuthOptions = {
             accessToken: data.accessToken,
           };
         } catch (error) {
+          console.log("Erreur de connexion", error);
           return null;
         }
       },
@@ -56,9 +57,9 @@ export const authOptions: AuthOptions = {
       return token;
     },
     async session({ session, token }) {
-      session.accessToken = token.accessToken as string;
-      session.user.role = token.role as string;
-      session.user.id = token.id as string;
+      session.accessToken = token.accessToken;
+      session.user.role = token.role;
+      session.user.id = token.id;
       return session;
     },
   },
@@ -70,6 +71,6 @@ export const authOptions: AuthOptions = {
 
   session: {
     strategy: "jwt",
-    maxAge: 10 * 60, // 10 minutes
+    maxAge: 15 * 60,
   },
 };

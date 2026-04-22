@@ -2,6 +2,7 @@ import {
   IsEmail,
   IsString,
   MinLength,
+  Matches,
   IsEnum,
   IsOptional,
   IsBoolean,
@@ -14,8 +15,9 @@ export class CreateUserDto {
   email!: string;
 
   @IsString()
-  @MinLength(6, {
-    message: 'Le mot de passe doit contenir au moins 6 caractères',
+  @MinLength(12, { message: 'Le mot de passe doit contenir au moins 12 caractères' })
+  @Matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[\W_]).+$/, {
+    message: 'Le mot de passe doit contenir au moins une majuscule, une minuscule, un chiffre et un caractère spécial',
   })
   password!: string;
 

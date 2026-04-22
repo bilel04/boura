@@ -9,7 +9,7 @@ import { SidebarProvider } from "./Sidebar/SidebarContext";
 import { useNotifications } from "@/hooks/useNotifications";
 import { NotificationToastContainer } from "./Notification/NotificationToast";
 
-function AppShell({ children }: { children: React.ReactNode }) {
+function AppShell({ children }: { readonly children: React.ReactNode }) {
   const { status } = useSession();
 
   // status ne sera jamais "loading" car la session est déjà connue
@@ -20,7 +20,9 @@ function AppShell({ children }: { children: React.ReactNode }) {
     <SidebarProvider>
       <div className="flex min-h-screen w-full overflow-x-hidden">
         {isAuthenticated && <Sidebar />}
-        <main className={`flex-1 min-w-0 overflow-x-hidden ${isAuthenticated ? "lg:ml-64" : ""}`}>
+        <main
+          className={`flex-1 min-w-0 overflow-x-hidden ${isAuthenticated ? "lg:ml-64" : ""}`}
+        >
           {children}
         </main>
       </div>
@@ -40,8 +42,8 @@ function NotificationsLayerInner() {
 }
 
 interface ProvidersProps {
-  children: React.ReactNode;
-  session: Session | null;
+  readonly children: React.ReactNode;
+  readonly  session: Session | null;
 }
 
 export function Providers({ children, session }: ProvidersProps) {

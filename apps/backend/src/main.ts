@@ -1,6 +1,7 @@
 import { NestFactory, Reflector } from '@nestjs/core';
 import { ClassSerializerInterceptor, Logger, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import helmet from 'helmet';
 import { AppModule } from './app.module';
 import { GlobalExceptionFilter } from './common/global-exception.filter';
 
@@ -10,12 +11,13 @@ async function bootstrap() {
   app.useLogger(logger);
 
   const configService = app.get(ConfigService);
+
+  app.use(helmet());
+
   app.enableCors({
     origin: [
       process.env.FRONTEND_CLIENT_URL,
       process.env.FRONTEND_ADMIN_URL,
-      'http://192.168.1.119:3001',
-      'http://192.168.1.245:3001'
     ].filter((url) => url !== undefined),
     credentials: true,
   });
