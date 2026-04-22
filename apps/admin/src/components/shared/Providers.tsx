@@ -1,6 +1,7 @@
 "use client";
 
-import { SessionProvider, useSession } from "next-auth/react";
+import { SessionProvider, useSession, signOut } from "next-auth/react";
+import { useEffect } from "react";
 import type { Session } from "next-auth";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "@/lib/query-client";
@@ -10,7 +11,13 @@ import { useNotifications } from "@/hooks/useNotifications";
 import { NotificationToastContainer } from "./Notification/NotificationToast";
 
 function AppShell({ children }: { readonly children: React.ReactNode }) {
-  const { status } = useSession();
+  const { status, data: session } = useSession();
+
+  useEffect(() => {
+    if (session?.error === "RefreshAccessTokenError") {
+      signOut({ redirect: true, callbackUrl: "/login" });
+    }
+  }, [session]);
 
   // status ne sera jamais "loading" car la session est déjà connue
   // grâce au prop session passé à SessionProvider depuis le serveur

@@ -1,5 +1,5 @@
 import axios from "axios";
-import { getSession } from "next-auth/react";
+import { getSession, signOut } from "next-auth/react";
 
 export interface ApiErrorResponse {
   statusCode: number;
@@ -44,9 +44,7 @@ api.interceptors.response.use(
   async (error) => {
     if (!error.response) {
       console.error("Erreur réseau:", error.message);
-      return Promise.reject(
-        new ApiError(0, ["Erreur de connexion au serveur"], "Network Error"),
-      );
+      throw new ApiError(0, ["Erreur de connexion au serveur"], "Network Error");
     }
     const { status, data } = error.response;
 
@@ -64,34 +62,48 @@ api.interceptors.response.use(
     }
 
     const apiError = new ApiError(status, messages, data.error, data.path);
+
     switch (status) {
-      case 401:
-        // Non authentifié
-        if (typeof window !== "undefined") {
-          window.location.href = "/login";
+      case 401: {
+        if (globalThis.window === undefined) break;
+
+        if (error.config._retry) {
+          // Retry also failed — session is truly gone
+          await signOut({ redirect: false });
+          globalThis.window.location.href = "/login";
+        } else {
+          // First 401: let NextAuth re-run its jwt callback (which may have
+          // just refreshed the token) then retry the request once
+          error.config._retry = true;
+          const session = await getSession();
+
+          if (!session || session.error === "RefreshAccessTokenError") {
+            await signOut({ redirect: false });
+            globalThis.window.location.href = "/login";
+          } else {
+            error.config.headers.Authorization = `Bearer ${session.accessToken}`;
+            return api(error.config);
+          }
         }
         break;
+      }
 
       case 403:
-        // Accès refusé
         console.warn("Accès refusé:", messages);
         break;
 
       case 404:
-        // Ressource introuvable
         console.warn("Ressource introuvable:", messages);
         break;
 
       case 422:
-        // Validation error
         console.warn("Erreur de validation:", messages);
         break;
 
       case 500:
-        // Erreur serveur
         console.error("Erreur serveur:", messages);
         break;
     }
-    return Promise.reject(apiError);
+    throw apiError;
   },
 );
