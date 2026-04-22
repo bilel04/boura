@@ -19,13 +19,11 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { Role } from '../users/entities/user.entity';
-import { RateLimitGuard } from 'src/common/rate-limit.guard';
 
 // ========================================
 // ROUTES PUBLIQUES (Frontend Client)
 // ========================================
 @Controller('categories')
-@UseGuards(RateLimitGuard)
 export class CategoriesPublicController {
   constructor(private readonly categoriesService: CategoriesService) {}
 

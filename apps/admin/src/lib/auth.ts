@@ -23,7 +23,18 @@ export const authOptions: AuthOptions = {
               password: parsed.data.password,
             }),
           });
-          if (!res.ok) return null;
+
+          if (!res.ok) {
+            const body = await res.json().catch(() => ({}));
+            const raw: unknown = Array.isArray(body.message)
+              ? body.message[0]
+              : body.message;
+            const message =
+              typeof raw === "string" && raw.length > 0
+                ? raw
+                : "Identifiants invalides";
+            throw new Error(message);
+          }
 
           const data = await res.json();
 
@@ -35,8 +46,8 @@ export const authOptions: AuthOptions = {
             accessToken: data.accessToken,
           };
         } catch (error) {
-          console.log("Erreur de connexion", error);
-          return null;
+          if (error instanceof Error) throw error;
+          throw new Error("Une erreur est survenue. Veuillez réessayer.");
         }
       },
     }),
