@@ -1,5 +1,6 @@
 import axios from "axios";
-import { getSession, signOut } from "next-auth/react";
+import { signOut } from "next-auth/react";
+import { getAccessToken } from "./session-refresh";
 
 export interface ApiErrorResponse {
   statusCode: number;
@@ -32,9 +33,9 @@ export const api = axios.create({
 });
 
 api.interceptors.request.use(async (config) => {
-  const session = await getSession();
-  if (session?.accessToken) {
-    config.headers.Authorization = `Bearer ${session.accessToken}`;
+  const token = await getAccessToken();
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
   }
   return config;
 });
@@ -68,20 +69,13 @@ api.interceptors.response.use(
         if (globalThis.window === undefined) break;
 
         if (error.config._retry) {
-          // Retry also failed — session is truly gone
           await signOut({ redirect: false });
           globalThis.window.location.href = "/login";
         } else {
-          // First 401: let NextAuth re-run its jwt callback (which may have
-          // just refreshed the token) then retry the request once
           error.config._retry = true;
-          const session = await getSession();
-
-          if (!session || session.error === "RefreshAccessTokenError") {
-            await signOut({ redirect: false });
-            globalThis.window.location.href = "/login";
-          } else {
-            error.config.headers.Authorization = `Bearer ${session.accessToken}`;
+          const token = await getAccessToken();
+          if (token) {
+            error.config.headers.Authorization = `Bearer ${token}`;
             return api(error.config);
           }
         }

@@ -1,32 +1,8 @@
 import type { AuthOptions } from "next-auth";
-import type { JWT } from "next-auth/jwt";
 import CredentialsProvider from "next-auth/providers/credentials";
 import { loginSchema } from "@/schemas/auth.schema";
 
 const ACCESS_TOKEN_LIFETIME_MS = 15 * 60 * 1000;
-
-async function refreshAccessToken(token: JWT): Promise<JWT> {
-  try {
-    const res = await fetch(`${process.env.API_URL}/auth/refresh`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ refreshToken: token.refreshToken }),
-    });
-
-    if (!res.ok) throw new Error("RefreshAccessTokenError");
-
-    const data = await res.json();
-    return {
-      ...token,
-      accessToken: data.accessToken,
-      refreshToken: data.refreshToken,
-      accessTokenExpires: Date.now() + ACCESS_TOKEN_LIFETIME_MS,
-      error: undefined,
-    };
-  } catch {
-    return { ...token, error: "RefreshAccessTokenError" };
-  }
-}
 
 export const authOptions: AuthOptions = {
   providers: [
@@ -86,8 +62,12 @@ export const authOptions: AuthOptions = {
       if (url.startsWith("http")) return url;
       return baseUrl;
     },
-    async jwt({ token, user }) {
-      // Initial sign-in: populate token from authorize() result
+
+    // The jwt callback intentionally does NOT refresh tokens.
+    // Refresh is handled entirely client-side (session-refresh.ts) with a
+    // module-level lock so concurrent requests never trigger duplicate calls.
+    async jwt({ token, user, trigger, session: updateData }) {
+      // Initial sign-in
       if (user) {
         return {
           ...token,
@@ -99,16 +79,18 @@ export const authOptions: AuthOptions = {
         };
       }
 
-      // Access token still valid
-      if (Date.now() < token.accessTokenExpires) {
-        return token;
+      // Client called update() with new tokens from a successful refresh
+      if (trigger === "update" && updateData) {
+        return { ...token, ...updateData };
       }
 
-      // Access token expired — attempt silent refresh
-      return refreshAccessToken(token);
+      return token;
     },
+
     async session({ session, token }) {
       session.accessToken = token.accessToken;
+      session.refreshToken = token.refreshToken;
+      session.accessTokenExpires = token.accessTokenExpires;
       session.user.role = token.role;
       session.user.id = token.id;
       session.error = token.error;

@@ -11,8 +11,6 @@ import { AuthResponseDto, RefreshResponseDto } from './dto/auth-response.dto';
 import { JwtPayload } from './strategies/jwt.strategy';
 import { RedisService } from '../redis/redis.service';
 
-const MAX_LOGIN_ATTEMPTS = 5;
-const LOCKOUT_WINDOW_SECONDS = 900; // 15 minutes
 
 @Injectable()
 export class AuthService {
@@ -28,49 +26,33 @@ export class AuthService {
 
   async login(loginDto: LoginDto): Promise<AuthResponseDto> {
     const { email, password } = loginDto;
-    const lockKey = `login_attempts:${email}`;
-
-    // Fail-fast: reject before hitting the DB if account is locked
-    const attempts = (await this.redisService.get<number>(lockKey)) ?? 0;
-    if (attempts >= MAX_LOGIN_ATTEMPTS) {
-      this.logger.warn(`Compte verrouillé - tentative bloquée: ${email}`);
-      throw new UnauthorizedException(
-        'Compte temporairement verrouillé. Réessayez dans 15 minutes.',
-      );
-    }
 
     const user = await this.usersRepository.findOne({ where: { email } });
 
-    // Combine "user not found" and "wrong password" into one branch so the
-    // response time and error message are identical — prevents email enumeration
     const isPasswordValid =
       user !== null && (await bcrypt.compare(password, user.passwordHash));
 
     if (!isPasswordValid) {
       this.logger.warn(`Tentative de connexion échouée: ${email}`);
-      await this.redisService.set(lockKey, attempts + 1, LOCKOUT_WINDOW_SECONDS);
       throw new UnauthorizedException('Identifiants invalides');
     }
 
-    if (!user!.isActive) {
+    if (!user.isActive) {
       this.logger.warn(`Compte désactivé - tentative de connexion: ${email}`);
       throw new UnauthorizedException('Compte désactivé');
     }
 
-    // Successful login — reset the failure counter
-    await this.redisService.del(lockKey);
-    await this.usersRepository.update(user!.id, { lastLoginAt: new Date() });
-
-    this.logger.log(`Connexion réussie: ${email} (${user!.role})`);
+    await this.usersRepository.update(user.id, { lastLoginAt: new Date() });
+    this.logger.log(`Connexion réussie: ${email} (${user.role})`);
 
     return {
-      accessToken: this.generateAccessToken(user!),
-      refreshToken: this.generateRefreshToken(user!),
+      accessToken: this.generateAccessToken(user),
+      refreshToken: this.generateRefreshToken(user),
       user: {
-        id: user!.id,
-        email: user!.email,
-        name: user!.name,
-        role: user!.role,
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        role: user.role,
       },
     };
   }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { signIn } from "next-auth/react";
@@ -15,21 +15,11 @@ import {
   Loader,
   CircleAlert,
   ShieldX,
-  Timer,
 } from "lucide-react";
 
-const MAX_ATTEMPTS = 5;
-// Progressive cooldown in seconds: 1st fail = 0s, 2nd = 3s, 3rd = 6s, 4th = 10s, 5th = locked
-const COOLDOWNS = [0, 3, 6, 10];
-
-function ButtonContent({
-  isSubmitting,
-  isLocked,
-  cooldown,
-}: Readonly<{ isSubmitting: boolean; isLocked: boolean; cooldown: number }>) {
+function ButtonContent({ isSubmitting, isLocked }: Readonly<{ isSubmitting: boolean; isLocked: boolean }>) {
   if (isSubmitting) return <><Loader className="w-4 h-4 animate-spin" />Connexion...</>;
   if (isLocked) return <><ShieldX className="w-4 h-4" />Compte verrouillé</>;
-  if (cooldown > 0) return <><Timer className="w-4 h-4" />Réessayer dans {cooldown}s</>;
   return <><span style={{ fontVariantCaps: "small-caps" }}>Se connecter</span><ArrowBigRight className="w-4 h-4" /></>;
 }
 
@@ -37,53 +27,19 @@ export function LoginForm() {
   const router = useRouter();
   const [showPassword, setShowPassword] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
-  const [failedAttempts, setFailedAttempts] = useState(0);
   const [isLocked, setIsLocked] = useState(false);
-  const [cooldown, setCooldown] = useState(0);
-  const cooldownRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const {
     register,
     handleSubmit,
-    watch,
     formState: { errors, isSubmitting },
   } = useForm<LoginDto>({
     resolver: zodResolver(loginSchema),
     defaultValues: { email: "", password: "", rememberMe: true },
   });
 
-  const watchedEmail = watch("email");
-
-  // Reset everything when the user changes the email field
-  useEffect(() => {
-    setFailedAttempts(0);
-    setIsLocked(false);
-    setServerError(null);
-    setCooldown(0);
-    if (cooldownRef.current) clearInterval(cooldownRef.current);
-  }, [watchedEmail]);
-
-  // Cleanup interval on unmount
-  useEffect(() => {
-    return () => { if (cooldownRef.current) clearInterval(cooldownRef.current); };
-  }, []);
-
-  const startCooldown = (seconds: number) => {
-    if (seconds <= 0) return;
-    setCooldown(seconds);
-    cooldownRef.current = setInterval(() => {
-      setCooldown((prev) => {
-        if (prev <= 1) {
-          clearInterval(cooldownRef.current!);
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-  };
-
   const onSubmit = async (data: LoginDto) => {
-    if (isLocked || cooldown > 0) return;
+    if (isLocked) return;
     setServerError(null);
 
     try {
@@ -95,30 +51,14 @@ export function LoginForm() {
 
       if (result?.error) {
         const message = result.error;
-        const isRateLimited = message.toLowerCase().includes("trop de requêtes");
-        const isAccountLocked = message.toLowerCase().includes("verrouillé");
+        const isAccountLocked =
+          message.toLowerCase().includes("verrouillé") ||
+          message.toLowerCase().includes("trop de requêtes");
 
-        if (isAccountLocked || isRateLimited) {
+        if (isAccountLocked) {
           setIsLocked(true);
-          setServerError(message);
-          return;
         }
-
-        const next = failedAttempts + 1;
-        setFailedAttempts(next);
-
-        const remaining = MAX_ATTEMPTS - next;
-        if (remaining <= 0) {
-          setIsLocked(true);
-          setServerError("Compte temporairement verrouillé. Réessayez dans 15 minutes.");
-        } else {
-          startCooldown(COOLDOWNS[next] ?? 0);
-          setServerError(
-            remaining === 1
-              ? "Email ou mot de passe incorrect. Attention : plus qu'une seule tentative avant verrouillage."
-              : `Email ou mot de passe incorrect. Il vous reste ${remaining} tentatives.`
-          );
-        }
+        setServerError(message);
         return;
       }
 
@@ -128,7 +68,7 @@ export function LoginForm() {
     }
   };
 
-  const isDisabled = isSubmitting || isLocked || cooldown > 0;
+  const isDisabled = isSubmitting || isLocked;
 
   return (
     <div
@@ -267,7 +207,7 @@ export function LoginForm() {
           disabled={isDisabled}
           className="w-full bg-primary-container text-on-primary-container font-semibold py-3.5 rounded-lg hover:cursor-pointer hover:opacity-90 active:scale-[0.98] transition-all flex items-center justify-center gap-2 shadow-sm disabled:opacity-60 disabled:cursor-not-allowed"
         >
-          <ButtonContent isSubmitting={isSubmitting} isLocked={isLocked} cooldown={cooldown} />
+          <ButtonContent isSubmitting={isSubmitting} isLocked={isLocked} />
         </button>
       </form>
     </div>

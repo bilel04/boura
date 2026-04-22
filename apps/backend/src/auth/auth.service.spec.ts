@@ -86,67 +86,40 @@ describe('AuthService', () => {
     service = module.get<AuthService>(AuthService);
   });
 
-  // ── login / lockout ───────────────────────────────────────────────────────
+  // ── login ─────────────────────────────────────────────────────────────────
 
   describe('login()', () => {
     const validDto = { email: 'test@example.com', password: 'Passw0rd!secure' };
 
-    it('succeeds and clears the attempt counter on valid credentials', async () => {
-      mockRedisService.get.mockResolvedValue(0);
+    it('succeeds on valid credentials', async () => {
       mockUsersRepository.findOne.mockResolvedValue(makeUser());
-      // bcrypt.compare is called for real — use a pre-hashed value won't match,
-      // so we spy on it instead
       jest.spyOn(bcrypt, 'compare').mockResolvedValue(true as never);
       mockJwtService.sign.mockReturnValue('token');
 
-      await service.login(validDto);
+      const result = await service.login(validDto);
 
-      expect(mockRedisService.del).toHaveBeenCalledWith(`login_attempts:${validDto.email}`);
+      expect(result.accessToken).toBe('token');
+      expect(result.user.email).toBe(validDto.email);
     });
 
-    it('increments the Redis counter on wrong password', async () => {
-      mockRedisService.get.mockResolvedValue(0);
+    it('rejects on wrong password', async () => {
       mockUsersRepository.findOne.mockResolvedValue(makeUser());
       jest.spyOn(bcrypt, 'compare').mockResolvedValue(false as never);
 
       await expect(service.login(validDto)).rejects.toThrow(UnauthorizedException);
-
-      expect(mockRedisService.set).toHaveBeenCalledWith(
-        `login_attempts:${validDto.email}`,
-        1,
-        900,
-      );
     });
 
-    it('increments the counter even when the email does not exist', async () => {
-      mockRedisService.get.mockResolvedValue(2);
+    it('rejects when the email does not exist', async () => {
       mockUsersRepository.findOne.mockResolvedValue(null);
 
       await expect(service.login(validDto)).rejects.toThrow(UnauthorizedException);
-
-      expect(mockRedisService.set).toHaveBeenCalledWith(
-        `login_attempts:${validDto.email}`,
-        3,
-        900,
-      );
     });
 
-    it('rejects immediately when the account is locked (>= 5 attempts)', async () => {
-      mockRedisService.get.mockResolvedValue(5);
+    it('rejects when the account is inactive', async () => {
+      mockUsersRepository.findOne.mockResolvedValue(makeUser({ isActive: false }));
+      jest.spyOn(bcrypt, 'compare').mockResolvedValue(true as never);
 
       await expect(service.login(validDto)).rejects.toThrow(UnauthorizedException);
-
-      // Must not query the DB or touch the counter when already locked
-      expect(mockUsersRepository.findOne).not.toHaveBeenCalled();
-      expect(mockRedisService.set).not.toHaveBeenCalled();
-    });
-
-    it('rejects with the lockout message (not "identifiants invalides")', async () => {
-      mockRedisService.get.mockResolvedValue(5);
-
-      await expect(service.login(validDto)).rejects.toMatchObject({
-        message: expect.stringContaining('verrouillé'),
-      });
     });
   });
 

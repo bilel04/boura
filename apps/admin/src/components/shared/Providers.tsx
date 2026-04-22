@@ -1,6 +1,6 @@
 "use client";
 
-import { SessionProvider, useSession, signOut } from "next-auth/react";
+import { SessionProvider, useSession } from "next-auth/react";
 import { useEffect } from "react";
 import type { Session } from "next-auth";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -9,22 +9,26 @@ import { Sidebar } from "./Sidebar/Sidebar";
 import { SidebarProvider } from "./Sidebar/SidebarContext";
 import { useNotifications } from "@/hooks/useNotifications";
 import { NotificationToastContainer } from "./Notification/NotificationToast";
+import { registerSessionUpdate } from "@/lib/api/session-refresh";
+
+// Registers NextAuth's update() so the client-side refresh in session-refresh.ts
+// can persist new tokens to the cookie after a successful /auth/refresh call.
+function SessionSync() {
+  const { update } = useSession();
+  useEffect(() => {
+    registerSessionUpdate(async (data) => { await update(data); });
+  }, [update]);
+  return null;
+}
 
 function AppShell({ children }: { readonly children: React.ReactNode }) {
-  const { status, data: session } = useSession();
+  const { status } = useSession();
 
-  useEffect(() => {
-    if (session?.error === "RefreshAccessTokenError") {
-      signOut({ redirect: true, callbackUrl: "/login" });
-    }
-  }, [session]);
-
-  // status ne sera jamais "loading" car la session est déjà connue
-  // grâce au prop session passé à SessionProvider depuis le serveur
   const isAuthenticated = status === "authenticated";
 
   return (
     <SidebarProvider>
+      <SessionSync />
       <div className="flex min-h-screen w-full overflow-x-hidden">
         {isAuthenticated && <Sidebar />}
         <main
@@ -50,15 +54,12 @@ function NotificationsLayerInner() {
 
 interface ProvidersProps {
   readonly children: React.ReactNode;
-  readonly  session: Session | null;
+  readonly session: Session | null;
 }
 
 export function Providers({ children, session }: ProvidersProps) {
   return (
-    // session prop hydrate le state côté client immédiatement —
-    // useSession() retourne directement "authenticated" ou "unauthenticated"
-    // sans passer par "loading", ce qui stoppe la boucle de re-renders
-    <SessionProvider session={session}>
+    <SessionProvider session={session} refetchOnWindowFocus={false}>
       <QueryClientProvider client={queryClient}>
         <AppShell>{children}</AppShell>
         <NotificationsLayer />
