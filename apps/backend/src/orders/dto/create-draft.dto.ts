@@ -6,11 +6,9 @@ import {
   IsEmail,
   IsEnum,
   IsNotEmpty,
-  IsNumber,
   IsOptional,
   IsString,
   Matches,
-  Min,
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
@@ -77,13 +75,6 @@ export class CreateDraftOrderDto {
   @Type(() => OrderItemDto)
   @IsOptional()
   items?: OrderItemDto[];
-
-  @Column({ type: 'decimal', precision: 10, scale: 2, name: 'total_amount' })
-  @IsNumber()
-  @Min(0)
-  @IsOptional()
-  totalAmount?: number; // 0 si pas d'items encore
-
 
   // ─── Source ────────────────────────────────────────────────────────────────
   // APP est réservé aux commandes client — admin choisit PHONE ou MAGASIN

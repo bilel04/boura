@@ -2,9 +2,7 @@
 
 import { formatDate, formatPrice } from "@/lib/format";
 import { useDeliveryZones } from "@/queries/delivery-zones";
-import {
-  useCreateWalkInOrder
-} from "@/queries/order-creation";
+import { useCreateWalkInOrder } from "@/queries/order-creation";
 import {
   walkInItemsSchema,
   walkInOrderSchema,
@@ -43,13 +41,11 @@ import { toast } from "sonner";
 import { Step3Items } from "./Step3Items";
 import { useExtraKeyframes } from "@/hooks/useExtraKeyframes";
 
-
-
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 interface CreateWalkInOrderModalProps {
-  open: boolean;
-  onClose: () => void;
+  readonly  open: boolean;
+  readonly  onClose: () => void;
 }
 
 type Step = 1 | 2 | 3 | 4;
@@ -61,8 +57,8 @@ function Field({
   children,
   index,
 }: {
-  children: React.ReactNode;
-  index: number;
+  readonly children: React.ReactNode;
+  readonly index: number;
 }) {
   return (
     <div
@@ -83,8 +79,8 @@ function StepWrapper({
   children,
   direction,
 }: {
-  children: React.ReactNode;
-  direction: Direction;
+  readonly children: React.ReactNode;
+  readonly direction: Direction;
 }) {
   return (
     <div
@@ -101,7 +97,7 @@ function StepWrapper({
 
 // ─── Error message ────────────────────────────────────────────────────────────
 
-function ErrorMsg({ msg }: { msg: string }) {
+function ErrorMsg({ msg }: { readonly msg: string }) {
   return (
     <p
       className="text-error text-xs mt-1"
@@ -116,7 +112,7 @@ function ErrorMsg({ msg }: { msg: string }) {
 
 const STEPS = ["Client", "Livraison", "Articles", "Paiement"] as const;
 
-function Stepper({ current }: { current: Step }) {
+function Stepper({ current }: { readonly current: Step }) {
   return (
     <div className="flex items-center mb-6">
       {STEPS.map((label, i) => {
@@ -173,9 +169,9 @@ function Stepper({ current }: { current: Step }) {
 // ─── Step 1 : Client ──────────────────────────────────────────────────────────
 
 interface Step1Props {
-  register: UseFormRegister<WalkInOrderFormValues>;
-  errors: FieldErrors<WalkInOrderFormValues>;
-  onNext: () => void;
+  readonly register: UseFormRegister<WalkInOrderFormValues>;
+  readonly errors: FieldErrors<WalkInOrderFormValues>;
+  readonly onNext: () => void;
 }
 
 function Step1Client({ register, errors, onNext }: Step1Props) {
@@ -242,12 +238,12 @@ function Step1Client({ register, errors, onNext }: Step1Props) {
 // ─── Step 2 : Livraison + Source + Notes ──────────────────────────────────────
 
 interface Step2Props {
-  register: UseFormRegister<WalkInOrderFormValues>;
-  errors: FieldErrors<WalkInOrderFormValues>;
-  watch: UseFormWatch<WalkInOrderFormValues>;
-  setValue: UseFormSetValue<WalkInOrderFormValues>;
-  onBack: () => void;
-  onNext: () => void;
+  readonly register: UseFormRegister<WalkInOrderFormValues>;
+  readonly errors: FieldErrors<WalkInOrderFormValues>;
+  readonly watch: UseFormWatch<WalkInOrderFormValues>;
+  readonly setValue: UseFormSetValue<WalkInOrderFormValues>;
+  readonly onBack: () => void;
+  readonly onNext: () => void;
 }
 
 function Step2Delivery({
@@ -454,14 +450,14 @@ function Step2Delivery({
 // ─── Step 4 : Paiement ────────────────────────────────────────────────────────
 
 interface Step4Props {
-  control: Control<WalkInPaymentFormValues>;
-  register: UseFormRegister<WalkInPaymentFormValues>;
-  errors: FieldErrors<WalkInPaymentFormValues>;
-  computedTotal: number;
-  deliveryPrice: number;
-  onBack: () => void;
-  onSubmit: () => void;
-  isPending: boolean;
+  readonly control: Control<WalkInPaymentFormValues>;
+  readonly register: UseFormRegister<WalkInPaymentFormValues>;
+  readonly errors: FieldErrors<WalkInPaymentFormValues>;
+  readonly computedTotal: number;
+  readonly deliveryPrice: number;
+  readonly onBack: () => void;
+  readonly onSubmit: () => void;
+  readonly isPending: boolean;
 }
 
 const PAYMENT_STATUSES = [
@@ -634,12 +630,12 @@ function Step4Payment({
 // ─── Nav Buttons ──────────────────────────────────────────────────────────────
 
 interface NavButtonsProps {
-  onBack?: () => void;
-  onNext?: () => void;
-  onSubmit?: () => void;
-  isLastStep?: boolean;
-  isPending?: boolean;
-  submitLabel?: string;
+  readonly onBack?: () => void;
+  readonly onNext?: () => void;
+  readonly onSubmit?: () => void;
+  readonly isLastStep?: boolean;
+  readonly isPending?: boolean;
+  readonly submitLabel?: string;
 }
 
 function NavButtons({
@@ -751,7 +747,7 @@ export function CreateWalkInOrderModal({
 
   async function goNext() {
     if (step === 1 || step === 2) {
-      const isValid = await orderForm.trigger(orderStepFields[step as 1 | 2]);
+      const isValid = await orderForm.trigger(orderStepFields[step]);
       if (!isValid) return;
     }
     if (step === 3) {
@@ -816,7 +812,6 @@ export function CreateWalkInOrderModal({
         notes: orderValues.notes || undefined,
         // items
         items: itemsValues.items.map(({ thumbnail, ...rest }) => rest),
-        totalAmount: computedTotal,
         paymentAmount: paymentValues.paidAmount,
         discountAmount: paymentValues.discount || undefined,
         paymentNotes: paymentValues.paymentNotes || undefined,

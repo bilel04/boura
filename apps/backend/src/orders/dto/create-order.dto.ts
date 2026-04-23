@@ -1,6 +1,5 @@
 import { Type } from 'class-transformer';
 import {
-  ArrayMinSize,
   IsArray,
   IsDateString,
   IsEmail,
@@ -12,12 +11,12 @@ import {
   IsUUID,
   Matches,
   Min,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 import { Column } from 'typeorm';
 import { ProductType } from '../entities/order-item.entity';
 import { DeliveryType } from '../entities/order.entity';
-import { ValidateIf } from 'class-validator';
 export class CustomCompositionItemDto {
   @Column({ name: 'product_id' })
   @IsUUID()
@@ -127,20 +126,10 @@ export class CreateOrderDto {
   @IsNotEmpty({ message: 'La zone de livraison est requise' })
   deliveryZone?: string;
 
-  @IsNotEmpty()
-  @IsNumber()
-  @Min(0)
-  deliveryPrice!: number;
-
   // Items optionnels — requis uniquement pour les commandes client (ArrayMinSize conditionnel)
   @IsArray()
   @IsOptional()
   @ValidateNested({ each: true })
   @Type(() => OrderItemDto)
   items?: OrderItemDto[];
-
-  @Column({ type: 'decimal', precision: 10, scale: 2, name: 'total_amount' })
-  @IsNumber()
-  @Min(0)
-  totalAmount!: number;
 }

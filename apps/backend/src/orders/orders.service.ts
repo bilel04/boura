@@ -166,6 +166,13 @@ export class OrdersService {
         );
       }
 
+      // Recalcul du total depuis les items 
+      const totalAmount =
+        createOrderDto.items?.reduce(
+          (sum, item) => sum + item.quantity * item.unitPrice,
+          0,
+        ) ?? 0;
+
       if (createOrderDto.items) {
         // 1. Vérifier stock pour tous les items
         for (const item of createOrderDto.items) {
@@ -227,12 +234,12 @@ export class OrdersService {
         deliveryNotes: createOrderDto.deliveryNotes,
         deliveryZone: createOrderDto.deliveryZone,
         deliveryPrice,
-        totalAmount: createOrderDto.totalAmount,
-        finalAmount: createOrderDto.totalAmount,
+        totalAmount,
+        finalAmount: totalAmount + deliveryPrice,
         status: OrderStatus.PENDING,
         paymentStatus: PaymentStatus.PENDING,
-        orderSource: OrderSource.APP, // toujours APP pour les commandes client
-        createdBy: null, // pas d'admin impliqué
+        orderSource: OrderSource.APP,
+        createdBy: null,
       });
 
       const savedOrder = await manager.save(order);
@@ -294,26 +301,31 @@ export class OrdersService {
   async applyDiscount(id: string, dto: ApplyDiscountDto): Promise<Order> {
     const order = await this.findOne(id);
 
-    // Pas de remise sur commande annulée ou déjà livrée
     if (
       order.status === OrderStatus.CANCELLED ||
-      order.status === OrderStatus.DELIVERED
+      order.status === OrderStatus.DELIVERED ||
+      order.paymentStatus === PaymentStatus.PAID
     ) {
+      let reason: string;
+      if (order.status === OrderStatus.CANCELLED) reason = 'annulée';
+      else if (order.status === OrderStatus.DELIVERED) reason = 'livrée';
+      else reason = 'déjà payée';
       throw new BadRequestException(
-        `Impossible d'appliquer une remise sur une commande ${order.status}`,
+        `Impossible d'appliquer une remise sur une commande ${reason}`,
       );
     }
 
-    // La remise ne peut pas dépasser le total
-    if (dto.discountAmount > order.totalAmount) {
+    const maxDiscount = order.totalAmount + order.deliveryPrice;
+    if (dto.discountAmount > maxDiscount) {
       throw new BadRequestException(
-        `La remise (${dto.discountAmount} TND) ne peut pas dépasser le total (${order.totalAmount} TND)`,
+        `La remise (${dto.discountAmount} TND) ne peut pas dépasser le montant total (${maxDiscount} TND)`,
       );
     }
 
-    // final_amount = total_amount - remise commande
-    // Les remises sur paiements sont gérées dans OrderPaymentsService
-    const newFinalAmount = order.totalAmount - dto.discountAmount;
+    const newFinalAmount = Math.max(
+      0,
+      order.totalAmount + order.deliveryPrice - dto.discountAmount,
+    );
 
     await this.ordersRepository.update(id, {
       discountAmount: dto.discountAmount,
@@ -345,6 +357,12 @@ export class OrdersService {
       // Pas de vérification stock — les items ne sont pas encore choisis
       // Pas de déduction stock — elle se fera à la transition DRAFT -> CONFIRMED
 
+      const totalAmount =
+        dto.items?.reduce(
+          (sum, item) => sum + item.quantity * item.unitPrice,
+          0,
+        ) ?? 0;
+
       // Pas d'acompte ici — géré séparément via POST /payments/deposit
       const order = new Order();
       order.customerName = dto.customerName;
@@ -357,8 +375,8 @@ export class OrdersService {
       order.deliveryNotes = dto.deliveryNotes ?? '';
       order.deliveryZone = dto.deliveryZone;
       order.deliveryPrice = deliveryPrice;
-      order.totalAmount = dto.totalAmount ?? 0;
-      order.finalAmount = dto.totalAmount ?? 0;
+      order.totalAmount = totalAmount + deliveryPrice;
+      order.finalAmount = totalAmount + deliveryPrice;
       order.discountAmount = 0;
       order.depositAmount = 0;
       order.paidAmount = 0;
@@ -366,7 +384,7 @@ export class OrdersService {
       order.paymentStatus = PaymentStatus.PENDING;
       order.orderSource = dto.orderSource;
       order.createdBy = adminId;
-
+      console.log('saved =========================', order)
       const savedOrder = await manager.save(order);
 
       // ─── 3. Items — optionnels en DRAFT ─────────────────────────────────────
@@ -656,8 +674,15 @@ export class OrdersService {
 
       // ─── 2. Créer la commande directement CONFIRMED ────────────────────────
       const discountAmount = dto.discountAmount ?? 0;
-      const totalAmount = dto.totalAmount ?? 0;
-      const finalAmount = Math.max(0, totalAmount - discountAmount);
+      const totalAmount =
+        dto.items?.reduce(
+          (sum, item) => sum + item.quantity * item.unitPrice,
+          0,
+        ) ?? 0;
+      const finalAmount = Math.max(
+        0,
+        totalAmount + deliveryPrice - discountAmount,
+      );
 
       const order = manager.create(Order, {
         customerName: dto.customerName,

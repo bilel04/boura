@@ -66,12 +66,14 @@ export function ApplyDiscountModal({
   const discountValue = watch("discountValue") ?? 0;
 
   // Calcul en temps réel du montant remisé et du final_amount
+  const payableBase = order.totalAmount + (order?.deliveryPrice ?? 0);
+
   const discountAmount =
     discountType === "PERCENT"
-      ? Math.round(((order.totalAmount * discountValue) / 100) * 100) / 100
+      ? Math.round((payableBase * discountValue) / 100) / 100
       : discountValue;
 
-  const newFinalAmount = Math.max(0, order.totalAmount - discountAmount);
+  const newFinalAmount = Math.max(0, payableBase - discountAmount);
 
   // Pré-remplir si une remise existe déjà
   useEffect(() => {
@@ -195,7 +197,7 @@ export function ApplyDiscountModal({
                   id="discountValue"
                   type="number"
                   min={0}
-                  max={discountType === "PERCENT" ? 100 : order.totalAmount}
+                  max={discountType === "PERCENT" ? 100 : payableBase}
                   step={discountType === "PERCENT" ? 1 : 0.01}
                   placeholder={discountType === "PERCENT" ? "10" : "0.00"}
                   {...register("discountValue", { valueAsNumber: true })}
@@ -220,7 +222,7 @@ export function ApplyDiscountModal({
                     Total original
                   </span>
                   <span className="text-xs font-medium">
-                    {formatPrice(order.totalAmount)}
+                    {formatPrice(payableBase)}
                   </span>
                 </div>
                 <div className="flex justify-between items-center px-4 py-2.5">
