@@ -219,7 +219,7 @@ describe('AuthService', () => {
 
   describe('logout()', () => {
     it('blacklists the access token jti with the correct TTL', async () => {
-      mockJwtService.decode.mockReturnValue({
+      mockJwtService.verify.mockReturnValue({
         sub: 'user-uuid', email: 'test@example.com', role: Role.ADMIN,
         jti: ACCESS_JTI, exp: FUTURE_EXP,
       });
@@ -236,7 +236,7 @@ describe('AuthService', () => {
     });
 
     it('is a no-op when the token has no jti', async () => {
-      mockJwtService.decode.mockReturnValue({ sub: 'user-uuid', exp: FUTURE_EXP });
+      mockJwtService.verify.mockReturnValue({ sub: 'user-uuid', exp: FUTURE_EXP });
 
       await service.logout('token-without-jti');
 
@@ -244,16 +244,16 @@ describe('AuthService', () => {
     });
 
     it('is a no-op when the token has no exp', async () => {
-      mockJwtService.decode.mockReturnValue({ sub: 'user-uuid', jti: ACCESS_JTI });
+      mockJwtService.verify.mockReturnValue({ sub: 'user-uuid', jti: ACCESS_JTI });
 
       await service.logout('token-without-exp');
 
       expect(mockRedisService.set).not.toHaveBeenCalled();
     });
 
-    it('is a no-op when the token is already expired (ttl <= 0)', async () => {
-      mockJwtService.decode.mockReturnValue({
-        sub: 'user-uuid', jti: ACCESS_JTI, exp: PAST_EXP,
+    it('is a no-op when the token is already expired (verify throws)', async () => {
+      mockJwtService.verify.mockImplementation(() => {
+        throw new Error('jwt expired');
       });
 
       await service.logout('already-expired-token');
@@ -261,8 +261,17 @@ describe('AuthService', () => {
       expect(mockRedisService.set).not.toHaveBeenCalled();
     });
 
-    it('is a no-op when the token is malformed (decode throws)', async () => {
-      mockJwtService.decode.mockImplementation(() => { throw new Error('bad token'); });
+    it('is a no-op when the token has an invalid signature (verify throws)', async () => {
+      mockJwtService.verify.mockImplementation(() => {
+        throw new Error('invalid signature');
+      });
+
+      await expect(service.logout('forged-token')).resolves.not.toThrow();
+      expect(mockRedisService.set).not.toHaveBeenCalled();
+    });
+
+    it('is a no-op when the token is malformed (verify throws)', async () => {
+      mockJwtService.verify.mockImplementation(() => { throw new Error('bad token'); });
 
       await expect(service.logout('malformed')).resolves.not.toThrow();
       expect(mockRedisService.set).not.toHaveBeenCalled();

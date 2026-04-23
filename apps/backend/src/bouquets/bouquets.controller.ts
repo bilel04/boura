@@ -119,11 +119,6 @@ export class BouquetsPublicController {
 export class BouquetsAdminController {
   constructor(private readonly bouquetsService: BouquetsService) {}
 
-  @Get()
-  async findAll(): Promise<Bouquet[]> {
-    return this.bouquetsService.findAll();
-  }
-
   @Get('search')
   @ApiOperation({ summary: 'Recherche bouquets pour autocomplete (admin)' })
   @ApiQuery({ name: 'q', required: true, type: String })

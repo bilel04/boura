@@ -19,7 +19,7 @@ import { LowStockEvent, LOW_STOCK_EVENT } from './events/low-stock.event';
 import {
   DraftOrderConfirmedEvent,
   DRAFT_ORDER_CONFIRMED_EVENT,
-} from './events/order-confirmed.event ';
+} from './events/order-confirmed.event';
 
 import { NotificationsGateway } from './notifications.gateway';
 

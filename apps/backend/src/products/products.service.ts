@@ -28,6 +28,13 @@ export interface PaginatedProducts {
 
 const LIMIT = 5;
 
+const SORT_COLUMN_WHITELIST: Record<string, string> = {
+  name: 'product.name',
+  price: 'product.price',
+  stock_quantity: 'product.stockQuantity',
+  created_at: 'product.createdAt',
+};
+
 @Injectable()
 export class ProductsService {
   private readonly logger = new Logger(ProductsService.name);
@@ -43,8 +50,8 @@ export class ProductsService {
   // Public: Liste avec search, filters et pagination
   async findAll(query: QueryProductsDto): Promise<PaginatedProducts> {
     const cacheKey = `products:list:${JSON.stringify(query)}`;
-    /* const cached = await this.redisService.get<PaginatedProducts>(cacheKey);
-    if (cached) return cached; */
+    const cached = await this.redisService.get<PaginatedProducts>(cacheKey);
+    if (cached) return cached;
     const {
       page = 1,
       limit = LIMIT,
@@ -90,9 +97,10 @@ export class ProductsService {
     }
 
     // Tri
+    const sortColumn = SORT_COLUMN_WHITELIST[sortBy ?? 'created_at'] ?? 'product.createdAt';
     queryBuilder
-      .orderBy(`product.${sortBy}`, order)
-      .addOrderBy('product.id', 'ASC'); // ← tie-breaker stable;
+      .orderBy(sortColumn, order)
+      .addOrderBy('product.id', 'ASC');
     // Pagination
     const skip = (page - 1) * limit;
     queryBuilder.skip(skip).take(limit);

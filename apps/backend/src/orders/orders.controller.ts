@@ -137,11 +137,6 @@ export class OrdersAdminController {
     return this.ordersService.findAllPaginated(dto);
   }
 
-  @Get()
-  async findAll(): Promise<Order[]> {
-    return this.ordersService.findAll();
-  }
-
   @Get('stats')
   async getStats(): Promise<any> {
     return this.ordersService.getStats();

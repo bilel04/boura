@@ -61,7 +61,7 @@ export class OrderPayment {
   paymentType!: PaymentType;
 
   @Column({
-    enum: [PaymentStatus],
+    enum: PaymentStatus,
     length: 20,
     name: 'payment_status',
   })

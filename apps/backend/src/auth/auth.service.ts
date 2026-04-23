@@ -100,9 +100,11 @@ export class AuthService {
     let payload: JwtPayload;
 
     try {
-      payload = this.jwtService.decode<JwtPayload>(accessToken);
+      payload = this.jwtService.verify<JwtPayload>(accessToken, {
+        secret: this.configService.get('JWT_SECRET'),
+      });
     } catch {
-      return; // Malformed token — nothing to blacklist
+      return; // Expiré ou signature invalide — rien à blacklister
     }
 
     if (!payload?.jti || !payload?.exp) return;

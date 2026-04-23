@@ -143,15 +143,24 @@ export class OrderPaymentsService {
     orderId: string,
     dto: CreateDepositDto,
   ): Promise<OrderPayment> {
-    const order = await this.findOrderOrFail(orderId);
-
-    if (order.status !== OrderStatus.DRAFT) {
-      throw new BadRequestException(
-        'Les acomptes sont réservés aux commandes en statut DRAFT',
-      );
-    }
-
     return this.dataSource.transaction(async (manager) => {
+      // Verrou pessimiste — même protection que recordPayment
+      const order = await manager.findOne(Order, {
+        where: { id: orderId },
+        loadEagerRelations: false,
+        lock: { mode: 'pessimistic_write' },
+      });
+
+      if (!order) {
+        throw new NotFoundException(`Commande ${orderId} introuvable`);
+      }
+
+      if (order.status !== OrderStatus.DRAFT) {
+        throw new BadRequestException(
+          'Les acomptes sont réservés aux commandes en statut DRAFT',
+        );
+      }
+
       // 1. Créer l'acompte
       const payment = manager.create(OrderPayment, {
         orderId,
@@ -165,7 +174,7 @@ export class OrderPaymentsService {
 
       await manager.save(payment);
 
-      // 2. Recalculer paid_amount
+      // 2. Recalculer paid_amount depuis les agrégats DB
       const depositSumResult = await manager
         .createQueryBuilder(OrderPayment, 'p')
         .select('COALESCE(SUM(p.amount), 0)', 'total')

@@ -18,7 +18,7 @@ import {
 import {
   DRAFT_ORDER_CONFIRMED_EVENT,
   DraftOrderConfirmedEvent,
-} from 'src/notifications/events/order-confirmed.event ';
+} from 'src/notifications/events/order-confirmed.event';
 import {
   ORDER_CREATED_EVENT,
   OrderCreatedEvent,
@@ -28,7 +28,7 @@ import {
   StockMovement,
 } from 'src/products/entities/stock-movements/stock-movements.entity';
 import { RedisService } from 'src/redis/redis.service';
-import { Between, DataSource, Repository } from 'typeorm';
+import { Between, DataSource, EntityManager, In, Repository } from 'typeorm';
 import { Bouquet } from '../bouquets/entities/bouquet.entity';
 import { Product } from '../products/entities/product.entity';
 import { ApplyDiscountDto } from './dto/apply-discount.dto';
@@ -69,21 +69,12 @@ export class OrdersService {
 
   constructor(
     @InjectRepository(Order)
-    private ordersRepository: Repository<Order>,
+    private readonly ordersRepository: Repository<Order>,
     private readonly deliveryZonesService: DeliveryZonesService,
-    private dataSource: DataSource,
-    private redisService: RedisService,
+    private readonly dataSource: DataSource,
+    private readonly redisService: RedisService,
     private readonly eventEmitter: EventEmitter2,
-   /*  @InjectRepository(StockMovement)
-    private stockMovementsRepository: Repository<StockMovement>, */
   ) {}
-
-  async findAll(): Promise<Order[]> {
-    return this.ordersRepository.find({
-      relations: ['items'],
-      order: { createdAt: 'DESC' },
-    });
-  }
 
   async findAllPaginated(
     dto: FindAllOrdersDto,
@@ -169,7 +160,7 @@ export class OrdersService {
         );
       }
 
-      // Recalcul du total depuis les items 
+      // Recalcul du total depuis les items
       const totalAmount =
         createOrderDto.items?.reduce(
           (sum, item) => sum + item.quantity * item.unitPrice,
@@ -387,7 +378,6 @@ export class OrdersService {
       order.paymentStatus = PaymentStatus.PENDING;
       order.orderSource = dto.orderSource;
       order.createdBy = adminId;
-      console.log('saved =========================', order)
       const savedOrder = await manager.save(order);
 
       // ─── 3. Items — optionnels en DRAFT ─────────────────────────────────────
@@ -452,11 +442,11 @@ export class OrdersService {
     // ─── CONFIRMED — déduction stock + event ────────────────────────────────
     // Déclenché depuis DRAFT ou PENDING
     // C'est le seul endroit où le stock est déduit pour les commandes admin
-    // Les commandes client (create) déduisent déjà le stock à la création
 
     if (
       newStatus === OrderStatus.CONFIRMED &&
-      (order.status === OrderStatus.DRAFT || order.status === OrderStatus.PENDING)
+      (order.status === OrderStatus.DRAFT ||
+        order.status === OrderStatus.PENDING)
     ) {
       await this.deductStockForOrder(order);
 
@@ -523,7 +513,7 @@ export class OrdersService {
     const stats = {
       today: {
         count: ordersToday,
-        revenue: parseFloat(revenueToday?.total || '0'),
+        revenue: Number.parseFloat(revenueToday?.total || '0'),
       },
       pending: pendingCount,
       preparing: preparingCount,
@@ -537,122 +527,121 @@ export class OrdersService {
   // ─── Déduction stock — extraite en méthode privée ─────────────────────────
   // Réutilisable proprement, séparée de la logique de transition
 
-  private async deductStockForOrder(order: Order): Promise<void> {
-    const fullOrder = await this.ordersRepository.findOne({
-      where: { id: order.id },
-      relations: ['items'],
-    });
+  private async deductStockForOrder(
+    order: Order,
+    existingManager?: EntityManager,
+  ): Promise<void> {
+    const execute = async (manager: EntityManager): Promise<void> => {
+      // ── 1. Charger la commande avec ses items ──────────────────────────────
+      const fullOrder = await manager.findOne(Order, {
+        where: { id: order.id },
+        relations: ['items'],
+      });
 
-    if (!fullOrder?.items?.length) return;
+      if (!fullOrder?.items?.length) return;
 
-    await this.dataSource.transaction(async (manager) => {
+      // ── 2. Batch load : tous les bouquets + compositions en 1 requête ──────
+      const bouquetIds = fullOrder.items
+        .filter((i) => i.productType === ProductType.BOUQUET && i.bouquetId)
+        .map((i) => i.bouquetId!);
+
+      const bouquetMap = new Map<string, Bouquet>();
+      if (bouquetIds.length) {
+        const bouquets = await manager.find(Bouquet, {
+          where: { id: In(bouquetIds) },
+          relations: ['compositions'],
+        });
+        for (const b of bouquets) bouquetMap.set(b.id, b);
+      }
+
+      // ── 3. Calculer les déductions cumulées par produit (en mémoire) ───────
+      const deductions = new Map<string, number>();
+
       for (const item of fullOrder.items) {
-        // ─── BOUQUET ────────────────────────────────────────────────────────
         if (item.productType === ProductType.BOUQUET && item.bouquetId) {
-          const bouquet = await manager.findOne(Bouquet, {
-            where: { id: item.bouquetId },
-            relations: ['compositions'],
-          });
-
+          const bouquet = bouquetMap.get(item.bouquetId);
           if (!bouquet) continue;
-
           for (const comp of bouquet.compositions) {
-            const deductedQty = comp.quantity * item.quantity;
-
-            const product = await manager.findOne(Product, {
-              where: { id: comp.productId },
-            });
-
-            if (!product) continue;
-
-            await manager.decrement(
-              Product,
-              { id: comp.productId },
-              'stockQuantity',
-              deductedQty,
+            deductions.set(
+              comp.productId,
+              (deductions.get(comp.productId) ?? 0) +
+                comp.quantity * item.quantity,
             );
-
-            // Log mouvement
-            await manager.save(StockMovement, {
-              productId: comp.productId,
-              movementType: 'OUT' as MovementType,
-              quantity: deductedQty,
-              previousQuantity: product.stockQuantity,
-              newQuantity: product.stockQuantity - deductedQty,
-              reason: `Commande ${order.orderNumber} confirmée`,
-            });
-
-            const updatedProduct = await manager.findOne(Product, {
-              where: { id: comp.productId },
-            });
-
-            if (
-              updatedProduct &&
-              updatedProduct.stockQuantity <= updatedProduct.stockAlertThreshold
-            ) {
-              this.eventEmitter.emit(
-                LOW_STOCK_EVENT,
-                new LowStockEvent({
-                  productId: updatedProduct.id,
-                  productName: updatedProduct.name,
-                  currentStock: updatedProduct.stockQuantity,
-                  threshold: updatedProduct.stockAlertThreshold,
-                }),
-              );
-            }
           }
-
-          // ─── CUSTOM COMPOSITION ─────────────────────────────────────────────
         } else if (
           item.productType === ProductType.CUSTOM &&
           item.customComposition?.length
         ) {
           for (const comp of item.customComposition) {
-            const product = await manager.findOne(Product, {
-              where: { id: comp.productId },
-            });
-
-            if (!product) continue;
-
-            await manager.decrement(
-              Product,
-              { id: comp.productId },
-              'stockQuantity',
-              comp.quantity,
+            deductions.set(
+              comp.productId,
+              (deductions.get(comp.productId) ?? 0) + comp.quantity,
             );
-
-            // Log mouvement
-            await manager.save(StockMovement, {
-              productId: comp.productId,
-              movementType: 'OUT' as MovementType,
-              quantity: comp.quantity,
-              previousQuantity: product.stockQuantity,
-              newQuantity: product.stockQuantity - comp.quantity,
-              reason: `Commande ${order.orderNumber} confirmée`,
-            });
-
-            const updatedProduct = await manager.findOne(Product, {
-              where: { id: comp.productId },
-            });
-
-            if (
-              updatedProduct &&
-              updatedProduct.stockQuantity <= updatedProduct.stockAlertThreshold
-            ) {
-              this.eventEmitter.emit(
-                LOW_STOCK_EVENT,
-                new LowStockEvent({
-                  productId: updatedProduct.id,
-                  productName: updatedProduct.name,
-                  currentStock: updatedProduct.stockQuantity,
-                  threshold: updatedProduct.stockAlertThreshold,
-                }),
-              );
-            }
           }
         }
       }
-    });
+
+      if (!deductions.size) return;
+
+      // ── 4. Batch load : tous les produits concernés en 1 requête ──────────
+      const productIds = [...deductions.keys()];
+      const products = await manager.find(Product, {
+        where: { id: In(productIds) },
+      });
+      const productMap = new Map<string, Product>(
+        products.map((p) => [p.id, p]),
+      );
+
+      // ── 5. Bulk UPDATE via unnest — 0 interpolation dans le SQL ──────────
+      const productIdArray = [...deductions.keys()];
+      const quantityArray = [...deductions.values()];
+
+      await manager.query(
+        `UPDATE products
+         SET stock_quantity = GREATEST(0, stock_quantity - d.qty)
+         FROM unnest($1::uuid[], $2::numeric[]) AS d(id, qty)
+         WHERE products.id = d.id`,
+        [productIdArray, quantityArray],
+      );
+
+      // ── 6. Bulk INSERT des mouvements de stock en 1 requête ────────────────
+      const movements = [...deductions.entries()].map(([productId, qty]) => {
+        const product = productMap.get(productId);
+        return manager.create(StockMovement, {
+          productId,
+          movementType: 'OUT' as MovementType,
+          quantity: qty,
+          previousQuantity: product?.stockQuantity ?? 0,
+          newQuantity: Math.max(0, (product?.stockQuantity ?? 0) - qty),
+          reason: `Commande ${order.orderNumber} confirmée`,
+        });
+      });
+
+      await manager.insert(StockMovement, movements);
+
+      // ── 7. Émettre LOW_STOCK en mémoire — 0 requête supplémentaire ─────────
+      for (const product of products) {
+        const deducted = deductions.get(product.id) ?? 0;
+        const newQty = Math.max(0, product.stockQuantity - deducted);
+        if (newQty <= product.stockAlertThreshold) {
+          this.eventEmitter.emit(
+            LOW_STOCK_EVENT,
+            new LowStockEvent({
+              productId: product.id,
+              productName: product.name,
+              currentStock: newQty,
+              threshold: product.stockAlertThreshold,
+            }),
+          );
+        }
+      }
+    };
+
+    if (existingManager) {
+      await execute(existingManager);
+    } else {
+      await this.dataSource.transaction(execute);
+    }
 
     this.logger.log(
       `Stock déduit pour commande ${order.orderNumber} (transition -> CONFIRMED)`,
@@ -729,7 +718,7 @@ export class OrdersService {
       }
 
       // ─── 4. Déduction stock ────────────────────────────────────────────────
-      await this.deductStockForOrder(savedOrder);
+      await this.deductStockForOrder(savedOrder, manager);
 
       // ─── 5. Paiement ───────────────────────────────────────────────────────
       if (dto.paymentStatus !== PaymentStatus.PENDING) {

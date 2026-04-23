@@ -1,6 +1,5 @@
 import {
   ConflictException,
-  Inject,
   Injectable,
   Logger,
   NotFoundException,
@@ -14,7 +13,6 @@ import { CreateBouquetDto } from './dto/create-bouquet.dto';
 import { UpdateBouquetDto } from './dto/update-bouquet.dto';
 import { BouquetComposition } from './entities/bouquet-composition.entity';
 import { Bouquet } from './entities/bouquet.entity';
-import { Redis } from '@upstash/redis';
 import { RedisService } from 'src/redis/redis.service';
 
 interface FindAllParams {
@@ -184,14 +182,6 @@ export class BouquetsService {
     return featuredBouquets;
   }
 
-  // Admin: Tous les bouquets
-  async findAll(): Promise<Bouquet[]> {
-    return this.bouquetsRepository.find({
-      relations: ['category', 'compositions', 'compositions.product'],
-      order: { createdAt: 'DESC' },
-    });
-  }
-
   // Admin: Recherche bouquets pour autocomplete (avec calculatedPrice)
   async searchAdmin(q: string, page: number, limit: number) {
     const query = this.bouquetsRepository
@@ -299,15 +289,24 @@ export class BouquetsService {
 
     await this.bouquetsRepository.update(id, updateBouquetDto);
 
+    await Promise.all([
+      this.redisService.del(`bouquet:${id}`),
+      this.redisService.del('bouquets:featured'),
+    ]);
+
     return this.findOne(id);
   }
 
   async remove(id: string): Promise<{ message: string }> {
     const bouquet = await this.findOne(id);
 
-    // Soft delete
     await this.bouquetsRepository.update(id, { isAvailable: false });
     this.logger.log(`Bouquet désactivé: "${bouquet.name}" (ID: ${id})`);
+
+    await Promise.all([
+      this.redisService.del(`bouquet:${id}`),
+      this.redisService.del('bouquets:featured'),
+    ]);
 
     return {
       message: `Bouquet "${bouquet.name}" désactivé avec succès`,
@@ -319,10 +318,9 @@ export class BouquetsService {
     bouquetId: string,
     addCompositionDto: AddCompositionDto,
   ): Promise<BouquetComposition> {
-    const bouquet = await this.findOne(bouquetId);
+    await this.findOne(bouquetId);
     const { productId, quantity } = addCompositionDto;
 
-    // Vérifier que le produit existe
     const product = await this.productsRepository.findOne({
       where: { id: productId },
     });
@@ -331,7 +329,6 @@ export class BouquetsService {
       throw new NotFoundException(`Produit avec ID ${productId} introuvable`);
     }
 
-    // Vérifier que le produit n'est pas déjà dans ce bouquet
     const existing = await this.compositionsRepository.findOne({
       where: { bouquetId, productId },
     });
@@ -342,21 +339,27 @@ export class BouquetsService {
       );
     }
 
-    // Créer composition
     const composition = this.compositionsRepository.create({
       bouquetId,
       productId,
       quantity,
     });
 
-    return this.compositionsRepository.save(composition);
+    const saved = await this.compositionsRepository.save(composition);
+
+    await Promise.all([
+      this.redisService.del(`bouquet:${bouquetId}`),
+      this.redisService.del('bouquets:featured'),
+    ]);
+
+    return saved;
   }
 
   async removeComposition(
     bouquetId: string,
     productId: string,
   ): Promise<{ message: string }> {
-    await this.findOne(bouquetId); // Vérifier bouquet existe
+    await this.findOne(bouquetId);
 
     const composition = await this.compositionsRepository.findOne({
       where: { bouquetId, productId },
@@ -370,6 +373,11 @@ export class BouquetsService {
     }
 
     await this.compositionsRepository.remove(composition);
+
+    await Promise.all([
+      this.redisService.del(`bouquet:${bouquetId}`),
+      this.redisService.del('bouquets:featured'),
+    ]);
 
     return {
       message: `Produit "${composition.product.name}" retiré du bouquet`,
