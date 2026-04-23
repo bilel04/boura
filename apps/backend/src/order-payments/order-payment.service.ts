@@ -51,37 +51,56 @@ export class OrderPaymentsService {
     orderId: string,
     dto: CreateOrderPaymentDto,
   ): Promise<OrderPayment> {
-    const order = await this.findOrderOrFail(orderId);
-
-    // Une commande CANCELLED ou DRAFT ne peut pas recevoir de paiement normal
-    if (order.status === OrderStatus.CANCELLED) {
-      throw new BadRequestException(
-        "Impossible d'enregistrer un paiement sur une commande annulée",
-      );
-    }
-
-    if (order.status === OrderStatus.DRAFT) {
-      throw new BadRequestException(
-        "Utilisez l'endpoint acompte pour une commande DRAFT",
-      );
-    }
-
-
     return this.dataSource.transaction(async (manager) => {
-      // 1. Créer le paiement
+      // Verrou pessimiste — empêche deux paiements concurrents sur la même commande.
+      // loadEagerRelations: false évite le LEFT JOIN qui rend FOR UPDATE invalide sur PG.
+      const order = await manager.findOne(Order, {
+        where: { id: orderId },
+        loadEagerRelations: false,
+        lock: { mode: 'pessimistic_write' },
+      });
+
+      if (!order) {
+        throw new NotFoundException(`Commande ${orderId} introuvable`);
+      }
+      if (order.status === OrderStatus.CANCELLED) {
+        throw new BadRequestException(
+          "Impossible d'enregistrer un paiement sur une commande annulée",
+        );
+      }
+
+      if (order.status === OrderStatus.DRAFT) {
+        throw new BadRequestException(
+          "Utilisez l'endpoint acompte pour une commande DRAFT",
+        );
+      }
+
+      // Validation : le paiement net ne doit pas dépasser le solde restant
+      const remaining =
+        Number.parseFloat(order.finalAmount?.toString() ?? '0') -
+        Number.parseFloat(order.paidAmount?.toString() ?? '0');
+      const netPayment = dto.amount - (dto.discountAmount ?? 0);
+
+      if (netPayment > remaining + 0.01) {
+        throw new BadRequestException(
+          `Le montant net du paiement (${netPayment} TND) dépasse le solde restant (${remaining.toFixed(2)} TND)`,
+        );
+      }
+
+      // 1. Créer le paiement — type toujours PAYMENT sur cet endpoint
       const payment = manager.create(OrderPayment, {
         orderId,
         amount: dto.amount,
         discountAmount: dto.discountAmount ?? 0,
         paymentMethod: dto.paymentMethod,
-        paymentType: dto.paymentType ?? PaymentType.PAYMENT,
+        paymentType: PaymentType.PAYMENT,
         paymentStatus: dto.paymentStatus,
         notes: dto.notes,
       });
 
       await manager.save(payment);
 
-      // 2. Recalculer paid_amount = somme des montants effectifs (amount - discountAmount)
+      // 2. Recalculer paid_amount et finalAmount depuis les agrégats DB
       const [sumResult, sumDiscounts] = await Promise.all([
         manager
           .createQueryBuilder(OrderPayment, 'p')
@@ -93,12 +112,14 @@ export class OrderPaymentsService {
 
       const newPaidAmount = Math.max(
         0,
-        parseFloat(sumResult?.total ?? '0') - sumDiscounts,
+        Number.parseFloat(sumResult?.total ?? '0') - sumDiscounts,
       );
 
       const newFinalAmount = Math.max(
         0,
-        order.totalAmount - order.discountAmount - sumDiscounts,
+        order.totalAmount -
+          order.discountAmount -
+          sumDiscounts,
       );
 
       await manager.update(Order, orderId, {
@@ -151,7 +172,7 @@ export class OrderPaymentsService {
         .where('p.order_id = :orderId', { orderId })
         .getRawOne<{ total: string }>();
 
-      const newPaidAmount = parseFloat(depositSumResult?.total ?? '0');
+      const newPaidAmount = Number.parseFloat(depositSumResult?.total ?? '0');
 
       // 3. Mettre à jour deposit_amount et paid_amount sur la commande
       await manager.update(Order, orderId, {
@@ -188,6 +209,6 @@ export class OrderPaymentsService {
       .select('COALESCE(SUM(p.discount_amount), 0)', 'total')
       .where('p.order_id = :orderId', { orderId })
       .getRawOne<{ total: string }>();
-    return parseFloat(result?.total ?? '0');
+    return Number.parseFloat(result?.total ?? '0');
   }
 }

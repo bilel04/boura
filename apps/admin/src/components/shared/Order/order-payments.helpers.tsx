@@ -1,6 +1,7 @@
 import { CreditCard, Banknote } from "lucide-react";
 import { z } from "zod";
 import type { PaymentMethod } from "@/types";
+import { PAYMENT_METHODS } from "@/lib/enums";
 
 // ─── Schemas ──────────────────────────────────────────────────────────────────
 
@@ -9,8 +10,8 @@ export const paymentSchema = z.object({
     .number({ error: "Montant requis" })
     .min(0.01, "Le montant doit être supérieur à 0"),
   discountAmount: z.number().min(0).optional(),
-  paymentMethod: z.enum(["CASH", "CARD", "VIREMENT", "CHEQUE"]),
-  paymentStatus: z.enum(["PAID", "PARTIAL"]),
+  paymentMethod: z.enum(PAYMENT_METHODS),
+  paymentStatus: z.enum(["PAID", "PARTIAL"] as const),
   notes: z.string().optional(),
 });
 

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DELIVERY_TYPES, ORDER_SOURCES, PRODUCT_TYPES } from "@/lib/enums";
 
 const phoneRegex = /^\d{2}\s?\d{3}\s?\d{3}$/;
 
@@ -15,10 +16,10 @@ export const orderSchema = z
       .optional()
       .or(z.literal("")),
 
-    deliveryType: z.enum(["LIVRAISON", "MAGASIN"]),
+    deliveryType: z.enum(DELIVERY_TYPES),
     deliveryDate: z.string().min(1, "La date de livraison est requise"),
     deliveryTime: z.string().optional(),
-    orderSource: z.enum(["PHONE", "MAGASIN"]),
+    orderSource: z.enum(ORDER_SOURCES),
     deliveryZone: z.string().optional(),
     deliveryAddress: z.string().optional(),
     deliveryNotes: z.string().optional(),
@@ -28,7 +29,7 @@ export const orderSchema = z
     if (data.deliveryType === "LIVRAISON" && !data.deliveryZone) {
       ctx.addIssue({
         path: ["deliveryZone"],
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         message: "La zone de livraison est requise",
       });
     }
@@ -46,10 +47,7 @@ export const depositSchema = z.object({
 
 export type DepositFormValues = z.infer<typeof depositSchema>;
 
-// ─── Schemas à ajouter dans order.schema.ts ──────────────────────────────────
-// Indépendants du orderSchema (Draft modal) — aucun couplage
-
-// ── Walk-in : Step 1 & 2 (order info) ─────────────────────────────────────────
+// ─── Walk-in : Step 1 & 2 (order info) ───────────────────────────────────────
 
 export const walkInOrderSchema = z
   .object({
@@ -62,10 +60,10 @@ export const walkInOrderSchema = z
       .optional()
       .or(z.literal("")),
 
-    deliveryType: z.enum(["LIVRAISON", "MAGASIN"]),
+    deliveryType: z.enum(DELIVERY_TYPES),
     deliveryDate: z.string().min(1, "La date est requise"),
     deliveryTime: z.string().optional(),
-    orderSource: z.enum(["PHONE", "MAGASIN"]),
+    orderSource: z.enum(ORDER_SOURCES),
     deliveryPrice: z.number().min(0).optional(),
     deliveryZone: z.string().optional(),
     deliveryAddress: z.string().optional(),
@@ -76,7 +74,7 @@ export const walkInOrderSchema = z
     if (data.deliveryType === "LIVRAISON" && !data.deliveryZone) {
       ctx.addIssue({
         path: ["deliveryZone"],
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         message: "La zone de livraison est requise",
       });
     }
@@ -84,7 +82,7 @@ export const walkInOrderSchema = z
 
 export type WalkInOrderFormValues = z.infer<typeof walkInOrderSchema>;
 
-// ── Walk-in : Step 3 (items) ──────────────────────────────────────────────────
+// ─── Walk-in : Step 3 (items) ─────────────────────────────────────────────────
 
 const walkInItemSchema = z.object({
   bouquetId: z.string().min(1, "L'article est requis"),
@@ -96,7 +94,7 @@ const walkInItemSchema = z.object({
     .number({ error: "La quantité est requise" })
     .int()
     .min(1, "La quantité doit être au moins 1"),
-  productType: z.enum(["BOUQUET", "CUSTOM"]),
+  productType: z.enum(PRODUCT_TYPES),
   thumbnail: z.string().optional(),
 });
 
@@ -106,12 +104,12 @@ export const walkInItemsSchema = z.object({
 
 export type WalkInItemsFormValues = z.infer<typeof walkInItemsSchema>;
 
-// ── Walk-in : Step 4 (payment) ────────────────────────────────────────────────
+// ─── Walk-in : Step 4 (payment) ───────────────────────────────────────────────
 
 export const walkInPaymentSchema = z
   .object({
     discount: z.number().min(0).optional(),
-    paymentStatus: z.enum(["PAID", "PARTIAL", "PENDING"], {
+    paymentStatus: z.enum(["PAID", "PARTIAL", "PENDING"] as const, {
       error: "Le statut de paiement est requis",
     }),
     paidAmount: z.number().min(0, "Le montant ne peut pas être négatif"),
@@ -121,14 +119,14 @@ export const walkInPaymentSchema = z
     if (data.paymentStatus === "PAID" && data.paidAmount <= 0) {
       ctx.addIssue({
         path: ["paidAmount"],
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         message: "Le montant payé est requis pour une commande soldée",
       });
     }
     if (data.paymentStatus === "PARTIAL" && data.paidAmount <= 0) {
       ctx.addIssue({
         path: ["paidAmount"],
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         message: "Saisissez le montant partiel reçu",
       });
     }

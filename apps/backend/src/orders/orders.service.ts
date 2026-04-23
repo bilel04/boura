@@ -23,17 +23,27 @@ import {
   ORDER_CREATED_EVENT,
   OrderCreatedEvent,
 } from 'src/notifications/events/order-created.event';
+import {
+  MovementType,
+  StockMovement,
+} from 'src/products/entities/stock-movements/stock-movements.entity';
 import { RedisService } from 'src/redis/redis.service';
 import { Between, DataSource, Repository } from 'typeorm';
 import { Bouquet } from '../bouquets/entities/bouquet.entity';
 import { Product } from '../products/entities/product.entity';
+import { ApplyDiscountDto } from './dto/apply-discount.dto';
 import { CreateDraftOrderDto } from './dto/create-draft.dto';
 import { CreateOrderDto } from './dto/create-order.dto';
+import { CreateWalkInOrderDto } from './dto/create-walk-in-order.dto';
 import { FindAllOrdersDto } from './dto/find-all-orders.dto';
 import { PaginatedResponseDto } from './dto/paginated-orders.dto';
 import { UpdateStatusDto } from './dto/update-status.dto';
 import { OrderItem, ProductType } from './entities/order-item.entity';
-import { OrderPayment, PaymentMethod } from './entities/order-payment.entity';
+import {
+  OrderPayment,
+  PaymentMethod,
+  PaymentType,
+} from './entities/order-payment.entity';
 import {
   DeliveryType,
   Order,
@@ -41,13 +51,6 @@ import {
   OrderStatus,
   PaymentStatus,
 } from './entities/order.entity';
-import { ApplyDiscountDto } from './dto/apply-discount.dto';
-import { CreateWalkInOrderDto } from './dto/create-walk-in-order.dto';
-import { ProductsService } from 'src/products/products.service';
-import {
-  MovementType,
-  StockMovement,
-} from 'src/products/entities/stock-movements/stock-movements.entity';
 
 @Injectable()
 export class OrdersService {
@@ -730,13 +733,19 @@ export class OrdersService {
 
       // ─── 5. Paiement ───────────────────────────────────────────────────────
       if (dto.paymentStatus !== PaymentStatus.PENDING) {
+        // Le type est déterminé côté serveur selon le statut : PAID → PAYMENT, sinon DEPOSIT
+        const paymentType =
+          dto.paymentStatus === PaymentStatus.PAID
+            ? PaymentType.PAYMENT
+            : PaymentType.DEPOSIT;
+
         await manager.save(
           manager.create(OrderPayment, {
             orderId: savedOrder.id,
             amount: dto.paymentAmount,
             discountAmount,
             paymentMethod: PaymentMethod.CASH,
-            paymentType: dto.paymentType,
+            paymentType,
             paymentStatus: dto.paymentStatus,
             notes: dto.paymentNotes,
           }),

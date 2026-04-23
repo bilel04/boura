@@ -1,17 +1,12 @@
 import {
   IsEnum,
   IsIn,
-  IsNotEmpty,
   IsNumber,
   IsOptional,
   IsString,
-  IsUUID,
   Min,
 } from 'class-validator';
-import {
-  PaymentMethod,
-  PaymentType,
-} from 'src/orders/entities/order-payment.entity';
+import { PaymentMethod } from 'src/orders/entities/order-payment.entity';
 import { PaymentStatus } from 'src/orders/entities/order.entity';
 
 export class CreateOrderPaymentDto {
@@ -22,14 +17,10 @@ export class CreateOrderPaymentDto {
   @IsNumber()
   @Min(0)
   @IsOptional()
-  discountAmount?: number; // remise appliquée au moment du paiement
+  discountAmount?: number;
 
   @IsEnum(PaymentMethod)
   paymentMethod!: PaymentMethod;
-
-  @IsEnum(PaymentType)
-  @IsOptional()
-  paymentType?: PaymentType;
 
   @IsIn(['PAID', 'PARTIAL'], {
     message: 'Le statut doit être PAID ou PARTIAL',

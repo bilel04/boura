@@ -816,8 +816,6 @@ export function CreateWalkInOrderModal({
         discountAmount: paymentValues.discount || undefined,
         paymentNotes: paymentValues.paymentNotes || undefined,
         paymentStatus: paymentValues.paymentStatus,
-        paymentType:
-          paymentValues.paymentStatus === "PAID" ? "PAYMENT" : "DEPOSIT",
       });
 
       toast.success(`Commande ${order.orderNumber} confirmée et payée`);
