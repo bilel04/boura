@@ -49,7 +49,8 @@ export const createBouquetSchema = z.object({
   compositions: z.array(compositionItemSchema).optional(),
 });
 
-export type CreateBouquetDto = z.infer<typeof createBouquetSchema>;
+export type CreateBouquetDto = z.output<typeof createBouquetSchema>;
+export type CreateBouquetInput = z.input<typeof createBouquetSchema>;
 
 // ─── UpdateBouquetDto ─────────────────────────────────────────────────────────
 

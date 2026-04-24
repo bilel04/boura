@@ -10,7 +10,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useDebounce } from "@/hooks/useDebounce";
-import { useActivateBouquet, useBouquets, useDeleteBouquet } from "@/queries/bouquets";
+import {
+  useActivateBouquet,
+  useBouquets,
+  useDeleteBouquet,
+} from "@/queries/bouquets";
 import {
   DEFAULT_BOUQUET_FILTERS,
   type Bouquet,
@@ -21,6 +25,14 @@ import { Plus, Search, X } from "lucide-react";
 import { useState } from "react";
 import { BouquetsSkeleton } from "./BouquetsSkeleton";
 import { BouquetsTable } from "./BouquetsTable";
+import dynamic from "next/dynamic";
+
+const CreateBouquetFlow = dynamic(
+  () => import("./CreateBouquetFlow").then((mod) => mod.CreateBouquetFlow ),
+  {
+    ssr: false,
+  },
+);
 
 const STATUS_OPTIONS: { value: BouquetStatus | "all"; label: string }[] = [
   { value: "all", label: "Statut : Tous" },
@@ -52,6 +64,7 @@ export function BouquetsView() {
   const { data, isLoading } = useBouquets(queryFilters, page);
   const activateMutation = useActivateBouquet();
   const deleteMutation = useDeleteBouquet();
+   const [createOpen, setCreateOpen] = useState(false);
 
   function handleActivate(bouquet: Bouquet) {
     setActivatingId(bouquet.id);
@@ -77,7 +90,8 @@ export function BouquetsView() {
   const totalPages = data?.totalPages ?? 1;
 
   return (
-    <div className="flex flex-col gap-6">
+    <>
+      <div className="flex flex-col gap-6">
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
           <div>
@@ -90,7 +104,7 @@ export function BouquetsView() {
           </div>
         </div>
         <div>
-          <Button className="bg-[#2d5f3f] hover:bg-[#234d32] text-white gap-2 md:w-auto">
+          <Button className="bg-[#2d5f3f] hover:bg-[#234d32] text-white gap-2 md:w-auto" onClick={() => setCreateOpen(true)}>
             <Plus className="h-4 w-4" />
             Ajouter un Bouquet
           </Button>
@@ -194,5 +208,11 @@ export function BouquetsView() {
           />
         )}
       </div>
+
+      <CreateBouquetFlow
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+      />
+    </>
   );
 }
