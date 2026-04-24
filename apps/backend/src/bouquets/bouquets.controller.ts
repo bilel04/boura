@@ -15,7 +15,7 @@ import { BouquetsService } from './bouquets.service';
 import { CreateBouquetDto } from './dto/create-bouquet.dto';
 import { UpdateBouquetDto } from './dto/update-bouquet.dto';
 import { AddCompositionDto } from './dto/add-composition.dto';
-import { Bouquet } from './entities/bouquet.entity';
+import { Bouquet, BouquetStatus } from './entities/bouquet.entity';
 import { BouquetComposition } from './entities/bouquet-composition.entity';
 import { Public } from '../auth/decorators/public.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -118,6 +118,27 @@ export class BouquetsPublicController {
 @Roles(Role.ADMIN)
 export class BouquetsAdminController {
   constructor(private readonly bouquetsService: BouquetsService) {}
+
+  @Get()
+  async findAll(
+    @Query('page') page: number = 1,
+    @Query('limit') limit: number = 10,
+    @Query('search') search?: string,
+    @Query('status') status?: BouquetStatus,
+    @Query('categoryId') categoryId?: string,
+    @Query('sortBy') sortBy?: string,
+    @Query('order') order?: 'ASC' | 'DESC',
+  ) {
+    return this.bouquetsService.findAllAdmin({
+      page: Number(page),
+      limit: Number(limit),
+      search,
+      status,
+      categoryId,
+      sortBy,
+      order,
+    });
+  }
 
   @Get('search')
   @ApiOperation({ summary: 'Recherche bouquets pour autocomplete (admin)' })

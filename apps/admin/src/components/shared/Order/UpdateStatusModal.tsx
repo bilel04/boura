@@ -22,9 +22,9 @@ import { OrderStatusBadge } from "./StatusBadge";
 import { toast } from "sonner";
 
 interface UpdateStatusModalProps {
-  order: Order;
-  open: boolean;
-  onClose: () => void;
+  readonly order: Order;
+  readonly open: boolean;
+  readonly onClose: () => void;
 }
 
 export function UpdateStatusModal({

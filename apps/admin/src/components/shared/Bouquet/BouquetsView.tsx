@@ -1,0 +1,198 @@
+"use client";
+
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { useDebounce } from "@/hooks/useDebounce";
+import { useActivateBouquet, useBouquets, useDeleteBouquet } from "@/queries/bouquets";
+import {
+  DEFAULT_BOUQUET_FILTERS,
+  type Bouquet,
+  type BouquetFilters,
+  type BouquetStatus,
+} from "@/types/bouquet";
+import { Plus, Search, X } from "lucide-react";
+import { useState } from "react";
+import { BouquetsSkeleton } from "./BouquetsSkeleton";
+import { BouquetsTable } from "./BouquetsTable";
+
+const STATUS_OPTIONS: { value: BouquetStatus | "all"; label: string }[] = [
+  { value: "all", label: "Statut : Tous" },
+  { value: "available", label: "Disponible" },
+  { value: "on_order", label: "Sur commande" },
+  { value: "out_of_stock", label: "Rupture" },
+];
+
+const SORT_OPTIONS = [
+  { value: "created_at:DESC", label: "Plus récent" },
+  { value: "created_at:ASC", label: "Plus ancien" },
+  { value: "price:ASC", label: "Prix croissant" },
+  { value: "price:DESC", label: "Prix décroissant" },
+  { value: "name:ASC", label: "Nom A→Z" },
+  { value: "name:DESC", label: "Nom Z→A" },
+];
+
+export function BouquetsView() {
+  const [filters, setFilters] = useState<BouquetFilters>(
+    DEFAULT_BOUQUET_FILTERS,
+  );
+  const [page, setPage] = useState(1);
+  const [activatingId, setActivatingId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  const debouncedSearch = useDebounce(filters.search, 350);
+  const queryFilters = { ...filters, search: debouncedSearch };
+
+  const { data, isLoading } = useBouquets(queryFilters, page);
+  const activateMutation = useActivateBouquet();
+  const deleteMutation = useDeleteBouquet();
+
+  function handleActivate(bouquet: Bouquet) {
+    setActivatingId(bouquet.id);
+    activateMutation.mutate(bouquet.id, {
+      onSettled: () => setActivatingId(null),
+    });
+  }
+
+  function handleDelete(bouquet: Bouquet) {
+    setDeletingId(bouquet.id);
+    deleteMutation.mutate(bouquet.id, {
+      onSettled: () => setDeletingId(null),
+    });
+  }
+
+  function handleFilters(patch: Partial<BouquetFilters>) {
+    setFilters((f) => ({ ...f, ...patch }));
+    setPage(1);
+  }
+
+  const bouquets = data?.data ?? [];
+  const total = data?.total ?? 0;
+  const totalPages = data?.totalPages ?? 1;
+
+  return (
+    <div className="flex flex-col gap-6">
+        {/* Header */}
+        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+          <div>
+            <h1 className="text-3xl font-bold text-gray-900">
+              Gestion des Bouquets
+            </h1>
+            <p className="mt-1 text-sm text-gray-500">
+              Gérez votre catalogue floral et suivez vos stocks en temps réel.
+            </p>
+          </div>
+        </div>
+        <div>
+          <Button className="bg-[#2d5f3f] hover:bg-[#234d32] text-white gap-2 md:w-auto">
+            <Plus className="h-4 w-4" />
+            Ajouter un Bouquet
+          </Button>
+        </div>
+
+        {/* Filters bar */}
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3 flex-wrap rounded-xl border bg-white px-5 py-3">
+          <span className="text-xs font-semibold uppercase tracking-widest text-gray-400">
+            Filtrer par
+          </span>
+          <div className="hidden sm:block h-4 w-px bg-gray-200" />
+
+          {/* Status */}
+          <Select
+            value={filters.status ?? "all"}
+            onValueChange={(v) =>
+              handleFilters({
+                status: v === "all" ? undefined : (v as BouquetStatus),
+              })
+            }
+          >
+            <SelectTrigger className="text-sm border-0 shadow-none px-2 w-auto gap-1 focus:ring-0">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {STATUS_OPTIONS.map((opt) => (
+                <SelectItem key={opt.value} value={opt.value}>
+                  {opt.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          {/* Sort */}
+          <Select
+            value={`${filters.sortBy}:${filters.order}`}
+            onValueChange={(v) => {
+              const idx = v.lastIndexOf(":");
+              handleFilters({
+                sortBy: v.slice(0, idx) as BouquetFilters["sortBy"],
+                order: v.slice(idx + 1) as "ASC" | "DESC",
+              });
+            }}
+          >
+            <SelectTrigger className="h-8 text-sm border-0 shadow-none px-2 w-auto gap-1 focus:ring-0">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {SORT_OPTIONS.map((opt) => (
+                <SelectItem key={opt.value} value={opt.value}>
+                  {opt.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          <div className="sm:ml-auto flex items-center gap-2 flex-wrap">
+            {/* Search */}
+            <div className="relative flex-1 sm:flex-none">
+              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400" />
+              <Input
+                placeholder="Rechercher par nom ou SKU..."
+                value={filters.search}
+                onChange={(e) => handleFilters({ search: e.target.value })}
+                className="pl-8 h-8 text-sm w-full sm:w-56"
+              />
+            </div>
+
+            {/* Reset */}
+            {(filters.status || filters.search) && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setFilters(DEFAULT_BOUQUET_FILTERS);
+                  setPage(1);
+                }}
+                className="text-xs text-gray-400 hover:text-gray-600 h-8"
+              >
+                <X className="w-4 h-4"></X>Réinitialiser
+              </Button>
+            )}
+          </div>
+        </div>
+
+        {/* Table */}
+        {isLoading ? (
+          <BouquetsSkeleton />
+        ) : (
+          <BouquetsTable
+            bouquets={bouquets}
+            total={total}
+            page={page}
+            totalPages={totalPages}
+            onPageChange={setPage}
+            onActivate={handleActivate}
+            activatingId={activatingId}
+            onEdit={() => {}}
+            onDelete={handleDelete}
+            deletingId={deletingId}
+          />
+        )}
+      </div>
+  );
+}

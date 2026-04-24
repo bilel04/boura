@@ -3,8 +3,8 @@ import { cn } from "@/lib/utils";
 import { OrderStatus } from "@/types";
 
 interface OrderStatusBadgeProps {
-  status: OrderStatus;
-  size?: "sm" | "md";
+  readonly status: OrderStatus;
+  readonly size?: "sm" | "md";
 }
 
 export function OrderStatusBadge({

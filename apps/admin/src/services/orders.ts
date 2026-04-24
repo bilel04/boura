@@ -1,7 +1,6 @@
 import { api } from "@/lib/api/axios";
 import type {
   ApplyDiscountDto,
-  BouquetSearchResponse,
   CreateDepositDto,
   CreateDraftOrderDto,
   CreateOrderPaymentDto,
@@ -99,17 +98,6 @@ export const ordersService = {
   },
 };
 
-// ─── Bouquets (autocomplete) ──────────────────────────────────────────────────
-
-export const bouquetsService = {
-  search: async (q: string, page: number): Promise<BouquetSearchResponse> => {
-    const { data } = await api.get<BouquetSearchResponse>(
-      `/admin/bouquets/search`,
-      { params: { q, page, limit: 10 } },
-    );
-    return data;
-  },
-};
 
 // ─── Delivery Zones ───────────────────────────────────────────────────────────
 

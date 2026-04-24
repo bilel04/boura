@@ -226,26 +226,7 @@ export interface WeeklySale {
   revenue: number;
 }
 
-// ─── Bouquet Search (autocomplete) ───────────────────────────────────────────
 
-export interface BouquetSearchResult {
-  id: string;
-  name: string;
-  calculatedPrice: number;
-  thumbnail: string | null;
-}
-
-export interface BouquetSearchResponse {
-  data: BouquetSearchResult[];
-  pagination: {
-    page: number;
-    limit: number;
-    total: number;
-    hasMore: boolean;
-  };
-}
-
-// ─── Products / Bouquets ─────────────────────────────────────────────────────
 
 export interface Category {
   id: string;
@@ -253,19 +234,6 @@ export interface Category {
   slug: string;
   description?: string;
   image_url?: string;
-  created_at: string;
-}
-
-export interface Bouquet {
-  id: string;
-  name: string;
-  slug: string;
-  description: string;
-  price: number;
-  stock: number;
-  category: Category;
-  images: string[];
-  is_active: boolean;
   created_at: string;
 }
 

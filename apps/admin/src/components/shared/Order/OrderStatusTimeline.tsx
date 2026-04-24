@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import { Order, OrderStatus } from "@/types";
 
 interface OrderStatusTimelineProps {
-  order: Order;
+  readonly order: Order;
 }
 
 export function OrderStatusTimeline({ order }: OrderStatusTimelineProps) {
@@ -22,7 +22,7 @@ export function OrderStatusTimeline({ order }: OrderStatusTimelineProps) {
   ): "completed" | "current" | "upcoming" => {
     if (isCancelled) {
       const statusIdx = STATUS_ORDER.indexOf(status);
-      const currentIdx = STATUS_ORDER.indexOf(order.status as OrderStatus);
+      const currentIdx = STATUS_ORDER.indexOf(order.status);
       if (statusIdx < currentIdx) return "completed";
       if (statusIdx === currentIdx) return "current";
       return "upcoming";

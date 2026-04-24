@@ -11,6 +11,12 @@ import {
 import { Category } from '../../categories/entities/category.entity';
 import { BouquetComposition } from './bouquet-composition.entity';
 
+export enum BouquetStatus {
+  AVAILABLE = 'available',
+  ON_ORDER = 'on_order',
+  OUT_OF_STOCK = 'out_of_stock',
+}
+
 @Entity('bouquets')
 export class Bouquet {
   @PrimaryGeneratedColumn('uuid')
@@ -32,12 +38,16 @@ export class Bouquet {
   @Column({ type: 'decimal', precision: 10, scale: 2, nullable: true })
   price?: number; // Null = calculé automatiquement
 
-
   @Column({ default: false, name: 'is_featured' })
   isFeatured!: boolean;
 
-  @Column({ default: true, name: 'is_available' })
-  isAvailable!: boolean;
+  @Column({
+    type: 'enum',
+    enum: BouquetStatus,
+    default: BouquetStatus.AVAILABLE,
+    name: 'status',
+  })
+  status!: BouquetStatus;
 
   @OneToMany(() => BouquetComposition, (composition) => composition.bouquet, {
     eager: true,
@@ -58,6 +68,11 @@ export class Bouquet {
   @UpdateDateColumn({ name: 'updated_at' })
   updatedAt?: Date;
 
+
+  get isAvailable(): boolean {
+    return this.status === BouquetStatus.AVAILABLE;
+  }
+  
   // Helper: Prix calculé ou manuel
   get calculated_price(): number {
     if (this.price !== null && this.price !== undefined) {

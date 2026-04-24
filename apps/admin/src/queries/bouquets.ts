@@ -1,19 +1,119 @@
-import { bouquetsService } from "@/services/orders";
-import { useInfiniteQuery } from "@tanstack/react-query";
+import {
+  useInfiniteQuery,
+  useQuery,
+  useMutation,
+  useQueryClient,
+} from "@tanstack/react-query";
+
+import type {
+  CreateBouquetDto,
+  UpdateBouquetDto,
+} from "@/schemas/bouquet.schema";
+import { bouquetService } from "@/services/bouquets";
+import {
+  Bouquet,
+  BouquetFilters,
+  PAGE_SIZE_BOUQUET,
+  PaginatedBouquets,
+} from "@/types/bouquet";
+
+// ─── Query Keys ──────────────────────────────────────────────────────────────
 
 export const bouquetKeys = {
+  all: ["bouquets"] as const,
   search: (q: string) => ["bouquets", "search", q] as const,
+  lists: () => [...bouquetKeys.all, "list"] as const,
+  list: (filters?: Partial<BouquetFilters>, page?: number) =>
+    [...bouquetKeys.lists(), filters, page] as const,
+  detail: (id: string) => [...bouquetKeys.all, "detail", id] as const,
 };
 
 export function useBouquetSearch(q: string) {
   return useInfiniteQuery({
     queryKey: bouquetKeys.search(q),
-    queryFn: ({ pageParam }) => bouquetsService.search(q, pageParam as number),
+    queryFn: ({ pageParam }) => bouquetService.search(q, pageParam),
     initialPageParam: 1,
     getNextPageParam: (lastPage) =>
-      lastPage.pagination.hasMore
-        ? lastPage.pagination.page + 1
-        : undefined,
+      lastPage.pagination.hasMore ? lastPage.pagination.page + 1 : undefined,
     enabled: q.length >= 2,
+  });
+}
+
+// ─── Queries ─────────────────────────────────────────────────────────────────
+
+export function useBouquets(filters: Partial<BouquetFilters>, page: number) {
+  return useQuery<PaginatedBouquets>({
+    queryKey: bouquetKeys.list(filters, page),
+    queryFn: () => {
+      const params: Record<string, string | number | undefined> = {
+        page,
+        limit: PAGE_SIZE_BOUQUET,
+      };
+
+      if (filters.search) params.search = filters.search;
+      if (filters.status) params.status = filters.status;
+      if (filters.categoryId) params.categoryId = filters.categoryId;
+      if (filters.sortBy) params.sortBy = filters.sortBy;
+      if (filters.order) params.order = filters.order;
+
+      return bouquetService.getAll(params);
+    },
+    staleTime: 30_000,
+    placeholderData: (prev) => prev, // garde les données précédentes pendant le chargement de la nouvelle page
+  });
+}
+
+export function useBouquet(id: string) {
+  return useQuery<Bouquet>({
+    queryKey: bouquetKeys.detail(id),
+    queryFn: () => bouquetService.getById(id),
+    enabled: Boolean(id),
+    staleTime: 60_000,
+  });
+}
+
+// ─── Mutations ────────────────────────────────────────────────────────────────
+
+export function useCreateBouquet() {
+  const queryClient = useQueryClient();
+  return useMutation<Bouquet, Error, CreateBouquetDto>({
+    mutationFn: (dto) => bouquetService.create(dto),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: bouquetKeys.lists() });
+    },
+  });
+}
+
+export function useUpdateBouquet(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation<Bouquet, Error, UpdateBouquetDto>({
+    mutationFn: (dto) => bouquetService.update(id, dto),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(bouquetKeys.detail(id), updated);
+      queryClient.invalidateQueries({ queryKey: bouquetKeys.lists() });
+    },
+  });
+}
+
+export function useActivateBouquet() {
+  const queryClient = useQueryClient();
+  return useMutation<Bouquet, Error, string>({
+    mutationFn: (id) =>
+      bouquetService.update(id, { isFeatured: true, status: "available" }),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(bouquetKeys.detail(updated.id), updated);
+      queryClient.invalidateQueries({ queryKey: bouquetKeys.lists() });
+    },
+  });
+}
+
+export function useDeleteBouquet() {
+  const queryClient = useQueryClient();
+  return useMutation<{ message: string }, Error, string>({
+    mutationFn: (id) => bouquetService.remove(id),
+    onSuccess: (_res, id) => {
+      queryClient.removeQueries({ queryKey: bouquetKeys.detail(id) });
+      queryClient.invalidateQueries({ queryKey: bouquetKeys.lists() });
+    },
   });
 }

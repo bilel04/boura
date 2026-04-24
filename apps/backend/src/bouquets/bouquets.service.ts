@@ -12,7 +12,7 @@ import { AddCompositionDto } from './dto/add-composition.dto';
 import { CreateBouquetDto } from './dto/create-bouquet.dto';
 import { UpdateBouquetDto } from './dto/update-bouquet.dto';
 import { BouquetComposition } from './entities/bouquet-composition.entity';
-import { Bouquet } from './entities/bouquet.entity';
+import { Bouquet, BouquetStatus } from './entities/bouquet.entity';
 import { RedisService } from 'src/redis/redis.service';
 
 interface FindAllParams {
@@ -25,21 +25,87 @@ interface FindAllParams {
   sortBy?: 'price_asc' | 'price_desc' | 'name_asc' | 'name_desc' | 'newest';
 }
 
+interface FindAllAdminParams {
+  page: number;
+  limit: number;
+  search?: string;
+  status?: BouquetStatus;
+  categoryId?: string;
+  sortBy?: string;
+  order?: 'ASC' | 'DESC';
+}
+
 @Injectable()
 export class BouquetsService {
   private readonly logger = new Logger(BouquetsService.name);
 
   constructor(
     @InjectRepository(Bouquet)
-    private bouquetsRepository: Repository<Bouquet>,
+    private readonly bouquetsRepository: Repository<Bouquet>,
     @InjectRepository(BouquetComposition)
-    private compositionsRepository: Repository<BouquetComposition>,
+    private readonly compositionsRepository: Repository<BouquetComposition>,
     @InjectRepository(Product)
-    private productsRepository: Repository<Product>,
+    private readonly productsRepository: Repository<Product>,
     @InjectRepository(Category)
-    private categoriesRepository: Repository<Category>,
-    private redisService: RedisService,
+    private readonly categoriesRepository: Repository<Category>,
+    private readonly redisService: RedisService,
   ) {}
+
+  async findAllAdmin(params: FindAllAdminParams) {
+    const {
+      page = 1,
+      limit = 10,
+      search,
+      status,
+      categoryId,
+      sortBy = 'created_at',
+      order = 'DESC',
+    } = params;
+
+    const query = this.bouquetsRepository
+      .createQueryBuilder('bouquet')
+      .leftJoinAndSelect('bouquet.category', 'category')
+      .leftJoinAndSelect('bouquet.compositions', 'compositions')
+      .leftJoinAndSelect('compositions.product', 'product');
+
+    if (search) {
+      query.andWhere(
+        '(bouquet.name ILIKE :search OR bouquet.description ILIKE :search)',
+        { search: `%${search}%` },
+      );
+    }
+
+    if (status) {
+      query.andWhere('bouquet.status = :status', { status });
+    }
+
+    if (categoryId) {
+      query.andWhere('bouquet.categoryId = :categoryId', { categoryId });
+    }
+
+    const sortMap: Record<string, string> = {
+      name: 'bouquet.name',
+      price: 'bouquet.price',
+      created_at: 'bouquet.createdAt',
+    };
+
+    query
+      .orderBy(sortMap[sortBy] ?? 'bouquet.createdAt', order)
+      .addOrderBy('bouquet.id', 'ASC'); // tie-breaker
+
+    const skip = (page - 1) * limit;
+    query.skip(skip).take(limit);
+
+    const [data, total] = await query.getManyAndCount();
+
+    return {
+      data,
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+    };
+  }
 
   async findAllPaginated(params: FindAllParams) {
     const {
@@ -152,7 +218,9 @@ export class BouquetsService {
       .leftJoinAndSelect('bouquet.category', 'category')
       .leftJoinAndSelect('bouquet.compositions', 'compositions')
       .leftJoinAndSelect('compositions.product', 'product')
-      .where('bouquet.is_available = :available', { available: true });
+      .where('bouquet.status = :available', {
+        available: BouquetStatus.AVAILABLE,
+      });
 
     if (categorySlug) {
       queryBuilder.andWhere('category.slug = :slug', { slug: categorySlug });
@@ -172,7 +240,7 @@ export class BouquetsService {
     if (cached) return cached;
 
     const featuredBouquets = await this.bouquetsRepository.find({
-      where: { isFeatured: true, isAvailable: true },
+      where: { isFeatured: true, status: BouquetStatus.AVAILABLE },
       relations: ['category', 'compositions', 'compositions.product'],
       order: { createdAt: 'DESC' },
       take: 6, // Max 6 featured
@@ -189,7 +257,7 @@ export class BouquetsService {
       .leftJoinAndSelect('bouquet.compositions', 'compositions')
       .leftJoinAndSelect('compositions.product', 'product')
       .where('bouquet.name ILIKE :q', { q: `%${q}%` })
-      .andWhere('bouquet.is_available = true')
+      .andWhere('bouquet.status = :available', { available: 'available' })
       .orderBy('bouquet.name', 'ASC')
       .skip((page - 1) * limit)
       .take(limit);
@@ -300,7 +368,7 @@ export class BouquetsService {
   async remove(id: string): Promise<{ message: string }> {
     const bouquet = await this.findOne(id);
 
-    await this.bouquetsRepository.update(id, { isAvailable: false });
+    await this.bouquetsRepository.update(id, { isFeatured: false, status: BouquetStatus.OUT_OF_STOCK });
     this.logger.log(`Bouquet désactivé: "${bouquet.name}" (ID: ${id})`);
 
     await Promise.all([

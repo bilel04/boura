@@ -16,7 +16,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Loader2, Plus, CreditCard, Banknote, CheckCircle } from "lucide-react";
+import { Tag, Loader2, Plus, CreditCard, Banknote, CheckCircle } from "lucide-react";
 import {
   useOrderPayments,
   useRecordDeposit,
@@ -34,7 +34,6 @@ import {
 } from "./order-payments.helpers";
 
 import { ApplyDiscountModal } from "./ApplyDiscountModal";
-import { Tag } from "lucide-react"; // ajouter Tag aux imports lucide
 
 // ─── Record Deposit Modal (DRAFT only) ───────────────────────────────────────
 
