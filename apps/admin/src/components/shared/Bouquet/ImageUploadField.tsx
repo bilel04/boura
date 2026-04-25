@@ -2,12 +2,12 @@
 
 import { useRef, useState } from "react";
 import Image from "next/image";
-import { ImagePlus, Loader2, X } from "lucide-react";
+import { ImagePlus, Loader2, X, Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useImageUpload } from "@/hooks/useImageUpload";
 
 interface ImageUploadFieldProps {
-  readonly value?: string; // URL actuelle
+  readonly value?: string;
   readonly onChange: (url: string) => void;
   readonly onClear: () => void;
 }
@@ -19,12 +19,16 @@ export function ImageUploadField({
 }: ImageUploadFieldProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
-  const { upload, isUploading, error } = useImageUpload();
+  const [localPreview, setLocalPreview] = useState<string | null>(null);
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
 
-  async function handleFile(file: File) {
+  const { upload, isUploading, progress, error } = useImageUpload();
+
+  function handleFile(file: File) {
     if (!file.type.startsWith("image/")) return;
-    const result = await upload(file);
-    onChange(result.url);
+    if (localPreview) URL.revokeObjectURL(localPreview);
+    setPendingFile(file);
+    setLocalPreview(URL.createObjectURL(file));
   }
 
   function handleDrop(e: React.DragEvent) {
@@ -34,31 +38,104 @@ export function ImageUploadField({
     if (file) handleFile(file);
   }
 
+  async function handleConfirm() {
+    if (!pendingFile) return;
+    const result = await upload(pendingFile);
+    if (localPreview) URL.revokeObjectURL(localPreview);
+    setLocalPreview(null);
+    setPendingFile(null);
+    onChange(result.url);
+  }
+
+  function handleCancelPending() {
+    if (localPreview) URL.revokeObjectURL(localPreview);
+    setLocalPreview(null);
+    setPendingFile(null);
+  }
+
+  function handleClear() {
+    if (localPreview) URL.revokeObjectURL(localPreview);
+    setLocalPreview(null);
+    setPendingFile(null);
+    onClear();
+  }
+
   return (
     <div className="space-y-2">
-      {value ? (
-        /* Preview */
+      {value && (
+        /* ── Thumbnail après upload réussi ─────────────────────────── */
         <div
-          className="relative rounded-xl overflow-hidden border border-gray-200 bg-gray-50"
+          className="relative rounded-xl overflow-hidden border border-gray-200 bg-gray-100"
           style={{ animation: "fade-in-scale 0.3s ease both" }}
         >
-          <Image
-            src={value}
-            alt="Aperçu"
-            width={400}
-            height={200}
-            className="w-full h-44 object-cover"
-          />
+          <div className="w-full h-44 flex items-center justify-center bg-gray-100">
+            <Image
+              src={value}
+              alt="Aperçu"
+              width={400}
+              height={176}
+              className="w-full h-44 object-contain"
+            />
+          </div>
           <button
             type="button"
-            onClick={onClear}
+            onClick={handleClear}
             className="absolute top-2 right-2 rounded-full bg-white/90 p-1.5 shadow hover:bg-white transition-colors"
           >
             <X className="h-4 w-4 text-gray-600" />
           </button>
         </div>
-      ) : (
-        /* Drop zone */
+      )}
+      {!value && isUploading && (
+        /* ── Upload en cours ───────────────────────────────────────── */
+        <div className="w-full h-44 rounded-xl border-2 border-dashed border-[#2d5f3f] bg-[#eaf1ec]/50 flex flex-col items-center justify-center gap-2">
+          <Loader2 className="h-6 w-6 text-[#2d5f3f] animate-spin" />
+          <span className="text-xs text-gray-500">
+            {progress === "compressing"
+              ? "Optimisation..."
+              : "Upload en cours..."}
+          </span>
+          <div className="flex gap-1.5">
+            <span
+              className={cn(
+                "h-1.5 w-1.5 rounded-full transition-colors",
+                progress === "compressing" ? "bg-[#2d5f3f]" : "bg-gray-300",
+              )}
+            />
+            <span
+              className={cn(
+                "h-1.5 w-1.5 rounded-full transition-colors",
+                progress === "uploading" ? "bg-[#2d5f3f]" : "bg-gray-300",
+              )}
+            />
+          </div>
+        </div>
+      )}
+      {!value && !isUploading && pendingFile && (
+        /* ── Preview local en attente de confirmation ──────────────── */
+        <div
+          className="relative rounded-xl overflow-hidden border-2 border-dashed border-[#2d5f3f] bg-gray-100"
+          style={{ animation: "fade-in-scale 0.3s ease both" }}
+        >
+          <div className="w-full h-44 flex items-center justify-center bg-gray-100">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={localPreview!}
+              alt="Aperçu"
+              className="w-full h-44 object-contain"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={handleCancelPending}
+            className="absolute top-2 right-2 rounded-full bg-white/90 p-1.5 shadow hover:bg-white transition-colors"
+          >
+            <X className="h-4 w-4 text-gray-600" />
+          </button>
+        </div>
+      )}
+      {!value && !isUploading && !pendingFile && (
+        /* ── Drop zone ─────────────────────────────────────────────── */
         <button
           type="button"
           onClick={() => inputRef.current?.click()}
@@ -68,32 +145,34 @@ export function ImageUploadField({
           }}
           onDragLeave={() => setIsDragging(false)}
           onDrop={handleDrop}
-          disabled={isUploading}
           className={cn(
             "w-full h-36 rounded-xl border-2 border-dashed flex flex-col items-center justify-center gap-2 transition-all",
             isDragging
               ? "border-[#2d5f3f] bg-[#eaf1ec]"
               : "border-gray-200 bg-gray-50 hover:border-[#2d5f3f] hover:bg-[#eaf1ec]/50",
-            isUploading && "opacity-60 cursor-not-allowed",
           )}
         >
-          {isUploading ? (
-            <>
-              <Loader2 className="h-6 w-6 text-[#2d5f3f] animate-spin" />
-              <span className="text-xs text-gray-500">Upload en cours...</span>
-            </>
-          ) : (
-            <>
-              <ImagePlus className="h-6 w-6 text-gray-400" />
-              <span className="text-xs text-gray-500">
-                Glisser une image ou{" "}
-                <span className="text-[#2d5f3f] font-medium">parcourir</span>
-              </span>
-              <span className="text-[10px] text-gray-400">
-                JPG, PNG, WEBP — max 5 Mo
-              </span>
-            </>
-          )}
+          <ImagePlus className="h-6 w-6 text-gray-400" />
+          <span className="text-xs text-gray-500">
+            Glisser une image ou{" "}
+            <span className="text-[#2d5f3f] font-medium">parcourir</span>
+          </span>
+          <span className="text-[10px] text-gray-400">
+            JPG, PNG, WEBP — optimisé automatiquement
+          </span>
+        </button>
+      )}
+
+      {/* Bouton Confirmer — visible uniquement quand une image est en attente */}
+      {pendingFile && !isUploading && (
+        <button
+          type="button"
+          onClick={handleConfirm}
+          className="w-full flex items-center justify-center gap-2 py-2 rounded-xl bg-[#2d5f3f] hover:bg-[#234d32] text-white text-sm font-medium transition-colors"
+          style={{ animation: "fade-in-up 0.2s ease both" }}
+        >
+          <Check className="h-4 w-4" />
+          Confirmer la photo
         </button>
       )}
 

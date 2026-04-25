@@ -343,7 +343,7 @@ export function CreateBouquetInfoDrawer({
                       variant="outline"
                       onClick={handleClose}
                       disabled={mutation.isPending}
-                      className="w-full mb-5"
+                      className="w-full mb-6"
                     >
                       Annuler
                     </Button>
