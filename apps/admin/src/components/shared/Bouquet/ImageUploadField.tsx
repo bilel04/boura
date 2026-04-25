@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import Image from "next/image";
 import { ImagePlus, Loader2, X, Check } from "lucide-react";
+import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useImageUpload } from "@/hooks/useImageUpload";
 
@@ -45,6 +46,7 @@ export function ImageUploadField({
     setLocalPreview(null);
     setPendingFile(null);
     onChange(result.url);
+    toast.success("Image téléchargée avec succès");
   }
 
   function handleCancelPending() {

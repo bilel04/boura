@@ -32,10 +32,10 @@ interface CompositionLine {
 }
 
 interface AddCompositionsDrawerProps {
-  bouquetId: string;
-  bouquetName: string;
-  open: boolean;
-  onClose: () => void;
+  readonly bouquetId: string;
+  readonly bouquetName: string;
+  readonly open: boolean;
+  readonly onClose: () => void;
 }
 
 // ─── Queries / Mutations ─────────────────────────────────────────────────────

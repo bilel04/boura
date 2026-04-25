@@ -818,7 +818,7 @@ export function CreateWalkInOrderModal({
         paymentStatus: paymentValues.paymentStatus,
       });
 
-      toast.success(`Commande ${order.orderNumber} confirmée et payée`);
+      toast.success(`Commande ${order.orderNumber} confirmée`);
       handleClose();
       router.push(`/orders/${order.id}`);
     } catch (err) {
