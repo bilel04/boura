@@ -1,6 +1,7 @@
 "use client";
 
 import { KpiCard } from "@/components/shared/KpiCard/KpiCard";
+import { DailyPaymentsModal } from "@/components/shared/Order/DailyPaymentsModal";
 import { OrderStatusBadge } from "@/components/shared/Order/StatusBadge";
 import { formatDate, formatPrice } from "@/lib/format";
 import { useDashboardStats } from "@/queries/orders";
@@ -13,10 +14,13 @@ import {
   Truck,
 } from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
 export default function DashboardPage() {
   const { data: stats, isLoading } = useDashboardStats();
+  const [revenueModalOpen, setRevenueModalOpen] = useState(false);
   return (
     <main className="flex-1 p-4 sm:p-6 lg:p-8 space-y-6 lg:space-y-8">
+      <DailyPaymentsModal open={revenueModalOpen} onOpenChange={setRevenueModalOpen} />
       {/* KPI Cards */}
       <section>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
@@ -40,6 +44,7 @@ export default function DashboardPage() {
                 value={formatPrice(stats?.today.revenue ?? 0)}
                 delta={stats?.today.delta}
                 icon={Euro}
+                onClick={() => setRevenueModalOpen(true)}
               />
               <KpiCard
                 title="En attente"

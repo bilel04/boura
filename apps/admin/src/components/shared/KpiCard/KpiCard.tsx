@@ -6,7 +6,11 @@ interface KpiCardProps {
   readonly delta?: number; // percentage change vs yesterday
   readonly icon: LucideIcon;
   readonly variant?: "default" | "warning" | "error";
+  readonly onClick?: () => void;
 }
+
+const baseClass =
+  "bg-surface-container-lowest border border-outline-variant rounded-xl p-4 sm:p-5 text-left w-full";
 
 export function KpiCard(card: KpiCardProps) {
   const iconBg = {
@@ -17,12 +21,10 @@ export function KpiCard(card: KpiCardProps) {
 
   const deltaPositive = card.delta !== undefined && card.delta >= 0;
 
-  return (
-    <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-4 sm:p-5">
+  const inner = (
+    <>
       <div className="flex items-start justify-between mb-4">
-        <div
-          className={`w-10 h-10 rounded-lg flex items-center justify-center ${iconBg}`}
-        >
+        <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${iconBg}`}>
           <card.icon className="w-5 h-5 flex-shrink-0" />
         </div>
 
@@ -34,21 +36,29 @@ export function KpiCard(card: KpiCardProps) {
                 : "bg-error-container text-on-error-container"
             }`}
           >
-            {deltaPositive ? (
-              <TrendingUp className="w-3.5 h-3.5" />
-            ) : (
-              <TrendingDown className="w-3.5 h-3.5" />
-            )}
+            {deltaPositive ? <TrendingUp className="w-3.5 h-3.5" /> : <TrendingDown className="w-3.5 h-3.5" />}
             {deltaPositive ? "+" : ""}
             {card.delta}%
           </span>
         )}
       </div>
 
-      <p className="text-xl sm:text-2xl font-bold text-on-surface font-headline">
-        {card.value}
-      </p>
+      <p className="text-xl sm:text-2xl font-bold text-on-surface font-headline">{card.value}</p>
       <p className="text-sm text-on-surface-variant mt-1">{card.title}</p>
-    </div>
+    </>
   );
+
+  if (card.onClick) {
+    return (
+      <button
+        type="button"
+        className={`${baseClass} cursor-pointer hover:bg-surface-container-low transition-colors`}
+        onClick={card.onClick}
+      >
+        {inner}
+      </button>
+    );
+  }
+
+  return <div className={baseClass}>{inner}</div>;
 }

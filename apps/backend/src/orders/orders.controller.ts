@@ -30,6 +30,7 @@ import { CurrentUser } from 'src/auth/decorators/current-user.decorator';
 import { CreateDraftOrderDto } from './dto/create-draft.dto';
 import { ApplyDiscountDto } from './dto/apply-discount.dto';
 import { CreateWalkInOrderDto } from './dto/create-walk-in-order.dto';
+import { DailyPaymentsSummaryDto } from './dto/daily-payment.dto';
 
 // ========================================
 // ROUTES PUBLIQUES (Frontend Client)
@@ -142,6 +143,21 @@ export class OrdersAdminController {
     return this.ordersService.getStats();
   }
 
+  // ─── Ajouter dans OrdersAdminController ──────────────────────────────────────
+
+  /**
+   * GET /admin/orders/daily-payments
+   * GET /admin/orders/daily-payments?date=2026-05-02
+   *
+   * Retourne les paiements du jour J (ou d'une date spécifique)
+   */
+  @Get('daily-payments')
+  async getDailyPayments(
+    @Query('date') date?: string,
+  ): Promise<DailyPaymentsSummaryDto> {
+    return this.ordersService.getDailyPayments(date);
+  }
+
   @Get(':id')
   async findOne(@Param('id') id: string): Promise<Order> {
     return this.ordersService.findOne(id);
@@ -170,7 +186,10 @@ export class OrdersAdminController {
   }
 
   @Post('walk-in')
-  createWalkIn(@Body() dto: CreateWalkInOrderDto, @CurrentUser('id') user: User) {
+  createWalkIn(
+    @Body() dto: CreateWalkInOrderDto,
+    @CurrentUser('id') user: User,
+  ) {
     return this.ordersService.createWalkIn(dto, user.id);
   }
 }

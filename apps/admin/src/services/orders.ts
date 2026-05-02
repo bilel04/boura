@@ -4,6 +4,7 @@ import type {
   CreateDepositDto,
   CreateDraftOrderDto,
   CreateOrderPaymentDto,
+  DailyPaymentsSummary,
   DashboardStats,
   DeliveryZone,
   Order,
@@ -29,6 +30,7 @@ const ENDPOINTS = {
   ORDER_DRAFT: "/admin/orders/draft",
   ORDER_DISCOUNT: (id: string) => `/admin/orders/${id}/discount`,
   ORDER_WALK_IN: "/admin/orders/walk-in",
+  DAILY_PAYMENTS: "/admin/orders/daily-payments",
   // Payments
   PAYMENTS: (orderId: string) => `/admin/orders/${orderId}/payments`,
   DEPOSIT: (orderId: string) => `/admin/orders/${orderId}/payments/deposit`,
@@ -101,6 +103,16 @@ export const ordersService = {
   },
 };
 
+
+// ─── Daily Payments ───────────────────────────────────────────────────────────
+
+export const dailyPaymentsService = {
+  getSummary: async (date?: string): Promise<DailyPaymentsSummary> => {
+    const params = date ? { date } : {};
+    const { data } = await api.get<DailyPaymentsSummary>(ENDPOINTS.DAILY_PAYMENTS, { params });
+    return data;
+  },
+};
 
 // ─── Delivery Zones ───────────────────────────────────────────────────────────
 

@@ -223,6 +223,7 @@ export interface DashboardStats {
   pending: number;
   ready: number;
   lowStockCount: number;
+  toDeliverToday: number;
   weeklySales: WeeklySale[];
   recentOrders: Order[];
 }
@@ -232,6 +233,49 @@ export interface WeeklySale {
   day: string;
   orders: number;
   revenue: number;
+}
+
+// ─── Daily Payments ──────────────────────────────────────────────────────────
+
+export interface PaymentHistoryItem {
+  id: string;
+  amount: number;
+  paymentMethod: string;
+  paymentType: string;
+  paymentStatus: string;
+  notes?: string;
+  paidAt: string;
+}
+
+export interface DailyPaymentItem {
+  id: string;
+  orderNumber: string;
+  customerName: string;
+  customerPhone: string;
+  status: string;
+  paymentStatus: string;
+  paymentMethod: string;
+  paymentType: string;
+  totalAmount: number;
+  finalAmount: number;
+  paidAmount: number;
+  depositAmount: number;
+  remainingAmount: number;
+  paymentLabel: string;
+  deliveryType: string;
+  deliveryDate: string;
+  paymentHistory: PaymentHistoryItem[];
+}
+
+export interface DailyPaymentsSummary {
+  date: string;
+  totalOrders: number;
+  totalCollected: number;
+  /** Somme des montants encaissés sur les commandes entièrement payées */
+  fullyPaid: number;
+  /** Somme des montants encaissés sur les commandes partiellement payées */
+  partiallyPaid: number;
+  orders: DailyPaymentItem[];
 }
 
 export interface Category {

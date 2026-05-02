@@ -20,6 +20,7 @@ import {
   CreateDepositDto,
   CreateOrderPaymentDto,
 } from './dto/order-payments.dto';
+import { RedisService } from 'src/redis/redis.service';
 
 @Injectable()
 export class OrderPaymentsService {
@@ -31,6 +32,7 @@ export class OrderPaymentsService {
     @InjectRepository(Order)
     private readonly ordersRepository: Repository<Order>,
     private readonly dataSource: DataSource,
+    private readonly redisService: RedisService,
   ) {}
 
   // ─── Lister les paiements d'une commande ────────────────────────────────────
@@ -117,9 +119,7 @@ export class OrderPaymentsService {
 
       const newFinalAmount = Math.max(
         0,
-        order.totalAmount -
-          order.discountAmount -
-          sumDiscounts,
+        order.totalAmount - order.discountAmount - sumDiscounts,
       );
 
       await manager.update(Order, orderId, {
@@ -131,6 +131,12 @@ export class OrderPaymentsService {
       this.logger.log(
         `Paiement enregistré — commande ${order.orderNumber} — montant: ${dto.amount} TND — remise: ${dto.discountAmount ?? 0} TND — final_amount: ${newFinalAmount} TND — statut: ${dto.paymentStatus}`,
       );
+
+      const targetDate = new Date();
+      const dateStr = targetDate.toISOString().slice(0, 10);
+
+      this.redisService.del(`orders:daily-payments:${dateStr}`);
+      this.redisService.del('dashboard:stats');
 
       return payment;
     });
@@ -192,6 +198,12 @@ export class OrderPaymentsService {
       this.logger.log(
         `Acompte enregistré — commande ${order.orderNumber} — montant: ${dto.amount} TND (CASH)`,
       );
+
+      const targetDate = new Date();
+      const dateStr = targetDate.toISOString().slice(0, 10);
+
+      this.redisService.del(`orders:daily-payments:${dateStr}`);
+      this.redisService.del('dashboard:stats');
 
       return payment;
     });

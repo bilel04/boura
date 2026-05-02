@@ -1,5 +1,6 @@
-import { dashboardService, ordersService } from "@/services/orders";
+import { dailyPaymentsService, dashboardService, ordersService } from "@/services/orders";
 import type {
+  DailyPaymentsSummary,
   Order,
   OrderFilters,
   OrderStatus,
@@ -14,6 +15,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 export const dashboardKeys = {
   all: ["dashboard"] as const,
   stats: () => [...dashboardKeys.all, "stats"] as const,
+  dailyPayments: (date?: string) => [...dashboardKeys.all, "daily-payments", date] as const,
 };
 
 export const orderKeys = {
@@ -31,6 +33,13 @@ export function useDashboardStats() {
     queryKey: dashboardKeys.stats(),
     queryFn: dashboardService.getStats,
     staleTime: 5 * 60 * 1000, // 5 minutes
+  });
+}
+
+export function useDailyPayments(date?: string) {
+  return useQuery<DailyPaymentsSummary>({
+    queryKey: dashboardKeys.dailyPayments(date),
+    queryFn: () => dailyPaymentsService.getSummary(date),
   });
 }
 

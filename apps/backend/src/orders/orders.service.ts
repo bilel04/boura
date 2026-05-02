@@ -57,6 +57,10 @@ import {
   OrderStatus,
   PaymentStatus,
 } from './entities/order.entity';
+import {
+  DailyPaymentItemDto,
+  DailyPaymentsSummaryDto,
+} from './dto/daily-payment.dto';
 
 @Injectable()
 export class OrdersService {
@@ -80,12 +84,22 @@ export class OrdersService {
     private readonly dataSource: DataSource,
     private readonly redisService: RedisService,
     private readonly eventEmitter: EventEmitter2,
+    @InjectRepository(OrderPayment)
+    private readonly orderPaymentsRepository: Repository<OrderPayment>,
   ) {}
 
   async findAllPaginated(
     dto: FindAllOrdersDto,
   ): Promise<PaginatedResponseDto<Order>> {
-    const { status, paymentStatus, search, deliveryDateFrom, deliveryDateTo, page = 1, limit = 10 } = dto;
+    const {
+      status,
+      paymentStatus,
+      search,
+      deliveryDateFrom,
+      deliveryDateTo,
+      page = 1,
+      limit = 10,
+    } = dto;
     const skip = (page - 1) * limit;
 
     const qb = this.ordersRepository
@@ -104,7 +118,9 @@ export class OrdersService {
     }
 
     if (deliveryDateFrom) {
-      qb.andWhere('order.deliveryDate >= :deliveryDateFrom', { deliveryDateFrom });
+      qb.andWhere('order.deliveryDate >= :deliveryDateFrom', {
+        deliveryDateFrom,
+      });
     }
 
     if (deliveryDateTo) {
@@ -421,7 +437,7 @@ export class OrdersService {
 
       // ─── 3. Récupérer la commande complète ───────────────────────────────────
       const finalOrder = await manager.findOne(Order, {
-        where: { id: savedOrder.id }
+        where: { id: savedOrder.id },
       });
 
       if (!finalOrder) {
@@ -556,9 +572,7 @@ export class OrdersService {
     });
 
     if (!category) {
-      throw new NotFoundException(
-        `Catégorie ${dto.categoryId} introuvable`,
-      );
+      throw new NotFoundException(`Catégorie ${dto.categoryId} introuvable`);
     }
 
     const compositionTotal = composition.reduce(
@@ -850,6 +864,139 @@ export class OrdersService {
         relations: ['items'],
       });
     });
+  }
+
+  // ─── Ajouter dans OrdersService ──────────────────────────────────────────────
+
+  async getDailyPayments(date?: string): Promise<DailyPaymentsSummaryDto> {
+    const targetDate = date ? new Date(date) : new Date();
+    const dateStr = targetDate.toISOString().slice(0, 10); // YYYY-MM-DD
+
+    const cacheKey = `orders:daily-payments:${dateStr}`;
+    const cached =
+      await this.redisService.get<DailyPaymentsSummaryDto>(cacheKey);
+    if (cached) return cached;
+
+    // ─── Récupérer tous les paiements du jour J ────────────────────────────
+    // Jointure avec order pour exclure les CANCELLED
+    // et filtrer par delivery_date de la commande liée
+
+    const payments = await this.orderPaymentsRepository
+      .createQueryBuilder('payment')
+      .innerJoinAndSelect('payment.order', 'order')
+      .where('DATE(payment.paid_at) = :date', { date: dateStr })
+      .andWhere('order.status != :cancelled', {
+        cancelled: OrderStatus.CANCELLED,
+      })
+      .orderBy('payment.paid_at', 'DESC')
+      .getMany();
+
+    // ─── Grouper les paiements par order_id ────────────────────────────────
+    // Une commande peut avoir plusieurs paiements (acompte + solde)
+
+    const byOrder = new Map<
+      string,
+      {
+        order: Order;
+        payments: OrderPayment[];
+      }
+    >();
+
+    for (const payment of payments) {
+      const existing = byOrder.get(payment.orderId);
+      if (existing) {
+        existing.payments.push(payment);
+      } else {
+        byOrder.set(payment.orderId, {
+          order: payment.order,
+          payments: [payment],
+        });
+      }
+    }
+
+    // ─── Mapper chaque groupe order → DailyPaymentItemDto ─────────────────
+
+    const mappedOrders: DailyPaymentItemDto[] = [];
+
+    for (const { order, payments: orderPayments } of byOrder.values()) {
+      // Trier par date pour avoir le plus récent en dernier
+      const sorted = [...orderPayments].sort(
+        (a, b) => new Date(a.paidAt).getTime() - new Date(b.paidAt).getTime(),
+      );
+
+      // Dernier paiement → détermine le label
+      const lastPayment = sorted.at(-1)!;
+
+      let paymentLabel: string;
+      if (lastPayment.paymentType === PaymentType.DEPOSIT) {
+        paymentLabel = 'Acompte';
+      } else if (lastPayment.paymentStatus === PaymentStatus.PARTIAL) {
+        paymentLabel = 'Partiellement payé';
+      } else {
+        paymentLabel = 'Payé';
+      }
+
+      // Somme des montants encaissés sur cette commande
+      const paidAmount = orderPayments.reduce(
+        (sum, p) => sum + Number(p.amount),
+        0,
+      );
+
+      const finalAmount =
+        Number(order.finalAmount) || Number(order.totalAmount);
+      const remainingAmount = Math.max(0, finalAmount - paidAmount);
+
+      mappedOrders.push({
+        id: order.id,
+        orderNumber: order.orderNumber,
+        customerName: order.customerName,
+        customerPhone: order.customerPhone,
+        status: order.status,
+        paymentStatus: lastPayment.paymentStatus,
+        paymentMethod: lastPayment.paymentMethod,
+        paymentType: lastPayment.paymentType,
+        totalAmount: Number(order.totalAmount),
+        finalAmount,
+        paidAmount,
+        depositAmount: Number(order.depositAmount),
+        remainingAmount,
+        paymentLabel,
+        deliveryType: order.deliveryType,
+        deliveryDate: order.deliveryDate,
+        // Historique complet des paiements de la commande
+        paymentHistory: orderPayments.map((p) => ({
+          id: p.id,
+          amount: Number(p.amount),
+          paymentMethod: p.paymentMethod,
+          paymentType: p.paymentType,
+          paymentStatus: p.paymentStatus,
+          notes: p.notes,
+          paidAt: p.paidAt,
+        })),
+      });
+    }
+
+    // ─── Résumé ────────────────────────────────────────────────────────────
+
+    const fullyPaid = mappedOrders
+      .filter((o) => o.paymentLabel === 'Payé')
+      .reduce((sum, o) => sum + o.paidAmount, 0);
+
+    const partiallyPaid = mappedOrders
+      .filter((o) => o.paymentLabel !== 'Payé')
+      .reduce((sum, o) => sum + o.paidAmount, 0);
+
+    const result: DailyPaymentsSummaryDto = {
+      date: dateStr,
+      totalOrders: mappedOrders.length,
+      totalCollected: fullyPaid + partiallyPaid,
+      fullyPaid,
+      partiallyPaid,
+      orders: mappedOrders,
+    };
+
+    await this.redisService.set(cacheKey, result, 120);
+    return result;
   }
 
   /* private async sendOrderConfirmationEmail(order: Order): Promise<void> {
