@@ -29,11 +29,17 @@ import {
 } from 'src/products/entities/stock-movements/stock-movements.entity';
 import { RedisService } from 'src/redis/redis.service';
 import { Between, DataSource, EntityManager, In, Repository } from 'typeorm';
-import { Bouquet } from '../bouquets/entities/bouquet.entity';
+import { BouquetComposition } from '../bouquets/entities/bouquet-composition.entity';
+import { Bouquet, BouquetStatus } from '../bouquets/entities/bouquet.entity';
+import { Category } from '../categories/entities/category.entity';
 import { Product } from '../products/entities/product.entity';
 import { ApplyDiscountDto } from './dto/apply-discount.dto';
 import { CreateDraftOrderDto } from './dto/create-draft.dto';
-import { CreateOrderDto } from './dto/create-order.dto';
+import {
+  CreateOrderDto,
+  CustomCompositionItemDto,
+  SaveBouquetDto,
+} from './dto/create-order.dto';
 import { CreateWalkInOrderDto } from './dto/create-walk-in-order.dto';
 import { FindAllOrdersDto } from './dto/find-all-orders.dto';
 import { PaginatedResponseDto } from './dto/paginated-orders.dto';
@@ -241,19 +247,40 @@ export class OrdersService {
       // 3. Créer les order_items
       if (createOrderDto.items) {
         for (const itemDto of createOrderDto.items) {
-          const orderItem = manager.create(OrderItem, {
-            orderId: savedOrder.id,
-            productType: itemDto.productType ?? ProductType.BOUQUET,
-            bouquetId: itemDto.bouquetId,
-            bouquetName: itemDto.bouquetName,
-            bouquetImage: itemDto.bouquetImage,
-            customComposition: itemDto.customComposition,
-            quantity: itemDto.quantity,
-            unitPrice: itemDto.unitPrice,
-            subtotal: itemDto.quantity * itemDto.unitPrice,
-          });
+          let productType = itemDto.productType ?? ProductType.BOUQUET;
+          let bouquetId = itemDto.bouquetId;
+          let bouquetName = itemDto.bouquetName;
+          let customComposition = itemDto.customComposition;
 
-          await manager.save(orderItem);
+          if (
+            itemDto.saveBouquet &&
+            itemDto.productType === ProductType.CUSTOM &&
+            itemDto.customComposition?.length
+          ) {
+            const newBouquet = await this.saveBouquetFromItem(
+              manager,
+              itemDto.saveBouquet,
+              itemDto.customComposition,
+            );
+            productType = ProductType.BOUQUET;
+            bouquetId = newBouquet.id;
+            bouquetName = newBouquet.name;
+            customComposition = undefined;
+          }
+
+          await manager.save(
+            manager.create(OrderItem, {
+              orderId: savedOrder.id,
+              productType,
+              bouquetId,
+              bouquetName,
+              bouquetImage: itemDto.bouquetImage,
+              customComposition,
+              quantity: itemDto.quantity,
+              unitPrice: itemDto.unitPrice,
+              subtotal: itemDto.quantity * itemDto.unitPrice,
+            }),
+          );
         }
       }
       this.eventEmitter.emit(
@@ -380,28 +407,9 @@ export class OrdersService {
       order.createdBy = adminId;
       const savedOrder = await manager.save(order);
 
-      // ─── 3. Items — optionnels en DRAFT ─────────────────────────────────────
-      if (dto.items && dto.items.length > 0) {
-        for (const itemDto of dto.items) {
-          const orderItem = manager.create(OrderItem, {
-            orderId: savedOrder.id,
-            productType: itemDto.productType ?? ProductType.BOUQUET,
-            bouquetId: itemDto.bouquetId,
-            bouquetName: itemDto.bouquetName,
-            bouquetImage: itemDto.bouquetImage,
-            customComposition: itemDto.customComposition,
-            quantity: itemDto.quantity,
-            unitPrice: itemDto.unitPrice,
-            subtotal: itemDto.quantity * itemDto.unitPrice,
-          });
-          await manager.save(orderItem);
-        }
-      }
-
-      // ─── 4. Récupérer la commande complète ───────────────────────────────────
+      // ─── 3. Récupérer la commande complète ───────────────────────────────────
       const finalOrder = await manager.findOne(Order, {
-        where: { id: savedOrder.id },
-        relations: ['items'],
+        where: { id: savedOrder.id }
       });
 
       if (!finalOrder) {
@@ -522,6 +530,56 @@ export class OrdersService {
 
     await this.redisService.set(cacheKey, stats, 60); // 1 min
     return stats;
+  }
+
+  // ─── Sauvegarde d'une composition comme bouquet dans une transaction ────────
+
+  private async saveBouquetFromItem(
+    manager: EntityManager,
+    dto: SaveBouquetDto,
+    composition: CustomCompositionItemDto[],
+  ): Promise<Bouquet> {
+    const category = await manager.findOne(Category, {
+      where: { id: dto.categoryId },
+    });
+
+    if (!category) {
+      throw new NotFoundException(
+        `Catégorie ${dto.categoryId} introuvable`,
+      );
+    }
+
+    const compositionTotal = composition.reduce(
+      (sum, c) => sum + c.unitPrice * c.quantity,
+      0,
+    );
+
+    const bouquet = manager.create(Bouquet, {
+      name: dto.name,
+      description: dto.description ?? '',
+      categoryId: dto.categoryId,
+      price: dto.price ?? compositionTotal,
+      status: BouquetStatus.AVAILABLE,
+      isFeatured: false,
+    });
+
+    const savedBouquet = await manager.save(bouquet);
+
+    for (const comp of composition) {
+      await manager.save(
+        manager.create(BouquetComposition, {
+          bouquetId: savedBouquet.id,
+          productId: comp.productId,
+          quantity: comp.quantity,
+        }),
+      );
+    }
+
+    this.logger.log(
+      `Bouquet "${savedBouquet.name}" (${savedBouquet.id}) créé depuis composition commande`,
+    );
+
+    return savedBouquet;
   }
 
   // ─── Déduction stock — extraite en méthode privée ─────────────────────────
@@ -666,15 +724,14 @@ export class OrdersService {
 
       // ─── 2. Créer la commande directement CONFIRMED ────────────────────────
       const discountAmount = dto.discountAmount ?? 0;
-      const totalAmount =
+      const itemsSubtotal =
         dto.items?.reduce(
           (sum, item) => sum + item.quantity * item.unitPrice,
           0,
         ) ?? 0;
-      const finalAmount = Math.max(
-        0,
-        totalAmount + deliveryPrice - discountAmount,
-      );
+      // totalAmount = articles + livraison (montant brut avant remise) — cohérent avec createDraft
+      const totalAmount = itemsSubtotal + deliveryPrice;
+      const finalAmount = Math.max(0, totalAmount - discountAmount);
 
       const order = manager.create(Order, {
         customerName: dto.customerName,
@@ -703,13 +760,35 @@ export class OrdersService {
 
       // ─── 3. Items ──────────────────────────────────────────────────────────
       for (const itemDto of dto.items ?? []) {
+        let productType = itemDto.productType ?? ProductType.BOUQUET;
+        let bouquetId = itemDto.bouquetId;
+        let bouquetName = itemDto.bouquetName;
+        let customComposition = itemDto.customComposition;
+
+        if (
+          itemDto.saveBouquet &&
+          itemDto.productType === ProductType.CUSTOM &&
+          itemDto.customComposition?.length
+        ) {
+          const newBouquet = await this.saveBouquetFromItem(
+            manager,
+            itemDto.saveBouquet,
+            itemDto.customComposition,
+          );
+          productType = ProductType.BOUQUET;
+          bouquetId = newBouquet.id;
+          bouquetName = newBouquet.name;
+          customComposition = undefined;
+        }
+
         await manager.save(
           manager.create(OrderItem, {
             orderId: savedOrder.id,
-            productType: itemDto.productType ?? ProductType.BOUQUET,
-            bouquetId: itemDto.bouquetId,
-            bouquetName: itemDto.bouquetName,
+            productType,
+            bouquetId,
+            bouquetName,
             bouquetImage: itemDto.bouquetImage,
+            customComposition,
             quantity: itemDto.quantity,
             unitPrice: itemDto.unitPrice,
             subtotal: itemDto.quantity * itemDto.unitPrice,

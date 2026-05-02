@@ -8,6 +8,7 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  Layers,
   Loader2,
   Package,
   Search,
@@ -20,8 +21,14 @@ import type {
   UseFormSetValue,
   UseFormWatch,
 } from "react-hook-form";
+import {
+  CustomCompositionBuilder,
+  type CustomOrderItem,
+} from "./CustomCompositionBuilder";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
+
+type ItemMode = "BOUQUET" | "CUSTOM";
 
 interface BouquetSearchItem {
   id: string;
@@ -33,8 +40,8 @@ interface BouquetSearchItem {
 // ─── BouquetAutocomplete ──────────────────────────────────────────────────────
 
 interface BouquetAutocompleteProps {
-  onSelect: (bouquet: BouquetSearchItem) => void;
-  excludeIds: string[];
+  readonly onSelect: (bouquet: BouquetSearchItem) => void;
+  readonly excludeIds: string[];
 }
 
 function BouquetAutocomplete({
@@ -55,7 +62,6 @@ function BouquetAutocomplete({
 
   const filtered = allResults.filter((b) => !excludeIds.includes(b.id));
 
-  // Close on outside click
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
       if (
@@ -69,7 +75,6 @@ function BouquetAutocomplete({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  // Infinite scroll inside dropdown
   useEffect(() => {
     const el = observerRef.current;
     if (!el) return;
@@ -96,10 +101,7 @@ function BouquetAutocomplete({
   return (
     <div ref={containerRef} className="relative">
       <div className="relative w-full">
-        {/* Icône search */}
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-on-surface-variant pointer-events-none" />
-
-        {/* Input */}
         <input
           value={inputValue}
           onChange={(e) => {
@@ -110,8 +112,6 @@ function BouquetAutocomplete({
           placeholder="Rechercher un bouquet..."
           className="w-full h-10 rounded-md border border-border bg-background pl-11 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
         />
-
-        {/* Clear button */}
         {inputValue && (
           <button
             type="button"
@@ -126,14 +126,12 @@ function BouquetAutocomplete({
         )}
       </div>
 
-      {/* Hint */}
       {inputValue.length > 0 && inputValue.length < 2 && (
         <p className="text-xs text-on-surface-variant mt-1 pl-1">
           Tapez au moins 2 caractères
         </p>
       )}
 
-      {/* Dropdown */}
       {showDropdown && (
         <div className="absolute z-50 top-full mt-1 left-0 right-0 bg-surface-container-lowest border border-outline-variant rounded-lg shadow-lg max-h-56 overflow-y-auto">
           {isLoading && (
@@ -154,11 +152,10 @@ function BouquetAutocomplete({
               <button
                 key={bouquet.id}
                 type="button"
-                onMouseDown={(e) => e.preventDefault()} // prevent blur before click
+                onMouseDown={(e) => e.preventDefault()}
                 onClick={() => handleSelect(bouquet)}
                 className="w-full flex items-center gap-3 px-3 py-2.5 hover:bg-surface-container transition-colors text-left cursor-pointer"
               >
-                {/* Thumbnail */}
                 <div className="w-9 h-9 rounded-md bg-surface-container border border-outline-variant overflow-hidden shrink-0">
                   {bouquet.thumbnail ? (
                     <Image
@@ -174,7 +171,6 @@ function BouquetAutocomplete({
                     </div>
                   )}
                 </div>
-
                 <div className="flex-1 min-w-0">
                   <p className="text-sm text-on-surface truncate">
                     {bouquet.name}
@@ -186,7 +182,6 @@ function BouquetAutocomplete({
               </button>
             ))}
 
-          {/* Infinite scroll sentinel */}
           <div ref={observerRef} className="h-1" />
 
           {isFetchingNextPage && (
@@ -200,54 +195,63 @@ function BouquetAutocomplete({
   );
 }
 
-// ─── Selected Item Row ─────────────────────────────────────────────────────────
+// ─── SelectedItemRow ──────────────────────────────────────────────────────────
 
 interface SelectedItemRowProps {
-  index: number;
-  bouquetName: string;
-  thumbnail: string | null;
-  unitPrice: number;
-  quantity: number;
-  onQuantityChange: (index: number, qty: number) => void;
-  onRemove: (index: number) => void;
-  quantityError?: string;
+  readonly index: number;
+  readonly item: WalkInItemsFormValues["items"][number];
+  readonly onQuantityChange: (index: number, qty: number) => void;
+  readonly onRemove: (index: number) => void;
+  readonly quantityError?: string;
 }
 
 function SelectedItemRow({
   index,
-  bouquetName,
-  thumbnail,
-  unitPrice,
-  quantity,
+  item,
   onQuantityChange,
   onRemove,
   quantityError,
 }: SelectedItemRowProps) {
+  const isCustom = item.productType === "CUSTOM";
+  const productCount = item.customComposition?.length ?? 0;
+
   return (
     <div className="flex items-start gap-3 p-3 border border-outline-variant rounded-lg bg-surface-container/30">
-      {/* Thumbnail */}
-      <div className="w-10 h-10 rounded-md bg-surface-container border border-outline-variant overflow-hidden shrink-0">
-        {thumbnail ? (
+      {/* Thumbnail / icône */}
+      <div className="w-10 h-10 rounded-md bg-surface-container border border-outline-variant overflow-hidden shrink-0 flex items-center justify-center">
+        {!isCustom && item.thumbnail ? (
           <Image
-            src={thumbnail}
-            alt={bouquetName}
+            src={item.thumbnail}
+            alt={item.bouquetName}
             width={40}
             height={40}
             className="w-full h-full object-cover"
           />
+        ) : isCustom ? (
+          <Layers className="w-4 h-4 text-primary opacity-70" />
         ) : (
-          <div className="w-full h-full flex items-center justify-center">
-            <Package className="w-4 h-4 text-on-surface-variant opacity-40" />
-          </div>
+          <Package className="w-4 h-4 text-on-surface-variant opacity-40" />
         )}
       </div>
 
       {/* Info */}
       <div className="flex-1 min-w-0 space-y-1.5">
         <div className="flex items-start justify-between gap-2">
-          <p className="text-sm font-medium text-on-surface leading-tight truncate">
-            {bouquetName}
-          </p>
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-on-surface leading-tight truncate">
+              {item.bouquetName}
+            </p>
+            {isCustom && (
+              <p className="text-xs text-on-surface-variant mt-0.5">
+                {productCount} produit{productCount > 1 ? "s" : ""}
+                {item.saveBouquet && (
+                  <span className="ml-1.5 inline-flex items-center gap-0.5 text-primary">
+                    · <Check className="w-3 h-3" /> Sera sauvegardé
+                  </span>
+                )}
+              </p>
+            )}
+          </div>
           <button
             type="button"
             onClick={() => onRemove(index)}
@@ -258,29 +262,27 @@ function SelectedItemRow({
         </div>
 
         <div className="flex items-center gap-3">
-          {/* Prix locked */}
           <div className="flex items-center gap-1.5">
             <Check className="w-3 h-3 text-primary" />
             <span className="text-xs font-semibold text-primary">
-              {formatPrice(unitPrice)}
+              {formatPrice(item.unitPrice)}
             </span>
           </div>
 
-          {/* Quantité */}
           <div className="flex items-center gap-1.5 ml-auto">
             <button
               type="button"
-              onClick={() => onQuantityChange(index, Math.max(1, quantity - 1))}
+              onClick={() => onQuantityChange(index, Math.max(1, item.quantity - 1))}
               className="w-6 h-6 rounded border border-outline-variant flex items-center justify-center hover:bg-surface-container transition-colors cursor-pointer text-on-surface-variant text-sm leading-none"
             >
               −
             </button>
             <span className="text-sm font-medium text-on-surface w-5 text-center">
-              {quantity}
+              {item.quantity}
             </span>
             <button
               type="button"
-              onClick={() => onQuantityChange(index, quantity + 1)}
+              onClick={() => onQuantityChange(index, item.quantity + 1)}
               className="w-6 h-6 rounded border border-outline-variant flex items-center justify-center hover:bg-surface-container transition-colors cursor-pointer text-on-surface-variant text-sm leading-none"
             >
               +
@@ -288,15 +290,16 @@ function SelectedItemRow({
           </div>
         </div>
 
-        {/* Sous-total ligne */}
         <p className="text-xs text-on-surface-variant">
           Sous-total :{" "}
           <span className="font-medium text-on-surface">
-            {formatPrice(unitPrice * quantity)}
+            {formatPrice(item.unitPrice * item.quantity)}
           </span>
         </p>
 
-        {quantityError && <p className="text-error text-xs">{quantityError}</p>}
+        {quantityError && (
+          <p className="text-error text-xs">{quantityError}</p>
+        )}
       </div>
     </div>
   );
@@ -305,11 +308,11 @@ function SelectedItemRow({
 // ─── Step 3 Items ─────────────────────────────────────────────────────────────
 
 interface Step3ItemsProps {
-  watch: UseFormWatch<WalkInItemsFormValues>;
-  setValue: UseFormSetValue<WalkInItemsFormValues>;
-  errors: FieldErrors<WalkInItemsFormValues>;
-  onBack: () => void;
-  onNext: () => void;
+  readonly watch: UseFormWatch<WalkInItemsFormValues>;
+  readonly setValue: UseFormSetValue<WalkInItemsFormValues>;
+  readonly errors: FieldErrors<WalkInItemsFormValues>;
+  readonly onBack: () => void;
+  readonly onNext: () => void;
 }
 
 export function Step3Items({
@@ -319,32 +322,37 @@ export function Step3Items({
   onBack,
   onNext,
 }: Step3ItemsProps) {
+  const [mode, setMode] = useState<ItemMode>("BOUQUET");
   const items = watch("items");
 
-  // Ids already selected — exclude from dropdown results
-  const selectedIds = items.map((i) => i.bouquetId).filter(Boolean) as string[];
+  const bouquetIds = items
+    .filter((i) => i.productType === "BOUQUET" && i.bouquetId)
+    .map((i) => i.bouquetId as string);
 
-  function handleSelect(bouquet: BouquetSearchItem) {
-    // Prevent duplicates (safety net on top of excludeIds)
-    if (selectedIds.includes(bouquet.id)) return;
+  function handleSelectBouquet(bouquet: BouquetSearchItem) {
+    if (bouquetIds.includes(bouquet.id)) return;
     setValue("items", [
       ...items,
       {
+        productType: "BOUQUET",
         bouquetId: bouquet.id,
         bouquetName: bouquet.name,
         unitPrice: Number(bouquet.calculatedPrice),
-        productType: "BOUQUET",
         quantity: 1,
         thumbnail: bouquet.thumbnail ?? undefined,
       },
     ]);
   }
 
+  function handleAddCustom(item: CustomOrderItem) {
+    setValue("items", [...items, item]);
+  }
+
   function handleQuantityChange(index: number, qty: number) {
-    const updated = items.map((item, i) =>
-      i === index ? { ...item, quantity: qty } : item,
+    setValue(
+      "items",
+      items.map((item, i) => (i === index ? { ...item, quantity: qty } : item)),
     );
-    setValue("items", updated);
   }
 
   function handleRemove(index: number) {
@@ -367,34 +375,62 @@ export function Step3Items({
           Articles *
         </h3>
 
-        <BouquetAutocomplete onSelect={handleSelect} excludeIds={selectedIds} />
+        {/* ── Toggle de mode ── */}
+        <div className="grid grid-cols-2 gap-2">
+          {(["BOUQUET", "CUSTOM"] as const).map((m) => (
+            <button
+              key={m}
+              type="button"
+              onClick={() => setMode(m)}
+              className={`flex items-center justify-center gap-2 p-2.5 rounded-lg border text-sm font-medium transition-colors cursor-pointer ${
+                mode === m
+                  ? "border-primary bg-primary/5 text-primary"
+                  : "border-outline-variant text-on-surface-variant hover:bg-surface-container"
+              }`}
+            >
+              {m === "BOUQUET" ? (
+                <Package className="w-4 h-4" />
+              ) : (
+                <Layers className="w-4 h-4" />
+              )}
+              {m === "BOUQUET" ? "Bouquet prédéfini" : "Composition libre"}
+            </button>
+          ))}
+        </div>
 
-        {/* Root error (min 1 item) */}
+        {/* ── Zone d'ajout selon le mode ── */}
+        {mode === "BOUQUET" ? (
+          <BouquetAutocomplete
+            onSelect={handleSelectBouquet}
+            excludeIds={bouquetIds}
+          />
+        ) : (
+          <CustomCompositionBuilder onAdd={handleAddCustom} />
+        )}
+
+        {/* Erreur racine (min 1 article) */}
         {errors.items && !Array.isArray(errors.items) && (
           <p className="text-error text-xs">{errors.items.message as string}</p>
         )}
 
-        {/* Empty state */}
+        {/* État vide */}
         {items.length === 0 && (
           <div className="py-6 text-center border border-dashed border-outline-variant rounded-lg">
             <Package className="w-8 h-8 text-on-surface-variant mx-auto mb-2 opacity-40" />
             <p className="text-xs text-on-surface-variant">
-              Recherchez et sélectionnez des bouquets
+              Aucun article — ajoutez un bouquet ou une composition
             </p>
           </div>
         )}
 
-        {/* Selected items */}
+        {/* Liste des articles */}
         {items.length > 0 && (
           <div className="space-y-2">
             {items.map((item, index) => (
               <SelectedItemRow
-                key={item.bouquetId}
+                key={item.bouquetId ?? `custom-${index}`}
                 index={index}
-                bouquetName={item.bouquetName}
-                thumbnail={item.thumbnail ?? null}
-                unitPrice={item.unitPrice}
-                quantity={item.quantity}
+                item={item}
                 onQuantityChange={handleQuantityChange}
                 onRemove={handleRemove}
                 quantityError={
@@ -405,7 +441,6 @@ export function Step3Items({
               />
             ))}
 
-            {/* Total */}
             <div className="flex items-center justify-between px-3 py-2 bg-primary/5 border border-primary/20 rounded-lg">
               <span className="text-sm font-medium text-on-surface">
                 Total estimé

@@ -1,5 +1,6 @@
 import { Type } from 'class-transformer';
 import {
+  ArrayMinSize,
   IsArray,
   IsDateString,
   IsEmail,
@@ -17,6 +18,24 @@ import {
 import { Column } from 'typeorm';
 import { ProductType } from '../entities/order-item.entity';
 import { DeliveryType } from '../entities/order.entity';
+
+export class SaveBouquetDto {
+  @IsString()
+  @IsNotEmpty()
+  name!: string;
+
+  @IsUUID()
+  categoryId!: string;
+
+  @IsString()
+  @IsOptional()
+  description?: string;
+
+  @IsNumber()
+  @Min(0)
+  @IsOptional()
+  price?: number;
+}
 export class CustomCompositionItemDto {
   @Column({ name: 'product_id' })
   @IsUUID()
@@ -46,13 +65,12 @@ export class OrderItemDto {
   productType!: ProductType;
 
   @Column({ name: 'bouquet_id' })
+  @ValidateIf((o) => o.productType === ProductType.BOUQUET)
   @IsUUID()
-  @IsOptional()
+  @IsNotEmpty({ message: 'bouquetId est requis pour un article de type BOUQUET' })
   bouquetId?: string;
 
-  @Column({
-    name: 'bouquet_name',
-  })
+  @Column({ name: 'bouquet_name' })
   @IsNotEmpty()
   @IsString()
   bouquetName!: string;
@@ -63,10 +81,11 @@ export class OrderItemDto {
   bouquetImage?: string;
 
   @Column({ name: 'custom_composition' })
+  @ValidateIf((o) => o.productType === ProductType.CUSTOM)
   @IsArray()
+  @ArrayMinSize(1, { message: 'Une composition personnalisée doit contenir au moins un produit' })
   @ValidateNested({ each: true })
   @Type(() => CustomCompositionItemDto)
-  @IsOptional()
   customComposition?: CustomCompositionItemDto[];
 
   @IsNumber()
@@ -77,6 +96,11 @@ export class OrderItemDto {
   @IsNumber()
   @Min(0)
   unitPrice!: number;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => SaveBouquetDto)
+  saveBouquet?: SaveBouquetDto;
 }
 
 export class CreateOrderDto {

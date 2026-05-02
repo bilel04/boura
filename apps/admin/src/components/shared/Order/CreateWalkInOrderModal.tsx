@@ -44,8 +44,8 @@ import { useExtraKeyframes } from "@/hooks/useExtraKeyframes";
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 interface CreateWalkInOrderModalProps {
-  readonly  open: boolean;
-  readonly  onClose: () => void;
+  readonly open: boolean;
+  readonly onClose: () => void;
 }
 
 type Step = 1 | 2 | 3 | 4;
@@ -811,7 +811,17 @@ export function CreateWalkInOrderModal({
         orderSource: orderValues.orderSource,
         notes: orderValues.notes || undefined,
         // items
-        items: itemsValues.items.map(({ thumbnail, ...rest }) => rest),
+        items: itemsValues.items.map(({ thumbnail, ...item }) => ({
+          productType: item.productType,
+          bouquetId:
+            item.productType === "BOUQUET" ? item.bouquetId : undefined,
+          bouquetName: item.bouquetName,
+          customComposition:
+            item.productType === "CUSTOM" ? item.customComposition : undefined,
+          saveBouquet: item.saveBouquet ?? undefined,
+          quantity: item.quantity,
+          unitPrice: item.unitPrice,
+        })),
         paymentAmount: paymentValues.paidAmount,
         discountAmount: paymentValues.discount || undefined,
         paymentNotes: paymentValues.paymentNotes || undefined,

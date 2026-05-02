@@ -22,6 +22,7 @@ const PAGE_SIZE = 5;
 
 export const inventoryKeys = {
   all: ["inventory"] as const,
+  search: (q: string) => ["inventory", "search", q] as const,
   lists: () => [...inventoryKeys.all, "list"] as const,
   list: (filters?: Partial<InventoryFilters>) =>
     [...inventoryKeys.lists(), filters] as const,
@@ -31,6 +32,27 @@ export const inventoryKeys = {
 };
 
 // ─── Queries ─────────────────────────────────────────────────────────────────
+
+/**
+ * Recherche produits pour l'autocomplete de composition — GET /admin/products?search=...
+ * Activé à partir de 2 caractères, pagination infinie.
+ */
+export function useProductSearch(q: string) {
+  return useInfiniteQuery<PaginatedInventory>({
+    queryKey: inventoryKeys.search(q),
+    queryFn: ({ pageParam }) =>
+      inventoryService.getAll({
+        search: q,
+        page: pageParam as number,
+        limit: 10,
+        available: true,
+      }),
+    initialPageParam: 1,
+    getNextPageParam: (lastPage) =>
+      lastPage.page < lastPage.totalPages ? lastPage.page + 1 : undefined,
+    enabled: q.length >= 2,
+  });
+}
 
 export function useCreateProduct() {
   const queryClient = useQueryClient();

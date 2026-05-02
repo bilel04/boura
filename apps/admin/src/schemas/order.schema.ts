@@ -84,19 +84,59 @@ export type WalkInOrderFormValues = z.infer<typeof walkInOrderSchema>;
 
 // ─── Walk-in : Step 3 (items) ─────────────────────────────────────────────────
 
-const walkInItemSchema = z.object({
-  bouquetId: z.string().min(1, "L'article est requis"),
-  bouquetName: z.string().min(1, "Le nom du bouquet est requis"),
-  unitPrice: z
-    .number({ error: "Le prix est requis" })
-    .positive("Le prix doit être supérieur à 0"),
-  quantity: z
-    .number({ error: "La quantité est requise" })
-    .int()
-    .min(1, "La quantité doit être au moins 1"),
-  productType: z.enum(PRODUCT_TYPES),
-  thumbnail: z.string().optional(),
+export const compositionItemSchema = z.object({
+  productId: z.uuid({ error: "ID produit invalide" }),
+  productName: z.string().min(1),
+  quantity: z.number().int().min(1, "Minimum 1"),
+  unitPrice: z.number().min(0, "Prix invalide"),
 });
+
+export type CompositionItemFormValues = z.infer<typeof compositionItemSchema>;
+
+export const saveBouquetSchema = z.object({
+  name: z.string().min(2, "Le nom doit faire au moins 2 caractères"),
+  categoryId: z.uuid({ error: "Catégorie invalide" }),
+  description: z.string().optional(),
+  price: z.number().min(0).optional(),
+});
+
+export type SaveBouquetFormValues = z.infer<typeof saveBouquetSchema>;
+
+const walkInItemSchema = z
+  .object({
+    productType: z.enum(PRODUCT_TYPES),
+    bouquetId: z.string().optional(),
+    bouquetName: z.string().min(1, "Le nom de l'article est requis"),
+    unitPrice: z
+      .number({ error: "Le prix est requis" })
+      .positive("Le prix doit être supérieur à 0"),
+    quantity: z
+      .number({ error: "La quantité est requise" })
+      .int()
+      .min(1, "La quantité doit être au moins 1"),
+    thumbnail: z.string().optional(),
+    customComposition: z.array(compositionItemSchema).optional(),
+    saveBouquet: saveBouquetSchema.optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.productType === "BOUQUET" && !data.bouquetId) {
+      ctx.addIssue({
+        path: ["bouquetId"],
+        code: "custom",
+        message: "Le bouquet est requis",
+      });
+    }
+    if (
+      data.productType === "CUSTOM" &&
+      (!data.customComposition || data.customComposition.length === 0)
+    ) {
+      ctx.addIssue({
+        path: ["customComposition"],
+        code: "custom",
+        message: "Ajoutez au moins un produit à la composition",
+      });
+    }
+  });
 
 export const walkInItemsSchema = z.object({
   items: z.array(walkInItemSchema).min(1, "Ajoutez au moins un article"),
