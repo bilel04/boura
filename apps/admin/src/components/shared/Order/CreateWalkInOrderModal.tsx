@@ -17,6 +17,8 @@ import {
   CheckCircle,
   ChevronLeft,
   ChevronRight,
+  Facebook,
+  Instagram,
   Loader2,
   MapPin,
   Phone,
@@ -40,6 +42,7 @@ import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { Step3Items } from "./Step3Items";
 import { useExtraKeyframes } from "@/hooks/useExtraKeyframes";
+import { ORDER_SOURCES } from "@/lib/enums";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -398,7 +401,7 @@ function Step2Delivery({
           Origine de la commande
         </h3>
         <div className="grid grid-cols-2 gap-2">
-          {(["PHONE", "MAGASIN"] as const).map((src) => (
+          {ORDER_SOURCES.map((src) => (
             <label
               key={src}
               className={`flex items-center gap-2 p-3 rounded-lg border cursor-pointer transition-colors ${
@@ -413,13 +416,23 @@ function Step2Delivery({
                 {...register("orderSource")}
                 className="sr-only"
               />
-              {src === "PHONE" ? (
+              {src === ORDER_SOURCES[0] && (
                 <Phone className="w-4 h-4 text-primary" />
-              ) : (
+              )}
+              {src === ORDER_SOURCES[1] && (
                 <Store className="w-4 h-4 text-primary" />
               )}
+              {src === ORDER_SOURCES[2] && (
+                <Facebook className="w-4 h-4 text-primary" />
+              )}
+              {src === ORDER_SOURCES[3] && (
+                <Instagram className="w-4 h-4 text-primary" />
+              )}
               <span className="text-sm">
-                {src === "PHONE" ? "Téléphone" : "En boutique"}
+                {src === ORDER_SOURCES[0] && "Téléphone"}
+                {src === ORDER_SOURCES[1] && "En boutique"}
+                {src === ORDER_SOURCES[2] && "Facebook"}
+                {src === ORDER_SOURCES[3] && "Instagram"}
               </span>
             </label>
           ))}

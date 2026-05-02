@@ -9,7 +9,7 @@ export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 export const PAYMENT_STATUSES = ["PAID", "PARTIAL", "PENDING"] as const;
 export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
 
-export const ORDER_SOURCES = ["PHONE", "MAGASIN"] as const;
+export const ORDER_SOURCES = ["PHONE", "MAGASIN", "FACEBOOK", "INSTAGRAM"] as const;
 export type OrderSource = (typeof ORDER_SOURCES)[number];
 
 export const DELIVERY_TYPES = ["LIVRAISON", "MAGASIN"] as const;

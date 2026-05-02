@@ -80,7 +80,7 @@ export class CreateDraftOrderDto {
   // APP est réservé aux commandes client — admin choisit PHONE ou MAGASIN
 
   @IsEnum(OrderSource)
-  orderSource!: OrderSource; // PHONE | MAGASIN
+  orderSource!: OrderSource; // PHONE | MAGASIN | APP | FACEBOOK | INSTAGRAM
 
   // ─── Notes internes ────────────────────────────────────────────────────────
 

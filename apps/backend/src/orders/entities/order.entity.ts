@@ -39,6 +39,8 @@ export enum OrderSource {
   APP = 'APP',
   PHONE = 'PHONE',
   MAGASIN = 'MAGASIN',
+  FACEBOOK = 'FACEBOOK',
+  INSTAGRAM = 'INSTAGRAM',
 }
 
 @Entity('orders')

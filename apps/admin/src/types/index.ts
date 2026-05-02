@@ -112,7 +112,12 @@ export interface CreateDepositDto {
 
 export type DeliveryType = "MAGASIN" | "LIVRAISON";
 
-export type OrderSource = "APP" | "PHONE" | "MAGASIN";
+export type OrderSource =
+  | "APP"
+  | "PHONE"
+  | "MAGASIN"
+  | "INSTAGRAM"
+  | "FACEBOOK";
 
 export type PaymentMethod = "CASH" | "CARD" | "VIREMENT" | "CHEQUE";
 
@@ -195,7 +200,7 @@ export interface CreateDraftOrderDto {
   deliveryNotes?: string;
   deliveryZone?: string;
   deliveryPrice?: number;
-  orderSource: "PHONE" | "MAGASIN"; // APP non autorisé depuis le portail
+  orderSource: "PHONE" | "MAGASIN" | "INSTAGRAM" | "FACEBOOK"; // APP non autorisé depuis le portail
   totalAmount?: number;
   items?: Partial<OrderItem>[];
   notes?: string;
@@ -225,8 +230,6 @@ export interface WeeklySale {
   orders: number;
   revenue: number;
 }
-
-
 
 export interface Category {
   id: string;
