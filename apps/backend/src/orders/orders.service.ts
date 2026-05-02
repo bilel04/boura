@@ -85,7 +85,7 @@ export class OrdersService {
   async findAllPaginated(
     dto: FindAllOrdersDto,
   ): Promise<PaginatedResponseDto<Order>> {
-    const { status, search, page = 1, limit = 10 } = dto;
+    const { status, paymentStatus, search, deliveryDateFrom, deliveryDateTo, page = 1, limit = 10 } = dto;
     const skip = (page - 1) * limit;
 
     const qb = this.ordersRepository
@@ -97,6 +97,18 @@ export class OrdersService {
 
     if (status) {
       qb.andWhere('order.status = :status', { status });
+    }
+
+    if (paymentStatus) {
+      qb.andWhere('order.paymentStatus = :paymentStatus', { paymentStatus });
+    }
+
+    if (deliveryDateFrom) {
+      qb.andWhere('order.deliveryDate >= :deliveryDateFrom', { deliveryDateFrom });
+    }
+
+    if (deliveryDateTo) {
+      qb.andWhere('order.deliveryDate <= :deliveryDateTo', { deliveryDateTo });
     }
 
     if (search?.trim()) {

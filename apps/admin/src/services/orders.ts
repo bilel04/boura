@@ -49,7 +49,10 @@ export const ordersService = {
   async getOrders(filters: OrderFilters = {}): Promise<OrdersResponse> {
     const params = new URLSearchParams();
     if (filters.status) params.set("status", filters.status);
+    if (filters.paymentStatus) params.set("paymentStatus", filters.paymentStatus);
     if (filters.search) params.set("search", filters.search);
+    if (filters.deliveryDateFrom) params.set("deliveryDateFrom", filters.deliveryDateFrom);
+    if (filters.deliveryDateTo) params.set("deliveryDateTo", filters.deliveryDateTo);
     if (filters.page) params.set("page", String(filters.page));
     if (filters.limit) params.set("limit", String(filters.limit ?? 10));
 

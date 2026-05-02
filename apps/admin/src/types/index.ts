@@ -81,7 +81,10 @@ export interface OrderStatusHistory {
 
 export interface OrderFilters {
   status?: OrderStatus | "";
+  paymentStatus?: PaymentStatus | "";
   search?: string;
+  deliveryDateFrom?: string;
+  deliveryDateTo?: string;
   page?: number;
   limit?: number;
 }

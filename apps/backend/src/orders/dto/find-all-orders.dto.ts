@@ -1,13 +1,28 @@
-import { IsEnum, IsInt, IsOptional, IsString, Min } from 'class-validator';
+import { IsDateString, IsEnum, IsInt, IsOptional, IsString, Min } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { OrderStatus } from '../entities/order.entity';
+import { OrderStatus, PaymentStatus } from '../entities/order.entity';
 
 export class FindAllOrdersDto {
   @ApiPropertyOptional({ enum: OrderStatus, description: 'Filtrer par statut' })
   @IsOptional()
   @IsEnum(OrderStatus)
   status?: OrderStatus;
+
+  @ApiPropertyOptional({ enum: PaymentStatus, description: 'Filtrer par statut de paiement' })
+  @IsOptional()
+  @IsEnum(PaymentStatus)
+  paymentStatus?: PaymentStatus;
+
+  @ApiPropertyOptional({ description: 'Date de livraison minimum (YYYY-MM-DD)' })
+  @IsOptional()
+  @IsDateString()
+  deliveryDateFrom?: string;
+
+  @ApiPropertyOptional({ description: 'Date de livraison maximum (YYYY-MM-DD)' })
+  @IsOptional()
+  @IsDateString()
+  deliveryDateTo?: string;
 
   @ApiPropertyOptional({
     description: 'Recherche par numéro de commande ou email client',
