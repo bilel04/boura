@@ -90,8 +90,8 @@ export function ImageUploadField({
       )}
       {!value && isUploading && (
         /* ── Upload en cours ───────────────────────────────────────── */
-        <div className="w-full h-44 rounded-xl border-2 border-dashed border-[#2d5f3f] bg-[#eaf1ec]/50 flex flex-col items-center justify-center gap-2">
-          <Loader2 className="h-6 w-6 text-[#2d5f3f] animate-spin" />
+        <div className="w-full h-44 rounded-xl border-2 border-dashed border-[#277475] bg-[#eaf1ec]/50 flex flex-col items-center justify-center gap-2">
+          <Loader2 className="h-6 w-6 text-[#277475] animate-spin" />
           <span className="text-xs text-gray-500">
             {progress === "compressing"
               ? "Optimisation..."
@@ -101,13 +101,13 @@ export function ImageUploadField({
             <span
               className={cn(
                 "h-1.5 w-1.5 rounded-full transition-colors",
-                progress === "compressing" ? "bg-[#2d5f3f]" : "bg-gray-300",
+                progress === "compressing" ? "bg-[#277475]" : "bg-gray-300",
               )}
             />
             <span
               className={cn(
                 "h-1.5 w-1.5 rounded-full transition-colors",
-                progress === "uploading" ? "bg-[#2d5f3f]" : "bg-gray-300",
+                progress === "uploading" ? "bg-[#277475]" : "bg-gray-300",
               )}
             />
           </div>
@@ -116,7 +116,7 @@ export function ImageUploadField({
       {!value && !isUploading && pendingFile && (
         /* ── Preview local en attente de confirmation ──────────────── */
         <div
-          className="relative rounded-xl overflow-hidden border-2 border-dashed border-[#2d5f3f] bg-gray-100"
+          className="relative rounded-xl overflow-hidden border-2 border-dashed border-[#277475] bg-gray-100"
           style={{ animation: "fade-in-scale 0.3s ease both" }}
         >
           <div className="w-full h-44 flex items-center justify-center bg-gray-100">
@@ -150,14 +150,14 @@ export function ImageUploadField({
           className={cn(
             "w-full h-36 rounded-xl border-2 border-dashed flex flex-col items-center justify-center gap-2 transition-all",
             isDragging
-              ? "border-[#2d5f3f] bg-[#eaf1ec]"
-              : "border-gray-200 bg-gray-50 hover:border-[#2d5f3f] hover:bg-[#eaf1ec]/50",
+              ? "border-[#277475] bg-[#eaf1ec]"
+              : "border-gray-200 bg-gray-50 hover:border-[#277475] hover:bg-[#eaf1ec]/50",
           )}
         >
           <ImagePlus className="h-6 w-6 text-gray-400" />
           <span className="text-xs text-gray-500">
             Glisser une image ou{" "}
-            <span className="text-[#2d5f3f] font-medium">parcourir</span>
+            <span className="text-[#277475] font-medium">parcourir</span>
           </span>
           <span className="text-[10px] text-gray-400">
             JPG, PNG, WEBP — optimisé automatiquement
@@ -170,7 +170,7 @@ export function ImageUploadField({
         <button
           type="button"
           onClick={handleConfirm}
-          className="w-full flex items-center justify-center gap-2 py-2 rounded-xl bg-[#2d5f3f] hover:bg-[#234d32] text-white text-sm font-medium transition-colors"
+          className="w-full flex items-center justify-center gap-2 py-2 rounded-xl bg-[#277475] hover:bg-[#234d32] text-white text-sm font-medium transition-colors"
           style={{ animation: "fade-in-up 0.2s ease both" }}
         >
           <Check className="h-4 w-4" />

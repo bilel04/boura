@@ -93,13 +93,13 @@
 
 :root {
   /* Brand */
-  --primary: #134729;
-  --primary-container: #2d5f3f;
+  --primary: #1b5354;
+  --primary-container: #277475;
   --primary-foreground: oklch(0.985 0 0);
   --primary-fixed: #b8efc6;
   --primary-fixed-dim: #9dd3ab;
   --on-primary-container: oklch(0.985 0 0);
-  --surface-tint: #134729;
+  --surface-tint: #1b5354;
 
   /* Secondary */
   --secondary: #f8faf5;

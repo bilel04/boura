@@ -127,7 +127,7 @@ export function InventoryFiltersBar({
         className={cn(
           "flex items-center gap-2 h-9 px-3 rounded-lg border text-sm font-medium transition-all",
           filters.available === true &&
-            "bg-[#eaf1ec] border-[#2d5f3f] text-[#2d5f3f]",
+            "bg-[#eaf1ec] border-[#277475] text-[#277475]",
           filters.available === false &&
             "bg-gray-100 border-gray-400 text-gray-600",
           filters.available === undefined &&
@@ -137,7 +137,7 @@ export function InventoryFiltersBar({
         <span
           className={cn(
             "h-2 w-2 rounded-full",
-            filters.available === true && "bg-[#2d5f3f]",
+            filters.available === true && "bg-[#277475]",
             filters.available === false && "bg-gray-400",
             filters.available === undefined && "bg-gray-300",
           )}
@@ -171,7 +171,7 @@ export function InventoryFiltersBar({
             className={cn(
               "flex items-center gap-2 h-9 px-3 rounded-lg border text-sm font-medium transition-all",
               hasPriceFilter
-                ? "bg-[#eaf1ec] border-[#2d5f3f] text-[#2d5f3f]"
+                ? "bg-[#eaf1ec] border-[#277475] text-[#277475]"
                 : "bg-white border-gray-200 text-gray-600 hover:border-gray-300",
             )}
           >
@@ -212,7 +212,7 @@ export function InventoryFiltersBar({
             <Button
               size="sm"
               onClick={applyPrice}
-              className="flex-1 bg-[#2d5f3f] hover:bg-[#234d32] text-white h-8"
+              className="flex-1 bg-[#277475] hover:bg-[#234d32] text-white h-8"
             >
               Appliquer
             </Button>

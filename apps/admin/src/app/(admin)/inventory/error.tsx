@@ -38,7 +38,7 @@ export default function InventoryErrorPage({
         </div>
         <Button
           onClick={reset}
-          className="gap-2 bg-[#2d5f3f] hover:bg-[#234d32] text-white"
+          className="gap-2 bg-[#277475] hover:bg-[#234d32] text-white"
         >
           <RefreshCw className="h-4 w-4" />
           Réessayer

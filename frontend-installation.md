@@ -67,7 +67,7 @@ const config: Config = {
     extend: {
       colors: {
         primary: {
-          DEFAULT: '#2d5f3f',
+          DEFAULT: '#277475',
           light: '#3d7f5f',
           dark: '#1d4f2f',
           foreground: '#ffffff',

@@ -82,7 +82,7 @@ export default function HomePage() {
           }}
         >
           {/* Gradient overlay - Plus sombre en bas */}
-          <div className="absolute inset-0 bg-gradient-to-b from-black/20 via-[#2d5f3f]/40 to-[#2d5f3f]/70" />
+          <div className="absolute inset-0 bg-gradient-to-b from-black/20 via-[#277475]/40 to-[#277475]/70" />
         </div>
 
         {/* Hero Content */}
@@ -98,7 +98,7 @@ export default function HomePage() {
           </p>
           <Link
             href="/bouquets"
-            className="inline-flex items-center gap-2 px-8 md:px-12 py-4 bg-white text-[#2d5f3f] rounded-full font-bold text-base md:text-lg transition-all duration-300 hover:scale-105 hover:shadow-2xl"
+            className="inline-flex items-center gap-2 px-8 md:px-12 py-4 bg-white text-[#277475] rounded-full font-bold text-base md:text-lg transition-all duration-300 hover:scale-105 hover:shadow-2xl"
           >
             Découvrir nos bouquets
             <ArrowRight className="w-5 h-5" />
@@ -133,7 +133,7 @@ export default function HomePage() {
           <div className="flex items-center justify-between mb-8 md:mb-12">
             <div>
               <h2
-                className="text-3xl md:text-4xl font-bold text-[#2d5f3f] mb-2"
+                className="text-3xl md:text-4xl font-bold text-[#277475] mb-2"
                 style={{ fontFamily: "Playfair Display, serif" }}
               >
                 Coups de Cœur
@@ -145,7 +145,7 @@ export default function HomePage() {
             {!isLoading && !isError && featuredProducts.length > 0 && (
               <Link
                 href="/bouquets"
-                className="hidden md:flex items-center gap-1 text-[#2d5f3f] font-semibold hover:gap-2 transition-all"
+                className="hidden md:flex items-center gap-1 text-[#277475] font-semibold hover:gap-2 transition-all"
               >
                 Tout voir
                 <ArrowRight className="w-4 h-4" />
@@ -183,7 +183,7 @@ export default function HomePage() {
               <div className="mt-8 text-center md:hidden">
                 <Link
                   href="/bouquets"
-                  className="inline-flex items-center gap-2 text-[#2d5f3f] font-semibold"
+                  className="inline-flex items-center gap-2 text-[#277475] font-semibold"
                 >
                   Voir tous les bouquets
                   <ArrowRight className="w-4 h-4" />
@@ -198,7 +198,7 @@ export default function HomePage() {
       <section className="py-12 md:py-16 bg-gray-50">
         <div className="container mx-auto px-4">
           <h2
-            className="text-3xl md:text-4xl font-bold text-[#2d5f3f] mb-10 md:mb-12 text-center"
+            className="text-3xl md:text-4xl font-bold text-[#277475] mb-10 md:mb-12 text-center"
             style={{ fontFamily: "Playfair Display, serif" }}
           >
             Pourquoi Boura ?
@@ -207,10 +207,10 @@ export default function HomePage() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-8">
             {/* Feature 1 */}
             <div className="text-center p-6">
-              <div className="w-16 h-16 bg-[#2d5f3f]/10 rounded-full flex items-center justify-center mx-auto mb-4">
+              <div className="w-16 h-16 bg-[#277475]/10 rounded-full flex items-center justify-center mx-auto mb-4">
                 <span className="text-3xl">🌸</span>
               </div>
-              <h3 className="text-xl font-semibold text-[#2d5f3f] mb-2">
+              <h3 className="text-xl font-semibold text-[#277475] mb-2">
                 Fleurs Fraîches
               </h3>
               <p className="text-gray-600 text-sm">
@@ -221,10 +221,10 @@ export default function HomePage() {
 
             {/* Feature 2 */}
             <div className="text-center p-6">
-              <div className="w-16 h-16 bg-[#2d5f3f]/10 rounded-full flex items-center justify-center mx-auto mb-4">
+              <div className="w-16 h-16 bg-[#277475]/10 rounded-full flex items-center justify-center mx-auto mb-4">
                 <span className="text-3xl">🚚</span>
               </div>
-              <h3 className="text-xl font-semibold text-[#2d5f3f] mb-2">
+              <h3 className="text-xl font-semibold text-[#277475] mb-2">
                 Livraison Rapide
               </h3>
               <p className="text-gray-600 text-sm">
@@ -234,10 +234,10 @@ export default function HomePage() {
 
             {/* Feature 3 */}
             <div className="text-center p-6">
-              <div className="w-16 h-16 bg-[#2d5f3f]/10 rounded-full flex items-center justify-center mx-auto mb-4">
+              <div className="w-16 h-16 bg-[#277475]/10 rounded-full flex items-center justify-center mx-auto mb-4">
                 <span className="text-3xl">✨</span>
               </div>
-              <h3 className="text-xl font-semibold text-[#2d5f3f] mb-2">
+              <h3 className="text-xl font-semibold text-[#277475] mb-2">
                 Création Artisanale
               </h3>
               <p className="text-gray-600 text-sm">

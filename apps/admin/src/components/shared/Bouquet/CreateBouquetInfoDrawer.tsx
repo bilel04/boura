@@ -111,12 +111,12 @@ export function CreateBouquetInfoDrawer({
             >
               <div className="rounded-full bg-[#eaf1ec] p-2">
                 <Flower2
-                  className="h-5 w-5 text-[#2d5f3f]"
+                  className="h-5 w-5 text-[#277475]"
                   style={{ animation: "scale-in 0.3s ease both" }}
                 />
               </div>
               <div>
-                <DrawerTitle className="text-[#2d5f3f]">
+                <DrawerTitle className="text-[#277475]">
                   Nouveau bouquet
                 </DrawerTitle>
                 <p className="text-xs text-gray-400 mt-0.5">
@@ -133,7 +133,7 @@ export function CreateBouquetInfoDrawer({
                 animationDelay: "0.1s",
               }}
             >
-              <div className="h-1 flex-1 rounded-full bg-[#2d5f3f]" />
+              <div className="h-1 flex-1 rounded-full bg-[#277475]" />
               <div className="h-1 flex-1 rounded-full bg-gray-200" />
             </div>
           </DrawerHeader>
@@ -330,7 +330,7 @@ export function CreateBouquetInfoDrawer({
                   <Button
                     type="submit"
                     disabled={mutation.isPending}
-                    className="bg-[#2d5f3f] hover:bg-[#234d32] text-white w-full"
+                    className="bg-[#277475] hover:bg-[#234d32] text-white w-full"
                   >
                     {mutation.isPending
                       ? "Création..."

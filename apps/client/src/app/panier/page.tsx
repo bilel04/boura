@@ -88,7 +88,7 @@ export default function PanierPage() {
               {/* Button avec scale-in */}
               <Link
                 href="/bouquets"
-                className="inline-flex items-center gap-2 px-6 py-3 bg-[#2d5f3f] text-white rounded-lg font-semibold 
+                className="inline-flex items-center gap-2 px-6 py-3 bg-[#277475] text-white rounded-lg font-semibold 
                          hover:bg-[#1d4f2f] transition-all duration-300 
                          hover:-translate-y-1 hover:shadow-xl active:translate-y-0
                          animate-scale-in"
@@ -118,7 +118,7 @@ export default function PanierPage() {
           <div className="inline-flex items-center gap-2 mb-4">
             <Sparkles className="w-6 h-6 text-[#d4af37] animate-pulse" />
             <h1
-              className="text-4xl md:text-5xl font-bold bg-gradient-to-r from-[#2d5f3f] to-[#1d4f2f] bg-clip-text text-transparent"
+              className="text-4xl md:text-5xl font-bold bg-gradient-to-r from-[#277475] to-[#1d4f2f] bg-clip-text text-transparent"
               style={{ fontFamily: 'Playfair Display, serif' }}
             >
               Mon panier
@@ -174,7 +174,7 @@ export default function PanierPage() {
 
                         {/* Prix total item */}
                         <div className="text-right">
-                          <p className="text-lg font-bold text-[#2d5f3f]">
+                          <p className="text-lg font-bold text-[#277475]">
                             {formatPrice(item.price * item.quantity)}
                           </p>
                         </div>
@@ -259,7 +259,7 @@ export default function PanierPage() {
                   type="button"
                   onClick={handleCheckout}
                   className="w-full flex items-center justify-center gap-2 px-6 py-4 
-                           bg-[#2d5f3f] text-white rounded-lg font-semibold 
+                           bg-[#277475] text-white rounded-lg font-semibold 
                            hover:bg-[#1d4f2f] transition-all duration-300 
                            hover:-translate-y-1 hover:shadow-xl active:translate-y-0
                            mb-3"
@@ -273,7 +273,7 @@ export default function PanierPage() {
                   href="/bouquets"
                   className="w-full flex items-center justify-center gap-2 px-6 py-3 
                            border-2 border-gray-300 text-gray-700 rounded-lg font-semibold 
-                           hover:border-[#2d5f3f] hover:text-[#2d5f3f] 
+                           hover:border-[#277475] hover:text-[#277475] 
                            transition-all duration-300
                            hover:-translate-y-0.5 active:translate-y-0"
                 >

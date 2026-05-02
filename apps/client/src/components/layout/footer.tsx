@@ -6,7 +6,7 @@ export function Footer() {
     <footer
       className="text-white py-12 px-6"
       style={{
-        background: "linear-gradient(135deg, #2d5f3f, #1d4f2f)",
+        background: "linear-gradient(135deg, #277475, #1d4f2f)",
       }}
     >
       <div className="container mx-auto">

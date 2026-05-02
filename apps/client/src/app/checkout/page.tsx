@@ -96,7 +96,7 @@ export default function CheckoutPage() {
           {/* Button avec scale-in */}
           <Link
             href="/bouquets"
-            className="inline-flex items-center gap-2 bg-[#2d5f3f] text-white px-6 py-3 rounded-lg font-semibold 
+            className="inline-flex items-center gap-2 bg-[#277475] text-white px-6 py-3 rounded-lg font-semibold 
                      hover:bg-[#1d4f2f] transition-all duration-300 
                      hover:-translate-y-1 hover:shadow-xl active:translate-y-0
                      animate-scale-in"
@@ -221,7 +221,7 @@ export default function CheckoutPage() {
           <div className="inline-flex items-center gap-2 mb-2">
             <Sparkles className="w-5 h-5 text-[#d4af37] animate-pulse-soft" />
             <h1
-              className="text-3xl md:text-4xl font-bold text-[#2d5f3f]"
+              className="text-3xl md:text-4xl font-bold text-[#277475]"
               style={{ fontFamily: "Playfair Display, serif" }}
             >
               Finaliser ma commande
@@ -250,7 +250,7 @@ export default function CheckoutPage() {
                                 currentStep > step.number
                                   ? "bg-green-500 text-white scale-110"
                                   : currentStep === step.number
-                                    ? "bg-[#2d5f3f] text-white scale-110 animate-pulse-soft"
+                                    ? "bg-[#277475] text-white scale-110 animate-pulse-soft"
                                     : "bg-gray-300 text-gray-600 scale-100"
                               }`}
                   >
@@ -302,7 +302,7 @@ export default function CheckoutPage() {
                     className="space-y-6 animate-fade-in scale-100"
                   >
                     <h2
-                      className="text-2xl font-bold text-[#2d5f3f] mb-6"
+                      className="text-2xl font-bold text-[#277475] mb-6"
                       style={{ fontFamily: "Playfair Display, serif" }}
                     >
                       Vos informations
@@ -318,7 +318,7 @@ export default function CheckoutPage() {
                           type="text"
                           {...register("firstName")}
                           className="w-full px-4 py-3 border border-gray-300 rounded-lg 
-                                   focus:ring-2 focus:ring-[#2d5f3f] focus:border-transparent 
+                                   focus:ring-2 focus:ring-[#277475] focus:border-transparent 
                                    transition-all duration-300 group-hover:border-gray-400"
                           placeholder="Mohamed"
                         />
@@ -338,7 +338,7 @@ export default function CheckoutPage() {
                           type="text"
                           {...register("lastName")}
                           className="w-full px-4 py-3 border border-gray-300 rounded-lg 
-                                   focus:ring-2 focus:ring-[#2d5f3f] focus:border-transparent 
+                                   focus:ring-2 focus:ring-[#277475] focus:border-transparent 
                                    transition-all duration-300 group-hover:border-gray-400"
                           placeholder="Ben Ahmed"
                         />
@@ -359,7 +359,7 @@ export default function CheckoutPage() {
                         type="email"
                         {...register("email")}
                         className="w-full px-4 py-3 border border-gray-300 rounded-lg 
-                                 focus:ring-2 focus:ring-[#2d5f3f] focus:border-transparent 
+                                 focus:ring-2 focus:ring-[#277475] focus:border-transparent 
                                  transition-all duration-300 group-hover:border-gray-400"
                         placeholder="exemple@email.com"
                       />
@@ -379,7 +379,7 @@ export default function CheckoutPage() {
                         type="tel"
                         {...register("phone")}
                         className="w-full px-4 py-3 border border-gray-300 rounded-lg 
-                                 focus:ring-2 focus:ring-[#2d5f3f] focus:border-transparent 
+                                 focus:ring-2 focus:ring-[#277475] focus:border-transparent 
                                  transition-all duration-300 group-hover:border-gray-400"
                         placeholder="+216 12 345 678"
                       />
@@ -396,7 +396,7 @@ export default function CheckoutPage() {
                 {currentStep === 2 && (
                   <div key="step-2" className="space-y-6 animate-fade-in-scale">
                     <h2
-                      className="text-2xl font-bold text-[#2d5f3f] mb-6"
+                      className="text-2xl font-bold text-[#277475] mb-6"
                       style={{ fontFamily: "Playfair Display, serif" }}
                     >
                       Livraison
@@ -411,7 +411,7 @@ export default function CheckoutPage() {
                       <div className="space-y-3">
                         <label
                           className="flex items-start p-4 border-2 border-gray-300 rounded-lg cursor-pointer 
-                                       hover:border-[#2d5f3f] transition-all duration-300 
+                                       hover:border-[#277475] transition-all duration-300 
                                        hover:shadow-md hover:-translate-y-0.5 active:translate-y-0"
                         >
                           <input
@@ -432,7 +432,7 @@ export default function CheckoutPage() {
 
                         <label
                           className="flex items-start p-4 border-2 border-gray-300 rounded-lg cursor-pointer 
-                                       hover:border-[#2d5f3f] transition-all duration-300 
+                                       hover:border-[#277475] transition-all duration-300 
                                        hover:shadow-md hover:-translate-y-0.5 active:translate-y-0"
                         >
                           <input
@@ -464,7 +464,7 @@ export default function CheckoutPage() {
                             {...register("address")}
                             rows={3}
                             className="w-full px-4 py-3 border border-gray-300 rounded-lg 
-                                   focus:ring-2 focus:ring-[#2d5f3f] focus:border-transparent 
+                                   focus:ring-2 focus:ring-[#277475] focus:border-transparent 
                                    transition-all duration-300 group-hover:border-gray-400"
                             placeholder="Rue, numéro, ville..."
                           />
@@ -485,7 +485,7 @@ export default function CheckoutPage() {
                           <select
                             {...register("deliveryZone")}
                             className="w-full px-4 py-3 border border-gray-300 rounded-lg 
-                                      focus:ring-2 focus:ring-[#2d5f3f] focus:border-transparent 
+                                      focus:ring-2 focus:ring-[#277475] focus:border-transparent 
                                       transition-all duration-300 group-hover:border-gray-400"
                             disabled={zonesLoading}
                           >
@@ -536,7 +536,7 @@ export default function CheckoutPage() {
                             }
                           }}
                           className="w-full px-4 py-3 border border-gray-300 rounded-lg 
-                                   focus:ring-2 focus:ring-[#2d5f3f] focus:border-transparent 
+                                   focus:ring-2 focus:ring-[#277475] focus:border-transparent 
                                    transition-all duration-300 group-hover:border-gray-400"
                           placeholder="Choisir une date"
                         />
@@ -554,7 +554,7 @@ export default function CheckoutPage() {
                         <select
                           {...register("deliveryTime")}
                           className="w-full px-4 py-3 border border-gray-300 rounded-lg 
-                                   focus:ring-2 focus:ring-[#2d5f3f] focus:border-transparent 
+                                   focus:ring-2 focus:ring-[#277475] focus:border-transparent 
                                    transition-all duration-300 group-hover:border-gray-400"
                         >
                           <option value="">Sélectionner</option>
@@ -576,7 +576,7 @@ export default function CheckoutPage() {
                 {currentStep === 3 && (
                   <div key="step-3" className="space-y-6 animate-fade-in-scale">
                     <h2
-                      className="text-2xl font-bold text-[#2d5f3f] mb-6"
+                      className="text-2xl font-bold text-[#277475] mb-6"
                       style={{ fontFamily: "Playfair Display, serif" }}
                     >
                       Mode de paiement
@@ -585,7 +585,7 @@ export default function CheckoutPage() {
                     <div className="space-y-3">
                       <label
                         className="flex items-start p-4 border-2 border-gray-300 rounded-lg cursor-pointer 
-                                     hover:border-[#2d5f3f] transition-all duration-300 
+                                     hover:border-[#277475] transition-all duration-300 
                                      hover:shadow-md hover:-translate-y-0.5 active:translate-y-0"
                       >
                         <input
@@ -613,7 +613,7 @@ export default function CheckoutPage() {
                         {...register("deliveryNotes")}
                         rows={4}
                         className="w-full px-4 py-3 border border-gray-300 rounded-lg 
-                                 focus:ring-2 focus:ring-[#2d5f3f] focus:border-transparent 
+                                 focus:ring-2 focus:ring-[#277475] focus:border-transparent 
                                  transition-all duration-300 group-hover:border-gray-400"
                         placeholder="Instructions de livraison, message pour le destinataire..."
                       />
@@ -625,7 +625,7 @@ export default function CheckoutPage() {
                 {currentStep === 4 && (
                   <div key="step-4" className="space-y-6 animate-fade-in-scale">
                     <h2
-                      className="text-2xl font-bold text-[#2d5f3f] mb-6"
+                      className="text-2xl font-bold text-[#277475] mb-6"
                       style={{ fontFamily: "Playfair Display, serif" }}
                     >
                       Vérifiez votre commande
@@ -721,7 +721,7 @@ export default function CheckoutPage() {
                     <button
                       type="button"
                       onClick={handleNext}
-                      className="flex items-center gap-2 px-6 py-3 bg-[#2d5f3f] text-white rounded-lg font-semibold 
+                      className="flex items-center gap-2 px-6 py-3 bg-[#277475] text-white rounded-lg font-semibold 
                                hover:bg-[#1d4f2f] transition-all duration-300 
                                hover:-translate-y-1 hover:shadow-xl active:translate-y-0 cursor-pointer"
                     >
@@ -732,7 +732,7 @@ export default function CheckoutPage() {
                     <button
                       type="submit"
                       disabled={createOrderMutation.isPending}
-                      className="flex items-center gap-2 px-8 py-3 bg-[#2d5f3f] text-white rounded-lg font-semibold 
+                      className="flex items-center gap-2 px-8 py-3 bg-[#277475] text-white rounded-lg font-semibold 
                                hover:bg-[#1d4f2f] transition-all duration-300 
                                hover:-translate-y-1 hover:shadow-xl active:translate-y-0
                                disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0"

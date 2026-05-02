@@ -48,7 +48,7 @@ export default function OrderConfirmationPage() {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
-          <div className="w-16 h-16 border-4 border-[#2d5f3f] border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+          <div className="w-16 h-16 border-4 border-[#277475] border-t-transparent rounded-full animate-spin mx-auto mb-4" />
           <p className="text-gray-600">Vérification de votre commande...</p>
         </div>
       </div>
@@ -68,7 +68,7 @@ export default function OrderConfirmationPage() {
           </p>
           <Link
             href={`/order-verify?orderNumber=${orderNumber}`}
-            className="inline-block bg-[#2d5f3f] text-white px-6 py-3 rounded-lg font-semibold hover:bg-[#1d4f2f] transition"
+            className="inline-block bg-[#277475] text-white px-6 py-3 rounded-lg font-semibold hover:bg-[#1d4f2f] transition"
           >
             Vérifier avec votre email
           </Link>
@@ -93,7 +93,7 @@ export default function OrderConfirmationPage() {
           </p>
           <div className="inline-block bg-gray-100 px-4 py-2 rounded-lg">
             <p className="text-sm text-gray-600">Numéro de commande</p>
-            <p className="text-xl font-bold text-[#2d5f3f]">
+            <p className="text-xl font-bold text-[#277475]">
               {order.orderNumber}
             </p>
           </div>
@@ -109,7 +109,7 @@ export default function OrderConfirmationPage() {
             {/* Informations client */}
             <div>
               <div className="flex items-center gap-2 mb-3">
-                <Package className="w-5 h-5 text-[#2d5f3f]" />
+                <Package className="w-5 h-5 text-[#277475]" />
                 <h3 className="font-semibold text-gray-900">
                   Informations client
                 </h3>
@@ -130,7 +130,7 @@ export default function OrderConfirmationPage() {
             {/* Adresse de livraison */}
             <div>
               <div className="flex items-center gap-2 mb-3">
-                <Truck className="w-5 h-5 text-[#2d5f3f]" />
+                <Truck className="w-5 h-5 text-[#277475]" />
                 <h3 className="font-semibold text-gray-900">
                   {order.deliveryType === "LIVRAISON"
                     ? "Adresse de livraison"
@@ -154,7 +154,7 @@ export default function OrderConfirmationPage() {
             {/* Paiement */}
             <div>
               <div className="flex items-center gap-2 mb-3">
-                <CreditCard className="w-5 h-5 text-[#2d5f3f]" />
+                <CreditCard className="w-5 h-5 text-[#277475]" />
                 <h3 className="font-semibold text-gray-900">
                   Paiement en espèces
                 </h3>
@@ -170,7 +170,7 @@ export default function OrderConfirmationPage() {
             {/* Statut commande */}
             <div>
               <div className="flex items-center gap-2 mb-3">
-                <CheckCircle className="w-5 h-5 text-[#2d5f3f]" />
+                <CheckCircle className="w-5 h-5 text-[#277475]" />
                 <h3 className="font-semibold text-gray-900">
                   Statut de la commande
                 </h3>
@@ -268,25 +268,25 @@ export default function OrderConfirmationPage() {
         </div>
 
         {/* Next Steps */}
-        <div className="bg-[#2d5f3f]/10 rounded-lg p-6 mb-6">
-          <h3 className="font-semibold text-[#2d5f3f] mb-3">
+        <div className="bg-[#277475]/10 rounded-lg p-6 mb-6">
+          <h3 className="font-semibold text-[#277475] mb-3">
             Prochaines étapes
           </h3>
           <ul className="space-y-2 text-sm text-gray-700">
             <li className="flex items-start gap-2">
-              <CheckCircle className="w-5 h-5 text-[#2d5f3f] flex-shrink-0 mt-0.5" />
+              <CheckCircle className="w-5 h-5 text-[#277475] flex-shrink-0 mt-0.5" />
               <span>
                 Vous recevrez un email de confirmation à {order.customerEmail}
               </span>
             </li>
             <li className="flex items-start gap-2">
-              <CheckCircle className="w-5 h-5 text-[#2d5f3f] flex-shrink-0 mt-0.5" />
+              <CheckCircle className="w-5 h-5 text-[#277475] flex-shrink-0 mt-0.5" />
               <span>
                 Nous vous contacterons pour confirmer les détails de livraison
               </span>
             </li>
             <li className="flex items-start gap-2">
-              <CheckCircle className="w-5 h-5 text-[#2d5f3f] flex-shrink-0 mt-0.5" />
+              <CheckCircle className="w-5 h-5 text-[#277475] flex-shrink-0 mt-0.5" />
               <span>
                 Votre bouquet sera préparé avec soin par nos fleuristes
               </span>
@@ -298,13 +298,13 @@ export default function OrderConfirmationPage() {
         <div className="flex flex-col sm:flex-row gap-4">
           <Link
             href="/"
-            className="flex-1 text-center px-6 py-3 bg-[#2d5f3f] text-white rounded-lg font-semibold hover:bg-[#1d4f2f] transition"
+            className="flex-1 text-center px-6 py-3 bg-[#277475] text-white rounded-lg font-semibold hover:bg-[#1d4f2f] transition"
           >
             Retour à l'accueil
           </Link>
           <Link
             href="/bouquets"
-            className="flex-1 text-center px-6 py-3 border-2 border-[#2d5f3f] text-[#2d5f3f] rounded-lg font-semibold hover:bg-[#2d5f3f] hover:text-white transition"
+            className="flex-1 text-center px-6 py-3 border-2 border-[#277475] text-[#277475] rounded-lg font-semibold hover:bg-[#277475] hover:text-white transition"
           >
             Continuer mes achats
           </Link>

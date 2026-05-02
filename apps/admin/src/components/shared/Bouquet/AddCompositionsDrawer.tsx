@@ -163,12 +163,12 @@ export function AddCompositionsDrawer({
             >
               <div className="rounded-full bg-[#eaf1ec] p-2">
                 <Layers
-                  className="h-5 w-5 text-[#2d5f3f]"
+                  className="h-5 w-5 text-[#277475]"
                   style={{ animation: "scale-in 0.3s ease both" }}
                 />
               </div>
               <div>
-                <DrawerTitle className="text-[#2d5f3f]">
+                <DrawerTitle className="text-[#277475]">
                   Compositions
                 </DrawerTitle>
                 <p className="text-xs text-gray-400 mt-0.5">
@@ -188,8 +188,8 @@ export function AddCompositionsDrawer({
                 animationDelay: "0.1s",
               }}
             >
-              <div className="h-1 flex-1 rounded-full bg-[#2d5f3f]" />
-              <div className="h-1 flex-1 rounded-full bg-[#2d5f3f]" />
+              <div className="h-1 flex-1 rounded-full bg-[#277475]" />
+              <div className="h-1 flex-1 rounded-full bg-[#277475]" />
             </div>
           </DrawerHeader>
 
@@ -245,7 +245,7 @@ export function AddCompositionsDrawer({
                           </p>
                         </div>
                         {alreadyAdded ? (
-                          <CheckCircle2 className="h-4 w-4 text-[#2d5f3f]" />
+                          <CheckCircle2 className="h-4 w-4 text-[#277475]" />
                         ) : (
                           <Plus className="h-4 w-4 text-gray-400" />
                         )}
@@ -296,7 +296,7 @@ export function AddCompositionsDrawer({
                         onClick={() =>
                           setQty(line.productId, line.quantity - 1)
                         }
-                        className="h-6 w-6 rounded-md border bg-white flex items-center justify-center hover:border-[#2d5f3f] transition-colors"
+                        className="h-6 w-6 rounded-md border bg-white flex items-center justify-center hover:border-[#277475] transition-colors"
                       >
                         <Minus className="h-3 w-3" />
                       </button>
@@ -308,7 +308,7 @@ export function AddCompositionsDrawer({
                         onClick={() =>
                           setQty(line.productId, line.quantity + 1)
                         }
-                        className="h-6 w-6 rounded-md border bg-white flex items-center justify-center hover:border-[#2d5f3f] transition-colors"
+                        className="h-6 w-6 rounded-md border bg-white flex items-center justify-center hover:border-[#277475] transition-colors"
                       >
                         <Plus className="h-3 w-3" />
                       </button>
@@ -339,7 +339,7 @@ export function AddCompositionsDrawer({
               type="button"
               onClick={saveAllAndClose}
               disabled={addMutation.isPending}
-              className="bg-[#2d5f3f] hover:bg-[#234d32] text-white w-full"
+              className="bg-[#277475] hover:bg-[#234d32] text-white w-full"
             >
               {addMutation.isPending
                 ? "Enregistrement..."

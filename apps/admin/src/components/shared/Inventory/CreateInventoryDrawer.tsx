@@ -102,11 +102,11 @@ export function CreateInventoryDrawer({
             <div className="flex items-center gap-3 mb-1">
               <div className="rounded-full bg-[#eaf1ec] p-2">
                 <PackagePlus
-                  className="h-5 w-5 text-[#2d5f3f]"
+                  className="h-5 w-5 text-[#277475]"
                   style={{ animation: "scale-in 0.3s ease both" }}
                 />
               </div>
-              <DrawerTitle className="text-[#2d5f3f]">
+              <DrawerTitle className="text-[#277475]">
                 Nouveau produit
               </DrawerTitle>
             </div>
@@ -323,7 +323,7 @@ export function CreateInventoryDrawer({
                   <Button
                     type="submit"
                     disabled={mutation.isPending}
-                    className="bg-[#2d5f3f] hover:bg-[#234d32] text-white w-full"
+                    className="bg-[var(--primary-container)] hover:bg-[var(--primary)] text-white w-full"
                   >
                     {mutation.isPending ? "Création..." : "Créer le produit"}
                   </Button>

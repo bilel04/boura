@@ -68,7 +68,7 @@ export function InventoryView() {
               <p className="text-xs font-semibold uppercase tracking-widest text-gray-400">
                 Valeur totale de stock disponible
               </p>
-              <p className="text-3xl font-bold text-[#2d5f3f]">
+              <p className="text-3xl font-bold text-[#277475]">
                 {formatPrice(stats.totalValue)}
               </p>
             </div>
@@ -79,7 +79,7 @@ export function InventoryView() {
         <div>
           <Button
             onClick={() => setCreateOpen(true)}
-            className="bg-[#2d5f3f] hover:bg-[#234d32] text-white gap-2  md:w-auto"
+            className="bg-[var(--primary-container)] hover:bg-[var(--primary)] text-white gap-2  md:w-auto"
           >
             <Plus className="h-4 w-4" />
             Nouveau produit
@@ -141,7 +141,7 @@ export function InventoryView() {
               variant="ghost"
               onClick={() => fetchNextPage()}
               disabled={isFetchingNextPage}
-              className="gap-2 text-sm text-gray-600 hover:text-[#2d5f3f] disabled:opacity-50"
+              className="gap-2 text-sm text-gray-600 hover:text-[#277475] disabled:opacity-50"
             >
               <ChevronDown className="h-4 w-4" />
               {isFetchingNextPage

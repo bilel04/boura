@@ -20,7 +20,7 @@ const STATUS_CONFIG: Record<
   { barColor: string; textColor: string; label: string }
 > = {
   in_stock: {
-    barColor: "bg-[#2d5f3f]",
+    barColor: "bg-[#277475]",
     textColor: "text-gray-800",
     label: "",
   },

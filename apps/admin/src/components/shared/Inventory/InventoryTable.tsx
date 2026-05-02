@@ -155,7 +155,7 @@ export function InventoryTable({ items }: InventoryTableProps) {
                       size="sm"
                       variant="outline"
                       onClick={() => openUpdate(item)}
-                      className="text-xs font-semibold uppercase tracking-wide border-gray-300 hover:border-[#2d5f3f] hover:text-[#2d5f3f]"
+                      className="text-xs font-semibold uppercase tracking-wide border-gray-300 hover:border-[#277475] hover:text-[#277475]"
                     >
                       Mettre à jour
                     </Button>

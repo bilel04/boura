@@ -34,7 +34,7 @@ export function LowStockAlert({ count, onViewCritical }: LowStockAlertProps) {
           {onViewCritical && (
             <button
               onClick={onViewCritical}
-              className="mt-2 text-sm font-medium text-[#2d5f3f] underline underline-offset-2 hover:text-[#234d32] transition-colors cursor-pointer"
+              className="mt-2 text-sm font-medium text-[var(--primary-container)] underline underline-offset-2 hover:text-[var(--primary)] transition-colors cursor-pointer"
               style={{
                 animation: "fade-in 0.4s ease both",
                 animationDelay: "0.25s",

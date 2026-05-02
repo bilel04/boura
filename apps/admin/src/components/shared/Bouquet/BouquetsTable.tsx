@@ -201,7 +201,7 @@ export function BouquetsTable({
                       variant="ghost"
                       onClick={() => onEdit(bouquet)}
                       title="Modifier le bouquet"
-                      className="h-8 w-8 text-gray-400 hover:text-[#2d5f3f]"
+                      className="h-8 w-8 text-gray-400 hover:text-[#277475]"
                     >
                       <Pencil className="h-4 w-4" />
                     </Button>
@@ -279,7 +279,7 @@ export function BouquetsTable({
                   onClick={() => onPageChange(p)}
                   className={
                     page === p
-                      ? "h-8 w-8 bg-[#2d5f3f] hover:bg-[#234d32] text-white text-xs"
+                      ? "h-8 w-8 bg-[#277475] hover:bg-[#234d32] text-white text-xs"
                       : "h-8 w-8 text-gray-600 text-xs"
                   }
                 >

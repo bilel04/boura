@@ -83,13 +83,13 @@ export function UpdateStockDrawer({
                   />
                 ) : (
                   <RefreshCw
-                    className="h-5 w-5 text-[#2d5f3f]"
+                    className="h-5 w-5 text-[#277475]"
                     style={{ animation: "scale-in 0.3s ease both" }}
                   />
                 )}
               </div>
               <DrawerTitle
-                className={isRestock ? "text-red-600" : "text-[#2d5f3f]"}
+                className={isRestock ? "text-red-600" : "text-[#277475]"}
               >
                 {isRestock
                   ? "Réapprovisionner le stock"
@@ -177,7 +177,7 @@ export function UpdateStockDrawer({
                     className={
                       isRestock
                         ? "bg-red-600 hover:bg-red-700 text-white w-full"
-                        : "bg-[#2d5f3f] hover:bg-[#234d32] text-white w-full"
+                        : "bg-[#277475] hover:bg-[#234d32] text-white w-full"
                     }
                   >
                     {mutation.isPending

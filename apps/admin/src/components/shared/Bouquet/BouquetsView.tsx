@@ -104,7 +104,7 @@ export function BouquetsView() {
           </div>
         </div>
         <div>
-          <Button className="bg-[#2d5f3f] hover:bg-[#234d32] text-white gap-2 md:w-auto" onClick={() => setCreateOpen(true)}>
+          <Button className="bg-[var(--primary-container)] hover:bg-[var(--primary)] text-white gap-2 md:w-auto" onClick={() => setCreateOpen(true)}>
             <Plus className="h-4 w-4" />
             Ajouter un Bouquet
           </Button>

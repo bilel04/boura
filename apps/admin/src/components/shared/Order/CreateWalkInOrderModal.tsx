@@ -320,7 +320,7 @@ function Step2Delivery({
             if (dates[0])
               setValue("deliveryDate", formatDate(dates[0], "dd/MM/yyyy"));
           }}
-          className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#2d5f3f] focus:border-transparent transition-all duration-300"
+          className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#277475] focus:border-transparent transition-all duration-300"
           placeholder="Choisir une date"
         />
         {errors.deliveryDate && (
