@@ -67,6 +67,14 @@
   /* Material Design 3 — Secondary */
   --color-secondary-fixed: var(--secondary-fixed);
 
+  /* Material Design 3 — Tertiary */
+  --color-tertiary: var(--tertiary);
+  --color-tertiary-container: var(--tertiary-container);
+  --color-tertiary-foreground: var(--tertiary-foreground);
+  --color-on-tertiary-container: var(--on-tertiary-container);
+  --color-tertiary-fixed: var(--tertiary-fixed);
+  --color-tertiary-fixed-dim: var(--tertiary-fixed-dim);
+
   /* Material Design 3 — Surface */
   --color-surface: var(--surface);
   --color-surface-container-lowest: var(--surface-container-lowest);
@@ -110,6 +118,14 @@
   --secondary-container: #f7dce3;
   --secondary-fixed: #f7dce3;
   --secondary-fixed-dim: #d9c0c7;
+
+  /* Tertiary */
+  --tertiary: #7c5200;
+  --tertiary-container: #b07500;
+  --tertiary-foreground: oklch(0.985 0 0);
+  --on-tertiary-container: oklch(0.985 0 0);
+  --tertiary-fixed: #ffdea8;
+  --tertiary-fixed-dim: #efbc60;
 
   /* Accent */
   --accent: oklch(0.97 0 0);
@@ -197,6 +213,14 @@
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.556 0 0);
+
+  /* Tertiary (dark) */
+  --tertiary: oklch(0.78 0.14 65);
+  --tertiary-container: oklch(0.35 0.1 65);
+  --tertiary-foreground: oklch(0.145 0 0);
+  --on-tertiary-container: oklch(0.92 0.06 65);
+  --tertiary-fixed: oklch(0.92 0.1 65);
+  --tertiary-fixed-dim: oklch(0.78 0.14 65);
 
   /* M3 Surface (dark) */
   --surface: oklch(0.145 0 0);

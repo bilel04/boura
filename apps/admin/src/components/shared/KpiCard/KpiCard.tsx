@@ -1,11 +1,11 @@
 import { TrendingDown, TrendingUp, type LucideIcon } from "lucide-react";
 
 interface KpiCardProps {
-  title: string;
-  value: string | number;
-  delta?: number; // percentage change vs yesterday
-  icon: LucideIcon;
-  variant?: "default" | "warning" | "error";
+  readonly title: string;
+  readonly value: string | number;
+  readonly delta?: number; // percentage change vs yesterday
+  readonly icon: LucideIcon;
+  readonly variant?: "default" | "warning" | "error";
 }
 
 export function KpiCard(card: KpiCardProps) {

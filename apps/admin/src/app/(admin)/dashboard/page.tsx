@@ -1,16 +1,16 @@
 "use client";
 
-import { Header } from "@/components/shared/Header/Header";
 import { KpiCard } from "@/components/shared/KpiCard/KpiCard";
 import { OrderStatusBadge } from "@/components/shared/Order/StatusBadge";
 import { formatDate, formatPrice } from "@/lib/format";
 import { useDashboardStats } from "@/queries/orders";
 import {
   CalendarCheck2,
+  ChartColumnBig,
   Euro,
   ListChecks,
-  ChartColumnBig,
   Receipt,
+  Truck,
 } from "lucide-react";
 import Link from "next/link";
 export default function DashboardPage() {
@@ -19,9 +19,9 @@ export default function DashboardPage() {
     <main className="flex-1 p-4 sm:p-6 lg:p-8 space-y-6 lg:space-y-8">
       {/* KPI Cards */}
       <section>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
           {isLoading ? (
-            Array.from({ length: 4 }).map((_, i) => (
+            Array.from({ length: 5 }).map((_, i) => (
               <div
                 key={i}
                 className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5 animate-pulse h-32"
@@ -30,7 +30,7 @@ export default function DashboardPage() {
           ) : (
             <>
               <KpiCard
-                title="Commandes aujourd'hui"
+                title="Commandes passées aujourd'hui"
                 value={stats?.today.count ?? 0}
                 delta={stats?.today.delta}
                 icon={ListChecks}
@@ -46,6 +46,12 @@ export default function DashboardPage() {
                 value={stats?.today.count ?? 0}
                 icon={CalendarCheck2}
                 variant={(stats?.today.count ?? 0) > 5 ? "warning" : "default"}
+              />
+              <KpiCard
+                title="À livrer aujourd'hui"
+                value={stats?.toDeliverToday ?? 0}
+                icon={Truck}
+                variant={(stats?.toDeliverToday ?? 0) > 0 ? "warning" : "default"}
               />
               <KpiCard
                 title="Stock faible"

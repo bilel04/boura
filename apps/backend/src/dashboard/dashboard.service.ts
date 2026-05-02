@@ -24,7 +24,7 @@ export class DashboardService {
     const cached = await this.redisService.get(CACHE_KEY);
     if (cached) return cached as DashboardStatsDto;
 
-    // 3 lectures de vues en parallele — aucun calcul dans le service
+    // 4 lectures en parallele — aucun calcul dans le service
     const [snapshot, weeklySales, recentOrders] = await Promise.all([
       this.readDashboardStats(),
       this.readWeeklySales(),
@@ -40,6 +40,7 @@ export class DashboardService {
           snapshot.yesterday_revenue,
         ),
       },
+      toDeliverToday: snapshot.to_deliver_today,
       pending: snapshot.pending_orders,
       preparing: snapshot.preparing_orders,
       ready: snapshot.ready_orders,
@@ -61,6 +62,7 @@ export class DashboardService {
     ready_orders: number;
     today_orders: number;
     today_revenue: number;
+    to_deliver_today: number;
     yesterday_revenue: number;
     low_stock_products: number;
   }> {
@@ -69,14 +71,15 @@ export class DashboardService {
     );
     const r = rows[0];
     return {
-      total_orders: parseInt(r.total_orders, 10),
-      pending_orders: parseInt(r.pending_orders, 10),
-      preparing_orders: parseInt(r.preparing_orders, 10),
-      ready_orders: parseInt(r.ready_orders, 10),
-      today_orders: parseInt(r.today_orders, 10),
-      today_revenue: parseFloat(r.today_revenue),
-      yesterday_revenue: parseFloat(r.yesterday_revenue),
-      low_stock_products: parseInt(r.low_stock_products, 10),
+      total_orders: Number.parseInt(r.total_orders, 10),
+      pending_orders: Number.parseInt(r.pending_orders, 10),
+      preparing_orders: Number.parseInt(r.preparing_orders, 10),
+      ready_orders: Number.parseInt(r.ready_orders, 10),
+      today_orders: Number.parseInt(r.today_orders, 10),
+      today_revenue: Number.parseFloat(r.today_revenue),
+      to_deliver_today: Number.parseInt(r.to_deliver_today, 10),
+      yesterday_revenue: Number.parseFloat(r.yesterday_revenue),
+      low_stock_products: Number.parseInt(r.low_stock_products, 10),
     };
   }
 
@@ -100,8 +103,8 @@ export class DashboardService {
       return {
         date: isoDate,
         day: d.toLocaleDateString('fr-FR', { weekday: 'short' }),
-        orders: row ? parseInt(row.order_count, 10) : 0,
-        revenue: row ? parseFloat(row.revenue) : 0,
+        orders: row ? Number.parseInt(row.order_count, 10) : 0,
+        revenue: row ? Number.parseFloat(row.revenue) : 0,
       };
     });
   }
@@ -134,8 +137,8 @@ export class DashboardService {
       deliveryZone: r.delivery_zone,
       status: r.status,
       paymentStatus: r.payment_status,
-      totalAmount: parseFloat(r.total_amount),
-      itemCount: parseInt(r.item_count, 10),
+      totalAmount: Number.parseFloat(r.total_amount),
+      itemCount: Number.parseInt(r.item_count, 10),
       createdAt: new Date(r.created_at).toISOString(),
     }));
   }

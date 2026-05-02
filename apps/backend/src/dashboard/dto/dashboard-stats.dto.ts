@@ -89,6 +89,9 @@ export class DashboardStatsDto {
   ready!: number; // status = READY
 
   @IsNumber()
+  toDeliverToday!: number;
+
+  @IsNumber()
   lowStockCount!: number;
 
   @IsArray()
