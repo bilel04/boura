@@ -24,7 +24,7 @@ import { OrderPaymentsPanel } from "./OrderPaymentsPanel";
 import { formatPrice } from "@/lib/format";
 
 interface OrderDetailProps {
-  orderId: string;
+  readonly orderId: string;
 }
 
 export function OrderDetail({ orderId }: OrderDetailProps) {

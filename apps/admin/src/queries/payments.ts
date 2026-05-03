@@ -1,6 +1,7 @@
 import { orderPaymentsService, ordersService } from "@/services/orders";
 import type { ApplyDiscountDto, CreateDepositDto, CreateOrderPaymentDto, Order, OrderPayment } from "@/types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { orderKeys } from "./orders";
 
 export const paymentKeys = {
   all: ["payments"] as const,
@@ -20,9 +21,8 @@ export function useRecordPayment(orderId: string) {
   return useMutation<OrderPayment, Error, CreateOrderPaymentDto>({
     mutationFn: (dto) => orderPaymentsService.recordPayment(orderId, dto),
     onSuccess: () => {
-      // Rafraîchit les paiements + le détail commande (paid_amount, payment_status)
       queryClient.invalidateQueries({ queryKey: paymentKeys.byOrder(orderId) });
-      queryClient.invalidateQueries({ queryKey: ["order", orderId] });
+      queryClient.invalidateQueries({ queryKey: orderKeys.detail(orderId) });
     },
   });
 }
@@ -33,7 +33,7 @@ export function useRecordDeposit(orderId: string) {
     mutationFn: (dto) => orderPaymentsService.recordDeposit(orderId, dto),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: paymentKeys.byOrder(orderId) });
-      queryClient.invalidateQueries({ queryKey: ["order", orderId] });
+      queryClient.invalidateQueries({ queryKey: orderKeys.detail(orderId) });
     },
   });
 }
@@ -43,7 +43,7 @@ export function useApplyDiscount(orderId: string) {
   return useMutation<Order, Error, ApplyDiscountDto>({
     mutationFn: (dto) => ordersService.applyDiscount(orderId, dto),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["order", orderId] });
+      queryClient.invalidateQueries({ queryKey: orderKeys.detail(orderId) });
     },
   });
 }

@@ -16,7 +16,14 @@ import {
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tag, Loader2, Plus, CreditCard, Banknote, CheckCircle } from "lucide-react";
+import {
+  Tag,
+  Loader2,
+  Plus,
+  CreditCard,
+  Banknote,
+  CheckCircle,
+} from "lucide-react";
 import {
   useOrderPayments,
   useRecordDeposit,
@@ -34,13 +41,14 @@ import {
 } from "./order-payments.helpers";
 
 import { ApplyDiscountModal } from "./ApplyDiscountModal";
+import { PAYMENT_METHODS, PAYMENT_STATUSES, PAYMENT_TYPES } from "@/lib/enums";
 
 // ─── Record Deposit Modal (DRAFT only) ───────────────────────────────────────
 
 interface RecordDepositModalProps {
-  order: Order;
-  open: boolean;
-  onClose: () => void;
+  readonly order: Order;
+  readonly open: boolean;
+  readonly onClose: () => void;
 }
 
 function RecordDepositModal({ order, open, onClose }: RecordDepositModalProps) {
@@ -144,9 +152,9 @@ function RecordDepositModal({ order, open, onClose }: RecordDepositModalProps) {
 // ─── Record Payment Modal ─────────────────────────────────────────────────────
 
 interface RecordPaymentModalProps {
-  order: Order;
-  open: boolean;
-  onClose: () => void;
+  readonly order: Order;
+  readonly open: boolean;
+  readonly onClose: () => void;
 }
 
 function RecordPaymentModal({ order, open, onClose }: RecordPaymentModalProps) {
@@ -162,10 +170,10 @@ function RecordPaymentModal({ order, open, onClose }: RecordPaymentModalProps) {
   } = useForm<PaymentFormValues>({
     resolver: zodResolver(paymentSchema),
     defaultValues: {
-      amount: remaining > 0 ? remaining : 0,
+      amount: Math.max(remaining, 0),
       discountAmount: 0,
-      paymentMethod: "CASH",
-      paymentStatus: "PAID",
+      paymentMethod: PAYMENT_METHODS[0],
+      paymentStatus: PAYMENT_STATUSES[0],
     },
   });
 
@@ -248,7 +256,7 @@ function RecordPaymentModal({ order, open, onClose }: RecordPaymentModalProps) {
           <div className="space-y-1.5">
             <Label>Méthode de paiement *</Label>
             <div className="grid grid-cols-2 gap-2">
-              {(["CASH", "CARD", "VIREMENT", "CHEQUE"] as PaymentMethod[]).map(
+              {(PAYMENT_METHODS).map(
                 (method) => (
                   <label
                     key={method}
@@ -280,8 +288,8 @@ function RecordPaymentModal({ order, open, onClose }: RecordPaymentModalProps) {
             <div className="grid grid-cols-2 gap-2">
               {(
                 [
-                  { value: "PAID", label: "Soldé", sub: "Commande réglée" },
-                  { value: "PARTIAL", label: "Partiel", sub: "Reste à payer" },
+                  { value: PAYMENT_STATUSES[0], label: "Soldé", sub: "Commande réglée" },
+                  { value: PAYMENT_STATUSES[1], label: "Partiel", sub: "Reste à payer" },
                 ] as const
               ).map((opt) => (
                 <label
@@ -350,28 +358,28 @@ function RecordPaymentModal({ order, open, onClose }: RecordPaymentModalProps) {
 
 // ─── Payment Row ──────────────────────────────────────────────────────────────
 
-function PaymentRow({ payment }: { payment: OrderPayment }) {
+function PaymentRow({ payment }: { readonly payment: OrderPayment }) {
   return (
     <div className="flex items-start justify-between py-3 px-4">
-      <div className="flex items-start gap-3">
+      <div className="flex min-w-0 items-start gap-3">
         <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
           {PAYMENT_METHOD_ICONS[payment.paymentMethod]}
         </div>
-        <div>
-          <div className="flex items-center gap-2">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="text-sm font-medium">
               {PAYMENT_METHOD_LABELS[payment.paymentMethod]}
             </span>
             <span
               className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
-                payment.paymentStatus === "PAID"
+                payment.paymentStatus === PAYMENT_STATUSES[0]
                   ? "bg-green-100 text-green-700"
                   : "bg-amber-100 text-amber-700"
               }`}
             >
-              {payment.paymentStatus === "PAID" ? "Soldé" : "Partiel"}
+              {payment.paymentStatus === PAYMENT_STATUSES[0] ? "Soldé" : "Partiel"}
             </span>
-            {payment.paymentType === "DEPOSIT" && (
+            {payment.paymentType === PAYMENT_TYPES[0] && (
               <span className="inline-flex items-center rounded-full bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-700">
                 Acompte
               </span>
@@ -403,7 +411,7 @@ function PaymentRow({ payment }: { payment: OrderPayment }) {
 
 // ─── Financial Summary ────────────────────────────────────────────────────────
 
-function DraftFinancialSummary({ order }: { order: Order }) {
+function DraftFinancialSummary({ order }: { readonly order: Order }) {
   const restProvisoire = Math.max(0, order.totalAmount - order.depositAmount);
 
   return (
@@ -447,15 +455,17 @@ function FinancialSummary({
   order,
   onApplyDiscount,
 }: {
-  order: Order;
-  onApplyDiscount: () => void;
+  readonly order: Order;
+  readonly onApplyDiscount: () => void;
 }) {
   if (order.status === "DRAFT") {
     return <DraftFinancialSummary order={order} />;
   }
   const remaining = Math.max(0, order.finalAmount - order.paidAmount);
   const hasDiscount = order.discountAmount > 0;
-  const canDiscount = !["CANCELLED", "DELIVERED"].includes(order.status) && !["PAID"].includes(order.paymentStatus);
+  const canDiscount =
+    !["CANCELLED", "DELIVERED"].includes(order.status) &&
+    !["PAID"].includes(order.paymentStatus);
 
   return (
     <div className="rounded-xl border bg-card divide-y">
@@ -542,7 +552,7 @@ function FinancialSummary({
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 interface OrderPaymentsPanelProps {
-  order: Order;
+  readonly order: Order;
 }
 
 export function OrderPaymentsPanel({ order }: OrderPaymentsPanelProps) {
@@ -589,7 +599,7 @@ export function OrderPaymentsPanel({ order }: OrderPaymentsPanelProps) {
               {isDraft ? "Acompte" : "Enregistrer"}
             </Button>
           )}
-          {!canRecord && order.paymentStatus === 'PAID' && (
+          {!canRecord && order.paymentStatus === "PAID" && (
             <div className="flex items-center gap-1.5 text-sm font-medium text-green-600">
               <CheckCircle className="h-4 w-4" />
               Commande payée
@@ -598,7 +608,7 @@ export function OrderPaymentsPanel({ order }: OrderPaymentsPanelProps) {
         </div>
 
         {/* Liste */}
-        {isLoading ? (
+        {isLoading && (
           <div className="divide-y">
             {Array.from({ length: 2 }).map((_, i) => (
               <div key={i} className="flex items-center gap-3 px-4 py-3">
@@ -611,13 +621,15 @@ export function OrderPaymentsPanel({ order }: OrderPaymentsPanelProps) {
               </div>
             ))}
           </div>
-        ) : payments && payments.length > 0 ? (
+        )}
+        {!isLoading && payments && payments.length > 0 && (
           <div className="divide-y">
             {payments.map((payment) => (
               <PaymentRow key={payment.id} payment={payment} />
             ))}
           </div>
-        ) : (
+        )}
+        {!isLoading && (!payments || payments.length === 0) && (
           <div className="flex flex-col items-center justify-center py-8 text-center text-muted-foreground">
             <Banknote className="h-8 w-8 mb-2 opacity-30" />
             <p className="text-sm">
