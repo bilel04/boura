@@ -1,7 +1,6 @@
 "use client";
 
 import { KpiCard } from "@/components/shared/KpiCard/KpiCard";
-import { DailyPaymentsModal } from "@/components/shared/Order/DailyPaymentsModal";
 import { OrderStatusBadge } from "@/components/shared/Order/StatusBadge";
 import { formatDate, formatPrice } from "@/lib/format";
 import { useDashboardStats } from "@/queries/orders";
@@ -15,6 +14,15 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import dynamic from "next/dynamic";
+
+const DailyPaymentsModal = dynamic(
+  () => import("@/components/shared/Order/DailyPaymentsModal").then((mod) => mod.DailyPaymentsModal),
+  {
+    ssr: false,
+  },
+);
+
 export default function DashboardPage() {
   const { data: stats, isLoading } = useDashboardStats();
   const [revenueModalOpen, setRevenueModalOpen] = useState(false);

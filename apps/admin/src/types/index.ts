@@ -240,9 +240,9 @@ export interface WeeklySale {
 export interface PaymentHistoryItem {
   id: string;
   amount: number;
-  paymentMethod: string;
-  paymentType: string;
-  paymentStatus: string;
+  paymentMethod: PaymentMethod;
+  paymentType: PaymentType;
+  paymentStatus: PaymentStatus;
   notes?: string;
   paidAt: string;
 }
@@ -253,9 +253,9 @@ export interface DailyPaymentItem {
   customerName: string;
   customerPhone: string;
   status: string;
-  paymentStatus: string;
-  paymentMethod: string;
-  paymentType: string;
+  paymentStatus: PaymentStatus;
+  paymentMethod: PaymentMethod;
+  paymentType: PaymentType;
   totalAmount: number;
   finalAmount: number;
   paidAmount: number;

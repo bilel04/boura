@@ -8,22 +8,20 @@ import {
 } from "@/components/ui/dialog";
 import { formatDate, formatPrice } from "@/lib/format";
 import { useDailyPayments } from "@/queries/orders";
-import type { DailyPaymentItem, DailyPaymentsSummary, PaymentHistoryItem } from "@/types";
+import type {
+  DailyPaymentItem,
+  DailyPaymentsSummary,
+  PaymentHistoryItem,
+} from "@/types";
 import { ChevronDown, ChevronRight, Euro, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { PAYMENT_METHOD_LABELS } from "./order-payments.helpers";
 
 interface Props {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
 }
-
-const PAYMENT_METHOD_LABELS: Record<string, string> = {
-  CASH: "Espèces",
-  CARD: "Carte",
-  VIREMENT: "Virement",
-  CHEQUE: "Chèque",
-};
 
 const PAYMENT_TYPE_LABELS: Record<string, string> = {
   DEPOSIT: "Acompte",
@@ -45,7 +43,11 @@ function PaymentLabelBadge({ label }: { readonly label: string }) {
   );
 }
 
-function PaymentHistoryRow({ payment }: { readonly payment: PaymentHistoryItem }) {
+function PaymentHistoryRow({
+  payment,
+}: {
+  readonly payment: PaymentHistoryItem;
+}) {
   return (
     <tr className="bg-surface-container-low/50">
       <td className="pl-10 pr-4 py-2 text-xs text-on-surface-variant">
@@ -81,7 +83,9 @@ function OrderRow({ order }: { readonly order: DailyPaymentItem }) {
                 type="button"
                 onClick={() => setExpanded((v) => !v)}
                 className="text-on-surface-variant hover:text-on-surface transition-colors"
-                aria-label={expanded ? "Masquer l'historique" : "Voir l'historique"}
+                aria-label={
+                  expanded ? "Masquer l'historique" : "Voir l'historique"
+                }
               >
                 {expanded ? (
                   <ChevronDown className="w-3.5 h-3.5" />
@@ -92,20 +96,27 @@ function OrderRow({ order }: { readonly order: DailyPaymentItem }) {
             ) : (
               <span className="w-3.5" />
             )}
-            <Link href={`/orders/${order.id}`} className="text-primary hover:underline">
+            <Link
+              href={`/orders/${order.id}`}
+              className="text-primary hover:underline"
+            >
               #{order.orderNumber}
             </Link>
           </div>
         </td>
         <td className="px-4 py-3">
-          <p className="text-sm font-medium text-on-surface">{order.customerName}</p>
-          <p className="text-xs text-on-surface-variant">{order.customerPhone}</p>
+          <p className="text-sm font-medium text-on-surface">
+            {order.customerName}
+          </p>
+          <p className="text-xs text-on-surface-variant">
+            {order.customerPhone}
+          </p>
         </td>
         <td className="px-4 py-3 text-sm text-on-surface font-semibold">
           {formatPrice(order.finalAmount)}
         </td>
         <td className="px-4 py-3 text-sm text-on-surface font-semibold">
-          {formatPrice(order.paidAmount + order.depositAmount)}
+          {formatPrice(order.paidAmount )}
         </td>
         <td className="px-4 py-3">
           {order.remainingAmount > 0 ? (
@@ -140,9 +151,15 @@ function ModalContent({ data }: { readonly data: DailyPaymentsSummary }) {
           { label: "Commandes", value: String(data.totalOrders) },
           { label: "Total encaissé", value: formatPrice(data.totalCollected) },
           { label: "Payées (total)", value: formatPrice(data.fullyPaid) },
-          { label: "Acomptes / partiels", value: formatPrice(data.partiallyPaid) },
+          {
+            label: "Acomptes / partiels",
+            value: formatPrice(data.partiallyPaid),
+          },
         ].map(({ label, value }) => (
-          <div key={label} className="bg-surface-container-low rounded-lg p-3 text-center">
+          <div
+            key={label}
+            className="bg-surface-container-low rounded-lg p-3 text-center"
+          >
             <p className="text-lg font-bold text-on-surface">{value}</p>
             <p className="text-xs text-on-surface-variant mt-0.5">{label}</p>
           </div>
@@ -158,16 +175,22 @@ function ModalContent({ data }: { readonly data: DailyPaymentsSummary }) {
           <table className="w-full text-sm min-w-[700px]">
             <thead className="sticky top-0 bg-surface-container-low border-b border-outline-variant">
               <tr>
-                {["Référence", "Client", "Montant dû", "Encaissé", "Reste", "Méthode", "Statut paiement"].map(
-                  (h) => (
-                    <th
-                      key={h}
-                      className="px-4 py-3 text-left text-xs font-medium text-on-surface-variant uppercase tracking-wider"
-                    >
-                      {h}
-                    </th>
-                  )
-                )}
+                {[
+                  "Référence",
+                  "Client",
+                  "Montant dû",
+                  "Encaissé",
+                  "Reste",
+                  "Méthode",
+                  "Statut paiement",
+                ].map((h) => (
+                  <th
+                    key={h}
+                    className="px-4 py-3 text-left text-xs font-medium text-on-surface-variant uppercase tracking-wider"
+                  >
+                    {h}
+                  </th>
+                ))}
               </tr>
             </thead>
             <tbody className="divide-y divide-outline-variant">
