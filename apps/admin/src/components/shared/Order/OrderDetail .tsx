@@ -8,12 +8,14 @@ import { useOrder } from "@/queries/orders";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import {
+  AlertTriangle,
   ArrowLeft,
   Mail,
   MapPin,
   Package,
   Phone,
   RefreshCw,
+  SearchX,
   User,
 } from "lucide-react";
 import dynamic from "next/dynamic";
@@ -45,19 +47,36 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
   const router = useRouter();
   const [modalOpen, setModalOpen] = useState(false);
   const [confirmModalOpen, setConfirmModalOpen] = useState(false);
-  const { data: order, isLoading, isError } = useOrder(orderId);
+  const { data: order, isLoading, isError, error } = useOrder(orderId);
 
   if (isLoading) return <OrderDetailSkeleton />;
 
   if (isError || !order) {
+    const is404 = (error as any)?.response?.status === 404;
     return (
-      <div className="flex flex-col items-center justify-center py-20 text-center">
-        <p className="text-sm text-destructive font-medium">
-          Impossible de charger cette commande.
-        </p>
+      <div
+        className="flex flex-col items-center justify-center py-24 text-center gap-4"
+        style={{ animation: "fade-in-up 0.4s ease-out both" }}
+      >
+        <div className="rounded-full bg-muted p-5">
+          {is404 ? (
+            <SearchX className="h-8 w-8 text-muted-foreground" />
+          ) : (
+            <AlertTriangle className="h-8 w-8 text-destructive" />
+          )}
+        </div>
+        <div className="space-y-1">
+          <p className="text-base font-semibold text-foreground">
+            {is404 ? "Commande introuvable" : "Impossible de charger la commande"}
+          </p>
+          <p className="text-sm text-muted-foreground max-w-xs">
+            {is404
+              ? "Vérifiez que l'URL est correcte ou que la commande existe."
+              : "Une erreur est survenue. Vérifiez votre connexion et réessayez."}
+          </p>
+        </div>
         <Button
           variant="outline"
-          className="mt-4"
           onClick={() => router.back()}
         >
           <ArrowLeft className="mr-2 h-4 w-4" />
@@ -72,7 +91,10 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
   return (
     <>
       {/* Header */}
-      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div
+        className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
+        style={{ animation: "fade-in-up 0.35s ease-out both" }}
+      >
         <div className="flex items-center gap-3">
           <Button
             variant="ghost"
@@ -123,7 +145,10 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
         {/* Colonne gauche — articles + livraison */}
         <div className="space-y-6 lg:col-span-2">
           {/* Articles */}
-          <div className="rounded-xl border bg-card">
+          <div
+            className="rounded-xl border bg-card"
+            style={{ animation: "fade-in-up 0.4s ease-out 0.05s both" }}
+          >
             <div className="flex items-center gap-2 border-b px-4 py-3">
               <Package className="h-4 w-4 text-muted-foreground" />
               <h2 className="font-semibold text-sm">
@@ -185,7 +210,10 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
           </div>
 
           {/* Livraison */}
-          <div className="rounded-xl border bg-card">
+          <div
+            className="rounded-xl border bg-card"
+            style={{ animation: "fade-in-up 0.4s ease-out 0.1s both" }}
+          >
             <div className="flex items-center gap-2 border-b px-4 py-3">
               <MapPin className="h-4 w-4 text-muted-foreground" />
               <h2 className="font-semibold text-sm">
@@ -231,7 +259,10 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
         {/* Colonne droite — client + timeline + paiements */}
         <div className="space-y-6">
           {/* Client */}
-          <div className="rounded-xl border bg-card">
+          <div
+            className="rounded-xl border bg-card"
+            style={{ animation: "fade-in-up 0.4s ease-out 0.08s both" }}
+          >
             <div className="flex items-center gap-2 border-b px-4 py-3">
               <User className="h-4 w-4 text-muted-foreground" />
               <h2 className="font-semibold text-sm">Client</h2>
@@ -252,7 +283,10 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
           </div>
 
           {/* Timeline */}
-          <div className="rounded-xl border bg-card">
+          <div
+            className="rounded-xl border bg-card"
+            style={{ animation: "fade-in-up 0.4s ease-out 0.14s both" }}
+          >
             <div className="flex items-center gap-2 border-b px-4 py-3">
               <RefreshCw className="h-4 w-4 text-muted-foreground" />
               <h2 className="font-semibold text-sm">Suivi de commande</h2>
