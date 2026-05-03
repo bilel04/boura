@@ -41,37 +41,52 @@ export default function DashboardPage() {
             ))
           ) : (
             <>
-              <KpiCard
-                title="Commandes passées aujourd'hui"
-                value={stats?.today.count ?? 0}
-                delta={stats?.today.delta}
-                icon={ListChecks}
-              />
-              <KpiCard
-                title="Revenus du jour"
-                value={formatPrice(stats?.today.revenue ?? 0)}
-                delta={stats?.today.delta}
-                icon={Euro}
-                onClick={() => setRevenueModalOpen(true)}
-              />
-              <KpiCard
-                title="En attente"
-                value={stats?.today.count ?? 0}
-                icon={CalendarCheck2}
-                variant={(stats?.today.count ?? 0) > 5 ? "warning" : "default"}
-              />
-              <KpiCard
-                title="À livrer aujourd'hui"
-                value={stats?.toDeliverToday ?? 0}
-                icon={Truck}
-                variant={(stats?.toDeliverToday ?? 0) > 0 ? "warning" : "default"}
-              />
-              <KpiCard
-                title="Stock faible"
-                value={stats?.lowStockCount ?? 0}
-                icon={CalendarCheck2}
-                variant={(stats?.lowStockCount ?? 0) > 0 ? "error" : "default"}
-              />
+              {[
+                <KpiCard
+                  key="orders"
+                  title="Commandes passées aujourd'hui"
+                  value={stats?.today.count ?? 0}
+                  delta={stats?.today.delta}
+                  icon={ListChecks}
+                />,
+                <KpiCard
+                  key="revenue"
+                  title="Revenus du jour"
+                  value={formatPrice(stats?.today.revenue ?? 0)}
+                  delta={stats?.today.delta}
+                  icon={Euro}
+                  onClick={() => setRevenueModalOpen(true)}
+                />,
+                <KpiCard
+                  key="pending"
+                  title="En attente"
+                  value={stats?.today.count ?? 0}
+                  icon={CalendarCheck2}
+                  variant={(stats?.today.count ?? 0) > 5 ? "warning" : "default"}
+                />,
+                <KpiCard
+                  key="deliver"
+                  title="À livrer aujourd'hui"
+                  value={stats?.toDeliverToday ?? 0}
+                  icon={Truck}
+                  variant={(stats?.toDeliverToday ?? 0) > 0 ? "warning" : "default"}
+                />,
+                <KpiCard
+                  key="stock"
+                  title="Stock faible"
+                  value={stats?.lowStockCount ?? 0}
+                  icon={CalendarCheck2}
+                  variant={(stats?.lowStockCount ?? 0) > 0 ? "error" : "default"}
+                />,
+              ].map((card, i) => (
+                <div
+                  key={card.key}
+                  className="animate-kpi-pop"
+                  style={{ animationDelay: `${i * 80}ms` }}
+                >
+                  {card}
+                </div>
+              ))}
             </>
           )}
         </div>
@@ -88,7 +103,7 @@ export default function DashboardPage() {
           <div className="h-40 animate-pulse bg-surface-container rounded-lg" />
         ) : (
           <div className="flex items-end gap-3 h-40 mt-5">
-            {(stats?.weeklySales ?? []).map((day) => {
+            {(stats?.weeklySales ?? []).map((day, idx) => {
               const maxRevenue = Math.max(
                 ...(stats?.weeklySales ?? []).map((d) => d.revenue),
                 1,
@@ -105,8 +120,11 @@ export default function DashboardPage() {
                   </span>
                   <div className="w-full flex items-end" style={{ height: 96 }}>
                     <div
-                      className="w-full bg-primary-container rounded-t-md transition-all self-end"
-                      style={{ height: `${Math.max(heightPct, 4)}%` }}
+                      className="w-full bg-primary-container rounded-t-md transition-all self-end origin-bottom animate-bar-grow"
+                      style={{
+                        height: `${Math.max(heightPct, 4)}%`,
+                        animationDelay: `${idx * 60}ms`,
+                      }}
                     />
                   </div>
                   <span className="text-xs font-medium text-on-surface-variant">
@@ -172,10 +190,11 @@ export default function DashboardPage() {
                       ))}
                     </tr>
                   ))
-                : (stats?.recentOrders ?? []).map((order) => (
+                : (stats?.recentOrders ?? []).map((order, i) => (
                     <tr
                       key={order.createdAt + order.id}
-                      className="hover:bg-surface-container-low transition-colors"
+                      className="hover:bg-surface-container-low transition-colors animate-row-in"
+                      style={{ animationDelay: `${i * 50}ms` }}
                     >
                       <td className="px-6 py-4 font-mono text-xs text-on-surface font-medium">
                         #{order.orderNumber}

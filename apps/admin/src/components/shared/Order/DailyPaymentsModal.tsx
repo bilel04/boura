@@ -69,13 +69,22 @@ function PaymentHistoryRow({
   );
 }
 
-function OrderRow({ order }: { readonly order: DailyPaymentItem }) {
+function OrderRow({
+  order,
+  index,
+}: {
+  readonly order: DailyPaymentItem;
+  readonly index: number;
+}) {
   const [expanded, setExpanded] = useState(false);
   const hasHistory = order.paymentHistory.length > 1;
 
   return (
     <>
-      <tr className="hover:bg-surface-container-low transition-colors">
+      <tr
+        className="hover:bg-surface-container-low transition-colors animate-row-in"
+        style={{ animationDelay: `${index * 40}ms` }}
+      >
         <td className="px-4 py-3 font-mono text-xs font-medium text-on-surface">
           <div className="flex items-center gap-1.5">
             {hasHistory ? (
@@ -155,10 +164,11 @@ function ModalContent({ data }: { readonly data: DailyPaymentsSummary }) {
             label: "Acomptes / partiels",
             value: formatPrice(data.partiallyPaid),
           },
-        ].map(({ label, value }) => (
+        ].map(({ label, value }, i) => (
           <div
             key={label}
-            className="bg-surface-container-low rounded-lg p-3 text-center"
+            className="bg-surface-container-low rounded-lg p-3 text-center animate-stat-card-in"
+            style={{ animationDelay: `${i * 60}ms` }}
           >
             <p className="text-lg font-bold text-on-surface">{value}</p>
             <p className="text-xs text-on-surface-variant mt-0.5">{label}</p>
@@ -194,8 +204,8 @@ function ModalContent({ data }: { readonly data: DailyPaymentsSummary }) {
               </tr>
             </thead>
             <tbody className="divide-y divide-outline-variant">
-              {data.orders.map((order) => (
-                <OrderRow key={order.id} order={order} />
+              {data.orders.map((order, i) => (
+                <OrderRow key={order.id} order={order} index={i} />
               ))}
             </tbody>
           </table>
@@ -210,7 +220,7 @@ export function DailyPaymentsModal({ open, onOpenChange }: Props) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
+      <DialogContent className="sm:max-w-4xl max-h-[90vh] flex flex-col overflow-hidden duration-200 data-open:slide-in-from-bottom-3 data-closed:slide-out-to-bottom-3">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Euro className="w-5 h-5" />

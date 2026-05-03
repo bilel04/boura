@@ -307,15 +307,40 @@
   to   { width: 0%; }
 }
 
+@keyframes kpi-pop {
+  0%   { opacity: 0; transform: translateY(16px) scale(0.95); }
+  65%  { opacity: 1; transform: translateY(-3px)  scale(1.01); }
+  100% { opacity: 1; transform: translateY(0)     scale(1);    }
+}
+
+@keyframes stat-card-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0);    }
+}
+
+@keyframes row-in {
+  from { opacity: 0; transform: translateX(-6px); }
+  to   { opacity: 1; transform: translateX(0);    }
+}
+
+@keyframes bar-grow {
+  from { transform: scaleY(0); }
+  to   { transform: scaleY(1); }
+}
+
 @theme inline {
-  --animate-slide-in:      slide-in      0.3s ease-out;
-  --animate-float:         float         2s   ease-in-out infinite;
-  --animate-fade-in:       fade-in       0.5s ease-out both;
-  --animate-fade-in-up:    fade-in-up    0.6s ease-out both;
-  --animate-fade-in-scale: fade-in-scale 0.5s ease-out both;
-  --animate-shimmer:       shimmer       2s   linear    infinite;
-  --animate-pulse-soft:    pulse-soft    2s   ease-in-out infinite;
-  --animate-scale-in:      scale-in      0.4s ease-out both;
+  --animate-slide-in:      slide-in      0.3s  ease-out;
+  --animate-float:         float         2s    ease-in-out infinite;
+  --animate-fade-in:       fade-in       0.5s  ease-out both;
+  --animate-fade-in-up:    fade-in-up    0.6s  ease-out both;
+  --animate-fade-in-scale: fade-in-scale 0.5s  ease-out both;
+  --animate-shimmer:       shimmer       2s    linear    infinite;
+  --animate-pulse-soft:    pulse-soft    2s    ease-in-out infinite;
+  --animate-scale-in:      scale-in      0.4s  ease-out both;
+  --animate-kpi-pop:       kpi-pop       0.45s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  --animate-stat-card-in:  stat-card-in  0.28s ease-out both;
+  --animate-row-in:        row-in        0.22s ease-out both;
+  --animate-bar-grow:      bar-grow      0.55s ease-out both;
 }
 
 @layer base {

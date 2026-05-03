@@ -256,29 +256,27 @@ function RecordPaymentModal({ order, open, onClose }: RecordPaymentModalProps) {
           <div className="space-y-1.5">
             <Label>Méthode de paiement *</Label>
             <div className="grid grid-cols-2 gap-2">
-              {(PAYMENT_METHODS).map(
-                (method) => (
-                  <label
-                    key={method}
-                    className={`flex items-center gap-2 px-3 py-2.5 rounded-lg border cursor-pointer transition-colors ${
-                      watch("paymentMethod") === method
-                        ? "border-primary bg-primary/5 text-primary"
-                        : "border-border text-muted-foreground hover:border-border/80"
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      value={method}
-                      {...register("paymentMethod")}
-                      className="sr-only"
-                    />
-                    {PAYMENT_METHOD_ICONS[method]}
-                    <span className="text-sm font-medium">
-                      {PAYMENT_METHOD_LABELS[method]}
-                    </span>
-                  </label>
-                ),
-              )}
+              {PAYMENT_METHODS.map((method) => (
+                <label
+                  key={method}
+                  className={`flex items-center gap-2 px-3 py-2.5 rounded-lg border cursor-pointer transition-colors ${
+                    watch("paymentMethod") === method
+                      ? "border-primary bg-primary/5 text-primary"
+                      : "border-border text-muted-foreground hover:border-border/80"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    value={method}
+                    {...register("paymentMethod")}
+                    className="sr-only"
+                  />
+                  {PAYMENT_METHOD_ICONS[method]}
+                  <span className="text-sm font-medium">
+                    {PAYMENT_METHOD_LABELS[method]}
+                  </span>
+                </label>
+              ))}
             </div>
           </div>
 
@@ -288,8 +286,16 @@ function RecordPaymentModal({ order, open, onClose }: RecordPaymentModalProps) {
             <div className="grid grid-cols-2 gap-2">
               {(
                 [
-                  { value: PAYMENT_STATUSES[0], label: "Soldé", sub: "Commande réglée" },
-                  { value: PAYMENT_STATUSES[1], label: "Partiel", sub: "Reste à payer" },
+                  {
+                    value: PAYMENT_STATUSES[0],
+                    label: "Soldé",
+                    sub: "Commande réglée",
+                  },
+                  {
+                    value: PAYMENT_STATUSES[1],
+                    label: "Partiel",
+                    sub: "Reste à payer",
+                  },
                 ] as const
               ).map((opt) => (
                 <label
@@ -377,7 +383,9 @@ function PaymentRow({ payment }: { readonly payment: OrderPayment }) {
                   : "bg-amber-100 text-amber-700"
               }`}
             >
-              {payment.paymentStatus === PAYMENT_STATUSES[0] ? "Soldé" : "Partiel"}
+              {payment.paymentStatus === PAYMENT_STATUSES[0]
+                ? "Soldé"
+                : "Partiel"}
             </span>
             {payment.paymentType === PAYMENT_TYPES[0] && (
               <span className="inline-flex items-center rounded-full bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-700">
@@ -562,7 +570,9 @@ export function OrderPaymentsPanel({ order }: OrderPaymentsPanelProps) {
 
   const isDraft = order.status === "DRAFT";
   const remaining = Math.max(0, order.finalAmount - order.paidAmount);
-  const isSolde = remaining === 0 || order.paymentStatus === "PAID";
+  const isSolde =
+    order.paymentStatus === "PAID" ||
+    (order.finalAmount > 0 && remaining === 0);
   const canRecord = order.status !== "CANCELLED" && (isDraft || !isSolde);
 
   return (
