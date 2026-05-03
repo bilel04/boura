@@ -29,6 +29,7 @@ import { FindAllOrdersDto } from './dto/find-all-orders.dto';
 import { CurrentUser } from 'src/auth/decorators/current-user.decorator';
 import { CreateDraftOrderDto } from './dto/create-draft.dto';
 import { ApplyDiscountDto } from './dto/apply-discount.dto';
+import { ConfirmDraftWithItemsDto } from './dto/confirm-draft-with-items.dto';
 import { CreateWalkInOrderDto } from './dto/create-walk-in-order.dto';
 import { DailyPaymentsSummaryDto } from './dto/daily-payment.dto';
 
@@ -191,5 +192,13 @@ export class OrdersAdminController {
     @CurrentUser('id') user: User,
   ) {
     return this.ordersService.createWalkIn(dto, user.id);
+  }
+
+  @Post(':id/confirm-with-items')
+  confirmDraftWithItems(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ConfirmDraftWithItemsDto,
+  ) {
+    return this.ordersService.confirmDraftWithItems(id, dto);
   }
 }

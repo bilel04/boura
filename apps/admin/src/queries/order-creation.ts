@@ -79,3 +79,14 @@ export function useCreateWalkInOrder() {
     },
   });
 }
+
+export function useConfirmDraftWithItems(orderId: string) {
+  const queryClient = useQueryClient();
+  return useMutation<Order, Error, any>({
+    mutationFn: (dto) => ordersService.confirmDraftWithItems(orderId, dto),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: orderKeys.list() });
+      queryClient.invalidateQueries({ queryKey: ["orders", "detail", orderId] });
+    },
+  });
+}

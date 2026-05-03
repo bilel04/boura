@@ -1,47 +1,47 @@
 "use client";
 
-import { useState } from "react";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { format } from "date-fns";
-import { fr } from "date-fns/locale";
-import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogFooter,
 } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  Tag,
-  Loader2,
-  Plus,
-  CreditCard,
-  Banknote,
-  CheckCircle,
-} from "lucide-react";
+import { formatPrice } from "@/lib/format";
 import {
   useOrderPayments,
   useRecordDeposit,
   useRecordPayment,
 } from "@/queries/payments";
-import { formatPrice } from "@/lib/format";
-import type { Order, OrderPayment, PaymentMethod } from "@/types";
+import type { Order, OrderPayment } from "@/types";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { format } from "date-fns";
+import { fr } from "date-fns/locale";
+import {
+  Banknote,
+  CheckCircle,
+  CreditCard,
+  Loader2,
+  Plus,
+  Tag,
+} from "lucide-react";
+import { useState } from "react";
+import { useForm } from "react-hook-form";
+import { toast } from "sonner";
 import {
   depositSchema,
-  paymentSchema,
   PAYMENT_METHOD_ICONS,
   PAYMENT_METHOD_LABELS,
+  paymentSchema,
   type DepositFormValues,
   type PaymentFormValues,
 } from "./order-payments.helpers";
 
-import { ApplyDiscountModal } from "./ApplyDiscountModal";
 import { PAYMENT_METHODS, PAYMENT_STATUSES, PAYMENT_TYPES } from "@/lib/enums";
+import { ApplyDiscountModal } from "./ApplyDiscountModal";
 
 // ─── Record Deposit Modal (DRAFT only) ───────────────────────────────────────
 

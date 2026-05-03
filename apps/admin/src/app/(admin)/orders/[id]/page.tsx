@@ -1,7 +1,7 @@
 import { OrderDetail } from "@/components/shared/Order/OrderDetail ";
 
 interface OrderDetailPageProps {
-  params: Promise<{ id: string }>;
+  readonly params: Promise<{ id: string }>;
 }
 
 export default async function OrderDetailPage({ params }: OrderDetailPageProps) {

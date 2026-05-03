@@ -2,6 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { formatPrice } from "@/lib/format";
 import { STATUS_TRANSITIONS } from "@/lib/order-status.config";
 import { useOrder } from "@/queries/orders";
 import { format } from "date-fns";
@@ -15,13 +16,26 @@ import {
   RefreshCw,
   User,
 } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { OrderPaymentsPanel } from "./OrderPaymentsPanel";
 import { OrderStatusTimeline } from "./OrderStatusTimeline";
 import { OrderStatusBadge } from "./StatusBadge";
-import { UpdateStatusModal } from "./UpdateStatusModal";
-import { OrderPaymentsPanel } from "./OrderPaymentsPanel";
-import { formatPrice } from "@/lib/format";
+
+const ConfirmDraftModal = dynamic(
+  () => import("./ConfirmDraftModal").then((mod) => mod.ConfirmDraftModal),
+  {
+    ssr: false,
+  },
+);
+
+const UpdateStatusModal = dynamic(
+  () => import("./UpdateStatusModal").then((mod) => mod.UpdateStatusModal),
+  {
+    ssr: false,
+  },
+);
 
 interface OrderDetailProps {
   readonly orderId: string;
@@ -30,6 +44,7 @@ interface OrderDetailProps {
 export function OrderDetail({ orderId }: OrderDetailProps) {
   const router = useRouter();
   const [modalOpen, setModalOpen] = useState(false);
+  const [confirmModalOpen, setConfirmModalOpen] = useState(false);
   const { data: order, isLoading, isError } = useOrder(orderId);
 
   if (isLoading) return <OrderDetailSkeleton />;
@@ -83,14 +98,24 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
           </div>
         </div>
 
-        {canChangeStatus && (
+        {order.status === "DRAFT" ? (
           <Button
-            onClick={() => setModalOpen(true)}
+            onClick={() => setConfirmModalOpen(true)}
             className="w-full sm:w-auto hover:bg-primary-container transition-colors"
           >
-            <RefreshCw className="mr-2 h-4 w-4" />
-            Changer le statut
+            <Package className="mr-2 h-4 w-4" />
+            Choisir un bouquet
           </Button>
+        ) : (
+          canChangeStatus && (
+            <Button
+              onClick={() => setModalOpen(true)}
+              className="w-full sm:w-auto hover:bg-primary-container transition-colors"
+            >
+              <RefreshCw className="mr-2 h-4 w-4" />
+              Changer le statut
+            </Button>
+          )
         )}
       </div>
 
@@ -248,6 +273,11 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
         order={order}
         open={modalOpen}
         onClose={() => setModalOpen(false)}
+      />
+      <ConfirmDraftModal
+        order={order}
+        open={confirmModalOpen}
+        onClose={() => setConfirmModalOpen(false)}
       />
     </>
   );

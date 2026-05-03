@@ -40,6 +40,7 @@ import {
   CustomCompositionItemDto,
   SaveBouquetDto,
 } from './dto/create-order.dto';
+import { ConfirmDraftWithItemsDto } from './dto/confirm-draft-with-items.dto';
 import { CreateWalkInOrderDto } from './dto/create-walk-in-order.dto';
 import { FindAllOrdersDto } from './dto/find-all-orders.dto';
 import { PaginatedResponseDto } from './dto/paginated-orders.dto';
@@ -866,7 +867,123 @@ export class OrdersService {
     });
   }
 
-  // ─── Ajouter dans OrdersService ──────────────────────────────────────────────
+  async confirmDraftWithItems(
+    draftId: string,
+    dto: ConfirmDraftWithItemsDto,
+  ): Promise<Order> {
+    return this.dataSource.transaction(async (manager) => {
+      const draft = await manager.findOne(Order, {
+        where: { id: draftId },
+      });
+      if (!draft) throw new NotFoundException(`Commande ${draftId} introuvable`);
+      if (draft.status !== OrderStatus.DRAFT) {
+        throw new BadRequestException(`La commande n'est pas en statut DRAFT`);
+      }
+
+      await manager
+        .createQueryBuilder()
+        .delete()
+        .from(OrderItem)
+        .where('order_id = :orderId', { orderId: draft.id })
+        .execute();
+
+      for (const itemDto of dto.items) {
+        let productType = itemDto.productType ?? ProductType.BOUQUET;
+        let bouquetId = itemDto.bouquetId;
+        let bouquetName = itemDto.bouquetName;
+        let customComposition = itemDto.customComposition;
+
+        if (
+          itemDto.saveBouquet &&
+          itemDto.productType === ProductType.CUSTOM &&
+          itemDto.customComposition?.length
+        ) {
+          const newBouquet = await this.saveBouquetFromItem(
+            manager,
+            itemDto.saveBouquet,
+            itemDto.customComposition,
+          );
+          productType = ProductType.BOUQUET;
+          bouquetId = newBouquet.id;
+          bouquetName = newBouquet.name;
+          customComposition = undefined;
+        }
+
+        await manager.save(
+          manager.create(OrderItem, {
+            orderId: draftId,
+            productType,
+            bouquetId,
+            bouquetName,
+            bouquetImage: itemDto.bouquetImage,
+            customComposition,
+            quantity: itemDto.quantity,
+            unitPrice: itemDto.unitPrice,
+            subtotal: itemDto.quantity * itemDto.unitPrice,
+          }),
+        );
+      }
+
+      const itemsSubtotal = dto.items.reduce(
+        (sum, item) => sum + item.quantity * item.unitPrice,
+        0,
+      );
+      const discountAmount = dto.discountAmount ?? Number(draft.discountAmount);
+      const totalAmount = itemsSubtotal + Number(draft.deliveryPrice);
+      const finalAmount = Math.max(0, totalAmount - discountAmount);
+
+      await manager.update(Order, draft.id, {
+        status: OrderStatus.CONFIRMED,
+        totalAmount,
+        finalAmount,
+        discountAmount,
+        paidAmount: dto.paymentAmount,
+        paymentStatus: dto.paymentStatus,
+      });
+
+      // update in-memory fields for downstream use (deductStockForOrder needs id + orderNumber)
+      draft.status = OrderStatus.CONFIRMED;
+      draft.totalAmount = totalAmount;
+
+      await this.deductStockForOrder(draft, manager);
+
+      if (dto.paymentStatus !== PaymentStatus.PENDING) {
+        const paymentType =
+          dto.paymentStatus === PaymentStatus.PAID
+            ? PaymentType.PAYMENT
+            : PaymentType.DEPOSIT;
+
+        await manager.save(
+          manager.create(OrderPayment, {
+            orderId: draft.id,
+            amount: dto.paymentAmount,
+            discountAmount,
+            paymentMethod: PaymentMethod.CASH,
+            paymentType,
+            paymentStatus: dto.paymentStatus,
+            notes: dto.paymentNotes,
+          }),
+        );
+      }
+
+      this.eventEmitter.emit(
+        DRAFT_ORDER_CONFIRMED_EVENT,
+        new DraftOrderConfirmedEvent({
+          orderId: draft.id,
+          orderNumber: draft.orderNumber,
+          customerName: draft.customerName,
+          totalAmount,
+        }),
+      );
+
+      await this.redisService.del('orders:stats');
+
+      return manager.findOneOrFail(Order, {
+        where: { id: draft.id },
+        relations: ['items'],
+      });
+    });
+  }
 
   async getDailyPayments(date?: string): Promise<DailyPaymentsSummaryDto> {
     const targetDate = date ? new Date(date) : new Date();

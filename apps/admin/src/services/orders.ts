@@ -31,6 +31,7 @@ const ENDPOINTS = {
   ORDER_DISCOUNT: (id: string) => `/admin/orders/${id}/discount`,
   ORDER_WALK_IN: "/admin/orders/walk-in",
   DAILY_PAYMENTS: "/admin/orders/daily-payments",
+  CONFIRM_WITH_ITEMS: (id: string) => `/admin/orders/${id}/confirm-with-items`,
   // Payments
   PAYMENTS: (orderId: string) => `/admin/orders/${orderId}/payments`,
   DEPOSIT: (orderId: string) => `/admin/orders/${orderId}/payments/deposit`,
@@ -99,6 +100,14 @@ export const ordersService = {
   // Créer une commande normal
   createWalkIn: async (dto: any): Promise<Order> => {
     const { data } = await api.post<Order>(ENDPOINTS.ORDER_WALK_IN, dto);
+    return data;
+  },
+
+  confirmDraftWithItems: async (orderId: string, dto: any): Promise<Order> => {
+    const { data } = await api.post<Order>(
+      ENDPOINTS.CONFIRM_WITH_ITEMS(orderId),
+      dto,
+    );
     return data;
   },
 };
