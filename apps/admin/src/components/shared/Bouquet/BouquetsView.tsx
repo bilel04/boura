@@ -21,7 +21,8 @@ import {
   type BouquetFilters,
   type BouquetStatus,
 } from "@/types/bouquet";
-import { Plus, Search, X } from "lucide-react";
+import { Filter, Plus, Search, SlidersHorizontal, X } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { useState } from "react";
 import { BouquetsSkeleton } from "./BouquetsSkeleton";
 import { BouquetsTable } from "./BouquetsTable";
@@ -106,17 +107,23 @@ export function BouquetsView() {
         <div>
           <Button className="bg-[var(--primary-container)] hover:bg-[var(--primary)] text-white gap-2 md:w-auto" onClick={() => setCreateOpen(true)}>
             <Plus className="h-4 w-4" />
-            Ajouter un Bouquet
+            Nouveau bouquet
           </Button>
         </div>
 
-        {/* Filters bar */}
-        <div className="flex flex-col sm:flex-row sm:items-center gap-3 flex-wrap rounded-xl border bg-white px-5 py-3">
-          <span className="text-xs font-semibold uppercase tracking-widest text-gray-400">
-            Filtrer par
-          </span>
-          <div className="hidden sm:block h-4 w-px bg-gray-200" />
+        {/* Search */}
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+          <Input
+            placeholder="Rechercher par nom ou SKU..."
+            value={filters.search}
+            onChange={(e) => handleFilters({ search: e.target.value })}
+            className="pl-9 h-10 text-sm w-full"
+          />
+        </div>
 
+        {/* Filters bar */}
+        <div className="flex flex-wrap items-center gap-3">
           {/* Status */}
           <Select
             value={filters.status ?? "all"}
@@ -126,7 +133,8 @@ export function BouquetsView() {
               })
             }
           >
-            <SelectTrigger className="text-sm border-0 shadow-none px-2 w-auto gap-1 focus:ring-0">
+            <SelectTrigger className="h-9 gap-1.5 text-sm border-gray-200 w-auto">
+              <Filter className="h-3.5 w-3.5 text-gray-400" />
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -149,7 +157,8 @@ export function BouquetsView() {
               });
             }}
           >
-            <SelectTrigger className="h-8 text-sm border-0 shadow-none px-2 w-auto gap-1 focus:ring-0">
+            <SelectTrigger className="h-9 gap-1.5 text-sm border-gray-200 w-auto">
+              <SlidersHorizontal className="h-3.5 w-3.5 text-gray-400" />
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -161,33 +170,26 @@ export function BouquetsView() {
             </SelectContent>
           </Select>
 
-          <div className="sm:ml-auto flex items-center gap-2 flex-wrap">
-            {/* Search */}
-            <div className="relative flex-1 sm:flex-none">
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400" />
-              <Input
-                placeholder="Rechercher par nom ou SKU..."
-                value={filters.search}
-                onChange={(e) => handleFilters({ search: e.target.value })}
-                className="pl-8 h-8 text-sm w-full sm:w-56"
-              />
-            </div>
-
-            {/* Reset */}
-            {(filters.status || filters.search) && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  setFilters(DEFAULT_BOUQUET_FILTERS);
-                  setPage(1);
-                }}
-                className="text-xs text-gray-400 hover:text-gray-600 h-8"
+          {/* Reset */}
+          {(filters.status || filters.search) && (
+            <Button
+              variant="outline"
+              onClick={() => {
+                setFilters(DEFAULT_BOUQUET_FILTERS);
+                setPage(1);
+              }}
+              className="flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm text-gray-600 hover:text-gray-600 transition-colors"
+            >
+              <X className="h-3.5 w-3.5" />
+              Réinitialiser
+              <Badge
+                variant="destructive"
+                className="h-4 min-w-4 px-1 text-[10px] rounded-full"
               >
-                <X className="w-4 h-4"></X>Réinitialiser
-              </Button>
-            )}
-          </div>
+                {(filters.status ? 1 : 0) + (filters.search ? 1 : 0)}
+              </Badge>
+            </Button>
+          )}
         </div>
 
         {/* Table */}

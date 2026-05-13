@@ -301,7 +301,7 @@ export function CategoriesView() {
             className="bg-[var(--primary-container)] hover:bg-[var(--primary)] text-white gap-2 md:w-auto"
           >
             <Plus className="h-4 w-4" />
-            Ajouter une catégorie
+            Nouvelle catégorie
           </Button>
         </div>
 
