@@ -4,7 +4,7 @@ const nextConfig: NextConfig = {
   env: {
     NEXTAUTH_URL: process.env.NEXTAUTH_URL,
   },
-  
+  allowedDevOrigins: ['192.168.1.20'],
   images: {
     remotePatterns: [
       { protocol: "http", hostname: "localhost" },

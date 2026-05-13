@@ -1,4 +1,4 @@
-import { UploadedFileResponse, mediaService } from "@/services/media";
+import { type MediaBucket, type UploadedFileResponse, mediaService } from "@/services/media";
 import { useState } from "react";
 
 // ─── Canvas compression ───────────────────────────────────────────────────────
@@ -79,7 +79,14 @@ interface UseImageUploadReturn {
   error: string | null;
 }
 
-export function useImageUpload(): UseImageUploadReturn {
+interface UseImageUploadOptions {
+  bucket?: MediaBucket;
+  folder?: string;
+}
+
+export function useImageUpload(options: UseImageUploadOptions = {}): UseImageUploadReturn {
+  const { bucket = "bouquets", folder = "bouquets" } = options;
+
   const [isUploading, setIsUploading] = useState(false);
   const [progress, setProgress] = useState<
     "idle" | "compressing" | "uploading"
@@ -91,13 +98,11 @@ export function useImageUpload(): UseImageUploadReturn {
     setError(null);
 
     try {
-      // Étape 1 — compression canvas
       setProgress("compressing");
       const compressed = await compressImage(file);
 
-      // Étape 2 — upload vers Supabase via NestJS
       setProgress("uploading");
-      const result = await mediaService.upload(compressed, "bouquets", "bouquets");
+      const result = await mediaService.upload(compressed, bucket, folder);
       return result;
     } catch (err) {
       const msg =

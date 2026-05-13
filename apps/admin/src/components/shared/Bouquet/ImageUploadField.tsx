@@ -6,24 +6,29 @@ import { ImagePlus, Loader2, X, Check } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useImageUpload } from "@/hooks/useImageUpload";
+import type { MediaBucket } from "@/services/media";
 
 interface ImageUploadFieldProps {
   readonly value?: string;
   readonly onChange: (url: string) => void;
   readonly onClear: () => void;
+  readonly bucket?: MediaBucket;
+  readonly folder?: string;
 }
 
 export function ImageUploadField({
   value,
   onChange,
   onClear,
+  bucket,
+  folder,
 }: ImageUploadFieldProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [localPreview, setLocalPreview] = useState<string | null>(null);
   const [pendingFile, setPendingFile] = useState<File | null>(null);
 
-  const { upload, isUploading, progress, error } = useImageUpload();
+  const { upload, isUploading, progress, error } = useImageUpload({ bucket, folder });
 
   function handleFile(file: File) {
     if (!file.type.startsWith("image/")) return;

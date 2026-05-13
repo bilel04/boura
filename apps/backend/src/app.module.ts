@@ -56,7 +56,7 @@ import { OrderPaymentsModule } from './order-payments/order-payment.module';
   controllers: [AppController],
   providers: [
     AppService,
-    { provide: APP_GUARD, useClass: RateLimitGuard },
+    /* { provide: APP_GUARD, useClass: RateLimitGuard }, */
   ],
 })
 export class AppModule implements NestModule {
