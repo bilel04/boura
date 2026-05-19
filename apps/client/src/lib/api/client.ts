@@ -1,5 +1,27 @@
 import axios, { AxiosError, AxiosRequestConfig, AxiosResponse } from 'axios';
 
+export interface ApiErrorResponse {
+  statusCode: number;
+  timestamp: string;
+  path: string;
+  method: string;
+  message: string | string[];
+  error: string;
+  details?: unknown;
+}
+
+export class ApiError extends Error {
+  constructor(
+    public statusCode: number,
+    public messages: string[],
+    public error: string,
+    public path?: string,
+  ) {
+    super(Array.isArray(messages) ? messages.join(', ') : messages[0]);
+    this.name = 'ApiError';
+  }
+}
+
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
 export const apiClient = axios.create({
@@ -10,55 +32,21 @@ export const apiClient = axios.create({
   timeout: 10000,
 });
 
-// Request interceptor - Ajouter token JWT
-apiClient.interceptors.request.use(
-  (config) => {
-    if (typeof window !== 'undefined') {
-      const token = localStorage.getItem('access_token');
-      if (token) {
-        config.headers.Authorization = `Bearer ${token}`;
-      }
-    }
-    return config;
-  },
-  (error) => Promise.reject(error)
-);
 
-// Response interceptor - Gérer erreurs globales
+// Response interceptor - Normaliser les erreurs
 apiClient.interceptors.response.use(
   (response: AxiosResponse) => response,
-  async (error: AxiosError) => {
-    const originalRequest = error.config as AxiosRequestConfig & {
-      _retry?: boolean;
-    };
-
-    if (error.response?.status === 401 && !originalRequest._retry) {
-      originalRequest._retry = true;
-
-      try {
-        const refreshToken = localStorage.getItem('refresh_token');
-        if (refreshToken) {
-          const response = await axios.post(`${API_URL}/auth/refresh`, {
-            refreshToken,
-          });
-
-          const { accessToken } = response.data;
-          localStorage.setItem('access_token', accessToken);
-
-          if (originalRequest.headers) {
-            originalRequest.headers.Authorization = `Bearer ${accessToken}`;
-          }
-          return apiClient(originalRequest);
-        }
-      } catch (refreshError) {
-        localStorage.removeItem('access_token');
-        localStorage.removeItem('refresh_token');
-        window.location.href = '/compte/login';
-        return Promise.reject(refreshError);
-      }
+  (error: AxiosError<ApiErrorResponse>) => {
+    if (!error.response) {
+      return Promise.reject(new ApiError(0, ['Erreur de connexion au serveur'], 'Network Error'));
     }
 
-    return Promise.reject(error);
+    const { status, data } = error.response;
+    const messages = Array.isArray(data.message)
+      ? data.message
+      : [data.message || 'Une erreur est survenue'];
+
+    return Promise.reject(new ApiError(status, messages, data.error, data.path));
   }
 );
 

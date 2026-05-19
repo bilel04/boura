@@ -8,7 +8,7 @@ import { ArrowLeft, ArrowRight, ShoppingBag, Sparkles, Trash2, TruckIcon } from 
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 export default function PanierPage() {
   const router = useRouter();
@@ -18,10 +18,11 @@ export default function PanierPage() {
   const [clearingItems, setClearingItems] = useState<Set<string>>(new Set());
   const [showClearModal, setShowClearModal] = useState(false);
   const [isVisible, setIsVisible] = useState(false);
+  const timeoutsRef = useRef<ReturnType<typeof setTimeout>[]>([]);
 
-  // Trigger animations on mount
   useEffect(() => {
     setIsVisible(true);
+    return () => { timeoutsRef.current.forEach(clearTimeout); };
   }, []);
 
   const handleUpdateQuantity = (itemId: string, newQuantity: number) => {
@@ -33,11 +34,11 @@ export default function PanierPage() {
     setRemovingItemId(itemId);
     
     // Animation delay avant suppression
-    setTimeout(() => {
+    timeoutsRef.current.push(setTimeout(() => {
       removeItem(itemId);
       warning(`${itemName} retiré du panier`);
       setRemovingItemId(null);
-    }, 300);
+    }, 300));
   };
 
   const handleClearCart = () => {
@@ -51,16 +52,16 @@ export default function PanierPage() {
     const animDuration = 300;
 
     items.forEach((item, index) => {
-      setTimeout(() => {
+      timeoutsRef.current.push(setTimeout(() => {
         setClearingItems(prev => new Set([...prev, item.id]));
-      }, index * stepDelay);
+      }, index * stepDelay));
     });
 
-    setTimeout(() => {
+    timeoutsRef.current.push(setTimeout(() => {
       clearCart();
       warning('Panier vidé');
       setClearingItems(new Set());
-    }, (items.length - 1) * stepDelay + animDuration);
+    }, (items.length - 1) * stepDelay + animDuration));
   };
 
   const handleCheckout = () => {

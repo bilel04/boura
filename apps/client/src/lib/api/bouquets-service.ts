@@ -1,4 +1,4 @@
-import apiClient from "./api-client";
+import { apiClient } from "./client";
 import type { Bouquet, GetBouquetsParams, PaginatedResponse } from "./types";
 
 const LIMIT = 3; // Nombre de bouquets par page

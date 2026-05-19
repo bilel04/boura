@@ -1,7 +1,7 @@
 "use client";
 
 import { useOrderByNumberWithToken } from "@/hooks/use-orders";
-import { OrderItem, OrderStatus, PaymentStatus } from "@/lib/api/types";
+import { DeliveryType, OrderItem, OrderStatus, PaymentStatus } from "@/lib/api/types";
 import { formatDate, formatPrice } from "@/lib/format";
 import {
   AlertCircle,
@@ -184,13 +184,17 @@ export default function OrderConfirmationPage() {
               <div className="flex items-center gap-2 mb-3">
                 <Truck className="w-5 h-5 text-[#277475]" />
                 <h3 className="font-semibold text-gray-900">
-                  {order.deliveryType === "LIVRAISON"
+                  {order.deliveryType === DeliveryType.LIVRAISON
                     ? "Adresse de livraison"
                     : "Retrait en magasin"}
                 </h3>
               </div>
               <div className="space-y-1 text-sm text-gray-600">
-                <p>{order.deliveryAddress}</p>
+                {order.deliveryType === DeliveryType.LIVRAISON ? (
+                  <p>{order.deliveryAddress}</p>
+                ) : (
+                  <p>Venez récupérer votre commande en magasin</p>
+                )}
                 <p className="font-semibold">
                   Date:{" "}
                   <b>

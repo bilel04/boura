@@ -23,7 +23,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { CheckoutStep, CreateOrderDTO } from "@/lib/api/types";
 import { DeliveryType } from "@/lib/api/types";
-import { ApiError } from "@/lib/api/api-client";
+import { ApiError } from "@/lib/api/client";
 import Flatpickr from "react-flatpickr";
 import { French } from "flatpickr/dist/l10n/fr.js";
 import { format } from "date-fns/format";

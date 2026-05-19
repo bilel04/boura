@@ -8,6 +8,11 @@ import { Loader2, Search, SlidersHorizontal, Sparkles, X } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 
+interface CategoryOption {
+  id: string;
+  label: string;
+}
+
 interface BouquetsFilters {
   search: string;
   categories: string[];
@@ -35,7 +40,7 @@ export default function BouquetsPage() {
 function BouquetsContent() {
   const [showFilters, setShowFilters] = useState(false);
 
-  const [categories, setCategories] = useState<any[]>([]);
+  const [categories, setCategories] = useState<CategoryOption[]>([]);
   const [isVisible, setIsVisible] = useState(false);
 
   const searchParams = useSearchParams();
@@ -90,7 +95,6 @@ function BouquetsContent() {
   }, [filters.search]);
 
   const observerTarget = useRef<HTMLDivElement>(null);
-  console.log("categoryId:", filters);
   // Infinite Query
   const {
     data,

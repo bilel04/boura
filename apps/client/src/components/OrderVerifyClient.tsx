@@ -69,7 +69,7 @@ export default function OrderVerifyClient() {
             <form onSubmit={handleSubmit} className="space-y-6">
               <div className="group">
                 <label
-                  htmlFor="orderNumver"
+                  htmlFor="orderNumber"
                   className="block text-sm font-medium text-gray-700 mb-2 transition-colors duration-300"
                 >
                   Numéro de commande
