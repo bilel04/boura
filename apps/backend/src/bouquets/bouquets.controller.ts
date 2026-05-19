@@ -39,6 +39,7 @@ export class BouquetsPublicController {
   }
  */
 
+  @Public()
   @Get()
   @ApiOperation({ summary: 'Liste bouquets avec filtres et pagination' })
   @ApiQuery({ name: 'page', required: false, type: Number })
@@ -85,6 +86,12 @@ export class BouquetsPublicController {
   @Get('featured')
   async findFeatured(): Promise<Bouquet[]> {
     return this.bouquetsService.findFeatured();
+  }
+
+  @Public()
+  @Get('slug/:slug')
+  async findBySlug(@Param('slug') slug: string): Promise<Bouquet> {
+    return this.bouquetsService.findBySlug(slug);
   }
 
   @Public()

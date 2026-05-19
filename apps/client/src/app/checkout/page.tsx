@@ -11,6 +11,7 @@ import {
   type CheckoutFormSchema,
 } from "@/lib/validation/checkout";
 import {
+  AlertCircle,
   ChevronLeft,
   ChevronRight,
   Check,
@@ -22,6 +23,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { CheckoutStep, CreateOrderDTO } from "@/lib/api/types";
 import { DeliveryType } from "@/lib/api/types";
+import { ApiError } from "@/lib/api/api-client";
 import Flatpickr from "react-flatpickr";
 import { French } from "flatpickr/dist/l10n/fr.js";
 import { format } from "date-fns/format";
@@ -40,6 +42,7 @@ export default function CheckoutPage() {
   const { state: cartState, clearCart } = useCart();
   const [currentStep, setCurrentStep] = useState<CheckoutStep>(1);
   const [isVisible, setIsVisible] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   // Trigger animations on mount
   useEffect(() => {
@@ -157,13 +160,12 @@ export default function CheckoutPage() {
 
   const handlePrevious = () => {
     if (currentStep > 1) {
+      setSubmitError(null);
       setCurrentStep((prev) => (prev - 1) as CheckoutStep);
     }
   };
 
   const onSubmit = async (data: CheckoutFormSchema) => {
-    const totalAmount = cartState.total;
-
     // Convertir dd/MM/yyyy → yyyy-MM-dd pour l'API
     const [day, month, year] = data.deliveryDate.split("/");
     const isoDate = `${year}-${month}-${day}`;
@@ -179,11 +181,9 @@ export default function CheckoutPage() {
         data.deliveryType === DeliveryType.LIVRAISON
           ? data.deliveryZone
           : undefined,
-      deliveryPrice,
       deliveryDate: isoDate,
       deliveryTime: data.deliveryTime,
       deliveryNotes: data.deliveryNotes,
-      totalAmount: totalAmount + deliveryPrice,
       items: cartState.items.map((item) => ({
         productType: "BOUQUET",
         bouquetId: item.bouquetId,
@@ -194,18 +194,20 @@ export default function CheckoutPage() {
       })),
     };
 
+    setSubmitError(null);
+
     try {
       const order = await createOrderMutation.mutateAsync(orderData);
-
-      // Vider le panier
       clearCart();
-
-      // Rediriger vers page de confirmation
       router.push(
         `/order-confirmation/${order.orderNumber}?token=${order.verificationToken}`,
       );
     } catch (error) {
-      console.error("Erreur lors de la création de la commande:", error);
+      if (error instanceof ApiError) {
+        setSubmitError(error.message);
+      } else {
+        setSubmitError("Une erreur inattendue est survenue. Veuillez réessayer.");
+      }
     }
   };
 
@@ -381,7 +383,7 @@ export default function CheckoutPage() {
                         className="w-full px-4 py-3 border border-gray-300 rounded-lg 
                                  focus:ring-2 focus:ring-[#277475] focus:border-transparent 
                                  transition-all duration-300 group-hover:border-gray-400"
-                        placeholder="+216 12 345 678"
+                        placeholder="12 345 678"
                       />
                       {errors.phone && (
                         <p className="mt-1 text-md text-red-600 animate-fade-in">
@@ -699,6 +701,14 @@ export default function CheckoutPage() {
                         </div>
                       )}
                     </div>
+                  </div>
+                )}
+
+                {/* Erreur de soumission */}
+                {submitError && (
+                  <div className="flex items-start gap-3 p-4 bg-red-50 border border-red-200 rounded-lg animate-fade-in">
+                    <AlertCircle className="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5" />
+                    <p className="text-sm text-red-700">{submitError}</p>
                   </div>
                 )}
 

@@ -302,6 +302,26 @@ export class BouquetsService {
     return bouquet;
   }
 
+  async findBySlug(slug: string): Promise<Bouquet> {
+    const cacheKey = `bouquet:slug:${slug}`;
+
+    const cached: Bouquet | null = await this.redisService.get(cacheKey);
+    if (cached) return cached;
+
+    const bouquet = await this.bouquetsRepository.findOne({
+      where: { slug },
+      relations: ['category', 'compositions', 'compositions.product'],
+    });
+
+    if (!bouquet) {
+      throw new NotFoundException(`Bouquet avec slug "${slug}" introuvable`);
+    }
+
+    await this.redisService.set(cacheKey, bouquet, 600);
+
+    return bouquet;
+  }
+
   async create(createBouquetDto: CreateBouquetDto): Promise<Bouquet> {
     const { categoryId, compositions, ...bouquetData } = createBouquetDto;
 

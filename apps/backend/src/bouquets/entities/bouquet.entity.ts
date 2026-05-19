@@ -7,7 +7,10 @@ import {
   JoinColumn,
   CreateDateColumn,
   UpdateDateColumn,
+  BeforeInsert,
+  BeforeUpdate,
 } from 'typeorm';
+import { Expose } from 'class-transformer';
 import { Category } from '../../categories/entities/category.entity';
 import { BouquetComposition } from './bouquet-composition.entity';
 
@@ -31,6 +34,9 @@ export class Bouquet {
 
   @Column()
   name!: string;
+
+  @Column({ unique: true, nullable: true })
+  slug?: string;
 
   @Column({ type: 'text' })
   description!: string;
@@ -69,10 +75,31 @@ export class Bouquet {
   updatedAt?: Date;
 
 
+  @BeforeInsert()
+  @BeforeUpdate()
+  generateSlug() {
+    if (!this.slug && this.name) {
+      this.slug = this.slugify(this.name);
+    }
+  }
+
+  private slugify(text: string): string {
+    return text
+      .toString()
+      .toLowerCase()
+      .trim()
+      .replaceAll(/\s+/g, '-')
+      .replaceAll(/[^\w-]+/g, '')
+      .replaceAll(/--+/g, '-')
+      .replace(/^-+/, '')
+      .replace(/-+$/, '');
+  }
+
+  @Expose()
   get isAvailable(): boolean {
     return this.status === BouquetStatus.AVAILABLE;
   }
-  
+
   // Helper: Prix calculé ou manuel
   get calculated_price(): number {
     if (this.price !== null && this.price !== undefined) {

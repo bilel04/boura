@@ -91,6 +91,7 @@ export class OrdersPublicController {
   /**
    * ALTERNATIVE: Vérifier avec email
    */
+  @Public()
   @Get('verify')
   @ApiOperation({ summary: 'Vérifier commande avec email' })
   @ApiQuery({ name: 'orderNumber', example: 'BOU-20260404-768' })
