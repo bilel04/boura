@@ -4,6 +4,7 @@ import { ProductCard } from "@/components/cards/product-card";
 import { useBouquets } from "@/hooks/use-bouquets";
 import { useCategories } from "@/hooks/use-categories";
 import { transformBouquetsToCards } from "@/lib/api/transform-utils";
+import { MAX_BOUQUET_PRICE } from "@/lib/constants";
 import { Loader2, Search, SlidersHorizontal, Sparkles, X } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
@@ -61,7 +62,7 @@ function BouquetsContent() {
     search: "",
     categories: [],
     minPrice: 0,
-    maxPrice: 500,
+    maxPrice: MAX_BOUQUET_PRICE,
     sortBy: "newest",
   });
 
@@ -89,7 +90,7 @@ function BouquetsContent() {
   useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedSearch(filters.search);
-    }, 500);
+    }, MAX_BOUQUET_PRICE);
 
     return () => clearTimeout(timer);
   }, [filters.search]);
@@ -156,7 +157,7 @@ function BouquetsContent() {
       search: "",
       categories: [],
       minPrice: 0,
-      maxPrice: 500,
+      maxPrice: MAX_BOUQUET_PRICE,
       sortBy: "newest",
     });
   }, []);
@@ -164,7 +165,7 @@ function BouquetsContent() {
   // Compter filtres actifs
   const activeFiltersCount =
     (filters.categories.length > 0 ? 1 : 0) +
-    (filters.minPrice > 0 || filters.maxPrice < 500 ? 1 : 0);
+    (filters.minPrice > 0 || filters.maxPrice < MAX_BOUQUET_PRICE ? 1 : 0);
 
   // Toutes les pages de bouquets
   const allBouquets =
@@ -172,7 +173,7 @@ function BouquetsContent() {
   const totalCount = data?.pages[0]?.pagination.total || 0;
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-gray-50 to-white mt-48 transition-colors duration-500">
+    <div className="min-h-screen bg-gradient-to-b from-gray-50 to-white mt-48 transition-colors duration-MAX_BOUQUET_PRICE">
       <div className="container mx-auto px-4 py-8 mt-24">
         {/* Header avec animation */}
         <div
@@ -199,7 +200,7 @@ function BouquetsContent() {
 
         {/* Barre Recherche + Filtres avec animation */}
         <div
-          className={`mb-6 flex flex-col sm:flex-row gap-3 transition-all duration-500 delay-100 ${
+          className={`mb-6 flex flex-col sm:flex-row gap-3 transition-all duration-MAX_BOUQUET_PRICE delay-100 ${
             isVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4"
           }`}
         >
@@ -261,7 +262,7 @@ function BouquetsContent() {
 
         {/* Panel Filtres avec slide animation */}
         <div
-          className={`mb-6 overflow-hidden transition-all duration-500 ${
+          className={`mb-6 overflow-hidden transition-all duration-MAX_BOUQUET_PRICE ${
             showFilters ? "max-h-[600px] opacity-100" : "max-h-0 opacity-0"
           }`}
         >
@@ -363,7 +364,7 @@ function BouquetsContent() {
                 <input
                   type="range"
                   min="0"
-                  max="500"
+                  max="MAX_BOUQUET_PRICE"
                   step="10"
                   value={filters.maxPrice}
                   onChange={(e) =>
@@ -371,7 +372,7 @@ function BouquetsContent() {
                   }
                   className="w-full mt-3 accent-[#277475] cursor-pointer"
                 />
-                <div className="flex justify-between text-xs text-gray-500 mt-1">
+                <div className="flex justify-between text-xs text-gray-MAX_BOUQUET_PRICE mt-1">
                   <span>{filters.minPrice} TND</span>
                   <span>{filters.maxPrice} TND</span>
                 </div>
@@ -435,13 +436,13 @@ function BouquetsContent() {
               {isFetchingNextPage && (
                 <div className="flex flex-col items-center gap-2 animate-fade-in">
                   <Loader2 className="w-6 h-6 animate-spin text-[#277475]" />
-                  <span className="text-sm text-gray-500">Chargement...</span>
+                  <span className="text-sm text-gray-MAX_BOUQUET_PRICE">Chargement...</span>
                 </div>
               )}
               {!hasNextPage && allBouquets.length > 0 && (
                 <div className="flex flex-col items-center gap-2 animate-fade-in">
                   <div className="w-12 h-px bg-gradient-to-r from-transparent via-gray-300 to-transparent"></div>
-                  <p className="text-sm text-gray-500 flex items-center gap-2">
+                  <p className="text-sm text-gray-MAX_BOUQUET_PRICE flex items-center gap-2">
                     Vous avez tout vu !
                     <span className="animate-bounce inline-block">🌸</span>
                   </p>

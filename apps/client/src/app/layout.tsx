@@ -174,12 +174,18 @@ export default function RootLayout({
         */}
       </head>
       <body className="font-body antialiased">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[100] focus:bg-[#277475] focus:text-white focus:px-4 focus:py-2 focus:rounded-lg focus:font-semibold"
+        >
+          Aller au contenu principal
+        </a>
         <ErrorBoundary>
           <QueryProvider>
             <CartProvider>
               <ToastProvider>
                 <Header />
-                <main className="pt-0">{children}</main>
+                <main id="main-content" className="pt-0">{children}</main>
                 <Footer />
               </ToastProvider>
             </CartProvider>

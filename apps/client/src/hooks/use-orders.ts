@@ -40,17 +40,7 @@ export function useOrderByNumber(
 export function useOrderByNumberWithToken(orderNumber: string, token: string) {
   return useQuery({
     queryKey: ["order", orderNumber, token],
-    queryFn: async () => {
-      try {
-        return await ordersService.getOrderByNumberWithToken(
-          orderNumber,
-          token,
-        );
-      } catch (err) {
-        // Erreur déjà gérée par intercepteur
-        throw err;
-      }
-    },
+    queryFn: () => ordersService.getOrderByNumberWithToken(orderNumber, token),
     enabled: !!orderNumber && !!token,
     retry: false, // Pas de retry sur 404/403
   });

@@ -41,6 +41,7 @@ export function Header() {
     { href: "/bouquets", label: "Bouquets" },
     { href: "/categories", label: "Catégories" },
     { href: "/contact", label: "Contact" },
+    { href: "/order-verify", label: "Suivre ma commande" },
   ];
 
   return (

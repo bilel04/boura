@@ -1,7 +1,6 @@
+import { BOUQUETS_PAGE_SIZE } from "@/lib/constants";
 import { apiClient } from "./client";
 import type { Bouquet, GetBouquetsParams, PaginatedResponse } from "./types";
-
-const LIMIT = 3; // Nombre de bouquets par page
 // API endpoints
 const ENDPOINTS = {
   BOUQUETS: "/bouquets",
@@ -20,7 +19,7 @@ export const bouquetsService = {
   ): Promise<PaginatedResponse<Bouquet>> {
     const {
       page = 1,
-      limit = LIMIT,
+      limit = BOUQUETS_PAGE_SIZE,
       search,
       categories,
       minPrice,

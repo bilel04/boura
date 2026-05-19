@@ -1,4 +1,5 @@
 import axios, { AxiosError, AxiosRequestConfig, AxiosResponse } from 'axios';
+import { API_TIMEOUT } from '@/lib/constants';
 
 export interface ApiErrorResponse {
   statusCode: number;
@@ -29,7 +30,7 @@ export const apiClient = axios.create({
   headers: {
     'Content-Type': 'application/json',
   },
-  timeout: 10000,
+  timeout: API_TIMEOUT,
 });
 
 

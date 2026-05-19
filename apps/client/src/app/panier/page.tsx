@@ -19,11 +19,28 @@ export default function PanierPage() {
   const [showClearModal, setShowClearModal] = useState(false);
   const [isVisible, setIsVisible] = useState(false);
   const timeoutsRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const clearModalRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
     setIsVisible(true);
     return () => { timeoutsRef.current.forEach(clearTimeout); };
   }, []);
+
+  useEffect(() => {
+    const dialog = clearModalRef.current;
+    if (!dialog) return;
+    const handleClose = () => setShowClearModal(false);
+    dialog.addEventListener('close', handleClose);
+    return () => dialog.removeEventListener('close', handleClose);
+  }, []);
+
+  useEffect(() => {
+    if (showClearModal) {
+      clearModalRef.current?.showModal();
+    } else if (clearModalRef.current?.open) {
+      clearModalRef.current.close();
+    }
+  }, [showClearModal]);
 
   const handleUpdateQuantity = (itemId: string, newQuantity: number) => {
     updateQuantity(itemId, newQuantity);
@@ -41,6 +58,10 @@ export default function PanierPage() {
     }, 300));
   };
 
+  const addClearingItem = (id: string) => {
+    setClearingItems(prev => new Set([...prev, id]));
+  };
+
   const handleClearCart = () => {
     setShowClearModal(true);
   };
@@ -52,9 +73,7 @@ export default function PanierPage() {
     const animDuration = 300;
 
     items.forEach((item, index) => {
-      timeoutsRef.current.push(setTimeout(() => {
-        setClearingItems(prev => new Set([...prev, item.id]));
-      }, index * stepDelay));
+      timeoutsRef.current.push(setTimeout(() => addClearingItem(item.id), index * stepDelay));
     });
 
     timeoutsRef.current.push(setTimeout(() => {
@@ -297,50 +316,45 @@ export default function PanierPage() {
     </div>
 
       {/* Modal confirmation vider panier */}
-      {showClearModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center">
-          {/* Backdrop */}
-          <div
-            className="absolute inset-0 bg-black/40 backdrop-blur-sm"
-            onClick={() => setShowClearModal(false)}
-          />
+      <dialog
+        ref={clearModalRef}
+        aria-labelledby="clear-cart-title"
+        className="m-auto p-0 border-0 rounded-xl bg-transparent w-full max-w-sm backdrop:bg-black/40 backdrop:backdrop-blur-sm"
+      >
+        <div className="bg-white rounded-xl shadow-2xl p-6 animate-scale-in">
+          <div className="flex flex-col items-center text-center gap-4">
+            <div className="w-12 h-12 rounded-full bg-red-100 flex items-center justify-center">
+              <Trash2 className="w-6 h-6 text-red-600" aria-hidden="true" />
+            </div>
 
-          {/* Modal */}
-          <div className="relative bg-white rounded-xl shadow-2xl p-6 w-full max-w-sm mx-4 animate-scale-in">
-            <div className="flex flex-col items-center text-center gap-4">
-              <div className="w-12 h-12 rounded-full bg-red-100 flex items-center justify-center">
-                <Trash2 className="w-6 h-6 text-red-600" />
-              </div>
+            <div>
+              <h3 id="clear-cart-title" className="text-lg font-bold text-gray-900 mb-1">Vider le panier</h3>
+              <p className="text-md text-gray-500">
+                Tous les articles seront retirés. Cette action est irréversible.
+              </p>
+            </div>
 
-              <div>
-                <h3 className="text-lg font-bold text-gray-900 mb-1">Vider le panier</h3>
-                <p className="text-md text-gray-500">
-                  Tous les articles seront retirés. Cette action est irréversible.
-                </p>
-              </div>
-
-              <div className="flex gap-3 w-full pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowClearModal(false)}
-                  className="flex-1 py-2.5 rounded-lg border border-gray-200 text-md font-medium text-gray-700
-                           hover:bg-gray-50 transition-colors duration-200 cursor-pointer"
-                >
-                  Annuler
-                </button>
-                <button
-                  type="button"
-                  onClick={confirmClearCart}
-                  className="flex-1 py-2.5 rounded-lg bg-red-600 text-md font-medium text-white
-                           hover:bg-red-700 transition-colors duration-200 cursor-pointer"
-                >
-                  Vider
-                </button>
-              </div>
+            <div className="flex gap-3 w-full pt-2">
+              <button
+                type="button"
+                onClick={() => setShowClearModal(false)}
+                className="flex-1 py-2.5 rounded-lg border border-gray-200 text-md font-medium text-gray-700
+                         hover:bg-gray-50 transition-colors duration-200 cursor-pointer"
+              >
+                Annuler
+              </button>
+              <button
+                type="button"
+                onClick={confirmClearCart}
+                className="flex-1 py-2.5 rounded-lg bg-red-600 text-md font-medium text-white
+                         hover:bg-red-700 transition-colors duration-200 cursor-pointer"
+              >
+                Vider
+              </button>
             </div>
           </div>
         </div>
-      )}
+      </dialog>
     </>
   );
 }

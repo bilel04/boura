@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
+import { OrderTimeline } from "@/components/order/order-timeline";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useEffect } from "react";
 
@@ -79,16 +80,6 @@ export default function OrderConfirmationPage() {
   const isCancelled = order.status === OrderStatus.CANCELLED;
   const isDraft = order.status === OrderStatus.DRAFT;
 
-  const statusConfig: Record<string, { label: string; className: string }> = {
-    [OrderStatus.DRAFT]: { label: "Brouillon", className: "bg-gray-100 text-gray-700" },
-    [OrderStatus.PENDING]: { label: "En attente de confirmation", className: "bg-yellow-100 text-yellow-800" },
-    [OrderStatus.CONFIRMED]: { label: "Confirmée", className: "bg-blue-100 text-blue-800" },
-    [OrderStatus.PREPARING]: { label: "En préparation", className: "bg-orange-100 text-orange-800" },
-    [OrderStatus.READY]: { label: "En cours de livraison", className: "bg-cyan-100 text-cyan-800" },
-    [OrderStatus.DELIVERED]: { label: "Livrée", className: "bg-green-100 text-green-800" },
-    [OrderStatus.CANCELLED]: { label: "Annulée", className: "bg-red-100 text-red-800" },
-  };
-  const currentStatus = statusConfig[order.status] ?? { label: order.status, className: "bg-gray-100 text-gray-700" };
 
   const orderHeader = isCancelled ? (
     <div className="bg-white rounded-lg shadow-sm p-8 mb-6 text-center">
@@ -231,9 +222,7 @@ export default function OrderConfirmationPage() {
                   Statut de la commande
                 </h3>
               </div>
-              <span className={`inline-block px-3 py-1 text-sm font-medium rounded-full ${currentStatus.className}`}>
-                {currentStatus.label}
-              </span>
+              <OrderTimeline status={order.status} />
             </div>
           </div>
 

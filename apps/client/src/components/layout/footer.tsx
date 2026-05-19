@@ -91,6 +91,14 @@ export function Footer() {
               </li>
               <li>
                 <Link
+                  href="/order-verify"
+                  className="text-white/85 hover:text-white text-sm transition-colors"
+                >
+                  Suivre ma commande
+                </Link>
+              </li>
+              <li>
+                <Link
                   href="/cgv"
                   className="text-white/85 hover:text-white text-sm transition-colors"
                 >
