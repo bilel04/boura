@@ -91,7 +91,7 @@ export function ProductCard({
                      ${
                        inCart
                          ? "bg-red-500 text-white hover:bg-red-600"
-                         : "bg-white text-[#2d5f3f] hover:bg-[#2d5f3f] hover:text-white opacity-0 group-hover:opacity-100"
+                         : "bg-white text-[#277475] hover:bg-[#277475] hover:text-white opacity-0 group-hover:opacity-100"
                      }`}
         >
           {inCart ? (
@@ -106,7 +106,7 @@ export function ProductCard({
       <div className="p-4 flex-1 flex flex-col">
         {/* Title - Hauteur fixe 2 lignes */}
         <h3
-          className="text-xl font-bold text-[#2d5f3f] line-clamp-2 min-h-[3.5rem]"
+          className="text-xl font-bold text-[#277475] line-clamp-2 min-h-[3.5rem]"
           style={{ fontFamily: "Playfair Display, serif" }}
         >
           {name}
@@ -133,7 +133,7 @@ export function ProductCard({
                        ${
                          inCart
                            ? "bg-red-500 text-white hover:bg-red-600"
-                           : "bg-[#2d5f3f] text-white hover:bg-[#1d4f2f]"
+                           : "bg-[#277475] text-white hover:bg-[#1d4f2f]"
                        }`}
           >
             {inCart ? (

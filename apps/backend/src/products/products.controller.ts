@@ -22,6 +22,9 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { Role } from '../users/entities/user.entity';
+import { ProductStatsDto } from './dto/product-stats.dto';
+import { StockMovement } from './entities/stock-movements/stock-movements.entity';
+import { CurrentUser } from 'src/common/decorators/current-user.decorator';
 
 // ========================================
 // ROUTES PUBLIQUES (Frontend Client)
@@ -53,7 +56,9 @@ export class ProductsAdminController {
   constructor(private readonly productsService: ProductsService) {}
 
   @Get()
-  async findAll(@Query() query: QueryProductsDto): Promise<PaginatedProducts | Product[]> {
+  async findAll(
+    @Query() query: QueryProductsDto,
+  ): Promise<PaginatedProducts | Product[]> {
     // Si query params, utiliser pagination/filtres
     if (Object.keys(query).length > 0) {
       return this.productsService.findAll(query);
@@ -67,15 +72,25 @@ export class ProductsAdminController {
     return this.productsService.findLowStock();
   }
 
+  @Post()
+  @HttpCode(HttpStatus.CREATED)
+  async create(@Body() createProductDto: CreateProductDto): Promise<Product> {
+    return this.productsService.create(createProductDto);
+  }
+
+  @Get('stats')
+  async getStats(): Promise<ProductStatsDto> {
+    return this.productsService.getStats();
+  }
+
   @Get(':id')
   async findOne(@Param('id') id: string): Promise<Product> {
     return this.productsService.findOne(id);
   }
 
-  @Post()
-  @HttpCode(HttpStatus.CREATED)
-  async create(@Body() createProductDto: CreateProductDto): Promise<Product> {
-    return this.productsService.create(createProductDto);
+  @Get(':id/movements')
+  async getStockMovements(@Param('id') id: string): Promise<StockMovement[]> {
+    return this.productsService.findStockMovements(id);
   }
 
   @Patch(':id')
@@ -90,8 +105,9 @@ export class ProductsAdminController {
   async updateStock(
     @Param('id') id: string,
     @Body() updateStockDto: UpdateStockDto,
+    @CurrentUser('id') userId: string,
   ): Promise<Product> {
-    return this.productsService.updateStock(id, updateStockDto);
+    return this.productsService.updateStock(id ?? null, updateStockDto, userId);
   }
 
   @Delete(':id')

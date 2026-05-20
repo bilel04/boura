@@ -1,50 +1,43 @@
 export interface Product {
   id: string;
   name: string;
-  description: string;
-  price: number;
-  stock_quantity: number;
-  category_id: string;
-  image_url?: string;
-  is_active: boolean;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface Category {
-  id: string;
-  name: string;
-  slug: string;
   description?: string;
-  display_order: number;
-  is_active: boolean;
-  created_at: string;
-  updated_at: string;
+  price: number;
+  stockQuantity: number;
+  unit: string;
+  images?: string[];
+  isAvailable: boolean;
+  createdAt: string;
+  updatedAt?: string;
 }
 
-export interface BouquetProduct {
-  product_id: string;
+export interface BouquetComposition {
+  id: string;
+  productId: string;
   quantity: number;
   product: Product;
 }
+
+export type BouquetStatus = 'available' | 'on_order' | 'out_of_stock';
 
 export interface Bouquet {
   id: string;
   name: string;
   description: string;
-  slug: string;
+  slug?: string;
   images?: {
     main?: string;
     gallery?: string[];
     thumbnail?: string;
   };
-  is_featured: boolean;
-  is_active: boolean;
-  created_at: string;
-  updated_at: string;
-  products: BouquetProduct[];
-  price: number;
-  is_available: boolean;
+  isFeatured: boolean;
+  status: BouquetStatus;
+  isAvailable: boolean;
+  categoryId: string;
+  compositions: BouquetComposition[];
+  price?: number;
+  createdAt: string;
+  updatedAt?: string;
 }
 
 // DTOs pour les requests
@@ -117,10 +110,7 @@ export interface CreateOrderDTO {
   deliveryType: DeliveryType;
   deliveryNotes?: string;
   deliveryZone?: string;
-  deliveryPrice?: number;
-  verificationToken?: string; // Pour vérification avant confirmation
   items: OrderItem[];
-  totalAmount: number;
 }
 
 export enum DeliveryType {
@@ -129,6 +119,7 @@ export enum DeliveryType {
 }
 
 export enum OrderStatus {
+  DRAFT= 'DRAFT',
   PENDING = "PENDING",
   CONFIRMED = "CONFIRMED",
   PREPARING = "PREPARING",
@@ -139,6 +130,7 @@ export enum OrderStatus {
 
 export enum PaymentStatus {
   PENDING = "PENDING",
+  PARTIAL = "PARTIAL",
   PAID = "PAID",
   FAILED = "FAILED",
   REFUNDED = "REFUNDED",
@@ -148,12 +140,12 @@ export enum PaymentStatus {
 export interface Order extends CreateOrderDTO {
   id: string;
   orderNumber: string;
+  verificationToken: string;
   paymentStatus: PaymentStatus;
   status: OrderStatus;
-  subtotal: number;
-  deliveryZone?: string;
+  totalAmount: number;
   deliveryPrice: number;
-  total: number;
+  finalAmount: number;
   createdAt: string;
   updatedAt: string;
 }

@@ -1,3 +1,4 @@
+import { Transform } from 'class-transformer';
 import {
   Entity,
   PrimaryGeneratedColumn,
@@ -18,6 +19,7 @@ export class Product {
   description?: string;
 
   @Column({ type: 'decimal', precision: 10, scale: 2 })
+  @Transform(({ value }) => parseFloat(value))
   price!: number;
 
   @Column({ type: 'int', default: 0, name: 'stock_quantity' })

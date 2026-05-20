@@ -20,14 +20,17 @@ async function createAdminUser() {
     return;
   }
 
-  // Hash password
-  const password = 'admin123'; // CHANGE EN PROD!
+  const password = process.env.ADMIN_PASSWORD;
+  if (!password) {
+    console.error('❌ ADMIN_PASSWORD env variable is required to seed the admin user.');
+    process.exit(1);
+  }
+
   const passwordHash = await bcrypt.hash(password, 10);
 
-  // Créer admin
   const admin = userRepository.create({
     email: 'admin@boura.tn',
-    passwordHash: passwordHash,
+    passwordHash,
     name: 'Admin Boura',
     role: Role.ADMIN,
     isActive: true,
@@ -37,7 +40,6 @@ async function createAdminUser() {
 
   console.log('✅ Admin user created:');
   console.log('  Email:', admin.email);
-  console.log('  Password:', password);
   console.log('  Role:', admin.role);
 
   await dataSource.destroy();

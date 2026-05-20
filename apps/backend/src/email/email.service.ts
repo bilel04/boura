@@ -101,7 +101,7 @@ export class EmailService {
             box-shadow: 0 2px 4px rgba(0,0,0,0.1);
           }
           .header {
-            background: linear-gradient(135deg, #2d5f3f 0%, #1d4f2f 100%);
+            background: linear-gradient(135deg, #277475 0%, #1d4f2f 100%);
             color: white;
             padding: 30px 20px;
             text-align: center;
@@ -115,7 +115,7 @@ export class EmailService {
           }
           .info-box {
             background: #f9f9f9;
-            border-left: 4px solid #2d5f3f;
+            border-left: 4px solid #277475;
             padding: 15px;
             margin: 20px 0;
           }
@@ -126,7 +126,7 @@ export class EmailService {
           .info-label {
             font-weight: bold;
             min-width: 120px;
-            color: #2d5f3f;
+            color: #277475;
           }
           .info-value {
             color: #555;
@@ -150,7 +150,7 @@ export class EmailService {
           }
           .reply-button {
             display: inline-block;
-            background: #2d5f3f;
+            background: #277475;
             color: white;
             padding: 12px 30px;
             text-decoration: none;
@@ -194,7 +194,7 @@ export class EmailService {
               </div>
             </div>
 
-            <h3 style="color: #2d5f3f; margin-top: 30px;">Message :</h3>
+            <h3 style="color: #277475; margin-top: 30px;">Message :</h3>
             <div class="message-box">
               ${dto.message}
             </div>
@@ -266,7 +266,7 @@ Pour répondre au client: ${dto.email}
             box-shadow: 0 2px 4px rgba(0,0,0,0.1);
           }
           .header {
-            background: linear-gradient(135deg, #2d5f3f 0%, #1d4f2f 100%);
+            background: linear-gradient(135deg, #277475 0%, #1d4f2f 100%);
             color: white;
             padding: 40px 20px;
             text-align: center;
@@ -280,7 +280,7 @@ Pour répondre au client: ${dto.email}
           }
           .highlight-box {
             background: #f0f7f4;
-            border: 2px solid #2d5f3f;
+            border: 2px solid #277475;
             border-radius: 8px;
             padding: 20px;
             margin: 20px 0;
@@ -317,7 +317,7 @@ Pour répondre au client: ${dto.email}
             </p>
 
             <div class="highlight-box">
-              <h3 style="color: #2d5f3f; margin-top: 0;">Récapitulatif de votre message :</h3>
+              <h3 style="color: #277475; margin-top: 0;">Récapitulatif de votre message :</h3>
               <p><strong>Sujet :</strong> ${dto.subject}</p>
               <p style="margin: 0;"><strong>Date :</strong> ${new Date().toLocaleString('fr-TN', { timeZone: 'Africa/Tunis' })}</p>
             </div>
@@ -328,7 +328,7 @@ Pour répondre au client: ${dto.email}
             </p>
 
             <div class="contact-info">
-              <h4 style="color: #2d5f3f; margin-top: 0;">Besoin d'une réponse urgente ?</h4>
+              <h4 style="color: #277475; margin-top: 0;">Besoin d'une réponse urgente ?</h4>
               <p style="margin: 5px 0;">📞 Téléphone : <a href="tel:+21612345678">+216 12 345 678</a></p>
               <p style="margin: 5px 0;">📧 Email : <a href="mailto:contact@boura.tn">contact@boura.tn</a></p>
               <p style="margin: 5px 0;">🕐 Lun-Sam : 9h - 18h</p>

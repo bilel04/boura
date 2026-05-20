@@ -1,6 +1,7 @@
-import { NestFactory } from '@nestjs/core';
-import { Logger, ValidationPipe } from '@nestjs/common';
+import { NestFactory, Reflector } from '@nestjs/core';
+import { ClassSerializerInterceptor, Logger, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import helmet from 'helmet';
 import { AppModule } from './app.module';
 import { GlobalExceptionFilter } from './common/global-exception.filter';
 
@@ -10,11 +11,14 @@ async function bootstrap() {
   app.useLogger(logger);
 
   const configService = app.get(ConfigService);
+
+  app.use(helmet());
+
   app.enableCors({
     origin: [
       process.env.FRONTEND_CLIENT_URL,
       process.env.FRONTEND_ADMIN_URL,
-      'http://192.168.1.119:3001'
+      "http://192.168.1.20:3001"
     ].filter((url) => url !== undefined),
     credentials: true,
   });
@@ -35,6 +39,9 @@ async function bootstrap() {
   app.setGlobalPrefix('api');
 
   app.useGlobalFilters(new GlobalExceptionFilter());
+
+  // Exclude @Exclude() fields (e.g. passwordHash) from all responses
+  app.useGlobalInterceptors(new ClassSerializerInterceptor(app.get(Reflector)));
 
   const port = configService.get<number>('PORT') || 3000;
   await app.listen(port);

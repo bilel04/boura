@@ -1,0 +1,37 @@
+import { Type } from 'class-transformer';
+import {
+  ArrayMinSize,
+  IsArray,
+  IsEnum,
+  IsNumber,
+  IsOptional,
+  IsString,
+  Min,
+  ValidateNested,
+} from 'class-validator';
+import { PaymentStatus } from '../entities/order.entity';
+import { OrderItemDto } from './create-order.dto';
+
+export class ConfirmDraftWithItemsDto {
+  @IsArray()
+  @ArrayMinSize(1)
+  @ValidateNested({ each: true })
+  @Type(() => OrderItemDto)
+  items!: OrderItemDto[];
+
+  @IsNumber()
+  @Min(0)
+  paymentAmount!: number;
+
+  @IsEnum(PaymentStatus)
+  paymentStatus!: PaymentStatus;
+
+  @IsNumber()
+  @Min(0)
+  @IsOptional()
+  discountAmount?: number;
+
+  @IsString()
+  @IsOptional()
+  paymentNotes?: string;
+}

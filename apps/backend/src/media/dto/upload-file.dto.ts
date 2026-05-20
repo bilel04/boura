@@ -1,4 +1,4 @@
-import { IsString, IsOptional, IsEnum } from 'class-validator';
+import { IsOptional, IsEnum, IsIn } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 export enum BucketType {
@@ -7,15 +7,18 @@ export enum BucketType {
   PRODUCTS = 'products',
 }
 
+export const ALLOWED_FOLDERS = ['bouquets', 'categories', 'products'] as const;
+export type AllowedFolder = typeof ALLOWED_FOLDERS[number];
+
 export class UploadFileDto {
   @ApiProperty({ enum: BucketType })
   @IsEnum(BucketType)
   bucket!: BucketType;
 
-  @ApiProperty({ required: false })
+  @ApiProperty({ required: false, enum: ALLOWED_FOLDERS })
   @IsOptional()
-  @IsString()
-  folder?: string;
+  @IsIn(ALLOWED_FOLDERS, { message: `Dossier invalide. Valeurs acceptées : ${ALLOWED_FOLDERS.join(', ')}` })
+  folder?: AllowedFolder;
 }
 
 export class UploadedFileResponseDto {

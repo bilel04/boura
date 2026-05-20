@@ -1,18 +1,24 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
-import { HttpLoggerMiddleware } from './common/http-logger.middleware';
+import { APP_GUARD } from '@nestjs/core';
 import { ConfigModule } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
+import { RateLimitGuard } from './common/rate-limit.guard';
 import { AuthModule } from './auth/auth.module';
 import { BouquetsModule } from './bouquets/bouquets.module';
 import { CategoriesModule } from './categories/categories.module';
+import { HttpLoggerMiddleware } from './common/http-logger.middleware';
+import { DashboardModule } from './dashboard/dashboard.module';
+import { DeliveryZonesModule } from './delivery-zones/delivery-zones.module';
+import { MediaModule } from './media/media.module';
+import { NotificationsModule } from './notifications/notifications.module';
 import { OrdersModule } from './orders/orders.module';
 import { ProductsModule } from './products/products.module';
-import { dataSourceOptions } from './typeorm.config';
-import { MediaModule } from './media/media.module';
 import { RedisModule } from './redis/redis.module';
-import { DeliveryZonesModule } from './delivery-zones/delivery-zones.module';
+import { dataSourceOptions } from './typeorm.config';
+import { EventEmitterModule } from '@nestjs/event-emitter';
+import { OrderPaymentsModule } from './order-payments/order-payment.module';
 
 @Module({
   imports: [
@@ -21,7 +27,7 @@ import { DeliveryZonesModule } from './delivery-zones/delivery-zones.module';
       isGlobal: true,
       envFilePath: '../../.env', // Pointe vers racine monorepo
     }),
-
+    EventEmitterModule.forRoot(),
     // TypeORM avec config externalisée
     TypeOrmModule.forRoot({
       ...dataSourceOptions,
@@ -34,7 +40,10 @@ import { DeliveryZonesModule } from './delivery-zones/delivery-zones.module';
     OrdersModule,
     MediaModule,
     RedisModule,
-    DeliveryZonesModule
+    DeliveryZonesModule,
+    DashboardModule,
+    NotificationsModule,
+    OrderPaymentsModule,
 
     // Modules métier (à ajouter au fur et à mesure)
     // UsersModule,
@@ -45,7 +54,10 @@ import { DeliveryZonesModule } from './delivery-zones/delivery-zones.module';
     // NotificationsModule,
   ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [
+    AppService,
+    /* { provide: APP_GUARD, useClass: RateLimitGuard }, */
+  ],
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer): void {

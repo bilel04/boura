@@ -1,19 +1,24 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { Order } from './entities/order.entity';
-import { OrderItem } from './entities/order-item.entity';
-import { Product } from '../products/entities/product.entity';
-import { Bouquet } from '../bouquets/entities/bouquet.entity';
-import { OrdersService } from './orders.service';
-import {
-  OrdersPublicController,
-  OrdersAdminController,
-} from './orders.controller';
-import { RedisModule } from 'src/redis/redis.module';
 import { DeliveryZone } from 'src/delivery-zones/entities/delivery-zone.entity';
+import { RedisModule } from 'src/redis/redis.module';
+import { Order } from './entities/order.entity';
+import {
+  OrdersAdminController,
+  OrdersPublicController,
+} from './orders.controller';
+import { OrdersService } from './orders.service';
+import { DeliveryZonesModule } from 'src/delivery-zones/delivery-zones.module';
+import { OrderPayment } from './entities/order-payment.entity';
+import { ProductsModule } from 'src/products/products.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Order, OrderItem, Product, Bouquet, DeliveryZone]), RedisModule],
+  imports: [
+    TypeOrmModule.forFeature([Order, DeliveryZone, OrderPayment]),
+    RedisModule,
+    DeliveryZonesModule,
+    ProductsModule
+  ],
   controllers: [OrdersPublicController, OrdersAdminController],
   providers: [OrdersService],
   exports: [TypeOrmModule, OrdersService],

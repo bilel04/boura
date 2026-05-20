@@ -14,18 +14,21 @@ import { CategoriesService } from './categories.service';
 import { CreateCategoryDto } from './dto/create-category.dto';
 import { UpdateCategoryDto } from './dto/update-category.dto';
 import { Category } from './entities/category.entity';
+import {
+  CategoryWithCountDto,
+  BouquetSummaryDto,
+  DeactivateCheckDto,
+} from './dto/category-response.dto';
 import { Public } from '../auth/decorators/public.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { Role } from '../users/entities/user.entity';
-import { RateLimitGuard } from 'src/common/rate-limit.guard';
 
 // ========================================
 // ROUTES PUBLIQUES (Frontend Client)
 // ========================================
 @Controller('categories')
-@UseGuards(RateLimitGuard)
 export class CategoriesPublicController {
   constructor(private readonly categoriesService: CategoriesService) {}
 
@@ -52,13 +55,28 @@ export class CategoriesAdminController {
   constructor(private readonly categoriesService: CategoriesService) {}
 
   @Get()
-  async findAll(): Promise<Category[]> {
+  async findAll(): Promise<CategoryWithCountDto[]> {
     return this.categoriesService.findAll();
   }
 
   @Get(':id')
   async findOne(@Param('id') id: string): Promise<Category> {
     return this.categoriesService.findOne(id);
+  }
+
+  @Get(':id/bouquets')
+  async findBouquets(@Param('id') id: string): Promise<BouquetSummaryDto[]> {
+    return this.categoriesService.findBouquetsByCategory(id);
+  }
+
+  @Get(':id/deactivate-check')
+  async checkDeactivate(@Param('id') id: string): Promise<DeactivateCheckDto> {
+    return this.categoriesService.checkDeactivate(id);
+  }
+
+  @Patch(':id/activate')
+  async activate(@Param('id') id: string): Promise<Category> {
+    return this.categoriesService.activate(id);
   }
 
   @Post()

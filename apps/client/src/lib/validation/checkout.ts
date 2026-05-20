@@ -4,11 +4,11 @@ import { DeliveryType } from "../api/types";
 // Messages d'erreur en français
 const required = "Ce champ est requis";
 const invalidEmail = "Email invalide";
-const invalidPhone = "Numéro de téléphone invalide";
+const invalidPhone = "Numéro invalide. Ex: 23 345 678 ou 23345678";
 const minLength = (min: number) => `Minimum ${min} caractères`;
 
-// Regex pour téléphone tunisien
-const TUNISIA_PHONE_REGEX = /^(\+216|00216)?[2-9]\d{7}$/;
+// Regex alignée sur le backend: XX XXX XXX (espaces optionnels)
+const TUNISIA_PHONE_REGEX = /^\d{2}\s?\d{3}\s?\d{3}$/;
 // Regex pour date dd/MM/yyyy
 const DATE_REGEX = /^\d{2}\/\d{2}\/\d{4}$/;
 

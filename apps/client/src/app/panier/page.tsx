@@ -8,7 +8,7 @@ import { ArrowLeft, ArrowRight, ShoppingBag, Sparkles, Trash2, TruckIcon } from 
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 export default function PanierPage() {
   const router = useRouter();
@@ -18,11 +18,29 @@ export default function PanierPage() {
   const [clearingItems, setClearingItems] = useState<Set<string>>(new Set());
   const [showClearModal, setShowClearModal] = useState(false);
   const [isVisible, setIsVisible] = useState(false);
+  const timeoutsRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const clearModalRef = useRef<HTMLDialogElement>(null);
 
-  // Trigger animations on mount
   useEffect(() => {
     setIsVisible(true);
+    return () => { timeoutsRef.current.forEach(clearTimeout); };
   }, []);
+
+  useEffect(() => {
+    const dialog = clearModalRef.current;
+    if (!dialog) return;
+    const handleClose = () => setShowClearModal(false);
+    dialog.addEventListener('close', handleClose);
+    return () => dialog.removeEventListener('close', handleClose);
+  }, []);
+
+  useEffect(() => {
+    if (showClearModal) {
+      clearModalRef.current?.showModal();
+    } else if (clearModalRef.current?.open) {
+      clearModalRef.current.close();
+    }
+  }, [showClearModal]);
 
   const handleUpdateQuantity = (itemId: string, newQuantity: number) => {
     updateQuantity(itemId, newQuantity);
@@ -33,11 +51,15 @@ export default function PanierPage() {
     setRemovingItemId(itemId);
     
     // Animation delay avant suppression
-    setTimeout(() => {
+    timeoutsRef.current.push(setTimeout(() => {
       removeItem(itemId);
       warning(`${itemName} retiré du panier`);
       setRemovingItemId(null);
-    }, 300);
+    }, 300));
+  };
+
+  const addClearingItem = (id: string) => {
+    setClearingItems(prev => new Set([...prev, id]));
   };
 
   const handleClearCart = () => {
@@ -51,16 +73,14 @@ export default function PanierPage() {
     const animDuration = 300;
 
     items.forEach((item, index) => {
-      setTimeout(() => {
-        setClearingItems(prev => new Set([...prev, item.id]));
-      }, index * stepDelay);
+      timeoutsRef.current.push(setTimeout(() => addClearingItem(item.id), index * stepDelay));
     });
 
-    setTimeout(() => {
+    timeoutsRef.current.push(setTimeout(() => {
       clearCart();
       warning('Panier vidé');
       setClearingItems(new Set());
-    }, (items.length - 1) * stepDelay + animDuration);
+    }, (items.length - 1) * stepDelay + animDuration));
   };
 
   const handleCheckout = () => {
@@ -88,7 +108,7 @@ export default function PanierPage() {
               {/* Button avec scale-in */}
               <Link
                 href="/bouquets"
-                className="inline-flex items-center gap-2 px-6 py-3 bg-[#2d5f3f] text-white rounded-lg font-semibold 
+                className="inline-flex items-center gap-2 px-6 py-3 bg-[#277475] text-white rounded-lg font-semibold 
                          hover:bg-[#1d4f2f] transition-all duration-300 
                          hover:-translate-y-1 hover:shadow-xl active:translate-y-0
                          animate-scale-in"
@@ -118,7 +138,7 @@ export default function PanierPage() {
           <div className="inline-flex items-center gap-2 mb-4">
             <Sparkles className="w-6 h-6 text-[#d4af37] animate-pulse" />
             <h1
-              className="text-4xl md:text-5xl font-bold bg-gradient-to-r from-[#2d5f3f] to-[#1d4f2f] bg-clip-text text-transparent"
+              className="text-4xl md:text-5xl font-bold bg-gradient-to-r from-[#277475] to-[#1d4f2f] bg-clip-text text-transparent"
               style={{ fontFamily: 'Playfair Display, serif' }}
             >
               Mon panier
@@ -174,7 +194,7 @@ export default function PanierPage() {
 
                         {/* Prix total item */}
                         <div className="text-right">
-                          <p className="text-lg font-bold text-[#2d5f3f]">
+                          <p className="text-lg font-bold text-[#277475]">
                             {formatPrice(item.price * item.quantity)}
                           </p>
                         </div>
@@ -259,7 +279,7 @@ export default function PanierPage() {
                   type="button"
                   onClick={handleCheckout}
                   className="w-full flex items-center justify-center gap-2 px-6 py-4 
-                           bg-[#2d5f3f] text-white rounded-lg font-semibold 
+                           bg-[#277475] text-white rounded-lg font-semibold 
                            hover:bg-[#1d4f2f] transition-all duration-300 
                            hover:-translate-y-1 hover:shadow-xl active:translate-y-0
                            mb-3"
@@ -273,7 +293,7 @@ export default function PanierPage() {
                   href="/bouquets"
                   className="w-full flex items-center justify-center gap-2 px-6 py-3 
                            border-2 border-gray-300 text-gray-700 rounded-lg font-semibold 
-                           hover:border-[#2d5f3f] hover:text-[#2d5f3f] 
+                           hover:border-[#277475] hover:text-[#277475] 
                            transition-all duration-300
                            hover:-translate-y-0.5 active:translate-y-0"
                 >
@@ -296,50 +316,45 @@ export default function PanierPage() {
     </div>
 
       {/* Modal confirmation vider panier */}
-      {showClearModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center">
-          {/* Backdrop */}
-          <div
-            className="absolute inset-0 bg-black/40 backdrop-blur-sm"
-            onClick={() => setShowClearModal(false)}
-          />
+      <dialog
+        ref={clearModalRef}
+        aria-labelledby="clear-cart-title"
+        className="m-auto p-0 border-0 rounded-xl bg-transparent w-full max-w-sm backdrop:bg-black/40 backdrop:backdrop-blur-sm"
+      >
+        <div className="bg-white rounded-xl shadow-2xl p-6 animate-scale-in">
+          <div className="flex flex-col items-center text-center gap-4">
+            <div className="w-12 h-12 rounded-full bg-red-100 flex items-center justify-center">
+              <Trash2 className="w-6 h-6 text-red-600" aria-hidden="true" />
+            </div>
 
-          {/* Modal */}
-          <div className="relative bg-white rounded-xl shadow-2xl p-6 w-full max-w-sm mx-4 animate-scale-in">
-            <div className="flex flex-col items-center text-center gap-4">
-              <div className="w-12 h-12 rounded-full bg-red-100 flex items-center justify-center">
-                <Trash2 className="w-6 h-6 text-red-600" />
-              </div>
+            <div>
+              <h3 id="clear-cart-title" className="text-lg font-bold text-gray-900 mb-1">Vider le panier</h3>
+              <p className="text-md text-gray-500">
+                Tous les articles seront retirés. Cette action est irréversible.
+              </p>
+            </div>
 
-              <div>
-                <h3 className="text-lg font-bold text-gray-900 mb-1">Vider le panier</h3>
-                <p className="text-md text-gray-500">
-                  Tous les articles seront retirés. Cette action est irréversible.
-                </p>
-              </div>
-
-              <div className="flex gap-3 w-full pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowClearModal(false)}
-                  className="flex-1 py-2.5 rounded-lg border border-gray-200 text-md font-medium text-gray-700
-                           hover:bg-gray-50 transition-colors duration-200 cursor-pointer"
-                >
-                  Annuler
-                </button>
-                <button
-                  type="button"
-                  onClick={confirmClearCart}
-                  className="flex-1 py-2.5 rounded-lg bg-red-600 text-md font-medium text-white
-                           hover:bg-red-700 transition-colors duration-200 cursor-pointer"
-                >
-                  Vider
-                </button>
-              </div>
+            <div className="flex gap-3 w-full pt-2">
+              <button
+                type="button"
+                onClick={() => setShowClearModal(false)}
+                className="flex-1 py-2.5 rounded-lg border border-gray-200 text-md font-medium text-gray-700
+                         hover:bg-gray-50 transition-colors duration-200 cursor-pointer"
+              >
+                Annuler
+              </button>
+              <button
+                type="button"
+                onClick={confirmClearCart}
+                className="flex-1 py-2.5 rounded-lg bg-red-600 text-md font-medium text-white
+                         hover:bg-red-700 transition-colors duration-200 cursor-pointer"
+              >
+                Vider
+              </button>
             </div>
           </div>
         </div>
-      )}
+      </dialog>
     </>
   );
 }

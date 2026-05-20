@@ -1,12 +1,16 @@
-import { IsNumber, IsIn, Min } from 'class-validator';
+import { IsEnum, IsInt, IsOptional, IsString, Min } from 'class-validator';
+
+export type StockOperation = 'SET' | 'ADD' | 'SUBTRACT';
 
 export class UpdateStockDto {
-  @IsNumber()
-  @Min(0, { message: 'La quantité doit être positive' })
+  @IsInt()
+  @Min(0, { message: 'La quantité ne peut pas être négative' })
   quantity!: number;
 
-  @IsIn(['SET', 'ADD', 'SUBTRACT'], {
-    message: 'L\'opération doit être: SET, ADD ou SUBTRACT',
-  })
-  operation?: 'SET' | 'ADD' | 'SUBTRACT';
+  @IsEnum(['SET', 'ADD', 'SUBTRACT'], { message: 'Opération invalide' })
+  operation!: StockOperation;
+
+  @IsString()
+  @IsOptional()
+  reason?: string;
 }

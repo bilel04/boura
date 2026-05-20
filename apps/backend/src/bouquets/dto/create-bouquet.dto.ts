@@ -1,17 +1,34 @@
+import { Type } from 'class-transformer';
 import {
-  IsString,
-  MinLength,
-  IsUUID,
-  IsNumber,
-  Min,
-  IsOptional,
-  IsBoolean,
   IsArray,
+  IsBoolean,
+  IsEnum,
+  IsNumber,
+  IsOptional,
+  IsString,
   IsUrl,
+  IsUUID,
+  Min,
+  MinLength,
   ValidateNested,
 } from 'class-validator';
-import { Type } from 'class-transformer';
 import { Column } from 'typeorm';
+import { BouquetStatus } from '../entities/bouquet.entity';
+
+export class BouquetImagesDto {
+  @IsUrl({}, { message: "L'URL de l'image principale doit être valide" })
+  @IsOptional()
+  main?: string;
+
+  @IsArray()
+  @IsUrl({}, { each: true, message: "Chaque URL de galerie doit être valide" })
+  @IsOptional()
+  gallery?: string[];
+
+  @IsUrl({}, { message: "L'URL du thumbnail doit être valide" })
+  @IsOptional()
+  thumbnail?: string;
+}
 
 export class CompositionItemDto {
   @Column({ name: 'productId' })
@@ -43,24 +60,22 @@ export class CreateBouquetDto {
   @IsOptional()
   price?: number;
 
-  @IsArray()
-  @IsUrl({}, { each: true, message: "Chaque URL d'image doit être valide" })
+  @ValidateNested()
+  @Type(() => BouquetImagesDto)
   @IsOptional()
-  images?: {
-    main?: string;
-    gallery?: string[];
-    thumbnail?: string;
-  };
+  images?: BouquetImagesDto;
 
   @Column({ name: 'is_featured', default: false })
   @IsBoolean()
   @IsOptional()
   isFeatured?: boolean = false;
 
-  @Column({ name: 'is_available', default: true })
-  @IsBoolean()
+  @Column({ name: 'status', default: BouquetStatus.AVAILABLE })
+  @IsEnum(BouquetStatus, {
+    message: 'Le statut doit être: available, on_order ou out_of_stock',
+  })
   @IsOptional()
-  isAvailable?: boolean = true;
+  status?: BouquetStatus;
 
   @IsArray()
   @ValidateNested({ each: true })

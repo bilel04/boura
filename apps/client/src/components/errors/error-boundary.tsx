@@ -59,7 +59,7 @@ export class ErrorBoundary extends Component<Props, State> {
             )}
             <button
               onClick={() => window.location.reload()}
-              className="px-6 py-3 bg-[#2d5f3f] text-white rounded-lg font-semibold hover:bg-[#1d4f2f] transition"
+              className="px-6 py-3 bg-[#277475] text-white rounded-lg font-semibold hover:bg-[#1d4f2f] transition"
             >
               Recharger la page
             </button>

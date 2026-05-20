@@ -15,7 +15,7 @@ import { BouquetsService } from './bouquets.service';
 import { CreateBouquetDto } from './dto/create-bouquet.dto';
 import { UpdateBouquetDto } from './dto/update-bouquet.dto';
 import { AddCompositionDto } from './dto/add-composition.dto';
-import { Bouquet } from './entities/bouquet.entity';
+import { Bouquet, BouquetStatus } from './entities/bouquet.entity';
 import { BouquetComposition } from './entities/bouquet-composition.entity';
 import { Public } from '../auth/decorators/public.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -24,13 +24,11 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { Role } from '../users/entities/user.entity';
 import { ApiQuery } from '@nestjs/swagger/dist/decorators/api-query.decorator';
 import { ApiOperation } from '@nestjs/swagger/dist/decorators/api-operation.decorator';
-import { RateLimitGuard } from 'src/common/rate-limit.guard';
 
 // ========================================
 // ROUTES PUBLIQUES (Frontend Client)
 // ========================================
 @Controller('bouquets')
-@UseGuards(RateLimitGuard)
 export class BouquetsPublicController {
   constructor(private readonly bouquetsService: BouquetsService) {}
 
@@ -41,6 +39,7 @@ export class BouquetsPublicController {
   }
  */
 
+  @Public()
   @Get()
   @ApiOperation({ summary: 'Liste bouquets avec filtres et pagination' })
   @ApiQuery({ name: 'page', required: false, type: Number })
@@ -90,6 +89,12 @@ export class BouquetsPublicController {
   }
 
   @Public()
+  @Get('slug/:slug')
+  async findBySlug(@Param('slug') slug: string): Promise<Bouquet> {
+    return this.bouquetsService.findBySlug(slug);
+  }
+
+  @Public()
   @Get(':id')
   async findOne(@Param('id') id: string): Promise<Bouquet> {
     return this.bouquetsService.findOne(id);
@@ -122,8 +127,37 @@ export class BouquetsAdminController {
   constructor(private readonly bouquetsService: BouquetsService) {}
 
   @Get()
-  async findAll(): Promise<Bouquet[]> {
-    return this.bouquetsService.findAll();
+  async findAll(
+    @Query('page') page: number = 1,
+    @Query('limit') limit: number = 10,
+    @Query('search') search?: string,
+    @Query('status') status?: BouquetStatus,
+    @Query('categoryId') categoryId?: string,
+    @Query('sortBy') sortBy?: string,
+    @Query('order') order?: 'ASC' | 'DESC',
+  ) {
+    return this.bouquetsService.findAllAdmin({
+      page: Number(page),
+      limit: Number(limit),
+      search,
+      status,
+      categoryId,
+      sortBy,
+      order,
+    });
+  }
+
+  @Get('search')
+  @ApiOperation({ summary: 'Recherche bouquets pour autocomplete (admin)' })
+  @ApiQuery({ name: 'q', required: true, type: String })
+  @ApiQuery({ name: 'page', required: false, type: Number })
+  @ApiQuery({ name: 'limit', required: false, type: Number })
+  async search(
+    @Query('q') q: string,
+    @Query('page') page: number = 1,
+    @Query('limit') limit: number = 10,
+  ) {
+    return this.bouquetsService.searchAdmin(q, Number(page), Number(limit));
   }
 
   @Get(':id')

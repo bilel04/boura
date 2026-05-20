@@ -63,13 +63,7 @@ export function useFeaturedBouquets(
 ) {
   return useQuery({
     queryKey: bouquetKeys.featured(),
-    queryFn: async () => {
-      try {
-        return await bouquetsService.getFeaturedBouquets();
-      } catch (err) {
-        throw err;
-      }
-    },
+    queryFn: () => bouquetsService.getFeaturedBouquets(),
     staleTime: 5 * 60 * 1000, // 5 minutes
     ...options,
   });
@@ -84,13 +78,7 @@ export function useBouquet(
 ) {
   return useQuery({
     queryKey: bouquetKeys.detail(id),
-    queryFn: async () => {
-      try {
-        return await bouquetsService.getBouquetById(id);
-      } catch (err) {
-        throw err;
-      }
-    },
+    queryFn: () => bouquetsService.getBouquetById(id),
     enabled: !!id,
     staleTime: 10 * 60 * 1000, // 10 minutes
     ...options,
@@ -106,13 +94,7 @@ export function useBouquetBySlug(
 ) {
   return useQuery({
     queryKey: bouquetKeys.bySlug(slug),
-    queryFn: async () => {
-      try {
-        return await bouquetsService.getBouquetBySlug(slug);
-      } catch (err) {
-        throw err;
-      }
-    },
+    queryFn: () => bouquetsService.getBouquetBySlug(slug),
     enabled: !!slug,
     staleTime: 10 * 60 * 1000, // 10 minutes
     ...options,

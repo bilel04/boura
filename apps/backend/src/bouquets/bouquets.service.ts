@@ -1,6 +1,5 @@
 import {
   ConflictException,
-  Inject,
   Injectable,
   Logger,
   NotFoundException,
@@ -13,8 +12,7 @@ import { AddCompositionDto } from './dto/add-composition.dto';
 import { CreateBouquetDto } from './dto/create-bouquet.dto';
 import { UpdateBouquetDto } from './dto/update-bouquet.dto';
 import { BouquetComposition } from './entities/bouquet-composition.entity';
-import { Bouquet } from './entities/bouquet.entity';
-import { Redis } from '@upstash/redis';
+import { Bouquet, BouquetStatus } from './entities/bouquet.entity';
 import { RedisService } from 'src/redis/redis.service';
 
 interface FindAllParams {
@@ -27,21 +25,87 @@ interface FindAllParams {
   sortBy?: 'price_asc' | 'price_desc' | 'name_asc' | 'name_desc' | 'newest';
 }
 
+interface FindAllAdminParams {
+  page: number;
+  limit: number;
+  search?: string;
+  status?: BouquetStatus;
+  categoryId?: string;
+  sortBy?: string;
+  order?: 'ASC' | 'DESC';
+}
+
 @Injectable()
 export class BouquetsService {
   private readonly logger = new Logger(BouquetsService.name);
 
   constructor(
     @InjectRepository(Bouquet)
-    private bouquetsRepository: Repository<Bouquet>,
+    private readonly bouquetsRepository: Repository<Bouquet>,
     @InjectRepository(BouquetComposition)
-    private compositionsRepository: Repository<BouquetComposition>,
+    private readonly compositionsRepository: Repository<BouquetComposition>,
     @InjectRepository(Product)
-    private productsRepository: Repository<Product>,
+    private readonly productsRepository: Repository<Product>,
     @InjectRepository(Category)
-    private categoriesRepository: Repository<Category>,
-    private redisService: RedisService,
+    private readonly categoriesRepository: Repository<Category>,
+    private readonly redisService: RedisService,
   ) {}
+
+  async findAllAdmin(params: FindAllAdminParams) {
+    const {
+      page = 1,
+      limit = 10,
+      search,
+      status,
+      categoryId,
+      sortBy = 'created_at',
+      order = 'DESC',
+    } = params;
+
+    const query = this.bouquetsRepository
+      .createQueryBuilder('bouquet')
+      .leftJoinAndSelect('bouquet.category', 'category')
+      .leftJoinAndSelect('bouquet.compositions', 'compositions')
+      .leftJoinAndSelect('compositions.product', 'product');
+
+    if (search) {
+      query.andWhere(
+        '(bouquet.name ILIKE :search OR bouquet.description ILIKE :search)',
+        { search: `%${search}%` },
+      );
+    }
+
+    if (status) {
+      query.andWhere('bouquet.status = :status', { status });
+    }
+
+    if (categoryId) {
+      query.andWhere('bouquet.categoryId = :categoryId', { categoryId });
+    }
+
+    const sortMap: Record<string, string> = {
+      name: 'bouquet.name',
+      price: 'bouquet.price',
+      created_at: 'bouquet.createdAt',
+    };
+
+    query
+      .orderBy(sortMap[sortBy] ?? 'bouquet.createdAt', order)
+      .addOrderBy('bouquet.id', 'ASC'); // tie-breaker
+
+    const skip = (page - 1) * limit;
+    query.skip(skip).take(limit);
+
+    const [data, total] = await query.getManyAndCount();
+
+    return {
+      data,
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+    };
+  }
 
   async findAllPaginated(params: FindAllParams) {
     const {
@@ -154,7 +218,9 @@ export class BouquetsService {
       .leftJoinAndSelect('bouquet.category', 'category')
       .leftJoinAndSelect('bouquet.compositions', 'compositions')
       .leftJoinAndSelect('compositions.product', 'product')
-      .where('bouquet.is_available = :available', { available: true });
+      .where('bouquet.status = :available', {
+        available: BouquetStatus.AVAILABLE,
+      });
 
     if (categorySlug) {
       queryBuilder.andWhere('category.slug = :slug', { slug: categorySlug });
@@ -174,7 +240,7 @@ export class BouquetsService {
     if (cached) return cached;
 
     const featuredBouquets = await this.bouquetsRepository.find({
-      where: { isFeatured: true, isAvailable: true },
+      where: { isFeatured: true, status: BouquetStatus.AVAILABLE },
       relations: ['category', 'compositions', 'compositions.product'],
       order: { createdAt: 'DESC' },
       take: 6, // Max 6 featured
@@ -184,12 +250,36 @@ export class BouquetsService {
     return featuredBouquets;
   }
 
-  // Admin: Tous les bouquets
-  async findAll(): Promise<Bouquet[]> {
-    return this.bouquetsRepository.find({
-      relations: ['category', 'compositions', 'compositions.product'],
-      order: { createdAt: 'DESC' },
-    });
+  // Admin: Recherche bouquets pour autocomplete (avec calculatedPrice)
+  async searchAdmin(q: string, page: number, limit: number) {
+    const query = this.bouquetsRepository
+      .createQueryBuilder('bouquet')
+      .leftJoinAndSelect('bouquet.compositions', 'compositions')
+      .leftJoinAndSelect('compositions.product', 'product')
+      .where('bouquet.name ILIKE :q', { q: `%${q}%` })
+      .andWhere('bouquet.status = :available', { available: 'available' })
+      .orderBy('bouquet.name', 'ASC')
+      .skip((page - 1) * limit)
+      .take(limit);
+
+    const [bouquets, total] = await query.getManyAndCount();
+
+    const data = bouquets.map((b) => ({
+      id: b.id,
+      name: b.name,
+      calculatedPrice: b.calculated_price,
+      thumbnail: b.images?.thumbnail ?? b.images?.main ?? null,
+    }));
+
+    return {
+      data,
+      pagination: {
+        page,
+        limit,
+        total,
+        hasMore: page * limit < total,
+      },
+    };
   }
 
   async findOne(id: string): Promise<Bouquet> {
@@ -208,6 +298,26 @@ export class BouquetsService {
     }
 
     await this.redisService.set(cacheKey, bouquet, 600); // 10 min
+
+    return bouquet;
+  }
+
+  async findBySlug(slug: string): Promise<Bouquet> {
+    const cacheKey = `bouquet:slug:${slug}`;
+
+    const cached: Bouquet | null = await this.redisService.get(cacheKey);
+    if (cached) return cached;
+
+    const bouquet = await this.bouquetsRepository.findOne({
+      where: { slug },
+      relations: ['category', 'compositions', 'compositions.product'],
+    });
+
+    if (!bouquet) {
+      throw new NotFoundException(`Bouquet avec slug "${slug}" introuvable`);
+    }
+
+    await this.redisService.set(cacheKey, bouquet, 600);
 
     return bouquet;
   }
@@ -267,15 +377,24 @@ export class BouquetsService {
 
     await this.bouquetsRepository.update(id, updateBouquetDto);
 
+    await Promise.all([
+      this.redisService.del(`bouquet:${id}`),
+      this.redisService.del('bouquets:featured'),
+    ]);
+
     return this.findOne(id);
   }
 
   async remove(id: string): Promise<{ message: string }> {
     const bouquet = await this.findOne(id);
 
-    // Soft delete
-    await this.bouquetsRepository.update(id, { isAvailable: false });
+    await this.bouquetsRepository.update(id, { isFeatured: false, status: BouquetStatus.OUT_OF_STOCK });
     this.logger.log(`Bouquet désactivé: "${bouquet.name}" (ID: ${id})`);
+
+    await Promise.all([
+      this.redisService.del(`bouquet:${id}`),
+      this.redisService.del('bouquets:featured'),
+    ]);
 
     return {
       message: `Bouquet "${bouquet.name}" désactivé avec succès`,
@@ -287,10 +406,9 @@ export class BouquetsService {
     bouquetId: string,
     addCompositionDto: AddCompositionDto,
   ): Promise<BouquetComposition> {
-    const bouquet = await this.findOne(bouquetId);
+    await this.findOne(bouquetId);
     const { productId, quantity } = addCompositionDto;
 
-    // Vérifier que le produit existe
     const product = await this.productsRepository.findOne({
       where: { id: productId },
     });
@@ -299,7 +417,6 @@ export class BouquetsService {
       throw new NotFoundException(`Produit avec ID ${productId} introuvable`);
     }
 
-    // Vérifier que le produit n'est pas déjà dans ce bouquet
     const existing = await this.compositionsRepository.findOne({
       where: { bouquetId, productId },
     });
@@ -310,21 +427,27 @@ export class BouquetsService {
       );
     }
 
-    // Créer composition
     const composition = this.compositionsRepository.create({
       bouquetId,
       productId,
       quantity,
     });
 
-    return this.compositionsRepository.save(composition);
+    const saved = await this.compositionsRepository.save(composition);
+
+    await Promise.all([
+      this.redisService.del(`bouquet:${bouquetId}`),
+      this.redisService.del('bouquets:featured'),
+    ]);
+
+    return saved;
   }
 
   async removeComposition(
     bouquetId: string,
     productId: string,
   ): Promise<{ message: string }> {
-    await this.findOne(bouquetId); // Vérifier bouquet existe
+    await this.findOne(bouquetId);
 
     const composition = await this.compositionsRepository.findOne({
       where: { bouquetId, productId },
@@ -338,6 +461,11 @@ export class BouquetsService {
     }
 
     await this.compositionsRepository.remove(composition);
+
+    await Promise.all([
+      this.redisService.del(`bouquet:${bouquetId}`),
+      this.redisService.del('bouquets:featured'),
+    ]);
 
     return {
       message: `Produit "${composition.product.name}" retiré du bouquet`,

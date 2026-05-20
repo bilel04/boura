@@ -1,18 +1,25 @@
-import { IsOptional, IsString, IsNumber, Min, IsBoolean, IsIn } from 'class-validator';
+import {
+  IsOptional,
+  IsString,
+  IsNumber,
+  Min,
+  IsBoolean,
+  IsIn,
+} from 'class-validator';
 import { Transform } from 'class-transformer';
 
 export class QueryProductsDto {
   @IsOptional()
   @IsNumber()
   @Min(1)
-  @Transform(({ value }) => parseInt(value))
+  @Transform(({ value }) => Number.parseInt(value))
   page?: number = 1;
 
   @IsOptional()
   @IsNumber()
   @Min(1)
-  @Transform(({ value }) => parseInt(value))
-  limit?: number = 20;
+  @Transform(({ value }) => Number.parseInt(value))
+  limit?: number = 5;
 
   @IsOptional()
   @IsString()
@@ -21,19 +28,18 @@ export class QueryProductsDto {
   @IsOptional()
   @IsNumber()
   @Min(0)
-  @Transform(({ value }) => parseFloat(value))
+  @Transform(({ value }) => Number.parseFloat(value))
   minPrice?: number;
 
   @IsOptional()
   @IsNumber()
   @Min(0)
-  @Transform(({ value }) => parseFloat(value))
+  @Transform(({ value }) => Number.parseFloat(value))
   maxPrice?: number;
 
   @IsOptional()
-  @IsBoolean()
-  @Transform(({ value }) => value === 'true' || value === true)
-  available?: boolean;
+  @IsIn(['true', 'false'])
+  available?: string;
 
   @IsOptional()
   @IsBoolean()

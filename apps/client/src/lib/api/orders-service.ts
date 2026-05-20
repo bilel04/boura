@@ -1,10 +1,9 @@
-import apiClient from "./api-client";
+import { apiClient } from "./client";
 import type { CreateOrderDTO, Order } from "./types";
 
 // API endpoints
 const ENDPOINTS = {
   ORDERS: "/orders",
-  ORDER_BY_ID: (id: string) => `/orders/${id}`,
   ORDER_BY_NUMBER: (orderNumber: string) => `/orders/number/${orderNumber}`,
   ORDER_BY_NUMBER_WITH_TOKEN: (orderNumber: string, token: string) => `/orders/number/${orderNumber}?token=${token}`,
   VERIFY_ORDER: (orderNumber: string, email: string) => `/orders/verify?orderNumber=${orderNumber}&email=${email}`,
@@ -17,14 +16,6 @@ export const ordersService = {
    */
   async createOrder(data: CreateOrderDTO): Promise<Order> {
     const response = await apiClient.post<Order>(ENDPOINTS.ORDERS, data);
-    return response.data;
-  },
-
-  /**
-   * Récupérer une commande par ID
-   */
-  async getOrderById(id: string): Promise<Order> {
-    const response = await apiClient.get<Order>(ENDPOINTS.ORDER_BY_ID(id));
     return response.data;
   },
 

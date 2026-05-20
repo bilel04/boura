@@ -1,0 +1,69 @@
+"use client";
+
+import { SessionProvider, useSession } from "next-auth/react";
+import { useEffect } from "react";
+import type { Session } from "next-auth";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { queryClient } from "@/lib/query-client";
+import { Sidebar } from "./Sidebar/Sidebar";
+import { SidebarProvider } from "./Sidebar/SidebarContext";
+import { useNotifications } from "@/hooks/useNotifications";
+import { NotificationToastContainer } from "./Notification/NotificationToast";
+import { registerSessionUpdate } from "@/lib/api/session-refresh";
+
+// Registers NextAuth's update() so the client-side refresh in session-refresh.ts
+// can persist new tokens to the cookie after a successful /auth/refresh call.
+function SessionSync() {
+  const { update } = useSession();
+  useEffect(() => {
+    registerSessionUpdate(async (data) => { await update(data); });
+  }, [update]);
+  return null;
+}
+
+function AppShell({ children }: { readonly children: React.ReactNode }) {
+  const { status } = useSession();
+
+  const isAuthenticated = status === "authenticated";
+
+  return (
+    <SidebarProvider>
+      <SessionSync />
+      <div className="flex min-h-screen w-full overflow-x-hidden">
+        {isAuthenticated && <Sidebar />}
+        <main
+          className={`flex-1 min-w-0 overflow-x-hidden ${isAuthenticated ? "lg:ml-64" : ""}`}
+        >
+          {children}
+        </main>
+      </div>
+    </SidebarProvider>
+  );
+}
+
+function NotificationsLayer() {
+  const { status } = useSession();
+  if (status !== "authenticated") return null;
+  return <NotificationsLayerInner />;
+}
+
+function NotificationsLayerInner() {
+  useNotifications();
+  return <NotificationToastContainer />;
+}
+
+interface ProvidersProps {
+  readonly children: React.ReactNode;
+  readonly session: Session | null;
+}
+
+export function Providers({ children, session }: ProvidersProps) {
+  return (
+    <SessionProvider session={session} refetchOnWindowFocus={false}>
+      <QueryClientProvider client={queryClient}>
+        <AppShell>{children}</AppShell>
+        <NotificationsLayer />
+      </QueryClientProvider>
+    </SessionProvider>
+  );
+}

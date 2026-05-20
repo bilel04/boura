@@ -41,6 +41,7 @@ export function Header() {
     { href: "/bouquets", label: "Bouquets" },
     { href: "/categories", label: "Catégories" },
     { href: "/contact", label: "Contact" },
+    { href: "/order-verify", label: "Suivre ma commande" },
   ];
 
   return (
@@ -58,7 +59,7 @@ export function Header() {
             <Link
               href="/"
               className={`text-2xl md:text-3xl font-bold transition-colors duration-300 ${
-                !isHomePage || isScrolled ? "text-[#2d5f3f]" : "text-white"
+                !isHomePage || isScrolled ? "text-[#277475]" : "text-white"
               }`}
               style={{ fontFamily: "Playfair Display, serif" }}
               onClick={() => setIsMobileMenuOpen(false)}
@@ -80,7 +81,7 @@ export function Header() {
                   href={link.href}
                   className={`text-sm font-semibold uppercase tracking-wider transition-colors duration-300 ${
                     !isHomePage || isScrolled
-                      ? "text-gray-900 hover:text-[#2d5f3f]"
+                      ? "text-gray-900 hover:text-[#277475]"
                       : "text-white hover:text-[#e8b4b8]"
                   }`}
                 >
@@ -95,7 +96,7 @@ export function Header() {
               <button
                 className={`w-11 h-11 rounded-full flex items-center justify-center transition-all duration-300 ${
                   !isHomePage || isScrolled
-                    ? "bg-[#2d5f3f]/10 text-[#2d5f3f] hover:bg-[#2d5f3f]/20"
+                    ? "bg-[#277475]/10 text-[#277475] hover:bg-[#277475]/20"
                     : "bg-white/20 text-white hover:bg-white/30 backdrop-blur-lg"
                 }`}
                 aria-label="Rechercher"
@@ -108,7 +109,7 @@ export function Header() {
                 href="/panier"
                 className={`relative w-11 h-11 rounded-full flex items-center justify-center transition-all duration-300 ${
                   !isHomePage || isScrolled
-                    ? "bg-[#2d5f3f]/10 text-[#2d5f3f] hover:bg-[#2d5f3f]/20"
+                    ? "bg-[#277475]/10 text-[#277475] hover:bg-[#277475]/20"
                     : "bg-white/20 text-white hover:bg-white/30 backdrop-blur-lg"
                 }`}
                 aria-label="Panier"
@@ -124,7 +125,7 @@ export function Header() {
                 onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
                 className={`w-11 h-11 rounded-full flex md:hidden items-center justify-center transition-all duration-300 ${
                   !isHomePage || isScrolled
-                    ? "bg-[#2d5f3f]/10 text-[#2d5f3f] hover:bg-[#2d5f3f]/20"
+                    ? "bg-[#277475]/10 text-[#277475] hover:bg-[#277475]/20"
                     : "bg-white/20 text-white hover:bg-white/30 backdrop-blur-lg"
                 }`}
                 aria-label="Menu"
@@ -155,7 +156,7 @@ export function Header() {
                 key={link.href}
                 href={link.href}
                 onClick={() => setIsMobileMenuOpen(false)}
-                className="text-2xl font-bold text-[#2d5f3f] py-4 border-b border-gray-100 hover:text-[#1d4f2f] transition-colors"
+                className="text-2xl font-bold text-[#277475] py-4 border-b border-gray-100 hover:text-[#1d4f2f] transition-colors"
                 style={{ fontFamily: "Playfair Display, serif" }}
               >
                 {link.label}
@@ -187,7 +188,7 @@ export function Header() {
                   key={cat.slug}
                   href={`/bouquets?category=${cat.slug}`}
                   onClick={() => setIsMobileMenuOpen(false)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gray-100 rounded-full text-sm font-medium text-gray-700 hover:bg-[#2d5f3f] hover:text-white transition-colors"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gray-100 rounded-full text-sm font-medium text-gray-700 hover:bg-[#277475] hover:text-white transition-colors"
                 >
                   <span>{cat.emoji}</span>
                   <span>{cat.label}</span>

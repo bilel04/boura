@@ -3,10 +3,12 @@ import {
   Post,
   Get,
   Body,
+  Req,
   UseGuards,
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
+import type { Request } from 'express';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import { RefreshTokenDto } from './dto/refresh-token.dto';
@@ -42,12 +44,14 @@ export class AuthController {
     return this.authService.getMe(user.id);
   }
 
-  @Public()
   @Post('logout')
+  @UseGuards(JwtAuthGuard)
   @HttpCode(HttpStatus.OK)
-  async logout(): Promise<{ message: string }> {
-    // Pour l'instant, logout côté client (supprimer tokens)
-    // Plus tard: blacklist tokens si nécessaire
+  async logout(@Req() req: Request): Promise<{ message: string }> {
+    const token = req.headers['authorization']?.split(' ')[1];
+    if (token) {
+      await this.authService.logout(token);
+    }
     return { message: 'Logged out successfully' };
   }
 }

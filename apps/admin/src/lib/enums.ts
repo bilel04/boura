@@ -1,0 +1,22 @@
+/**
+ * Valeurs d'énumération synchronisées avec les entités backend.
+ * Toute modification ici doit être reflétée dans les entités NestJS correspondantes.
+ */
+
+export const PAYMENT_METHODS = ["CASH", "CARD", "VIREMENT", "CHEQUE"] as const;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+
+export const PAYMENT_STATUSES = ["PAID", "PARTIAL", "PENDING"] as const;
+export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
+
+export const PAYMENT_TYPES = ["DEPOSIT", "PAYMENT"] as const;
+export type PaymentType = (typeof PAYMENT_TYPES)[number];
+
+export const ORDER_SOURCES = ["PHONE", "MAGASIN", "FACEBOOK", "INSTAGRAM"] as const;
+export type OrderSource = (typeof ORDER_SOURCES)[number];
+
+export const DELIVERY_TYPES = ["LIVRAISON", "MAGASIN"] as const;
+export type DeliveryType = (typeof DELIVERY_TYPES)[number];
+
+export const PRODUCT_TYPES = ["BOUQUET", "CUSTOM"] as const;
+export type ProductType = (typeof PRODUCT_TYPES)[number];

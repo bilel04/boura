@@ -8,8 +8,10 @@ import {
   IsBoolean,
   IsArray,
   IsUrl,
+  IsEnum,
 } from 'class-validator';
 import { Column } from 'typeorm';
+import { BouquetStatus } from '../entities/bouquet.entity';
 
 export class UpdateBouquetDto {
   @Column({ name: 'category_id' })
@@ -48,8 +50,9 @@ export class UpdateBouquetDto {
   @IsOptional()
   isFeatured?: boolean;
 
-  @Column({ name: 'is_available' })
-  @IsBoolean()
+  @IsEnum(BouquetStatus, {
+    message: 'Le statut doit être: available, on_order ou out_of_stock',
+  })
   @IsOptional()
-  isAvailable?: boolean;
+  status?: BouquetStatus;
 }

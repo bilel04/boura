@@ -25,7 +25,7 @@ export class UpdateCategoryDto {
   @Column({ name: 'image_url' })
   @IsUrl({}, { message: 'URL image invalide' })
   @IsOptional()
-  image_url?: string;
+  imageUrl?: string;
 
   @Column({ name: 'display_order' })
   @IsNumber()

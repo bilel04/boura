@@ -1,5 +1,5 @@
+import { get } from '@/lib/api/client';
 import { useQuery } from '@tanstack/react-query';
-import { apiClient } from '@/lib/api/client';
 
 export interface DeliveryZone {
   id: string;
@@ -15,10 +15,7 @@ export interface DeliveryZone {
 export function useDeliveryZones() {
   return useQuery<DeliveryZone[]>({
     queryKey: ['delivery-zones'],
-    queryFn: async () => {
-      const response = await apiClient.get<DeliveryZone[]>('/delivery-zones');
-      return response.data;
-    },
+    queryFn: () => get<DeliveryZone[]>('/delivery-zones'),
     staleTime: 1000 * 60 * 10, // 10 minutes (les zones changent rarement)
   });
 }

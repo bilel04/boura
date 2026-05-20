@@ -11,4 +11,5 @@ export class AuthResponseDto {
 
 export class RefreshResponseDto {
   accessToken!: string;
+  refreshToken!: string;
 }

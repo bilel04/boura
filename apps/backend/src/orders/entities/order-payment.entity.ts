@@ -1,0 +1,82 @@
+import {
+  Entity,
+  PrimaryGeneratedColumn,
+  Column,
+  ManyToOne,
+  JoinColumn,
+  CreateDateColumn,
+} from 'typeorm';
+import { Order, PaymentStatus } from './order.entity';
+
+export enum PaymentMethod {
+  CASH = 'CASH',
+  CARD = 'CARD',
+  VIREMENT = 'VIREMENT',
+  CHEQUE = 'CHEQUE',
+}
+
+export enum PaymentType {
+  DEPOSIT = 'DEPOSIT', // acompte — pris avant la confirmation
+  PAYMENT = 'PAYMENT', // paiement normal (partiel ou total)
+}
+
+@Entity('order_payments')
+export class OrderPayment {
+  @PrimaryGeneratedColumn('uuid')
+  id!: string;
+
+  @Column({ type: 'uuid', name: 'order_id' })
+  orderId!: string;
+
+  @ManyToOne(() => Order, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'order_id' })
+  order!: Order;
+
+  @Column({ type: 'decimal', precision: 10, scale: 2, name: 'amount' })
+  amount!: number;
+
+  @Column({
+    type: 'decimal',
+    precision: 10,
+    scale: 2,
+    name: 'discount_amount',
+    default: 0,
+  })
+  discountAmount!: number;
+
+  @Column({
+    type: 'varchar',
+    length: 30,
+    name: 'payment_method',
+    default: PaymentMethod.CASH,
+  })
+  paymentMethod!: PaymentMethod;
+
+  @Column({
+    type: 'varchar',
+    length: 20,
+    name: 'payment_type',
+    default: PaymentType.PAYMENT,
+  })
+  paymentType!: PaymentType;
+
+  @Column({
+    enum: PaymentStatus,
+    length: 20,
+    name: 'payment_status',
+  })
+  paymentStatus!: PaymentStatus; 
+
+  @Column({ type: 'text', nullable: true })
+  notes?: string;
+
+  @Column({
+    type: 'timestamp',
+    name: 'paid_at',
+    default: () => 'CURRENT_TIMESTAMP',
+  })
+  paidAt!: Date;
+
+  @CreateDateColumn({ name: 'created_at' })
+  createdAt!: Date;
+}

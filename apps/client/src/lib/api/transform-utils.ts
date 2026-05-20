@@ -8,11 +8,11 @@ export function transformBouquetToCard(bouquet: Bouquet): BouquetCardProps {
     id: bouquet.id,
     name: bouquet.name,
     description: bouquet.description,
-    price: bouquet.price,
+    price: bouquet.price ?? 0,
     imageUrl: bouquet.images?.main,
-    isFeatured: bouquet.is_featured,
-    isAvailable: bouquet.is_available,
-    slug: bouquet.slug,
+    isFeatured: bouquet.isFeatured,
+    isAvailable: bouquet.isAvailable,
+    slug: bouquet.slug ?? bouquet.id,
   };
 }
 

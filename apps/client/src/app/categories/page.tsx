@@ -43,7 +43,7 @@ export default function CategoriesPage() {
           <div className="inline-flex items-center gap-2 mb-4">
             <Sparkles className="w-6 h-6 text-[#d4af37] animate-pulse" />
             <h1
-              className="text-4xl md:text-5xl font-bold bg-gradient-to-r from-[#2d5f3f] to-[#1d4f2f] bg-clip-text text-transparent"
+              className="text-4xl md:text-5xl font-bold bg-gradient-to-r from-[#277475] to-[#1d4f2f] bg-clip-text text-transparent"
               style={{ fontFamily: 'Playfair Display, serif' }}
             >
               Nos Catégories
@@ -117,7 +117,7 @@ export default function CategoriesPage() {
                       priority={index < 2}
                     />
                   ) : (
-                    <div className="absolute inset-0 bg-gradient-to-br from-[#2d5f3f] to-[#1d4f2f] flex items-center justify-center">
+                    <div className="absolute inset-0 bg-gradient-to-br from-[#277475] to-[#1d4f2f] flex items-center justify-center">
                       <span className="text-8xl animate-float">🌸</span>
                     </div>
                   )}
@@ -177,7 +177,7 @@ export default function CategoriesPage() {
         {/* Loading Indicator si rechargement */}
         {isFetching && !isLoading && (
           <div className="fixed bottom-8 right-8 bg-white rounded-full shadow-lg p-4 animate-scale-in">
-            <Loader2 className="w-6 h-6 animate-spin text-[#2d5f3f]" />
+            <Loader2 className="w-6 h-6 animate-spin text-[#277475]" />
           </div>
         )}
       </div>

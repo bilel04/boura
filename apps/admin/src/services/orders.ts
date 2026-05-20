@@ -1,0 +1,167 @@
+import { api } from "@/lib/api/axios";
+import type {
+  ApplyDiscountDto,
+  CreateDepositDto,
+  CreateDraftOrderDto,
+  CreateOrderPaymentDto,
+  DailyPaymentsSummary,
+  DashboardStats,
+  DeliveryZone,
+  Order,
+  OrderFilters,
+  OrderPayment,
+  OrdersResponse,
+  OrderStatus,
+  PaginationParams,
+  UpdateOrderStatusDto,
+} from "@/types";
+
+// ─── Endpoints ────────────────────────────────────────────────────────────────
+
+const ENDPOINTS = {
+  // Dashboard
+  STATS: "/admin/dashboard/stats",
+
+  // Orders
+  ORDERS: "/admin/orders",
+  ORDER_BY_ID: (id: string) => `/admin/orders/${id}`,
+  ORDER_BY_STATUS: (id: string) => `/admin/orders/${id}/status`,
+  FEATURED_ORDERS: "/admin/orders/featured",
+  ORDER_DRAFT: "/admin/orders/draft",
+  ORDER_DISCOUNT: (id: string) => `/admin/orders/${id}/discount`,
+  ORDER_WALK_IN: "/admin/orders/walk-in",
+  DAILY_PAYMENTS: "/admin/orders/daily-payments",
+  CONFIRM_WITH_ITEMS: (id: string) => `/admin/orders/${id}/confirm-with-items`,
+  // Payments
+  PAYMENTS: (orderId: string) => `/admin/orders/${orderId}/payments`,
+  DEPOSIT: (orderId: string) => `/admin/orders/${orderId}/payments/deposit`,
+} as const;
+
+// ─── Dashboard ────────────────────────────────────────────────────────────────
+
+export const dashboardService = {
+  getStats: async (): Promise<DashboardStats> => {
+    const { data } = await api.get(ENDPOINTS.STATS);
+    return data;
+  },
+};
+
+// ─── Orders ───────────────────────────────────────────────────────────────────
+
+export const ordersService = {
+  async getOrders(filters: OrderFilters = {}): Promise<OrdersResponse> {
+    const params = new URLSearchParams();
+    if (filters.status) params.set("status", filters.status);
+    if (filters.paymentStatus) params.set("paymentStatus", filters.paymentStatus);
+    if (filters.search) params.set("search", filters.search);
+    if (filters.deliveryDateFrom) params.set("deliveryDateFrom", filters.deliveryDateFrom);
+    if (filters.deliveryDateTo) params.set("deliveryDateTo", filters.deliveryDateTo);
+    if (filters.page) params.set("page", String(filters.page));
+    if (filters.limit) params.set("limit", String(filters.limit ?? 10));
+
+    const { data } = await api.get<OrdersResponse>(
+      `/admin/orders?${params.toString()}`,
+    );
+    return data;
+  },
+
+  getAll: async (
+    params?: PaginationParams & { status?: OrderStatus },
+  ): Promise<OrdersResponse> => {
+    const { data } = await api.get(ENDPOINTS.ORDERS, { params });
+    return data;
+  },
+
+  getById: async (id: string): Promise<Order> => {
+    const { data } = await api.get(ENDPOINTS.ORDER_BY_ID(id));
+    return data;
+  },
+
+  updateOrderStatus: async (
+    orderId: string,
+    dto: UpdateOrderStatusDto,
+  ): Promise<Order> => {
+    const { data } = await api.patch(ENDPOINTS.ORDER_BY_STATUS(orderId), dto);
+    return data;
+  },
+
+  // Créer une commande provisoire (DRAFT)
+  createDraft: async (dto: CreateDraftOrderDto): Promise<Order> => {
+    const { data } = await api.post<Order>(ENDPOINTS.ORDER_DRAFT, dto);
+    return data;
+  },
+
+  // Appliquer une remise sur une commande
+  applyDiscount: async (id: string, dto: ApplyDiscountDto): Promise<Order> => {
+    const { data } = await api.post<Order>(ENDPOINTS.ORDER_DISCOUNT(id), dto);
+    return data;
+  },
+
+  // Créer une commande normal
+  createWalkIn: async (dto: any): Promise<Order> => {
+    const { data } = await api.post<Order>(ENDPOINTS.ORDER_WALK_IN, dto);
+    return data;
+  },
+
+  confirmDraftWithItems: async (orderId: string, dto: any): Promise<Order> => {
+    const { data } = await api.post<Order>(
+      ENDPOINTS.CONFIRM_WITH_ITEMS(orderId),
+      dto,
+    );
+    return data;
+  },
+};
+
+
+// ─── Daily Payments ───────────────────────────────────────────────────────────
+
+export const dailyPaymentsService = {
+  getSummary: async (date?: string): Promise<DailyPaymentsSummary> => {
+    const params = date ? { date } : {};
+    const { data } = await api.get<DailyPaymentsSummary>(ENDPOINTS.DAILY_PAYMENTS, { params });
+    return data;
+  },
+};
+
+// ─── Delivery Zones ───────────────────────────────────────────────────────────
+
+export const deliveryZonesService = {
+  getAll: async (): Promise<DeliveryZone[]> => {
+    const { data } = await api.get<DeliveryZone[]>("/delivery-zones");
+    return data;
+  },
+};
+
+// ─── Payments ─────────────────────────────────────────────────────────────────
+
+export const orderPaymentsService = {
+  // Historique des paiements d'une commande
+  getByOrder: async (orderId: string): Promise<OrderPayment[]> => {
+    const { data } = await api.get<OrderPayment[]>(ENDPOINTS.PAYMENTS(orderId));
+    return data;
+  },
+
+  // Enregistrer un paiement (PARTIAL ou PAID)
+  recordPayment: async (
+    orderId: string,
+    dto: CreateOrderPaymentDto,
+  ): Promise<OrderPayment> => {
+    const { data } = await api.post<OrderPayment>(
+      ENDPOINTS.PAYMENTS(orderId),
+      dto,
+    );
+    return data;
+  },
+
+  // Enregistrer un acompte sur commande DRAFT (toujours CASH)
+  recordDeposit: async (
+    orderId: string,
+    dto: CreateDepositDto,
+  ): Promise<OrderPayment> => {
+    const { data } = await api.post<OrderPayment>(
+      ENDPOINTS.DEPOSIT(orderId),
+      dto,
+    );
+    return data;
+  },
+};

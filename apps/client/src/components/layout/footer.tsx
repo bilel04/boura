@@ -6,7 +6,7 @@ export function Footer() {
     <footer
       className="text-white py-12 px-6"
       style={{
-        background: "linear-gradient(135deg, #2d5f3f, #1d4f2f)",
+        background: "linear-gradient(135deg, #277475, #1d4f2f)",
       }}
     >
       <div className="container mx-auto">
@@ -91,6 +91,14 @@ export function Footer() {
               </li>
               <li>
                 <Link
+                  href="/order-verify"
+                  className="text-white/85 hover:text-white text-sm transition-colors"
+                >
+                  Suivre ma commande
+                </Link>
+              </li>
+              <li>
+                <Link
                   href="/cgv"
                   className="text-white/85 hover:text-white text-sm transition-colors"
                 >
@@ -122,7 +130,7 @@ export function Footer() {
                   <Phone className="text-white" size={16} />
                 </span>
                 <a
-                  href="tel:+21612345678"
+                  href="tel:+21627273760"
                   className="hover:text-white transition-colors"
                 >
                   +216 27 273 760

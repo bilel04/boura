@@ -11,26 +11,32 @@ import {
   NotFoundException,
   Query,
   ForbiddenException,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import { OrdersService } from './orders.service';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { UpdateStatusDto } from './dto/update-status.dto';
-import { Order } from './entities/order.entity';
+import { Order, OrderStatus } from './entities/order.entity';
 import { Public } from '../auth/decorators/public.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
-import { Role } from '../users/entities/user.entity';
+import { Role, User } from '../users/entities/user.entity';
 import { ApiOperation } from '@nestjs/swagger/dist/decorators/api-operation.decorator';
 import { ApiParam } from '@nestjs/swagger/dist/decorators/api-param.decorator';
 import { ApiQuery } from '@nestjs/swagger/dist/decorators/api-query.decorator';
-import { RateLimitGuard } from 'src/common/rate-limit.guard';
+import { FindAllOrdersDto } from './dto/find-all-orders.dto';
+import { CurrentUser } from 'src/auth/decorators/current-user.decorator';
+import { CreateDraftOrderDto } from './dto/create-draft.dto';
+import { ApplyDiscountDto } from './dto/apply-discount.dto';
+import { ConfirmDraftWithItemsDto } from './dto/confirm-draft-with-items.dto';
+import { CreateWalkInOrderDto } from './dto/create-walk-in-order.dto';
+import { DailyPaymentsSummaryDto } from './dto/daily-payment.dto';
 
 // ========================================
 // ROUTES PUBLIQUES (Frontend Client)
 // ========================================
 @Controller('orders')
-@UseGuards(RateLimitGuard)
 export class OrdersPublicController {
   constructor(private readonly ordersService: OrdersService) {}
 
@@ -85,6 +91,7 @@ export class OrdersPublicController {
   /**
    * ALTERNATIVE: Vérifier avec email
    */
+  @Public()
   @Get('verify')
   @ApiOperation({ summary: 'Vérifier commande avec email' })
   @ApiQuery({ name: 'orderNumber', example: 'BOU-20260404-768' })
@@ -120,13 +127,37 @@ export class OrdersAdminController {
   constructor(private readonly ordersService: OrdersService) {}
 
   @Get()
-  async findAll(): Promise<Order[]> {
-    return this.ordersService.findAll();
+  @ApiOperation({ summary: 'Liste paginée des commandes avec filtres' })
+  @ApiQuery({ name: 'status', enum: OrderStatus, required: false })
+  @ApiQuery({
+    name: 'search',
+    required: false,
+    description: 'Numéro, email ou nom client',
+  })
+  @ApiQuery({ name: 'page', required: false, type: Number, example: 1 })
+  @ApiQuery({ name: 'limit', required: false, type: Number, example: 10 })
+  findAllPaginatedOrders(@Query() dto: FindAllOrdersDto) {
+    return this.ordersService.findAllPaginated(dto);
   }
 
   @Get('stats')
   async getStats(): Promise<any> {
     return this.ordersService.getStats();
+  }
+
+  // ─── Ajouter dans OrdersAdminController ──────────────────────────────────────
+
+  /**
+   * GET /admin/orders/daily-payments
+   * GET /admin/orders/daily-payments?date=2026-05-02
+   *
+   * Retourne les paiements du jour J (ou d'une date spécifique)
+   */
+  @Get('daily-payments')
+  async getDailyPayments(
+    @Query('date') date?: string,
+  ): Promise<DailyPaymentsSummaryDto> {
+    return this.ordersService.getDailyPayments(date);
   }
 
   @Get(':id')
@@ -140,5 +171,35 @@ export class OrdersAdminController {
     @Body() updateStatusDto: UpdateStatusDto,
   ): Promise<Order> {
     return this.ordersService.updateStatus(id, updateStatusDto);
+  }
+
+  // POST /admin/orders/:id/discount
+  @Post(':id/discount')
+  applyDiscount(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ApplyDiscountDto,
+  ) {
+    return this.ordersService.applyDiscount(id, dto);
+  }
+
+  @Post('draft')
+  createDraft(@Body() dto: CreateDraftOrderDto, @CurrentUser('id') user: User) {
+    return this.ordersService.createDraft(dto, user.id);
+  }
+
+  @Post('walk-in')
+  createWalkIn(
+    @Body() dto: CreateWalkInOrderDto,
+    @CurrentUser('id') user: User,
+  ) {
+    return this.ordersService.createWalkIn(dto, user.id);
+  }
+
+  @Post(':id/confirm-with-items')
+  confirmDraftWithItems(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ConfirmDraftWithItemsDto,
+  ) {
+    return this.ordersService.confirmDraftWithItems(id, dto);
   }
 }
