@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: boura-backend
+    runtime: node
+    region: frankfurt
+
+    buildCommand: pnpm install --frozen-lockfile && pnpm --filter backend build
+    startCommand: pnpm --filter backend start:prod
+
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 3000
+
+      # Secrets à définir dans le dashboard Render
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+        #- key: SENDGRID_API_KEY
+        #sync: false

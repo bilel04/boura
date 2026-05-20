@@ -9,8 +9,9 @@
     "dev:admin": "pnpm --filter admin dev",
     "dev": "concurrently \"pnpm dev:backend\" \"pnpm dev:client\"",
     "build": "pnpm -r build",
-    "build:client": "pnpm --filter @boura/client build",
-    "build:admin": "pnpm --filter @boura/admin build",
+    "build:client": "pnpm --filter client build",
+    "build:admin": "pnpm --filter admin build",
+    "build:backend": "pnpm --filter backend build",
     "test": "pnpm -r test",
     "lint": "pnpm -r lint",
     "clean": "pnpm -r clean && rm -rf node_modules"
