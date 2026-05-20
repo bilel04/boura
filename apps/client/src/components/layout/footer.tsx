@@ -130,7 +130,7 @@ export function Footer() {
                   <Phone className="text-white" size={16} />
                 </span>
                 <a
-                  href="tel:+21612345678"
+                  href="tel:+21627273760"
                   className="hover:text-white transition-colors"
                 >
                   +216 27 273 760

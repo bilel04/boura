@@ -22,29 +22,8 @@ export default function ContactPage() {
     e.preventDefault();
     setIsSubmitting(true);
 
-    // TODO in prod
-    /*try {
-      const response = await fetch("/api/contact", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(formData),
-      });
-
-      if (response.ok) {
-        setFormData({
-          name: "",
-          email: "",
-          phone: "",
-          subject: "",
-          message: "",
-        });
-        toast.success("Message envoyé avec succès !");
-      }
-    } catch (error) {
-      toast.error("Erreur lors de l'envoi");
-    } finally {
-      setIsSubmitting(false);
-    } */
+    // TODO: brancher l'API contact en production
+    setIsSubmitting(false);
   };
 
   const handleChange = (
@@ -105,7 +84,7 @@ export default function ContactPage() {
                       Téléphone
                     </h3>
                     <a
-                      href="tel:+21612345678"
+                      href="tel:+21627273760"
                       className="text-[#277475] hover:text-[#d4af37] transition-colors"
                     >
                       +216 27 273 760
