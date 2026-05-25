@@ -9,16 +9,14 @@ import {
 } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
 import { Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { Notification } from './entities/notification.entity';
 import { Role } from 'src/users/entities/user.entity';
 
 const ADMINS_ROOM = 'admins';
 
-@WebSocketGateway({
-  namespace: '/api/notifications',
-  cors: { origin: process.env.FRONTEND_ADMIN_URL, credentials: true },
-})
+@WebSocketGateway({ namespace: '/api/notifications' })
 export class NotificationsGateway
   implements OnGatewayConnection, OnGatewayDisconnect
 {
@@ -27,7 +25,10 @@ export class NotificationsGateway
 
   private readonly logger = new Logger(NotificationsGateway.name);
 
-  constructor(private readonly jwtService: JwtService) {}
+  constructor(
+    private readonly jwtService: JwtService,
+    private readonly configService: ConfigService,
+  ) {}
 
   // ─── Connexion ────────────────────────────────────────────────────────────
 
