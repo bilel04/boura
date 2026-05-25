@@ -14,7 +14,8 @@ import {
   OrderStatus,
   PaymentStatus,
 } from '../orders/entities/order.entity';
-import { CreateDepositDto } from './dto/order-payments.dto';
+import { CreateDepositDto, CreateOrderPaymentDto } from './dto/order-payments.dto';
+import { RedisService } from '../redis/redis.service';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -59,6 +60,12 @@ const mockDataSource = {
 const mockOrdersRepository = { findOne: jest.fn() };
 const mockPaymentsRepository = { find: jest.fn() };
 
+const mockRedisService = {
+  del: jest.fn().mockResolvedValue(undefined),
+  get: jest.fn().mockResolvedValue(null),
+  set: jest.fn().mockResolvedValue(undefined),
+};
+
 // ── Suite ─────────────────────────────────────────────────────────────────────
 
 describe('OrderPaymentsService', () => {
@@ -73,6 +80,7 @@ describe('OrderPaymentsService', () => {
         { provide: getRepositoryToken(OrderPayment), useValue: mockPaymentsRepository },
         { provide: getRepositoryToken(Order), useValue: mockOrdersRepository },
         { provide: DataSource, useValue: mockDataSource },
+        { provide: RedisService, useValue: mockRedisService },
       ],
     }).compile();
 
@@ -186,6 +194,165 @@ describe('OrderPaymentsService', () => {
       const result = await service.recordDeposit(ORDER_ID, dto);
 
       expect(result).toEqual(createdPayment);
+    });
+  });
+
+  // ── recordPayment() ────────────────────────────────────────────────────────
+
+  describe('recordPayment()', () => {
+    const ORDER_ID = 'order-uuid';
+
+    const dto: CreateOrderPaymentDto = {
+      amount: 100,
+      discountAmount: 0,
+      paymentMethod: PaymentMethod.CASH,
+      paymentStatus: PaymentStatus.PAID,
+      notes: 'paiement complet',
+    };
+
+    function setupOrder(overrides: Partial<Order> = {}) {
+      mockManager.findOne.mockResolvedValue(
+        makeOrder({
+          status: OrderStatus.CONFIRMED,
+          paymentStatus: PaymentStatus.PENDING,
+          totalAmount: 200,
+          finalAmount: 200,
+          paidAmount: 0,
+          discountAmount: 0,
+          ...overrides,
+        }),
+      );
+    }
+
+    beforeEach(() => {
+      setupOrder();
+      mockManager.save.mockResolvedValue({ id: 'payment-uuid', amount: 100 });
+      // Premier getRawOne: somme des montants — Deuxième: somme des remises paiement
+      mockQb.getRawOne
+        .mockResolvedValueOnce({ total: '100.00' })  // sum amounts
+        .mockResolvedValueOnce({ total: '0.00' });   // sum discounts
+      mockManager.update.mockResolvedValue(undefined);
+    });
+
+    it('acquiert le verrou pessimiste avant tout autre accès DB', async () => {
+      const callOrder: string[] = [];
+      mockManager.findOne.mockImplementation(async () => {
+        callOrder.push('findOne');
+        return makeOrder({ status: OrderStatus.CONFIRMED, finalAmount: 200, paidAmount: 0, discountAmount: 0 });
+      });
+      mockManager.save.mockImplementation(async () => {
+        callOrder.push('save');
+        return { id: 'p' };
+      });
+      mockQb.getRawOne
+        .mockResolvedValueOnce({ total: '100.00' })
+        .mockResolvedValueOnce({ total: '0.00' });
+
+      await service.recordPayment(ORDER_ID, dto);
+
+      expect(callOrder[0]).toBe('findOne');
+    });
+
+    it('appelle findOne avec le verrou pessimistic_write et loadEagerRelations: false', async () => {
+      await service.recordPayment(ORDER_ID, dto);
+
+      expect(mockManager.findOne).toHaveBeenCalledWith(Order, {
+        where: { id: ORDER_ID },
+        loadEagerRelations: false,
+        lock: { mode: 'pessimistic_write' },
+      });
+    });
+
+    it('crée le paiement avec type PAYMENT (jamais DEPOSIT sur cet endpoint)', async () => {
+      await service.recordPayment(ORDER_ID, dto);
+
+      expect(mockManager.create).toHaveBeenCalledWith(
+        OrderPayment,
+        expect.objectContaining({ paymentType: PaymentType.PAYMENT }),
+      );
+    });
+
+    it('met à jour paidAmount et finalAmount depuis les agrégats DB', async () => {
+      // Réinitialise la file beforeEach et pose de nouvelles valeurs avec remise de 10
+      mockQb.getRawOne.mockReset();
+      mockQb.getRawOne
+        .mockResolvedValueOnce({ total: '100.00' }) // sum amounts
+        .mockResolvedValueOnce({ total: '10.00' }); // sum discounts (remise paiement)
+
+      await service.recordPayment(ORDER_ID, dto);
+
+      // newPaidAmount = 100 - 10 = 90
+      // newFinalAmount = order.totalAmount(200) - order.discountAmount(0) - sumDiscounts(10) = 190
+      expect(mockManager.update).toHaveBeenCalledWith(Order, ORDER_ID, {
+        paidAmount: 90,
+        finalAmount: 190,
+        paymentStatus: PaymentStatus.PAID,
+      });
+    });
+
+    it('lève NotFoundException si la commande est introuvable', async () => {
+      mockManager.findOne.mockResolvedValue(null);
+
+      await expect(service.recordPayment(ORDER_ID, dto)).rejects.toThrow(NotFoundException);
+      expect(mockManager.save).not.toHaveBeenCalled();
+    });
+
+    it('lève BadRequestException si la commande est CANCELLED', async () => {
+      setupOrder({ status: OrderStatus.CANCELLED });
+
+      await expect(service.recordPayment(ORDER_ID, dto)).rejects.toThrow(BadRequestException);
+      expect(mockManager.save).not.toHaveBeenCalled();
+    });
+
+    it('lève BadRequestException si la commande est en statut DRAFT (utiliser l\'endpoint acompte)', async () => {
+      setupOrder({ status: OrderStatus.DRAFT });
+
+      await expect(service.recordPayment(ORDER_ID, dto)).rejects.toThrow(BadRequestException);
+    });
+
+    it('lève BadRequestException si le montant net dépasse le solde restant', async () => {
+      setupOrder({ finalAmount: 200, paidAmount: 150 }); // solde restant = 50
+
+      await expect(
+        service.recordPayment(ORDER_ID, {
+          ...dto,
+          amount: 100,  // net = 100 > 50
+          discountAmount: 0,
+        }),
+      ).rejects.toThrow(BadRequestException);
+
+      expect(mockManager.save).not.toHaveBeenCalled();
+    });
+
+    it('accepte un paiement exactement égal au solde restant (tolérance 0.01)', async () => {
+      // finalAmount = 200, paidAmount = 150 → solde = 50
+      setupOrder({ finalAmount: 200, paidAmount: 150 });
+      mockQb.getRawOne
+        .mockResolvedValueOnce({ total: '200.00' })
+        .mockResolvedValueOnce({ total: '0.00' });
+
+      await expect(
+        service.recordPayment(ORDER_ID, { ...dto, amount: 50, discountAmount: 0 }),
+      ).resolves.not.toThrow();
+    });
+
+    it('retourne le paiement créé', async () => {
+      const createdPayment = { id: 'pay-uuid', amount: 100 };
+      mockManager.create.mockReturnValueOnce(createdPayment);
+      mockManager.save.mockResolvedValueOnce(createdPayment);
+
+      const result = await service.recordPayment(ORDER_ID, dto);
+
+      expect(result).toEqual(createdPayment);
+    });
+
+    it('invalide le cache des paiements journaliers et du dashboard', async () => {
+      await service.recordPayment(ORDER_ID, dto);
+
+      expect(mockRedisService.del).toHaveBeenCalledWith(
+        expect.stringContaining('orders:daily-payments:'),
+      );
+      expect(mockRedisService.del).toHaveBeenCalledWith('dashboard:stats');
     });
   });
 });
