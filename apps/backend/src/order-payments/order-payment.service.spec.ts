@@ -9,11 +9,8 @@ import {
   PaymentMethod,
   PaymentType,
 } from '../orders/entities/order-payment.entity';
-import {
-  Order,
-  OrderStatus,
-  PaymentStatus,
-} from '../orders/entities/order.entity';
+import { Order, OrderStatus } from '../orders/entities/order.entity';
+import { PaymentStatus } from '../orders/enums/payment-status.enum';
 import { CreateDepositDto, CreateOrderPaymentDto } from './dto/order-payments.dto';
 import { RedisService } from '../redis/redis.service';
 

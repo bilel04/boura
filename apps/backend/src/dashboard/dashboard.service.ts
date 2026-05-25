@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PaymentStatus } from 'src/orders/entities/order.entity';
+import { PaymentStatus } from 'src/orders/enums/payment-status.enum';
 import { DataSource } from 'typeorm';
 import { RedisService } from '../redis/redis.service';
 import {

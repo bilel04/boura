@@ -9,7 +9,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
-import { PaymentStatus } from '../entities/order.entity';
+import { PaymentStatus } from '../enums/payment-status.enum';
 import { OrderItemDto } from './create-order.dto';
 
 export class ConfirmDraftWithItemsDto {

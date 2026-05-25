@@ -8,7 +8,7 @@ import {
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { Column } from 'typeorm';
-import { PaymentStatus } from 'src/orders/entities/order.entity';
+import { PaymentStatus } from 'src/orders/enums/payment-status.enum';
 
 export class DailyStatDto {
   @IsNumber()

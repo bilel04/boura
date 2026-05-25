@@ -5,7 +5,8 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import { DataSource } from 'typeorm';
 
 import { OrdersService } from './orders.service';
-import { Order, OrderStatus, PaymentStatus, DeliveryType } from './entities/order.entity';
+import { Order, OrderStatus, DeliveryType } from './entities/order.entity';
+import { PaymentStatus } from './enums/payment-status.enum';
 import { OrderPayment } from './entities/order-payment.entity';
 import { DeliveryZonesService } from '../delivery-zones/delivery-zones.service';
 import { RedisService } from '../redis/redis.service';
