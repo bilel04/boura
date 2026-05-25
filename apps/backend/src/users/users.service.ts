@@ -103,17 +103,14 @@ export class UsersService {
       }
     }
 
-    // Si password change, hasher
-    if (updateUserDto.password) {
-      updateUserDto['password_hash'] = await bcryptjs.hash(
-        updateUserDto.password,
-        10,
-      );
-      delete updateUserDto.password; // Supprimer password en clair
+    const { password, ...rest } = updateUserDto;
+    const updateData: Partial<User> = { ...rest };
+
+    if (password) {
+      updateData.passwordHash = await bcryptjs.hash(password, 10);
     }
 
-    // Mettre à jour
-    await this.usersRepository.update(id, updateUserDto);
+    await this.usersRepository.update(id, updateData);
 
     return this.findOne(id);
   }

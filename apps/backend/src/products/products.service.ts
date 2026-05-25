@@ -49,7 +49,13 @@ export class ProductsService {
 
   // Public: Liste avec search, filters et pagination
   async findAll(query: QueryProductsDto): Promise<PaginatedProducts> {
-    const cacheKey = `products:list:${JSON.stringify(query)}`;
+    const cacheKey = `products:list:${JSON.stringify(
+      Object.fromEntries(
+        Object.entries(query)
+          .filter(([, v]) => v !== undefined)
+          .sort(([a], [b]) => a.localeCompare(b)),
+      ),
+    )}`;
     const cached = await this.redisService.get<PaginatedProducts>(cacheKey);
     if (cached) return cached;
     const {
