@@ -13,6 +13,7 @@ import {
 import { Expose } from 'class-transformer';
 import { Category } from '../../categories/entities/category.entity';
 import { BouquetComposition } from './bouquet-composition.entity';
+import { slugify } from '../../common/utils/slugify';
 
 export enum BouquetStatus {
   AVAILABLE = 'available',
@@ -25,7 +26,7 @@ export class Bouquet {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
 
-  @ManyToOne(() => Category, { eager: true })
+  @ManyToOne(() => Category)
   @JoinColumn({ name: 'category_id' })
   category!: Category;
 
@@ -56,7 +57,6 @@ export class Bouquet {
   status!: BouquetStatus;
 
   @OneToMany(() => BouquetComposition, (composition) => composition.bouquet, {
-    eager: true,
     cascade: true,
   })
   compositions!: BouquetComposition[];
@@ -79,20 +79,8 @@ export class Bouquet {
   @BeforeUpdate()
   generateSlug() {
     if (!this.slug && this.name) {
-      this.slug = this.slugify(this.name);
+      this.slug = slugify(this.name);
     }
-  }
-
-  private slugify(text: string): string {
-    return text
-      .toString()
-      .toLowerCase()
-      .trim()
-      .replaceAll(/\s+/g, '-')
-      .replaceAll(/[^\w-]+/g, '')
-      .replaceAll(/--+/g, '-')
-      .replace(/^-+/, '')
-      .replace(/-+$/, '');
   }
 
   @Expose()
