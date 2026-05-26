@@ -47,6 +47,7 @@ export const authOptions: AuthOptions = {
             role: data.user.role,
             accessToken: data.accessToken,
             refreshToken: data.refreshToken,
+            mustChangePassword: data.user.mustChangePassword ?? false,
           };
         } catch (error) {
           if (error instanceof Error) throw error;
@@ -76,6 +77,7 @@ export const authOptions: AuthOptions = {
           accessTokenExpires: Date.now() + ACCESS_TOKEN_LIFETIME_MS,
           role: user.role,
           id: user.id,
+          mustChangePassword: user.mustChangePassword,
         };
       }
 
@@ -93,6 +95,7 @@ export const authOptions: AuthOptions = {
       session.accessTokenExpires = token.accessTokenExpires;
       session.user.role = token.role;
       session.user.id = token.id;
+      session.user.mustChangePassword = token.mustChangePassword;
       session.error = token.error;
       return session;
     },

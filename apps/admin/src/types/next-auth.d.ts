@@ -12,6 +12,7 @@ declare module "next-auth" {
       email?: string | null;
       image?: string | null;
       role: string;
+      mustChangePassword: boolean;
     };
   }
 
@@ -19,6 +20,7 @@ declare module "next-auth" {
     role: string;
     accessToken: string;
     refreshToken: string;
+    mustChangePassword: boolean;
   }
 }
 
@@ -29,6 +31,7 @@ declare module "next-auth/jwt" {
     accessTokenExpires: number;
     role: string;
     id: string;
+    mustChangePassword: boolean;
     error?: string;
   }
 }
