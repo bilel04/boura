@@ -1,5 +1,4 @@
 import { DataSource } from 'typeorm';
-import { dataSourceOptions } from '../../typeorm.config';
 import { Category } from '../../categories/entities/category.entity';
 
 const CATEGORIES_DATA = [
@@ -41,10 +40,7 @@ const CATEGORIES_DATA = [
   },
 ];
 
-async function seedCategories() {
-  const dataSource = new DataSource(dataSourceOptions);
-  await dataSource.initialize();
-
+export async function seedCategories(dataSource: DataSource) {
   const categoryRepository = dataSource.getRepository(Category);
 
   console.log('🌸 Seed des catégories...');
@@ -73,10 +69,4 @@ async function seedCategories() {
   console.log('✅ Seed des catégories terminé !');
   console.log(`📊 ${CATEGORIES_DATA.length} catégories au total`);
 
-  await dataSource.destroy();
 }
-
-seedCategories().catch((error) => {
-  console.error('❌ Erreur lors du seed:', error);
-  process.exit(1);
-});
