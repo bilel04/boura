@@ -1,81 +1,59 @@
 import { Injectable, Logger } from '@nestjs/common';
-import * as sgMail from '@sendgrid/mail';
 import { ConfigService } from '@nestjs/config';
+import { Resend } from 'resend';
 import { ContactDto } from './dto/contact.dto';
 
 @Injectable()
 export class EmailService {
   private readonly logger = new Logger(EmailService.name);
+  private readonly resend: Resend;
+  private readonly fromEmail: string;
+  private readonly fromName: string;
 
-  constructor(private configService: ConfigService) {
-    const apiKey = this.configService.get<string>('SENDGRID_API_KEY');
+  constructor(private readonly configService: ConfigService) {
+    const apiKey = this.configService.get<string>('RESEND_API_KEY');
+    this.resend = new Resend(apiKey);
+    this.fromEmail = this.configService.get<string>('RESEND_FROM_EMAIL') ?? '';
+    this.fromName = this.configService.get<string>('RESEND_FROM_NAME') ?? 'Boura Fleuriste';
+
     if (apiKey) {
-      sgMail.setApiKey(apiKey);
-      this.logger.log('✅ SendGrid initialized');
+      this.logger.log('✅ Resend initialized');
     } else {
-      this.logger.warn('⚠️ SENDGRID_API_KEY not configured');
+      this.logger.warn('⚠️ RESEND_API_KEY not configured');
     }
   }
 
-  /**
-   * Envoyer email de contact (vers admin)
-   */
   async sendContactEmail(dto: ContactDto): Promise<void> {
-    const adminEmail = this.configService.get<string>('ADMIN_EMAIL') || 'admin@boura.tn';
-    const fromEmail = this.configService.get<string>('SENDGRID_FROM_EMAIL') || 'noreply@boura.tn';
-    const fromName = this.configService.get<string>('SENDGRID_FROM_NAME') || 'FleurArt';
+    const adminEmail = this.configService.get<string>('ADMIN_EMAIL');
 
-    const msg = {
-      to: adminEmail,
-      from: {
-        email: fromEmail,
-        name: fromName,
-      },
-      replyTo: dto.email, // Permet de répondre directement au client
+    await this.resend.emails.send({
+      from: `${this.fromName} <${this.fromEmail}>`,
+      to: adminEmail ?? '',
+      replyTo: dto.email,
       subject: `[Contact] ${dto.subject}`,
       html: this.getContactEmailTemplate(dto),
       text: this.getContactEmailText(dto),
-    };
+    });
 
-    try {
-      await sgMail.send(msg);
-      this.logger.log(`✅ Contact email sent to ${adminEmail} from ${dto.name} (${dto.email})`);
-    } catch (error) {
-      this.logger.error('❌ Failed to send contact email:', error);
-      throw new Error('Erreur lors de l\'envoi de l\'email');
-    }
+    this.logger.log(`✅ Contact email sent to ${adminEmail} from ${dto.name} (${dto.email})`);
   }
 
-  /**
-   * Envoyer email de confirmation au client
-   */
   async sendContactConfirmation(dto: ContactDto): Promise<void> {
-    const fromEmail = this.configService.get<string>('SENDGRID_FROM_EMAIL') || 'noreply@boura.tn';
-    const fromName = this.configService.get<string>('SENDGRID_FROM_NAME') || 'FleurArt';
-
-    const msg = {
-      to: dto.email,
-      from: {
-        email: fromEmail,
-        name: fromName,
-      },
-      subject: 'Nous avons bien reçu votre message',
-      html: this.getContactConfirmationTemplate(dto),
-      text: this.getContactConfirmationText(dto),
-    };
-
     try {
-      await sgMail.send(msg);
+      await this.resend.emails.send({
+        from: `${this.fromName} <${this.fromEmail}>`,
+        to: dto.email,
+        subject: 'Nous avons bien reçu votre message',
+        html: this.getContactConfirmationTemplate(dto),
+        text: this.getContactConfirmationText(dto),
+      });
+
       this.logger.log(`✅ Contact confirmation sent to ${dto.email}`);
     } catch (error) {
       this.logger.error('❌ Failed to send contact confirmation:', error);
-      // Ne pas throw ici car l'email admin est plus important
     }
   }
 
-  /**
-   * Template HTML email admin
-   */
   private getContactEmailTemplate(dto: ContactDto): string {
     return `
       <!DOCTYPE html>
@@ -106,31 +84,17 @@ export class EmailService {
             padding: 30px 20px;
             text-align: center;
           }
-          .header h1 {
-            margin: 0;
-            font-size: 24px;
-          }
-          .content {
-            padding: 30px 20px;
-          }
+          .header h1 { margin: 0; font-size: 24px; }
+          .content { padding: 30px 20px; }
           .info-box {
             background: #f9f9f9;
             border-left: 4px solid #277475;
             padding: 15px;
             margin: 20px 0;
           }
-          .info-row {
-            display: flex;
-            margin: 10px 0;
-          }
-          .info-label {
-            font-weight: bold;
-            min-width: 120px;
-            color: #277475;
-          }
-          .info-value {
-            color: #555;
-          }
+          .info-row { display: flex; margin: 10px 0; }
+          .info-label { font-weight: bold; min-width: 120px; color: #277475; }
+          .info-value { color: #555; }
           .message-box {
             background: #fff;
             border: 1px solid #e0e0e0;
@@ -165,10 +129,8 @@ export class EmailService {
           <div class="header">
             <h1>📧 Nouveau Message de Contact</h1>
           </div>
-          
           <div class="content">
-            <p>Vous avez reçu un nouveau message via le formulaire de contact du site FleurArt.</p>
-            
+            <p>Vous avez reçu un nouveau message via le formulaire de contact du site Boura.</p>
             <div class="info-box">
               <div class="info-row">
                 <span class="info-label">Nom :</span>
@@ -193,19 +155,14 @@ export class EmailService {
                 <span class="info-value">${new Date().toLocaleString('fr-TN', { timeZone: 'Africa/Tunis' })}</span>
               </div>
             </div>
-
             <h3 style="color: #277475; margin-top: 30px;">Message :</h3>
-            <div class="message-box">
-              ${dto.message}
-            </div>
-
+            <div class="message-box">${dto.message}</div>
             <div style="text-align: center;">
               <a href="mailto:${dto.email}?subject=Re: ${encodeURIComponent(dto.subject)}" class="reply-button">
                 Répondre au client
               </a>
             </div>
           </div>
-
           <div class="footer">
             <p>
               Cet email a été envoyé automatiquement depuis le formulaire de contact de <strong>boura.tn</strong><br>
@@ -218,9 +175,6 @@ export class EmailService {
     `;
   }
 
-  /**
-   * Template TEXT email admin (fallback)
-   */
   private getContactEmailText(dto: ContactDto): string {
     return `
 📧 NOUVEAU MESSAGE DE CONTACT
@@ -238,9 +192,6 @@ Pour répondre au client: ${dto.email}
     `.trim();
   }
 
-  /**
-   * Template HTML confirmation client
-   */
   private getContactConfirmationTemplate(dto: ContactDto): string {
     return `
       <!DOCTYPE html>
@@ -271,13 +222,8 @@ Pour répondre au client: ${dto.email}
             padding: 40px 20px;
             text-align: center;
           }
-          .header h1 {
-            margin: 0 0 10px 0;
-            font-size: 28px;
-          }
-          .content {
-            padding: 30px 20px;
-          }
+          .header h1 { margin: 0 0 10px 0; font-size: 28px; }
+          .content { padding: 30px 20px; }
           .highlight-box {
             background: #f0f7f4;
             border: 2px solid #277475;
@@ -307,43 +253,35 @@ Pour répondre au client: ${dto.email}
             <h1>✅ Message bien reçu !</h1>
             <p style="margin: 0; opacity: 0.9;">Merci de nous avoir contactés</p>
           </div>
-          
           <div class="content">
             <p>Bonjour <strong>${dto.name}</strong>,</p>
-            
             <p>
-              Nous avons bien reçu votre message et nous vous en remercions. 
+              Nous avons bien reçu votre message et nous vous en remercions.
               Notre équipe le traitera dans les plus brefs délais.
             </p>
-
             <div class="highlight-box">
               <h3 style="color: #277475; margin-top: 0;">Récapitulatif de votre message :</h3>
               <p><strong>Sujet :</strong> ${dto.subject}</p>
               <p style="margin: 0;"><strong>Date :</strong> ${new Date().toLocaleString('fr-TN', { timeZone: 'Africa/Tunis' })}</p>
             </div>
-
             <p>
-              Vous recevrez une réponse de notre part sous <strong>24 à 48 heures</strong> 
+              Vous recevrez une réponse de notre part sous <strong>24 à 48 heures</strong>
               à l'adresse email : <strong>${dto.email}</strong>
             </p>
-
             <div class="contact-info">
               <h4 style="color: #277475; margin-top: 0;">Besoin d'une réponse urgente ?</h4>
               <p style="margin: 5px 0;">📞 Téléphone : <a href="tel:+21612345678">+216 12 345 678</a></p>
               <p style="margin: 5px 0;">📧 Email : <a href="mailto:contact@boura.tn">contact@boura.tn</a></p>
               <p style="margin: 5px 0;">🕐 Lun-Sam : 9h - 18h</p>
             </div>
-
             <p style="margin-top: 30px;">
               À très bientôt,<br>
-              <strong>L'équipe FleurArt</strong> 🌸
+              <strong>L'équipe Boura</strong> 🌸
             </p>
           </div>
-
           <div class="footer">
             <p>
-              <strong>FleurArt - Fleuriste en ligne en Tunisie</strong><br>
-              Avenue Habib Bourguiba, Tunis 1000<br>
+              <strong>Boura - Fleuriste en ligne en Tunisie</strong><br>
               <a href="https://boura.tn">boura.tn</a>
             </p>
           </div>
@@ -353,9 +291,6 @@ Pour répondre au client: ${dto.email}
     `;
   }
 
-  /**
-   * Template TEXT confirmation client (fallback)
-   */
   private getContactConfirmationText(dto: ContactDto): string {
     return `
 ✅ MESSAGE BIEN REÇU !
@@ -377,11 +312,10 @@ Email: contact@boura.tn
 Horaires: Lun-Sam 9h-18h
 
 À très bientôt,
-L'équipe FleurArt 🌸
+L'équipe Boura 🌸
 
 ---
-FleurArt - Fleuriste en ligne en Tunisie
-Avenue Habib Bourguiba, Tunis 1000
+Boura - Fleuriste en ligne en Tunisie
 boura.tn
     `.trim();
   }
