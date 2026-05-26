@@ -12,16 +12,23 @@ async function bootstrap() {
 
   const configService = app.get(ConfigService);
 
-  const adminUrl = configService.get<string>('FRONTEND_ADMIN_URL') ?? '';
-  const clientUrl = configService.get<string>('FRONTEND_CLIENT_URL') ?? '';
+  const parseOrigins = (value: string | undefined) =>
+    (value ?? '').split(',').map((o) => o.trim()).filter(Boolean);
 
-  app.useWebSocketAdapter(new AdminCorsIoAdapter(app, adminUrl));
+  const allowedOrigins = [
+    ...parseOrigins(configService.get('FRONTEND_ADMIN_URL')),
+    ...parseOrigins(configService.get('FRONTEND_CLIENT_URL')),
+  ];
+
+  app.useWebSocketAdapter(new AdminCorsIoAdapter(app, allowedOrigins));
 
   app.use(helmet());
 
   app.enableCors({
-    origin: [clientUrl, adminUrl].filter(Boolean),
+    origin: allowedOrigins,
     credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
   });
 
   app.setGlobalPrefix('api');
