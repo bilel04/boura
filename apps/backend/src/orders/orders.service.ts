@@ -4,9 +4,11 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DeliveryZonesService } from 'src/delivery-zones/delivery-zones.service';
+import { EmailService } from 'src/email/email.service';
 import {
   LOW_STOCK_EVENT,
   LowStockEvent,
@@ -87,6 +89,8 @@ export class OrdersService {
     private readonly eventEmitter: EventEmitter2,
     @InjectRepository(OrderPayment)
     private readonly orderPaymentsRepository: Repository<OrderPayment>,
+    private readonly emailService: EmailService,
+    private readonly configService: ConfigService,
   ) {}
 
   async findAllPaginated(
@@ -335,8 +339,27 @@ export class OrdersService {
         );
       }
 
-      // TODO in prod
-      //await this.sendOrderConfirmationEmail(savedOrder);
+      const clientUrl = this.configService.get<string>('FRONTEND_CLIENT_URL') ?? '';
+      const secureUrl = `${clientUrl}/order-confirmation/${finalOrder.orderNumber}?token=${finalOrder.verificationToken}`;
+      this.emailService.sendOrderConfirmation({
+        customerEmail: finalOrder.customerEmail,
+        customerName: finalOrder.customerName,
+        orderNumber: finalOrder.orderNumber,
+        items: finalOrder.items.map(i => ({
+          bouquetName: i.bouquetName,
+          quantity: i.quantity,
+          unitPrice: Number(i.unitPrice),
+          subtotal: Number(i.subtotal),
+        })),
+        totalAmount: Number(finalOrder.totalAmount),
+        deliveryPrice: Number(finalOrder.deliveryPrice),
+        finalAmount: Number(finalOrder.finalAmount),
+        deliveryType: finalOrder.deliveryType,
+        deliveryAddress: finalOrder.deliveryAddress,
+        deliveryDate: finalOrder.deliveryDate,
+        deliveryTime: finalOrder.deliveryTime,
+        secureUrl,
+      }).catch((err: unknown) => this.logger.error('Order confirmation email failed:', err));
 
       this.logger.log(
         `Commande créée: ${finalOrder.orderNumber} - ${finalOrder.customerEmail} - ${finalOrder.totalAmount}€`,
@@ -1116,17 +1139,4 @@ export class OrdersService {
     return result;
   }
 
-  /* private async sendOrderConfirmationEmail(order: Order): Promise<void> {
-    const secureUrl = `${process.env.FRONTEND_CLIENT_URL}/order-confirmation/${order.order_number}?token=${order.verification_token}`;
- 
-    // Email avec lien sécurisé
-    await this.emailService.sendOrderConfirmation({
-      customerEmail: order.customer_email,
-      customerName: order.customer_name,
-      orderNumber: order.order_number,
-      orderTotal: order.total,
-      orderDate: new Date(order.created_at).toLocaleDateString('fr-FR'),
-      secureUrl, // 👈 Lien avec token
-    });
-  } */
 }
