@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { DataSource, Repository } from 'typeorm';
 import { CreateProductDto } from './dto/create-product.dto';
 import { QueryProductsDto } from './dto/query-products.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
@@ -45,6 +45,7 @@ export class ProductsService {
     private readonly redisService: RedisService,
     @InjectRepository(StockMovement)
     private readonly stockMovementsRepository: Repository<StockMovement>,
+    private readonly dataSource: DataSource,
   ) {}
 
   // Public: Liste avec search, filters et pagination
@@ -275,11 +276,51 @@ export class ProductsService {
 
     await Promise.all([
       this.redisService.del(`product:${id}`),
+      this.redisService.del(`product:${id}:movements`),
       this.redisService.del('products:admin'),
       this.redisService.del('products:low_stock'),
       this.redisService.del('products:stats'),
     ]);
+
+    if (newStock >= product.stockAlertThreshold) {
+      await this.restoreBouquetsIfEligible(id);
+    }
+
     return this.findOne(id);
+  }
+
+  private async restoreBouquetsIfEligible(productId: string): Promise<void> {
+    // Une seule requête : bouquets out_of_stock avec ce produit ET tous leurs produits >= seuil
+    const eligible = await this.dataSource.query<{ id: string }[]>(
+      `SELECT DISTINCT b.id
+       FROM bouquets b
+       JOIN bouquet_compositions bc_target ON bc_target.bouquet_id = b.id
+       WHERE bc_target.product_id = $1
+         AND b.status = 'out_of_stock'
+         AND NOT EXISTS (
+           SELECT 1
+           FROM bouquet_compositions bc
+           JOIN products p ON p.id = bc.product_id
+           WHERE bc.bouquet_id = b.id
+             AND p.stock_quantity < p.stock_alert_threshold
+         )`,
+      [productId],
+    );
+
+    if (!eligible.length) return;
+
+    const eligibleIds = eligible.map((r) => r.id);
+
+    await this.dataSource.query(
+      `UPDATE bouquets SET status = 'available' WHERE id = ANY($1::uuid[])`,
+      [eligibleIds],
+    );
+
+    await this.redisService.del('bouquets:featured');
+
+    this.logger.log(
+      `${eligibleIds.length} bouquet(s) remis AVAILABLE après réapprovisionnement produit ${productId}`,
+    );
   }
 
   // Helper: Produits stock faible
@@ -315,31 +356,20 @@ export class ProductsService {
     const cached = await this.redisService.get<ProductStatsDto>(cacheKey);
     if (cached) return cached;
 
-    const [totalItems, lowStockItems, totalValueResult] = await Promise.all([
-      // Total produits disponibles
-      this.productsRepository.count({
-        where: { isAvailable: true },
-      }),
-
-      // Produits en stock faible
-      this.productsRepository
-        .createQueryBuilder('product')
-        .where('product.stock_quantity <= product.stock_alert_threshold')
-        .andWhere('product.is_available = :available', { available: true })
-        .getCount(),
-
-      // Valeur totale = SUM(stock_quantity * price)
-      this.productsRepository
-        .createQueryBuilder('product')
-        .select('SUM(product.stock_quantity * product.price)', 'totalValue')
-        .where('product.is_available = :available', { available: true })
-        .getRawOne<{ totalValue: string }>(),
-    ]);
+    const [row] = await this.dataSource.query<
+      { total_items: string; low_stock_count: string; total_value: string }[]
+    >(
+      `SELECT
+         COUNT(*) FILTER (WHERE is_available = true)                                              AS total_items,
+         COUNT(*) FILTER (WHERE is_available = true AND stock_quantity <= stock_alert_threshold)  AS low_stock_count,
+         COALESCE(SUM(stock_quantity * price) FILTER (WHERE is_available = true), 0)             AS total_value
+       FROM products`,
+    );
 
     const result: ProductStatsDto = {
-      totalItems,
-      lowStockCount: lowStockItems,
-      totalValue: parseFloat(totalValueResult?.totalValue ?? '0'),
+      totalItems: Number.parseInt(row?.total_items ?? '0', 10),
+      lowStockCount: Number.parseInt(row?.low_stock_count ?? '0', 10),
+      totalValue: Number.parseFloat(row?.total_value ?? '0'),
     };
 
     await this.redisService.set(cacheKey, result, 120); // 2 min
@@ -347,11 +377,18 @@ export class ProductsService {
   }
 
   async findStockMovements(productId: string): Promise<StockMovement[]> {
-    return this.stockMovementsRepository.find({
+    const cacheKey = `product:${productId}:movements`;
+    const cached = await this.redisService.get<StockMovement[]>(cacheKey);
+    if (cached) return cached;
+
+    const result = await this.stockMovementsRepository.find({
       where: { productId },
       relations: ['createdBy'],
       order: { createdAt: 'DESC' },
       take: 50,
     });
+
+    await this.redisService.set(cacheKey, result, 60); // 1 min
+    return result;
   }
 }
