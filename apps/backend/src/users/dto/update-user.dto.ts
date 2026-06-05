@@ -6,7 +6,6 @@ import {
   IsString,
   MinLength,
 } from 'class-validator';
-import { Column } from 'typeorm';
 import { Role } from '../entities/user.entity';
 
 export class UpdateUserDto {
@@ -30,7 +29,6 @@ export class UpdateUserDto {
   @IsOptional()
   role?: Role;
 
-  @Column({ name: 'is_active' })
   @IsBoolean()
   @IsOptional()
   isActive?: boolean;

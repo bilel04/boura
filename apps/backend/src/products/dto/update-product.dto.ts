@@ -1,15 +1,14 @@
 import {
-    IsArray,
-    IsBoolean,
-    IsIn,
-    IsNumber,
-    IsOptional,
-    IsString,
-    IsUrl,
-    Min,
-    MinLength
+  IsArray,
+  IsBoolean,
+  IsIn,
+  IsNumber,
+  IsOptional,
+  IsString,
+  IsUrl,
+  Min,
+  MinLength
 } from 'class-validator';
-import { Column } from 'typeorm';
 
 export class UpdateProductDto {
   @IsString()
@@ -27,13 +26,11 @@ export class UpdateProductDto {
   @IsOptional()
   price?: number;
 
-  @Column({name: 'stock_quantity'})
   @IsNumber()
   @Min(0, { message: 'La quantité en stock doit être positive' })
   @IsOptional()
   stockQuantity?: number;
 
-  @Column({name: 'stock_alert_threshold'})
   @IsNumber()
   @Min(1, { message: 'Le seuil d\'alerte doit être au moins 1' })
   @IsOptional()
@@ -51,7 +48,6 @@ export class UpdateProductDto {
   @IsOptional()
   images?: string[];
 
-  @Column({name: 'is_available'})
   @IsBoolean()
   @IsOptional()
   isAvailable?: boolean;

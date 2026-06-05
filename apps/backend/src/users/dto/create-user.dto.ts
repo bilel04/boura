@@ -8,7 +8,6 @@ import {
   IsBoolean,
 } from 'class-validator';
 import { Role } from '../entities/user.entity';
-import { Column } from 'typeorm';
 
 export class CreateUserDto {
   @IsEmail({}, { message: 'Email invalide' })
@@ -28,7 +27,6 @@ export class CreateUserDto {
   @IsEnum(Role, { message: 'Rôle invalide. Doit être ADMIN ou FLEURISTE' })
   role!: Role;
 
-  @Column({ name: 'is_active', default: true })
   @IsBoolean()
   @IsOptional()
   isActive?: boolean = true;
