@@ -51,7 +51,6 @@ async function sendWelcomeEmail(email: string, password: string) {
 
   if (!apiKey) {
     console.warn('  ⚠️  RESEND_API_KEY manquant — email non envoyé.');
-    console.log(`  📋 Mot de passe temporaire: ${password}`);
     return;
   }
 

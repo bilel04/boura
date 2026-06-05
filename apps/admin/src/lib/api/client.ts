@@ -10,14 +10,7 @@ const apiClient = axios.create({
 
 // Request interceptor
 apiClient.interceptors.request.use(
-  (config) => {
-    // Ajouter token si disponible
-    const token = localStorage.getItem("auth_token");
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
-    }
-    return config;
-  },
+  (config) => config,
   (error) => Promise.reject(error)
 );
 
@@ -27,10 +20,10 @@ apiClient.interceptors.response.use(
   (error) => {
     if (error.response?.status === 401) {
       // Rediriger vers login si unauthorized
-      if (typeof window !== "undefined") {
-        window.location.href = "/login";
+      if (globalThis.window !== undefined) {
+        globalThis.window.location.href = "/login";
       }
-    }
+    }   
     return Promise.reject(error);
   }
 );

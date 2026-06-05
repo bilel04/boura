@@ -11,7 +11,7 @@ import {
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
-import { BouquetsService } from './bouquets.service';
+import { BouquetsService, BOUQUET_SORT_OPTIONS, BouquetSortBy } from './bouquets.service';
 import { CreateBouquetDto } from './dto/create-bouquet.dto';
 import { UpdateBouquetDto } from './dto/update-bouquet.dto';
 import { AddCompositionDto } from './dto/add-composition.dto';
@@ -78,7 +78,9 @@ export class BouquetsPublicController {
           : undefined,
       minPrice: minPrice ? Number(minPrice) : undefined,
       maxPrice: maxPrice ? Number(maxPrice) : undefined,
-      sortBy: sortBy as any,
+      sortBy: (BOUQUET_SORT_OPTIONS as readonly string[]).includes(sortBy ?? '')
+        ? (sortBy as BouquetSortBy)
+        : undefined,
     });
   }
 
