@@ -9,7 +9,6 @@ import {
   Min,
   MinLength,
 } from 'class-validator';
-import { Column } from 'typeorm';
 
 export const UNIT = ['TIGE', 'BOUQUET', 'PIECE', 'PAPIER'] as const;
 export type UnitType = (typeof UNIT)[number];
@@ -31,13 +30,11 @@ export class CreateProductDto {
   @Min(0, { message: 'La valeur de stock maximale doit être positif' })
   maxStock!: number;
 
-  @Column({ name: 'stock_quantity' })
   @IsNumber()
   @Min(0, { message: 'La quantité en stock doit être positive' })
   @IsOptional()
   stockQuantity?: number = 0;
 
-  @Column({ name: 'stock_alert_threshold' })
   @IsNumber()
   @Min(1, { message: "Le seuil d'alerte doit être au moins 1" })
   @IsOptional()
@@ -54,7 +51,6 @@ export class CreateProductDto {
   @IsOptional()
   images?: string[];
 
-  @Column({ name: 'is_available' })
   @IsBoolean()
   @IsOptional()
   isAvailable: boolean = true;

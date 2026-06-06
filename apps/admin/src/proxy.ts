@@ -8,7 +8,10 @@ export async function proxy(request: NextRequest) {
     secret: process.env.NEXTAUTH_SECRET,
   });
 
-  const isLoginPage = request.nextUrl.pathname.startsWith("/login");
+  const { pathname } = request.nextUrl;
+  const isLoginPage = pathname.startsWith("/login");
+  const isChangePasswordPage = pathname.startsWith("/change-password");
+
   if (!token && !isLoginPage) {
     return NextResponse.redirect(new URL("/login", request.url));
   }
@@ -17,9 +20,17 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL("/", request.url));
   }
 
+  if (token?.mustChangePassword && !isChangePasswordPage) {
+    return NextResponse.redirect(new URL("/change-password", request.url));
+  }
+
+  if (token && !token.mustChangePassword && isChangePasswordPage) {
+    return NextResponse.redirect(new URL("/dashboard", request.url));
+  }
+
   return NextResponse.next();
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|api/auth|.*\\.svg|.*\\.png|.*\\.jpg|.*\\.ico|.*\\.webmanifest).*)",],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|api/auth|.*\\.svg|.*\\.png|.*\\.jpg|.*\\.ico|.*\\.webmanifest).*)"],
 };

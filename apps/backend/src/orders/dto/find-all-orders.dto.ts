@@ -1,7 +1,8 @@
 import { IsDateString, IsEnum, IsInt, IsOptional, IsString, Min } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { OrderStatus, PaymentStatus } from '../entities/order.entity';
+import { OrderStatus } from '../entities/order.entity';
+import { PaymentStatus } from '../enums/payment-status.enum';
 
 export class FindAllOrdersDto {
   @ApiPropertyOptional({ enum: OrderStatus, description: 'Filtrer par statut' })

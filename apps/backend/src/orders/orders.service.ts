@@ -4,9 +4,11 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DeliveryZonesService } from 'src/delivery-zones/delivery-zones.service';
+import { EmailService } from 'src/email/email.service';
 import {
   LOW_STOCK_EVENT,
   LowStockEvent,
@@ -56,8 +58,8 @@ import {
   Order,
   OrderSource,
   OrderStatus,
-  PaymentStatus,
 } from './entities/order.entity';
+import { PaymentStatus } from './enums/payment-status.enum';
 import {
   DailyPaymentItemDto,
   DailyPaymentsSummaryDto,
@@ -87,6 +89,8 @@ export class OrdersService {
     private readonly eventEmitter: EventEmitter2,
     @InjectRepository(OrderPayment)
     private readonly orderPaymentsRepository: Repository<OrderPayment>,
+    private readonly emailService: EmailService,
+    private readonly configService: ConfigService,
   ) {}
 
   async findAllPaginated(
@@ -203,21 +207,44 @@ export class OrdersService {
         ) ?? 0;
 
       if (createOrderDto.items) {
-        // 1. Vérifier stock pour tous les items
+        // 1. Batch load : tous les bouquets + produits custom en 2 requêtes parallèles
+        const bouquetItemIds = [
+          ...new Set(
+            createOrderDto.items
+              .filter((i) => i.productType === 'BOUQUET' && i.bouquetId)
+              .map((i) => i.bouquetId!),
+          ),
+        ];
+        const customProductIds = [
+          ...new Set(
+            createOrderDto.items
+              .filter((i) => i.productType !== 'BOUQUET' && i.customComposition?.length)
+              .flatMap((i) => i.customComposition!.map((c) => c.productId)),
+          ),
+        ];
+
+        const [bouquets, customProducts] = await Promise.all([
+          bouquetItemIds.length
+            ? manager.find(Bouquet, {
+                where: { id: In(bouquetItemIds) },
+                relations: ['compositions', 'compositions.product'],
+              })
+            : Promise.resolve([]),
+          customProductIds.length
+            ? manager.find(Product, { where: { id: In(customProductIds) } })
+            : Promise.resolve([]),
+        ]);
+
+        const bouquetMap = new Map<string, Bouquet>(bouquets.map((b) => [b.id, b]));
+        const customProductMap = new Map<string, Product>(customProducts.map((p) => [p.id, p]));
+
+        // 1b. Vérifier le stock en mémoire — 0 requête supplémentaire
         for (const item of createOrderDto.items) {
           if (item.productType === 'BOUQUET') {
-            const bouquet = await manager.findOne(Bouquet, {
-              where: { id: item.bouquetId },
-              relations: ['compositions', 'compositions.product'],
-            });
-
+            const bouquet = bouquetMap.get(item.bouquetId!);
             if (!bouquet) {
-              throw new NotFoundException(
-                `Bouquet ${item.bouquetId} introuvable`,
-              );
+              throw new NotFoundException(`Bouquet ${item.bouquetId} introuvable`);
             }
-
-            // Vérifier stock de chaque produit du bouquet
             for (const comp of bouquet.compositions) {
               const requiredQty = comp.quantity * item.quantity;
               if (comp.product.stockQuantity < requiredQty) {
@@ -227,19 +254,12 @@ export class OrdersService {
               }
             }
           } else {
-            // Custom composition
             if (item.customComposition && item.customComposition.length > 0) {
               for (const comp of item.customComposition) {
-                const product = await manager.findOne(Product, {
-                  where: { id: comp.productId },
-                });
-
+                const product = customProductMap.get(comp.productId);
                 if (!product) {
-                  throw new NotFoundException(
-                    `Produit ${comp.productId} introuvable`,
-                  );
+                  throw new NotFoundException(`Produit ${comp.productId} introuvable`);
                 }
-
                 if (product.stockQuantity < comp.quantity) {
                   throw new BadRequestException(
                     `Stock insuffisant pour ${comp.productName}. Disponible: ${product.stockQuantity}, Requis: ${comp.quantity}`,
@@ -273,8 +293,9 @@ export class OrdersService {
 
       const savedOrder = await manager.save(order);
 
-      // 3. Créer les order_items
+      // 3. Créer les order_items — batch INSERT (1 requête)
       if (createOrderDto.items) {
+        const itemsToInsert: OrderItem[] = [];
         for (const itemDto of createOrderDto.items) {
           let productType = itemDto.productType ?? ProductType.BOUQUET;
           let bouquetId = itemDto.bouquetId;
@@ -297,7 +318,7 @@ export class OrdersService {
             customComposition = undefined;
           }
 
-          await manager.save(
+          itemsToInsert.push(
             manager.create(OrderItem, {
               orderId: savedOrder.id,
               productType,
@@ -310,6 +331,9 @@ export class OrdersService {
               subtotal: itemDto.quantity * itemDto.unitPrice,
             }),
           );
+        }
+        if (itemsToInsert.length > 0) {
+          await manager.insert(OrderItem, itemsToInsert);
         }
       }
       this.eventEmitter.emit(
@@ -335,8 +359,27 @@ export class OrdersService {
         );
       }
 
-      // TODO in prod
-      //await this.sendOrderConfirmationEmail(savedOrder);
+      const clientUrl = this.configService.get<string>('FRONTEND_CLIENT_URL') ?? '';
+      const secureUrl = `${clientUrl}/order-confirmation/${finalOrder.orderNumber}?token=${finalOrder.verificationToken}`;
+      this.emailService.sendOrderConfirmation({
+        customerEmail: finalOrder.customerEmail,
+        customerName: finalOrder.customerName,
+        orderNumber: finalOrder.orderNumber,
+        items: finalOrder.items.map(i => ({
+          bouquetName: i.bouquetName,
+          quantity: i.quantity,
+          unitPrice: Number(i.unitPrice),
+          subtotal: Number(i.subtotal),
+        })),
+        totalAmount: Number(finalOrder.totalAmount),
+        deliveryPrice: Number(finalOrder.deliveryPrice),
+        finalAmount: Number(finalOrder.finalAmount),
+        deliveryType: finalOrder.deliveryType,
+        deliveryAddress: finalOrder.deliveryAddress,
+        deliveryDate: finalOrder.deliveryDate,
+        deliveryTime: finalOrder.deliveryTime,
+        secureUrl,
+      }).catch((err: unknown) => this.logger.error('Order confirmation email failed:', err));
 
       this.logger.log(
         `Commande créée: ${finalOrder.orderNumber} - ${finalOrder.customerEmail} - ${finalOrder.totalAmount}€`,
@@ -592,13 +635,16 @@ export class OrdersService {
 
     const savedBouquet = await manager.save(bouquet);
 
-    for (const comp of composition) {
-      await manager.save(
-        manager.create(BouquetComposition, {
-          bouquetId: savedBouquet.id,
-          productId: comp.productId,
-          quantity: comp.quantity,
-        }),
+    if (composition.length > 0) {
+      await manager.insert(
+        BouquetComposition,
+        composition.map((comp) =>
+          manager.create(BouquetComposition, {
+            bouquetId: savedBouquet.id,
+            productId: comp.productId,
+            quantity: comp.quantity,
+          }),
+        ),
       );
     }
 
@@ -616,6 +662,8 @@ export class OrdersService {
     order: Order,
     existingManager?: EntityManager,
   ): Promise<void> {
+    let affectedBouquetIds: string[] = [];
+
     const execute = async (manager: EntityManager): Promise<void> => {
       // ── 1. Charger la commande avec ses items ──────────────────────────────
       const fullOrder = await manager.findOne(Order, {
@@ -705,6 +753,7 @@ export class OrdersService {
       await manager.insert(StockMovement, movements);
 
       // ── 7. Émettre LOW_STOCK en mémoire — 0 requête supplémentaire ─────────
+      const lowStockProductIds: string[] = [];
       for (const product of products) {
         const deducted = deductions.get(product.id) ?? 0;
         const newQty = Math.max(0, product.stockQuantity - deducted);
@@ -719,6 +768,28 @@ export class OrdersService {
             }),
           );
         }
+        if (newQty < product.stockAlertThreshold) {
+          lowStockProductIds.push(product.id);
+        }
+      }
+
+      // ── 8. Masquer les bouquets contenant un produit strictement sous seuil ─
+      if (lowStockProductIds.length > 0) {
+        const rows = await manager.query<{ bouquet_id: string }[]>(
+          `SELECT DISTINCT bouquet_id
+           FROM bouquet_compositions
+           WHERE product_id = ANY($1::uuid[])`,
+          [lowStockProductIds],
+        );
+        affectedBouquetIds = rows.map((r) => r.bouquet_id);
+        if (affectedBouquetIds.length > 0) {
+          await manager.query(
+            `UPDATE bouquets
+             SET is_featured = false, status = 'out_of_stock'
+             WHERE id = ANY($1::uuid[])`,
+            [affectedBouquetIds],
+          );
+        }
       }
     };
 
@@ -726,6 +797,13 @@ export class OrdersService {
       await execute(existingManager);
     } else {
       await this.dataSource.transaction(execute);
+    }
+
+    if (affectedBouquetIds.length > 0) {
+      await this.redisService.del('bouquets:featured');
+      this.logger.log(
+        `${affectedBouquetIds.length} bouquet(s) masqués (out_of_stock) suite au stock bas — commande ${order.orderNumber}`,
+      );
     }
 
     this.logger.log(
@@ -785,7 +863,8 @@ export class OrdersService {
 
       const savedOrder = await manager.save(order);
 
-      // ─── 3. Items ──────────────────────────────────────────────────────────
+      // ─── 3. Items — batch INSERT (1 requête) ──────────────────────────────
+      const walkInItems: OrderItem[] = [];
       for (const itemDto of dto.items ?? []) {
         let productType = itemDto.productType ?? ProductType.BOUQUET;
         let bouquetId = itemDto.bouquetId;
@@ -808,7 +887,7 @@ export class OrdersService {
           customComposition = undefined;
         }
 
-        await manager.save(
+        walkInItems.push(
           manager.create(OrderItem, {
             orderId: savedOrder.id,
             productType,
@@ -821,6 +900,9 @@ export class OrdersService {
             subtotal: itemDto.quantity * itemDto.unitPrice,
           }),
         );
+      }
+      if (walkInItems.length > 0) {
+        await manager.insert(OrderItem, walkInItems);
       }
 
       // ─── 4. Déduction stock ────────────────────────────────────────────────
@@ -887,6 +969,7 @@ export class OrdersService {
         .where('order_id = :orderId', { orderId: draft.id })
         .execute();
 
+      const draftItems: OrderItem[] = [];
       for (const itemDto of dto.items) {
         let productType = itemDto.productType ?? ProductType.BOUQUET;
         let bouquetId = itemDto.bouquetId;
@@ -909,7 +992,7 @@ export class OrdersService {
           customComposition = undefined;
         }
 
-        await manager.save(
+        draftItems.push(
           manager.create(OrderItem, {
             orderId: draftId,
             productType,
@@ -922,6 +1005,9 @@ export class OrdersService {
             subtotal: itemDto.quantity * itemDto.unitPrice,
           }),
         );
+      }
+      if (draftItems.length > 0) {
+        await manager.insert(OrderItem, draftItems);
       }
 
       const itemsSubtotal = dto.items.reduce(
@@ -1116,17 +1202,4 @@ export class OrdersService {
     return result;
   }
 
-  /* private async sendOrderConfirmationEmail(order: Order): Promise<void> {
-    const secureUrl = `${process.env.FRONTEND_CLIENT_URL}/order-confirmation/${order.order_number}?token=${order.verification_token}`;
- 
-    // Email avec lien sécurisé
-    await this.emailService.sendOrderConfirmation({
-      customerEmail: order.customer_email,
-      customerName: order.customer_name,
-      orderNumber: order.order_number,
-      orderTotal: order.total,
-      orderDate: new Date(order.created_at).toLocaleDateString('fr-FR'),
-      secureUrl, // 👈 Lien avec token
-    });
-  } */
 }

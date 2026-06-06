@@ -1,4 +1,4 @@
-import { Body, Controller, HttpCode, HttpStatus, Post } from '@nestjs/common';
+import { Body, Controller, HttpCode, HttpStatus, Logger, Post } from '@nestjs/common';
 import { Public } from 'src/auth/decorators/public.decorator';
 import { ContactDto } from './dto/contact.dto';
 import { EmailService } from './email.service';
@@ -7,6 +7,8 @@ import { ApiResponse } from '@nestjs/swagger/dist/decorators/api-response.decora
 
 @Controller('email')
 export class EmailsPublicController {
+  private readonly logger = new Logger(EmailsPublicController.name);
+
   constructor(private readonly emailService: EmailService) {}
 
   @Public()
@@ -38,9 +40,9 @@ export class EmailsPublicController {
   })
   async sendContactEmail(@Body() dto: ContactDto) {
     await this.emailService.sendContactEmail(dto);
-   /*  this.emailService.sendContactConfirmation(contactDto).catch((err) => {
-      console.error('Failed to send confirmation email:', err);
-    }); */
+    this.emailService.sendContactConfirmation(dto).catch((err: unknown) => {
+      this.logger.error('Failed to send confirmation email', err);
+    });
 
     return {
       success: true,

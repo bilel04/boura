@@ -7,7 +7,7 @@ import {
   Min,
 } from 'class-validator';
 import { PaymentMethod } from 'src/orders/entities/order-payment.entity';
-import { PaymentStatus } from 'src/orders/entities/order.entity';
+import { PaymentStatus } from 'src/orders/enums/payment-status.enum';
 
 export class CreateOrderPaymentDto {
   @IsNumber()

@@ -7,6 +7,7 @@ import {
   BeforeInsert,
   BeforeUpdate,
 } from 'typeorm';
+import { slugify } from '../../common/utils/slugify';
 
 @Entity('categories')
 export class Category {
@@ -37,25 +38,11 @@ export class Category {
   @UpdateDateColumn({ name: 'updated_at' })
   updatedAt?: Date;
 
-  // Hook: Générer slug automatiquement depuis name si non fourni
   @BeforeInsert()
   @BeforeUpdate()
   generateSlug() {
     if (!this.slug && this.name) {
-      this.slug = this.slugify(this.name);
+      this.slug = slugify(this.name);
     }
-  }
-
-  // Helper: Convertir string en slug
-  private slugify(text: string): string {
-    return text
-      .toString()
-      .toLowerCase()
-      .trim()
-      .replace(/\s+/g, '-') // Remplacer espaces par -
-      .replace(/[^\w\-]+/g, '') // Supprimer caractères non-alphanumériques
-      .replace(/\-\-+/g, '-') // Remplacer -- par -
-      .replace(/^-+/, '') // Trim - au début
-      .replace(/-+$/, ''); // Trim - à la fin
   }
 }

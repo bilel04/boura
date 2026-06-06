@@ -47,6 +47,7 @@ export const authOptions: AuthOptions = {
             role: data.user.role,
             accessToken: data.accessToken,
             refreshToken: data.refreshToken,
+            mustChangePassword: data.user.mustChangePassword ?? false,
           };
         } catch (error) {
           if (error instanceof Error) throw error;
@@ -59,7 +60,7 @@ export const authOptions: AuthOptions = {
   callbacks: {
     async redirect({ url, baseUrl }) {
       if (url.startsWith(baseUrl)) return url;
-      if (url.startsWith("http")) return url;
+      if (url.startsWith("/")) return `${baseUrl}${url}`;
       return baseUrl;
     },
 
@@ -76,6 +77,7 @@ export const authOptions: AuthOptions = {
           accessTokenExpires: Date.now() + ACCESS_TOKEN_LIFETIME_MS,
           role: user.role,
           id: user.id,
+          mustChangePassword: user.mustChangePassword,
         };
       }
 
@@ -93,6 +95,7 @@ export const authOptions: AuthOptions = {
       session.accessTokenExpires = token.accessTokenExpires;
       session.user.role = token.role;
       session.user.id = token.id;
+      session.user.mustChangePassword = token.mustChangePassword;
       session.error = token.error;
       return session;
     },
@@ -105,6 +108,6 @@ export const authOptions: AuthOptions = {
 
   session: {
     strategy: "jwt",
-    maxAge: 7 * 24 * 60 * 60, // 7 days — matches refresh token lifetime
+    maxAge: 24 * 60 * 60, // 24h  — matches refresh token lifetime
   },
 };

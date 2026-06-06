@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { signIn } from "next-auth/react";
+import { signIn, getSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { loginSchema, type LoginDto } from "@/schemas/auth.schema";
 import {
@@ -62,7 +62,12 @@ export function LoginForm() {
         return;
       }
 
-      router.push("/dashboard");
+      const session = await getSession();
+      if (session?.user?.mustChangePassword) {
+        router.push("/change-password");
+      } else {
+        router.push("/dashboard");
+      }
     } catch {
       setServerError("Une erreur est survenue. Veuillez réessayer.");
     }

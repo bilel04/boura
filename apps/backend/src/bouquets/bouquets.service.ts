@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { Category } from '../categories/entities/category.entity';
 import { Product } from '../products/entities/product.entity';
 import { AddCompositionDto } from './dto/add-composition.dto';
@@ -15,6 +15,30 @@ import { BouquetComposition } from './entities/bouquet-composition.entity';
 import { Bouquet, BouquetStatus } from './entities/bouquet.entity';
 import { RedisService } from 'src/redis/redis.service';
 
+export const BOUQUET_SORT_OPTIONS = [
+  'price_asc',
+  'price_desc',
+  'name_asc',
+  'name_desc',
+  'newest',
+] as const;
+
+export type BouquetSortBy = (typeof BOUQUET_SORT_OPTIONS)[number];
+
+type BouquetImages = { thumbnail?: string; main?: string } | null;
+
+export interface SearchAdminItem {
+  id: string;
+  name: string;
+  calculatedPrice: number;
+  thumbnail: string | null;
+}
+
+export interface SearchAdminResult {
+  data: SearchAdminItem[];
+  pagination: { page: number; limit: number; total: number; hasMore: boolean };
+}
+
 interface FindAllParams {
   page: number;
   limit: number;
@@ -22,7 +46,7 @@ interface FindAllParams {
   categories?: string[];
   minPrice?: number;
   maxPrice?: number;
-  sortBy?: 'price_asc' | 'price_desc' | 'name_asc' | 'name_desc' | 'newest';
+  sortBy?: BouquetSortBy;
 }
 
 interface FindAllAdminParams {
@@ -127,7 +151,9 @@ export class BouquetsService {
     }
 
     // Query builder
-    const query = this.bouquetsRepository.createQueryBuilder('bouquet');
+    const query = this.bouquetsRepository
+      .createQueryBuilder('bouquet')
+      .where('bouquet.status = :status', { status: BouquetStatus.AVAILABLE });
 
     // Filtre recherche
     if (search) {
@@ -213,6 +239,10 @@ export class BouquetsService {
 
   // Public: Liste bouquets actifs (optionnel: filter par catégorie)
   async findAllPublic(categorySlug?: string): Promise<Bouquet[]> {
+    const cacheKey = `bouquets:public:${categorySlug ?? 'all'}`;
+    const cached: Bouquet[] | null = await this.redisService.get(cacheKey);
+    if (cached) return cached;
+
     const queryBuilder = this.bouquetsRepository
       .createQueryBuilder('bouquet')
       .leftJoinAndSelect('bouquet.category', 'category')
@@ -226,17 +256,20 @@ export class BouquetsService {
       queryBuilder.andWhere('category.slug = :slug', { slug: categorySlug });
     }
 
-    return queryBuilder
+    const result = await queryBuilder
       .orderBy('bouquet.is_featured', 'DESC')
       .addOrderBy('bouquet.created_at', 'DESC')
       .getMany();
+
+    await this.redisService.set(cacheKey, result, 300); // 5 min
+    return result;
   }
 
   // Public: Bouquets featured
   async findFeatured(): Promise<Bouquet[]> {
     const cacheKey = 'bouquets:featured';
 
-    const cached: any = await this.redisService.get(cacheKey);
+    const cached: Bouquet[] | null = await this.redisService.get(cacheKey);
     if (cached) return cached;
 
     const featuredBouquets = await this.bouquetsRepository.find({
@@ -252,26 +285,47 @@ export class BouquetsService {
 
   // Admin: Recherche bouquets pour autocomplete (avec calculatedPrice)
   async searchAdmin(q: string, page: number, limit: number) {
-    const query = this.bouquetsRepository
-      .createQueryBuilder('bouquet')
-      .leftJoinAndSelect('bouquet.compositions', 'compositions')
-      .leftJoinAndSelect('compositions.product', 'product')
-      .where('bouquet.name ILIKE :q', { q: `%${q}%` })
-      .andWhere('bouquet.status = :available', { available: 'available' })
-      .orderBy('bouquet.name', 'ASC')
-      .skip((page - 1) * limit)
-      .take(limit);
+    const cacheKey = `bouquets:search:${q}:${page}:${limit}`;
+    const cached = await this.redisService.get<SearchAdminResult>(cacheKey);
+    if (cached) return cached;
 
-    const [bouquets, total] = await query.getManyAndCount();
+    // Factories partagées — évite de dupliquer les conditions WHERE
+    const buildBase = () =>
+      this.bouquetsRepository
+        .createQueryBuilder('bouquet')
+        .where('bouquet.name ILIKE :q', { q: `%${q}%` })
+        .andWhere('bouquet.status = :available', { available: 'available' });
 
-    const data = bouquets.map((b) => ({
-      id: b.id,
-      name: b.name,
-      calculatedPrice: b.calculated_price,
-      thumbnail: b.images?.thumbnail ?? b.images?.main ?? null,
+    // Prix calculé inline via sous-requête — supprime les 2 joins profonds
+    const [total, raw] = await Promise.all([
+      buildBase().getCount(),
+      buildBase()
+        .select('bouquet.id', 'id')
+        .addSelect('bouquet.name', 'name')
+        .addSelect('bouquet.images', 'images')
+        .addSelect(
+          `COALESCE(bouquet.price, (
+            SELECT SUM(p.price * bc.quantity)
+            FROM bouquet_compositions bc
+            JOIN products p ON p.id = bc.product_id
+            WHERE bc.bouquet_id = bouquet.id
+          ))`,
+          'calculatedPrice',
+        )
+        .orderBy('bouquet.name', 'ASC')
+        .skip((page - 1) * limit)
+        .take(limit)
+        .getRawMany<{ id: string; name: string; images: BouquetImages; calculatedPrice: string }>(),
+    ]);
+
+    const data = raw.map((r) => ({
+      id: r.id,
+      name: r.name,
+      calculatedPrice: Number.parseFloat(r.calculatedPrice) || 0,
+      thumbnail: r.images?.thumbnail ?? r.images?.main ?? null,
     }));
 
-    return {
+    const result = {
       data,
       pagination: {
         page,
@@ -280,6 +334,9 @@ export class BouquetsService {
         hasMore: page * limit < total,
       },
     };
+
+    await this.redisService.set(cacheKey, result, 30); // 30s — autocomplete
+    return result;
   }
 
   async findOne(id: string): Promise<Bouquet> {
@@ -344,11 +401,28 @@ export class BouquetsService {
 
     const savedBouquet = await this.bouquetsRepository.save(bouquet);
 
-    // Ajouter compositions si fournies
+    // Ajouter compositions si fournies — batch INSERT (1 requête)
     if (compositions && compositions.length > 0) {
+      const productIds = compositions.map((c) => c.productId);
+      const products = await this.productsRepository.find({
+        where: { id: In(productIds) },
+        select: ['id'],
+      });
+      const foundIds = new Set(products.map((p) => p.id));
       for (const comp of compositions) {
-        await this.addComposition(savedBouquet.id, comp);
+        if (!foundIds.has(comp.productId)) {
+          throw new NotFoundException(`Produit avec ID ${comp.productId} introuvable`);
+        }
       }
+      await this.compositionsRepository.insert(
+        compositions.map((comp) =>
+          this.compositionsRepository.create({
+            bouquetId: savedBouquet.id,
+            productId: comp.productId,
+            quantity: comp.quantity,
+          }),
+        ),
+      );
     }
 
     const result = await this.findOne(savedBouquet.id);
@@ -380,6 +454,7 @@ export class BouquetsService {
     await Promise.all([
       this.redisService.del(`bouquet:${id}`),
       this.redisService.del('bouquets:featured'),
+      this.redisService.del('bouquets:public:all'),
     ]);
 
     return this.findOne(id);
@@ -394,6 +469,7 @@ export class BouquetsService {
     await Promise.all([
       this.redisService.del(`bouquet:${id}`),
       this.redisService.del('bouquets:featured'),
+      this.redisService.del('bouquets:public:all'),
     ]);
 
     return {
@@ -438,6 +514,7 @@ export class BouquetsService {
     await Promise.all([
       this.redisService.del(`bouquet:${bouquetId}`),
       this.redisService.del('bouquets:featured'),
+      this.redisService.del('bouquets:public:all'),
     ]);
 
     return saved;
@@ -465,6 +542,7 @@ export class BouquetsService {
     await Promise.all([
       this.redisService.del(`bouquet:${bouquetId}`),
       this.redisService.del('bouquets:featured'),
+      this.redisService.del('bouquets:public:all'),
     ]);
 
     return {

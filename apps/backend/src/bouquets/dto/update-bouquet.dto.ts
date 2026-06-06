@@ -10,11 +10,9 @@ import {
   IsUrl,
   IsEnum,
 } from 'class-validator';
-import { Column } from 'typeorm';
 import { BouquetStatus } from '../entities/bouquet.entity';
 
 export class UpdateBouquetDto {
-  @Column({ name: 'category_id' })
   @IsUUID('4', { message: 'Category ID doit être un UUID valide' })
   @IsOptional()
   categoryId?: string;
@@ -45,7 +43,6 @@ export class UpdateBouquetDto {
     thumbnail?: string;
   };
 
-  @Column({ name: 'is_featured' })
   @IsBoolean()
   @IsOptional()
   isFeatured?: boolean;

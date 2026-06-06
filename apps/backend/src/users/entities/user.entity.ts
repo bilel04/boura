@@ -37,6 +37,9 @@ export class User {
   @Column({ default: true, name: 'is_active' })
   isActive!: boolean;
 
+  @Column({ default: false, name: 'must_change_password' })
+  mustChangePassword!: boolean;
+
   @Column({ type: 'timestamp', nullable: true, name: 'last_login_at' })
   lastLoginAt?: Date;
 

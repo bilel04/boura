@@ -12,24 +12,20 @@ import {
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
-import { Column } from 'typeorm';
 import { DeliveryType, OrderSource } from '../entities/order.entity';
 import { OrderItemDto } from './create-order.dto';
 
 export class CreateDraftOrderDto {
   // ─── Coordonnées client ────────────────────────────────────────────────────
 
-  @Column({ name: 'customer_name' })
   @IsString()
   @IsNotEmpty()
   customerName!: string;
 
-  @Column({ name: 'customer_email' })
   @IsEmail()
   @IsOptional()
   customerEmail?: string; // optionnel — client peut donner juste son téléphone
 
-  @Column({ name: 'customer_phone' })
   @Matches(/^\d{2}\s?\d{3}\s?\d{3}$/, {
     message: 'Format téléphone invalide. Ex: 23 345 678',
   })
@@ -37,25 +33,20 @@ export class CreateDraftOrderDto {
 
   // ─── Livraison ─────────────────────────────────────────────────────────────
 
-  @Column({ type: 'enum', enum: DeliveryType, name: 'delivery_type' })
   @IsEnum(DeliveryType)
   deliveryType!: DeliveryType;
 
-  @Column({ name: 'delivery_address' })
   @IsString()
   @IsOptional()
   deliveryAddress?: string;
 
-  @Column({ name: 'delivery_date' })
   @IsDateString()
   deliveryDate!: string; // date de livraison prévue — requis même en DRAFT
 
-  @Column({ name: 'delivery_time' })
   @IsString()
   @IsOptional()
   deliveryTime?: string;
 
-  @Column({ name: 'delivery_notes' })
   @IsString()
   @IsOptional()
   deliveryNotes?: string;

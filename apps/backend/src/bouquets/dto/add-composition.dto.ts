@@ -1,8 +1,6 @@
 import { IsNumber, IsUUID, Min } from 'class-validator';
-import { Column } from 'typeorm';
 
 export class AddCompositionDto {
-  @Column({ name: 'product_id' })
   @IsUUID('4', { message: 'Product ID doit être un UUID valide' })
   productId!: string;
 

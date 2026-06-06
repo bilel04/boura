@@ -7,8 +7,7 @@ import {
   IsEnum,
 } from 'class-validator';
 import { Type } from 'class-transformer';
-import { Column } from 'typeorm';
-import { PaymentStatus } from 'src/orders/entities/order.entity';
+import { PaymentStatus } from 'src/orders/enums/payment-status.enum';
 
 export class DailyStatDto {
   @IsNumber()
@@ -37,36 +36,28 @@ export class WeeklySaleDto {
 }
 
 export class RecentOrderDto {
-  @Column({ name: 'order_number' })
   @IsString()
   orderNumber!: string; // order_number
 
-  @Column({ name: 'customer_name' })
   @IsString()
   customerName!: string; 
 
-  @Column({ name: 'customer_email' })
   @IsString()
   customerEmail!: string; 
 
-  @Column({ name: 'customer_phone' })
   @IsString()
   customerPhone!: string; 
 
-  @Column({ name: 'delivery_zone' })
   @IsString()
   @IsOptional()
   deliveryZone?: string
 
-  @Column()
   @IsString()
   status!: string;
 
-  @Column({ name: 'payment_status' })
   @IsEnum(PaymentStatus)
   paymentStatus!: PaymentStatus;
 
-  @Column({ name: 'total_amount' })
   @IsNumber()
   totalAmount!: number;
 

@@ -1,18 +1,18 @@
 "use client";
 
-import { Clock, Mail, MapPin, Phone, Send, Sparkles } from "lucide-react";
+import { Clock, Mail, MapPin, Phone, Send, Sparkles, CheckCircle, AlertCircle } from "lucide-react";
 import { useEffect, useState } from "react";
+import { sendContactMessage } from "@/lib/api/contact-service";
+import { ApiError } from "@/lib/api/client";
+
+const EMPTY_FORM = { name: "", email: "", phone: "", subject: "", message: "" };
 
 export default function ContactPage() {
   const [isVisible, setIsVisible] = useState(false);
-  const [formData, setFormData] = useState({
-    name: "",
-    email: "",
-    phone: "",
-    subject: "",
-    message: "",
-  });
+  const [formData, setFormData] = useState(EMPTY_FORM);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [success, setSuccess] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     setIsVisible(true);
@@ -21,9 +21,24 @@ export default function ContactPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
+    setError(null);
+    setSuccess(false);
 
-    // TODO: brancher l'API contact en production
-    setIsSubmitting(false);
+    try {
+      await sendContactMessage({
+        name: formData.name,
+        email: formData.email,
+        phone: formData.phone || undefined,
+        subject: formData.subject,
+        message: formData.message,
+      });
+      setSuccess(true);
+      setFormData(EMPTY_FORM);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Une erreur est survenue. Veuillez réessayer.");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleChange = (
@@ -181,6 +196,23 @@ export default function ContactPage() {
               <h2 className="text-2xl font-bold text-gray-900 mb-6">
                 Envoyez-nous un message
               </h2>
+
+              {success && (
+                <div className="mb-6 flex items-start gap-3 rounded-lg bg-green-50 border border-green-200 px-4 py-3 text-sm text-green-800">
+                  <CheckCircle className="w-5 h-5 mt-0.5 shrink-0 text-green-600" />
+                  <div>
+                    <p className="font-semibold">Message envoyé !</p>
+                    <p className="mt-0.5 text-green-700">Nous vous répondrons dans les 24h.</p>
+                  </div>
+                </div>
+              )}
+
+              {error && (
+                <div className="mb-6 flex items-start gap-3 rounded-lg bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-800">
+                  <AlertCircle className="w-5 h-5 mt-0.5 shrink-0 text-red-600" />
+                  <span>{error}</span>
+                </div>
+              )}
 
               <form onSubmit={handleSubmit} className="space-y-5">
                 {/* Nom */}

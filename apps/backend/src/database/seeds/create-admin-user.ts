@@ -1,51 +1,89 @@
 import { DataSource } from 'typeorm';
 import * as bcrypt from 'bcryptjs';
-import { dataSourceOptions } from '../../typeorm.config';
+import { randomBytes } from 'node:crypto';
+import { Resend } from 'resend';
 import { User, Role } from '../../users/entities/user.entity';
 
-async function createAdminUser() {
-  const dataSource = new DataSource(dataSourceOptions);
-  await dataSource.initialize();
+function generatePassword(length = 12): string {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789!@#$%';
+  return Array.from(randomBytes(length))
+    .map((b) => chars[b % chars.length])
+    .join('');
+}
 
+export async function createAdminUser(dataSource: DataSource) {
   const userRepository = dataSource.getRepository(User);
 
-  // Vérifier si admin existe
-  const existingAdmin = await userRepository.findOne({
-    where: { email: 'admin@boura.tn' },
-  });
-
-  if (existingAdmin) {
-    console.log('✅ Admin user already exists');
-    await dataSource.destroy();
-    return;
-  }
-
-  const password = process.env.ADMIN_PASSWORD;
-  if (!password) {
-    console.error('❌ ADMIN_PASSWORD env variable is required to seed the admin user.');
+  const email = process.env.ADMIN_EMAIL;
+  if (!email) {
+    console.error('❌ ADMIN_EMAIL env variable is required.');
     process.exit(1);
   }
 
-  const passwordHash = await bcrypt.hash(password, 10);
+  const existing = await userRepository.findOne({ where: { email } });
+  if (existing) {
+    console.log(`  ⏭️  Admin "${email}" existe déjà`);
+    return;
+  }
+
+  const plainPassword = generatePassword();
+  const passwordHash = await bcrypt.hash(plainPassword, 10);
 
   const admin = userRepository.create({
-    email: 'admin@boura.tn',
+    email,
     passwordHash,
     name: 'Admin Boura',
     role: Role.ADMIN,
     isActive: true,
+    mustChangePassword: true,
   });
 
   await userRepository.save(admin);
+  console.log(`  ✅ Admin créé: ${admin.email} (role: ${admin.role})`);
 
-  console.log('✅ Admin user created:');
-  console.log('  Email:', admin.email);
-  console.log('  Role:', admin.role);
-
-  await dataSource.destroy();
+  await sendWelcomeEmail(email, plainPassword);
 }
 
-createAdminUser().catch((error) => {
-  console.error('❌ Error:', error);
-  process.exit(1);
-});
+async function sendWelcomeEmail(email: string, password: string) {
+  const apiKey = process.env.RESEND_API_KEY;
+  const fromEmail = process.env.RESEND_FROM_EMAIL ?? 'noreply@boura.tn';
+  const fromName = process.env.RESEND_FROM_NAME ?? 'Boura Fleuriste';
+
+  if (!apiKey) {
+    console.warn('  ⚠️  RESEND_API_KEY manquant — email non envoyé.');
+    return;
+  }
+
+  const resend = new Resend(apiKey);
+
+  await resend.emails.send({
+    from: `${fromName} <${fromEmail}>`,
+    to: email,
+    subject: 'Votre accès administrateur Boura',
+    html: `
+      <!DOCTYPE html>
+      <html>
+      <head><meta charset="utf-8"></head>
+      <body style="font-family: Arial, sans-serif; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
+        <div style="background: linear-gradient(135deg, #277475 0%, #1d4f2f 100%); color: white; padding: 30px; border-radius: 8px 8px 0 0; text-align: center;">
+          <h1 style="margin: 0;">Bienvenue sur Boura</h1>
+          <p style="margin: 8px 0 0; opacity: 0.9;">Votre compte administrateur est prêt</p>
+        </div>
+        <div style="background: white; padding: 30px; border: 1px solid #e0e0e0; border-top: none; border-radius: 0 0 8px 8px;">
+          <p>Bonjour,</p>
+          <p>Votre compte administrateur a été créé. Voici vos identifiants de connexion :</p>
+          <div style="background: #f0f7f4; border: 2px solid #277475; border-radius: 8px; padding: 20px; margin: 20px 0;">
+            <p style="margin: 5px 0;"><strong>Email :</strong> ${email}</p>
+            <p style="margin: 5px 0;"><strong>Mot de passe temporaire :</strong> <code style="background: #e8f4f4; padding: 2px 8px; border-radius: 4px; font-size: 16px;">${password}</code></p>
+          </div>
+          <p style="color: #e53e3e; font-weight: bold;">⚠️ Vous devrez changer ce mot de passe lors de votre première connexion.</p>
+          <p style="margin-top: 30px; color: #777; font-size: 13px;">Cet email a été généré automatiquement. Ne le partagez pas.</p>
+        </div>
+      </body>
+      </html>
+    `,
+    text: `Bienvenue sur Boura\n\nEmail: ${email}\nMot de passe temporaire: ${password}\n\nVous devrez changer ce mot de passe lors de votre première connexion.`,
+  });
+
+  console.log(`  📧 Email de bienvenue envoyé à ${email}`);
+}

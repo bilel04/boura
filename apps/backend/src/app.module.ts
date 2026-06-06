@@ -19,6 +19,7 @@ import { RedisModule } from './redis/redis.module';
 import { dataSourceOptions } from './typeorm.config';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { OrderPaymentsModule } from './order-payments/order-payment.module';
+import { EmailsModule } from './email/email.module';
 
 @Module({
   imports: [
@@ -44,6 +45,7 @@ import { OrderPaymentsModule } from './order-payments/order-payment.module';
     DashboardModule,
     NotificationsModule,
     OrderPaymentsModule,
+    EmailsModule
 
     // Modules métier (à ajouter au fur et à mesure)
     // UsersModule,

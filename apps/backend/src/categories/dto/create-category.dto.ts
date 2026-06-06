@@ -6,7 +6,6 @@ import {
   IsBoolean,
   IsUrl,
 } from 'class-validator';
-import { Column } from 'typeorm';
 
 export class CreateCategoryDto {
   @IsString()
@@ -21,17 +20,14 @@ export class CreateCategoryDto {
   @IsOptional()
   description?: string;
 
-  @Column({ name: 'image_url' })
   @IsUrl({}, { message: 'URL image invalide' })
   @IsOptional()
   imageUrl?: string;
 
-  @Column({ name: 'display_order' })
   @IsNumber()
   @IsOptional()
   displayOrder?: number = 0;
 
-  @Column({ name: 'is_active' })
   @IsBoolean()
   @IsOptional()
   isActive?: boolean = true;

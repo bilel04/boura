@@ -10,6 +10,7 @@ import {
 import { OrderItem } from './order-item.entity';
 import * as crypto from 'crypto';
 import { OrderPayment } from './order-payment.entity';
+import { PaymentStatus } from '../enums/payment-status.enum';
 
 export enum OrderStatus {
   DRAFT = 'DRAFT',
@@ -18,15 +19,6 @@ export enum OrderStatus {
   PREPARING = 'PREPARING',
   READY = 'READY',
   DELIVERED = 'DELIVERED',
-  CANCELLED = 'CANCELLED',
-}
-
-export enum PaymentStatus {
-  PENDING = 'PENDING',
-  PARTIAL = 'PARTIAL',
-  PAID = 'PAID',
-  FAILED = 'FAILED',
-  REFUNDED = 'REFUNDED',
   CANCELLED = 'CANCELLED',
 }
 
@@ -177,6 +169,9 @@ export class Order {
   })
   orderSource!: OrderSource;
 
+  @Column({ type: 'text', name: 'notes', nullable: true })
+  notes?: string;
+
   @Column({
     type: 'uuid',
     name: 'created_by',
@@ -197,9 +192,8 @@ export class Order {
     if (!this.orderNumber) {
       const date = new Date();
       const dateStr = date.toISOString().slice(0, 10).replace(/-/g, '');
-      const random = Math.floor(Math.random() * 1000)
-        .toString()
-        .padStart(3, '0');
+      // crypto.randomBytes → 16^6 ≈ 16M possibilités/jour vs 1 000 avec Math.random()
+      const random = crypto.randomBytes(3).toString('hex').toUpperCase();
       this.orderNumber = `BOU-${dateStr}-${random}`;
     }
   }

@@ -12,7 +12,6 @@ import {
   MinLength,
   ValidateNested,
 } from 'class-validator';
-import { Column } from 'typeorm';
 import { BouquetStatus } from '../entities/bouquet.entity';
 
 export class BouquetImagesDto {
@@ -31,7 +30,6 @@ export class BouquetImagesDto {
 }
 
 export class CompositionItemDto {
-  @Column({ name: 'productId' })
   @IsUUID('4', { message: 'Product ID doit être un UUID valide' })
   productId!: string;
 
@@ -41,7 +39,6 @@ export class CompositionItemDto {
 }
 
 export class CreateBouquetDto {
-  @Column({ name: 'category_id' })
   @IsUUID('4', { message: 'Category ID doit être un UUID valide' })
   categoryId!: string;
 
@@ -65,12 +62,10 @@ export class CreateBouquetDto {
   @IsOptional()
   images?: BouquetImagesDto;
 
-  @Column({ name: 'is_featured', default: false })
   @IsBoolean()
   @IsOptional()
   isFeatured?: boolean = false;
 
-  @Column({ name: 'status', default: BouquetStatus.AVAILABLE })
   @IsEnum(BouquetStatus, {
     message: 'Le statut doit être: available, on_order ou out_of_stock',
   })

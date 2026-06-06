@@ -6,7 +6,8 @@ import {
   JoinColumn,
   CreateDateColumn,
 } from 'typeorm';
-import { Order, PaymentStatus } from './order.entity';
+import { Order } from './order.entity';
+import { PaymentStatus } from '../enums/payment-status.enum';
 
 export enum PaymentMethod {
   CASH = 'CASH',

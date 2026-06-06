@@ -1,6 +1,6 @@
 import { IsEnum, IsNumber, IsOptional, IsString, Min } from 'class-validator';
 import { CreateDraftOrderDto } from './create-draft.dto';
-import { PaymentStatus } from '../entities/order.entity';
+import { PaymentStatus } from '../enums/payment-status.enum';
 
 export class CreateWalkInOrderDto extends CreateDraftOrderDto {
   @IsNumber()
