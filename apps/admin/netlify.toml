@@ -1,0 +1,3 @@
+# apps/admin/netlify.toml
+[[plugins]]
+  package = "@netlify/plugin-nextjs"
