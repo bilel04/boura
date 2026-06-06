@@ -1,3 +1,11 @@
 # apps/admin/netlify.toml
+[build]
+  command = "cd ../.. && pnpm install --frozen-lockfile && pnpm --filter admin build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "20"
+  PNPM_VERSION = "10"
+
 [[plugins]]
   package = "@netlify/plugin-nextjs"
