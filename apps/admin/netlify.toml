@@ -1,6 +1,6 @@
 # apps/admin/netlify.toml
 [build]
-  command = "cd ../.. && pnpm install --frozen-lockfile && pnpm --filter admin build"
+  command = "cd ../.. && pnpm install --no-frozen-lockfile && pnpm --filter admin build"
   publish = ".next"
 
 [build.environment]
