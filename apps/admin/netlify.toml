@@ -1,10 +1,2 @@
-[build]
-  command = "cd ../.. && pnpm install --no-frozen-lockfile --network-concurrency=1 && pnpm --filter @boura/admin build"
-  publish = ".next"
-
-[build.environment]
-  NODE_VERSION = "20"
-  PNPM_VERSION = "9"
-
 [[plugins]]
   package = "@netlify/plugin-nextjs"
