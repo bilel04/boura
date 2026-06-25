@@ -38,14 +38,14 @@ export class EmailService {
     private readonly emailRepository: Repository<EmailEntity>,
   ) {
     const apiKey = this.configService.get<string>('RESEND_API_KEY');
-    this.resend = new Resend(apiKey);
+    this.resend = new Resend(apiKey ?? 'missing_key');
     this.fromEmail = this.configService.get<string>('RESEND_FROM_EMAIL') ?? '';
     this.fromName = this.configService.get<string>('RESEND_FROM_NAME') ?? 'Boura Fleuriste';
 
     if (apiKey) {
       this.logger.log('✅ Resend initialized');
     } else {
-      this.logger.warn('⚠️ RESEND_API_KEY not configured');
+      this.logger.warn('⚠️ RESEND_API_KEY not configured — email sending will fail');
     }
   }
 
