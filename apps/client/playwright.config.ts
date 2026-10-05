@@ -15,6 +15,8 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: 0,
   reporter: [["list"]],
+  // The first navigations hit a server that has just started.
+  expect: { timeout: 15_000 },
   use: {
     baseURL,
     locale: "fr-FR",

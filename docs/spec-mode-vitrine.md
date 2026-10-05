@@ -166,9 +166,11 @@ Remettre `NEXT_PUBLIC_ORDERING_ENABLED=false` et redéployer le client, puis `OR
 | Variable | Application | Rôle | Défaut |
 |---|---|---|---|
 | `NEXT_PUBLIC_ORDERING_ENABLED` | client | Affiche le parcours de commande. | absent = fermé |
-| `ORDERING_ENABLED` | backend | Autorise `POST /orders`. | absent = fermé |
+| `ORDERING_ENABLED` | backend | Autorise `POST /orders`. | absent = suit `NEXT_PUBLIC_ORDERING_ENABLED` |
 
-En développement local, mettre les deux à `true` pour continuer à travailler sur le parcours de commande.
+**En local**, un seul fichier `.env` à la racine du dépôt sert les trois applications. Le backend le lit en entier ; le client n’en prend que les `NEXT_PUBLIC_*` ; l’admin prend `NEXT_PUBLIC_*`, `NEXTAUTH_*`, `GOOGLE_*` et `API_URL` (voir leur `next.config.ts`). Une seule ligne, `NEXT_PUBLIC_ORDERING_ENABLED=true`, ouvre donc le site et l’API. Redémarrer les serveurs après un changement.
+
+**En production**, client et backend sont déployés séparément : chaque hébergeur porte sa variable, et une variable définie par l’hébergeur garde la priorité sur le fichier.
 
 ## 10. Recette
 
