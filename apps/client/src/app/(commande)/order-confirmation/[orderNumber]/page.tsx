@@ -351,7 +351,7 @@ export default function OrderConfirmationPage() {
             href="/"
             className="flex-1 text-center px-6 py-3 bg-brand text-white rounded-lg font-semibold hover:bg-brand-dark transition"
           >
-            Retour à l'accueil
+            Retour à l&apos;accueil
           </Link>
           <Link
             href="/bouquets"

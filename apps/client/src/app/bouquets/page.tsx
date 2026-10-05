@@ -8,7 +8,7 @@ import { DEBOUNCE_DELAY, MAX_BOUQUET_PRICE } from "@/lib/constants";
 import { ProductCardSkeleton } from "@/components/loading/product-card-skeleton";
 import { Loader2, Search, SlidersHorizontal, X } from "lucide-react";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PageShell } from "@/components/ui/page-shell";
 import { Container } from "@/components/ui/container";
 import { PageHeader } from "@/components/ui/page-header";
@@ -46,22 +46,10 @@ export default function BouquetsPage() {
 function BouquetsContent() {
   const [showFilters, setShowFilters] = useState(false);
 
-  const [categories, setCategories] = useState<CategoryOption[]>([]);
   const [isVisible, setIsVisible] = useState(false);
 
   const searchParams = useSearchParams();
   const categoryFromUrl = searchParams.get("category");
-
-  useEffect(() => {
-    if (categoryFromUrl && categories.length > 0) {
-      const category = categories.find(
-        (cat) => cat.slug === categoryFromUrl,
-      );
-      if (category) {
-        setFilters((prev) => ({ ...prev, categories: [category.id] }));
-      }
-    }
-  }, [categoryFromUrl, categories]);
 
   const [filters, setFilters] = useState<BouquetsFilters>({
     // The header search form lands here with ?search=…
@@ -74,21 +62,30 @@ function BouquetsContent() {
 
   const { data: categoriesData } = useCategories();
 
-  useEffect(() => {
-    if (categoriesData) {
-      setCategories(
-        categoriesData.map((cat) => ({
-          id: cat.id,
-          label: cat.name,
-          slug: cat.slug,
-        })),
-      );
-    }
-  }, [categoriesData]);
+  const categories = useMemo<CategoryOption[]>(
+    () =>
+      (categoriesData ?? []).map((cat) => ({
+        id: cat.id,
+        label: cat.name,
+        slug: cat.slug,
+      })),
+    [categoriesData],
+  );
+
+  // Preselect the category from ?category=… once the categories are loaded
+  const urlCategoryId = categoryFromUrl
+    ? categories.find((cat) => cat.slug === categoryFromUrl)?.id
+    : undefined;
+  const [appliedUrlCategoryId, setAppliedUrlCategoryId] = useState<string>();
+  if (urlCategoryId && urlCategoryId !== appliedUrlCategoryId) {
+    setAppliedUrlCategoryId(urlCategoryId);
+    setFilters((prev) => ({ ...prev, categories: [urlCategoryId] }));
+  }
 
   // Animation d'entrée
   useEffect(() => {
-    setIsVisible(true);
+    const frame = requestAnimationFrame(() => setIsVisible(true));
+    return () => cancelAnimationFrame(frame);
   }, []);
 
   const [debouncedSearch, setDebouncedSearch] = useState(filters.search);

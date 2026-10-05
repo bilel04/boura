@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useCart } from "@/contexts/cart";
 import { useCreateOrder } from "@/hooks/use-orders";
@@ -48,7 +48,8 @@ export default function CheckoutPage() {
 
   // Trigger animations on mount
   useEffect(() => {
-    setIsVisible(true);
+    const frame = requestAnimationFrame(() => setIsVisible(true));
+    return () => cancelAnimationFrame(frame);
   }, []);
 
   const {
@@ -57,7 +58,7 @@ export default function CheckoutPage() {
     setValue,
     formState: { errors },
     trigger,
-    watch,
+    control,
     setError,
   } = useForm<CheckoutFormSchema>({
     resolver: zodResolver(checkoutFormSchema),
@@ -70,7 +71,7 @@ export default function CheckoutPage() {
 
   const createOrderMutation = useCreateOrder();
 
-  const formData = watch();
+  const formData = useWatch({ control });
 
   const { data: deliveryZones, isLoading: zonesLoading } = useDeliveryZones();
 

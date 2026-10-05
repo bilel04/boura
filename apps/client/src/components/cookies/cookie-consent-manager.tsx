@@ -1,18 +1,20 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { useCookieConsent } from "@/stores/cookie-consent-store";
 import { CookieBanner } from "./cookie-banner";
 import { CookiePreferencesModal } from "./cookie-preferences-modal";
 
+const subscribeNoop = () => () => {};
+
 export function CookieConsentManager() {
   const { hasConsented, preferences } = useCookieConsent();
   // Prevent hydration mismatch: render nothing until client is mounted
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  const mounted = useSyncExternalStore(
+    subscribeNoop,
+    () => true,
+    () => false,
+  );
 
   // Load Google Analytics when analytics consent is given
   useEffect(() => {

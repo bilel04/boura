@@ -64,20 +64,7 @@ const CATEGORIES = [
 ];
 
 export function CookiePreferencesModal() {
-  const { preferences, preferencesOpen, closePreferences, savePreferences, acceptAll } =
-    useCookieConsent();
-
-  const [draft, setDraft] = useState({
-    analytics: preferences.analytics,
-    marketing: preferences.marketing,
-  });
-
-  // Sync draft when modal opens
-  useEffect(() => {
-    if (preferencesOpen) {
-      setDraft({ analytics: preferences.analytics, marketing: preferences.marketing });
-    }
-  }, [preferencesOpen, preferences.analytics, preferences.marketing]);
+  const { preferencesOpen, closePreferences } = useCookieConsent();
 
   // Close on Escape
   useEffect(() => {
@@ -88,6 +75,19 @@ export function CookiePreferencesModal() {
   }, [preferencesOpen, closePreferences]);
 
   if (!preferencesOpen) return null;
+
+  return <PreferencesPanel />;
+}
+
+// Mounted only while the modal is open, so the draft starts from the saved preferences
+function PreferencesPanel() {
+  const { preferences, closePreferences, savePreferences, acceptAll } =
+    useCookieConsent();
+
+  const [draft, setDraft] = useState({
+    analytics: preferences.analytics,
+    marketing: preferences.marketing,
+  });
 
   return (
     <div

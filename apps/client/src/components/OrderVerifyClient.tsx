@@ -3,7 +3,7 @@
 import { useVerifyOrder } from "@/hooks/use-orders";
 import { Search, XCircle } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { PageShell } from "@/components/ui/page-shell";
 import { Container } from "@/components/ui/container";
 import { PageHeader } from "@/components/ui/page-header";
@@ -11,16 +11,9 @@ import { PageHeader } from "@/components/ui/page-header";
 export default function OrderVerifyClient() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [orderNumber, setOrderNumber] = useState("");
-
-  useEffect(() => {
-    // Check if token in URL
-    setOrderNumber(searchParams.get("orderNumber") || "");
-  }, [searchParams]);
-
-  /* const [orderNumber, setOrderNumber] = useState(
+  const [orderNumber, setOrderNumber] = useState(
     searchParams.get("orderNumber") || "",
-  ); */
+  );
   const [email, setEmail] = useState("");
 
   const { mutateAsync: verifyOrder, isPending, error } = useVerifyOrder();
@@ -38,7 +31,7 @@ export default function OrderVerifyClient() {
       <Container>
         <div className="max-w-2xl mx-auto">
           <PageHeader title="Vérifier ma commande" className="mb-8">
-            Suivez l'état de votre commande en temps réel
+            Suivez l&apos;état de votre commande en temps réel
           </PageHeader>
 
           <div

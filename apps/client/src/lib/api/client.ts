@@ -58,7 +58,7 @@ export async function get<T>(url: string, config?: AxiosRequestConfig): Promise<
 }
 
 // Helper type-safe pour POST
-export async function post<T, D = any>(
+export async function post<T, D = unknown>(
   url: string,
   data?: D,
   config?: AxiosRequestConfig
@@ -68,7 +68,7 @@ export async function post<T, D = any>(
 }
 
 // Helper type-safe pour PATCH
-export async function patch<T, D = any>(
+export async function patch<T, D = unknown>(
   url: string,
   data?: D,
   config?: AxiosRequestConfig

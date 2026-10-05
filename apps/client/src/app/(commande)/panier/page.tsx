@@ -25,7 +25,8 @@ export default function PanierPage() {
   const clearModalRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
-    return () => { timeoutsRef.current.forEach(clearTimeout); };
+    const timeouts = timeoutsRef.current;
+    return () => { timeouts.forEach(clearTimeout); };
   }, []);
 
   useEffect(() => {

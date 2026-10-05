@@ -11,23 +11,18 @@ import { PageHeader } from "@/components/ui/page-header";
 
 export default function CategoriesPage() {
   const { data: categories, isLoading, isError, isFetching } = useCategories();
-  const [showSkeleton, setShowSkeleton] = useState(true);
+  const [settledData, setSettledData] = useState<typeof categories>();
 
-  // Gérer skeleton au premier chargement
+  // Skeleton au chargement et au rechargement, avec un petit délai
+  // pour une animation fluide une fois les données reçues
   useEffect(() => {
-    if (!isLoading && categories) {
-      // Petit délai pour animation fluide
-      const timer = setTimeout(() => setShowSkeleton(false), 300);
+    if (!isLoading && !isFetching && categories) {
+      const timer = setTimeout(() => setSettledData(categories), 300);
       return () => clearTimeout(timer);
     }
-  }, [isLoading, categories]);
+  }, [isLoading, isFetching, categories]);
 
-  // Reset skeleton quand rechargement
-  useEffect(() => {
-    if (isFetching) {
-      setShowSkeleton(true);
-    }
-  }, [isFetching]);
+  const showSkeleton = isFetching || settledData !== categories;
 
   return (
     <PageShell>

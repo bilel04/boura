@@ -62,7 +62,7 @@ export default function ContactPage() {
       <Container className="py-8">
         {/* Header */}
         <PageHeader title="Contactez-nous">
-          Une question, une demande spéciale ou besoin d'aide ? Notre équipe
+          Une question, une demande spéciale ou besoin d&apos;aide ? Notre équipe
           est à votre écoute pour vous conseiller.
         </PageHeader>
 
