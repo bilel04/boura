@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // The e2e suite builds each ordering mode into its own directory.
+  // The e2e suite builds into its own directory, next to a running `pnpm dev`.
   distDir: process.env.NEXT_DIST_DIR || ".next",
   images: {
     remotePatterns: [

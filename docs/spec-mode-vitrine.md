@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Statut** | À développer |
+| **Statut** | E1 développé, sauf la limitation de débit · E4 à faire |
 | **Epics** | E1 (fermeture), E4 (réouverture) — voir [roadmap.md](roadmap.md) |
 | **Branche** | `feature/mode-vitrine` |
 | **Périmètre** | `apps/client`, `apps/backend` |
@@ -89,7 +89,7 @@ Deux formes, un même message.
 
 - Titre : « Commande en ligne bientôt disponible »
 - Texte : « En attendant, commandez ce bouquet directement auprès de nous. »
-- Actions (décision D3) : appeler (`tel:+21627273760`), WhatsApp (`https://wa.me/21627273760`, nom du bouquet en message), écrire (`/contact?bouquet=<slug>`), Instagram.
+- Actions (décision D3) : appeler (`tel:+21627273760`), WhatsApp (`https://wa.me/21627273760`, nom du bouquet en message), écrire (`/contact?bouquet=<nom>`), Instagram.
 
 Sur la carte produit, la version compacte n'affiche rien de plus que le prix : la carte mène à la fiche, qui porte l'annonce.
 
@@ -98,7 +98,7 @@ Sur la carte produit, la version compacte n'affiche rien de plus que le prix : l
 - Même message, développé, avec les mêmes moyens de contact et un lien vers `/bouquets`.
 - Indexable, présente dans le sitemap.
 
-**Formulaire de contact.** Quand `?bouquet=<slug>` est présent, le sujet est pré-rempli avec le nom du bouquet.
+**Formulaire de contact.** Quand `?bouquet=<nom>` est présent, le sujet est pré-rempli : « Commande : <nom> ».
 
 Les textes définitifs sont à rédiger dans le lot E3 ; ceux-ci suffisent pour M1.
 
@@ -158,7 +158,7 @@ Remettre `NEXT_PUBLIC_ORDERING_ENABLED=false` et redéployer le client, puis `OR
 ### Après la bascule
 
 - Retirer le `noindex` des CGV se fait tout seul (point 8 du § 4) ; vérifier.
-- Décider du sort de `/commande-en-ligne` : redirection vers `/bouquets`.
+- `/commande-en-ligne` redirige d'elle-même vers `/bouquets` dès que l'interrupteur est ouvert ; vérifier.
 - Supprimer `src/stores/cart-store.ts` s'il est toujours inutilisé (C10).
 
 ## 9. Configuration

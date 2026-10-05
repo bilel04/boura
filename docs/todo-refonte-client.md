@@ -36,38 +36,38 @@ Spec : [spec-mode-vitrine.md](spec-mode-vitrine.md)
 
 **Interrupteur**
 
-- [ ] **E1-1 · `src/lib/features.ts`** exportant `ORDERING_ENABLED`. Ajouter les deux variables à `.env.example` et corriger `NEXT_PUBLIC_GA_MEASUREMENT_ID` → `NEXT_PUBLIC_GA_ID` (C8).
-- [ ] **E1-2 · Backend : `OrderingEnabledGuard`** sur `POST /orders` public, réponse `503`. Test unitaire du garde.
+- [x] **E1-1 · `src/lib/features.ts`** exportant `ORDERING_ENABLED`. Ajouter les deux variables à `.env.example` et corriger `NEXT_PUBLIC_GA_MEASUREMENT_ID` → `NEXT_PUBLIC_GA_ID` (C8).
+- [x] **E1-2 · Backend : `OrderingEnabledGuard`** sur `POST /orders` public, réponse `503`. Test unitaire du garde.
   *Fait quand :* `POST /api/orders` renvoie `503` fermé et `201` ouvert ; `/admin/orders/walk-in` fonctionne dans les deux cas.
 
 **Masquage**
 
-- [ ] **E1-3 · Extraire `AddToCartButton`** de `components/cards/product-card.tsx`, sans changement de comportement. `ProductCard` n'importe plus `useCart`.
+- [x] **E1-3 · Extraire `AddToCartButton`** de `components/cards/product-card.tsx`, sans changement de comportement. `ProductCard` n'importe plus `useCart`.
   *Fait quand :* interrupteur ouvert, les captures de la carte sont identiques.
-- [ ] **E1-4 · `PurchaseAction` et `OrderingSoonNotice`** dans `components/commerce/`. Brancher `PurchaseAction` dans `ProductCard`.
-- [ ] **E1-5 · En-tête et pied de page.** Panier et « Suivre ma commande » conditionnés ; « CGV » conditionné dans le pied de page.
-- [ ] **E1-6 · Groupe de routes `app/(commande)/`** contenant `panier`, `checkout`, `order-verify` et `order-confirmation`, avec un `layout.tsx` qui redirige vers `/commande-en-ligne`. Lire d'abord la doc Next 16 embarquée (`node_modules/next/dist/docs/`).
+- [x] **E1-4 · `PurchaseAction` et `OrderingSoonNotice`** dans `components/commerce/`. Brancher `PurchaseAction` dans `ProductCard`.
+- [x] **E1-5 · En-tête et pied de page.** Panier et « Suivre ma commande » conditionnés ; « CGV » conditionné dans le pied de page.
+- [x] **E1-6 · Groupe de routes `app/(commande)/`** contenant `panier`, `checkout`, `order-verify` et `order-confirmation`, avec un `layout.tsx` qui redirige vers `/commande-en-ligne`. Lire d'abord la doc Next 16 embarquée (`node_modules/next/dist/docs/`).
   *Fait quand :* les URL sont inchangées, et les quatre `page.tsx` n'ont dans le diff rien d'autre que leur déplacement.
 - [ ] **E1-7 · Backend : réactiver `RateLimitGuard`** dans `app.module.ts` — voir `todo.md` à la racine. Le formulaire de contact est public dès M1.
   *Fait quand :* le onzième `POST /api/email` en cinq minutes renvoie `429`.
 
 **Annonce**
 
-- [ ] **E1-8 · Page `/commande-en-ligne`** avec métadonnées.
-- [ ] **E1-9 · Fiche bouquet `app/bouquets/[slug]/page.tsx`** (C1) : composant serveur, données de `GET /bouquets/slug/:slug`, galerie, description, prix, `PurchaseAction`, `generateMetadata`, 404 propre si le slug est inconnu.
-- [ ] **E1-10 · Contact pré-rempli** par `?bouquet=<slug>`.
+- [x] **E1-8 · Page `/commande-en-ligne`** avec métadonnées.
+- [x] **E1-9 · Fiche bouquet `app/bouquets/[slug]/page.tsx`** (C1) : données de `GET /bouquets/slug/:slug`, galerie, description, composition, prix, `PurchaseAction`, message propre si le slug est inconnu. Composant client comme le reste du catalogue ; le passage en composant serveur et les métadonnées par bouquet sont reportés à E3-5.
+- [x] **E1-10 · Contact pré-rempli** par `?bouquet=<nom du bouquet>`.
 
 **Corrections**
 
-- [ ] **E1-11 · Liens morts** : `/about` dans le pied de page (C2), bouton de recherche de l'en-tête (C3).
-- [ ] **E1-12 · Filtre de catégorie par slug** dans `app/bouquets/page.tsx` (C4).
-- [ ] **E1-13 · Données structurées et textes** : JSON-LD de l'accueil (C5), `alt` du logo (C6), description et Open Graph de `layout.tsx` selon le mode, `noindex` conditionnel sur `/cgv`.
-- [ ] **E1-14 · `robots.txt` et `sitemap.ts`** (C9) : exclure les pages de commande ; ajouter pages légales, `/commande-en-ligne` et bouquets.
-- [ ] **E1-15 · `BOUQUETS_PAGE_SIZE`** (C7) : confirmer la valeur voulue.
+- [x] **E1-11 · Liens morts** : `/about` dans le pied de page (C2), bouton de recherche de l'en-tête (C3).
+- [x] **E1-12 · Filtre de catégorie par slug** dans `app/bouquets/page.tsx` (C4).
+- [x] **E1-13 · Données structurées et textes** : JSON-LD de l'accueil (C5), `alt` du logo (C6), description et Open Graph de `layout.tsx` selon le mode, `noindex` conditionnel sur `/cgv`.
+- [x] **E1-14 · `robots.txt` et `sitemap.ts`** (C9) : exclure les pages de commande ; ajouter pages légales, `/commande-en-ligne` et bouquets.
+- [x] **E1-15 · `BOUQUETS_PAGE_SIZE`** (C7) : passé de 3 à 12.
 
 **Clôture**
 
-- [ ] **E1-16 · Recette** du § 10 de la spec, dans les deux modes.
+- [ ] **E1-16 · Recette** du § 10 de la spec, dans les deux modes. La partie client est couverte par `pnpm test:smoke` ; restent à vérifier à la main, backend démarré : `POST /api/orders` en `503` puis `201`, et une commande créée depuis l'admin.
 - [ ] **E1-17 · Mise en ligne M1** : variables posées sur Netlify et Render, toutes deux fermées.
 
 ## E2 — Fondations design
@@ -98,7 +98,7 @@ Spec : [spec-refonte-design-client.md](spec-refonte-design-client.md) § 6 à §
 - [ ] **E3-2 · En-tête et pied de page.**
 - [ ] **E3-3 · Accueil** selon la maquette, blocs du § 6.2 de la spec : composant serveur, image du bandeau en local, textes « Djerba ».
 - [ ] **E3-4 · Liste des bouquets.**
-- [ ] **E3-5 · Fiche bouquet** : pas de maquette, à déduire du système de l'accueil et à faire valider avant les pages suivantes. JSON-LD `Product`.
+- [ ] **E3-5 · Fiche bouquet** : composant serveur et `generateMetadata` (reportés d'E1-9) ; pas de maquette, à déduire du système de l'accueil et à faire valider avant les pages suivantes. JSON-LD `Product`.
 - [ ] **E3-6 · Catégories** : composant serveur.
 - [ ] **E3-7 · Contact.**
 - [ ] **E3-8 · Page d'annonce** : textes définitifs.

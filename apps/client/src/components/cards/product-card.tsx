@@ -1,12 +1,7 @@
-"use client";
-
-import { useCart } from "@/contexts/cart";
-import { useToast } from "@/contexts/toast";
+import { PurchaseAction } from "@/components/commerce/purchase-action";
 import { formatPrice } from "@/lib/format";
-import { ShoppingCart, Trash2 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
 
 interface ProductCardProps {
   id: string;
@@ -29,25 +24,7 @@ export function ProductCard({
   isAvailable = true,
   slug,
 }: ProductCardProps) {
-  const { addItem, removeItem, isInCart } = useCart();
-  const { success, warning } = useToast();
-  const [isAdding, setIsAdding] = useState(false);
-  const inCart = isInCart(id);
-
-  const handleAddToCart = (e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-
-    if (inCart) {
-      removeItem(id);
-      warning(`"${name}" a été retiré du panier.`);
-    } else {
-      setIsAdding(true);
-      addItem({ bouquetId: id, name, price, imageUrl, slug });
-      success(`"${name}" a été ajouté au panier !`);
-      setTimeout(() => setIsAdding(false), 1500);
-    }
-  };
+  const bouquet = { id, name, price, imageUrl, slug };
 
   if (!isAvailable) {
     return null;
@@ -83,23 +60,7 @@ export function ProductCard({
         )}
 
         {/* Quick Add Button (Desktop) */}
-        <button
-          onClick={handleAddToCart}
-          disabled={isAdding}
-          className={`cursor-pointer absolute bottom-3 right-3 w-10 h-10 rounded-full 
-                     flex items-center justify-center transition-all duration-200  
-                     ${
-                       inCart
-                         ? "bg-red-500 text-white hover:bg-red-600"
-                         : "bg-white text-[#277475] hover:bg-[#277475] hover:text-white opacity-0 group-hover:opacity-100"
-                     }`}
-        >
-          {inCart ? (
-            <Trash2 className="w-5 h-5" />
-          ) : (
-            <ShoppingCart className="w-5 h-5" />
-          )}
-        </button>
+        <PurchaseAction bouquet={bouquet} variant="card-overlay" />
       </div>
 
       {/* Content - Hauteur fixe */}
@@ -125,34 +86,7 @@ export function ProductCard({
           </div>
 
           {/* Add to Cart Button (Mobile) */}
-          <button
-            onClick={handleAddToCart}
-            disabled={isAdding}
-            className={`md:hidden flex items-center gap-2 px-4 py-2 rounded-full 
-                       text-sm font-semibold transition-all duration-200 
-                       ${
-                         inCart
-                           ? "bg-red-500 text-white hover:bg-red-600"
-                           : "bg-[#277475] text-white hover:bg-[#1d4f2f]"
-                       }`}
-          >
-            {inCart ? (
-              <>
-                <Trash2 className="w-4 h-4" />
-                Retirer
-              </>
-            ) : isAdding ? (
-              <>
-                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                Ajout...
-              </>
-            ) : (
-              <>
-                <ShoppingCart className="w-4 h-4" />
-                Ajouter
-              </>
-            )}
-          </button>
+          <PurchaseAction bouquet={bouquet} variant="card-inline" />
         </div>
       </div>
     </Link>

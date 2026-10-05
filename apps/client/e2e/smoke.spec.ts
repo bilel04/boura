@@ -48,6 +48,45 @@ test.describe("public pages", () => {
     }
   });
 
+  test("a product card opens the bouquet page", async ({ page }) => {
+    const bouquet = BOUQUETS[0];
+    await page.goto("/bouquets");
+    await page.getByRole("link", { name: bouquet.name }).click();
+
+    await expect(page).toHaveURL(new RegExp(`/bouquets/${bouquet.slug}$`));
+    await expect(page.getByRole("heading", { level: 1, name: bouquet.name })).toBeVisible();
+  });
+
+  test("an unknown bouquet says so", async ({ page }) => {
+    await page.goto("/bouquets/inconnu");
+
+    await expect(page.getByRole("heading", { name: "Bouquet introuvable" })).toBeVisible();
+  });
+
+  test("a category link filters the catalogue by slug", async ({ page }) => {
+    // Name and slug differ for this one: "Fête des Mères" / "fete-des-meres".
+    const category = CATEGORIES[2];
+    const filtered = page.waitForRequest((request) =>
+      decodeURIComponent(request.url()).includes(`categories[]=${category.id}`),
+    );
+    await page.goto(`/bouquets?category=${category.slug}`);
+
+    await filtered;
+  });
+
+  test("no page links to a missing route", async ({ page, request }) => {
+    await page.goto("/");
+    const hrefs = await page
+      .locator('a[href^="/"]')
+      .evaluateAll((links) => [...new Set(links.map((a) => a.getAttribute("href")!.split(/[?#]/)[0]))]);
+
+    for (const href of hrefs) {
+      // Redirects count as found: that is how closed ordering routes answer.
+      const response = await request.get(href);
+      expect(response.status(), href).toBe(200);
+    }
+  });
+
   test("categories page lists every category", async ({ page }) => {
     await page.goto("/categories");
 
@@ -79,6 +118,19 @@ test.describe("ordering open", () => {
     });
   }
 
+  test("the bouquet page offers to add it to the cart", async ({ page }) => {
+    await page.goto(`/bouquets/${BOUQUETS[0].slug}`);
+
+    await expect(page.getByRole("button", { name: "Ajouter au panier" })).toBeVisible();
+    await expect(page.getByText("Commande en ligne bientôt disponible")).toHaveCount(0);
+  });
+
+  test("the announcement page gives way to the catalogue", async ({ page }) => {
+    await page.goto("/commande-en-ligne");
+
+    await expect(page).toHaveURL(/\/bouquets$/);
+  });
+
   test("header links to the cart and to order tracking", async ({ page }) => {
     await page.goto("/cgv");
     const header = page.getByRole("banner");
@@ -88,11 +140,8 @@ test.describe("ordering open", () => {
   });
 });
 
-// The showcase mode itself is epic E1: these describe what it must do, and
-// stay pending until it exists.
 test.describe("ordering closed", () => {
   test.skip(ORDERING_OPEN, "ordering is open in this run");
-  test.fixme(true, "showcase mode is not implemented yet (E1)");
 
   for (const path of ["/panier", "/checkout", "/order-verify", "/order-confirmation/BOU-1"]) {
     test(`${path} redirects to the announcement`, async ({ page }) => {
@@ -108,6 +157,35 @@ test.describe("ordering closed", () => {
 
     await expect(header.getByRole("link", { name: "Panier" })).toHaveCount(0);
     await expect(header.getByRole("link", { name: "Suivre ma commande" })).toHaveCount(0);
+  });
+
+  test("the bouquet page announces online ordering and how to order meanwhile", async ({ page }) => {
+    const bouquet = BOUQUETS[0];
+    await page.goto(`/bouquets/${bouquet.slug}`);
+
+    await expect(page.getByText("Commande en ligne bientôt disponible")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Ajouter au panier" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: /Appeler/ })).toHaveAttribute("href", "tel:+21627273760");
+    await expect(page.getByRole("link", { name: "WhatsApp" })).toHaveAttribute("href", /^https:\/\/wa\.me\/21627273760\?text=/);
+
+    await page.getByRole("link", { name: "Nous écrire" }).click();
+    await expect(page).toHaveURL(/\/contact\?bouquet=/);
+    await expect(page.locator('input[name="subject"]')).toHaveValue(`Commande : ${bouquet.name}`);
+  });
+
+  test("the announcement page renders", async ({ page }) => {
+    await page.goto("/commande-en-ligne");
+
+    await expect(page.getByRole("heading", { level: 1, name: "La commande en ligne arrive bientôt" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Découvrir nos bouquets" })).toBeVisible();
+  });
+
+  test("footer has no order tracking and no terms of sale", async ({ page }) => {
+    await page.goto("/");
+    const footer = page.getByRole("contentinfo");
+
+    await expect(footer.getByRole("link", { name: "Suivre ma commande" })).toHaveCount(0);
+    await expect(footer.getByRole("link", { name: "CGV" })).toHaveCount(0);
   });
 
   test("product cards offer no add-to-cart", async ({ page }) => {

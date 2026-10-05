@@ -100,7 +100,7 @@ export default function CategoriesPage() {
             {categories.map((category, index) => (
               <Link
                 key={category.id}
-                href={`/bouquets?category=${category.name.toLowerCase()}`}
+                href={`/bouquets?category=${category.slug}`}
                 style={{ animationDelay: `${index * 100}ms` }}
                 className="group relative h-90 md:h-120 rounded-2xl overflow-hidden 
                          shadow-lg hover:shadow-2xl transition-all duration-500

@@ -130,6 +130,12 @@ export async function mockApi(page: Page): Promise<MockApi> {
         pagination: { page: 1, limit: BOUQUETS.length, total: BOUQUETS.length, totalPages: 1, hasMore: false },
       });
     }
+    if (path.startsWith("/bouquets/slug/") && request.method() === "GET") {
+      const found = BOUQUETS.find((b) => b.slug === path.split("/").pop());
+      return found
+        ? json(found)
+        : json({ statusCode: 404, message: "Bouquet introuvable", error: "Not Found" }, 404);
+    }
     if (key === "GET /categories") return json(CATEGORIES);
     if (key === "GET /delivery-zones") return json(ZONES);
     if (key === "POST /orders") {
@@ -145,10 +151,11 @@ export async function mockApi(page: Page): Promise<MockApi> {
     return json({ statusCode: 404, message: `Mock API: ${key}`, error: "Not Found" }, 404);
   });
 
-  // The home hero is hot-linked from Unsplash; keep the suite off the network.
-  await page.route("https://images.unsplash.com/**", (route) =>
-    route.fulfill({ path: "public/web-app-manifest-512x512.png" }),
-  );
+  // The home hero is hot-linked from Unsplash, and the image optimizer stalls
+  // some first requests on a cold server: answer both with a local file.
+  for (const pattern of ["https://images.unsplash.com/**", "**/_next/image?**"]) {
+    await page.route(pattern, (route) => route.fulfill({ path: "public/web-app-manifest-512x512.png" }));
+  }
 
   return api;
 }

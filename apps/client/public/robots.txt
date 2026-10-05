@@ -11,5 +11,11 @@ Disallow: /api/
 # Bloquer les pages de compte utilisateur
 Disallow: /compte/
 
+# Bloquer le parcours de commande
+Disallow: /panier
+Disallow: /checkout
+Disallow: /order-verify
+Disallow: /order-confirmation/
+
 # Sitemap
 Sitemap: https://boura.tn/sitemap.xml
