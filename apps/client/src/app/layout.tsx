@@ -7,6 +7,7 @@ import { CartProvider } from "@/contexts/cart";
 import { ToastProvider } from "@/contexts/toast";
 import { ErrorBoundary } from "@/components/errors/error-boundary";
 import { Metadata, Viewport } from "next";
+import { CookieConsentManager } from "@/components/cookies/cookie-consent-manager";
 
 const playfair = Playfair_Display({
   subsets: ["latin"],
@@ -187,6 +188,7 @@ export default function RootLayout({
                 <Header />
                 <main id="main-content" className="pt-0">{children}</main>
                 <Footer />
+                <CookieConsentManager />
               </ToastProvider>
             </CartProvider>
           </QueryProvider>
