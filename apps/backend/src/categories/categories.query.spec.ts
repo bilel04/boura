@@ -5,18 +5,18 @@ import { Category } from './entities/category.entity';
 import { Bouquet } from '../bouquets/entities/bouquet.entity';
 import { BouquetComposition } from '../bouquets/entities/bouquet-composition.entity';
 import { Product } from '../products/entities/product.entity';
+import { effectivePriceSql } from '../bouquets/effective-price';
 
 // Ces tests vérifient le SQL réellement généré par TypeORM, sans base :
 // les métadonnées sont construites, la requête est interceptée avant exécution.
-
-// Le prix effectif tel qu'il apparaît dans le SQL, espaces normalisés
-const EFFECTIVE_PRICE =
-  'COALESCE("bouquet"."price", ( SELECT SUM(p.price * bc.quantity) FROM bouquet_compositions bc JOIN products p ON p.id = bc.product_id WHERE bc.bouquet_id = bouquet.id ), 0)';
 
 describe('CategoriesService — SQL des listes de catégories', () => {
   let service: CategoriesService;
   let captured: { sql: string; parameters: unknown[] };
   let rows: { entities: Category[]; raw: Record<string, string | null>[] };
+  // Le prix effectif tel que TypeORM le rend, espaces normalisés : le test ne
+  // dépend ni de la mise en forme du helper ni de la façon dont TypeORM le cite.
+  let effectivePrice: string;
 
   beforeAll(async () => {
     const dataSource = new DataSource({
@@ -30,6 +30,14 @@ describe('CategoriesService — SQL des listes de catégories', () => {
       dataSource.getRepository(Category),
       dataSource.getRepository(Bouquet),
     );
+
+    effectivePrice = dataSource
+      .createQueryBuilder()
+      .select(effectivePriceSql('bouquet'), 'price')
+      .from(Bouquet, 'bouquet')
+      .getQuery()
+      .replace(/\s+/g, ' ')
+      .replace(/^SELECT (.*) AS "price" FROM .*$/, '$1');
   });
 
   beforeEach(() => {
@@ -49,21 +57,20 @@ describe('CategoriesService — SQL des listes de catégories', () => {
   });
 
   describe('findAllPublic', () => {
-    it('ne compte que les bouquets disponibles de la catégorie', async () => {
+    it('agrège les bouquets disponibles en une passe, groupée par catégorie', async () => {
       await service.findAllPublic();
 
       expect(captured.sql).toContain(
-        '(SELECT COUNT("bouquet"."id") AS "cnt" FROM "bouquets" "bouquet" WHERE "bouquet"."category_id" = "category"."id" AND "bouquet"."status" = $1) AS "bouquetCount"',
+        `LEFT JOIN (SELECT "bouquet"."category_id" AS "category_id", COUNT(*) AS "bouquet_count", MIN(${effectivePrice}) AS "min_price" FROM "bouquets" "bouquet" WHERE "bouquet"."status" = $1 GROUP BY "bouquet"."category_id") "stats" ON stats.category_id = "category"."id"`,
       );
       expect(captured.parameters).toEqual(['available', true]);
     });
 
-    it('prend le plus petit prix effectif non nul des bouquets disponibles', async () => {
+    it('expose le compteur et le plus petit prix effectif connu', async () => {
       await service.findAllPublic();
 
-      expect(captured.sql).toContain(
-        `(SELECT MIN(NULLIF(${EFFECTIVE_PRICE}, 0)) AS "min" FROM "bouquets" "bouquet" WHERE "bouquet"."category_id" = "category"."id" AND "bouquet"."status" = $1) AS "minPrice"`,
-      );
+      expect(captured.sql).toContain('COALESCE(stats.bouquet_count, 0) AS "bouquetCount"');
+      expect(captured.sql).toContain('stats.min_price AS "minPrice"');
     });
 
     it('ne renvoie que les catégories actives, dans leur ordre d’affichage', async () => {
@@ -101,9 +108,23 @@ describe('CategoriesService — SQL des listes de catégories', () => {
       await service.findAll();
 
       expect(captured.sql).toContain(
-        '(SELECT COUNT("bouquet"."id") AS "cnt" FROM "bouquets" "bouquet" WHERE "bouquet"."category_id" = "category"."id") AS "bouquetCount"',
+        'FROM "bouquets" "bouquet" GROUP BY "bouquet"."category_id") "stats"',
       );
+      expect(captured.sql).toContain('COALESCE(stats.bouquet_count, 0) AS "bouquetCount"');
+      expect(captured.sql).not.toContain('"minPrice"');
       expect(captured.parameters).toEqual([]);
+    });
+
+    it('expose bouquetCount en nombre, sans minPrice', async () => {
+      rows = {
+        entities: [Object.assign(new Category(), { id: 'c1', name: 'Mariage' })],
+        raw: [{ bouquetCount: '3' }],
+      };
+
+      const [category] = await service.findAll();
+
+      expect(category).toEqual(expect.objectContaining({ id: 'c1', bouquetCount: 3 }));
+      expect(category).not.toHaveProperty('minPrice');
     });
   });
 });

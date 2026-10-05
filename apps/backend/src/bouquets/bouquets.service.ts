@@ -198,10 +198,10 @@ export class BouquetsService {
     // Tri
     switch (sortBy) {
       case 'price_asc':
-        query.orderBy(EFFECTIVE_PRICE_ALIAS, 'ASC').addOrderBy('bouquet.id', 'ASC');
+        query.orderBy(EFFECTIVE_PRICE_ALIAS, 'ASC', 'NULLS LAST').addOrderBy('bouquet.id', 'ASC');
         break;
       case 'price_desc':
-        query.orderBy(EFFECTIVE_PRICE_ALIAS, 'DESC').addOrderBy('bouquet.id', 'ASC');
+        query.orderBy(EFFECTIVE_PRICE_ALIAS, 'DESC', 'NULLS LAST').addOrderBy('bouquet.id', 'ASC');
         break;
       case 'name_asc':
         query.orderBy('bouquet.name', 'ASC');
@@ -221,13 +221,15 @@ export class BouquetsService {
 
     // Exécuter
     const [{ entities, raw }, total] = await Promise.all([
-      query.getRawAndEntities<Record<string, string>>(),
+      query.getRawAndEntities<Record<string, string | null>>(),
       query.getCount(),
     ]);
 
-    // Sans jointure, une ligne brute correspond à une entité, dans le même ordre
+    // Sans jointure, une ligne brute correspond à une entité, dans le même ordre.
+    // Prix inconnu (NULL) : effectivePrice reste absent de la réponse.
     const data = entities.map((bouquet, index) => {
-      bouquet.sqlEffectivePrice = Number(raw[index]?.[EFFECTIVE_PRICE_ALIAS] ?? 0);
+      const price = raw[index]?.[EFFECTIVE_PRICE_ALIAS];
+      bouquet.sqlEffectivePrice = price === null || price === undefined ? undefined : Number(price);
       return bouquet;
     });
 
@@ -300,13 +302,13 @@ export class BouquetsService {
         .orderBy('bouquet.name', 'ASC')
         .skip((page - 1) * limit)
         .take(limit)
-        .getRawMany<{ id: string; name: string; images: BouquetImages; calculatedPrice: string }>(),
+        .getRawMany<{ id: string; name: string; images: BouquetImages; calculatedPrice: string | null }>(),
     ]);
 
     const data = raw.map((r) => ({
       id: r.id,
       name: r.name,
-      calculatedPrice: Number.parseFloat(r.calculatedPrice) || 0,
+      calculatedPrice: Number.parseFloat(r.calculatedPrice ?? '0') || 0,
       thumbnail: r.images?.thumbnail ?? r.images?.main ?? null,
     }));
 

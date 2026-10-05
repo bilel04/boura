@@ -2,8 +2,10 @@ import { BadRequestException } from '@nestjs/common';
 
 /**
  * Prix effectif d'un bouquet : le prix saisi, sinon la somme de ses compositions,
- * sinon 0. Seule définition SQL de cette règle ; `Bouquet.calculated_price` en est
- * l'équivalent côté entité, quand les compositions sont chargées.
+ * sinon NULL (prix inconnu). Seule définition SQL de cette règle ; un prix inconnu
+ * ne passe aucun filtre de prix, se trie en dernier et ne compte pas dans un MIN.
+ * `Bouquet.calculated_price` en est l'équivalent côté entité, quand les compositions
+ * sont chargées (il renvoie 0 pour un prix inconnu).
  */
 export function effectivePriceSql(alias = 'bouquet'): string {
   return `COALESCE(${alias}.price, (
@@ -11,7 +13,7 @@ export function effectivePriceSql(alias = 'bouquet'): string {
     FROM bouquet_compositions bc
     JOIN products p ON p.id = bc.product_id
     WHERE bc.bouquet_id = ${alias}.id
-  ), 0)`;
+  ))`;
 }
 
 export interface PriceRange {

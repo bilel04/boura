@@ -5,7 +5,7 @@ import {
   ConflictException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, SelectQueryBuilder } from 'typeorm';
 import { Category } from './entities/category.entity';
 import { Bouquet, BouquetStatus } from '../bouquets/entities/bouquet.entity';
 import { effectivePriceSql } from '../bouquets/effective-price';
@@ -17,6 +17,13 @@ import {
   BouquetSummaryDto,
   DeactivateCheckDto,
 } from './dto/category-response.dto';
+
+// Colonnes brutes ajoutées par categoriesWithBouquetStats (Postgres renvoie
+// COUNT et les décimaux en chaînes)
+interface BouquetStatsRow {
+  bouquetCount: string | null;
+  minPrice?: string | null;
+}
 
 @Injectable()
 export class CategoriesService {
@@ -33,39 +40,16 @@ export class CategoriesService {
   // Le compteur et le prix minimum ne portent que sur les bouquets disponibles,
   // ceux que la liste publique affiche.
   async findAllPublic(): Promise<PublicCategoryDto[]> {
-    const { entities, raw } = await this.categoriesRepository
-      .createQueryBuilder('category')
-      .addSelect(
-        (subQuery) =>
-          subQuery
-            .select('COUNT(bouquet.id)', 'cnt')
-            .from(Bouquet, 'bouquet')
-            .where('bouquet.category_id = category.id')
-            .andWhere('bouquet.status = :status'),
-        'bouquetCount',
-      )
-      .addSelect(
-        (subQuery) =>
-          subQuery
-            // Un prix effectif à 0 signifie « prix inconnu » : il ne compte pas
-            .select(`MIN(NULLIF(${effectivePriceSql('bouquet')}, 0))`, 'min')
-            .from(Bouquet, 'bouquet')
-            .where('bouquet.category_id = category.id')
-            .andWhere('bouquet.status = :status'),
-        'minPrice',
-      )
+    const { entities, raw } = await this.categoriesWithBouquetStats(BouquetStatus.AVAILABLE)
+      .addSelect('stats.min_price', 'minPrice')
       .where('category.is_active = :isActive', { isActive: true })
-      .setParameter('status', BouquetStatus.AVAILABLE)
-      .orderBy('category.display_order', 'ASC')
-      .addOrderBy('category.name', 'ASC')
-      .getRawAndEntities();
+      .getRawAndEntities<BouquetStatsRow>();
 
     return entities.map((entity, index) => {
       const minPrice = raw[index]?.minPrice;
 
       return {
-        ...entity,
-        bouquetCount: Number.parseInt(raw[index]?.bouquetCount ?? '0', 10),
+        ...this.withBouquetCount(entity, raw[index]),
         minPrice: minPrice === null || minPrice === undefined ? null : Number(minPrice),
       };
     });
@@ -73,26 +57,49 @@ export class CategoriesService {
 
   // Admin: Liste toutes les catégories avec le nombre de bouquets liés
   async findAll(): Promise<CategoryWithCountDto[]> {
-    const { entities, raw } = await this.categoriesRepository
+    const { entities, raw } = await this.categoriesWithBouquetStats()
+      .getRawAndEntities<BouquetStatsRow>();
+
+    return entities.map((entity, index) => this.withBouquetCount(entity, raw[index]));
+  }
+
+  // Catégories avec le nombre de leurs bouquets (tous, ou d'un seul statut).
+  // Les bouquets sont lus en une passe, groupés par catégorie ; la jointure donne
+  // au plus une ligne par catégorie, donc les lignes brutes restent alignées sur
+  // les entités. `stats.min_price`, le plus petit prix effectif connu, n'est
+  // calculé que si la requête le sélectionne (Postgres écarte les colonnes
+  // inutilisées d'une sous-requête).
+  private categoriesWithBouquetStats(status?: BouquetStatus): SelectQueryBuilder<Category> {
+    return this.categoriesRepository
       .createQueryBuilder('category')
-      .addSelect(
-        (subQuery) =>
+      .leftJoin(
+        (subQuery) => {
           subQuery
-            .select('COUNT(bouquet.id)', 'cnt')
+            .select('bouquet.category_id', 'category_id')
+            .addSelect('COUNT(*)', 'bouquet_count')
+            .addSelect(`MIN(${effectivePriceSql('bouquet')})`, 'min_price')
             .from(Bouquet, 'bouquet')
-            .where('bouquet.category_id = category.id'),
-        'bouquetCount',
+            .groupBy('bouquet.category_id');
+
+          if (status) {
+            subQuery.where('bouquet.status = :status', { status });
+          }
+
+          return subQuery;
+        },
+        'stats',
+        'stats.category_id = category.id',
       )
+      .addSelect('COALESCE(stats.bouquet_count, 0)', 'bouquetCount')
       .orderBy('category.display_order', 'ASC')
-      .addOrderBy('category.name', 'ASC')
-      .getRawAndEntities();
+      .addOrderBy('category.name', 'ASC');
+  }
 
-    const result: CategoryWithCountDto[] = entities.map((entity, index) => ({
+  private withBouquetCount(entity: Category, row?: BouquetStatsRow): CategoryWithCountDto {
+    return {
       ...entity,
-      bouquetCount: Number.parseInt(raw[index]?.bouquetCount ?? '0', 10),
-    }));
-
-    return result;
+      bouquetCount: Number.parseInt(row?.bouquetCount ?? '0', 10),
+    };
   }
 
   // Public: Get par slug (pour URL friendly)

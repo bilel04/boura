@@ -5,19 +5,19 @@ import { Bouquet } from './entities/bouquet.entity';
 import { BouquetComposition } from './entities/bouquet-composition.entity';
 import { Product } from '../products/entities/product.entity';
 import { Category } from '../categories/entities/category.entity';
+import { effectivePriceSql } from './effective-price';
 
 // Ces tests vérifient le SQL réellement généré par TypeORM, sans base :
 // les métadonnées sont construites, la requête est interceptée avant exécution.
-
-// Le prix effectif tel qu'il apparaît dans le SQL, espaces normalisés
-const EFFECTIVE_PRICE =
-  'COALESCE("bouquet"."price", ( SELECT SUM(p.price * bc.quantity) FROM bouquet_compositions bc JOIN products p ON p.id = bc.product_id WHERE bc.bouquet_id = bouquet.id ), 0)';
 
 describe('BouquetsService — SQL de findAllPaginated', () => {
   let service: BouquetsService;
   const page = { page: 1, limit: 12 };
   let captured: { sql: string; parameters: unknown[] };
-  let rows: { entities: Bouquet[]; raw: Record<string, string>[] };
+  let rows: { entities: Bouquet[]; raw: Record<string, string | null>[] };
+  // Le prix effectif tel que TypeORM le rend, espaces normalisés : le test ne
+  // dépend ni de la mise en forme du helper ni de la façon dont TypeORM le cite.
+  let EFFECTIVE_PRICE: string;
 
   beforeAll(async () => {
     const dataSource = new DataSource({
@@ -33,6 +33,14 @@ describe('BouquetsService — SQL de findAllPaginated', () => {
       dataSource.getRepository(Product),
       dataSource.getRepository(Category),
     );
+
+    EFFECTIVE_PRICE = dataSource
+      .createQueryBuilder()
+      .select(effectivePriceSql('bouquet'), 'price')
+      .from(Bouquet, 'bouquet')
+      .getQuery()
+      .replace(/\s+/g, ' ')
+      .replace(/^SELECT (.*) AS "price" FROM .*$/, '$1');
   });
 
   beforeEach(() => {
@@ -127,12 +135,12 @@ describe('BouquetsService — SQL de findAllPaginated', () => {
       expect(captured.sql).toContain(`AND ${EFFECTIVE_PRICE} >= $2 AND ((${EFFECTIVE_PRICE} <= $3))`);
     });
 
-    it('trie par prix effectif', async () => {
+    it('trie par prix effectif, les prix inconnus en dernier', async () => {
       await service.findAllPaginated({ ...page, sortBy: 'price_asc' });
-      expect(captured.sql).toContain('ORDER BY effective_price ASC, "bouquet"."id" ASC');
+      expect(captured.sql).toContain('ORDER BY effective_price ASC NULLS LAST, "bouquet"."id" ASC');
 
       await service.findAllPaginated({ ...page, sortBy: 'price_desc' });
-      expect(captured.sql).toContain('ORDER BY effective_price DESC, "bouquet"."id" ASC');
+      expect(captured.sql).toContain('ORDER BY effective_price DESC NULLS LAST, "bouquet"."id" ASC');
     });
 
     it('expose le prix effectif calculé en SQL sur chaque bouquet', async () => {
@@ -146,6 +154,17 @@ describe('BouquetsService — SQL de findAllPaginated', () => {
       const result = await service.findAllPaginated(page);
 
       expect(result.data.map((b) => b.effectivePrice)).toEqual([45, 80]);
+    });
+
+    it("laisse effectivePrice absent quand aucun prix n'est connu", async () => {
+      rows = {
+        entities: [Object.assign(new Bouquet(), { id: 'b1', price: null })],
+        raw: [{ effective_price: null }],
+      };
+
+      const result = await service.findAllPaginated(page);
+
+      expect(result.data[0].effectivePrice).toBeUndefined();
     });
   });
 });
