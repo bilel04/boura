@@ -4,6 +4,8 @@ import { ArrowRight } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { Container } from "@/components/ui/container";
+import { PageBanner } from "@/components/ui/page-header";
 
 export const metadata: Metadata = {
   title: "Commande en ligne bientôt disponible",
@@ -20,21 +22,12 @@ export default function CommandeEnLignePage() {
 
   return (
     <div className="min-h-screen bg-linear-to-b from-gray-50 to-white">
-      <div
-        className="pt-36 pb-16 px-6 text-center bg-brand-gradient"
-      >
-        <h1
-          className="text-4xl md:text-5xl font-bold text-white font-heading"
-        >
-          La commande en ligne arrive bientôt
-        </h1>
-        <p className="mt-4 text-white/80 max-w-2xl mx-auto text-lg">
-          Nous préparons la commande et le suivi en ligne. Nos bouquets, eux,
-          sont déjà là.
-        </p>
-      </div>
+      <PageBanner
+        title="La commande en ligne arrive bientôt"
+        lead="Nous préparons la commande et le suivi en ligne. Nos bouquets, eux, sont déjà là."
+      />
 
-      <div className="container mx-auto px-4 py-12 max-w-3xl">
+      <Container className="py-12 max-w-3xl">
         <p className="text-gray-700 text-lg mb-6">
           Parcourez la collection, choisissez votre bouquet, puis contactez-nous :
           nous prenons votre commande et organisons la livraison avec vous.
@@ -51,7 +44,7 @@ export default function CommandeEnLignePage() {
             <ArrowRight className="w-4 h-4" />
           </Link>
         </div>
-      </div>
+      </Container>
     </div>
   );
 }

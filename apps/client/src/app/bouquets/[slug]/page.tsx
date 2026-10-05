@@ -9,6 +9,7 @@ import { ArrowLeft } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { use, useState } from "react";
+import { Container } from "@/components/ui/container";
 
 export default function BouquetPage({
   params,
@@ -30,8 +31,8 @@ export default function BouquetPage({
   const isNotFound = error instanceof ApiError && error.statusCode === 404;
 
   return (
-    <div className="min-h-screen bg-linear-to-b from-gray-50 to-white pt-52 pb-16">
-      <div className="container mx-auto px-4 max-w-6xl">
+    <div className="min-h-screen bg-linear-to-b from-gray-50 to-white pt-[calc(var(--spacing-header)+1rem)] pb-16">
+      <Container className="max-w-6xl">
         <Link
           href="/bouquets"
           className="inline-flex items-center gap-2 text-sm font-semibold text-brand hover:gap-3 transition-all mb-8"
@@ -159,7 +160,7 @@ export default function BouquetPage({
             </div>
           </div>
         )}
-      </div>
+      </Container>
     </div>
   );
 }

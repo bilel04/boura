@@ -29,6 +29,8 @@ import { French } from "flatpickr/dist/l10n/fr.js";
 import { format } from "date-fns/format";
 import { useDeliveryZones, getDeliveryPrice } from "@/hooks/use-delivery-zones";
 import { formatPrice } from "@/lib/format";
+import { PageShell } from "@/components/ui/page-shell";
+import { Container } from "@/components/ui/container";
 
 const steps = [
   { number: 1, title: "Informations", description: "Vos coordonnées" },
@@ -80,7 +82,7 @@ export default function CheckoutPage() {
   // Rediriger si panier vide
   if (cartState.items.length === 0) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center px-4 mt-48">
+      <PageShell tone="muted" className="flex items-center justify-center px-4">
         <div className="text-center max-w-md mx-auto">
           {/* Icon avec animation float */}
           <ShoppingBag className="w-20 h-20 text-gray-300 mx-auto mb-6 animate-float" />
@@ -108,7 +110,7 @@ export default function CheckoutPage() {
             Découvrir nos bouquets
           </Link>
         </div>
-      </div>
+      </PageShell>
     );
   }
 
@@ -212,8 +214,8 @@ export default function CheckoutPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 mt-48 transition-colors duration-500">
-      <div className="container mx-auto px-4 max-w-6xl py-8">
+    <PageShell tone="muted">
+      <Container className="max-w-6xl py-8">
         {/* Header avec animation */}
         <div
           className={`text-center mb-8 transition-all duration-700 ${
@@ -848,7 +850,7 @@ export default function CheckoutPage() {
             </div>
           </div>
         </div>
-      </div>
-    </div>
+      </Container>
+    </PageShell>
   );
 }

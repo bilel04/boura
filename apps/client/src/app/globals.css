@@ -46,6 +46,9 @@
   --font-heading: var(--font-playfair), serif;
   --font-body: var(--font-inter), sans-serif;
 
+  /* Layout: the room the fixed header takes above a page */
+  --spacing-header: 12rem;
+
   /* Shape */
   --radius-sm: 0.3rem;
   --radius-md: 0.4rem;

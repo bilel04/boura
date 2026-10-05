@@ -6,9 +6,12 @@ import { useCategories } from "@/hooks/use-categories";
 import { transformBouquetsToCards } from "@/lib/api/transform-utils";
 import { DEBOUNCE_DELAY, MAX_BOUQUET_PRICE } from "@/lib/constants";
 import { ProductCardSkeleton } from "@/components/loading/product-card-skeleton";
-import { Loader2, Search, SlidersHorizontal, Sparkles, X } from "lucide-react";
+import { Loader2, Search, SlidersHorizontal, X } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { PageShell } from "@/components/ui/page-shell";
+import { Container } from "@/components/ui/container";
+import { PageHeader } from "@/components/ui/page-header";
 
 interface CategoryOption {
   id: string;
@@ -176,29 +179,14 @@ function BouquetsContent() {
   const totalCount = data?.pages[0]?.pagination.total || 0;
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-gray-50 to-white mt-48 transition-colors duration-500">
-      <div className="container mx-auto px-4 py-8 mt-24">
+    <PageShell>
+      <Container className="py-8">
         {/* Header avec animation */}
-        <div
-          className={`mb-8 text-center transition-all duration-700 ${
-            isVisible ? "opacity-100 translate-y-0" : "opacity-0 -translate-y-4"
-          }`}
-        >
-          <div className="inline-flex items-center gap-2 mb-4">
-            <Sparkles className="w-6 h-6 text-gold animate-pulse" />
-            <h1
-              className="text-4xl font-bold bg-gradient-to-r from-brand to-brand-dark bg-clip-text text-transparent font-heading"
-            >
-              Nos Bouquets
-            </h1>
-            <Sparkles className="w-6 h-6 text-gold animate-pulse" />
-          </div>
-          <p className="text-gray-600 flex items-center justify-center gap-2">
-            <span className="inline-block w-2 h-2 bg-brand rounded-full animate-pulse"></span>
-            {totalCount} bouquet{totalCount > 1 ? "s" : ""} disponible
-            {totalCount > 1 ? "s" : ""}
-          </p>
-        </div>
+        <PageHeader title="Nos Bouquets" className="mb-8" titleClassName="md:text-4xl" subtitleClassName="text-base max-w-none flex items-center justify-center gap-2">
+          <span className="inline-block w-2 h-2 bg-brand rounded-full animate-pulse"></span>
+          {totalCount} bouquet{totalCount > 1 ? "s" : ""} disponible
+          {totalCount > 1 ? "s" : ""}
+        </PageHeader>
 
         {/* Barre Recherche + Filtres avec animation */}
         <div
@@ -453,7 +441,7 @@ function BouquetsContent() {
             </div>
           </>
         )}
-      </div>
+      </Container>
 
       {/* CSS Animations */}
       {/* <style jsx global>{`
@@ -486,6 +474,6 @@ function BouquetsContent() {
           opacity: 0;
         }
       `}</style> */}
-    </div>
+    </PageShell>
   );
 }

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Statut** | À développer · direction artistique : maquette « Accueil v3 » |
+| **Statut** | E2 développé · E3 à faire · direction artistique : maquette « Accueil v3 » |
 | **Epics** | E2, E3 — voir [roadmap.md](roadmap.md) |
 | **Branches** | `feature/design-fondations`, puis `feature/refonte-<page>` |
 | **Périmètre** | `apps/client` |
@@ -56,8 +56,9 @@ Définis dans `globals.css`, bloc `@theme`. `tailwind.config.ts` est supprimé u
 | Marque | `brand`, `brand-dark`, `brand-soft` | `#277475`, `#1d4f2f`, sarcelle à 10 % |
 | Accents | `gold`, `rose` | `#d4af37`, `#e8b4b8` |
 | Neutres | `background`, `foreground`, `muted`, `muted-foreground`, `border` | ceux en place, convertis dans un seul format |
-| États | `success`, `warning`, `danger` | à extraire des usages actuels (`red-500`, etc.) |
+| États | `success`, `warning`, `danger` | `green-600`, `amber-700`, `red-600` : les teintes les plus utilisées |
 | Typographie | `font-heading`, `font-body` | `var(--font-playfair)`, `var(--font-inter)` |
+| Mise en page | `spacing-header` | 12 rem : la place de l'en-tête fixe |
 | Forme | `radius-*`, ombres | ceux en place |
 
 Les valeurs de départ sont celles du site actuel : la migration ne doit rien changer à l'écran. Les valeurs de la maquette (§ 6.1) les remplacent ensuite, à un seul endroit, dans la tâche E3-1.
@@ -88,6 +89,7 @@ Exception admise : `themeColor` dans `layout.tsx`, qui exige une valeur littéra
 | `Container`, `Section` | Les `container mx-auto px-4` et les marges répétées. |
 | `PageShell` | Les 12 `mt-48` / `mt-32` / `mt-24` : il porte une fois pour toutes le décalage sous l'en-tête fixe. |
 | `PageHeader` (titre, sous-titre) | Le bloc de titre dupliqué dans cinq pages. |
+| `PageBanner` (titre sur fond de marque) | Le bandeau des pages légales et de la page d'annonce. |
 | `Field`, `Input`, `Textarea`, `Select` | Les champs de `contact`, `checkout`, `order-verify`, formulaire d'export. |
 | `LegalPage` (sommaire ancré + sections) | La structure commune à `cgv`, `livraison`, `politique-de-confidentialite`. |
 | `ProductCard` | Révision de l'existant, après extraction du bouton d'achat (E1). |
@@ -183,10 +185,10 @@ Le dernier point est celui qui protège la réouverture : il vérifie que les é
 
 **Fin d'E2**
 
-- [ ] La recherche du § 5.2 ne renvoie rien.
-- [ ] `tailwind.config.ts` supprimé, `build` vert.
-- [ ] Captures avant/après identiques sur toutes les pages, écrans de commande compris.
-- [ ] `bg-primary` et `font-heading` produisent le rendu attendu dans le navigateur.
+- [x] La recherche du § 5.2 ne renvoie rien, hors `themeColor`.
+- [x] `tailwind.config.ts` supprimé, `build` vert.
+- [x] Captures avant/après identiques sur toutes les pages, écrans de commande compris.
+- [x] `bg-primary` et `font-heading` produisent le rendu attendu dans le navigateur.
 
 **Fin d'E3**
 

@@ -9,6 +9,7 @@ import { useFeaturedBouquets } from "@/hooks/use-bouquets";
 import { transformBouquetsToCards } from "@/lib/api/transform-utils";
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
+import { Section } from "@/components/ui/container";
 
 export default function HomePage() {
   // Simulation des états (à remplacer par React Query plus tard)
@@ -121,124 +122,120 @@ export default function HomePage() {
       <QuickCategories />
 
       {/* Featured Products Section */}
-      <section className="py-12 md:py-16 bg-white">
-        <div className="container mx-auto px-4">
-          {/* Section Header */}
-          <div className="flex items-center justify-between mb-8 md:mb-12">
-            <div>
-              <h2
-                className="text-3xl md:text-4xl font-bold text-brand mb-2 font-heading"
-              >
-                Coups de Cœur
-              </h2>
-              <p className="text-gray-600 text-sm md:text-base">
-                Nos bouquets les plus populaires, composés avec soin
-              </p>
+      <Section>
+        {/* Section Header */}
+        <div className="flex items-center justify-between mb-8 md:mb-12">
+          <div>
+            <h2
+              className="text-3xl md:text-4xl font-bold text-brand mb-2 font-heading"
+            >
+              Coups de Cœur
+            </h2>
+            <p className="text-gray-600 text-sm md:text-base">
+              Nos bouquets les plus populaires, composés avec soin
+            </p>
+          </div>
+          {!isLoading && !isError && featuredProducts.length > 0 && (
+            <Link
+              href="/bouquets"
+              className="hidden md:flex items-center gap-1 text-brand font-semibold hover:gap-2 transition-all"
+            >
+              Tout voir
+              <ArrowRight className="w-4 h-4" />
+            </Link>
+          )}
+        </div>
+
+        {/* Loading State */}
+        {isLoading && <ProductGridSkeleton count={6} />}
+
+        {/* Error State */}
+        {isError && !isLoading && (
+          <ErrorState
+            title="Impossible de charger les bouquets"
+            message="Une erreur est survenue lors du chargement. Veuillez réessayer."
+            onRetry={() => window.location.reload()}
+          />
+        )}
+
+        {/* Empty State */}
+        {!isLoading && !isError && featuredProducts.length === 0 && (
+          <NoProductsState />
+        )}
+
+        {/* Success State - Products Grid */}
+        {!isLoading && !isError && featuredProducts.length > 0 && (
+          <>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
+              {featuredProducts.map((product) => (
+                <ProductCard key={product.id} {...product} />
+              ))}
             </div>
-            {!isLoading && !isError && featuredProducts.length > 0 && (
+
+            {/* View All - Mobile */}
+            <div className="mt-8 text-center md:hidden">
               <Link
                 href="/bouquets"
-                className="hidden md:flex items-center gap-1 text-brand font-semibold hover:gap-2 transition-all"
+                className="inline-flex items-center gap-2 text-brand font-semibold"
               >
-                Tout voir
+                Voir tous les bouquets
                 <ArrowRight className="w-4 h-4" />
               </Link>
-            )}
-          </div>
-
-          {/* Loading State */}
-          {isLoading && <ProductGridSkeleton count={6} />}
-
-          {/* Error State */}
-          {isError && !isLoading && (
-            <ErrorState
-              title="Impossible de charger les bouquets"
-              message="Une erreur est survenue lors du chargement. Veuillez réessayer."
-              onRetry={() => window.location.reload()}
-            />
-          )}
-
-          {/* Empty State */}
-          {!isLoading && !isError && featuredProducts.length === 0 && (
-            <NoProductsState />
-          )}
-
-          {/* Success State - Products Grid */}
-          {!isLoading && !isError && featuredProducts.length > 0 && (
-            <>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
-                {featuredProducts.map((product) => (
-                  <ProductCard key={product.id} {...product} />
-                ))}
-              </div>
-
-              {/* View All - Mobile */}
-              <div className="mt-8 text-center md:hidden">
-                <Link
-                  href="/bouquets"
-                  className="inline-flex items-center gap-2 text-brand font-semibold"
-                >
-                  Voir tous les bouquets
-                  <ArrowRight className="w-4 h-4" />
-                </Link>
-              </div>
-            </>
-          )}
-        </div>
-      </section>
+            </div>
+          </>
+        )}
+      </Section>
 
       {/* Why Choose Us Section */}
-      <section className="py-12 md:py-16 bg-gray-50">
-        <div className="container mx-auto px-4">
-          <h2
-            className="text-3xl md:text-4xl font-bold text-brand mb-10 md:mb-12 text-center font-heading"
-          >
-            Pourquoi Boura ?
-          </h2>
+      <Section tone="muted">
+        <h2
+          className="text-3xl md:text-4xl font-bold text-brand mb-10 md:mb-12 text-center font-heading"
+        >
+          Pourquoi Boura ?
+        </h2>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-8">
-            {/* Feature 1 */}
-            <div className="text-center p-6">
-              <div className="w-16 h-16 bg-brand/10 rounded-full flex items-center justify-center mx-auto mb-4">
-                <span className="text-3xl">🌸</span>
-              </div>
-              <h3 className="text-xl font-semibold text-brand mb-2">
-                Fleurs Fraîches
-              </h3>
-              <p className="text-gray-600 text-sm">
-                Livrées quotidiennement, nos fleurs sont sélectionnées avec soin
-                pour leur fraîcheur
-              </p>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-8">
+          {/* Feature 1 */}
+          <div className="text-center p-6">
+            <div className="w-16 h-16 bg-brand/10 rounded-full flex items-center justify-center mx-auto mb-4">
+              <span className="text-3xl">🌸</span>
             </div>
+            <h3 className="text-xl font-semibold text-brand mb-2">
+              Fleurs Fraîches
+            </h3>
+            <p className="text-gray-600 text-sm">
+              Livrées quotidiennement, nos fleurs sont sélectionnées avec soin
+              pour leur fraîcheur
+            </p>
+          </div>
 
-            {/* Feature 2 */}
-            <div className="text-center p-6">
-              <div className="w-16 h-16 bg-brand/10 rounded-full flex items-center justify-center mx-auto mb-4">
-                <span className="text-3xl">🚚</span>
-              </div>
-              <h3 className="text-xl font-semibold text-brand mb-2">
-                Livraison Rapide
-              </h3>
-              <p className="text-gray-600 text-sm">
-                Partout en Tunisie, livraison soignée dans les délais convenus
-              </p>
+          {/* Feature 2 */}
+          <div className="text-center p-6">
+            <div className="w-16 h-16 bg-brand/10 rounded-full flex items-center justify-center mx-auto mb-4">
+              <span className="text-3xl">🚚</span>
             </div>
+            <h3 className="text-xl font-semibold text-brand mb-2">
+              Livraison Rapide
+            </h3>
+            <p className="text-gray-600 text-sm">
+              Partout en Tunisie, livraison soignée dans les délais convenus
+            </p>
+          </div>
 
-            {/* Feature 3 */}
-            <div className="text-center p-6">
-              <div className="w-16 h-16 bg-brand/10 rounded-full flex items-center justify-center mx-auto mb-4">
-                <span className="text-3xl">✨</span>
-              </div>
-              <h3 className="text-xl font-semibold text-brand mb-2">
-                Création Artisanale
-              </h3>
-              <p className="text-gray-600 text-sm">
-                Chaque bouquet est unique, composé à la main par nos fleuristes
-              </p>
+          {/* Feature 3 */}
+          <div className="text-center p-6">
+            <div className="w-16 h-16 bg-brand/10 rounded-full flex items-center justify-center mx-auto mb-4">
+              <span className="text-3xl">✨</span>
             </div>
+            <h3 className="text-xl font-semibold text-brand mb-2">
+              Création Artisanale
+            </h3>
+            <p className="text-gray-600 text-sm">
+              Chaque bouquet est unique, composé à la main par nos fleuristes
+            </p>
           </div>
         </div>
-      </section>
+      </Section>
     </>
   );
 }

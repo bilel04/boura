@@ -1,19 +1,17 @@
 'use client';
 
 import { useCategories } from '@/hooks/use-categories';
-import { Loader2, Sparkles } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useState, useEffect } from 'react';
+import { PageShell } from "@/components/ui/page-shell";
+import { Container } from "@/components/ui/container";
+import { PageHeader } from "@/components/ui/page-header";
 
 export default function CategoriesPage() {
   const { data: categories, isLoading, isError, isFetching } = useCategories();
-  const [isVisible, setIsVisible] = useState(false);
   const [showSkeleton, setShowSkeleton] = useState(true);
-
-  useEffect(() => {
-    setIsVisible(true);
-  }, []);
 
   // Gérer skeleton au premier chargement
   useEffect(() => {
@@ -32,28 +30,13 @@ export default function CategoriesPage() {
   }, [isFetching]);
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-gray-50 to-white mt-48">
-      <div className="container mx-auto px-4 py-8 mt-24">
+    <PageShell>
+      <Container className="py-8">
         {/* Header */}
-        <div
-          className={`mb-12 text-center transition-all duration-700 ${
-            isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-4'
-          }`}
-        >
-          <div className="inline-flex items-center gap-2 mb-4">
-            <Sparkles className="w-6 h-6 text-gold animate-pulse" />
-            <h1
-              className="text-4xl md:text-5xl font-bold bg-gradient-to-r from-brand to-brand-dark bg-clip-text text-transparent font-heading"
-            >
-              Nos Catégories
-            </h1>
-            <Sparkles className="w-6 h-6 text-gold animate-pulse" />
-          </div>
-          <p className="text-lg text-gray-600 max-w-2xl mx-auto">
-            Découvrez notre sélection de bouquets organisés par thèmes. 
-            Chaque catégorie est soigneusement conçue pour répondre à vos besoins et occasions.
-          </p>
-        </div>
+        <PageHeader title="Nos Catégories">
+          Découvrez notre sélection de bouquets organisés par thèmes.
+          Chaque catégorie est soigneusement conçue pour répondre à vos besoins et occasions.
+        </PageHeader>
 
         {/* Categories Grid ou Skeleton */}
         {isLoading || showSkeleton ? (
@@ -174,7 +157,7 @@ export default function CategoriesPage() {
             <Loader2 className="w-6 h-6 animate-spin text-brand" />
           </div>
         )}
-      </div>
-    </div>
+      </Container>
+    </PageShell>
   );
 }

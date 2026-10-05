@@ -19,6 +19,8 @@ import Link from "next/link";
 import { OrderTimeline } from "@/components/order/order-timeline";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useEffect } from "react";
+import { PageShell } from "@/components/ui/page-shell";
+import { Container } from "@/components/ui/container";
 
 export default function OrderConfirmationPage() {
   const params = useParams();
@@ -134,8 +136,8 @@ export default function OrderConfirmationPage() {
   );
 
   return (
-    <div className="min-h-screen bg-gray-50 py-12 mt-48">
-      <div className="container mx-auto px-4 max-w-4xl">
+    <PageShell tone="muted" className="py-12">
+      <Container className="max-w-4xl">
         {/* Header — adapté selon le statut */}
         {orderHeader}
 
@@ -358,7 +360,7 @@ export default function OrderConfirmationPage() {
             Continuer mes achats
           </Link>
         </div>
-      </div>
-    </div>
+      </Container>
+    </PageShell>
   );
 }

@@ -35,16 +35,11 @@ export function EmptyState({
       
       {(actionLabel && (actionHref || onAction)) && (
         actionHref ? (
-          <Link href={actionHref}>
-            <Button className="bg-brand hover:bg-brand-dark text-white">
-              {actionLabel}
-            </Button>
-          </Link>
+          <Button asChild size="sm">
+            <Link href={actionHref}>{actionLabel}</Link>
+          </Button>
         ) : (
-          <Button
-            onClick={onAction}
-            className="bg-brand hover:bg-brand-dark text-white"
-          >
+          <Button size="sm" onClick={onAction}>
             {actionLabel}
           </Button>
         )
