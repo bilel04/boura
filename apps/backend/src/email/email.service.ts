@@ -8,6 +8,7 @@ import { EmailEntity } from './entities/email.entity';
 import { contactEmailHtml, contactEmailText } from './templates/contact-email.template';
 import { contactConfirmationHtml, contactConfirmationText } from './templates/contact-confirmation.template';
 import { orderConfirmationHtml, orderConfirmationText } from './templates/order-confirmation.template';
+import { dataExportHtml, dataExportText } from './templates/data-export.template';
 import { DeliveryType } from 'src/orders/entities/order.entity';
 
 export interface OrderConfirmationPayload {
@@ -100,6 +101,21 @@ export class EmailService {
       this.logger.log(`✅ Contact confirmation sent to ${dto.email}`);
     } catch (error) {
       this.logger.error('❌ Failed to send contact confirmation:', error);
+    }
+  }
+
+  async sendDataExportLink(email: string, exportUrl: string, validityMinutes: number): Promise<void> {
+    try {
+      await this.resend.emails.send({
+        from: `${this.fromName} <${this.fromEmail}>`,
+        to: email,
+        subject: 'Téléchargez vos données personnelles',
+        html: dataExportHtml(exportUrl, validityMinutes),
+        text: dataExportText(exportUrl, validityMinutes),
+      });
+      this.logger.log(`✅ Data export link sent to ${email}`);
+    } catch (error) {
+      this.logger.error('❌ Failed to send data export link:', error);
     }
   }
 }

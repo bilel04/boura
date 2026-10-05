@@ -20,6 +20,7 @@ import { dataSourceOptions } from './typeorm.config';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { OrderPaymentsModule } from './order-payments/order-payment.module';
 import { EmailsModule } from './email/email.module';
+import { GdprModule } from './gdpr/gdpr.module';
 
 @Module({
   imports: [
@@ -45,7 +46,8 @@ import { EmailsModule } from './email/email.module';
     DashboardModule,
     NotificationsModule,
     OrderPaymentsModule,
-    EmailsModule
+    EmailsModule,
+    GdprModule,
 
     // Modules métier (à ajouter au fur et à mesure)
     // UsersModule,
