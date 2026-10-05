@@ -29,7 +29,6 @@ import {
   MovementType,
   StockMovement,
 } from 'src/products/entities/stock-movements/stock-movements.entity';
-import { RedisService } from 'src/redis/redis.service';
 import { Between, DataSource, EntityManager, In, Repository } from 'typeorm';
 import { BouquetComposition } from '../bouquets/entities/bouquet-composition.entity';
 import { Bouquet, BouquetStatus } from '../bouquets/entities/bouquet.entity';
@@ -85,7 +84,6 @@ export class OrdersService {
     private readonly ordersRepository: Repository<Order>,
     private readonly deliveryZonesService: DeliveryZonesService,
     private readonly dataSource: DataSource,
-    private readonly redisService: RedisService,
     private readonly eventEmitter: EventEmitter2,
     @InjectRepository(OrderPayment)
     private readonly orderPaymentsRepository: Repository<OrderPayment>,
@@ -385,8 +383,6 @@ export class OrdersService {
         `Commande créée: ${finalOrder.orderNumber} - ${finalOrder.customerEmail} - ${finalOrder.totalAmount}€`,
       );
 
-      await this.redisService.del('orders:stats');
-
       return finalOrder;
     });
   }
@@ -494,8 +490,6 @@ export class OrdersService {
         `Commande DRAFT créée: ${finalOrder.orderNumber} - ${finalOrder.customerName} - source: ${finalOrder.orderSource} - admin: ${adminId}`,
       );
 
-      await this.redisService.del('orders:stats');
-
       return finalOrder;
     });
   }
@@ -552,16 +546,11 @@ export class OrdersService {
         }),
       );
     }
-    await this.redisService.del('orders:stats');
 
     return this.findOne(id);
   }
 
   async getStats(): Promise<any> {
-    const cacheKey = 'orders:stats';
-    const cached = await this.redisService.get(cacheKey);
-    if (cached) return cached;
-
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
@@ -600,7 +589,6 @@ export class OrdersService {
       ready: readyCount,
     };
 
-    await this.redisService.set(cacheKey, stats, 60); // 1 min
     return stats;
   }
 
@@ -800,7 +788,6 @@ export class OrdersService {
     }
 
     if (affectedBouquetIds.length > 0) {
-      await this.redisService.del('bouquets:featured');
       this.logger.log(
         `${affectedBouquetIds.length} bouquet(s) masqués (out_of_stock) suite au stock bas — commande ${order.orderNumber}`,
       );
@@ -929,7 +916,7 @@ export class OrdersService {
         );
       }
 
-      // ─── 6. Event + cache ──────────────────────────────────────────────────
+      // ─── 6. Event ──────────────────────────────────────────────────────────
       this.eventEmitter.emit(
         DRAFT_ORDER_CONFIRMED_EVENT,
         new DraftOrderConfirmedEvent({
@@ -939,8 +926,6 @@ export class OrdersService {
           totalAmount,
         }),
       );
-
-      await this.redisService.del('orders:stats');
 
       return manager.findOneOrFail(Order, {
         where: { id: savedOrder.id },
@@ -1062,8 +1047,6 @@ export class OrdersService {
         }),
       );
 
-      await this.redisService.del('orders:stats');
-
       return manager.findOneOrFail(Order, {
         where: { id: draft.id },
         relations: ['items'],
@@ -1074,11 +1057,6 @@ export class OrdersService {
   async getDailyPayments(date?: string): Promise<DailyPaymentsSummaryDto> {
     const targetDate = date ? new Date(date) : new Date();
     const dateStr = targetDate.toISOString().slice(0, 10); // YYYY-MM-DD
-
-    const cacheKey = `orders:daily-payments:${dateStr}`;
-    const cached =
-      await this.redisService.get<DailyPaymentsSummaryDto>(cacheKey);
-    if (cached) return cached;
 
     // ─── Récupérer tous les paiements du jour J ────────────────────────────
     // Jointure avec order pour exclure les CANCELLED
@@ -1198,7 +1176,6 @@ export class OrdersService {
       orders: mappedOrders,
     };
 
-    await this.redisService.set(cacheKey, result, 120);
     return result;
   }
 
