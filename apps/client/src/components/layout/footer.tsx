@@ -6,10 +6,7 @@ import { ORDERING_ENABLED } from "@/lib/features";
 export function Footer() {
   return (
     <footer
-      className="text-white py-12 px-6"
-      style={{
-        background: "linear-gradient(135deg, #277475, #1d4f2f)",
-      }}
+      className="text-white py-12 px-6 bg-brand-gradient"
     >
       <div className="container mx-auto">
         {/* Footer Content Grid */}
@@ -17,11 +14,7 @@ export function Footer() {
           {/* Section 1: About */}
           <div>
             <h3
-              className="text-xl font-bold mb-4"
-              style={{
-                fontFamily: "Playfair Display, serif",
-                color: "#d4af37", // Or
-              }}
+              className="text-xl font-bold mb-4 font-heading text-gold"
             >
               <Image src="/logo.svg" alt="Boura" width={180} height={54} />
             </h3>
@@ -35,7 +28,7 @@ export function Footer() {
                 href="https://www.instagram.com/boura_by_cha"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-11 h-11 rounded-full bg-white/15 hover:bg-[#d4af37] flex items-center justify-center transition-all duration-300 hover:-translate-y-1"
+                className="w-11 h-11 rounded-full bg-white/15 hover:bg-gold flex items-center justify-center transition-all duration-300 hover:-translate-y-1"
                 aria-label="Instagram"
               >
                 <Instagram className="text-white" size={20} />
@@ -45,7 +38,7 @@ export function Footer() {
                 href="https://www.facebook.com/EntretienJardinVentePlanteDecor"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-11 h-11 rounded-full bg-white/15 hover:bg-[#d4af37] flex items-center justify-center transition-all duration-300 hover:-translate-y-1"
+                className="w-11 h-11 rounded-full bg-white/15 hover:bg-gold flex items-center justify-center transition-all duration-300 hover:-translate-y-1"
                 aria-label="Facebook"
               >
                 <Facebook className="text-white" size={20} />
@@ -55,7 +48,7 @@ export function Footer() {
 
           {/* Section 2: Navigation */}
           <div>
-            <h3 className="text-lg font-bold mb-4" style={{ color: "#d4af37" }}>
+            <h3 className="text-lg font-bold mb-4 text-gold">
               Navigation
             </h3>
             <ul className="space-y-2">
@@ -125,7 +118,7 @@ export function Footer() {
 
           {/* Section 3: Contact */}
           <div>
-            <h3 className="text-lg font-bold mb-4" style={{ color: "#d4af37" }}>
+            <h3 className="text-lg font-bold mb-4 text-gold">
               Contact
             </h3>
             <ul className="space-y-2 text-sm">

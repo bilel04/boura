@@ -29,6 +29,8 @@ import { French } from "flatpickr/dist/l10n/fr.js";
 import { format } from "date-fns/format";
 import { useDeliveryZones, getDeliveryPrice } from "@/hooks/use-delivery-zones";
 import { formatPrice } from "@/lib/format";
+import { PageShell } from "@/components/ui/page-shell";
+import { Container } from "@/components/ui/container";
 
 const steps = [
   { number: 1, title: "Informations", description: "Vos coordonnées" },
@@ -80,7 +82,7 @@ export default function CheckoutPage() {
   // Rediriger si panier vide
   if (cartState.items.length === 0) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center px-4 mt-48">
+      <PageShell tone="muted" className="flex items-center justify-center px-4">
         <div className="text-center max-w-md mx-auto">
           {/* Icon avec animation float */}
           <ShoppingBag className="w-20 h-20 text-gray-300 mx-auto mb-6 animate-float" />
@@ -99,8 +101,8 @@ export default function CheckoutPage() {
           {/* Button avec scale-in */}
           <Link
             href="/bouquets"
-            className="inline-flex items-center gap-2 bg-[#277475] text-white px-6 py-3 rounded-lg font-semibold 
-                     hover:bg-[#1d4f2f] transition-all duration-300 
+            className="inline-flex items-center gap-2 bg-brand text-white px-6 py-3 rounded-lg font-semibold 
+                     hover:bg-brand-dark transition-all duration-300 
                      hover:-translate-y-1 hover:shadow-xl active:translate-y-0
                      animate-scale-in"
             style={{ animationDelay: "200ms" }}
@@ -108,7 +110,7 @@ export default function CheckoutPage() {
             Découvrir nos bouquets
           </Link>
         </div>
-      </div>
+      </PageShell>
     );
   }
 
@@ -212,8 +214,8 @@ export default function CheckoutPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 mt-48 transition-colors duration-500">
-      <div className="container mx-auto px-4 max-w-6xl py-8">
+    <PageShell tone="muted">
+      <Container className="max-w-6xl py-8">
         {/* Header avec animation */}
         <div
           className={`text-center mb-8 transition-all duration-700 ${
@@ -221,14 +223,13 @@ export default function CheckoutPage() {
           }`}
         >
           <div className="inline-flex items-center gap-2 mb-2">
-            <Sparkles className="w-5 h-5 text-[#d4af37] animate-pulse-soft" />
+            <Sparkles className="w-5 h-5 text-gold animate-pulse-soft" />
             <h1
-              className="text-3xl md:text-4xl font-bold text-[#277475]"
-              style={{ fontFamily: "Playfair Display, serif" }}
+              className="text-3xl md:text-4xl font-bold text-brand font-heading"
             >
               Finaliser ma commande
             </h1>
-            <Sparkles className="w-5 h-5 text-[#d4af37] animate-pulse-soft" />
+            <Sparkles className="w-5 h-5 text-gold animate-pulse-soft" />
           </div>
           <p className="text-gray-600">
             Complétez votre commande en quelques étapes
@@ -252,7 +253,7 @@ export default function CheckoutPage() {
                                 currentStep > step.number
                                   ? "bg-green-500 text-white scale-110"
                                   : currentStep === step.number
-                                    ? "bg-[#277475] text-white scale-110 animate-pulse-soft"
+                                    ? "bg-brand text-white scale-110 animate-pulse-soft"
                                     : "bg-gray-300 text-gray-600 scale-100"
                               }`}
                   >
@@ -304,8 +305,7 @@ export default function CheckoutPage() {
                     className="space-y-6 animate-fade-in scale-100"
                   >
                     <h2
-                      className="text-2xl font-bold text-[#277475] mb-6"
-                      style={{ fontFamily: "Playfair Display, serif" }}
+                      className="text-2xl font-bold text-brand mb-6 font-heading"
                     >
                       Vos informations
                     </h2>
@@ -320,7 +320,7 @@ export default function CheckoutPage() {
                           type="text"
                           {...register("firstName")}
                           className="w-full px-4 py-3 border border-gray-300 rounded-lg 
-                                   focus:ring-2 focus:ring-[#277475] focus:border-transparent 
+                                   focus:ring-2 focus:ring-brand focus:border-transparent 
                                    transition-all duration-300 group-hover:border-gray-400"
                           placeholder="Mohamed"
                         />
@@ -340,7 +340,7 @@ export default function CheckoutPage() {
                           type="text"
                           {...register("lastName")}
                           className="w-full px-4 py-3 border border-gray-300 rounded-lg 
-                                   focus:ring-2 focus:ring-[#277475] focus:border-transparent 
+                                   focus:ring-2 focus:ring-brand focus:border-transparent 
                                    transition-all duration-300 group-hover:border-gray-400"
                           placeholder="Ben Ahmed"
                         />
@@ -361,7 +361,7 @@ export default function CheckoutPage() {
                         type="email"
                         {...register("email")}
                         className="w-full px-4 py-3 border border-gray-300 rounded-lg 
-                                 focus:ring-2 focus:ring-[#277475] focus:border-transparent 
+                                 focus:ring-2 focus:ring-brand focus:border-transparent 
                                  transition-all duration-300 group-hover:border-gray-400"
                         placeholder="exemple@email.com"
                       />
@@ -381,7 +381,7 @@ export default function CheckoutPage() {
                         type="tel"
                         {...register("phone")}
                         className="w-full px-4 py-3 border border-gray-300 rounded-lg 
-                                 focus:ring-2 focus:ring-[#277475] focus:border-transparent 
+                                 focus:ring-2 focus:ring-brand focus:border-transparent 
                                  transition-all duration-300 group-hover:border-gray-400"
                         placeholder="12 345 678"
                       />
@@ -398,8 +398,7 @@ export default function CheckoutPage() {
                 {currentStep === 2 && (
                   <div key="step-2" className="space-y-6 animate-fade-in-scale">
                     <h2
-                      className="text-2xl font-bold text-[#277475] mb-6"
-                      style={{ fontFamily: "Playfair Display, serif" }}
+                      className="text-2xl font-bold text-brand mb-6 font-heading"
                     >
                       Livraison
                     </h2>
@@ -413,7 +412,7 @@ export default function CheckoutPage() {
                       <div className="space-y-3">
                         <label
                           className="flex items-start p-4 border-2 border-gray-300 rounded-lg cursor-pointer 
-                                       hover:border-[#277475] transition-all duration-300 
+                                       hover:border-brand transition-all duration-300 
                                        hover:shadow-md hover:-translate-y-0.5 active:translate-y-0"
                         >
                           <input
@@ -434,7 +433,7 @@ export default function CheckoutPage() {
 
                         <label
                           className="flex items-start p-4 border-2 border-gray-300 rounded-lg cursor-pointer 
-                                       hover:border-[#277475] transition-all duration-300 
+                                       hover:border-brand transition-all duration-300 
                                        hover:shadow-md hover:-translate-y-0.5 active:translate-y-0"
                         >
                           <input
@@ -466,7 +465,7 @@ export default function CheckoutPage() {
                             {...register("address")}
                             rows={3}
                             className="w-full px-4 py-3 border border-gray-300 rounded-lg 
-                                   focus:ring-2 focus:ring-[#277475] focus:border-transparent 
+                                   focus:ring-2 focus:ring-brand focus:border-transparent 
                                    transition-all duration-300 group-hover:border-gray-400"
                             placeholder="Rue, numéro, ville..."
                           />
@@ -487,7 +486,7 @@ export default function CheckoutPage() {
                           <select
                             {...register("deliveryZone")}
                             className="w-full px-4 py-3 border border-gray-300 rounded-lg 
-                                      focus:ring-2 focus:ring-[#277475] focus:border-transparent 
+                                      focus:ring-2 focus:ring-brand focus:border-transparent 
                                       transition-all duration-300 group-hover:border-gray-400"
                             disabled={zonesLoading}
                           >
@@ -538,7 +537,7 @@ export default function CheckoutPage() {
                             }
                           }}
                           className="w-full px-4 py-3 border border-gray-300 rounded-lg 
-                                   focus:ring-2 focus:ring-[#277475] focus:border-transparent 
+                                   focus:ring-2 focus:ring-brand focus:border-transparent 
                                    transition-all duration-300 group-hover:border-gray-400"
                           placeholder="Choisir une date"
                         />
@@ -556,7 +555,7 @@ export default function CheckoutPage() {
                         <select
                           {...register("deliveryTime")}
                           className="w-full px-4 py-3 border border-gray-300 rounded-lg 
-                                   focus:ring-2 focus:ring-[#277475] focus:border-transparent 
+                                   focus:ring-2 focus:ring-brand focus:border-transparent 
                                    transition-all duration-300 group-hover:border-gray-400"
                         >
                           <option value="">Sélectionner</option>
@@ -578,8 +577,7 @@ export default function CheckoutPage() {
                 {currentStep === 3 && (
                   <div key="step-3" className="space-y-6 animate-fade-in-scale">
                     <h2
-                      className="text-2xl font-bold text-[#277475] mb-6"
-                      style={{ fontFamily: "Playfair Display, serif" }}
+                      className="text-2xl font-bold text-brand mb-6 font-heading"
                     >
                       Mode de paiement
                     </h2>
@@ -587,7 +585,7 @@ export default function CheckoutPage() {
                     <div className="space-y-3">
                       <label
                         className="flex items-start p-4 border-2 border-gray-300 rounded-lg cursor-pointer 
-                                     hover:border-[#277475] transition-all duration-300 
+                                     hover:border-brand transition-all duration-300 
                                      hover:shadow-md hover:-translate-y-0.5 active:translate-y-0"
                       >
                         <input
@@ -615,7 +613,7 @@ export default function CheckoutPage() {
                         {...register("deliveryNotes")}
                         rows={4}
                         className="w-full px-4 py-3 border border-gray-300 rounded-lg 
-                                 focus:ring-2 focus:ring-[#277475] focus:border-transparent 
+                                 focus:ring-2 focus:ring-brand focus:border-transparent 
                                  transition-all duration-300 group-hover:border-gray-400"
                         placeholder="Instructions de livraison, message pour le destinataire..."
                       />
@@ -627,8 +625,7 @@ export default function CheckoutPage() {
                 {currentStep === 4 && (
                   <div key="step-4" className="space-y-6 animate-fade-in-scale">
                     <h2
-                      className="text-2xl font-bold text-[#277475] mb-6"
-                      style={{ fontFamily: "Playfair Display, serif" }}
+                      className="text-2xl font-bold text-brand mb-6 font-heading"
                     >
                       Vérifiez votre commande
                     </h2>
@@ -713,7 +710,7 @@ export default function CheckoutPage() {
                 )}
 
                 {/* Navigation Buttons avec animations */}
-                <div className="mt-8 flex items-center justify-between pt-6 border-t">
+                <div className="mt-8 flex items-center justify-between pt-6 border-t border-current">
                   <button
                     type="button"
                     onClick={handlePrevious}
@@ -734,8 +731,8 @@ export default function CheckoutPage() {
                       key="next"
                       type="button"
                       onClick={handleNext}
-                      className="flex items-center gap-2 px-6 py-3 bg-[#277475] text-white rounded-lg font-semibold 
-                               hover:bg-[#1d4f2f] transition-all duration-300 
+                      className="flex items-center gap-2 px-6 py-3 bg-brand text-white rounded-lg font-semibold 
+                               hover:bg-brand-dark transition-all duration-300 
                                hover:-translate-y-1 hover:shadow-xl active:translate-y-0 cursor-pointer"
                     >
                       Suivant
@@ -746,8 +743,8 @@ export default function CheckoutPage() {
                       key="submit"
                       type="submit"
                       disabled={createOrderMutation.isPending}
-                      className="flex items-center gap-2 px-8 py-3 bg-[#277475] text-white rounded-lg font-semibold 
-                               hover:bg-[#1d4f2f] transition-all duration-300 
+                      className="flex items-center gap-2 px-8 py-3 bg-brand text-white rounded-lg font-semibold 
+                               hover:bg-brand-dark transition-all duration-300 
                                hover:-translate-y-1 hover:shadow-xl active:translate-y-0
                                disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0"
                     >
@@ -817,7 +814,7 @@ export default function CheckoutPage() {
                 ))}
               </div>
 
-              <div className="border-t pt-4 space-y-2">
+              <div className="border-t border-current pt-4 space-y-2">
                 <div className="flex justify-between text-md">
                   <span className="text-gray-600">Sous-total</span>
                   <span className="font-semibold">
@@ -842,10 +839,10 @@ export default function CheckoutPage() {
                 )}
               </div>
 
-              <div className="border-t mt-4 pt-4">
+              <div className="border-t border-current mt-4 pt-4">
                 <div className="flex justify-between items-baseline">
                   <span className="text-lg font-bold text-gray-900">Total</span>
-                  <span className="text-2xl font-bold text-[#d4af37]">
+                  <span className="text-2xl font-bold text-gold">
                     {formatPrice(cartState.total + deliveryPrice)}
                   </span>
                 </div>
@@ -853,7 +850,7 @@ export default function CheckoutPage() {
             </div>
           </div>
         </div>
-      </div>
-    </div>
+      </Container>
+    </PageShell>
   );
 }

@@ -4,11 +4,15 @@ import { QuantityControl } from '@/components/cart/quantity-control';
 import { useCart } from '@/contexts/cart';
 import { useToast } from '@/contexts/toast';
 import { formatPrice } from '@/lib/format';
-import { ArrowLeft, ArrowRight, ShoppingBag, Sparkles, Trash2, TruckIcon } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ShoppingBag, Trash2, TruckIcon } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { PageShell } from "@/components/ui/page-shell";
+import { Container } from "@/components/ui/container";
+import { PageHeader } from "@/components/ui/page-header";
+import { Button } from "@/components/ui/button";
 
 export default function PanierPage() {
   const router = useRouter();
@@ -17,12 +21,10 @@ export default function PanierPage() {
   const [removingItemId, setRemovingItemId] = useState<string | null>(null);
   const [clearingItems, setClearingItems] = useState<Set<string>>(new Set());
   const [showClearModal, setShowClearModal] = useState(false);
-  const [isVisible, setIsVisible] = useState(false);
   const timeoutsRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const clearModalRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
-    setIsVisible(true);
     return () => { timeoutsRef.current.forEach(clearTimeout); };
   }, []);
 
@@ -90,8 +92,8 @@ export default function PanierPage() {
   // Panier vide
   if (state.items.length === 0) {
     return (
-      <div className="min-h-screen bg-gray-50 py-12 mt-48">
-        <div className="container mx-auto px-4">
+      <PageShell tone="muted" className="py-12">
+        <Container>
           <div className="max-w-2xl mx-auto text-center">
             <div className="bg-white rounded-lg shadow-sm p-12">
               {/* Icon avec animation float */}
@@ -108,8 +110,8 @@ export default function PanierPage() {
               {/* Button avec scale-in */}
               <Link
                 href="/bouquets"
-                className="inline-flex items-center gap-2 px-6 py-3 bg-[#277475] text-white rounded-lg font-semibold 
-                         hover:bg-[#1d4f2f] transition-all duration-300 
+                className="inline-flex items-center gap-2 px-6 py-3 bg-brand text-white rounded-lg font-semibold 
+                         hover:bg-brand-dark transition-all duration-300 
                          hover:-translate-y-1 hover:shadow-xl active:translate-y-0
                          animate-scale-in"
                 style={{ animationDelay: '200ms' }}
@@ -119,36 +121,20 @@ export default function PanierPage() {
               </Link>
             </div>
           </div>
-        </div>
-      </div>
+        </Container>
+      </PageShell>
     );
   }
 
   return (
     <>
-    <div className="min-h-screen bg-gray-50 py-12 mt-48">
-      <div className="container mx-auto px-4">
+    <PageShell tone="muted" className="py-12">
+      <Container>
         <div className="max-w-6xl mx-auto">
           {/* Header avec fade-in */}
-          <div
-          className={`mb-12 text-center transition-all duration-700 ${
-            isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-4'
-          }`}
-        >
-          <div className="inline-flex items-center gap-2 mb-4">
-            <Sparkles className="w-6 h-6 text-[#d4af37] animate-pulse" />
-            <h1
-              className="text-4xl md:text-5xl font-bold bg-gradient-to-r from-[#277475] to-[#1d4f2f] bg-clip-text text-transparent"
-              style={{ fontFamily: 'Playfair Display, serif' }}
-            >
-              Mon panier
-            </h1>
-            <Sparkles className="w-6 h-6 text-[#d4af37] animate-pulse" />
-          </div>
-            <p className="text-gray-600 ">
-              {state.count} {state.count === 1 ? 'article' : 'articles'} dans votre panier
-            </p>
-          </div>
+          <PageHeader title="Mon panier" subtitleClassName="text-base">
+            {state.count} {state.count === 1 ? 'article' : 'articles'} dans votre panier
+          </PageHeader>
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
             {/* Items List avec stagger */}
@@ -194,7 +180,7 @@ export default function PanierPage() {
 
                         {/* Prix total item */}
                         <div className="text-right">
-                          <p className="text-lg font-bold text-[#277475]">
+                          <p className="text-lg font-bold text-brand">
                             {formatPrice(item.price * item.quantity)}
                           </p>
                         </div>
@@ -264,10 +250,10 @@ export default function PanierPage() {
                     <span className="font-semibold text-green-600">Gratuite</span>
                   </div>
 
-                  <div className="border-t pt-3 mt-3">
+                  <div className="border-t border-current pt-3 mt-3">
                     <div className="flex justify-between items-baseline">
                       <span className="text-lg font-bold text-gray-900">Total</span>
-                      <span className="text-2xl font-bold text-[#d4af37]">
+                      <span className="text-2xl font-bold text-gold">
                         {formatPrice(state.total)}
                       </span>
                     </div>
@@ -275,34 +261,30 @@ export default function PanierPage() {
                 </div>
 
                 {/* Checkout Button avec hover */}
-                <button
+                <Button
                   type="button"
+                  size="lg"
                   onClick={handleCheckout}
-                  className="w-full flex items-center justify-center gap-2 px-6 py-4 
-                           bg-[#277475] text-white rounded-lg font-semibold 
-                           hover:bg-[#1d4f2f] transition-all duration-300 
-                           hover:-translate-y-1 hover:shadow-xl active:translate-y-0
-                           mb-3"
+                  className="w-full mb-3 hover:-translate-y-1 hover:shadow-xl active:translate-y-0"
                 >
                   Passer la commande
                   <ArrowRight className="w-5 h-5" />
-                </button>
+                </Button>
 
                 {/* Continue Shopping */}
-                <Link
-                  href="/bouquets"
-                  className="w-full flex items-center justify-center gap-2 px-6 py-3 
-                           border-2 border-gray-300 text-gray-700 rounded-lg font-semibold 
-                           hover:border-[#277475] hover:text-[#277475] 
-                           transition-all duration-300
-                           hover:-translate-y-0.5 active:translate-y-0"
+                <Button
+                  asChild
+                  variant="secondary"
+                  className="w-full hover:-translate-y-0.5 active:translate-y-0"
                 >
-                  <ArrowLeft className="w-5 h-5" />
-                  Continuer mes achats
-                </Link>
+                  <Link href="/bouquets">
+                    <ArrowLeft className="w-5 h-5" />
+                    Continuer mes achats
+                  </Link>
+                </Button>
 
                 {/* Security Info avec pulse-soft */}
-                <div className="mt-6 pt-6 border-t">
+                <div className="mt-6 pt-6 border-t border-current">
                   <div className="flex items-start gap-2 text-md text-gray-600">
                     <TruckIcon className="w-5 h-5 text-green-600 flex-shrink-0 animate-pulse-soft" />
                     <p>Livraison garantie</p>
@@ -312,8 +294,8 @@ export default function PanierPage() {
             </div>
           </div>
         </div>
-      </div>
-    </div>
+      </Container>
+    </PageShell>
 
       {/* Modal confirmation vider panier */}
       <dialog

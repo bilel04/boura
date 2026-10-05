@@ -1,19 +1,17 @@
 'use client';
 
 import { useCategories } from '@/hooks/use-categories';
-import { Loader2, Sparkles } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useState, useEffect } from 'react';
+import { PageShell } from "@/components/ui/page-shell";
+import { Container } from "@/components/ui/container";
+import { PageHeader } from "@/components/ui/page-header";
 
 export default function CategoriesPage() {
   const { data: categories, isLoading, isError, isFetching } = useCategories();
-  const [isVisible, setIsVisible] = useState(false);
   const [showSkeleton, setShowSkeleton] = useState(true);
-
-  useEffect(() => {
-    setIsVisible(true);
-  }, []);
 
   // Gérer skeleton au premier chargement
   useEffect(() => {
@@ -32,29 +30,13 @@ export default function CategoriesPage() {
   }, [isFetching]);
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-gray-50 to-white mt-48">
-      <div className="container mx-auto px-4 py-8 mt-24">
+    <PageShell>
+      <Container className="py-8">
         {/* Header */}
-        <div
-          className={`mb-12 text-center transition-all duration-700 ${
-            isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-4'
-          }`}
-        >
-          <div className="inline-flex items-center gap-2 mb-4">
-            <Sparkles className="w-6 h-6 text-[#d4af37] animate-pulse" />
-            <h1
-              className="text-4xl md:text-5xl font-bold bg-gradient-to-r from-[#277475] to-[#1d4f2f] bg-clip-text text-transparent"
-              style={{ fontFamily: 'Playfair Display, serif' }}
-            >
-              Nos Catégories
-            </h1>
-            <Sparkles className="w-6 h-6 text-[#d4af37] animate-pulse" />
-          </div>
-          <p className="text-lg text-gray-600 max-w-2xl mx-auto">
-            Découvrez notre sélection de bouquets organisés par thèmes. 
-            Chaque catégorie est soigneusement conçue pour répondre à vos besoins et occasions.
-          </p>
-        </div>
+        <PageHeader title="Nos Catégories">
+          Découvrez notre sélection de bouquets organisés par thèmes.
+          Chaque catégorie est soigneusement conçue pour répondre à vos besoins et occasions.
+        </PageHeader>
 
         {/* Categories Grid ou Skeleton */}
         {isLoading || showSkeleton ? (
@@ -66,11 +48,7 @@ export default function CategoriesPage() {
                 className="relative h-80 md:h-96 rounded-2xl overflow-hidden shadow-lg animate-fade-in-scale"
               >
                 {/* Skeleton avec shimmer */}
-                <div className="absolute inset-0 bg-gradient-to-br from-gray-200 to-gray-300 animate-shimmer"
-                     style={{
-                       backgroundSize: '200% 100%',
-                       backgroundImage: 'linear-gradient(90deg, #e5e7eb 0%, #f3f4f6 50%, #e5e7eb 100%)'
-                     }}
+                <div className="absolute inset-0 bg-shimmer animate-shimmer"
                 />
                 <div className="absolute inset-0 p-6 md:p-8 flex flex-col justify-end">
                   <div className="h-10 bg-white/30 rounded-lg mb-3 w-3/4 animate-pulse-soft" />
@@ -117,7 +95,7 @@ export default function CategoriesPage() {
                       priority={index < 2}
                     />
                   ) : (
-                    <div className="absolute inset-0 bg-gradient-to-br from-[#277475] to-[#1d4f2f] flex items-center justify-center">
+                    <div className="absolute inset-0 bg-gradient-to-br from-brand to-brand-dark flex items-center justify-center">
                       <span className="text-8xl animate-float">🌸</span>
                     </div>
                   )}
@@ -132,8 +110,7 @@ export default function CategoriesPage() {
                   {/* Category Name */}
                   <h2
                     className="text-3xl md:text-4xl font-bold text-white mb-3 
-                             transform group-hover:translate-x-2 transition-transform duration-300"
-                    style={{ fontFamily: 'Playfair Display, serif' }}
+                             transform group-hover:translate-x-2 transition-transform duration-300 font-heading"
                   >
                     {category.name}
                   </h2>
@@ -147,7 +124,7 @@ export default function CategoriesPage() {
                   )}
 
                   {/* CTA Button */}
-                  <div className="flex items-center gap-2 text-[#d4af37] font-semibold
+                  <div className="flex items-center gap-2 text-gold font-semibold
                                 transform group-hover:translate-x-2 transition-all duration-300 delay-100">
                     <span>Découvrir</span>
                     <svg
@@ -167,7 +144,7 @@ export default function CategoriesPage() {
                 </div>
 
                 {/* Decorative Border on Hover */}
-                <div className="absolute inset-0 border-2 border-[#d4af37] opacity-0 
+                <div className="absolute inset-0 border-2 border-gold opacity-0 
                               group-hover:opacity-100 transition-opacity duration-500 rounded-2xl" />
               </Link>
             ))}
@@ -177,10 +154,10 @@ export default function CategoriesPage() {
         {/* Loading Indicator si rechargement */}
         {isFetching && !isLoading && (
           <div className="fixed bottom-8 right-8 bg-white rounded-full shadow-lg p-4 animate-scale-in">
-            <Loader2 className="w-6 h-6 animate-spin text-[#277475]" />
+            <Loader2 className="w-6 h-6 animate-spin text-brand" />
           </div>
         )}
-      </div>
-    </div>
+      </Container>
+    </PageShell>
   );
 }

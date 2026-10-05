@@ -9,6 +9,7 @@ import { ArrowLeft } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { use, useState } from "react";
+import { Container } from "@/components/ui/container";
 
 export default function BouquetPage({
   params,
@@ -30,11 +31,11 @@ export default function BouquetPage({
   const isNotFound = error instanceof ApiError && error.statusCode === 404;
 
   return (
-    <div className="min-h-screen bg-linear-to-b from-gray-50 to-white pt-52 pb-16">
-      <div className="container mx-auto px-4 max-w-6xl">
+    <div className="min-h-screen bg-linear-to-b from-gray-50 to-white pt-[calc(var(--spacing-header)+1rem)] pb-16">
+      <Container className="max-w-6xl">
         <Link
           href="/bouquets"
-          className="inline-flex items-center gap-2 text-sm font-semibold text-[#277475] hover:gap-3 transition-all mb-8"
+          className="inline-flex items-center gap-2 text-sm font-semibold text-brand hover:gap-3 transition-all mb-8"
         >
           <ArrowLeft className="w-4 h-4" />
           Tous les bouquets
@@ -86,7 +87,7 @@ export default function BouquetPage({
                   </div>
                 )}
                 {bouquet.isFeatured && (
-                  <div className="absolute top-4 left-4 bg-[#d4af37] text-white text-xs font-bold px-3 py-1 rounded-full">
+                  <div className="absolute top-4 left-4 bg-gold text-white text-xs font-bold px-3 py-1 rounded-full">
                     Coup de cœur
                   </div>
                 )}
@@ -103,7 +104,7 @@ export default function BouquetPage({
                       aria-pressed={src === currentImage}
                       className={`relative aspect-square overflow-hidden rounded-lg border-2 cursor-pointer transition-colors ${
                         src === currentImage
-                          ? "border-[#277475]"
+                          ? "border-brand"
                           : "border-transparent hover:border-gray-300"
                       }`}
                     >
@@ -116,13 +117,12 @@ export default function BouquetPage({
 
             <div>
               <h1
-                className="text-4xl md:text-5xl font-bold text-[#277475]"
-                style={{ fontFamily: "Playfair Display, serif" }}
+                className="text-4xl md:text-5xl font-bold text-brand font-heading"
               >
                 {bouquet.name}
               </h1>
 
-              <p className="mt-4 text-3xl font-bold text-[#d4af37]">
+              <p className="mt-4 text-3xl font-bold text-gold">
                 {bouquet.price ? formatPrice(bouquet.price) : "Prix sur demande"}
               </p>
 
@@ -160,7 +160,7 @@ export default function BouquetPage({
             </div>
           </div>
         )}
-      </div>
+      </Container>
     </div>
   );
 }

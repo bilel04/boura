@@ -1,19 +1,19 @@
 "use client";
 
 import { useVerifyOrder } from "@/hooks/use-orders";
-import { Search, Sparkles, XCircle } from "lucide-react";
+import { Search, XCircle } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { PageShell } from "@/components/ui/page-shell";
+import { Container } from "@/components/ui/container";
+import { PageHeader } from "@/components/ui/page-header";
 
 export default function OrderVerifyClient() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [isVisible, setIsVisible] = useState(false);
   const [orderNumber, setOrderNumber] = useState("");
 
   useEffect(() => {
-    setIsVisible(true);
-
     // Check if token in URL
     setOrderNumber(searchParams.get("orderNumber") || "");
   }, [searchParams]);
@@ -34,33 +34,12 @@ export default function OrderVerifyClient() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-gray-50 to-white py-12 mt-48">
-      <div className="container mx-auto px-4">
+    <PageShell className="py-12">
+      <Container>
         <div className="max-w-2xl mx-auto">
-          <div
-            className={`text-center mb-8 transition-all duration-700 ${
-              isVisible
-                ? "opacity-100 translate-y-0"
-                : "opacity-0 -translate-y-4"
-            }`}
-          >
-            <div className="inline-flex items-center gap-2 mb-4">
-              <Sparkles className="w-6 h-6 text-[#d4af37] animate-pulse-soft" />
-              <h1
-                className="text-4xl md:text-5xl font-bold bg-gradient-to-r from-[#277475] to-[#1d4f2f] bg-clip-text text-transparent"
-                style={{ fontFamily: "Playfair Display, serif" }}
-              >
-                Vérifier ma commande
-              </h1>
-              <Sparkles className="w-6 h-6 text-[#d4af37] animate-pulse-soft" />
-            </div>
-            <p
-              className="text-lg text-gray-600 animate-fade-in-up"
-              style={{ animationDelay: "100ms" }}
-            >
-              Suivez l'état de votre commande en temps réel
-            </p>
-          </div>
+          <PageHeader title="Vérifier ma commande" className="mb-8">
+            Suivez l'état de votre commande en temps réel
+          </PageHeader>
 
           <div
             className="bg-white rounded-xl shadow-lg p-6 md:p-8 mb-8 animate-fade-in-scale"
@@ -81,7 +60,7 @@ export default function OrderVerifyClient() {
                   placeholder="BOU-20260404-768"
                   required
                   className="w-full px-4 py-3 pl-12 border border-gray-300 rounded-lg 
-                             focus:ring-2 focus:ring-[#277475] focus:border-transparent 
+                             focus:ring-2 focus:ring-brand focus:border-transparent 
                              transition-all duration-300 
                              group-hover:border-gray-400
                              placeholder:text-gray-400 placeholder:transition-opacity"
@@ -102,7 +81,7 @@ export default function OrderVerifyClient() {
                   placeholder="votre.email@example.com"
                   required
                   className="w-full px-4 py-3 pl-12 border border-gray-300 rounded-lg 
-                             focus:ring-2 focus:ring-[#277475] focus:border-transparent 
+                             focus:ring-2 focus:ring-brand focus:border-transparent 
                              transition-all duration-300 
                              group-hover:border-gray-400
                              placeholder:text-gray-400 placeholder:transition-opacity"
@@ -113,7 +92,7 @@ export default function OrderVerifyClient() {
                 type="submit"
                 disabled={isPending}
                 className="w-full flex items-center justify-center gap-2 px-6 py-4 
-                         bg-gradient-to-r from-[#277475] to-[#1d4f2f] text-white rounded-lg font-semibold 
+                         bg-gradient-to-r from-brand to-brand-dark text-white rounded-lg font-semibold 
                          hover:shadow-xl transition-all duration-300 
                          hover:-translate-y-1 active:translate-y-0
                          disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0"
@@ -145,7 +124,7 @@ export default function OrderVerifyClient() {
             </div>
           )}
         </div>
-      </div>
-    </div>
+      </Container>
+    </PageShell>
   );
 }

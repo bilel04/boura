@@ -59,7 +59,7 @@ export function QuickCategories() {
                 <Link
                   key={category.id}
                   href={`/bouquets?category=${category.slug}`}
-                  className="inline-flex items-center gap-2 px-4 py-2 bg-white border-2 border-gray-200 rounded-full text-gray-900 font-semibold text-sm whitespace-nowrap transition-all duration-200 hover:border-[#277475] hover:bg-[#277475] hover:text-white flex-shrink-0"
+                  className="inline-flex items-center gap-2 px-4 py-2 bg-white border-2 border-gray-200 rounded-full text-gray-900 font-semibold text-sm whitespace-nowrap transition-all duration-200 hover:border-brand hover:bg-brand hover:text-white flex-shrink-0"
                 >
                   <span className="text-base">{emoji}</span>
                   <span>{category.name}</span>

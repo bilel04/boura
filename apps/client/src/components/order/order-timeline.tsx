@@ -38,15 +38,15 @@ export function OrderTimeline({ status }: { status: OrderStatus }) {
         return (
           <li key={step.status} className="flex items-center gap-2.5">
             <div className={`w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0 ${
-              done   ? "bg-[#277475]" :
-              active ? "bg-[#277475] ring-2 ring-[#277475]/30" :
+              done   ? "bg-brand" :
+              active ? "bg-brand ring-2 ring-brand/30" :
                        "bg-gray-200"
             }`}>
               {done   && <Check className="w-3 h-3 text-white" strokeWidth={3} />}
               {active && <div className="w-2 h-2 rounded-full bg-white" />}
             </div>
             <span className={`text-sm ${
-              active ? "font-semibold text-[#277475]" :
+              active ? "font-semibold text-brand" :
               done   ? "text-gray-500" :
                        "text-gray-300"
             }`}>

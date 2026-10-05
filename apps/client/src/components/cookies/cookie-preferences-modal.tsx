@@ -22,7 +22,7 @@ function Toggle({ enabled, disabled = false, onChange, id }: ToggleProps) {
       onClick={() => !disabled && onChange(!enabled)}
       className={[
         "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-200",
-        enabled ? "bg-[#277475]" : "bg-gray-300",
+        enabled ? "bg-brand" : "bg-gray-300",
         disabled ? "opacity-60 cursor-not-allowed" : "cursor-pointer",
       ].join(" ")}
     >
@@ -106,12 +106,10 @@ export function CookiePreferencesModal() {
       <div className="relative w-full max-w-lg bg-white rounded-2xl shadow-2xl overflow-hidden">
         {/* Header */}
         <div
-          className="px-6 py-5 flex items-center justify-between"
-          style={{ background: "linear-gradient(135deg, #277475, #1d4f2f)" }}
+          className="px-6 py-5 flex items-center justify-between bg-brand-gradient"
         >
           <h2
-            className="text-lg font-bold text-white"
-            style={{ fontFamily: "Playfair Display, serif" }}
+            className="text-lg font-bold text-white font-heading"
           >
             Préférences cookies
           </h2>
@@ -130,7 +128,7 @@ export function CookiePreferencesModal() {
             Choisissez les cookies que vous autorisez. Consultez notre{" "}
             <Link
               href="/politique-de-confidentialite"
-              className="text-[#277475] hover:underline font-medium"
+              className="text-brand hover:underline font-medium"
               onClick={closePreferences}
             >
               politique de confidentialité
@@ -148,7 +146,7 @@ export function CookiePreferencesModal() {
                 className="flex items-start gap-4 p-4 rounded-xl border border-gray-100 bg-gray-50"
               >
                 <div className="shrink-0 p-2 rounded-lg bg-white shadow-sm border border-gray-200 mt-0.5">
-                  <Icon className="w-4 h-4 text-[#277475]" />
+                  <Icon className="w-4 h-4 text-brand" />
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between gap-3 mb-1">
@@ -172,7 +170,7 @@ export function CookiePreferencesModal() {
                     {description}
                   </p>
                   {alwaysOn && (
-                    <span className="inline-block mt-1.5 text-xs font-medium text-[#277475] bg-[#277475]/10 px-2 py-0.5 rounded-full">
+                    <span className="inline-block mt-1.5 text-xs font-medium text-brand bg-brand/10 px-2 py-0.5 rounded-full">
                       Toujours actif
                     </span>
                   )}
@@ -186,13 +184,13 @@ export function CookiePreferencesModal() {
         <div className="px-6 py-4 border-t border-gray-100 flex flex-col sm:flex-row gap-2">
           <button
             onClick={() => savePreferences(draft)}
-            className="flex-1 px-4 py-2.5 rounded-lg border border-[#277475] text-[#277475] text-sm font-semibold hover:bg-[#277475]/5 transition-colors cursor-pointer"
+            className="flex-1 px-4 py-2.5 rounded-lg border border-brand text-brand text-sm font-semibold hover:bg-brand/5 transition-colors cursor-pointer"
           >
             Enregistrer mes choix
           </button>
           <button
             onClick={acceptAll}
-            className="flex-1 px-4 py-2.5 rounded-lg bg-gradient-to-r from-[#277475] to-[#1d4f2f] text-white text-sm font-semibold hover:shadow-md transition-all cursor-pointer"
+            className="flex-1 px-4 py-2.5 rounded-lg bg-gradient-to-r from-brand to-brand-dark text-white text-sm font-semibold hover:shadow-md transition-all cursor-pointer"
           >
             Tout accepter
           </button>

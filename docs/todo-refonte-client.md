@@ -74,20 +74,34 @@ Spec : [spec-mode-vitrine.md](spec-mode-vitrine.md)
 
 Spec : [spec-refonte-design-client.md](spec-refonte-design-client.md) § 3 à § 5
 
-- [ ] **E2-1 · Confirmer l'état des lieux** en inspectant le CSS généré : `tailwind.config.ts` non chargé, `bg-primary` invalide.
-- [ ] **E2-2 · Tokens dans `globals.css`** : un seul format de couleur, familles du § 5.1, `font-heading` et `font-body` reliées à `next/font`. Retirer le bloc `.dark`.
-- [ ] **E2-3 · Supprimer `tailwind.config.ts`** après reprise de ce qui sert ; mettre `components.json` à jour.
-- [ ] **E2-4 · Migration des couleurs — composants** (`components/**`).
-- [ ] **E2-5 · Migration des couleurs — pages vitrine** (`app/page.tsx`, `bouquets`, `categories`, `contact`, pages légales).
-- [ ] **E2-6 · Migration des couleurs — écrans de commande** (`panier`, `checkout`, `order-confirmation`, `OrderVerifyClient`, `order-timeline`). Interrupteur ouvert pour vérifier.
-- [ ] **E2-7 · Migration des `fontFamily` en ligne** vers `font-heading` (16 fichiers).
+- [x] **E2-1 · Confirmer l'état des lieux** en inspectant le CSS généré : `tailwind.config.ts` non chargé, `bg-primary` invalide.
+- [x] **E2-2 · Tokens dans `globals.css`** : un seul format de couleur, familles du § 5.1, `font-heading` et `font-body` reliées à `next/font`. Retirer le bloc `.dark`.
+- [x] **E2-3 · Supprimer `tailwind.config.ts`** après reprise de ce qui sert ; mettre `components.json` à jour.
+- [x] **E2-4 · Migration des couleurs — composants** (`components/**`).
+- [x] **E2-5 · Migration des couleurs — pages vitrine** (`app/page.tsx`, `bouquets`, `categories`, `contact`, pages légales).
+- [x] **E2-6 · Migration des couleurs — écrans de commande** (`panier`, `checkout`, `order-confirmation`, `OrderVerifyClient`, `order-timeline`). Interrupteur ouvert pour vérifier.
+- [x] **E2-7 · Migration des `fontFamily` en ligne** vers `font-heading` (16 fichiers).
   *Fait quand, pour E2-4 à E2-7 :* captures identiques, et la recherche du § 5.2 ne renvoie rien.
-- [ ] **E2-8 · `Button`** adapté aux tokens, branché sur une page.
-- [ ] **E2-9 · `Container`, `Section`, `PageShell`** ; suppression des 12 marges de compensation de l'en-tête.
-- [ ] **E2-10 · `PageHeader`** ; remplacement dans les cinq pages concernées.
-- [ ] **E2-11 · `Field`, `Input`, `Textarea`, `Select`** ; branchement sur `contact`.
-- [ ] **E2-12 · `LegalPage`** ; branchement sur une des trois pages légales.
-- [ ] **E2-13 · Recette de fin d'E2** (§ 9 de la spec).
+- [x] **E2-8 · `Button`** adapté aux tokens, branché sur une page.
+- [x] **E2-9 · `Container`, `Section`, `PageShell`** ; suppression des 12 marges de compensation de l'en-tête.
+- [x] **E2-10 · `PageHeader`** ; remplacement dans les cinq pages concernées.
+- [x] **E2-11 · `Field`, `Input`, `Textarea`, `Select`** ; branchement sur `contact`.
+- [x] **E2-12 · `LegalPage`** ; branchement sur une des trois pages légales.
+- [x] **E2-13 · Recette de fin d'E2** (§ 9 de la spec).
+
+**Constats et choix d'E2**
+
+- Les 28 captures de référence passent sans être régénérées : rien ne change à l'écran.
+- Le texte courant reste dans la police serif du navigateur. Inter n'a jamais été appliquée ; `font-body` existe mais n'est posée sur `<body>` qu'en E3-1, avec Jost, pour ne revoir les captures qu'une fois.
+- Neuf séparateurs des écrans de commande prenaient la couleur du texte parce que `--border` était invalide. Ils portent `border-current` pour rester identiques ; à reprendre en E4-4 à E4-6.
+- `bg-primary` est valide : les boutons des états vide et erreur passent par `Button`.
+- `PageHeader` apparaît en fondu, sans le glissement de 16 px d'origine : il n'a plus besoin d'état et reste un composant serveur.
+- La fiche bouquet garde son propre décalage (`--spacing-header` + 1 rem) : la passer sur `PageShell` l'allonge de 12 rem. À faire en E3-5.
+- Branchés : `PageShell` et `Container` sur 8 écrans, `PageHeader` sur 5, `Section` sur l'accueil, `Field` sur `contact` (les libellés sont maintenant reliés à leur champ), `LegalPage` sur `livraison`, `PageBanner` sur `/commande-en-ligne`, `Button` sur le panier et les états.
+- Restent sur l'ancien balisage, à basculer en E3-9 : `cgv`, `politique-de-confidentialite` et sa page d'export.
+- Les couleurs d'état (`red-600`, `green-600`…) restent en classes Tailwind dans les pages ; les tokens `success`, `warning`, `danger` existent et servent aux nouveaux composants.
+- `tailwindcss-animate` n'est plus utilisé mais reste dans `package.json` : le retirer réécrit le lockfile (pnpm 12 en local, pnpm 10 sur Netlify).
+- Lint : 10 erreurs au lieu de 12, toutes antérieures.
 
 ## E3 — Refonte des pages vitrine
 

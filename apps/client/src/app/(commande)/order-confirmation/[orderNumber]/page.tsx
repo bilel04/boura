@@ -19,6 +19,8 @@ import Link from "next/link";
 import { OrderTimeline } from "@/components/order/order-timeline";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useEffect } from "react";
+import { PageShell } from "@/components/ui/page-shell";
+import { Container } from "@/components/ui/container";
 
 export default function OrderConfirmationPage() {
   const params = useParams();
@@ -49,7 +51,7 @@ export default function OrderConfirmationPage() {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
-          <div className="w-16 h-16 border-4 border-[#277475] border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+          <div className="w-16 h-16 border-4 border-brand border-t-transparent rounded-full animate-spin mx-auto mb-4" />
           <p className="text-gray-600">Vérification de votre commande...</p>
         </div>
       </div>
@@ -69,7 +71,7 @@ export default function OrderConfirmationPage() {
           </p>
           <Link
             href={`/order-verify?orderNumber=${orderNumber}`}
-            className="inline-block bg-[#277475] text-white px-6 py-3 rounded-lg font-semibold hover:bg-[#1d4f2f] transition"
+            className="inline-block bg-brand text-white px-6 py-3 rounded-lg font-semibold hover:bg-brand-dark transition"
           >
             Vérifier avec votre email
           </Link>
@@ -85,8 +87,7 @@ export default function OrderConfirmationPage() {
     <div className="bg-white rounded-lg shadow-sm p-8 mb-6 text-center">
       <XCircle className="w-16 h-16 text-red-500 mx-auto mb-4" />
       <h1
-        className="text-3xl font-bold text-gray-900 mb-2"
-        style={{ fontFamily: "Playfair Display, serif" }}
+        className="text-3xl font-bold text-gray-900 mb-2 font-heading"
       >
         Commande annulée
       </h1>
@@ -102,8 +103,7 @@ export default function OrderConfirmationPage() {
     <div className="bg-white rounded-lg shadow-sm p-8 mb-6 text-center">
       <FileEdit className="w-16 h-16 text-gray-400 mx-auto mb-4" />
       <h1
-        className="text-3xl font-bold text-gray-900 mb-2"
-        style={{ fontFamily: "Playfair Display, serif" }}
+        className="text-3xl font-bold text-gray-900 mb-2 font-heading"
       >
         Commande en brouillon
       </h1>
@@ -112,15 +112,14 @@ export default function OrderConfirmationPage() {
       </p>
       <div className="inline-block bg-gray-100 px-4 py-2 rounded-lg">
         <p className="text-sm text-gray-600">Numéro de commande</p>
-        <p className="text-xl font-bold text-[#277475]">{order.orderNumber}</p>
+        <p className="text-xl font-bold text-brand">{order.orderNumber}</p>
       </div>
     </div>
   ) : (
     <div className="bg-white rounded-lg shadow-sm p-8 mb-6 text-center">
       <CheckCircle className="w-16 h-16 text-green-500 mx-auto mb-4" />
       <h1
-        className="text-3xl font-bold text-gray-900 mb-2"
-        style={{ fontFamily: "Playfair Display, serif" }}
+        className="text-3xl font-bold text-gray-900 mb-2 font-heading"
       >
         Merci pour votre commande !
       </h1>
@@ -129,7 +128,7 @@ export default function OrderConfirmationPage() {
       </p>
       <div className="inline-block bg-gray-100 px-4 py-2 rounded-lg">
         <p className="text-sm text-gray-600">Numéro de commande</p>
-        <p className="text-xl font-bold text-[#277475]">
+        <p className="text-xl font-bold text-brand">
           {order.orderNumber}
         </p>
       </div>
@@ -137,8 +136,8 @@ export default function OrderConfirmationPage() {
   );
 
   return (
-    <div className="min-h-screen bg-gray-50 py-12 mt-48">
-      <div className="container mx-auto px-4 max-w-4xl">
+    <PageShell tone="muted" className="py-12">
+      <Container className="max-w-4xl">
         {/* Header — adapté selon le statut */}
         {orderHeader}
 
@@ -152,7 +151,7 @@ export default function OrderConfirmationPage() {
             {/* Informations client */}
             <div>
               <div className="flex items-center gap-2 mb-3">
-                <Package className="w-5 h-5 text-[#277475]" />
+                <Package className="w-5 h-5 text-brand" />
                 <h3 className="font-semibold text-gray-900">
                   Informations client
                 </h3>
@@ -173,7 +172,7 @@ export default function OrderConfirmationPage() {
             {/* Adresse de livraison */}
             <div>
               <div className="flex items-center gap-2 mb-3">
-                <Truck className="w-5 h-5 text-[#277475]" />
+                <Truck className="w-5 h-5 text-brand" />
                 <h3 className="font-semibold text-gray-900">
                   {order.deliveryType === DeliveryType.LIVRAISON
                     ? "Adresse de livraison"
@@ -201,7 +200,7 @@ export default function OrderConfirmationPage() {
             {/* Paiement */}
             <div>
               <div className="flex items-center gap-2 mb-3">
-                <CreditCard className="w-5 h-5 text-[#277475]" />
+                <CreditCard className="w-5 h-5 text-brand" />
                 <h3 className="font-semibold text-gray-900">
                   Paiement en espèces
                 </h3>
@@ -217,7 +216,7 @@ export default function OrderConfirmationPage() {
             {/* Statut commande */}
             <div>
               <div className="flex items-center gap-2 mb-3">
-                <CheckCircle className="w-5 h-5 text-[#277475]" />
+                <CheckCircle className="w-5 h-5 text-brand" />
                 <h3 className="font-semibold text-gray-900">
                   Statut de la commande
                 </h3>
@@ -227,7 +226,7 @@ export default function OrderConfirmationPage() {
           </div>
 
           {order.deliveryNotes && (
-            <div className="mt-6 pt-6 border-t">
+            <div className="mt-6 pt-6 border-t border-current">
               <h3 className="font-semibold text-gray-900 mb-2">Notes</h3>
               <p className="text-sm text-gray-600">{order.deliveryNotes}</p>
             </div>
@@ -244,7 +243,7 @@ export default function OrderConfirmationPage() {
             {order.items.map((item: OrderItem) => (
               <div
                 key={item.bouquetId}
-                className="flex justify-between items-center py-3 border-b last:border-0"
+                className="flex justify-between items-center py-3 border-b border-current last:border-0"
               >
                 <div className="relative w-20 h-20 flex-shrink-0 rounded-lg overflow-hidden bg-gray-100">
                   {item.bouquetImage ? (
@@ -284,7 +283,7 @@ export default function OrderConfirmationPage() {
             ))}
           </div>
 
-          <div className="mt-6 pt-6 border-t space-y-2">
+          <div className="mt-6 pt-6 border-t border-current space-y-2">
             <div className="flex justify-between text-sm">
               <span className="text-gray-600">Sous-total</span>
               <span className="font-semibold">
@@ -299,9 +298,9 @@ export default function OrderConfirmationPage() {
                   : "Gratuite"}
               </span>
             </div>
-            <div className="flex justify-between items-baseline pt-2 border-t">
+            <div className="flex justify-between items-baseline pt-2 border-t border-current">
               <span className="text-lg font-bold text-gray-900">Total</span>
-              <span className="text-2xl font-bold text-[#d4af37]">
+              <span className="text-2xl font-bold text-gold">
                 {formatPrice(order.finalAmount)}
               </span>
             </div>
@@ -319,25 +318,25 @@ export default function OrderConfirmationPage() {
             </p>
           </div>
         ) : (
-          <div className="bg-[#277475]/10 rounded-lg p-6 mb-6">
-            <h3 className="font-semibold text-[#277475] mb-3">
+          <div className="bg-brand/10 rounded-lg p-6 mb-6">
+            <h3 className="font-semibold text-brand mb-3">
               Prochaines étapes
             </h3>
             <ul className="space-y-2 text-sm text-gray-700">
               <li className="flex items-start gap-2">
-                <CheckCircle className="w-5 h-5 text-[#277475] flex-shrink-0 mt-0.5" />
+                <CheckCircle className="w-5 h-5 text-brand flex-shrink-0 mt-0.5" />
                 <span>
                   Vous recevrez un email de confirmation à {order.customerEmail}
                 </span>
               </li>
               <li className="flex items-start gap-2">
-                <CheckCircle className="w-5 h-5 text-[#277475] flex-shrink-0 mt-0.5" />
+                <CheckCircle className="w-5 h-5 text-brand flex-shrink-0 mt-0.5" />
                 <span>
                   Nous vous contacterons pour confirmer les détails de livraison
                 </span>
               </li>
               <li className="flex items-start gap-2">
-                <CheckCircle className="w-5 h-5 text-[#277475] flex-shrink-0 mt-0.5" />
+                <CheckCircle className="w-5 h-5 text-brand flex-shrink-0 mt-0.5" />
                 <span>
                   Votre bouquet sera préparé avec soin par nos fleuristes
                 </span>
@@ -350,18 +349,18 @@ export default function OrderConfirmationPage() {
         <div className="flex flex-col sm:flex-row gap-4">
           <Link
             href="/"
-            className="flex-1 text-center px-6 py-3 bg-[#277475] text-white rounded-lg font-semibold hover:bg-[#1d4f2f] transition"
+            className="flex-1 text-center px-6 py-3 bg-brand text-white rounded-lg font-semibold hover:bg-brand-dark transition"
           >
             Retour à l'accueil
           </Link>
           <Link
             href="/bouquets"
-            className="flex-1 text-center px-6 py-3 border-2 border-[#277475] text-[#277475] rounded-lg font-semibold hover:bg-[#277475] hover:text-white transition"
+            className="flex-1 text-center px-6 py-3 border-2 border-brand text-brand rounded-lg font-semibold hover:bg-brand hover:text-white transition"
           >
             Continuer mes achats
           </Link>
         </div>
-      </div>
-    </div>
+      </Container>
+    </PageShell>
   );
 }

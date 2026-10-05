@@ -47,7 +47,7 @@ export function DataExportForm() {
           onChange={(e) => setEmail(e.target.value)}
           required
           placeholder="votre@email.com"
-          className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#277475] focus:border-transparent transition-all duration-300"
+          className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand focus:border-transparent transition-all duration-300"
         />
       </div>
 
@@ -72,7 +72,7 @@ export function DataExportForm() {
       <button
         type="submit"
         disabled={loading || !email}
-        className="flex items-center gap-2 bg-gradient-to-r from-[#277475] to-[#1d4f2f] text-white px-6 py-3 rounded-lg font-semibold hover:shadow-lg transition-all duration-300 hover:-translate-y-0.5 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0 cursor-pointer"
+        className="flex items-center gap-2 bg-gradient-to-r from-brand to-brand-dark text-white px-6 py-3 rounded-lg font-semibold hover:shadow-lg transition-all duration-300 hover:-translate-y-0.5 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0 cursor-pointer"
       >
         {loading ? (
           <>

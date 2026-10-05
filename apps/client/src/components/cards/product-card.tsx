@@ -54,7 +54,7 @@ export function ProductCard({
 
         {/* Featured Badge */}
         {isFeatured && (
-          <div className="absolute top-3 left-3 bg-[#d4af37] text-white text-xs font-bold px-3 py-1 rounded-full">
+          <div className="absolute top-3 left-3 bg-gold text-white text-xs font-bold px-3 py-1 rounded-full">
             Coup de cœur
           </div>
         )}
@@ -67,8 +67,7 @@ export function ProductCard({
       <div className="p-4 flex-1 flex flex-col">
         {/* Title - Hauteur fixe 2 lignes */}
         <h3
-          className="text-xl font-bold text-[#277475] line-clamp-2 min-h-[3.5rem]"
-          style={{ fontFamily: "Playfair Display, serif" }}
+          className="text-xl font-bold text-brand line-clamp-2 min-h-[3.5rem] font-heading"
         >
           {name}
         </h3>
@@ -81,7 +80,7 @@ export function ProductCard({
         {/* Footer - Toujours en bas */}
         <div className="flex items-center justify-between pt-2 mt-auto border-t border-gray-100">
           {/* Price */}
-          <div className="text-2xl font-bold text-[#d4af37]">
+          <div className="text-2xl font-bold text-gold">
             {price ? formatPrice(price) : "Prix indisponible"}
           </div>
 
