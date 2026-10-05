@@ -18,6 +18,9 @@ export const createRedisClient = (configService: ConfigService) => {
   const client = new Redis({
     url,
     token,
+    // Le cache est facultatif : sans retry, une panne Redis échoue tout de suite
+    // au lieu de retarder chaque requête de plusieurs secondes.
+    retry: false,
   });
 
   client

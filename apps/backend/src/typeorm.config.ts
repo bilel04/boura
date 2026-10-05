@@ -31,9 +31,10 @@ export const dataSourceOptions: DataSourceOptions = {
 
   // Configuration pool de connexions
   extra: {
-    max: 10, // Max connexions simultanées
-    idleTimeoutMillis: 30000, // Fermer connexions inactives après 30s
-    connectionTimeoutMillis: 30000, // Timeout connexion
+    // Le pooler Supabase (mode session) plafonne les clients : rester bas.
+    max: Number.parseInt(process.env.DB_POOL_MAX ?? '3', 10),
+    idleTimeoutMillis: 10000, // Rendre vite les connexions inactives au pooler
+    connectionTimeoutMillis: 10000, // Échouer vite plutôt que rester pendu
   },
 
   // Entities - sera rempli au fur et à mesure
