@@ -55,7 +55,7 @@ export function DataExportDownload() {
   const newRequestLink = (
     <Link
       href="/politique-de-confidentialite#export"
-      className="text-[#277475] hover:underline font-medium text-sm"
+      className="text-brand hover:underline font-medium text-sm"
     >
       Faire une nouvelle demande
     </Link>
@@ -104,7 +104,7 @@ export function DataExportDownload() {
       <button
         onClick={handleDownload}
         disabled={loading}
-        className="flex items-center gap-2 bg-gradient-to-r from-[#277475] to-[#1d4f2f] text-white px-6 py-3 rounded-lg font-semibold hover:shadow-lg transition-all duration-300 hover:-translate-y-0.5 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0 cursor-pointer"
+        className="flex items-center gap-2 bg-gradient-to-r from-brand to-brand-dark text-white px-6 py-3 rounded-lg font-semibold hover:shadow-lg transition-all duration-300 hover:-translate-y-0.5 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0 cursor-pointer"
       >
         {loading ? (
           <>

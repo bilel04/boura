@@ -63,14 +63,13 @@ export default function ContactPage() {
           }`}
         >
           <div className="inline-flex items-center gap-2 mb-4">
-            <Sparkles className="w-6 h-6 text-[#d4af37] animate-pulse" />
+            <Sparkles className="w-6 h-6 text-gold animate-pulse" />
             <h1
-              className="text-4xl md:text-5xl font-bold bg-gradient-to-r from-[#277475] to-[#1d4f2f] bg-clip-text text-transparent"
-              style={{ fontFamily: "Playfair Display, serif" }}
+              className="text-4xl md:text-5xl font-bold bg-gradient-to-r from-brand to-brand-dark bg-clip-text text-transparent font-heading"
             >
               Contactez-nous
             </h1>
-            <Sparkles className="w-6 h-6 text-[#d4af37] animate-pulse" />
+            <Sparkles className="w-6 h-6 text-gold animate-pulse" />
           </div>
           <p className="text-lg text-gray-600 max-w-2xl mx-auto">
             Une question, une demande spéciale ou besoin d'aide ? Notre équipe
@@ -97,7 +96,7 @@ export default function ContactPage() {
               {/* Téléphone */}
               <div className="group bg-white rounded-xl p-6 shadow-md hover:shadow-xl transition-all duration-300 hover:-translate-y-1 animate-fade-in-scale">
                 <div className="flex items-start gap-4">
-                  <div className="p-3 bg-gradient-to-br from-[#277475] to-[#1d4f2f] rounded-lg group-hover:scale-110 transition-transform duration-300">
+                  <div className="p-3 bg-gradient-to-br from-brand to-brand-dark rounded-lg group-hover:scale-110 transition-transform duration-300">
                     <Phone className="w-6 h-6 text-white" />
                   </div>
                   <div className="flex-1">
@@ -106,7 +105,7 @@ export default function ContactPage() {
                     </h3>
                     <a
                       href="tel:+21627273760"
-                      className="text-[#277475] hover:text-[#d4af37] transition-colors"
+                      className="text-brand hover:text-gold transition-colors"
                     >
                       +216 27 273 760
                     </a>
@@ -126,14 +125,14 @@ export default function ContactPage() {
                 style={{ animationDelay: "100ms" }}
               >
                 <div className="flex items-start gap-4">
-                  <div className="p-3 bg-gradient-to-br from-[#277475] to-[#1d4f2f] rounded-lg group-hover:scale-110 transition-transform duration-300">
+                  <div className="p-3 bg-gradient-to-br from-brand to-brand-dark rounded-lg group-hover:scale-110 transition-transform duration-300">
                     <Mail className="w-6 h-6 text-white" />
                   </div>
                   <div className="flex-1">
                     <h3 className="font-semibold text-gray-900 mb-1">Email</h3>
                     <a
                       href="mailto:contact@boura.tn"
-                      className="text-[#277475] hover:text-[#d4af37] transition-colors"
+                      className="text-brand hover:text-gold transition-colors"
                     >
                       contact@boura.tn
                     </a>
@@ -150,7 +149,7 @@ export default function ContactPage() {
                 style={{ animationDelay: "200ms" }}
               >
                 <div className="flex items-start gap-4">
-                  <div className="p-3 bg-gradient-to-br from-[#277475] to-[#1d4f2f] rounded-lg group-hover:scale-110 transition-transform duration-300">
+                  <div className="p-3 bg-gradient-to-br from-brand to-brand-dark rounded-lg group-hover:scale-110 transition-transform duration-300">
                     <MapPin className="w-6 h-6 text-white" />
                   </div>
                   <div className="flex-1">
@@ -172,7 +171,7 @@ export default function ContactPage() {
                 style={{ animationDelay: "300ms" }}
               >
                 <div className="flex items-start gap-4">
-                  <div className="p-3 bg-gradient-to-br from-[#277475] to-[#1d4f2f] rounded-lg group-hover:scale-110 transition-transform duration-300">
+                  <div className="p-3 bg-gradient-to-br from-brand to-brand-dark rounded-lg group-hover:scale-110 transition-transform duration-300">
                     <Clock className="w-6 h-6 text-white" />
                   </div>
                   <div className="flex-1">
@@ -233,7 +232,7 @@ export default function ContactPage() {
                     onChange={handleChange}
                     required
                     className="w-full px-4 py-3 border border-gray-300 rounded-lg 
-                             focus:ring-2 focus:ring-[#277475] focus:border-transparent 
+                             focus:ring-2 focus:ring-brand focus:border-transparent 
                              transition-all duration-300 group-hover:border-gray-400"
                     placeholder="Votre nom"
                   />
@@ -251,7 +250,7 @@ export default function ContactPage() {
                     onChange={handleChange}
                     required
                     className="w-full px-4 py-3 border border-gray-300 rounded-lg 
-                             focus:ring-2 focus:ring-[#277475] focus:border-transparent 
+                             focus:ring-2 focus:ring-brand focus:border-transparent 
                              transition-all duration-300 group-hover:border-gray-400"
                     placeholder="votre@email.com"
                   />
@@ -268,7 +267,7 @@ export default function ContactPage() {
                     value={formData.phone}
                     onChange={handleChange}
                     className="w-full px-4 py-3 border border-gray-300 rounded-lg 
-                             focus:ring-2 focus:ring-[#277475] focus:border-transparent 
+                             focus:ring-2 focus:ring-brand focus:border-transparent 
                              transition-all duration-300 group-hover:border-gray-400"
                     placeholder="+216 12 345 678"
                   />
@@ -286,7 +285,7 @@ export default function ContactPage() {
                     onChange={handleChange}
                     required
                     className="w-full px-4 py-3 border border-gray-300 rounded-lg 
-                             focus:ring-2 focus:ring-[#277475] focus:border-transparent 
+                             focus:ring-2 focus:ring-brand focus:border-transparent 
                              transition-all duration-300 group-hover:border-gray-400"
                     placeholder="Objet de votre message"
                   />
@@ -304,7 +303,7 @@ export default function ContactPage() {
                     required
                     rows={5}
                     className="w-full px-4 py-3 border border-gray-300 rounded-lg 
-                             focus:ring-2 focus:ring-[#277475] focus:border-transparent 
+                             focus:ring-2 focus:ring-brand focus:border-transparent 
                              transition-all duration-300 group-hover:border-gray-400 resize-none"
                     placeholder="Votre message..."
                   />
@@ -314,7 +313,7 @@ export default function ContactPage() {
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="w-full bg-gradient-to-r from-[#277475] to-[#1d4f2f] text-white 
+                  className="w-full bg-gradient-to-r from-brand to-brand-dark text-white 
                            px-6 py-4 rounded-lg font-semibold 
                            hover:shadow-xl transition-all duration-300 
                            hover:-translate-y-1 active:translate-y-0

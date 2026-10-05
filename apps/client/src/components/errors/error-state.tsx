@@ -31,7 +31,7 @@ export function ErrorState({
       {showRetry && onRetry && (
         <Button
           onClick={onRetry}
-          className="bg-[#277475] hover:bg-[#1d4f2f] text-white gap-2"
+          className="bg-brand hover:bg-brand-dark text-white gap-2"
         >
           <RefreshCw className="w-4 h-4" />
           Réessayer

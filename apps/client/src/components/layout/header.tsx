@@ -61,10 +61,9 @@ export function Header() {
             {/* Logo */}
             <Link
               href="/"
-              className={`text-2xl md:text-3xl font-bold transition-colors duration-300 ${
-                !isHomePage || isScrolled ? "text-[#277475]" : "text-white"
+              className={`font-heading text-2xl md:text-3xl font-bold transition-colors duration-300 ${
+                !isHomePage || isScrolled ? "text-brand" : "text-white"
               }`}
-              style={{ fontFamily: "Playfair Display, serif" }}
               onClick={() => setIsMobileMenuOpen(false)}
             >
               <Image
@@ -84,8 +83,8 @@ export function Header() {
                   href={link.href}
                   className={`text-sm font-semibold uppercase tracking-wider transition-colors duration-300 ${
                     !isHomePage || isScrolled
-                      ? "text-gray-900 hover:text-[#277475]"
-                      : "text-white hover:text-[#e8b4b8]"
+                      ? "text-gray-900 hover:text-brand"
+                      : "text-white hover:text-rose"
                   }`}
                 >
                   {link.label}
@@ -100,7 +99,7 @@ export function Header() {
                 href="/bouquets"
                 className={`w-11 h-11 rounded-full flex items-center justify-center transition-all duration-300 ${
                   !isHomePage || isScrolled
-                    ? "bg-[#277475]/10 text-[#277475] hover:bg-[#277475]/20"
+                    ? "bg-brand/10 text-brand hover:bg-brand/20"
                     : "bg-white/20 text-white hover:bg-white/30 backdrop-blur-lg"
                 }`}
                 aria-label="Rechercher"
@@ -114,13 +113,13 @@ export function Header() {
                 href="/panier"
                 className={`relative w-11 h-11 rounded-full flex items-center justify-center transition-all duration-300 ${
                   !isHomePage || isScrolled
-                    ? "bg-[#277475]/10 text-[#277475] hover:bg-[#277475]/20"
+                    ? "bg-brand/10 text-brand hover:bg-brand/20"
                     : "bg-white/20 text-white hover:bg-white/30 backdrop-blur-lg"
                 }`}
                 aria-label="Panier"
               >
                 <ShoppingCart className="w-5 h-5" />
-                <span className="absolute -top-1 -right-1 bg-[#d4af37] text-white text-xs font-bold rounded-full min-w-[20px] h-5 px-1.5 flex items-center justify-center">
+                <span className="absolute -top-1 -right-1 bg-gold text-white text-xs font-bold rounded-full min-w-[20px] h-5 px-1.5 flex items-center justify-center">
                   {cartCount}
                 </span>
               </Link>
@@ -131,7 +130,7 @@ export function Header() {
                 onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
                 className={`w-11 h-11 rounded-full flex md:hidden items-center justify-center transition-all duration-300 ${
                   !isHomePage || isScrolled
-                    ? "bg-[#277475]/10 text-[#277475] hover:bg-[#277475]/20"
+                    ? "bg-brand/10 text-brand hover:bg-brand/20"
                     : "bg-white/20 text-white hover:bg-white/30 backdrop-blur-lg"
                 }`}
                 aria-label="Menu"
@@ -162,8 +161,7 @@ export function Header() {
                 key={link.href}
                 href={link.href}
                 onClick={() => setIsMobileMenuOpen(false)}
-                className="text-2xl font-bold text-[#277475] py-4 border-b border-gray-100 hover:text-[#1d4f2f] transition-colors"
-                style={{ fontFamily: "Playfair Display, serif" }}
+                className="text-2xl font-bold text-brand py-4 border-b border-gray-100 hover:text-brand-dark transition-colors font-heading"
               >
                 {link.label}
               </Link>
@@ -194,7 +192,7 @@ export function Header() {
                   key={cat.slug}
                   href={`/bouquets?category=${cat.slug}`}
                   onClick={() => setIsMobileMenuOpen(false)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gray-100 rounded-full text-sm font-medium text-gray-700 hover:bg-[#277475] hover:text-white transition-colors"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gray-100 rounded-full text-sm font-medium text-gray-700 hover:bg-brand hover:text-white transition-colors"
                 >
                   <span>{cat.emoji}</span>
                   <span>{cat.label}</span>

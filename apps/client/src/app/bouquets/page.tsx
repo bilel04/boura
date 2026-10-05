@@ -185,17 +185,16 @@ function BouquetsContent() {
           }`}
         >
           <div className="inline-flex items-center gap-2 mb-4">
-            <Sparkles className="w-6 h-6 text-[#d4af37] animate-pulse" />
+            <Sparkles className="w-6 h-6 text-gold animate-pulse" />
             <h1
-              className="text-4xl font-bold bg-gradient-to-r from-[#277475] to-[#1d4f2f] bg-clip-text text-transparent"
-              style={{ fontFamily: "Playfair Display, serif" }}
+              className="text-4xl font-bold bg-gradient-to-r from-brand to-brand-dark bg-clip-text text-transparent font-heading"
             >
               Nos Bouquets
             </h1>
-            <Sparkles className="w-6 h-6 text-[#d4af37] animate-pulse" />
+            <Sparkles className="w-6 h-6 text-gold animate-pulse" />
           </div>
           <p className="text-gray-600 flex items-center justify-center gap-2">
-            <span className="inline-block w-2 h-2 bg-[#277475] rounded-full animate-pulse"></span>
+            <span className="inline-block w-2 h-2 bg-brand rounded-full animate-pulse"></span>
             {totalCount} bouquet{totalCount > 1 ? "s" : ""} disponible
             {totalCount > 1 ? "s" : ""}
           </p>
@@ -209,14 +208,14 @@ function BouquetsContent() {
         >
           {/* Recherche avec effet focus */}
           <div className="flex-1 relative group">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 group-focus-within:text-[#277475] transition-colors" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 group-focus-within:text-brand transition-colors" />
             <input
               type="text"
               value={filters.search}
               onChange={(e) => handleSearchChange(e.target.value)}
               placeholder="Rechercher un bouquet..."
               className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg 
-                       focus:ring-2 focus:ring-[#277475] focus:border-transparent 
+                       focus:ring-2 focus:ring-brand focus:border-transparent 
                        transition-all duration-300 hover:border-gray-400
                        shadow-sm hover:shadow-md"
             />
@@ -235,7 +234,7 @@ function BouquetsContent() {
               <span className="hidden sm:inline cursor-pointer">Filtres</span>
               {activeFiltersCount > 0 && (
                 <span
-                  className="absolute -top-2 -right-2 w-6 h-6 bg-[#277475] text-white text-xs rounded-full 
+                  className="absolute -top-2 -right-2 w-6 h-6 bg-brand text-white text-xs rounded-full 
                                flex items-center justify-center animate-bounce
                                shadow-lg hover:shadow-xl transition-shadow cursor-pointer"
                 >
@@ -250,7 +249,7 @@ function BouquetsContent() {
                 handleSortChange(e.target.value as BouquetsFilters["sortBy"])
               }
               className="px-4 py-3 border border-gray-300 rounded-lg 
-                       focus:ring-2 focus:ring-[#277475] focus:border-transparent
+                       focus:ring-2 focus:ring-brand focus:border-transparent
                        transition-all duration-300 hover:border-gray-400
                        shadow-sm hover:shadow-md cursor-pointer"
             >
@@ -272,7 +271,7 @@ function BouquetsContent() {
           <div className="bg-white rounded-lg shadow-lg p-6 border border-gray-200 transform transition-transform duration-300">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-lg font-semibold text-gray-900 flex items-center gap-2 cursor-pointer">
-                <SlidersHorizontal className="w-5 h-5 text-[#277475]" />
+                <SlidersHorizontal className="w-5 h-5 text-brand" />
                 Filtres
               </h3>
               <div className="flex items-center gap-2">
@@ -280,7 +279,7 @@ function BouquetsContent() {
                   <button
                     type="button"
                     onClick={clearFilters}
-                    className="text-sm text-gray-600 hover:text-[#277475] transition-colors duration-200
+                    className="text-sm text-gray-600 hover:text-brand transition-colors duration-200
                              hover:underline cursor-pointer"
                   >
                     Tout effacer
@@ -316,7 +315,7 @@ function BouquetsContent() {
                                animate-fade-in cursor-pointer
                                ${
                                  filters.categories.includes(category.id)
-                                   ? "bg-gradient-to-r from-[#277475] to-[#1d4f2f] text-white shadow-lg"
+                                   ? "bg-gradient-to-r from-brand to-brand-dark text-white shadow-lg"
                                    : "bg-gray-100 text-gray-700 hover:bg-gray-200"
                                }`}
                     >
@@ -343,7 +342,7 @@ function BouquetsContent() {
                     }
                     min="0"
                     className="w-24 px-3 py-2 border border-gray-300 rounded-lg
-                             focus:ring-2 focus:ring-[#277475] focus:border-transparent
+                             focus:ring-2 focus:ring-brand focus:border-transparent
                              transition-all duration-200"
                     placeholder="Min"
                   />
@@ -359,7 +358,7 @@ function BouquetsContent() {
                     }
                     min="0"
                     className="w-24 px-3 py-2 border border-gray-300 rounded-lg
-                             focus:ring-2 focus:ring-[#277475] focus:border-transparent
+                             focus:ring-2 focus:ring-brand focus:border-transparent
                              transition-all duration-200"
                     placeholder="Max"
                   />
@@ -373,7 +372,7 @@ function BouquetsContent() {
                   onChange={(e) =>
                     handlePriceChange(filters.minPrice, Number(e.target.value))
                   }
-                  className="w-full mt-3 accent-[#277475] cursor-pointer"
+                  className="w-full mt-3 accent-brand cursor-pointer"
                 />
                 <div className="flex justify-between text-xs text-gray-500 mt-1">
                   <span>{filters.minPrice} TND</span>
@@ -409,7 +408,7 @@ function BouquetsContent() {
             <button
               type="button"
               onClick={clearFilters}
-              className="text-[#277475] hover:underline transition-all duration-200
+              className="text-brand hover:underline transition-all duration-200
                        hover:scale-105 inline-flex items-center gap-2"
             >
               <X className="w-4 h-4" />
@@ -437,7 +436,7 @@ function BouquetsContent() {
             >
               {isFetchingNextPage && (
                 <div className="flex flex-col items-center gap-2 animate-fade-in">
-                  <Loader2 className="w-6 h-6 animate-spin text-[#277475]" />
+                  <Loader2 className="w-6 h-6 animate-spin text-brand" />
                   <span className="text-sm text-gray-500">Chargement...</span>
                 </div>
               )}

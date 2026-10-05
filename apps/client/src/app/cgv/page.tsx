@@ -32,7 +32,7 @@ const articles = [
 function Bullet({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <li className="flex items-start gap-2">
-      <span className="mt-1.5 w-2 h-2 rounded-full bg-[#277475] shrink-0" />
+      <span className="mt-1.5 w-2 h-2 rounded-full bg-brand shrink-0" />
       <span>{children}</span>
     </li>
   );
@@ -43,15 +43,13 @@ export default function CgvPage() {
     <div className="min-h-screen bg-linear-to-b from-gray-50 to-white">
       {/* Hero */}
       <div
-        className="pt-36 pb-16 px-6 text-center"
-        style={{ background: "linear-gradient(135deg, #277475, #1d4f2f)" }}
+        className="pt-36 pb-16 px-6 text-center bg-brand-gradient"
       >
         <p className="text-white/70 text-sm mb-3">
           Dernière mise à jour : {LAST_UPDATED}
         </p>
         <h1
-          className="text-4xl md:text-5xl font-bold text-white"
-          style={{ fontFamily: "Playfair Display, serif" }}
+          className="text-4xl md:text-5xl font-bold text-white font-heading"
         >
           Conditions Générales de Vente
         </h1>
@@ -67,8 +65,7 @@ export default function CgvPage() {
           <aside className="lg:col-span-1">
             <div className="bg-white rounded-xl shadow-md p-6 sticky top-28">
               <h2
-                className="text-sm font-bold uppercase tracking-wider mb-4"
-                style={{ color: "#277475" }}
+                className="text-sm font-bold uppercase tracking-wider mb-4 text-brand"
               >
                 Sommaire
               </h2>
@@ -77,7 +74,7 @@ export default function CgvPage() {
                   <a
                     key={a.id}
                     href={`#${a.id}`}
-                    className="block text-sm text-gray-600 hover:text-[#277475] transition-colors py-0.5"
+                    className="block text-sm text-gray-600 hover:text-brand transition-colors py-0.5"
                   >
                     {a.title}
                   </a>
@@ -94,8 +91,7 @@ export default function CgvPage() {
               className="bg-white rounded-xl shadow-md p-8 scroll-mt-28"
             >
               <h2
-                className="text-xl font-bold text-gray-900 mb-4"
-                style={{ fontFamily: "Playfair Display, serif" }}
+                className="text-xl font-bold text-gray-900 mb-4 font-heading"
               >
                 Article 1 — Identification du Vendeur
               </h2>
@@ -126,7 +122,7 @@ export default function CgvPage() {
                   <span className="font-medium">Téléphone :</span>{" "}
                   <a
                     href="tel:+21627273760"
-                    className="text-[#277475] hover:underline"
+                    className="text-brand hover:underline"
                   >
                     +216 27 273 760
                   </a>
@@ -135,7 +131,7 @@ export default function CgvPage() {
                   <span className="font-medium">Email :</span>{" "}
                   <a
                     href="mailto:contact@boura.tn"
-                    className="text-[#277475] hover:underline"
+                    className="text-brand hover:underline"
                   >
                     contact@boura.tn
                   </a>
@@ -153,8 +149,7 @@ export default function CgvPage() {
               className="bg-white rounded-xl shadow-md p-8 scroll-mt-28"
             >
               <h2
-                className="text-xl font-bold text-gray-900 mb-4"
-                style={{ fontFamily: "Playfair Display, serif" }}
+                className="text-xl font-bold text-gray-900 mb-4 font-heading"
               >
                 Article 2 — Objet
               </h2>
@@ -177,8 +172,7 @@ export default function CgvPage() {
               className="bg-white rounded-xl shadow-md p-8 scroll-mt-28"
             >
               <h2
-                className="text-xl font-bold text-gray-900 mb-4"
-                style={{ fontFamily: "Playfair Display, serif" }}
+                className="text-xl font-bold text-gray-900 mb-4 font-heading"
               >
                 Article 3 — Produits
               </h2>
@@ -201,8 +195,7 @@ export default function CgvPage() {
               className="bg-white rounded-xl shadow-md p-8 scroll-mt-28"
             >
               <h2
-                className="text-xl font-bold text-gray-900 mb-4"
-                style={{ fontFamily: "Playfair Display, serif" }}
+                className="text-xl font-bold text-gray-900 mb-4 font-heading"
               >
                 Article 4 — Prix
               </h2>
@@ -215,7 +208,7 @@ export default function CgvPage() {
                 validation définitive de la commande (voir la page{" "}
                 <Link
                   href="/livraison"
-                  className="text-[#277475] hover:underline font-medium"
+                  className="text-brand hover:underline font-medium"
                 >
                   Livraison
                 </Link>
@@ -230,8 +223,7 @@ export default function CgvPage() {
               className="bg-white rounded-xl shadow-md p-8 scroll-mt-28"
             >
               <h2
-                className="text-xl font-bold text-gray-900 mb-4"
-                style={{ fontFamily: "Playfair Display, serif" }}
+                className="text-xl font-bold text-gray-900 mb-4 font-heading"
               >
                 Article 5 — Commande
               </h2>
@@ -250,8 +242,7 @@ export default function CgvPage() {
                 ].map((step, i) => (
                   <li key={step} className="flex items-start gap-3">
                     <span
-                      className="shrink-0 w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold text-white"
-                      style={{ background: "#277475" }}
+                      className="shrink-0 w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold text-white bg-brand"
                     >
                       {i + 1}
                     </span>
@@ -275,8 +266,7 @@ export default function CgvPage() {
               className="bg-white rounded-xl shadow-md p-8 scroll-mt-28"
             >
               <h2
-                className="text-xl font-bold text-gray-900 mb-4"
-                style={{ fontFamily: "Playfair Display, serif" }}
+                className="text-xl font-bold text-gray-900 mb-4 font-heading"
               >
                 Article 6 — Paiement
               </h2>
@@ -322,8 +312,7 @@ export default function CgvPage() {
               className="bg-white rounded-xl shadow-md p-8 scroll-mt-28"
             >
               <h2
-                className="text-xl font-bold text-gray-900 mb-4"
-                style={{ fontFamily: "Playfair Display, serif" }}
+                className="text-xl font-bold text-gray-900 mb-4 font-heading"
               >
                 Article 7 — Livraison
               </h2>
@@ -332,7 +321,7 @@ export default function CgvPage() {
                 détaillés dans la page{" "}
                 <Link
                   href="/livraison"
-                  className="text-[#277475] hover:underline font-medium"
+                  className="text-brand hover:underline font-medium"
                 >
                   Livraison
                 </Link>
@@ -353,8 +342,7 @@ export default function CgvPage() {
               className="bg-white rounded-xl shadow-md p-8 scroll-mt-28"
             >
               <h2
-                className="text-xl font-bold text-gray-900 mb-4"
-                style={{ fontFamily: "Playfair Display, serif" }}
+                className="text-xl font-bold text-gray-900 mb-4 font-heading"
               >
                 Article 8 — Droit de rétractation et exceptions
               </h2>
@@ -400,7 +388,7 @@ export default function CgvPage() {
                 Client notifie sa décision par email à{" "}
                 <a
                   href="mailto:contact@boura.tn"
-                  className="text-[#277475] hover:underline"
+                  className="text-brand hover:underline"
                 >
                   contact@boura.tn
                 </a>{". Le Vendeur rembourse le montant payé dans un délai de 10 jours ouvrables à compter du retour du produit. Les frais de retour sont à la charge du Client."}
@@ -413,8 +401,7 @@ export default function CgvPage() {
               className="bg-white rounded-xl shadow-md p-8 scroll-mt-28"
             >
               <h2
-                className="text-xl font-bold text-gray-900 mb-4"
-                style={{ fontFamily: "Playfair Display, serif" }}
+                className="text-xl font-bold text-gray-900 mb-4 font-heading"
               >
                 Article 9 — Garantie de fraîcheur et réclamations
               </h2>
@@ -435,7 +422,7 @@ export default function CgvPage() {
                 <span className="font-medium">photographies</span>, à{" "}
                 <a
                   href="mailto:contact@boura.tn"
-                  className="text-[#277475] hover:underline"
+                  className="text-brand hover:underline"
                 >
                   contact@boura.tn
                 </a>{"."}
@@ -457,8 +444,7 @@ export default function CgvPage() {
               className="bg-white rounded-xl shadow-md p-8 scroll-mt-28"
             >
               <h2
-                className="text-xl font-bold text-gray-900 mb-4"
-                style={{ fontFamily: "Playfair Display, serif" }}
+                className="text-xl font-bold text-gray-900 mb-4 font-heading"
               >
                 Article 10 — Indisponibilité et substitution
               </h2>
@@ -486,8 +472,7 @@ export default function CgvPage() {
               className="bg-white rounded-xl shadow-md p-8 scroll-mt-28"
             >
               <h2
-                className="text-xl font-bold text-gray-900 mb-4"
-                style={{ fontFamily: "Playfair Display, serif" }}
+                className="text-xl font-bold text-gray-900 mb-4 font-heading"
               >
                 Article 11 — Données personnelles
               </h2>
@@ -495,7 +480,7 @@ export default function CgvPage() {
                 Le traitement des données personnelles du Client est régi par la{" "}
                 <Link
                   href="/politique-de-confidentialite"
-                  className="text-[#277475] hover:underline font-medium"
+                  className="text-brand hover:underline font-medium"
                 >
                   Politique de confidentialité
                 </Link>{", conforme à la loi organique n° 2004-63 du 27 juillet 2004 relative à la protection des données à caractère personnel."}
@@ -508,8 +493,7 @@ export default function CgvPage() {
               className="bg-white rounded-xl shadow-md p-8 scroll-mt-28"
             >
               <h2
-                className="text-xl font-bold text-gray-900 mb-4"
-                style={{ fontFamily: "Playfair Display, serif" }}
+                className="text-xl font-bold text-gray-900 mb-4 font-heading"
               >
                 Article 12 — Propriété intellectuelle
               </h2>
@@ -527,8 +511,7 @@ export default function CgvPage() {
               className="bg-white rounded-xl shadow-md p-8 scroll-mt-28"
             >
               <h2
-                className="text-xl font-bold text-gray-900 mb-4"
-                style={{ fontFamily: "Playfair Display, serif" }}
+                className="text-xl font-bold text-gray-900 mb-4 font-heading"
               >
                 Article 13 — Force majeure
               </h2>
@@ -546,8 +529,7 @@ export default function CgvPage() {
               className="bg-white rounded-xl shadow-md p-8 scroll-mt-28"
             >
               <h2
-                className="text-xl font-bold text-gray-900 mb-4"
-                style={{ fontFamily: "Playfair Display, serif" }}
+                className="text-xl font-bold text-gray-900 mb-4 font-heading"
               >
                 Article 14 — Droit applicable et litiges
               </h2>
@@ -557,7 +539,7 @@ export default function CgvPage() {
                 litige, le Client peut adresser une réclamation à{" "}
                 <a
                   href="mailto:contact@boura.tn"
-                  className="text-[#277475] hover:underline"
+                  className="text-brand hover:underline"
                 >
                   contact@boura.tn
                 </a>{" "}
@@ -571,7 +553,7 @@ export default function CgvPage() {
             <div className="text-center pb-4">
               <Link
                 href="/"
-                className="inline-flex items-center gap-2 text-[#277475] hover:text-[#1d4f2f] font-medium transition-colors"
+                className="inline-flex items-center gap-2 text-brand hover:text-brand-dark font-medium transition-colors"
               >
                 ← Retour à l&rsquo;accueil
               </Link>

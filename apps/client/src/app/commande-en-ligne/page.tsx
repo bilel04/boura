@@ -21,12 +21,10 @@ export default function CommandeEnLignePage() {
   return (
     <div className="min-h-screen bg-linear-to-b from-gray-50 to-white">
       <div
-        className="pt-36 pb-16 px-6 text-center"
-        style={{ background: "linear-gradient(135deg, #277475, #1d4f2f)" }}
+        className="pt-36 pb-16 px-6 text-center bg-brand-gradient"
       >
         <h1
-          className="text-4xl md:text-5xl font-bold text-white"
-          style={{ fontFamily: "Playfair Display, serif" }}
+          className="text-4xl md:text-5xl font-bold text-white font-heading"
         >
           La commande en ligne arrive bientôt
         </h1>
@@ -47,7 +45,7 @@ export default function CommandeEnLignePage() {
         <div className="mt-10 text-center">
           <Link
             href="/bouquets"
-            className="inline-flex items-center gap-2 text-[#277475] font-semibold hover:gap-3 transition-all"
+            className="inline-flex items-center gap-2 text-brand font-semibold hover:gap-3 transition-all"
           >
             Découvrir nos bouquets
             <ArrowRight className="w-4 h-4" />

@@ -108,8 +108,8 @@ export default function PanierPage() {
               {/* Button avec scale-in */}
               <Link
                 href="/bouquets"
-                className="inline-flex items-center gap-2 px-6 py-3 bg-[#277475] text-white rounded-lg font-semibold 
-                         hover:bg-[#1d4f2f] transition-all duration-300 
+                className="inline-flex items-center gap-2 px-6 py-3 bg-brand text-white rounded-lg font-semibold 
+                         hover:bg-brand-dark transition-all duration-300 
                          hover:-translate-y-1 hover:shadow-xl active:translate-y-0
                          animate-scale-in"
                 style={{ animationDelay: '200ms' }}
@@ -136,14 +136,13 @@ export default function PanierPage() {
           }`}
         >
           <div className="inline-flex items-center gap-2 mb-4">
-            <Sparkles className="w-6 h-6 text-[#d4af37] animate-pulse" />
+            <Sparkles className="w-6 h-6 text-gold animate-pulse" />
             <h1
-              className="text-4xl md:text-5xl font-bold bg-gradient-to-r from-[#277475] to-[#1d4f2f] bg-clip-text text-transparent"
-              style={{ fontFamily: 'Playfair Display, serif' }}
+              className="text-4xl md:text-5xl font-bold bg-gradient-to-r from-brand to-brand-dark bg-clip-text text-transparent font-heading"
             >
               Mon panier
             </h1>
-            <Sparkles className="w-6 h-6 text-[#d4af37] animate-pulse" />
+            <Sparkles className="w-6 h-6 text-gold animate-pulse" />
           </div>
             <p className="text-gray-600 ">
               {state.count} {state.count === 1 ? 'article' : 'articles'} dans votre panier
@@ -194,7 +193,7 @@ export default function PanierPage() {
 
                         {/* Prix total item */}
                         <div className="text-right">
-                          <p className="text-lg font-bold text-[#277475]">
+                          <p className="text-lg font-bold text-brand">
                             {formatPrice(item.price * item.quantity)}
                           </p>
                         </div>
@@ -264,10 +263,10 @@ export default function PanierPage() {
                     <span className="font-semibold text-green-600">Gratuite</span>
                   </div>
 
-                  <div className="border-t pt-3 mt-3">
+                  <div className="border-t border-current pt-3 mt-3">
                     <div className="flex justify-between items-baseline">
                       <span className="text-lg font-bold text-gray-900">Total</span>
-                      <span className="text-2xl font-bold text-[#d4af37]">
+                      <span className="text-2xl font-bold text-gold">
                         {formatPrice(state.total)}
                       </span>
                     </div>
@@ -279,8 +278,8 @@ export default function PanierPage() {
                   type="button"
                   onClick={handleCheckout}
                   className="w-full flex items-center justify-center gap-2 px-6 py-4 
-                           bg-[#277475] text-white rounded-lg font-semibold 
-                           hover:bg-[#1d4f2f] transition-all duration-300 
+                           bg-brand text-white rounded-lg font-semibold 
+                           hover:bg-brand-dark transition-all duration-300 
                            hover:-translate-y-1 hover:shadow-xl active:translate-y-0
                            mb-3"
                 >
@@ -293,7 +292,7 @@ export default function PanierPage() {
                   href="/bouquets"
                   className="w-full flex items-center justify-center gap-2 px-6 py-3 
                            border-2 border-gray-300 text-gray-700 rounded-lg font-semibold 
-                           hover:border-[#277475] hover:text-[#277475] 
+                           hover:border-brand hover:text-brand 
                            transition-all duration-300
                            hover:-translate-y-0.5 active:translate-y-0"
                 >
@@ -302,7 +301,7 @@ export default function PanierPage() {
                 </Link>
 
                 {/* Security Info avec pulse-soft */}
-                <div className="mt-6 pt-6 border-t">
+                <div className="mt-6 pt-6 border-t border-current">
                   <div className="flex items-start gap-2 text-md text-gray-600">
                     <TruckIcon className="w-5 h-5 text-green-600 flex-shrink-0 animate-pulse-soft" />
                     <p>Livraison garantie</p>

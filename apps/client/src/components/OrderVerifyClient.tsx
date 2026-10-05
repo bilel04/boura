@@ -45,14 +45,13 @@ export default function OrderVerifyClient() {
             }`}
           >
             <div className="inline-flex items-center gap-2 mb-4">
-              <Sparkles className="w-6 h-6 text-[#d4af37] animate-pulse-soft" />
+              <Sparkles className="w-6 h-6 text-gold animate-pulse-soft" />
               <h1
-                className="text-4xl md:text-5xl font-bold bg-gradient-to-r from-[#277475] to-[#1d4f2f] bg-clip-text text-transparent"
-                style={{ fontFamily: "Playfair Display, serif" }}
+                className="text-4xl md:text-5xl font-bold bg-gradient-to-r from-brand to-brand-dark bg-clip-text text-transparent font-heading"
               >
                 Vérifier ma commande
               </h1>
-              <Sparkles className="w-6 h-6 text-[#d4af37] animate-pulse-soft" />
+              <Sparkles className="w-6 h-6 text-gold animate-pulse-soft" />
             </div>
             <p
               className="text-lg text-gray-600 animate-fade-in-up"
@@ -81,7 +80,7 @@ export default function OrderVerifyClient() {
                   placeholder="BOU-20260404-768"
                   required
                   className="w-full px-4 py-3 pl-12 border border-gray-300 rounded-lg 
-                             focus:ring-2 focus:ring-[#277475] focus:border-transparent 
+                             focus:ring-2 focus:ring-brand focus:border-transparent 
                              transition-all duration-300 
                              group-hover:border-gray-400
                              placeholder:text-gray-400 placeholder:transition-opacity"
@@ -102,7 +101,7 @@ export default function OrderVerifyClient() {
                   placeholder="votre.email@example.com"
                   required
                   className="w-full px-4 py-3 pl-12 border border-gray-300 rounded-lg 
-                             focus:ring-2 focus:ring-[#277475] focus:border-transparent 
+                             focus:ring-2 focus:ring-brand focus:border-transparent 
                              transition-all duration-300 
                              group-hover:border-gray-400
                              placeholder:text-gray-400 placeholder:transition-opacity"
@@ -113,7 +112,7 @@ export default function OrderVerifyClient() {
                 type="submit"
                 disabled={isPending}
                 className="w-full flex items-center justify-center gap-2 px-6 py-4 
-                         bg-gradient-to-r from-[#277475] to-[#1d4f2f] text-white rounded-lg font-semibold 
+                         bg-gradient-to-r from-brand to-brand-dark text-white rounded-lg font-semibold 
                          hover:shadow-xl transition-all duration-300 
                          hover:-translate-y-1 active:translate-y-0
                          disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0"

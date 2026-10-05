@@ -52,7 +52,7 @@ export function AddToCartButton({ bouquet, variant }: AddToCartButtonProps) {
                      ${
                        inCart
                          ? "bg-red-500 text-white hover:bg-red-600"
-                         : "bg-white text-[#277475] hover:bg-[#277475] hover:text-white opacity-0 group-hover:opacity-100"
+                         : "bg-white text-brand hover:bg-brand hover:text-white opacity-0 group-hover:opacity-100"
                      }`}
       >
         {inCart ? (
@@ -73,7 +73,7 @@ export function AddToCartButton({ bouquet, variant }: AddToCartButtonProps) {
                        ${
                          inCart
                            ? "bg-red-500 text-white hover:bg-red-600"
-                           : "bg-[#277475] text-white hover:bg-[#1d4f2f]"
+                           : "bg-brand text-white hover:bg-brand-dark"
                        }`}
     >
       {inCart ? (

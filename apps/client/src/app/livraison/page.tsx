@@ -24,7 +24,7 @@ const sections = [
 function Bullet({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <li className="flex items-start gap-2">
-      <span className="mt-1.5 w-2 h-2 rounded-full bg-[#277475] shrink-0" />
+      <span className="mt-1.5 w-2 h-2 rounded-full bg-brand shrink-0" />
       <span>{children}</span>
     </li>
   );
@@ -35,12 +35,10 @@ export default function LivraisonPage() {
     <div className="min-h-screen bg-linear-to-b from-gray-50 to-white">
       {/* Hero */}
       <div
-        className="pt-36 pb-16 px-6 text-center"
-        style={{ background: "linear-gradient(135deg, #277475, #1d4f2f)" }}
+        className="pt-36 pb-16 px-6 text-center bg-brand-gradient"
       >
         <h1
-          className="text-4xl md:text-5xl font-bold text-white"
-          style={{ fontFamily: "Playfair Display, serif" }}
+          className="text-4xl md:text-5xl font-bold text-white font-heading"
         >
           Livraison
         </h1>
@@ -63,8 +61,7 @@ export default function LivraisonPage() {
           <aside className="lg:col-span-1">
             <div className="bg-white rounded-xl shadow-md p-6 sticky top-28">
               <h2
-                className="text-sm font-bold uppercase tracking-wider mb-4"
-                style={{ color: "#277475" }}
+                className="text-sm font-bold uppercase tracking-wider mb-4 text-brand"
               >
                 Sommaire
               </h2>
@@ -73,7 +70,7 @@ export default function LivraisonPage() {
                   <a
                     key={s.id}
                     href={`#${s.id}`}
-                    className="block text-sm text-gray-600 hover:text-[#277475] transition-colors py-0.5"
+                    className="block text-sm text-gray-600 hover:text-brand transition-colors py-0.5"
                   >
                     {s.title}
                   </a>
@@ -90,8 +87,7 @@ export default function LivraisonPage() {
               className="bg-white rounded-xl shadow-md p-8 scroll-mt-28"
             >
               <h2
-                className="text-xl font-bold text-gray-900 mb-4"
-                style={{ fontFamily: "Playfair Display, serif" }}
+                className="text-xl font-bold text-gray-900 mb-4 font-heading"
               >
                 1. Zones desservies
               </h2>
@@ -115,8 +111,7 @@ export default function LivraisonPage() {
               className="bg-white rounded-xl shadow-md p-8 scroll-mt-28"
             >
               <h2
-                className="text-xl font-bold text-gray-900 mb-4"
-                style={{ fontFamily: "Playfair Display, serif" }}
+                className="text-xl font-bold text-gray-900 mb-4 font-heading"
               >
                 2. Délais et heure limite
               </h2>
@@ -152,8 +147,7 @@ export default function LivraisonPage() {
               className="bg-white rounded-xl shadow-md p-8 scroll-mt-28"
             >
               <h2
-                className="text-xl font-bold text-gray-900 mb-4"
-                style={{ fontFamily: "Playfair Display, serif" }}
+                className="text-xl font-bold text-gray-900 mb-4 font-heading"
               >
                 3. Créneaux disponibles
               </h2>
@@ -169,8 +163,7 @@ export default function LivraisonPage() {
               className="bg-white rounded-xl shadow-md p-8 scroll-mt-28"
             >
               <h2
-                className="text-xl font-bold text-gray-900 mb-4"
-                style={{ fontFamily: "Playfair Display, serif" }}
+                className="text-xl font-bold text-gray-900 mb-4 font-heading"
               >
                 4. Frais de livraison
               </h2>
@@ -199,8 +192,7 @@ export default function LivraisonPage() {
                       <tr key={zone}>
                         <td className="py-3 pr-4">{zone}</td>
                         <td
-                          className="py-3 font-medium"
-                          style={{ color: "#277475" }}
+                          className="py-3 font-medium text-brand"
                         >
                           {tarif}
                         </td>
@@ -220,8 +212,7 @@ export default function LivraisonPage() {
               className="bg-white rounded-xl shadow-md p-8 scroll-mt-28"
             >
               <h2
-                className="text-xl font-bold text-gray-900 mb-4"
-                style={{ fontFamily: "Playfair Display, serif" }}
+                className="text-xl font-bold text-gray-900 mb-4 font-heading"
               >
                 5. Livraison à une date précise
               </h2>
@@ -243,8 +234,7 @@ export default function LivraisonPage() {
               className="bg-white rounded-xl shadow-md p-8 scroll-mt-28"
             >
               <h2
-                className="text-xl font-bold text-gray-900 mb-4"
-                style={{ fontFamily: "Playfair Display, serif" }}
+                className="text-xl font-bold text-gray-900 mb-4 font-heading"
               >
                 6. Informations nécessaires à la livraison
               </h2>
@@ -282,8 +272,7 @@ export default function LivraisonPage() {
               className="bg-white rounded-xl shadow-md p-8 scroll-mt-28"
             >
               <h2
-                className="text-xl font-bold text-gray-900 mb-4"
-                style={{ fontFamily: "Playfair Display, serif" }}
+                className="text-xl font-bold text-gray-900 mb-4 font-heading"
               >
                 7. Vérification à la réception
               </h2>
@@ -296,12 +285,12 @@ export default function LivraisonPage() {
                 {". Tout défaut visible doit être signalé immédiatement, puis confirmé sous 24 à 48 heures à "}
                 <a
                   href="mailto:contact@boura.tn"
-                  className="text-[#277475] hover:underline"
+                  className="text-brand hover:underline"
                 >
                   contact@boura.tn
                 </a>
                 {" avec des photographies (voir la "}
-                <Link href="/cgv#art-9" className="text-[#277475] hover:underline">
+                <Link href="/cgv#art-9" className="text-brand hover:underline">
                   garantie de fraîcheur dans nos CGV
                 </Link>
                 {")."}
@@ -314,8 +303,7 @@ export default function LivraisonPage() {
               className="bg-white rounded-xl shadow-md p-8 scroll-mt-28"
             >
               <h2
-                className="text-xl font-bold text-gray-900 mb-4"
-                style={{ fontFamily: "Playfair Display, serif" }}
+                className="text-xl font-bold text-gray-900 mb-4 font-heading"
               >
                 8. Absence du destinataire
               </h2>
@@ -336,8 +324,7 @@ export default function LivraisonPage() {
               className="bg-white rounded-xl shadow-md p-8 scroll-mt-28"
             >
               <h2
-                className="text-xl font-bold text-gray-900 mb-4"
-                style={{ fontFamily: "Playfair Display, serif" }}
+                className="text-xl font-bold text-gray-900 mb-4 font-heading"
               >
                 9. Envois cadeaux et discrétion
               </h2>
@@ -358,8 +345,7 @@ export default function LivraisonPage() {
               className="bg-white rounded-xl shadow-md p-8 scroll-mt-28"
             >
               <h2
-                className="text-xl font-bold text-gray-900 mb-4"
-                style={{ fontFamily: "Playfair Display, serif" }}
+                className="text-xl font-bold text-gray-900 mb-4 font-heading"
               >
                 10. Indisponibilité d&rsquo;une variété
               </h2>
@@ -373,7 +359,7 @@ export default function LivraisonPage() {
                 {", ou le "}
                 <span className="font-medium">remboursement intégral</span>
                 {", conformément à l'"}
-                <Link href="/cgv#art-10" className="text-[#277475] hover:underline">
+                <Link href="/cgv#art-10" className="text-brand hover:underline">
                   Article 10 de nos CGV
                 </Link>
                 {"."}
@@ -383,7 +369,7 @@ export default function LivraisonPage() {
             <div className="text-center pb-4">
               <Link
                 href="/"
-                className="inline-flex items-center gap-2 text-[#277475] hover:text-[#1d4f2f] font-medium transition-colors"
+                className="inline-flex items-center gap-2 text-brand hover:text-brand-dark font-medium transition-colors"
               >
                 ← Retour à l&rsquo;accueil
               </Link>

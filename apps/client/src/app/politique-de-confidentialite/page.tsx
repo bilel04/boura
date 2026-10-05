@@ -29,15 +29,13 @@ export default function PolitiqueConfidentialitePage() {
     <div className="min-h-screen bg-linear-to-b from-gray-50 to-white">
       {/* Hero */}
       <div
-        className="pt-36 pb-16 px-6 text-center"
-        style={{ background: "linear-gradient(135deg, #277475, #1d4f2f)" }}
+        className="pt-36 pb-16 px-6 text-center bg-brand-gradient"
       >
         <p className="text-white/70 text-sm mb-3">
           Dernière mise à jour : {LAST_UPDATED}
         </p>
         <h1
-          className="text-4xl md:text-5xl font-bold text-white"
-          style={{ fontFamily: "Playfair Display, serif" }}
+          className="text-4xl md:text-5xl font-bold text-white font-heading"
         >
           Politique de confidentialité
         </h1>
@@ -53,8 +51,7 @@ export default function PolitiqueConfidentialitePage() {
           <aside className="lg:col-span-1">
             <div className="bg-white rounded-xl shadow-md p-6 sticky top-28">
               <h2
-                className="text-sm font-bold uppercase tracking-wider mb-4"
-                style={{ color: "#277475" }}
+                className="text-sm font-bold uppercase tracking-wider mb-4 text-brand"
               >
                 Sommaire
               </h2>
@@ -63,7 +60,7 @@ export default function PolitiqueConfidentialitePage() {
                   <a
                     key={s.id}
                     href={`#${s.id}`}
-                    className="block text-sm text-gray-600 hover:text-[#277475] transition-colors py-0.5"
+                    className="block text-sm text-gray-600 hover:text-brand transition-colors py-0.5"
                   >
                     {s.title}
                   </a>
@@ -76,7 +73,7 @@ export default function PolitiqueConfidentialitePage() {
           <main className="lg:col-span-3 space-y-10">
             {/* Section 1 */}
             <section id="responsable" className="bg-white rounded-xl shadow-md p-8 scroll-mt-28">
-              <h2 className="text-xl font-bold text-gray-900 mb-4" style={{ fontFamily: "Playfair Display, serif" }}>
+              <h2 className="text-xl font-bold text-gray-900 mb-4 font-heading">
                 1. Responsable du traitement
               </h2>
               <p className="text-gray-700 leading-relaxed">
@@ -87,13 +84,13 @@ export default function PolitiqueConfidentialitePage() {
                 <li><span className="font-medium">Adresse :</span> Midoun Center, Midoun, Djerba, Tunisie</li>
                 <li>
                   <span className="font-medium">Email :</span>{" "}
-                  <a href="mailto:contact@boura.tn" className="text-[#277475] hover:underline">
+                  <a href="mailto:contact@boura.tn" className="text-brand hover:underline">
                     contact@boura.tn
                   </a>
                 </li>
                 <li>
                   <span className="font-medium">Téléphone :</span>{" "}
-                  <a href="tel:+21627273760" className="text-[#277475] hover:underline">
+                  <a href="tel:+21627273760" className="text-brand hover:underline">
                     +216 27 273 760
                   </a>
                 </li>
@@ -102,7 +99,7 @@ export default function PolitiqueConfidentialitePage() {
 
             {/* Section 2 */}
             <section id="donnees" className="bg-white rounded-xl shadow-md p-8 scroll-mt-28">
-              <h2 className="text-xl font-bold text-gray-900 mb-4" style={{ fontFamily: "Playfair Display, serif" }}>
+              <h2 className="text-xl font-bold text-gray-900 mb-4 font-heading">
                 2. Données collectées
               </h2>
               <p className="text-gray-700 leading-relaxed mb-4">
@@ -119,7 +116,7 @@ export default function PolitiqueConfidentialitePage() {
                   ["Données de connexion", "adresse IP, type de navigateur, pages consultées — à des fins techniques et statistiques uniquement"],
                 ].map(([champ, raison]) => (
                   <li key={champ} className="flex items-start gap-2">
-                    <span className="mt-1.5 w-2 h-2 rounded-full bg-[#277475] shrink-0" />
+                    <span className="mt-1.5 w-2 h-2 rounded-full bg-brand shrink-0" />
                     <span>
                       <span className="font-medium">{champ}</span> — {raison}.
                     </span>
@@ -133,7 +130,7 @@ export default function PolitiqueConfidentialitePage() {
 
             {/* Section 3 */}
             <section id="finalites" className="bg-white rounded-xl shadow-md p-8 scroll-mt-28">
-              <h2 className="text-xl font-bold text-gray-900 mb-4" style={{ fontFamily: "Playfair Display, serif" }}>
+              <h2 className="text-xl font-bold text-gray-900 mb-4 font-heading">
                 3. Finalités et base légale
               </h2>
               <div className="overflow-x-auto">
@@ -153,7 +150,7 @@ export default function PolitiqueConfidentialitePage() {
                     ].map(([finalite, base]) => (
                       <tr key={finalite}>
                         <td className="py-3 pr-4">{finalite}</td>
-                        <td className="py-3 text-[#277475] font-medium">{base}</td>
+                        <td className="py-3 text-brand font-medium">{base}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -163,7 +160,7 @@ export default function PolitiqueConfidentialitePage() {
 
             {/* Section 4 */}
             <section id="destinataires" className="bg-white rounded-xl shadow-md p-8 scroll-mt-28">
-              <h2 className="text-xl font-bold text-gray-900 mb-4" style={{ fontFamily: "Playfair Display, serif" }}>
+              <h2 className="text-xl font-bold text-gray-900 mb-4 font-heading">
                 4. Destinataires
               </h2>
               <p className="text-gray-700 leading-relaxed">
@@ -174,11 +171,11 @@ export default function PolitiqueConfidentialitePage() {
               </p>
               <ul className="mt-3 space-y-2 text-gray-700">
                 <li className="flex items-start gap-2">
-                  <span className="mt-1.5 w-2 h-2 rounded-full bg-[#277475] shrink-0" />
+                  <span className="mt-1.5 w-2 h-2 rounded-full bg-brand shrink-0" />
                   <span><span className="font-medium">Hébergeur</span> — stockage sécurisé des données de commande.</span>
                 </li>
                 <li className="flex items-start gap-2">
-                  <span className="mt-1.5 w-2 h-2 rounded-full bg-[#277475] shrink-0" />
+                  <span className="mt-1.5 w-2 h-2 rounded-full bg-brand shrink-0" />
                   <span><span className="font-medium">Service d&rsquo;envoi d&rsquo;e-mails (Resend)</span> — acheminement de la confirmation de commande.</span>
                 </li>
               </ul>
@@ -186,7 +183,7 @@ export default function PolitiqueConfidentialitePage() {
 
             {/* Section 5 */}
             <section id="conservation" className="bg-white rounded-xl shadow-md p-8 scroll-mt-28">
-              <h2 className="text-xl font-bold text-gray-900 mb-4" style={{ fontFamily: "Playfair Display, serif" }}>
+              <h2 className="text-xl font-bold text-gray-900 mb-4 font-heading">
                 5. Durée de conservation
               </h2>
               <p className="text-gray-700 leading-relaxed">
@@ -199,7 +196,7 @@ export default function PolitiqueConfidentialitePage() {
 
             {/* Section 6 — Sécurité */}
             <section id="securite" className="bg-white rounded-xl shadow-md p-8 scroll-mt-28">
-              <h2 className="text-xl font-bold text-gray-900 mb-4" style={{ fontFamily: "Playfair Display, serif" }}>
+              <h2 className="text-xl font-bold text-gray-900 mb-4 font-heading">
                 6. Sécurité
               </h2>
               <p className="text-gray-700 leading-relaxed">
@@ -213,7 +210,7 @@ export default function PolitiqueConfidentialitePage() {
                   "Aucune donnée de carte bancaire collectée ou stockée",
                 ].map((item) => (
                   <li key={item} className="flex items-start gap-2">
-                    <span className="mt-1.5 w-2 h-2 rounded-full bg-[#277475] shrink-0" />
+                    <span className="mt-1.5 w-2 h-2 rounded-full bg-brand shrink-0" />
                     <span>{item}</span>
                   </li>
                 ))}
@@ -222,7 +219,7 @@ export default function PolitiqueConfidentialitePage() {
 
             {/* Section 7 */}
             <section id="cookies" className="bg-white rounded-xl shadow-md p-8 scroll-mt-28">
-              <h2 className="text-xl font-bold text-gray-900 mb-4" style={{ fontFamily: "Playfair Display, serif" }}>
+              <h2 className="text-xl font-bold text-gray-900 mb-4 font-heading">
                 7. Cookies
               </h2>
               <p className="text-gray-700 leading-relaxed">
@@ -230,11 +227,11 @@ export default function PolitiqueConfidentialitePage() {
               </p>
               <ul className="mt-3 space-y-2 text-gray-700">
                 <li className="flex items-start gap-2">
-                  <span className="mt-1.5 w-2 h-2 rounded-full bg-[#277475] shrink-0" />
+                  <span className="mt-1.5 w-2 h-2 rounded-full bg-brand shrink-0" />
                   <span><span className="font-medium">Panier</span> — mémorisation des articles ajoutés à votre panier (stockage local).</span>
                 </li>
                 <li className="flex items-start gap-2">
-                  <span className="mt-1.5 w-2 h-2 rounded-full bg-[#277475] shrink-0" />
+                  <span className="mt-1.5 w-2 h-2 rounded-full bg-brand shrink-0" />
                   <span><span className="font-medium">Session</span> — maintien de votre session lors de la navigation.</span>
                 </li>
               </ul>
@@ -245,7 +242,7 @@ export default function PolitiqueConfidentialitePage() {
 
             {/* Section 8 */}
             <section id="droits" className="bg-white rounded-xl shadow-md p-8 scroll-mt-28">
-              <h2 className="text-xl font-bold text-gray-900 mb-4" style={{ fontFamily: "Playfair Display, serif" }}>
+              <h2 className="text-xl font-bold text-gray-900 mb-4 font-heading">
                 8. Vos droits
               </h2>
               <p className="text-gray-700 leading-relaxed mb-4">
@@ -260,9 +257,9 @@ export default function PolitiqueConfidentialitePage() {
                 ].map(([titre, desc]) => (
                   <div
                     key={titre}
-                    className="border border-gray-200 rounded-lg p-4 hover:border-[#277475] transition-colors"
+                    className="border border-gray-200 rounded-lg p-4 hover:border-brand transition-colors"
                   >
-                    <h3 className="font-semibold text-gray-900 mb-1" style={{ color: "#277475" }}>
+                    <h3 className="font-semibold text-brand mb-1">
                       {titre}
                     </h3>
                     <p className="text-sm text-gray-600">{desc}</p>
@@ -271,7 +268,7 @@ export default function PolitiqueConfidentialitePage() {
               </div>
               <p className="mt-5 text-gray-700">
                 Pour exercer ces droits, contactez-nous à{" "}
-                <a href="mailto:contact@boura.tn" className="text-[#277475] hover:underline font-medium">
+                <a href="mailto:contact@boura.tn" className="text-brand hover:underline font-medium">
                   contact@boura.tn
                 </a>
                 {". En cas de difficulté, vous pouvez saisir l'"}
@@ -282,7 +279,7 @@ export default function PolitiqueConfidentialitePage() {
 
             {/* Section 9 — Export */}
             <section id="export" className="bg-white rounded-xl shadow-md p-8 scroll-mt-28">
-              <h2 className="text-xl font-bold text-gray-900 mb-2" style={{ fontFamily: "Playfair Display, serif" }}>
+              <h2 className="text-xl font-bold text-gray-900 mb-2 font-heading">
                 9. Télécharger mes données
               </h2>
               <p className="text-gray-700 leading-relaxed mb-6">
@@ -293,7 +290,7 @@ export default function PolitiqueConfidentialitePage() {
 
             {/* Section 10 */}
             <section id="contact" className="bg-white rounded-xl shadow-md p-8 scroll-mt-28">
-              <h2 className="text-xl font-bold text-gray-900 mb-4" style={{ fontFamily: "Playfair Display, serif" }}>
+              <h2 className="text-xl font-bold text-gray-900 mb-4 font-heading">
                 10. Contact
               </h2>
               <p className="text-gray-700 leading-relaxed">
@@ -302,13 +299,13 @@ export default function PolitiqueConfidentialitePage() {
               <ul className="mt-3 space-y-2 text-gray-700">
                 <li>
                   <span className="font-medium">Par e-mail :</span>{" "}
-                  <a href="mailto:contact@boura.tn" className="text-[#277475] hover:underline">
+                  <a href="mailto:contact@boura.tn" className="text-brand hover:underline">
                     contact@boura.tn
                   </a>
                 </li>
                 <li>
                   <span className="font-medium">Par téléphone :</span>{" "}
-                  <a href="tel:+21627273760" className="text-[#277475] hover:underline">
+                  <a href="tel:+21627273760" className="text-brand hover:underline">
                     +216 27 273 760
                   </a>
                 </li>
@@ -327,7 +324,7 @@ export default function PolitiqueConfidentialitePage() {
             <div className="text-center pb-4">
               <Link
                 href="/"
-                className="inline-flex items-center gap-2 text-[#277475] hover:text-[#1d4f2f] font-medium transition-colors"
+                className="inline-flex items-center gap-2 text-brand hover:text-brand-dark font-medium transition-colors"
               >
                 ← Retour à l&rsquo;accueil
               </Link>

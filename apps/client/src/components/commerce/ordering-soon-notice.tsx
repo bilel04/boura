@@ -15,8 +15,8 @@ export function OrderingSoonNotice({ bouquetName }: { bouquetName?: string }) {
     : "Bonjour, je souhaite commander un bouquet.";
 
   return (
-    <div className="rounded-2xl border border-[#277475]/20 bg-[#277475]/5 p-6">
-      <p className="flex items-center gap-2 text-lg font-semibold text-[#277475]">
+    <div className="rounded-2xl border border-brand/20 bg-brand/5 p-6">
+      <p className="flex items-center gap-2 text-lg font-semibold text-brand">
         <Clock className="w-5 h-5" />
         Commande en ligne bientôt disponible
       </p>
@@ -29,7 +29,7 @@ export function OrderingSoonNotice({ bouquetName }: { bouquetName?: string }) {
       <div className="mt-5 flex flex-wrap gap-3">
         <a
           href={SITE.phoneHref}
-          className={`${ACTION_CLASS} bg-[#277475] text-white hover:bg-[#1d4f2f]`}
+          className={`${ACTION_CLASS} bg-brand text-white hover:bg-brand-dark`}
         >
           <Phone className="w-4 h-4" />
           Appeler le {SITE.phone}
@@ -38,14 +38,14 @@ export function OrderingSoonNotice({ bouquetName }: { bouquetName?: string }) {
           href={whatsappHref(message)}
           target="_blank"
           rel="noopener noreferrer"
-          className={`${ACTION_CLASS} border border-[#277475] text-[#277475] hover:bg-[#277475] hover:text-white`}
+          className={`${ACTION_CLASS} border border-brand text-brand hover:bg-brand hover:text-white`}
         >
           <MessageCircle className="w-4 h-4" />
           WhatsApp
         </a>
         <Link
           href={contactHref(bouquetName)}
-          className={`${ACTION_CLASS} border border-[#277475] text-[#277475] hover:bg-[#277475] hover:text-white`}
+          className={`${ACTION_CLASS} border border-brand text-brand hover:bg-brand hover:text-white`}
         >
           <Mail className="w-4 h-4" />
           Nous écrire
@@ -54,7 +54,7 @@ export function OrderingSoonNotice({ bouquetName }: { bouquetName?: string }) {
           href={SITE.instagram}
           target="_blank"
           rel="noopener noreferrer"
-          className={`${ACTION_CLASS} border border-[#277475] text-[#277475] hover:bg-[#277475] hover:text-white`}
+          className={`${ACTION_CLASS} border border-brand text-brand hover:bg-brand hover:text-white`}
         >
           <Instagram className="w-4 h-4" />
           Instagram
