@@ -107,10 +107,10 @@ Spec : [spec-refonte-design-client.md](spec-refonte-design-client.md) § 3 à §
 
 Spec : [spec-refonte-design-client.md](spec-refonte-design-client.md) § 6 à § 8
 
-- [ ] **E3-0 · Importer les éléments de la maquette « Accueil v3 »** : police Jost via `next/font` (fait). Restent à déposer dans `apps/client/public/images/` : la photo du bandeau (`assets/hero-boutique.png`) et une photo par catégorie. Le logo reste `public/logo.svg`, passé en blanc dans le pied de page.
+- [x] **E3-0 · Éléments de la maquette « Accueil v3 »** : police Jost via `next/font`. Le logo reste `public/logo.svg`, passé en blanc dans le pied de page. La photo du bandeau (`assets/hero-boutique.png` du projet Claude Design) est tronquée à 192 Ko par l’outil de lecture : à déposer à la main dans `apps/client/public/images/hero-boutique.png` ; en attendant, le bandeau affiche le dégradé de marque seul. Les photos de catégorie viennent de l’API (`imageUrl`).
 - [x] **E3-1 · Tokens mis aux valeurs de la maquette** (§ 6.1 de la spec). Les gris de Tailwind sont reteintés dans `globals.css` pour s'accorder au fond ivoire : toutes les pages suivent, écrans de commande compris.
 - [x] **E3-2 · En-tête et pied de page.** L'en-tête n'est plus fixe ni transparent sur l'accueil : plus aucun décalage à compenser dans les pages. Le menu mobile plein écran est remplacé par la navigation défilante de la maquette — à confirmer sur un vrai téléphone. La recherche de l'en-tête mène à `/bouquets?search=`.
-- [ ] **E3-3 · Accueil** selon la maquette (préalable : un faux serveur d'API pour les tests, les requêtes d'un composant serveur n'étant pas interceptées par `page.route`), blocs du § 6.2 de la spec : composant serveur, image du bandeau en local, textes « Djerba ».
+- [x] **E3-3 · Accueil** selon la maquette, blocs du § 6.2 de la spec : bandeau, pastilles d’occasions, grille des bouquets mis en avant, réassurance, « Comment ça marche ? » (texte vitrine ou texte de la maquette selon l’interrupteur), JSON-LD. La page est un composant serveur ; les deux blocs alimentés par l’API (occasions, bouquets mis en avant) restent chargés côté navigateur. Leur rendu serveur demande un faux serveur d’API pour les tests : reporté, à traiter avec E3-5.
 - [ ] **E3-4 · Liste des bouquets.**
 - [ ] **E3-5 · Fiche bouquet** : composant serveur et `generateMetadata` (reportés d'E1-9) ; pas de maquette, à déduire du système de l'accueil et à faire valider avant les pages suivantes. JSON-LD `Product`.
 - [ ] **E3-6 · Catégories** : composant serveur.
