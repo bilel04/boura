@@ -1,6 +1,7 @@
 import { Facebook, Instagram, Mail, Phone, Pin } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
+import { ManageCookiesButton } from "@/components/cookies/manage-cookies-button";
 export function Footer() {
   return (
     <footer
@@ -105,6 +106,23 @@ export function Footer() {
                   CGV
                 </Link>
               </li>
+              <li>
+                <Link
+                  href="/livraison"
+                  className="text-white/85 hover:text-white text-sm transition-colors"
+                >
+                  Livraison
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/politique-de-confidentialite"
+                  className="text-white/85 hover:text-white text-sm transition-colors"
+                >
+                  Politique de confidentialité
+                </Link>
+              </li>
+              <ManageCookiesButton />
             </ul>
           </div>
 
