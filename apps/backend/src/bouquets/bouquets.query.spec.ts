@@ -9,10 +9,15 @@ import { Category } from '../categories/entities/category.entity';
 // Ces tests vérifient le SQL réellement généré par TypeORM, sans base :
 // les métadonnées sont construites, la requête est interceptée avant exécution.
 
+// Le prix effectif tel qu'il apparaît dans le SQL, espaces normalisés
+const EFFECTIVE_PRICE =
+  'COALESCE("bouquet"."price", ( SELECT SUM(p.price * bc.quantity) FROM bouquet_compositions bc JOIN products p ON p.id = bc.product_id WHERE bc.bouquet_id = bouquet.id ), 0)';
+
 describe('BouquetsService — SQL de findAllPaginated', () => {
   let service: BouquetsService;
   const page = { page: 1, limit: 12 };
   let captured: { sql: string; parameters: unknown[] };
+  let rows: { entities: Bouquet[]; raw: Record<string, string>[] };
 
   beforeAll(async () => {
     const dataSource = new DataSource({
@@ -31,45 +36,116 @@ describe('BouquetsService — SQL de findAllPaginated', () => {
   });
 
   beforeEach(() => {
+    rows = { entities: [], raw: [] };
+
     jest
-      .spyOn(SelectQueryBuilder.prototype, 'getManyAndCount')
+      .spyOn(SelectQueryBuilder.prototype, 'getRawAndEntities')
       .mockImplementation(function (this: SelectQueryBuilder<Bouquet>) {
         const [sql, parameters] = this.getQueryAndParameters();
-        captured = { sql, parameters };
-        return Promise.resolve([[], 0]);
+        captured = { sql: sql.replace(/\s+/g, ' '), parameters };
+        return Promise.resolve(rows);
       });
+    jest.spyOn(SelectQueryBuilder.prototype, 'getCount').mockResolvedValue(rows.entities.length);
   });
 
   afterEach(() => {
     jest.restoreAllMocks();
   });
 
-  it('filtre une catégorie sur la colonne category_id', async () => {
-    await service.findAllPaginated({ ...page, categories: ['cat-1'] });
+  describe('catégories', () => {
+    it('filtre une catégorie sur la colonne category_id', async () => {
+      await service.findAllPaginated({ ...page, categories: ['cat-1'] });
 
-    expect(captured.sql).toContain('"bouquet"."category_id" IN ($2)');
-    expect(captured.parameters).toEqual(['available', 'cat-1']);
+      expect(captured.sql).toContain('"bouquet"."category_id" IN ($2)');
+      expect(captured.parameters).toEqual(['available', 'cat-1']);
+    });
+
+    it('filtre plusieurs catégories avec un seul IN', async () => {
+      await service.findAllPaginated({ ...page, categories: ['cat-1', 'cat-2', 'cat-3'] });
+
+      expect(captured.sql).toContain('"bouquet"."category_id" IN ($2, $3, $4)');
+      expect(captured.parameters).toEqual(['available', 'cat-1', 'cat-2', 'cat-3']);
+    });
+
+    it("n'ajoute aucun filtre catégorie quand la liste est vide ou absente", async () => {
+      await service.findAllPaginated({ ...page, categories: [] });
+      expect(captured.sql).not.toContain('category_id" IN');
+
+      await service.findAllPaginated(page);
+      expect(captured.sql).not.toContain('category_id" IN');
+    });
+
+    it('ne renvoie que les bouquets disponibles', async () => {
+      await service.findAllPaginated(page);
+
+      expect(captured.sql).toContain('"bouquet"."status" = $1');
+      expect(captured.parameters).toEqual(['available']);
+    });
   });
 
-  it('filtre plusieurs catégories avec un seul IN', async () => {
-    await service.findAllPaginated({ ...page, categories: ['cat-1', 'cat-2', 'cat-3'] });
+  describe('prix effectif', () => {
+    it('sélectionne le prix effectif pour chaque bouquet', async () => {
+      await service.findAllPaginated(page);
 
-    expect(captured.sql).toContain('"bouquet"."category_id" IN ($2, $3, $4)');
-    expect(captured.parameters).toEqual(['available', 'cat-1', 'cat-2', 'cat-3']);
-  });
+      expect(captured.sql).toContain(`${EFFECTIVE_PRICE} AS "effective_price"`);
+    });
 
-  it("n'ajoute aucun filtre catégorie quand la liste est vide ou absente", async () => {
-    await service.findAllPaginated({ ...page, categories: [] });
-    expect(captured.sql).not.toContain('category_id" IN');
+    it('filtre minPrice et maxPrice sur le prix effectif, pas sur la colonne price', async () => {
+      await service.findAllPaginated({ ...page, minPrice: 60, maxPrice: 100 });
 
-    await service.findAllPaginated(page);
-    expect(captured.sql).not.toContain('category_id" IN');
-  });
+      expect(captured.sql).toContain(`AND ${EFFECTIVE_PRICE} >= $2 AND ${EFFECTIVE_PRICE} <= $3`);
+      expect(captured.parameters).toEqual(['available', 60, 100]);
+    });
 
-  it('ne renvoie que les bouquets disponibles', async () => {
-    await service.findAllPaginated(page);
+    it('combine plusieurs tranches en OU', async () => {
+      await service.findAllPaginated({
+        ...page,
+        priceRanges: [{ max: 60 }, { min: 100 }],
+      });
 
-    expect(captured.sql).toContain('"bouquet"."status" = $1');
-    expect(captured.parameters).toEqual(['available']);
+      expect(captured.sql).toContain(
+        `AND ((${EFFECTIVE_PRICE} <= $2) OR (${EFFECTIVE_PRICE} >= $3))`,
+      );
+      expect(captured.parameters).toEqual(['available', 60, 100]);
+    });
+
+    it('borne une tranche fermée des deux côtés', async () => {
+      await service.findAllPaginated({ ...page, priceRanges: [{ min: 60, max: 100 }] });
+
+      expect(captured.sql).toContain(
+        `AND ((${EFFECTIVE_PRICE} >= $2 AND ${EFFECTIVE_PRICE} <= $3))`,
+      );
+    });
+
+    it('applique minPrice/maxPrice ET les tranches', async () => {
+      await service.findAllPaginated({
+        ...page,
+        minPrice: 10,
+        priceRanges: [{ max: 60 }],
+      });
+
+      expect(captured.sql).toContain(`AND ${EFFECTIVE_PRICE} >= $2 AND ((${EFFECTIVE_PRICE} <= $3))`);
+    });
+
+    it('trie par prix effectif', async () => {
+      await service.findAllPaginated({ ...page, sortBy: 'price_asc' });
+      expect(captured.sql).toContain('ORDER BY effective_price ASC, "bouquet"."id" ASC');
+
+      await service.findAllPaginated({ ...page, sortBy: 'price_desc' });
+      expect(captured.sql).toContain('ORDER BY effective_price DESC, "bouquet"."id" ASC');
+    });
+
+    it('expose le prix effectif calculé en SQL sur chaque bouquet', async () => {
+      const manual = Object.assign(new Bouquet(), { id: 'b1', price: '45.00' });
+      const computed = Object.assign(new Bouquet(), { id: 'b2', price: null });
+      rows = {
+        entities: [manual, computed],
+        raw: [{ effective_price: '45.00' }, { effective_price: '80.00' }],
+      };
+
+      const result = await service.findAllPaginated(page);
+
+      expect(result.data.map((b) => b.effectivePrice)).toEqual([45, 80]);
+    });
   });
 });

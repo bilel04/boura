@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { Brackets, In, Repository } from 'typeorm';
 import { Category } from '../categories/entities/category.entity';
 import { Product } from '../products/entities/product.entity';
 import { AddCompositionDto } from './dto/add-composition.dto';
@@ -13,6 +13,9 @@ import { CreateBouquetDto } from './dto/create-bouquet.dto';
 import { UpdateBouquetDto } from './dto/update-bouquet.dto';
 import { BouquetComposition } from './entities/bouquet-composition.entity';
 import { Bouquet, BouquetStatus } from './entities/bouquet.entity';
+import { effectivePriceSql, PriceRange } from './effective-price';
+
+const EFFECTIVE_PRICE_ALIAS = 'effective_price';
 
 export const BOUQUET_SORT_OPTIONS = [
   'price_asc',
@@ -45,6 +48,7 @@ interface FindAllParams {
   categories?: string[];
   minPrice?: number;
   maxPrice?: number;
+  priceRanges?: PriceRange[];
   sortBy?: BouquetSortBy;
 }
 
@@ -137,6 +141,7 @@ export class BouquetsService {
       categories,
       minPrice,
       maxPrice,
+      priceRanges,
       sortBy = 'newest',
     } = params;
 
@@ -158,25 +163,45 @@ export class BouquetsService {
       query.andWhere('bouquet.category IN (:...categories)', { categories });
     }
 
-    // Filtre prix
-    if (minPrice !== undefined && maxPrice !== undefined) {
-      query.andWhere('bouquet.price BETWEEN :minPrice AND :maxPrice', {
-        minPrice,
-        maxPrice,
-      });
-    } else if (minPrice !== undefined) {
-      query.andWhere('bouquet.price >= :minPrice', { minPrice });
-    } else if (maxPrice !== undefined) {
-      query.andWhere('bouquet.price <= :maxPrice', { maxPrice });
+    // Filtre prix, sur le prix effectif (prix saisi ou somme des compositions)
+    const priceSql = effectivePriceSql('bouquet');
+    query.addSelect(priceSql, EFFECTIVE_PRICE_ALIAS);
+
+    if (minPrice !== undefined) {
+      query.andWhere(`${priceSql} >= :minPrice`, { minPrice });
+    }
+    if (maxPrice !== undefined) {
+      query.andWhere(`${priceSql} <= :maxPrice`, { maxPrice });
+    }
+
+    // Tranches cochées ensemble : un bouquet passe s'il est dans l'une d'elles
+    if (priceRanges && priceRanges.length > 0) {
+      query.andWhere(
+        new Brackets((qb) => {
+          priceRanges.forEach((range, index) => {
+            const bounds: string[] = [];
+            const values: Record<string, number> = {};
+            if (range.min !== undefined) {
+              bounds.push(`${priceSql} >= :rangeMin${index}`);
+              values[`rangeMin${index}`] = range.min;
+            }
+            if (range.max !== undefined) {
+              bounds.push(`${priceSql} <= :rangeMax${index}`);
+              values[`rangeMax${index}`] = range.max;
+            }
+            qb.orWhere(`(${bounds.join(' AND ')})`, values);
+          });
+        }),
+      );
     }
 
     // Tri
     switch (sortBy) {
       case 'price_asc':
-        query.orderBy('bouquet.price', 'ASC');
+        query.orderBy(EFFECTIVE_PRICE_ALIAS, 'ASC').addOrderBy('bouquet.id', 'ASC');
         break;
       case 'price_desc':
-        query.orderBy('bouquet.price', 'DESC');
+        query.orderBy(EFFECTIVE_PRICE_ALIAS, 'DESC').addOrderBy('bouquet.id', 'ASC');
         break;
       case 'name_asc':
         query.orderBy('bouquet.name', 'ASC');
@@ -195,7 +220,16 @@ export class BouquetsService {
     query.skip(skip).take(limit);
 
     // Exécuter
-    const [data, total] = await query.getManyAndCount();
+    const [{ entities, raw }, total] = await Promise.all([
+      query.getRawAndEntities<Record<string, string>>(),
+      query.getCount(),
+    ]);
+
+    // Sans jointure, une ligne brute correspond à une entité, dans le même ordre
+    const data = entities.map((bouquet, index) => {
+      bouquet.sqlEffectivePrice = Number(raw[index]?.[EFFECTIVE_PRICE_ALIAS] ?? 0);
+      return bouquet;
+    });
 
     const totalPages = Math.ceil(total / limit);
 
@@ -262,15 +296,7 @@ export class BouquetsService {
         .select('bouquet.id', 'id')
         .addSelect('bouquet.name', 'name')
         .addSelect('bouquet.images', 'images')
-        .addSelect(
-          `COALESCE(bouquet.price, (
-            SELECT SUM(p.price * bc.quantity)
-            FROM bouquet_compositions bc
-            JOIN products p ON p.id = bc.product_id
-            WHERE bc.bouquet_id = bouquet.id
-          ))`,
-          'calculatedPrice',
-        )
+        .addSelect(effectivePriceSql('bouquet'), 'calculatedPrice')
         .orderBy('bouquet.name', 'ASC')
         .skip((page - 1) * limit)
         .take(limit)

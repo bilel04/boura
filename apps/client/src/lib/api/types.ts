@@ -36,6 +36,8 @@ export interface Bouquet {
   categoryId: string;
   compositions: BouquetComposition[];
   price?: number;
+  // Prix saisi, sinon somme des compositions. Calculé par l'API.
+  effectivePrice?: number;
   createdAt: string;
   updatedAt?: string;
 }
@@ -48,6 +50,8 @@ export interface GetBouquetsParams {
   categories?: string[];
   minPrice?: number;
   maxPrice?: number;
+  // Tranches "min-max" combinées en OU, bornes incluses : "60-99.99", "100-"
+  priceRanges?: string[];
   sortBy?: "price_asc" | "price_desc" | "name_asc" | "name_desc" | "newest";
 }
 

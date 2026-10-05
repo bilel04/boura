@@ -98,6 +98,8 @@ Fichiers admin concernés pour EC5, EC7, EC8 : `src/schemas/bouquet.schema.ts`, 
 
 ### EC2 — Prix effectif et tranches de prix multiples
 
+**État (5 octobre 2026) :** développé sur `feature/prix-effectif`. L'expression SQL vit dans `apps/backend/src/bouquets/effective-price.ts`. Vérifié en lecture seule sur la base de développement : le prix SQL et `calculated_price` concordent sur les 14 bouquets, avec le prix saisi comme avec le prix forcé à vide. Écart avec le texte ci-dessous : les tranches cochées ne sont pas portées par l'URL, parce qu'aucun filtre de la page ne l'est aujourd'hui (seuls `?search=` et `?category=` sont lus à l'arrivée).
+
 **But :** filtrer et trier sur le prix que le client voit réellement, et cocher plusieurs tranches à la fois. Corrige le défaut C2, à traiter même si cela impose une refonte (D8).
 
 **Récits**
