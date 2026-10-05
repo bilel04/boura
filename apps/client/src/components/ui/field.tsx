@@ -3,7 +3,7 @@ import * as React from "react"
 import { cn } from "@/lib/utils"
 
 const CONTROL =
-  "w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand focus:border-transparent transition-all duration-300 group-hover:border-gray-400 aria-invalid:border-danger"
+  "w-full h-12 px-3.5 bg-surface text-[15px] border-[1.5px] border-border rounded-lg outline-none transition-colors placeholder:text-subtle focus:border-brand aria-invalid:border-danger"
 
 // A labelled form control. `htmlFor` must match the id of the control inside.
 function Field({
@@ -25,7 +25,7 @@ function Field({
     <div className={cn("group", className)}>
       <label
         htmlFor={htmlFor}
-        className="block text-sm font-medium text-gray-700 mb-2"
+        className="mb-1.5 block text-[13px] font-medium text-muted-foreground"
       >
         {label}
         {required && " *"}
@@ -45,11 +45,11 @@ function Input({ className, ...props }: React.ComponentProps<"input">) {
 }
 
 function Textarea({ className, ...props }: React.ComponentProps<"textarea">) {
-  return <textarea className={cn(CONTROL, "resize-none", className)} {...props} />
+  return <textarea className={cn(CONTROL, "h-auto py-3 resize-none", className)} {...props} />
 }
 
 function Select({ className, ...props }: React.ComponentProps<"select">) {
-  return <select className={cn(CONTROL, "bg-white", className)} {...props} />
+  return <select className={cn(CONTROL, className)} {...props} />
 }
 
 export { Field, Input, Textarea, Select }

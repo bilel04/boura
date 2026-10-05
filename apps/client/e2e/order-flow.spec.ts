@@ -77,9 +77,9 @@ test.describe("ordering flow", () => {
   test("order tracking finds an order by number and e-mail", async ({ page }) => {
     await page.goto("/order-verify");
 
-    await page.locator('input[type="text"]').first().fill(ORDER_NUMBER);
-    await page.locator('input[type="email"]').fill("client@example.com");
-    await page.locator('button[type="submit"]').click();
+    await page.getByRole("main").locator('input[type="text"]').first().fill(ORDER_NUMBER);
+    await page.getByRole("main").locator('input[type="email"]').fill("client@example.com");
+    await page.getByRole("main").locator('button[type="submit"]').click();
 
     await expect(page).toHaveURL(new RegExp(`/order-confirmation/${ORDER_NUMBER}\\?token=`));
     await expect(page.getByText(ORDER_NUMBER).first()).toBeVisible();

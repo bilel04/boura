@@ -136,7 +136,7 @@ export default function OrderConfirmationPage() {
   );
 
   return (
-    <PageShell tone="muted" className="py-12">
+    <PageShell className="py-12">
       <Container className="max-w-4xl">
         {/* Header — adapté selon le statut */}
         {orderHeader}

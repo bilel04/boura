@@ -64,7 +64,8 @@ function BouquetsContent() {
   }, [categoryFromUrl, categories]);
 
   const [filters, setFilters] = useState<BouquetsFilters>({
-    search: "",
+    // The header search form lands here with ?search=…
+    search: searchParams.get("search") ?? "",
     categories: [],
     minPrice: 0,
     maxPrice: MAX_BOUQUET_PRICE,

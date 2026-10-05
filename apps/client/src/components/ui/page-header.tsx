@@ -1,5 +1,4 @@
 import * as React from "react"
-import { Sparkles } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 
@@ -18,21 +17,17 @@ function PageHeader({
   subtitleClassName?: string
 }) {
   return (
-    <div className={cn("mb-12 text-center animate-fade-in", className)}>
-      <div className="inline-flex items-center gap-2 mb-4">
-        <Sparkles aria-hidden className="w-6 h-6 text-gold animate-pulse" />
-        <h1
-          className={cn(
-            "text-4xl md:text-5xl font-bold bg-linear-to-r from-brand to-brand-dark bg-clip-text text-transparent font-heading",
-            titleClassName
-          )}
-        >
-          {title}
-        </h1>
-        <Sparkles aria-hidden className="w-6 h-6 text-gold animate-pulse" />
-      </div>
+    <div className={cn("mb-10 text-center animate-fade-in", className)}>
+      <h1
+        className={cn(
+          "font-heading text-4xl font-semibold text-balance text-brand-dark md:text-5xl",
+          titleClassName
+        )}
+      >
+        {title}
+      </h1>
       {children && (
-        <p className={cn("text-lg text-gray-600 max-w-2xl mx-auto", subtitleClassName)}>
+        <p className={cn("mx-auto mt-3 max-w-2xl text-lg text-muted-foreground", subtitleClassName)}>
           {children}
         </p>
       )}
@@ -40,8 +35,7 @@ function PageHeader({
   )
 }
 
-// The brand-coloured banner that opens the legal and announcement pages. It
-// runs under the fixed header, hence its own top padding.
+// The brand-coloured banner that opens the legal and announcement pages.
 function PageBanner({
   title,
   eyebrow,
@@ -54,9 +48,9 @@ function PageBanner({
   children?: React.ReactNode
 }) {
   return (
-    <div className="pt-36 pb-16 px-6 text-center bg-brand-gradient">
+    <div className="px-page py-14 text-center bg-brand-gradient">
       {eyebrow && <p className="text-white/70 text-sm mb-3">{eyebrow}</p>}
-      <h1 className="text-4xl md:text-5xl font-bold text-white font-heading">
+      <h1 className="font-heading text-4xl font-semibold text-balance text-white md:text-5xl">
         {title}
       </h1>
       {lead && (

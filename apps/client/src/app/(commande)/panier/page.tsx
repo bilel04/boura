@@ -92,7 +92,7 @@ export default function PanierPage() {
   // Panier vide
   if (state.items.length === 0) {
     return (
-      <PageShell tone="muted" className="py-12">
+      <PageShell className="py-12">
         <Container>
           <div className="max-w-2xl mx-auto text-center">
             <div className="bg-white rounded-lg shadow-sm p-12">
@@ -128,7 +128,7 @@ export default function PanierPage() {
 
   return (
     <>
-    <PageShell tone="muted" className="py-12">
+    <PageShell className="py-12">
       <Container>
         <div className="max-w-6xl mx-auto">
           {/* Header avec fade-in */}

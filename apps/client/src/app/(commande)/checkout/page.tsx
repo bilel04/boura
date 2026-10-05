@@ -82,7 +82,7 @@ export default function CheckoutPage() {
   // Rediriger si panier vide
   if (cartState.items.length === 0) {
     return (
-      <PageShell tone="muted" className="flex items-center justify-center px-4">
+      <PageShell className="flex items-center justify-center px-4">
         <div className="text-center max-w-md mx-auto">
           {/* Icon avec animation float */}
           <ShoppingBag className="w-20 h-20 text-gray-300 mx-auto mb-6 animate-float" />
@@ -214,7 +214,7 @@ export default function CheckoutPage() {
   };
 
   return (
-    <PageShell tone="muted">
+    <PageShell>
       <Container className="max-w-6xl py-8">
         {/* Header avec animation */}
         <div

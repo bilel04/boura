@@ -1,20 +1,14 @@
 "use client";
 
-import { Settings2 } from "lucide-react";
 import { useCookieConsent } from "@/stores/cookie-consent-store";
+import { cn } from "@/lib/utils";
 
-export function ManageCookiesButton() {
+export function ManageCookiesButton({ className }: { className?: string }) {
   const { openPreferences } = useCookieConsent();
 
   return (
-    <li>
-      <button
-        onClick={openPreferences}
-        className="flex items-center gap-1.5 text-white/85 hover:text-white text-sm transition-colors cursor-pointer"
-      >
-        <Settings2 className="w-3.5 h-3.5" />
-        Gérer mes cookies
-      </button>
-    </li>
+    <button onClick={openPreferences} className={cn("cursor-pointer", className)}>
+      Gérer mes cookies
+    </button>
   );
 }

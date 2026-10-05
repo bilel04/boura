@@ -2,14 +2,14 @@ import * as React from "react"
 
 import { cn } from "@/lib/utils"
 
-// The centred column every page lays its content in.
+// The centred column every page lays its content in: 1280px at most.
 function Container({ className, ...props }: React.ComponentProps<"div">) {
-  return <div className={cn("container mx-auto px-4", className)} {...props} />
+  return <div className={cn("mx-auto w-full max-w-page px-page", className)} {...props} />
 }
 
 const SECTION_TONES = {
-  plain: "bg-white",
-  muted: "bg-gray-50",
+  plain: "",
+  muted: "bg-soft",
 }
 
 // A full-width band of a page, with its content already in a Container.
