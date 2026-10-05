@@ -1,39 +1,111 @@
-"use client";
+'use client';
 
-import { ProductCard } from "@/components/cards/product-card";
-import { useBouquets } from "@/hooks/use-bouquets";
-import { useCategories } from "@/hooks/use-categories";
-import { transformBouquetsToCards } from "@/lib/api/transform-utils";
-import { DEBOUNCE_DELAY, MAX_BOUQUET_PRICE } from "@/lib/constants";
-import { ProductCardSkeleton } from "@/components/loading/product-card-skeleton";
-import { Loader2, Search, SlidersHorizontal, X } from "lucide-react";
-import { useSearchParams } from "next/navigation";
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { PageShell } from "@/components/ui/page-shell";
-import { Container } from "@/components/ui/container";
-import { PageHeader } from "@/components/ui/page-header";
+import { ProductCard } from '@/components/cards/product-card';
+import { ErrorState } from '@/components/errors/error-state';
+import { Container } from '@/components/ui/container';
+import { PageShell } from '@/components/ui/page-shell';
+import { useBouquets } from '@/hooks/use-bouquets';
+import { useCategories } from '@/hooks/use-categories';
+import { transformBouquetToCard } from '@/lib/api/transform-utils';
+import type { GetBouquetsParams } from '@/lib/api/types';
+import { DEBOUNCE_DELAY } from '@/lib/constants';
+import { cn } from '@/lib/utils';
+import {
+  ChevronRight,
+  Flower2,
+  Loader2,
+  Search,
+  SlidersHorizontal,
+  X,
+} from 'lucide-react';
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useState } from 'react';
 
-interface CategoryOption {
-  id: string;
-  label: string;
-  slug: string;
-}
+type SortBy = NonNullable<GetBouquetsParams['sortBy']>;
 
 interface BouquetsFilters {
   search: string;
   categories: string[];
-  minPrice: number;
-  maxPrice: number;
-  sortBy: "price_asc" | "price_desc" | "name_asc" | "name_desc" | "newest";
+  // Index in PRICE_BANDS. The API takes one price range, so one band at a time.
+  priceBand: number | null;
+  sortBy: SortBy;
 }
 
-const SORT_OPTIONS = [
-  { value: "newest", label: "Plus récents" },
-  { value: "price_asc", label: "Prix croissant" },
-  { value: "price_desc", label: "Prix décroissant" },
-  { value: "name_asc", label: "Nom A-Z" },
-  { value: "name_desc", label: "Nom Z-A" },
+const SORT_OPTIONS: { value: SortBy; label: string }[] = [
+  { value: 'newest', label: 'Plus récents' },
+  { value: 'price_asc', label: 'Prix croissant' },
+  { value: 'price_desc', label: 'Prix décroissant' },
 ];
+
+// The API bounds are inclusive, hence the .99 upper limits.
+const PRICE_BANDS: { label: string; min?: number; max?: number }[] = [
+  { label: 'Moins de 60 DT', max: 59.99 },
+  { label: '60 – 100 DT', min: 60, max: 99.99 },
+  { label: 'Plus de 100 DT', min: 100 },
+];
+
+const GRID = 'grid grid-cols-2 gap-5 xl:grid-cols-3';
+
+const OUTLINE_BUTTON =
+  'h-[50px] cursor-pointer rounded-full border-[1.5px] border-brand-dark px-7 text-[15px] font-semibold text-brand-dark transition-colors hover:bg-brand-dark hover:text-white disabled:cursor-default disabled:opacity-60';
+
+function GridSkeleton() {
+  return (
+    <div className={GRID}>
+      {[1, 2, 3, 4, 5, 6].map((i) => (
+        <div key={i} className="overflow-hidden rounded-xl bg-surface">
+          <div className="aspect-4/5 animate-pulse bg-soft" />
+          <div className="space-y-3 p-4">
+            <div className="h-5 w-3/4 animate-pulse rounded bg-soft" />
+            <div className="h-4 w-1/3 animate-pulse rounded bg-soft" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function FilterGroup({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div
+      role="group"
+      aria-label={title}
+      className="flex flex-col gap-2.5 border-b border-foreground/12 py-4 first:pt-0"
+    >
+      <h2 className="mb-1 text-[15px] font-semibold">{title}</h2>
+      {children}
+    </div>
+  );
+}
+
+function FilterCheckbox({
+  label,
+  checked,
+  onChange,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: () => void;
+}) {
+  return (
+    <label className="flex cursor-pointer items-center gap-2.5 text-[15px]">
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={onChange}
+        className="size-4.5 shrink-0 accent-brand-dark"
+      />
+      {label}
+    </label>
+  );
+}
 
 export default function BouquetsPage() {
   return (
@@ -46,31 +118,18 @@ export default function BouquetsPage() {
 function BouquetsContent() {
   const [showFilters, setShowFilters] = useState(false);
 
-  const [isVisible, setIsVisible] = useState(false);
-
   const searchParams = useSearchParams();
-  const categoryFromUrl = searchParams.get("category");
+  const categoryFromUrl = searchParams.get('category');
 
   const [filters, setFilters] = useState<BouquetsFilters>({
     // The header search form lands here with ?search=…
-    search: searchParams.get("search") ?? "",
+    search: searchParams.get('search') ?? '',
     categories: [],
-    minPrice: 0,
-    maxPrice: MAX_BOUQUET_PRICE,
-    sortBy: "newest",
+    priceBand: null,
+    sortBy: 'newest',
   });
 
-  const { data: categoriesData } = useCategories();
-
-  const categories = useMemo<CategoryOption[]>(
-    () =>
-      (categoriesData ?? []).map((cat) => ({
-        id: cat.id,
-        label: cat.name,
-        slug: cat.slug,
-      })),
-    [categoriesData],
-  );
+  const { data: categories = [] } = useCategories();
 
   // Preselect the category from ?category=… once the categories are loaded
   const urlCategoryId = categoryFromUrl
@@ -82,15 +141,8 @@ function BouquetsContent() {
     setFilters((prev) => ({ ...prev, categories: [urlCategoryId] }));
   }
 
-  // Animation d'entrée
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => setIsVisible(true));
-    return () => cancelAnimationFrame(frame);
-  }, []);
-
   const [debouncedSearch, setDebouncedSearch] = useState(filters.search);
 
-  // Debounce search
   useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedSearch(filters.search);
@@ -99,8 +151,8 @@ function BouquetsContent() {
     return () => clearTimeout(timer);
   }, [filters.search]);
 
-  const observerTarget = useRef<HTMLDivElement>(null);
-  // Infinite Query
+  const band = filters.priceBand === null ? null : PRICE_BANDS[filters.priceBand];
+
   const {
     data,
     fetchNextPage,
@@ -111,367 +163,249 @@ function BouquetsContent() {
   } = useBouquets({
     search: debouncedSearch,
     categories: filters.categories,
-    minPrice: filters.minPrice,
-    maxPrice: filters.maxPrice,
+    minPrice: band?.min,
+    maxPrice: band?.max,
     sortBy: filters.sortBy,
   });
 
-  // Intersection Observer
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0].isIntersecting && hasNextPage && !isFetchingNextPage) {
-          fetchNextPage();
-        }
-      },
-      { threshold: 0.5 },
-    );
-
-    if (observerTarget.current) {
-      observer.observe(observerTarget.current);
-    }
-
-    return () => observer.disconnect();
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
-
-  // Handlers
-  const handleSearchChange = useCallback((value: string) => {
-    setFilters((prev) => ({ ...prev, search: value }));
-  }, []);
-
-  const handleCategoryToggle = useCallback((categoryId: string) => {
+  const toggleCategory = (categoryId: string) => {
     setFilters((prev) => ({
       ...prev,
       categories: prev.categories.includes(categoryId)
         ? prev.categories.filter((id) => id !== categoryId)
         : [...prev.categories, categoryId],
     }));
-  }, []);
+  };
 
-  const handlePriceChange = useCallback((min: number, max: number) => {
-    setFilters((prev) => ({ ...prev, minPrice: min, maxPrice: max }));
-  }, []);
+  const togglePriceBand = (index: number) => {
+    setFilters((prev) => ({
+      ...prev,
+      priceBand: prev.priceBand === index ? null : index,
+    }));
+  };
 
-  const handleSortChange = useCallback((sortBy: BouquetsFilters["sortBy"]) => {
-    setFilters((prev) => ({ ...prev, sortBy }));
-  }, []);
-
-  const clearFilters = useCallback(() => {
-    setFilters({
-      search: "",
+  const clearFilters = () => {
+    setFilters((prev) => ({
+      ...prev,
+      search: '',
       categories: [],
-      minPrice: 0,
-      maxPrice: MAX_BOUQUET_PRICE,
-      sortBy: "newest",
-    });
-  }, []);
+      priceBand: null,
+    }));
+  };
 
-  // Compter filtres actifs
-  const activeFiltersCount =
-    (filters.categories.length > 0 ? 1 : 0) +
-    (filters.minPrice > 0 || filters.maxPrice < MAX_BOUQUET_PRICE ? 1 : 0);
+  const categoryNames = new Map(categories.map((cat) => [cat.id, cat.name]));
+  const bouquets = data?.pages.flatMap((page) => page.data) ?? [];
+  const totalCount = data?.pages[0]?.pagination.total ?? 0;
 
-  // Toutes les pages de bouquets
-  const allBouquets =
-    data?.pages.flatMap((page) => transformBouquetsToCards(page.data)) || [];
-  const totalCount = data?.pages[0]?.pagination.total || 0;
+  const chips = [
+    ...filters.categories.map((id) => ({
+      key: id,
+      label: categoryNames.get(id) ?? '',
+      remove: () => toggleCategory(id),
+    })),
+    ...(band && filters.priceBand !== null
+      ? [
+          {
+            key: 'price',
+            label: band.label,
+            remove: () => togglePriceBand(filters.priceBand as number),
+          },
+        ]
+      : []),
+  ];
 
   return (
     <PageShell>
-      <Container className="py-8">
-        {/* Header avec animation */}
-        <PageHeader title="Nos Bouquets" className="mb-8" titleClassName="md:text-4xl" subtitleClassName="text-base max-w-none flex items-center justify-center gap-2">
-          <span className="inline-block w-2 h-2 bg-brand rounded-full animate-pulse"></span>
-          {totalCount} bouquet{totalCount > 1 ? "s" : ""} disponible
-          {totalCount > 1 ? "s" : ""}
-        </PageHeader>
-
-        {/* Barre Recherche + Filtres avec animation */}
-        <div
-          className={`mb-6 flex flex-col sm:flex-row gap-3 transition-all duration-500 delay-100 ${
-            isVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4"
-          }`}
+      <Container>
+        <nav
+          aria-label="Fil d'Ariane"
+          className="flex items-center gap-2 pt-6 text-sm text-subtle"
         >
-          {/* Recherche avec effet focus */}
-          <div className="flex-1 relative group">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 group-focus-within:text-brand transition-colors" />
-            <input
-              type="text"
-              value={filters.search}
-              onChange={(e) => handleSearchChange(e.target.value)}
-              placeholder="Rechercher un bouquet..."
-              className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg 
-                       focus:ring-2 focus:ring-brand focus:border-transparent 
-                       transition-all duration-300 hover:border-gray-400
-                       shadow-sm hover:shadow-md"
-            />
-          </div>
+          <Link href="/" className="transition-colors hover:text-brand-dark">
+            Accueil
+          </Link>
+          <ChevronRight aria-hidden className="size-3.5" />
+          <span aria-current="page" className="text-foreground">
+            Nos Bouquets
+          </span>
+        </nav>
 
-          {/* Boutons avec animation hover */}
-          <div className="flex gap-3">
-            <button
-              type="button"
-              onClick={() => setShowFilters(!showFilters)}
-              className="flex items-center gap-2 px-4 py-3 border border-gray-300 rounded-lg 
-                       hover:bg-gray-50 transition-all duration-300 relative
-                       hover:shadow-md hover:-translate-y-0.5 active:translate-y-0"
-            >
-              <SlidersHorizontal className="w-5 h-5" />
-              <span className="hidden sm:inline cursor-pointer">Filtres</span>
-              {activeFiltersCount > 0 && (
-                <span
-                  className="absolute -top-2 -right-2 w-6 h-6 bg-brand text-white text-xs rounded-full 
-                               flex items-center justify-center animate-bounce
-                               shadow-lg hover:shadow-xl transition-shadow cursor-pointer"
-                >
-                  {activeFiltersCount}
-                </span>
-              )}
-            </button>
-
-            <select
-              value={filters.sortBy}
-              onChange={(e) =>
-                handleSortChange(e.target.value as BouquetsFilters["sortBy"])
-              }
-              className="px-4 py-3 border border-gray-300 rounded-lg 
-                       focus:ring-2 focus:ring-brand focus:border-transparent
-                       transition-all duration-300 hover:border-gray-400
-                       shadow-sm hover:shadow-md cursor-pointer"
-            >
-              {SORT_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </div>
+        <div className="pt-5">
+          <h1 className="font-heading text-[clamp(2.25rem,4.4vw,3.375rem)] leading-[1.05] font-semibold text-brand-dark">
+            Nos Bouquets
+          </h1>
+          <p className="mt-2.5 text-[17px] text-muted-foreground">
+            Composés à la main, livrés avec soin partout en Tunisie
+          </p>
         </div>
 
-        {/* Panel Filtres avec slide animation */}
-        <div
-          className={`mb-6 overflow-hidden transition-all duration-500 ${
-            showFilters ? "max-h-[600px] opacity-100" : "max-h-0 opacity-0"
-          }`}
-        >
-          <div className="bg-white rounded-lg shadow-lg p-6 border border-gray-200 transform transition-transform duration-300">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-semibold text-gray-900 flex items-center gap-2 cursor-pointer">
-                <SlidersHorizontal className="w-5 h-5 text-brand" />
+        <div className="grid items-start gap-10 pt-8 lg:grid-cols-[250px_minmax(0,1fr)]">
+          <aside
+            id="bouquets-filters"
+            aria-label="Filtres"
+            className={cn(
+              'flex-col gap-1.5 max-lg:rounded-[18px] max-lg:bg-surface max-lg:p-5 lg:sticky lg:top-4 lg:flex',
+              showFilters ? 'flex' : 'hidden',
+            )}
+          >
+            {categories.length > 0 && (
+              <FilterGroup title="Occasion">
+                {categories.map((category) => (
+                  <FilterCheckbox
+                    key={category.id}
+                    label={category.name}
+                    checked={filters.categories.includes(category.id)}
+                    onChange={() => toggleCategory(category.id)}
+                  />
+                ))}
+              </FilterGroup>
+            )}
+            <FilterGroup title="Prix">
+              {PRICE_BANDS.map((priceBand, index) => (
+                <FilterCheckbox
+                  key={priceBand.label}
+                  label={priceBand.label}
+                  checked={filters.priceBand === index}
+                  onChange={() => togglePriceBand(index)}
+                />
+              ))}
+            </FilterGroup>
+          </aside>
+
+          <div className="flex min-w-0 flex-col gap-5 max-lg:-order-1">
+            <div className="flex flex-wrap items-center gap-3">
+              <label className="flex h-12 min-w-55 flex-1 items-center gap-2.5 rounded-full border-[1.5px] border-border bg-surface px-4.5 text-subtle transition-colors focus-within:border-brand">
+                <Search aria-hidden className="size-4 shrink-0" />
+                <input
+                  type="search"
+                  value={filters.search}
+                  onChange={(e) =>
+                    setFilters((prev) => ({ ...prev, search: e.target.value }))
+                  }
+                  placeholder="Rechercher un bouquet…"
+                  aria-label="Rechercher un bouquet"
+                  className="min-w-0 flex-1 bg-transparent text-[15px] text-foreground outline-none"
+                />
+              </label>
+
+              <button
+                type="button"
+                onClick={() => setShowFilters((open) => !open)}
+                aria-expanded={showFilters}
+                aria-controls="bouquets-filters"
+                className="flex h-12 cursor-pointer items-center gap-2 rounded-full border-[1.5px] border-border bg-surface px-4.5 font-medium lg:hidden"
+              >
+                <SlidersHorizontal aria-hidden className="size-4" />
                 Filtres
-              </h3>
-              <div className="flex items-center gap-2">
-                {activeFiltersCount > 0 && (
+              </button>
+
+              <select
+                value={filters.sortBy}
+                onChange={(e) =>
+                  setFilters((prev) => ({
+                    ...prev,
+                    sortBy: e.target.value as SortBy,
+                  }))
+                }
+                aria-label="Trier les bouquets"
+                className="h-12 cursor-pointer rounded-full border-[1.5px] border-border bg-surface px-4 text-[15px]"
+              >
+                {SORT_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <span className="text-sm text-subtle" aria-live="polite">
+                {!isLoading &&
+                  !isError &&
+                  `${totalCount} bouquet${totalCount > 1 ? 's' : ''} disponible${totalCount > 1 ? 's' : ''}`}
+              </span>
+
+              {chips.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2">
+                  {chips.map((chip) => (
+                    <button
+                      key={chip.key}
+                      type="button"
+                      onClick={chip.remove}
+                      aria-label={`Retirer le filtre ${chip.label}`}
+                      className="flex h-8.5 cursor-pointer items-center gap-1.5 rounded-full bg-brand/10 px-3 text-[13px] font-medium text-brand-dark"
+                    >
+                      {chip.label}
+                      <X aria-hidden className="size-3.5" />
+                    </button>
+                  ))}
                   <button
                     type="button"
                     onClick={clearFilters}
-                    className="text-sm text-gray-600 hover:text-brand transition-colors duration-200
-                             hover:underline cursor-pointer"
+                    className="h-8.5 cursor-pointer px-3 text-[13px] font-medium text-subtle underline"
                   >
                     Tout effacer
                   </button>
-                )}
+                </div>
+              )}
+            </div>
+
+            {isLoading ? (
+              <GridSkeleton />
+            ) : isError ? (
+              <ErrorState
+                title="Impossible de charger les bouquets"
+                message="Une erreur est survenue lors du chargement. Veuillez réessayer."
+                onRetry={() => window.location.reload()}
+              />
+            ) : bouquets.length === 0 ? (
+              <div className="flex flex-col items-center gap-3 rounded-[18px] bg-soft px-5 py-14 text-center">
+                <Flower2 aria-hidden className="size-8 text-rose-light" />
+                <b className="text-lg">Aucun bouquet ne correspond</b>
+                <span className="text-muted-foreground">
+                  Essayez de retirer un filtre.
+                </span>
                 <button
                   type="button"
-                  onClick={() => setShowFilters(false)}
-                  className="p-1 hover:bg-gray-100 rounded transition-all duration-200
-                           hover:rotate-90 cursor-pointer"
+                  onClick={clearFilters}
+                  className={OUTLINE_BUTTON}
                 >
-                  <X className="w-5 h-5" />
+                  Effacer les filtres
                 </button>
               </div>
-            </div>
-
-            <div className="space-y-6">
-              {/* Catégories avec animation stagger */}
-              <div>
-                <h4 className="text-sm font-medium text-gray-900 mb-3">
-                  Catégories
-                </h4>
-                <div className="flex flex-wrap gap-2">
-                  {categories.map((category, index) => (
-                    <button
-                      key={category.id}
-                      type="button"
-                      onClick={() => handleCategoryToggle(category.id)}
-                      style={{ animationDelay: `${index * 50}ms` }}
-                      className={`px-4 py-2 rounded-full text-sm font-medium 
-                               transition-all duration-300 transform
-                               hover:scale-105 active:scale-95
-                               animate-fade-in cursor-pointer
-                               ${
-                                 filters.categories.includes(category.id)
-                                   ? "bg-gradient-to-r from-brand to-brand-dark text-white shadow-lg"
-                                   : "bg-gray-100 text-gray-700 hover:bg-gray-200"
-                               }`}
-                    >
-                      {category.label}
-                    </button>
+            ) : (
+              <>
+                <div className={GRID}>
+                  {bouquets.map((bouquet) => (
+                    <ProductCard
+                      key={bouquet.id}
+                      {...transformBouquetToCard(bouquet)}
+                      category={categoryNames.get(bouquet.categoryId)}
+                    />
                   ))}
                 </div>
-              </div>
 
-              {/* Prix avec slider animé */}
-              <div>
-                <h4 className="text-sm font-medium text-gray-900 mb-3">
-                  Prix (TND)
-                </h4>
-                <div className="flex items-center gap-4">
-                  <input
-                    type="number"
-                    value={filters.minPrice}
-                    onChange={(e) =>
-                      handlePriceChange(
-                        Number(e.target.value),
-                        filters.maxPrice,
-                      )
-                    }
-                    min="0"
-                    className="w-24 px-3 py-2 border border-gray-300 rounded-lg
-                             focus:ring-2 focus:ring-brand focus:border-transparent
-                             transition-all duration-200"
-                    placeholder="Min"
-                  />
-                  <div className="flex-1 h-px bg-gray-300"></div>
-                  <input
-                    type="number"
-                    value={filters.maxPrice}
-                    onChange={(e) =>
-                      handlePriceChange(
-                        filters.minPrice,
-                        Number(e.target.value),
-                      )
-                    }
-                    min="0"
-                    className="w-24 px-3 py-2 border border-gray-300 rounded-lg
-                             focus:ring-2 focus:ring-brand focus:border-transparent
-                             transition-all duration-200"
-                    placeholder="Max"
-                  />
-                </div>
-                <input
-                  type="range"
-                  min="0"
-                  max={MAX_BOUQUET_PRICE}
-                  step="10"
-                  value={filters.maxPrice}
-                  onChange={(e) =>
-                    handlePriceChange(filters.minPrice, Number(e.target.value))
-                  }
-                  className="w-full mt-3 accent-brand cursor-pointer"
-                />
-                <div className="flex justify-between text-xs text-gray-500 mt-1">
-                  <span>{filters.minPrice} TND</span>
-                  <span>{filters.maxPrice} TND</span>
-                </div>
-              </div>
-            </div>
+                {hasNextPage && (
+                  <button
+                    type="button"
+                    onClick={() => fetchNextPage()}
+                    disabled={isFetchingNextPage}
+                    className={cn(
+                      OUTLINE_BUTTON,
+                      'inline-flex items-center gap-2 self-center',
+                    )}
+                  >
+                    {isFetchingNextPage && (
+                      <Loader2 aria-hidden className="size-4 animate-spin" />
+                    )}
+                    Voir plus de bouquets
+                  </button>
+                )}
+              </>
+            )}
           </div>
         </div>
-
-        {/* Grille Bouquets avec animations */}
-        {isLoading ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-            {Array.from({ length: 8 }, (_, i) => (
-              <ProductCardSkeleton key={`skeleton-${i}`} />
-            ))}
-          </div>
-        ) : isError ? (
-          <div className="text-center py-20 animate-fade-in">
-            <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
-              <X className="w-8 h-8 text-red-600" />
-            </div>
-            <p className="text-gray-600">
-              Erreur lors du chargement des bouquets
-            </p>
-          </div>
-        ) : allBouquets.length === 0 ? (
-          <div className="text-center py-20 animate-fade-in">
-            <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
-              <Search className="w-8 h-8 text-gray-400" />
-            </div>
-            <p className="text-gray-600 mb-4">Aucun bouquet trouvé</p>
-            <button
-              type="button"
-              onClick={clearFilters}
-              className="text-brand hover:underline transition-all duration-200
-                       hover:scale-105 inline-flex items-center gap-2"
-            >
-              <X className="w-4 h-4" />
-              Réinitialiser les filtres
-            </button>
-          </div>
-        ) : (
-          <>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-              {allBouquets.map((bouquet, index) => (
-                <div
-                  key={bouquet.id}
-                  style={{ animationDelay: `${index * 50}ms` }}
-                  className="animate-fade-in-up"
-                >
-                  <ProductCard {...bouquet} />
-                </div>
-              ))}
-            </div>
-
-            {/* Intersection Observer Target */}
-            <div
-              ref={observerTarget}
-              className="h-20 flex items-center justify-center mt-8"
-            >
-              {isFetchingNextPage && (
-                <div className="flex flex-col items-center gap-2 animate-fade-in">
-                  <Loader2 className="w-6 h-6 animate-spin text-brand" />
-                  <span className="text-sm text-gray-500">Chargement...</span>
-                </div>
-              )}
-              {!hasNextPage && allBouquets.length > 0 && (
-                <div className="flex flex-col items-center gap-2 animate-fade-in">
-                  <div className="w-12 h-px bg-gradient-to-r from-transparent via-gray-300 to-transparent"></div>
-                  <p className="text-sm text-gray-500 flex items-center gap-2">
-                    Vous avez tout vu !
-                    <span className="animate-bounce inline-block">🌸</span>
-                  </p>
-                  <div className="w-12 h-px bg-gradient-to-r from-transparent via-gray-300 to-transparent"></div>
-                </div>
-              )}
-            </div>
-          </>
-        )}
       </Container>
-
-      {/* CSS Animations */}
-      {/* <style jsx global>{`
-        @keyframes fade-in {
-          from {
-            opacity: 0;
-          }
-          to {
-            opacity: 1;
-          }
-        }
-
-        @keyframes fade-in-up {
-          from {
-            opacity: 0;
-            transform: translateY(20px);
-          }
-          to {
-            opacity: 1;
-            transform: translateY(0);
-          }
-        }
-
-        .animate-fade-in {
-          animation: fade-in 0.5s ease-out forwards;
-        }
-
-        .animate-fade-in-up {
-          animation: fade-in-up 0.6s ease-out forwards;
-          opacity: 0;
-        }
-      `}</style> */}
     </PageShell>
   );
 }

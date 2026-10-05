@@ -13,6 +13,8 @@ interface ProductCardProps {
   isFeatured?: boolean;
   isAvailable?: boolean;
   slug: string;
+  // Category name, shown above the title in the catalogue.
+  category?: string;
 }
 
 export function ProductCard({
@@ -23,6 +25,7 @@ export function ProductCard({
   isFeatured = false,
   isAvailable = true,
   slug,
+  category,
 }: ProductCardProps) {
   const bouquet = { id, name, price, imageUrl, slug };
 
@@ -60,6 +63,9 @@ export function ProductCard({
       </div>
 
       <div className="flex flex-1 flex-col gap-2.5 px-4 pt-4 pb-4.5">
+        {category && (
+          <span className="-mb-1.5 text-[13px] text-subtle">{category}</span>
+        )}
         <h3 className="font-heading text-[19px] text-foreground">{name}</h3>
 
         <div className="mt-auto flex flex-wrap items-center justify-between gap-2.5">
