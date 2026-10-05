@@ -12,6 +12,7 @@ import {
   HttpStatus,
 } from '@nestjs/common';
 import { BouquetsService, BOUQUET_SORT_OPTIONS, BouquetSortBy } from './bouquets.service';
+import { parsePriceRanges } from './effective-price';
 import { CreateBouquetDto } from './dto/create-bouquet.dto';
 import { UpdateBouquetDto } from './dto/update-bouquet.dto';
 import { AddCompositionDto } from './dto/add-composition.dto';
@@ -54,6 +55,13 @@ export class BouquetsPublicController {
   @ApiQuery({ name: 'minPrice', required: false, type: Number })
   @ApiQuery({ name: 'maxPrice', required: false, type: Number })
   @ApiQuery({
+    name: 'priceRanges',
+    required: false,
+    isArray: true,
+    type: String,
+    description: 'Tranches "min-max" combinées en OU, bornes incluses : "0-60", "100-"',
+  })
+  @ApiQuery({
     name: 'sortBy',
     required: false,
     enum: ['price_asc', 'price_desc', 'name_asc', 'name_desc', 'newest'],
@@ -66,6 +74,7 @@ export class BouquetsPublicController {
     @Query('minPrice') minPrice?: number,
     @Query('maxPrice') maxPrice?: number,
     @Query('sortBy') sortBy?: string,
+    @Query('priceRanges') priceRanges?: string | string[],
   ) {
     return this.bouquetsService.findAllPaginated({
       page: Number(page),
@@ -78,6 +87,7 @@ export class BouquetsPublicController {
           : undefined,
       minPrice: minPrice ? Number(minPrice) : undefined,
       maxPrice: maxPrice ? Number(maxPrice) : undefined,
+      priceRanges: parsePriceRanges(priceRanges),
       sortBy: (BOUQUET_SORT_OPTIONS as readonly string[]).includes(sortBy ?? '')
         ? (sortBy as BouquetSortBy)
         : undefined,

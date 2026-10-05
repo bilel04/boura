@@ -11,7 +11,7 @@ import {
   BeforeUpdate,
   Index,
 } from 'typeorm';
-import { Expose } from 'class-transformer';
+import { Exclude, Expose } from 'class-transformer';
 import { Category } from '../../categories/entities/category.entity';
 import { BouquetComposition } from './bouquet-composition.entity';
 import { slugify } from '../../common/utils/slugify';
@@ -91,19 +91,36 @@ export class Bouquet {
     return this.status === BouquetStatus.AVAILABLE;
   }
 
-  // Helper: Prix calculé ou manuel
+  // Rempli par les requêtes de liste, qui calculent le prix en SQL sans charger
+  // les compositions (voir effective-price.ts)
+  @Exclude()
+  sqlEffectivePrice?: number;
+
+  /**
+   * Prix affiché au client : le prix saisi, sinon la somme des compositions.
+   * Absent quand ni le prix SQL ni les compositions ne sont disponibles.
+   */
+  @Expose()
+  get effectivePrice(): number | undefined {
+    if (this.sqlEffectivePrice !== undefined) return this.sqlEffectivePrice;
+    const hasPrice = this.price !== null && this.price !== undefined;
+    if (!hasPrice && this.compositions === undefined) return undefined;
+    return this.calculated_price;
+  }
+
+  // Prix saisi, sinon somme des compositions, sinon 0. Même règle que
+  // effectivePriceSql ; les colonnes decimal arrivent en chaînes, d'où Number().
   get calculated_price(): number {
     if (this.price !== null && this.price !== undefined) {
-      return this.price;
+      return Number(this.price);
     }
 
-    // Calculer depuis compositions
     if (!this.compositions || this.compositions.length === 0) {
       return 0;
     }
 
     return this.compositions.reduce((total, comp) => {
-      return total + (comp.product?.price || 0) * comp.quantity;
+      return total + Number(comp.product?.price ?? 0) * comp.quantity;
     }, 0);
   }
 }
