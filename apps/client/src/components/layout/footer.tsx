@@ -2,6 +2,7 @@ import { Facebook, Instagram, Mail, Phone, Pin } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { ManageCookiesButton } from "@/components/cookies/manage-cookies-button";
+import { ORDERING_ENABLED } from "@/lib/features";
 export function Footer() {
   return (
     <footer
@@ -22,7 +23,7 @@ export function Footer() {
                 color: "#d4af37", // Or
               }}
             >
-              <Image src="/logo.svg" alt="FleurArt" width={180} height={54} />
+              <Image src="/logo.svg" alt="Boura" width={180} height={54} />
             </h3>
             <p className="text-white/85 text-sm leading-relaxed mb-4">
               L&rsquo;art floral à portée de main. Livraison de bouquets frais
@@ -76,36 +77,32 @@ export function Footer() {
               </li>
               <li>
                 <Link
-                  href="/about"
-                  className="text-white/85 hover:text-white text-sm transition-colors"
-                >
-                  À Propos
-                </Link>
-              </li>
-              <li>
-                <Link
                   href="/contact"
                   className="text-white/85 hover:text-white text-sm transition-colors"
                 >
                   Contact
                 </Link>
               </li>
-              <li>
-                <Link
-                  href="/order-verify"
-                  className="text-white/85 hover:text-white text-sm transition-colors"
-                >
-                  Suivre ma commande
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/cgv"
-                  className="text-white/85 hover:text-white text-sm transition-colors"
-                >
-                  CGV
-                </Link>
-              </li>
+              {ORDERING_ENABLED && (
+                <>
+                  <li>
+                    <Link
+                      href="/order-verify"
+                      className="text-white/85 hover:text-white text-sm transition-colors"
+                    >
+                      Suivre ma commande
+                    </Link>
+                  </li>
+                  <li>
+                    <Link
+                      href="/cgv"
+                      className="text-white/85 hover:text-white text-sm transition-colors"
+                    >
+                      CGV
+                    </Link>
+                  </li>
+                </>
+              )}
               <li>
                 <Link
                   href="/livraison"

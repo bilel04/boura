@@ -1,9 +1,9 @@
 import { defineConfig, devices } from "@playwright/test";
 import { MOCK_API_URL, ORDERING_OPEN } from "./e2e/support/env";
 
-// Each ordering mode gets its own build and port: NEXT_PUBLIC_* is inlined at
-// build time, and Next refuses two instances sharing one output directory.
-const mode = ORDERING_OPEN ? "open" : "closed";
+// NEXT_PUBLIC_* is inlined at build time, so each ordering mode is its own
+// build. It goes to a separate directory because Next refuses two instances
+// sharing one, and `pnpm dev` already owns .next.
 const port = ORDERING_OPEN ? 3101 : 3102;
 const baseURL = `http://localhost:${port}`;
 
@@ -15,6 +15,8 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: 0,
   reporter: [["list"]],
+  // The first navigations hit a server that has just started.
+  expect: { timeout: 15_000 },
   use: {
     baseURL,
     locale: "fr-FR",
@@ -49,7 +51,7 @@ export default defineConfig({
     timeout: 300_000,
     reuseExistingServer: false,
     env: {
-      NEXT_DIST_DIR: `.next-e2e-${mode}`,
+      NEXT_DIST_DIR: ".next-e2e",
       NEXT_PUBLIC_ORDERING_ENABLED: String(ORDERING_OPEN),
       NEXT_PUBLIC_API_URL: MOCK_API_URL,
       NEXT_PUBLIC_GA_ID: "",

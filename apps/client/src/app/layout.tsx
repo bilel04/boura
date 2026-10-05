@@ -8,6 +8,7 @@ import { ToastProvider } from "@/contexts/toast";
 import { ErrorBoundary } from "@/components/errors/error-boundary";
 import { Metadata, Viewport } from "next";
 import { CookieConsentManager } from "@/components/cookies/cookie-consent-manager";
+import { ORDERING_ENABLED } from "@/lib/features";
 
 const playfair = Playfair_Display({
   subsets: ["latin"],
@@ -21,6 +22,14 @@ const inter = Inter({
   display: "swap",
 });
 
+const DESCRIPTION = ORDERING_ENABLED
+  ? "Commandez vos bouquets de fleurs fraîches en ligne. Boura livre partout en Tunisie avec soin. Roses, pivoines, lys et compositions artisanales pour toutes occasions."
+  : "Découvrez les bouquets de fleurs fraîches de Boura, composés à la main à Djerba. Roses, pivoines, lys et compositions artisanales pour toutes occasions. Commande par téléphone ou WhatsApp.";
+
+const SHORT_DESCRIPTION = ORDERING_ENABLED
+  ? "Commandez vos bouquets de fleurs fraîches en ligne avec livraison rapide partout en Tunisie."
+  : "Bouquets de fleurs fraîches composés à la main à Djerba. Commande par téléphone ou WhatsApp.";
+
 // Metadata globale pour toute l'application
 export const metadata: Metadata = {
   metadataBase: new URL("https://boura.tn"),
@@ -32,8 +41,7 @@ export const metadata: Metadata = {
   },
 
   // Description
-  description:
-    "Commandez vos bouquets de fleurs fraîches en ligne. Boura livre partout en Tunisie avec soin. Roses, pivoines, lys et compositions artisanales pour toutes occasions.",
+  description: DESCRIPTION,
 
   // Keywords
   keywords: [
@@ -105,8 +113,7 @@ export const metadata: Metadata = {
     url: "https://boura.tn",
     siteName: "Boura",
     title: "Boura - Fleuriste en Ligne Tunisie",
-    description:
-      "Commandez vos bouquets de fleurs fraîches en ligne avec livraison rapide partout en Tunisie.",
+    description: SHORT_DESCRIPTION,
     images: [
       {
         url: "/og-image.jpg",
@@ -123,8 +130,7 @@ export const metadata: Metadata = {
     site: "@boura",
     creator: "@boura",
     title: "Boura - Fleuriste en Ligne Tunisie",
-    description:
-      "Commandez vos bouquets de fleurs fraîches en ligne avec livraison rapide partout en Tunisie.",
+    description: SHORT_DESCRIPTION,
     images: ["/og-image.jpg"],
   },
 

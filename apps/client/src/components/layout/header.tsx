@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import Image from 'next/image';
 import { usePathname } from "next/navigation";
 import { useCartCount } from "@/contexts/cart/use-cart";
+import { ORDERING_ENABLED } from "@/lib/features";
 
 export function Header() {
   const [isScrolled, setIsScrolled] = useState(false);
@@ -41,7 +42,9 @@ export function Header() {
     { href: "/bouquets", label: "Bouquets" },
     { href: "/categories", label: "Catégories" },
     { href: "/contact", label: "Contact" },
-    { href: "/order-verify", label: "Suivre ma commande" },
+    ...(ORDERING_ENABLED
+      ? [{ href: "/order-verify", label: "Suivre ma commande" }]
+      : []),
   ];
 
   return (
@@ -66,7 +69,7 @@ export function Header() {
             >
               <Image
                 src="/logo.svg"
-                alt="FleurArt"
+                alt="Boura"
                 width={150}
                 height={45}
                 priority
@@ -93,7 +96,8 @@ export function Header() {
             {/* Actions */}
             <div className="flex items-center gap-2 md:gap-3">
               {/* Search */}
-              <button
+              <Link
+                href="/bouquets"
                 className={`w-11 h-11 rounded-full flex items-center justify-center transition-all duration-300 ${
                   !isHomePage || isScrolled
                     ? "bg-[#277475]/10 text-[#277475] hover:bg-[#277475]/20"
@@ -102,9 +106,10 @@ export function Header() {
                 aria-label="Rechercher"
               >
                 <Search className="w-5 h-5" />
-              </button>
+              </Link>
 
               {/* Cart */}
+              {ORDERING_ENABLED && (
               <Link
                 href="/panier"
                 className={`relative w-11 h-11 rounded-full flex items-center justify-center transition-all duration-300 ${
@@ -119,6 +124,7 @@ export function Header() {
                   {cartCount}
                 </span>
               </Link>
+              )}
 
               {/* Hamburger - Mobile */}
               <button

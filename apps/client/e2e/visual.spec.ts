@@ -10,6 +10,7 @@ import { expect, test } from "./support/test";
 const PUBLIC_PAGES: [name: string, path: string][] = [
   ["home", "/"],
   ["bouquets", "/bouquets"],
+  ["bouquet", `/bouquets/${BOUQUETS[0].slug}`],
   ["categories", "/categories"],
   ["contact", "/contact"],
   ["cgv", "/cgv"],

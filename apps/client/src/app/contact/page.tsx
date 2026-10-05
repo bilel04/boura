@@ -16,6 +16,12 @@ export default function ContactPage() {
 
   useEffect(() => {
     setIsVisible(true);
+
+    // Arriving from a bouquet page: the subject is already known.
+    const bouquet = new URLSearchParams(window.location.search).get("bouquet");
+    if (bouquet) {
+      setFormData((prev) => ({ ...prev, subject: `Commande : ${bouquet}` }));
+    }
   }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {

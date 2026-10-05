@@ -1,57 +1,56 @@
 import { MetadataRoute } from 'next';
+import { ORDERING_ENABLED } from '@/lib/features';
 
-export default function sitemap(): MetadataRoute.Sitemap {
-  const baseUrl = 'https://boura.tn';
+const BASE_URL = 'https://boura.tn';
 
-  // Pages statiques
-  const staticPages = [
-    {
-      url: baseUrl,
-      lastModified: new Date(),
-      changeFrequency: 'daily' as const,
-      priority: 1,
-    },
-    {
-      url: `${baseUrl}/bouquets`,
-      lastModified: new Date(),
-      changeFrequency: 'daily' as const,
-      priority: 0.9,
-    },
-    {
-      url: `${baseUrl}/categories`,
-      lastModified: new Date(),
-      changeFrequency: 'weekly' as const,
-      priority: 0.8,
-    },
-    {
-      url: `${baseUrl}/contact`,
-      lastModified: new Date(),
-      changeFrequency: 'monthly' as const,
-      priority: 0.7,
-    },
+// Rebuilt hourly so new bouquets appear without a deployment.
+export const revalidate = 3600;
+
+interface SitemapBouquet {
+  id: string;
+  slug?: string;
+  updatedAt?: string;
+  createdAt: string;
+}
+
+// The sitemap must still be served when the API is down or not yet reachable
+// at build time, so a failed fetch only drops the bouquet entries.
+async function fetchBouquets(): Promise<SitemapBouquet[]> {
+  try {
+    const response = await fetch(
+      `${process.env.NEXT_PUBLIC_API_URL}/bouquets?page=1&limit=500`,
+      { signal: AbortSignal.timeout(5000) },
+    );
+    if (!response.ok) return [];
+    const body = await response.json();
+    return Array.isArray(body?.data) ? body.data : [];
+  } catch {
+    return [];
+  }
+}
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const now = new Date();
+
+  const staticPages: MetadataRoute.Sitemap = [
+    { url: BASE_URL, lastModified: now, changeFrequency: 'daily', priority: 1 },
+    { url: `${BASE_URL}/bouquets`, lastModified: now, changeFrequency: 'daily', priority: 0.9 },
+    { url: `${BASE_URL}/categories`, lastModified: now, changeFrequency: 'weekly', priority: 0.8 },
+    { url: `${BASE_URL}/contact`, lastModified: now, changeFrequency: 'monthly', priority: 0.7 },
+    { url: `${BASE_URL}/livraison`, lastModified: now, changeFrequency: 'monthly', priority: 0.5 },
+    { url: `${BASE_URL}/politique-de-confidentialite`, lastModified: now, changeFrequency: 'yearly', priority: 0.3 },
+    ORDERING_ENABLED
+      ? { url: `${BASE_URL}/cgv`, lastModified: now, changeFrequency: 'yearly', priority: 0.3 }
+      : { url: `${BASE_URL}/commande-en-ligne`, lastModified: now, changeFrequency: 'monthly', priority: 0.5 },
   ];
 
-  // TODO: Fetch dynamic bouquets from API
-  // const bouquets = await fetch(`${baseUrl}/api/bouquets`).then(res => res.json());
-  // const bouquetPages = bouquets.map(bouquet => ({
-  //   url: `${baseUrl}/bouquets/${bouquet.slug}`,
-  //   lastModified: bouquet.updated_at,
-  //   changeFrequency: 'weekly' as const,
-  //   priority: 0.8,
-  // }));
+  const bouquets = await fetchBouquets();
+  const bouquetPages: MetadataRoute.Sitemap = bouquets.map((bouquet) => ({
+    url: `${BASE_URL}/bouquets/${bouquet.slug ?? bouquet.id}`,
+    lastModified: new Date(bouquet.updatedAt ?? bouquet.createdAt),
+    changeFrequency: 'weekly',
+    priority: 0.8,
+  }));
 
-  // TODO: Fetch dynamic categories from API
-  // const categories = await fetch(`${baseUrl}/api/categories`).then(res => res.json());
-  // const categoryPages = categories.map(category => ({
-  //   url: `${baseUrl}/categories/${category.slug}`,
-  //   lastModified: category.updated_at,
-  //   changeFrequency: 'weekly' as const,
-  //   priority: 0.7,
-  // }));
-
-  return [
-    ...staticPages,
-    // ...bouquetPages,
-    // ...categoryPages,
-  ];
+  return [...staticPages, ...bouquetPages];
 }

@@ -13,6 +13,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 interface CategoryOption {
   id: string;
   label: string;
+  slug: string;
 }
 
 interface BouquetsFilters {
@@ -51,7 +52,7 @@ function BouquetsContent() {
   useEffect(() => {
     if (categoryFromUrl && categories.length > 0) {
       const category = categories.find(
-        (cat) => cat.label.toLowerCase() === categoryFromUrl.toLowerCase(),
+        (cat) => cat.slug === categoryFromUrl,
       );
       if (category) {
         setFilters((prev) => ({ ...prev, categories: [category.id] }));
@@ -75,6 +76,7 @@ function BouquetsContent() {
         categoriesData.map((cat) => ({
           id: cat.id,
           label: cat.name,
+          slug: cat.slug,
         })),
       );
     }

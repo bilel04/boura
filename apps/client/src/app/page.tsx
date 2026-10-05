@@ -25,7 +25,7 @@ export default function HomePage() {
     image: "https://boura.tn/logo.png",
     "@id": "https://boura.tn",
     url: "https://boura.tn",
-    telephone: "+216-12-345-678",
+    telephone: "+216-27-273-760",
     priceRange: "$$",
     address: {
       "@type": "PostalAddress",
@@ -56,11 +56,6 @@ export default function HomePage() {
       "https://www.facebook.com/EntretienJardinVentePlanteDecor",
       "https://www.instagram.com/boura_by_cha",
     ],
-    aggregateRating: {
-      "@type": "AggregateRating",
-      ratingValue: "4.8",
-      reviewCount: "127",
-    },
   };
 
   return (

@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ORDERING_ENABLED } from "@/lib/features";
 
 export const metadata: Metadata = {
   title: "Conditions Générales de Vente | Boura",
   description:
     "Conditions générales de vente du site boura.tn — fleurs, bouquets et compositions florales livrés à Djerba, Tunisie.",
-  robots: { index: true, follow: true },
+  // Terms of sale are not offered for indexing while nothing is sold online.
+  robots: { index: ORDERING_ENABLED, follow: true },
 };
 
 const LAST_UPDATED = "25 juin 2026";
