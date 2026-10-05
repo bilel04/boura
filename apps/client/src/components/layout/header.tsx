@@ -1,221 +1,80 @@
-"use client";
-
+import Image from "next/image";
 import Link from "next/link";
-import { ShoppingCart, Search, Menu, X } from "lucide-react";
-import { useEffect, useState } from "react";
-import Image from 'next/image';
-import { usePathname } from "next/navigation";
-import { useCartCount } from "@/contexts/cart/use-cart";
+import { Mail, PackageSearch, Search, Truck } from "lucide-react";
+import { Container } from "@/components/ui/container";
 import { ORDERING_ENABLED } from "@/lib/features";
+import { SITE } from "@/lib/site";
+import { cn } from "@/lib/utils";
+import { HeaderCart } from "./header-cart";
+import { HeaderNav } from "./header-nav";
+
+const ACTION =
+  "relative flex flex-col items-center gap-0.5 rounded-lg px-2.5 py-1.5 text-xs text-foreground transition-colors hover:bg-soft [&_svg]:size-[21px] [&_svg]:text-brand-dark";
 
 export function Header() {
-  const [isScrolled, setIsScrolled] = useState(false);
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-
-  const pathname = usePathname();
-  const isHomePage = pathname === "/";
-  const cartCount = useCartCount();
-  
- useEffect(() => {
-    const handleScroll = () => {
-      setIsScrolled(window.scrollY > 50);
-    };
-
-    window.addEventListener('scroll', handleScroll);
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
-
-  // Empêcher le scroll quand le menu est ouvert
-  useEffect(() => {
-    if (isMobileMenuOpen) {
-      document.body.style.overflow = "hidden";
-    } else {
-      document.body.style.overflow = "unset";
-    }
-    return () => {
-      document.body.style.overflow = "unset";
-    };
-  }, [isMobileMenuOpen]);
-
-  const navLinks = [
-    { href: "/", label: "Accueil" },
-    { href: "/bouquets", label: "Bouquets" },
-    { href: "/categories", label: "Catégories" },
-    { href: "/contact", label: "Contact" },
-    ...(ORDERING_ENABLED
-      ? [{ href: "/order-verify", label: "Suivre ma commande" }]
-      : []),
-  ];
-
   return (
-    <>
-      <header
-        className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 py-3 ${
-          !isHomePage || isScrolled
-            ? "bg-white/98 backdrop-blur-xl shadow-md"
-            : "bg-transparent"
-        }`}
-      >
-        <div className="container mx-auto px-4 md:px-6">
-          <div className="flex items-center justify-between">
-            {/* Logo */}
-            <Link
-              href="/"
-              className={`font-heading text-2xl md:text-3xl font-bold transition-colors duration-300 ${
-                !isHomePage || isScrolled ? "text-brand" : "text-white"
-              }`}
-              onClick={() => setIsMobileMenuOpen(false)}
-            >
-              <Image
-                src="/logo.svg"
-                alt="Boura"
-                width={150}
-                height={45}
-                priority
-              />
-            </Link>
-
-            {/* Desktop Navigation */}
-            <nav className="hidden md:flex items-center gap-8">
-              {navLinks.slice(1).map((link) => (
-                <Link
-                  key={link.href}
-                  href={link.href}
-                  className={`text-sm font-semibold uppercase tracking-wider transition-colors duration-300 ${
-                    !isHomePage || isScrolled
-                      ? "text-gray-900 hover:text-brand"
-                      : "text-white hover:text-rose"
-                  }`}
-                >
-                  {link.label}
-                </Link>
-              ))}
-            </nav>
-
-            {/* Actions */}
-            <div className="flex items-center gap-2 md:gap-3">
-              {/* Search */}
-              <Link
-                href="/bouquets"
-                className={`w-11 h-11 rounded-full flex items-center justify-center transition-all duration-300 ${
-                  !isHomePage || isScrolled
-                    ? "bg-brand/10 text-brand hover:bg-brand/20"
-                    : "bg-white/20 text-white hover:bg-white/30 backdrop-blur-lg"
-                }`}
-                aria-label="Rechercher"
-              >
-                <Search className="w-5 h-5" />
-              </Link>
-
-              {/* Cart */}
-              {ORDERING_ENABLED && (
-              <Link
-                href="/panier"
-                className={`relative w-11 h-11 rounded-full flex items-center justify-center transition-all duration-300 ${
-                  !isHomePage || isScrolled
-                    ? "bg-brand/10 text-brand hover:bg-brand/20"
-                    : "bg-white/20 text-white hover:bg-white/30 backdrop-blur-lg"
-                }`}
-                aria-label="Panier"
-              >
-                <ShoppingCart className="w-5 h-5" />
-                <span className="absolute -top-1 -right-1 bg-gold text-white text-xs font-bold rounded-full min-w-[20px] h-5 px-1.5 flex items-center justify-center">
-                  {cartCount}
-                </span>
-              </Link>
-              )}
-
-              {/* Hamburger - Mobile */}
-              <button
-                onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-                className={`w-11 h-11 rounded-full flex md:hidden items-center justify-center transition-all duration-300 ${
-                  !isHomePage || isScrolled
-                    ? "bg-brand/10 text-brand hover:bg-brand/20"
-                    : "bg-white/20 text-white hover:bg-white/30 backdrop-blur-lg"
-                }`}
-                aria-label="Menu"
-              >
-                {isMobileMenuOpen ? (
-                  <X className="w-5 h-5" />
-                ) : (
-                  <Menu className="w-5 h-5" />
-                )}
-              </button>
-            </div>
-          </div>
-        </div>
-      </header>
-
-      {/* Mobile Menu Fullscreen */}
-      <div
-        className={`fixed inset-0 z-40 bg-white transform transition-transform duration-300 ease-in-out md:hidden ${
-          isMobileMenuOpen ? "translate-x-0" : "translate-x-full"
-        }`}
-      >
-        {/* Menu Content */}
-        <div className="flex flex-col h-full pt-24 pb-8 px-6">
-          {/* Navigation Links */}
-          <nav className="flex-1 flex flex-col gap-2">
-            {navLinks.map((link) => (
-              <Link
-                key={link.href}
-                href={link.href}
-                onClick={() => setIsMobileMenuOpen(false)}
-                className="text-2xl font-bold text-brand py-4 border-b border-gray-100 hover:text-brand-dark transition-colors font-heading"
-              >
-                {link.label}
-              </Link>
-            ))}
-          </nav>
-
-          {/* Categories Quick Links */}
-          <div className="py-6 border-t border-gray-200">
-            <h3 className="text-sm font-semibold text-gray-500 uppercase tracking-wider mb-4">
-              Catégories
-            </h3>
-            <div className="flex flex-wrap gap-2">
-              {[
-                { emoji: "🌹", label: "Mariage", slug: "mariage" },
-                { emoji: "🎂", label: "Anniversaire", slug: "anniversaire" },
-                {
-                  emoji: "💝",
-                  label: "Saint-Valentin",
-                  slug: "saint-valentin",
-                },
-                {
-                  emoji: "👩",
-                  label: "Fête des Mères",
-                  slug: "fete-des-meres",
-                },
-              ].map((cat) => (
-                <Link
-                  key={cat.slug}
-                  href={`/bouquets?category=${cat.slug}`}
-                  onClick={() => setIsMobileMenuOpen(false)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gray-100 rounded-full text-sm font-medium text-gray-700 hover:bg-brand hover:text-white transition-colors"
-                >
-                  <span>{cat.emoji}</span>
-                  <span>{cat.label}</span>
-                </Link>
-              ))}
-            </div>
-          </div>
-
-          {/* Contact Info */}
-          <div className="py-6 border-t border-gray-200">
-            <p className="text-sm text-gray-600 mb-2">📧 contact@boura.tn</p>
-            <p className="text-sm text-gray-600">📱 +216 27 273 760</p>
-          </div>
-        </div>
+    <header>
+      <div className="flex flex-wrap justify-center gap-x-7 gap-y-1 bg-brand-dark px-5 py-2 text-[13px] text-white/85">
+        <span className="flex items-center gap-2">
+          <Truck aria-hidden className="size-4" />
+          Livraison à Djerba
+        </span>
+        <span>
+          Demande spéciale ? Appelez le{" "}
+          <a href={SITE.phoneHref} className="font-semibold text-white">
+            {SITE.phone}
+          </a>
+        </span>
       </div>
 
-      {/* Backdrop overlay */}
-      {isMobileMenuOpen && (
-        <div
-          className="fixed inset-0 bg-black/50 z-30 md:hidden"
-          onClick={() => setIsMobileMenuOpen(false)}
-        />
-      )}
-    </>
+      <Container className="flex h-[88px] items-center gap-4 md:gap-10">
+        <Link href="/" className="shrink-0">
+          <Image src="/logo.svg" alt="Boura" width={150} height={45} priority />
+        </Link>
+
+        <form
+          action="/bouquets"
+          role="search"
+          className="hidden h-12 min-w-0 max-w-[560px] flex-1 items-center gap-2.5 rounded-full bg-surface pl-5 pr-1.5 text-subtle md:flex"
+        >
+          <Search aria-hidden className="size-5 shrink-0" />
+          <input
+            type="search"
+            name="search"
+            aria-label="Rechercher un bouquet"
+            placeholder="Rechercher un bouquet, une occasion…"
+            className="min-w-0 flex-1 bg-transparent text-[15px] text-foreground outline-none placeholder:text-subtle"
+          />
+          <button
+            type="submit"
+            className="h-[38px] cursor-pointer rounded-full bg-brand px-4.5 font-medium text-white transition-colors hover:bg-brand-dark"
+          >
+            Rechercher
+          </button>
+        </form>
+
+        <div className="ml-auto flex gap-1.5">
+          {/* The search field does not fit on a phone: the catalogue has its own. */}
+          <Link href="/bouquets" aria-label="Rechercher" className={cn(ACTION, "md:hidden")}>
+            <Search aria-hidden />
+          </Link>
+          <Link href="/contact" className={ACTION}>
+            <Mail aria-hidden />
+            <span className="hidden sm:inline">Contact</span>
+          </Link>
+          {ORDERING_ENABLED && (
+            <>
+              <Link href="/order-verify" aria-label="Suivre ma commande" className={ACTION}>
+                <PackageSearch aria-hidden />
+                <span className="hidden sm:inline">Ma commande</span>
+              </Link>
+              <HeaderCart className={ACTION} />
+            </>
+          )}
+        </div>
+      </Container>
+
+      <HeaderNav />
+    </header>
   );
 }

@@ -134,8 +134,8 @@ Le sarcelle de marque passe de `#277475` à un couple `#267673` / `#1D5C5A`, plu
 | Actions « Ma commande », « Panier » | Avec l'interrupteur | Masquées en mode vitrine, visibles à M3. |
 | Action « Compte » | Non | Aucun compte client n'existe dans le projet (D8). |
 | Navigation par occasion | Oui, alimentée par les catégories de l'API | « Livraison express » et « Petits prix » n'ont pas de données : absents. |
-| Bandeau photo + titre | Oui | Photo `assets/hero-boutique.png` du projet. |
-| Bloc « Que cherchez-vous ? » (occasion, ville, date) | Non | Aucune recherche par ville ni par date côté API ; la liste de villes contredit D6. Le bandeau prend toute la largeur, ou le bloc est remplacé par l'annonce « commande en ligne bientôt ». |
+| Bandeau photo + titre | Oui | En attendant `public/images/hero-boutique.png`, la photo Unsplash d’origine sert de bandeau. |
+| Bloc « Que cherchez-vous ? » (occasion, ville, date) | Oui, à droite du bandeau | Demande explicite. L’occasion filtre le catalogue ; la ville reprend les zones de livraison de Djerba (plus la liste Tunis–Bizerte de la maquette) ; ville et date voyagent dans l’URL mais le catalogue ne filtre pas encore dessus (à faire en E3-4 ou E4). |
 | Pastilles d'occasions en rond | Oui, catégories de l'API | Demande une photo par catégorie. |
 | Grille « Nos bouquets à offrir », 4 colonnes | Oui, bouquets mis en avant | Carte : photo 4/5, nom, prix. |
 | Bouton « Ajouter » de la carte | Avec l'interrupteur | `PurchaseAction` (spec mode vitrine). |

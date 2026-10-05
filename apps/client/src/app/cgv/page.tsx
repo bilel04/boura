@@ -43,7 +43,7 @@ export default function CgvPage() {
     <div className="min-h-screen bg-linear-to-b from-gray-50 to-white">
       {/* Hero */}
       <div
-        className="pt-36 pb-16 px-6 text-center bg-brand-gradient"
+        className="px-page py-14 text-center bg-brand-gradient"
       >
         <p className="text-white/70 text-sm mb-3">
           Dernière mise à jour : {LAST_UPDATED}

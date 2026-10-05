@@ -11,7 +11,7 @@ export default function DataExportPage() {
     <div className="min-h-screen bg-linear-to-b from-gray-50 to-white">
       {/* Hero */}
       <div
-        className="pt-36 pb-16 px-6 text-center bg-brand-gradient"
+        className="px-page py-14 text-center bg-brand-gradient"
       >
         <h1
           className="text-4xl md:text-5xl font-bold text-white font-heading"

@@ -1,240 +1,219 @@
-"use client";
-
-import { ProductCard } from "@/components/cards/product-card";
-import { NoProductsState } from "@/components/errors/empty-state";
-import { ErrorState } from "@/components/errors/error-state";
-import { ProductGridSkeleton } from "@/components/loading/product-card-skeleton";
+import { BouquetFinder } from "@/components/home/bouquet-finder";
+import { FeaturedBouquets } from "@/components/home/featured-bouquets";
 import { QuickCategories } from "@/components/quick-categories";
-import { useFeaturedBouquets } from "@/hooks/use-bouquets";
-import { transformBouquetsToCards } from "@/lib/api/transform-utils";
-import { ArrowRight } from "lucide-react";
+import { Container, Section } from "@/components/ui/container";
+import { ORDERING_ENABLED } from "@/lib/features";
+import { ArrowRight, BadgeCheck, HandHeart, Truck } from "lucide-react";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import Image from "next/image";
 import Link from "next/link";
-import { Section } from "@/components/ui/container";
+
+// The photo the home page has always opened on. A local file in
+// public/images/ takes over as soon as it is dropped there.
+const LOCAL_HERO_IMAGE = "/images/hero-boutique.png";
+const HERO_IMAGE = existsSync(join(process.cwd(), "public", LOCAL_HERO_IMAGE))
+  ? LOCAL_HERO_IMAGE
+  : "https://images.unsplash.com/photo-1487070183336-b863922373d4?w=1920&h=1080&fit=crop";
+
+const HEADING =
+  "font-heading text-[clamp(1.75rem,3vw,2.375rem)] font-semibold text-balance text-brand-dark";
+
+const TRUST = [
+  {
+    icon: BadgeCheck,
+    color: "text-brand",
+    title: "Satisfait ou relivré",
+    text: "Le bouquet reçu ne correspond pas à votre commande ? Nous le relivrons gratuitement.",
+  },
+  {
+    icon: HandHeart,
+    color: "text-rose",
+    title: "Composé à la main",
+    text: "Chaque création est réalisée par nos artisans fleuristes, juste avant la livraison.",
+  },
+  {
+    icon: Truck,
+    color: "text-gold-dark",
+    title: "Livraison 7j/7",
+    text: "Remise en main propre à domicile, au bureau ou dans un établissement.",
+  },
+];
+
+// Ordering by phone or message while online ordering is closed.
+const STEPS = ORDERING_ENABLED
+  ? [
+      {
+        title: "Je choisis",
+        text: "Un bouquet parmi notre collection, selon l'occasion.",
+      },
+      {
+        title: "Je personnalise",
+        text: "J'ajoute un mot doux et je choisis la date de livraison.",
+      },
+      {
+        title: "Boura s'occupe du reste",
+        text: "Le bouquet est composé puis livré en main propre. Je suis ma commande en ligne.",
+      },
+    ]
+  : [
+      {
+        title: "Je choisis",
+        text: "Un bouquet parmi notre collection, selon l'occasion.",
+      },
+      {
+        title: "Je contacte Boura",
+        text: "Par téléphone, WhatsApp ou message : nous convenons ensemble de la date de livraison.",
+      },
+      {
+        title: "Boura s'occupe du reste",
+        text: "Le bouquet est composé puis livré en main propre à Djerba.",
+      },
+    ];
+
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@type": "LocalBusiness",
+  name: "Boura",
+  image: "https://boura.tn/logo.png",
+  "@id": "https://boura.tn",
+  url: "https://boura.tn",
+  telephone: "+216-27-273-760",
+  priceRange: "$$",
+  address: {
+    "@type": "PostalAddress",
+    addressCountry: "TN",
+    addressRegion: "Tunisie",
+  },
+  geo: {
+    "@type": "GeoCoordinates",
+    latitude: 36.8065,
+    longitude: 10.1815,
+  },
+  openingHoursSpecification: [
+    {
+      "@type": "OpeningHoursSpecification",
+      dayOfWeek: [
+        "Monday",
+        "Tuesday",
+        "Wednesday",
+        "Thursday",
+        "Friday",
+        "Saturday",
+      ],
+      opens: "09:00",
+      closes: "18:00",
+    },
+  ],
+  sameAs: [
+    "https://www.facebook.com/EntretienJardinVentePlanteDecor",
+    "https://www.instagram.com/boura_by_cha",
+  ],
+};
 
 export default function HomePage() {
-  // Simulation des états (à remplacer par React Query plus tard)
-  /* const isLoading = false;
-  const isError = false; */
-  const { data: bouquets, isLoading, isError } = useFeaturedBouquets();
-  const featuredProducts = bouquets ? transformBouquetsToCards(bouquets) : [];
-
-  // JSON-LD Schema pour rich snippets Google
-  const jsonLd = {
-    "@context": "https://schema.org",
-    "@type": "LocalBusiness",
-    name: "Boura",
-    image: "https://boura.tn/logo.png",
-    "@id": "https://boura.tn",
-    url: "https://boura.tn",
-    telephone: "+216-27-273-760",
-    priceRange: "$$",
-    address: {
-      "@type": "PostalAddress",
-      addressCountry: "TN",
-      addressRegion: "Tunisie",
-    },
-    geo: {
-      "@type": "GeoCoordinates",
-      latitude: 36.8065,
-      longitude: 10.1815,
-    },
-    openingHoursSpecification: [
-      {
-        "@type": "OpeningHoursSpecification",
-        dayOfWeek: [
-          "Monday",
-          "Tuesday",
-          "Wednesday",
-          "Thursday",
-          "Friday",
-          "Saturday",
-        ],
-        opens: "09:00",
-        closes: "18:00",
-      },
-    ],
-    sameAs: [
-      "https://www.facebook.com/EntretienJardinVentePlanteDecor",
-      "https://www.instagram.com/boura_by_cha",
-    ],
-  };
-
   return (
     <>
-      {/* JSON-LD Schema */}
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
 
-      {/* Hero Section - Full Screen */}
-      <section className="relative h-screen flex items-end justify-center overflow-hidden">
-        {/* Background Image avec gradient overlay */}
-        <div
-          className="absolute inset-0 bg-cover bg-center"
-          style={{
-            backgroundImage:
-              "url(https://images.unsplash.com/photo-1487070183336-b863922373d4?w=1920&h=1080&fit=crop)",
-          }}
-        >
-          {/* Gradient overlay - Plus sombre en bas */}
-          <div className="absolute inset-0 bg-gradient-to-b from-black/20 via-brand/40 to-brand/70" />
+      <Container className="pt-7">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+          <div className="relative flex min-h-[380px] flex-col justify-end overflow-hidden rounded-2xl bg-brand-gradient md:min-h-[440px]">
+            <Image
+              src={HERO_IMAGE}
+              alt=""
+              fill
+              priority
+              sizes="(min-width: 1280px) 760px, 100vw"
+              className="object-cover"
+            />
+            <div className="absolute inset-0 bg-linear-to-t from-[rgb(16_46_44/0.85)] via-[rgb(16_46_44/0.35)] via-55% to-transparent to-85%" />
+
+            <div className="relative flex flex-col gap-4 p-[clamp(1.5rem,4vw,3rem)]">
+              <span className="text-[13px] font-medium tracking-[0.2em] text-gold-light uppercase">
+                Fleuriste à Djerba
+              </span>
+              <h1 className="max-w-[560px] font-heading text-[clamp(2.5rem,5vw,4rem)] leading-[1.04] font-semibold text-white">
+                Offrez de la Beauté
+              </h1>
+              <p className="max-w-[460px] text-lg leading-normal text-white/85">
+                Des bouquets artisanaux qui racontent votre histoire
+              </p>
+              <div>
+                <Link
+                  href="/bouquets"
+                  className="inline-flex items-center gap-2.5 rounded-full bg-white px-6 py-3.5 text-[15px] font-semibold text-brand-dark transition-colors hover:bg-soft"
+                >
+                  Découvrir la collection
+                  <ArrowRight aria-hidden className="size-4" />
+                </Link>
+              </div>
+            </div>
+          </div>
+
+          <BouquetFinder />
         </div>
 
-        {/* Hero Content */}
-        <div className="relative z-10 text-center text-white pb-16 px-4 w-full max-w-4xl">
-          <h1
-            className="text-4xl md:text-5xl lg:text-6xl font-bold mb-4 md:mb-6 leading-tight font-heading"
-          >
-            Offrez de la Beauté
-          </h1>
-          <p className="text-lg md:text-xl lg:text-2xl mb-8 md:mb-10 font-light">
-            Des bouquets artisanaux qui racontent votre histoire
-          </p>
+        <QuickCategories />
+      </Container>
+
+      <Section className="flex flex-col gap-7">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h2 className={HEADING}>Nos bouquets à offrir</h2>
+            <p className="mt-1.5 text-muted-foreground">
+              Composés à la main, livrés avec soin à Djerba
+            </p>
+          </div>
           <Link
             href="/bouquets"
-            className="inline-flex items-center gap-2 px-8 md:px-12 py-4 bg-white text-brand rounded-full font-bold text-base md:text-lg transition-all duration-300 hover:scale-105 hover:shadow-2xl"
+            className="flex items-center gap-2 text-[15px] font-medium text-brand-dark transition-colors hover:text-brand"
           >
-            Découvrir nos bouquets
-            <ArrowRight className="w-5 h-5" />
+            Voir toute la collection
+            <ArrowRight aria-hidden className="size-4" />
           </Link>
         </div>
 
-        {/* Scroll Indicator */}
-        <div className="absolute bottom-8 left-1/2 -translate-x-1/2 text-white text-sm animate-bounce">
-          <div className="flex flex-col items-center gap-2">
-            <span className="hidden md:block">Défiler</span>
-            <svg
-              width="24"
-              height="24"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-            >
-              <path d="M12 5v14M19 12l-7 7-7-7" />
-            </svg>
-          </div>
-        </div>
-      </section>
-
-      {/* Quick Categories */}
-      <QuickCategories />
-
-      {/* Featured Products Section */}
-      <Section>
-        {/* Section Header */}
-        <div className="flex items-center justify-between mb-8 md:mb-12">
-          <div>
-            <h2
-              className="text-3xl md:text-4xl font-bold text-brand mb-2 font-heading"
-            >
-              Coups de Cœur
-            </h2>
-            <p className="text-gray-600 text-sm md:text-base">
-              Nos bouquets les plus populaires, composés avec soin
-            </p>
-          </div>
-          {!isLoading && !isError && featuredProducts.length > 0 && (
-            <Link
-              href="/bouquets"
-              className="hidden md:flex items-center gap-1 text-brand font-semibold hover:gap-2 transition-all"
-            >
-              Tout voir
-              <ArrowRight className="w-4 h-4" />
-            </Link>
-          )}
-        </div>
-
-        {/* Loading State */}
-        {isLoading && <ProductGridSkeleton count={6} />}
-
-        {/* Error State */}
-        {isError && !isLoading && (
-          <ErrorState
-            title="Impossible de charger les bouquets"
-            message="Une erreur est survenue lors du chargement. Veuillez réessayer."
-            onRetry={() => window.location.reload()}
-          />
-        )}
-
-        {/* Empty State */}
-        {!isLoading && !isError && featuredProducts.length === 0 && (
-          <NoProductsState />
-        )}
-
-        {/* Success State - Products Grid */}
-        {!isLoading && !isError && featuredProducts.length > 0 && (
-          <>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
-              {featuredProducts.map((product) => (
-                <ProductCard key={product.id} {...product} />
-              ))}
-            </div>
-
-            {/* View All - Mobile */}
-            <div className="mt-8 text-center md:hidden">
-              <Link
-                href="/bouquets"
-                className="inline-flex items-center gap-2 text-brand font-semibold"
-              >
-                Voir tous les bouquets
-                <ArrowRight className="w-4 h-4" />
-              </Link>
-            </div>
-          </>
-        )}
+        <FeaturedBouquets />
       </Section>
 
-      {/* Why Choose Us Section */}
-      <Section tone="muted">
-        <h2
-          className="text-3xl md:text-4xl font-bold text-brand mb-10 md:mb-12 text-center font-heading"
-        >
-          Pourquoi Boura ?
-        </h2>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-8">
-          {/* Feature 1 */}
-          <div className="text-center p-6">
-            <div className="w-16 h-16 bg-brand/10 rounded-full flex items-center justify-center mx-auto mb-4">
-              <span className="text-3xl">🌸</span>
+      <Section>
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
+          {TRUST.map(({ icon: Icon, color, title, text }) => (
+            <div
+              key={title}
+              className="flex flex-col gap-3 rounded-2xl bg-soft p-7"
+            >
+              <Icon aria-hidden className={`size-7 ${color}`} />
+              <h3 className="text-lg font-semibold">{title}</h3>
+              <p className="text-[15px] leading-relaxed text-muted-foreground">
+                {text}
+              </p>
             </div>
-            <h3 className="text-xl font-semibold text-brand mb-2">
-              Fleurs Fraîches
-            </h3>
-            <p className="text-gray-600 text-sm">
-              Livrées quotidiennement, nos fleurs sont sélectionnées avec soin
-              pour leur fraîcheur
-            </p>
-          </div>
-
-          {/* Feature 2 */}
-          <div className="text-center p-6">
-            <div className="w-16 h-16 bg-brand/10 rounded-full flex items-center justify-center mx-auto mb-4">
-              <span className="text-3xl">🚚</span>
-            </div>
-            <h3 className="text-xl font-semibold text-brand mb-2">
-              Livraison Rapide
-            </h3>
-            <p className="text-gray-600 text-sm">
-              Partout en Tunisie, livraison soignée dans les délais convenus
-            </p>
-          </div>
-
-          {/* Feature 3 */}
-          <div className="text-center p-6">
-            <div className="w-16 h-16 bg-brand/10 rounded-full flex items-center justify-center mx-auto mb-4">
-              <span className="text-3xl">✨</span>
-            </div>
-            <h3 className="text-xl font-semibold text-brand mb-2">
-              Création Artisanale
-            </h3>
-            <p className="text-gray-600 text-sm">
-              Chaque bouquet est unique, composé à la main par nos fleuristes
-            </p>
-          </div>
+          ))}
         </div>
+      </Section>
+
+      <Section className="flex flex-col gap-7">
+        <h2 className={HEADING}>Comment ça marche ?</h2>
+        <ol className="grid grid-cols-1 gap-5 md:grid-cols-3">
+          {STEPS.map(({ title, text }, index) => (
+            <li key={title} className="flex items-start gap-4">
+              <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-dark font-heading text-xl text-white">
+                {index + 1}
+              </span>
+              <div>
+                <h3 className="mb-1 text-[17px] font-semibold">{title}</h3>
+                <p className="text-[15px] leading-normal text-muted-foreground">
+                  {text}
+                </p>
+              </div>
+            </li>
+          ))}
+        </ol>
       </Section>
     </>
   );

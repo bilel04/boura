@@ -1,5 +1,6 @@
 import { PurchaseAction } from "@/components/commerce/purchase-action";
 import { formatPrice } from "@/lib/format";
+import { Flower2 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 
@@ -17,7 +18,6 @@ interface ProductCardProps {
 export function ProductCard({
   id,
   name,
-  description,
   price,
   imageUrl,
   isFeatured = false,
@@ -33,58 +33,40 @@ export function ProductCard({
   return (
     <Link
       href={`/bouquets/${slug}`}
-      className="group block bg-white rounded-lg border border-gray-200 overflow-hidden 
-                 hover:shadow-lg transition-all duration-300 
-                 h-full flex flex-col"
+      className="group flex h-full flex-col overflow-hidden rounded-xl bg-surface transition-all duration-200 hover:-translate-y-1 hover:shadow-xl"
     >
-      {/* Image Container - Ratio fixe */}
-      <div className="relative aspect-square overflow-hidden bg-gray-100 flex-shrink-0">
+      <div className="relative aspect-[4/5] shrink-0 overflow-hidden bg-soft">
         {imageUrl ? (
           <Image
             src={imageUrl}
-            alt={name}
+            alt=""
             fill
-            className="object-cover group-hover:scale-105 transition-transform duration-300"
+            sizes="(min-width: 1024px) 25vw, 50vw"
+            className="object-cover"
           />
         ) : (
-          <div className="absolute inset-0 flex items-center justify-center bg-gray-200">
-            <span className="text-gray-400 text-4xl">🌸</span>
+          <div className="absolute inset-0 flex items-center justify-center text-subtle">
+            <Flower2 aria-hidden className="size-10" />
           </div>
         )}
 
-        {/* Featured Badge */}
         {isFeatured && (
-          <div className="absolute top-3 left-3 bg-gold text-white text-xs font-bold px-3 py-1 rounded-full">
+          <div className="absolute top-3 left-3 rounded-full bg-gold-light px-2.5 py-1 text-xs font-semibold text-foreground">
             Coup de cœur
           </div>
         )}
 
-        {/* Quick Add Button (Desktop) */}
         <PurchaseAction bouquet={bouquet} variant="card-overlay" />
       </div>
 
-      {/* Content - Hauteur fixe */}
-      <div className="p-4 flex-1 flex flex-col">
-        {/* Title - Hauteur fixe 2 lignes */}
-        <h3
-          className="text-xl font-bold text-brand line-clamp-2 min-h-[3.5rem] font-heading"
-        >
-          {name}
-        </h3>
+      <div className="flex flex-1 flex-col gap-2.5 px-4 pt-4 pb-4.5">
+        <h3 className="font-heading text-[19px] text-foreground">{name}</h3>
 
-        {/* Description - Hauteur fixe 2 lignes */}
-        <p className="text-sm text-gray-600 line-clamp-2 min-h-[2.5rem] mt-2 mb-3">
-          {description}
-        </p>
-
-        {/* Footer - Toujours en bas */}
-        <div className="flex items-center justify-between pt-2 mt-auto border-t border-gray-100">
-          {/* Price */}
-          <div className="text-2xl font-bold text-gold">
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-2.5">
+          <div className="font-semibold whitespace-nowrap text-brand-dark">
             {price ? formatPrice(price) : "Prix indisponible"}
           </div>
 
-          {/* Add to Cart Button (Mobile) */}
           <PurchaseAction bouquet={bouquet} variant="card-inline" />
         </div>
       </div>

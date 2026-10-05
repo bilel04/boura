@@ -10,6 +10,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { use, useState } from "react";
 import { Container } from "@/components/ui/container";
+import { PageShell } from "@/components/ui/page-shell";
 
 export default function BouquetPage({
   params,
@@ -31,7 +32,7 @@ export default function BouquetPage({
   const isNotFound = error instanceof ApiError && error.statusCode === 404;
 
   return (
-    <div className="min-h-screen bg-linear-to-b from-gray-50 to-white pt-[calc(var(--spacing-header)+1rem)] pb-16">
+    <PageShell className="pt-8 pb-16">
       <Container className="max-w-6xl">
         <Link
           href="/bouquets"
@@ -161,6 +162,6 @@ export default function BouquetPage({
           </div>
         )}
       </Container>
-    </div>
+    </PageShell>
   );
 }

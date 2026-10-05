@@ -148,8 +148,8 @@ Le site n'a jamais été en production : M1 sera sa première mise en ligne. Auc
 |---|---|---|
 | E0 Filet de sécurité | Fait, fusionné dans `develop` | `chore/client-smoke-tests` |
 | E1 Mode vitrine | Fusionné dans `develop` ; restent la limitation de débit et la recette manuelle | `feature/mode-vitrine` |
-| E2 Fondations design | Fait, à fusionner | `feature/design-fondations` |
-| E3 Refonte des pages vitrine | À faire | `feature/refonte-<page>` (une par page) |
+| E2 Fondations design | Fait, fusionné dans `develop` | `feature/design-fondations` |
+| E3 Refonte des pages vitrine | En cours : tokens, en-tête et pied de page faits | `feature/refonte-<page>` (une par page) |
 | E4 Réouverture de la commande | À faire | `feature/reouverture-commande` |
 | E5 Évolutions du catalogue | Après M3, à spécifier | — |
 
