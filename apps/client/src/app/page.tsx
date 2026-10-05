@@ -1,3 +1,4 @@
+import { BouquetFinder } from "@/components/home/bouquet-finder";
 import { FeaturedBouquets } from "@/components/home/featured-bouquets";
 import { QuickCategories } from "@/components/quick-categories";
 import { Container, Section } from "@/components/ui/container";
@@ -8,10 +9,12 @@ import { join } from "node:path";
 import Image from "next/image";
 import Link from "next/link";
 
-// The banner photo is not in the repository yet. Until it is dropped in
-// public/images/, the banner shows the brand gradient alone.
-const HERO_IMAGE = "/images/hero-boutique.png";
-const hasHeroImage = existsSync(join(process.cwd(), "public", HERO_IMAGE));
+// The photo the home page has always opened on. A local file in
+// public/images/ takes over as soon as it is dropped there.
+const LOCAL_HERO_IMAGE = "/images/hero-boutique.png";
+const HERO_IMAGE = existsSync(join(process.cwd(), "public", LOCAL_HERO_IMAGE))
+  ? LOCAL_HERO_IMAGE
+  : "https://images.unsplash.com/photo-1487070183336-b863922373d4?w=1920&h=1080&fit=crop";
 
 const HEADING =
   "font-heading text-[clamp(1.75rem,3vw,2.375rem)] font-semibold text-balance text-brand-dark";
@@ -90,7 +93,14 @@ const jsonLd = {
   openingHoursSpecification: [
     {
       "@type": "OpeningHoursSpecification",
-      dayOfWeek: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+      dayOfWeek: [
+        "Monday",
+        "Tuesday",
+        "Wednesday",
+        "Thursday",
+        "Friday",
+        "Saturday",
+      ],
       opens: "09:00",
       closes: "18:00",
     },
@@ -110,39 +120,41 @@ export default function HomePage() {
       />
 
       <Container className="pt-7">
-        <div className="relative flex min-h-[380px] flex-col justify-end overflow-hidden rounded-2xl bg-brand-gradient md:min-h-[440px]">
-          {hasHeroImage && (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+          <div className="relative flex min-h-[380px] flex-col justify-end overflow-hidden rounded-2xl bg-brand-gradient md:min-h-[440px]">
             <Image
               src={HERO_IMAGE}
               alt=""
               fill
               priority
-              sizes="(min-width: 1280px) 1152px, 100vw"
+              sizes="(min-width: 1280px) 760px, 100vw"
               className="object-cover"
             />
-          )}
-          <div className="absolute inset-0 bg-linear-to-t from-[rgb(16_46_44/0.85)] via-[rgb(16_46_44/0.35)] via-55% to-transparent to-85%" />
+            <div className="absolute inset-0 bg-linear-to-t from-[rgb(16_46_44/0.85)] via-[rgb(16_46_44/0.35)] via-55% to-transparent to-85%" />
 
-          <div className="relative flex flex-col gap-4 p-[clamp(1.5rem,4vw,3rem)]">
-            <span className="text-[13px] font-medium tracking-[0.2em] text-gold-light uppercase">
-              Fleuriste à Djerba
-            </span>
-            <h1 className="max-w-[560px] font-heading text-[clamp(2.5rem,5vw,4rem)] leading-[1.04] font-semibold text-white">
-              Offrez de la Beauté
-            </h1>
-            <p className="max-w-[460px] text-lg leading-normal text-white/85">
-              Des bouquets artisanaux qui racontent votre histoire
-            </p>
-            <div>
-              <Link
-                href="/bouquets"
-                className="inline-flex items-center gap-2.5 rounded-full bg-white px-6 py-3.5 text-[15px] font-semibold text-brand-dark transition-colors hover:bg-soft"
-              >
-                Découvrir la collection
-                <ArrowRight aria-hidden className="size-4" />
-              </Link>
+            <div className="relative flex flex-col gap-4 p-[clamp(1.5rem,4vw,3rem)]">
+              <span className="text-[13px] font-medium tracking-[0.2em] text-gold-light uppercase">
+                Fleuriste à Djerba
+              </span>
+              <h1 className="max-w-[560px] font-heading text-[clamp(2.5rem,5vw,4rem)] leading-[1.04] font-semibold text-white">
+                Offrez de la Beauté
+              </h1>
+              <p className="max-w-[460px] text-lg leading-normal text-white/85">
+                Des bouquets artisanaux qui racontent votre histoire
+              </p>
+              <div>
+                <Link
+                  href="/bouquets"
+                  className="inline-flex items-center gap-2.5 rounded-full bg-white px-6 py-3.5 text-[15px] font-semibold text-brand-dark transition-colors hover:bg-soft"
+                >
+                  Découvrir la collection
+                  <ArrowRight aria-hidden className="size-4" />
+                </Link>
+              </div>
             </div>
           </div>
+
+          <BouquetFinder />
         </div>
 
         <QuickCategories />
@@ -171,10 +183,15 @@ export default function HomePage() {
       <Section>
         <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
           {TRUST.map(({ icon: Icon, color, title, text }) => (
-            <div key={title} className="flex flex-col gap-3 rounded-2xl bg-soft p-7">
+            <div
+              key={title}
+              className="flex flex-col gap-3 rounded-2xl bg-soft p-7"
+            >
               <Icon aria-hidden className={`size-7 ${color}`} />
               <h3 className="text-lg font-semibold">{title}</h3>
-              <p className="text-[15px] leading-relaxed text-muted-foreground">{text}</p>
+              <p className="text-[15px] leading-relaxed text-muted-foreground">
+                {text}
+              </p>
             </div>
           ))}
         </div>
@@ -190,7 +207,9 @@ export default function HomePage() {
               </span>
               <div>
                 <h3 className="mb-1 text-[17px] font-semibold">{title}</h3>
-                <p className="text-[15px] leading-normal text-muted-foreground">{text}</p>
+                <p className="text-[15px] leading-normal text-muted-foreground">
+                  {text}
+                </p>
               </div>
             </li>
           ))}
