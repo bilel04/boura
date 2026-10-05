@@ -9,6 +9,7 @@ import {
   UpdateDateColumn,
   BeforeInsert,
   BeforeUpdate,
+  Index,
 } from 'typeorm';
 import { Expose } from 'class-transformer';
 import { Category } from '../../categories/entities/category.entity';
@@ -30,6 +31,7 @@ export class Bouquet {
   @JoinColumn({ name: 'category_id' })
   category!: Category;
 
+  @Index('IDX_bouquets_category_id')
   @Column({ name: 'category_id' })
   categoryId!: string;
 
@@ -48,6 +50,7 @@ export class Bouquet {
   @Column({ default: false, name: 'is_featured' })
   isFeatured!: boolean;
 
+  @Index('IDX_bouquets_status')
   @Column({
     type: 'enum',
     enum: BouquetStatus,
