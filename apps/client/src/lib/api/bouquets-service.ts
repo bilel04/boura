@@ -24,6 +24,7 @@ export const bouquetsService = {
       categories,
       minPrice,
       maxPrice,
+      priceRanges,
       sortBy,
     } = params;
 
@@ -42,6 +43,9 @@ export const bouquetsService = {
       queryParams.append("minPrice", minPrice.toString());
     if (maxPrice !== undefined)
       queryParams.append("maxPrice", maxPrice.toString());
+    priceRanges?.forEach((range) =>
+      queryParams.append("priceRanges[]", range),
+    );
     if (sortBy) queryParams.append("sortBy", sortBy);
 
     const response = await apiClient.get<PaginatedResponse<Bouquet>>(

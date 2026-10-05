@@ -28,6 +28,7 @@ function bouquet(n: number, name: string, price: number, isFeatured: boolean): B
     categoryId: "c1",
     compositions: [],
     price,
+    effectivePrice: price,
     createdAt: DATE,
   };
 }

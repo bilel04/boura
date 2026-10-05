@@ -4,6 +4,7 @@ import { PurchaseAction } from "@/components/commerce/purchase-action";
 import { ErrorState } from "@/components/errors/error-state";
 import { useBouquetBySlug } from "@/hooks/use-bouquets";
 import { ApiError } from "@/lib/api/client";
+import { getBouquetPrice } from "@/lib/api/transform-utils";
 import { formatPrice } from "@/lib/format";
 import { ArrowLeft } from "lucide-react";
 import Image from "next/image";
@@ -124,7 +125,9 @@ export default function BouquetPage({
               </h1>
 
               <p className="mt-4 text-3xl font-bold text-gold">
-                {bouquet.price ? formatPrice(bouquet.price) : "Prix sur demande"}
+                {getBouquetPrice(bouquet)
+                  ? formatPrice(getBouquetPrice(bouquet))
+                  : "Prix sur demande"}
               </p>
 
               <p className="mt-6 text-gray-700 leading-relaxed whitespace-pre-line">
@@ -152,7 +155,7 @@ export default function BouquetPage({
                   bouquet={{
                     id: bouquet.id,
                     name: bouquet.name,
-                    price: bouquet.price ?? 0,
+                    price: getBouquetPrice(bouquet),
                     imageUrl: bouquet.images?.main,
                     slug: bouquet.slug ?? bouquet.id,
                   }}

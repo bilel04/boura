@@ -27,8 +27,8 @@ type SortBy = NonNullable<GetBouquetsParams['sortBy']>;
 interface BouquetsFilters {
   search: string;
   categories: string[];
-  // Index in PRICE_BANDS. The API takes one price range, so one band at a time.
-  priceBand: number | null;
+  // Indexes in PRICE_BANDS; several bands can be ticked together.
+  priceBands: number[];
   sortBy: SortBy;
 }
 
@@ -39,10 +39,10 @@ const SORT_OPTIONS: { value: SortBy; label: string }[] = [
 ];
 
 // The API bounds are inclusive, hence the .99 upper limits.
-const PRICE_BANDS: { label: string; min?: number; max?: number }[] = [
-  { label: 'Moins de 60 DT', max: 59.99 },
-  { label: '60 – 100 DT', min: 60, max: 99.99 },
-  { label: 'Plus de 100 DT', min: 100 },
+const PRICE_BANDS: { label: string; range: string }[] = [
+  { label: 'Moins de 60 DT', range: '0-59.99' },
+  { label: '60 – 100 DT', range: '60-99.99' },
+  { label: 'Plus de 100 DT', range: '100-' },
 ];
 
 const GRID = 'grid grid-cols-2 gap-5 xl:grid-cols-3';
@@ -125,7 +125,7 @@ function BouquetsContent() {
     // The header search form lands here with ?search=…
     search: searchParams.get('search') ?? '',
     categories: [],
-    priceBand: null,
+    priceBands: [],
     sortBy: 'newest',
   });
 
@@ -151,8 +151,6 @@ function BouquetsContent() {
     return () => clearTimeout(timer);
   }, [filters.search]);
 
-  const band = filters.priceBand === null ? null : PRICE_BANDS[filters.priceBand];
-
   const {
     data,
     fetchNextPage,
@@ -163,8 +161,7 @@ function BouquetsContent() {
   } = useBouquets({
     search: debouncedSearch,
     categories: filters.categories,
-    minPrice: band?.min,
-    maxPrice: band?.max,
+    priceRanges: filters.priceBands.map((index) => PRICE_BANDS[index].range),
     sortBy: filters.sortBy,
   });
 
@@ -180,7 +177,9 @@ function BouquetsContent() {
   const togglePriceBand = (index: number) => {
     setFilters((prev) => ({
       ...prev,
-      priceBand: prev.priceBand === index ? null : index,
+      priceBands: prev.priceBands.includes(index)
+        ? prev.priceBands.filter((band) => band !== index)
+        : [...prev.priceBands, index].sort((a, b) => a - b),
     }));
   };
 
@@ -189,7 +188,7 @@ function BouquetsContent() {
       ...prev,
       search: '',
       categories: [],
-      priceBand: null,
+      priceBands: [],
     }));
   };
 
@@ -203,15 +202,11 @@ function BouquetsContent() {
       label: categoryNames.get(id) ?? '',
       remove: () => toggleCategory(id),
     })),
-    ...(band && filters.priceBand !== null
-      ? [
-          {
-            key: 'price',
-            label: band.label,
-            remove: () => togglePriceBand(filters.priceBand as number),
-          },
-        ]
-      : []),
+    ...filters.priceBands.map((index) => ({
+      key: `price-${index}`,
+      label: PRICE_BANDS[index].label,
+      remove: () => togglePriceBand(index),
+    })),
   ];
 
   return (
@@ -265,7 +260,7 @@ function BouquetsContent() {
                 <FilterCheckbox
                   key={priceBand.label}
                   label={priceBand.label}
-                  checked={filters.priceBand === index}
+                  checked={filters.priceBands.includes(index)}
                   onChange={() => togglePriceBand(index)}
                 />
               ))}
