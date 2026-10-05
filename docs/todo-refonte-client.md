@@ -9,14 +9,26 @@ Le fichier `todo.md` à la racine (sécurité avant mise en production) reste s�
 
 ## E0 — Filet de sécurité
 
-- [ ] **E0-1 · Captures de référence.** Capturer chaque route en 390 px et 1440 px, interrupteur ouvert : `/`, `/bouquets`, `/categories`, `/contact`, `/panier` (vide et rempli), `/checkout` (4 étapes), `/order-verify`, `/order-confirmation/<n°>`, `/cgv`, `/livraison`, `/politique-de-confidentialite`.
-  *Fait quand :* les captures sont rangées hors dépôt ou dans un dossier ignoré, et datées.
-- [ ] **E0-2 · Tests de fumée.** Installer Playwright dans `apps/client`. Un test par route publique : la page répond, le titre principal est présent, aucune erreur console.
-  *Fait quand :* `pnpm --filter client test:smoke` passe sur `develop`.
-- [ ] **E0-3 · Parcours de commande en test.** Un test : carte produit → panier → checkout → confirmation, API simulée.
-  *Fait quand :* le test passe. Il servira de témoin pendant toute la période où le parcours est masqué.
-- [ ] **E0-4 · Deux modes.** Les tests de fumée se lancent avec `NEXT_PUBLIC_ORDERING_ENABLED` à `true` puis à `false`.
-  *Fait quand :* un script lance les deux passes. La passe « fermé » échouera jusqu'à E1, c'est attendu.
+Fait sur `chore/client-smoke-tests`. Tout tourne sur une API simulée (`e2e/support/api.ts`) : ni backend ni base requis.
+
+| Commande (dans `apps/client`) | Rôle |
+|---|---|
+| `pnpm test:smoke` | Tests de fumée et parcours de commande, interrupteur ouvert puis fermé. |
+| `pnpm test:visual` | Compare chaque écran à sa capture de référence, en 390 px et 1440 px. |
+| `pnpm test:visual:update` | Remplace les captures de référence, après un changement visuel voulu. |
+
+- [x] **E0-1 · Captures de référence** : 14 écrans × 2 largeurs dans `e2e/__screenshots__/`, comparées automatiquement.
+- [x] **E0-2 · Tests de fumée** : chaque route publique répond et affiche son titre ; aucune erreur dans la page, aucun appel d’API imprévu.
+- [x] **E0-3 · Parcours de commande** : carte produit → panier → checkout → confirmation, et suivi de commande.
+- [x] **E0-4 · Deux modes** : `E2E_ORDERING=closed` construit et teste le site fermé. Les 6 tests du mode vitrine sont écrits et en attente (`test.fixme`) : les activer est la première tâche d’E1.
+
+Relevé pendant E0 :
+
+- **Corrigé** — au checkout, « Suivant » à l’étape 3 validait la commande sans afficher le récapitulatif de l’étape 4.
+- Le texte courant s’affiche dans la police serif par défaut du navigateur : Inter n’est pas appliquée (confirme E2-1).
+- Le logo du pied de page est presque invisible sur le fond vert (E3-2).
+- `public/logo.svg` pèse 486 Ko (E3-0).
+- Le checkout ne propose que le paiement à la livraison ; le virement bancaire existe dans la validation et les CGV mais pas à l’écran (E4-5).
 
 ## E1 — Mode vitrine
 
