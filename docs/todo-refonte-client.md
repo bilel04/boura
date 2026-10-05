@@ -1,0 +1,130 @@
+# TODO — Vitrine, refonte et réouverture de la commande
+
+Suivi tâche par tâche de la [roadmap](roadmap.md). Chaque tâche tient en une PR, sauf mention contraire.
+Les chemins sont relatifs à `apps/client/` quand rien n'est précisé.
+
+Le fichier `todo.md` à la racine (sécurité avant mise en production) reste séparé ; E4 y renvoie.
+
+---
+
+## E0 — Filet de sécurité
+
+- [ ] **E0-1 · Captures de référence.** Capturer chaque route en 390 px et 1440 px, interrupteur ouvert : `/`, `/bouquets`, `/categories`, `/contact`, `/panier` (vide et rempli), `/checkout` (4 étapes), `/order-verify`, `/order-confirmation/<n°>`, `/cgv`, `/livraison`, `/politique-de-confidentialite`.
+  *Fait quand :* les captures sont rangées hors dépôt ou dans un dossier ignoré, et datées.
+- [ ] **E0-2 · Tests de fumée.** Installer Playwright dans `apps/client`. Un test par route publique : la page répond, le titre principal est présent, aucune erreur console.
+  *Fait quand :* `pnpm --filter client test:smoke` passe sur `develop`.
+- [ ] **E0-3 · Parcours de commande en test.** Un test : carte produit → panier → checkout → confirmation, API simulée.
+  *Fait quand :* le test passe. Il servira de témoin pendant toute la période où le parcours est masqué.
+- [ ] **E0-4 · Deux modes.** Les tests de fumée se lancent avec `NEXT_PUBLIC_ORDERING_ENABLED` à `true` puis à `false`.
+  *Fait quand :* un script lance les deux passes. La passe « fermé » échouera jusqu'à E1, c'est attendu.
+
+## E1 — Mode vitrine
+
+Spec : [spec-mode-vitrine.md](spec-mode-vitrine.md)
+
+**Interrupteur**
+
+- [ ] **E1-1 · `src/lib/features.ts`** exportant `ORDERING_ENABLED`. Ajouter les deux variables à `.env.example` et corriger `NEXT_PUBLIC_GA_MEASUREMENT_ID` → `NEXT_PUBLIC_GA_ID` (C8).
+- [ ] **E1-2 · Backend : `OrderingEnabledGuard`** sur `POST /orders` public, réponse `503`. Test unitaire du garde.
+  *Fait quand :* `POST /api/orders` renvoie `503` fermé et `201` ouvert ; `/admin/orders/walk-in` fonctionne dans les deux cas.
+
+**Masquage**
+
+- [ ] **E1-3 · Extraire `AddToCartButton`** de `components/cards/product-card.tsx`, sans changement de comportement. `ProductCard` n'importe plus `useCart`.
+  *Fait quand :* interrupteur ouvert, les captures de la carte sont identiques.
+- [ ] **E1-4 · `PurchaseAction` et `OrderingSoonNotice`** dans `components/commerce/`. Brancher `PurchaseAction` dans `ProductCard`.
+- [ ] **E1-5 · En-tête et pied de page.** Panier et « Suivre ma commande » conditionnés ; « CGV » conditionné dans le pied de page.
+- [ ] **E1-6 · Groupe de routes `app/(commande)/`** contenant `panier`, `checkout`, `order-verify` et `order-confirmation`, avec un `layout.tsx` qui redirige vers `/commande-en-ligne`. Lire d'abord la doc Next 16 embarquée (`node_modules/next/dist/docs/`).
+  *Fait quand :* les URL sont inchangées, et les quatre `page.tsx` n'ont dans le diff rien d'autre que leur déplacement.
+- [ ] **E1-7 · Backend : réactiver `RateLimitGuard`** dans `app.module.ts` — voir `todo.md` à la racine. Le formulaire de contact est public dès M1.
+  *Fait quand :* le onzième `POST /api/email` en cinq minutes renvoie `429`.
+
+**Annonce**
+
+- [ ] **E1-8 · Page `/commande-en-ligne`** avec métadonnées.
+- [ ] **E1-9 · Fiche bouquet `app/bouquets/[slug]/page.tsx`** (C1) : composant serveur, données de `GET /bouquets/slug/:slug`, galerie, description, prix, `PurchaseAction`, `generateMetadata`, 404 propre si le slug est inconnu.
+- [ ] **E1-10 · Contact pré-rempli** par `?bouquet=<slug>`.
+
+**Corrections**
+
+- [ ] **E1-11 · Liens morts** : `/about` dans le pied de page (C2), bouton de recherche de l'en-tête (C3).
+- [ ] **E1-12 · Filtre de catégorie par slug** dans `app/bouquets/page.tsx` (C4).
+- [ ] **E1-13 · Données structurées et textes** : JSON-LD de l'accueil (C5), `alt` du logo (C6), description et Open Graph de `layout.tsx` selon le mode, `noindex` conditionnel sur `/cgv`.
+- [ ] **E1-14 · `robots.txt` et `sitemap.ts`** (C9) : exclure les pages de commande ; ajouter pages légales, `/commande-en-ligne` et bouquets.
+- [ ] **E1-15 · `BOUQUETS_PAGE_SIZE`** (C7) : confirmer la valeur voulue.
+
+**Clôture**
+
+- [ ] **E1-16 · Recette** du § 10 de la spec, dans les deux modes.
+- [ ] **E1-17 · Mise en ligne M1** : variables posées sur Netlify et Render, toutes deux fermées.
+
+## E2 — Fondations design
+
+Spec : [spec-refonte-design-client.md](spec-refonte-design-client.md) § 3 à § 5
+
+- [ ] **E2-1 · Confirmer l'état des lieux** en inspectant le CSS généré : `tailwind.config.ts` non chargé, `bg-primary` invalide.
+- [ ] **E2-2 · Tokens dans `globals.css`** : un seul format de couleur, familles du § 5.1, `font-heading` et `font-body` reliées à `next/font`. Retirer le bloc `.dark`.
+- [ ] **E2-3 · Supprimer `tailwind.config.ts`** après reprise de ce qui sert ; mettre `components.json` à jour.
+- [ ] **E2-4 · Migration des couleurs — composants** (`components/**`).
+- [ ] **E2-5 · Migration des couleurs — pages vitrine** (`app/page.tsx`, `bouquets`, `categories`, `contact`, pages légales).
+- [ ] **E2-6 · Migration des couleurs — écrans de commande** (`panier`, `checkout`, `order-confirmation`, `OrderVerifyClient`, `order-timeline`). Interrupteur ouvert pour vérifier.
+- [ ] **E2-7 · Migration des `fontFamily` en ligne** vers `font-heading` (16 fichiers).
+  *Fait quand, pour E2-4 à E2-7 :* captures identiques, et la recherche du § 5.2 ne renvoie rien.
+- [ ] **E2-8 · `Button`** adapté aux tokens, branché sur une page.
+- [ ] **E2-9 · `Container`, `Section`, `PageShell`** ; suppression des 12 marges de compensation de l'en-tête.
+- [ ] **E2-10 · `PageHeader`** ; remplacement dans les cinq pages concernées.
+- [ ] **E2-11 · `Field`, `Input`, `Textarea`, `Select`** ; branchement sur `contact`.
+- [ ] **E2-12 · `LegalPage`** ; branchement sur une des trois pages légales.
+- [ ] **E2-13 · Recette de fin d'E2** (§ 9 de la spec).
+
+## E3 — Refonte des pages vitrine
+
+Spec : [spec-refonte-design-client.md](spec-refonte-design-client.md) § 6 à § 8
+
+- [ ] **E3-0 · Importer les éléments de la maquette « Accueil v3 »** : logo (`assets/logo-boura.png`), photo du bandeau, police Jost via `next/font`.
+- [ ] **E3-1 · Tokens mis aux valeurs de la maquette** (§ 6.1 de la spec).
+- [ ] **E3-2 · En-tête et pied de page.**
+- [ ] **E3-3 · Accueil** selon la maquette, blocs du § 6.2 de la spec : composant serveur, image du bandeau en local, textes « Djerba ».
+- [ ] **E3-4 · Liste des bouquets.**
+- [ ] **E3-5 · Fiche bouquet** : pas de maquette, à déduire du système de l'accueil et à faire valider avant les pages suivantes. JSON-LD `Product`.
+- [ ] **E3-6 · Catégories** : composant serveur.
+- [ ] **E3-7 · Contact.**
+- [ ] **E3-8 · Page d'annonce** : textes définitifs.
+- [ ] **E3-9 · Pages légales** : `cgv`, `livraison`, `politique-de-confidentialite` sur `LegalPage`, texte inchangé.
+- [ ] **E3-10 · Cookies et états** : bannière, modale, vide, erreur, chargement.
+- [ ] **E3-11 · Textes alignés** : Djerba partout (D6) ; « Satisfait ou relivré » et « Livraison 7j/7 » écrits dans les CGV et la page Livraison (D9).
+- [ ] **E3-12 · Recette de fin d'E3** et mise en ligne M2.
+
+## E4 — Réouverture de la commande
+
+Spec : [spec-mode-vitrine.md](spec-mode-vitrine.md) § 8
+
+**Prérequis backend**
+
+- [ ] **E4-1 · Prix recalculés côté serveur** dans `OrdersService.create` : le total vient des prix en base, pas du `unitPrice` reçu. Test couvrant un prix falsifié.
+- [ ] **E4-2 · CSRF / `SameSite`** — voir `todo.md` à la racine, étape 1.
+
+**Écrans**
+
+- [ ] **E4-4 · Panier** au style, avec les composants de base.
+- [ ] **E4-5 · Checkout** au style (855 lignes : découper en un composant par étape au passage).
+- [ ] **E4-6 · Confirmation et suivi de commande** au style.
+- [ ] **E4-7 · `AddToCartButton`** au style de la maquette (bouton « Ajouter » de la carte) ; panier et « Ma commande » dans l'en-tête.
+- [ ] **E4-8 · Supprimer `src/stores/cart-store.ts`** s'il est toujours inutilisé (C10).
+
+**Ouverture**
+
+- [ ] **E4-9 · CGV relues** par un juriste.
+- [ ] **E4-10 · Tests de fumée et parcours de commande verts**, interrupteur ouvert, sur un environnement de préproduction.
+- [ ] **E4-11 · Bascule** : backend d'abord, puis client, puis commande de test en production.
+- [ ] **E4-12 · Après bascule** : rediriger `/commande-en-ligne` vers `/bouquets`, rétablir les textes « commandez en ligne », vérifier l'indexation des CGV.
+
+## E5 — Évolutions du catalogue (après M3)
+
+Une spec par ligne avant de commencer.
+
+- [ ] **E5-1 · Recherche guidée** : occasion, zone de Djerba, date.
+- [ ] **E5-2 · Couleur des bouquets** : attribut, saisie dans l'admin, filtre.
+- [ ] **E5-3 · Promotions et étiquettes** : prix barré, « Nouveau », « Livrable aujourd'hui », « Vase offert ».
+- [ ] **E5-4 · Lettre d'information.**
+- [ ] **E5-5 · Compte client.**
