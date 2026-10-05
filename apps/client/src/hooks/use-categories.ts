@@ -11,16 +11,20 @@ export interface Category {
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
-  /** Bouquets disponibles ; renvoyé par la liste, pas par `/categories/:slug`. */
-  bouquetCount?: number;
+}
+
+/** Catégorie telle que la renvoie la liste `/categories` (pas `/categories/:slug`). */
+export interface CategoryListItem extends Category {
+  /** Nombre de bouquets disponibles. */
+  bouquetCount: number;
   /** Plus petit prix parmi ces bouquets, `null` si aucun prix n'est connu. */
-  minPrice?: number | null;
+  minPrice: number | null;
 }
 
 export function useCategories() {
   return useQuery({
     queryKey: ["categories"],
-    queryFn: () => get<Category[]>("/categories"),
+    queryFn: () => get<CategoryListItem[]>("/categories"),
   });
 }
 

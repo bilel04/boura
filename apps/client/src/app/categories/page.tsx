@@ -130,7 +130,7 @@ export default function CategoriesPage() {
                         {category.description}
                       </p>
                     )}
-                    {!!category.bouquetCount && (
+                    {category.bouquetCount > 0 && (
                       <p className="text-sm text-subtle">
                         {category.bouquetCount} bouquet
                         {category.bouquetCount > 1 ? 's' : ''}

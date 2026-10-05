@@ -94,8 +94,8 @@ test.describe("public pages", () => {
       await expect(page.getByRole("heading", { name: category.name })).toBeVisible();
     }
 
-    await expect(page.getByText("4 bouquets · dès 65,00 TND")).toBeVisible();
-    await expect(page.getByText("1 bouquet · dès 45,00 TND")).toBeVisible();
+    await expect(page.getByText("3 bouquets · dès 65,00 TND")).toBeVisible();
+    await expect(page.getByText("1 bouquet · dès 120,00 TND")).toBeVisible();
     // The third category has no available bouquet: no count line at all.
     await expect(page.getByText(/\d+ bouquets? ·|^\d+ bouquets?$/)).toHaveCount(2);
   });

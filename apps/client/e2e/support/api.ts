@@ -1,5 +1,5 @@
 import type { Page, Route } from "@playwright/test";
-import type { Category } from "../../src/hooks/use-categories";
+import type { CategoryListItem } from "../../src/hooks/use-categories";
 import type { DeliveryZone } from "../../src/hooks/use-delivery-zones";
 import {
   DeliveryType,
@@ -15,7 +15,13 @@ import { MOCK_API_URL } from "./env";
 const IMAGE = "/web-app-manifest-512x512.png";
 const DATE = "2026-01-15T10:00:00.000Z";
 
-function bouquet(n: number, name: string, price: number, isFeatured: boolean): Bouquet {
+function bouquet(
+  n: number,
+  name: string,
+  price: number,
+  isFeatured: boolean,
+  categoryId: string,
+): Bouquet {
   return {
     id: `b${n}`,
     name,
@@ -25,7 +31,7 @@ function bouquet(n: number, name: string, price: number, isFeatured: boolean): B
     isFeatured,
     status: "available",
     isAvailable: true,
-    categoryId: "c1",
+    categoryId,
     compositions: [],
     price,
     effectivePrice: price,
@@ -34,19 +40,15 @@ function bouquet(n: number, name: string, price: number, isFeatured: boolean): B
 }
 
 export const BOUQUETS: Bouquet[] = [
-  bouquet(1, "Rosee du Matin", 89, true),
-  bouquet(2, "Champetre", 65, true),
-  bouquet(3, "Tendresse", 75, true),
-  bouquet(4, "Eclat Royal", 120, false),
+  bouquet(1, "Rosee du Matin", 89, true, "c1"),
+  bouquet(2, "Champetre", 65, true, "c1"),
+  bouquet(3, "Tendresse", 75, true, "c1"),
+  bouquet(4, "Eclat Royal", 120, false, "c2"),
 ];
 
-function category(
-  n: number,
-  name: string,
-  slug: string,
-  bouquetCount: number,
-  minPrice: number | null,
-): Category {
+// The count and starting price come from BOUQUETS, as the backend derives them.
+function category(n: number, name: string, slug: string): CategoryListItem {
+  const prices = BOUQUETS.filter((b) => b.categoryId === `c${n}`).map((b) => b.effectivePrice!);
   return {
     id: `c${n}`,
     name,
@@ -57,16 +59,16 @@ function category(
     isActive: true,
     createdAt: DATE,
     updatedAt: DATE,
-    bouquetCount,
-    minPrice,
+    bouquetCount: prices.length,
+    minPrice: prices.length > 0 ? Math.min(...prices) : null,
   };
 }
 
-export const CATEGORIES: Category[] = [
-  category(1, "Mariage", "mariage", 4, 65),
-  category(2, "Anniversaire", "anniversaire", 1, 45),
+export const CATEGORIES: CategoryListItem[] = [
+  category(1, "Mariage", "mariage"),
+  category(2, "Anniversaire", "anniversaire"),
   // No available bouquet: the card shows no count line.
-  category(3, "Fête des Mères", "fete-des-meres", 0, null),
+  category(3, "Fête des Mères", "fete-des-meres"),
 ];
 
 export const ZONES: DeliveryZone[] = [
