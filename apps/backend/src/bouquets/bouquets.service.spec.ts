@@ -3,11 +3,10 @@ import { ConflictException, NotFoundException } from '@nestjs/common';
 import { getRepositoryToken } from '@nestjs/typeorm';
 
 import { BouquetsService } from './bouquets.service';
-import { Bouquet } from './entities/bouquet.entity';
+import { Bouquet, BouquetStatus } from './entities/bouquet.entity';
 import { BouquetComposition } from './entities/bouquet-composition.entity';
 import { Product } from '../products/entities/product.entity';
 import { Category } from '../categories/entities/category.entity';
-import { RedisService } from 'src/redis/redis.service';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -42,15 +41,9 @@ const mockCompositionsRepo = {
 const mockProductsRepo = { findOne: jest.fn() };
 const mockCategoriesRepo = { findOne: jest.fn() };
 
-const mockRedisService = {
-  get: jest.fn().mockResolvedValue(null),
-  set: jest.fn().mockResolvedValue(undefined),
-  del: jest.fn().mockResolvedValue(undefined),
-};
-
 // ── Suite ─────────────────────────────────────────────────────────────────────
 
-describe('BouquetsService — cache invalidation', () => {
+describe('BouquetsService', () => {
   let service: BouquetsService;
 
   beforeEach(async () => {
@@ -63,51 +56,36 @@ describe('BouquetsService — cache invalidation', () => {
         { provide: getRepositoryToken(BouquetComposition), useValue: mockCompositionsRepo },
         { provide: getRepositoryToken(Product), useValue: mockProductsRepo },
         { provide: getRepositoryToken(Category), useValue: mockCategoriesRepo },
-        { provide: RedisService, useValue: mockRedisService },
       ],
     }).compile();
 
     service = module.get<BouquetsService>(BouquetsService);
 
-    // findOne toujours depuis DB (cache vide) par défaut
     mockBouquetsRepo.findOne.mockResolvedValue(makeBouquet());
     mockBouquetsRepo.update.mockResolvedValue(undefined);
+  });
+
+  // ── findOne() ─────────────────────────────────────────────────────────────
+
+  describe('findOne()', () => {
+    it('lit toujours le bouquet en base', async () => {
+      await service.findOne('bouquet-uuid');
+      await service.findOne('bouquet-uuid');
+
+      expect(mockBouquetsRepo.findOne).toHaveBeenCalledTimes(2);
+    });
   });
 
   // ── update() ──────────────────────────────────────────────────────────────
 
   describe('update()', () => {
-    it('invalide bouquet:{id} après la mise à jour', async () => {
+    it('enregistre la mise à jour et relit le bouquet', async () => {
       await service.update('bouquet-uuid', { name: 'Nouveau nom' });
 
-      expect(mockRedisService.del).toHaveBeenCalledWith('bouquet:bouquet-uuid');
-    });
-
-    it('invalide bouquets:featured après la mise à jour', async () => {
-      await service.update('bouquet-uuid', { name: 'Nouveau nom' });
-
-      expect(mockRedisService.del).toHaveBeenCalledWith('bouquets:featured');
-    });
-
-    it('invalide le cache AVANT d\'appeler findOne de retour', async () => {
-      const callOrder: string[] = [];
-
-      mockRedisService.del.mockImplementation(async () => {
-        callOrder.push('del');
-      });
-      // Le 2e findOne (retour) doit arriver après les del
-      mockBouquetsRepo.findOne
-        .mockResolvedValueOnce(makeBouquet()) // existence check
-        .mockImplementationOnce(async () => {
-          callOrder.push('findOne-return');
-          return makeBouquet();
-        });
-
-      await service.update('bouquet-uuid', { name: 'test' });
-
-      const delIndex = callOrder.indexOf('del');
-      const findOneIndex = callOrder.indexOf('findOne-return');
-      expect(delIndex).toBeLessThan(findOneIndex);
+      expect(mockBouquetsRepo.update).toHaveBeenCalledWith(
+        'bouquet-uuid',
+        expect.objectContaining({ name: 'Nouveau nom' }),
+      );
     });
 
     it('lève NotFoundException si le bouquet est introuvable', async () => {
@@ -116,7 +94,7 @@ describe('BouquetsService — cache invalidation', () => {
       await expect(service.update('bad-id', { name: 'x' })).rejects.toThrow(
         NotFoundException,
       );
-      expect(mockRedisService.del).not.toHaveBeenCalled();
+      expect(mockBouquetsRepo.update).not.toHaveBeenCalled();
     });
 
     it('lève NotFoundException si la catégorie cible est introuvable', async () => {
@@ -125,23 +103,20 @@ describe('BouquetsService — cache invalidation', () => {
       await expect(
         service.update('bouquet-uuid', { categoryId: 'bad-cat' }),
       ).rejects.toThrow(NotFoundException);
-      expect(mockRedisService.del).not.toHaveBeenCalled();
+      expect(mockBouquetsRepo.update).not.toHaveBeenCalled();
     });
   });
 
   // ── remove() ──────────────────────────────────────────────────────────────
 
   describe('remove()', () => {
-    it('invalide bouquet:{id} après soft-delete', async () => {
+    it('masque le bouquet (out_of_stock, retiré des coups de cœur)', async () => {
       await service.remove('bouquet-uuid');
 
-      expect(mockRedisService.del).toHaveBeenCalledWith('bouquet:bouquet-uuid');
-    });
-
-    it('invalide bouquets:featured après soft-delete', async () => {
-      await service.remove('bouquet-uuid');
-
-      expect(mockRedisService.del).toHaveBeenCalledWith('bouquets:featured');
+      expect(mockBouquetsRepo.update).toHaveBeenCalledWith('bouquet-uuid', {
+        isFeatured: false,
+        status: BouquetStatus.OUT_OF_STOCK,
+      });
     });
 
     it('lève NotFoundException si le bouquet est introuvable', async () => {
@@ -149,7 +124,6 @@ describe('BouquetsService — cache invalidation', () => {
 
       await expect(service.remove('bad-id')).rejects.toThrow(NotFoundException);
       expect(mockBouquetsRepo.update).not.toHaveBeenCalled();
-      expect(mockRedisService.del).not.toHaveBeenCalled();
     });
   });
 
@@ -163,16 +137,10 @@ describe('BouquetsService — cache invalidation', () => {
       mockCompositionsRepo.save.mockResolvedValue({ id: 'comp-uuid' });
     });
 
-    it('invalide bouquet:{id} après ajout de composition', async () => {
+    it('enregistre la composition', async () => {
       await service.addComposition('bouquet-uuid', { productId: 'prod-uuid', quantity: 2 });
 
-      expect(mockRedisService.del).toHaveBeenCalledWith('bouquet:bouquet-uuid');
-    });
-
-    it('invalide bouquets:featured après ajout de composition', async () => {
-      await service.addComposition('bouquet-uuid', { productId: 'prod-uuid', quantity: 2 });
-
-      expect(mockRedisService.del).toHaveBeenCalledWith('bouquets:featured');
+      expect(mockCompositionsRepo.save).toHaveBeenCalled();
     });
 
     it('lève ConflictException si le produit est déjà dans le bouquet', async () => {
@@ -181,7 +149,7 @@ describe('BouquetsService — cache invalidation', () => {
       await expect(
         service.addComposition('bouquet-uuid', { productId: 'prod-uuid', quantity: 1 }),
       ).rejects.toThrow(ConflictException);
-      expect(mockRedisService.del).not.toHaveBeenCalled();
+      expect(mockCompositionsRepo.save).not.toHaveBeenCalled();
     });
   });
 
@@ -198,16 +166,10 @@ describe('BouquetsService — cache invalidation', () => {
       mockCompositionsRepo.remove.mockResolvedValue(undefined);
     });
 
-    it('invalide bouquet:{id} après suppression de composition', async () => {
+    it('supprime la composition', async () => {
       await service.removeComposition('bouquet-uuid', 'prod-uuid');
 
-      expect(mockRedisService.del).toHaveBeenCalledWith('bouquet:bouquet-uuid');
-    });
-
-    it('invalide bouquets:featured après suppression de composition', async () => {
-      await service.removeComposition('bouquet-uuid', 'prod-uuid');
-
-      expect(mockRedisService.del).toHaveBeenCalledWith('bouquets:featured');
+      expect(mockCompositionsRepo.remove).toHaveBeenCalled();
     });
 
     it('lève NotFoundException si la composition est introuvable', async () => {
@@ -216,7 +178,7 @@ describe('BouquetsService — cache invalidation', () => {
       await expect(
         service.removeComposition('bouquet-uuid', 'bad-prod'),
       ).rejects.toThrow(NotFoundException);
-      expect(mockRedisService.del).not.toHaveBeenCalled();
+      expect(mockCompositionsRepo.remove).not.toHaveBeenCalled();
     });
   });
 });

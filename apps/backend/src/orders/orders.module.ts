@@ -1,7 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { DeliveryZone } from 'src/delivery-zones/entities/delivery-zone.entity';
-import { RedisModule } from 'src/redis/redis.module';
 import { Order } from './entities/order.entity';
 import {
   OrdersAdminController,
@@ -16,7 +15,6 @@ import { EmailsModule } from 'src/email/email.module';
 @Module({
   imports: [
     TypeOrmModule.forFeature([Order, DeliveryZone, OrderPayment]),
-    RedisModule,
     DeliveryZonesModule,
     ProductsModule,
     EmailsModule,

@@ -13,7 +13,6 @@ import { CreateBouquetDto } from './dto/create-bouquet.dto';
 import { UpdateBouquetDto } from './dto/update-bouquet.dto';
 import { BouquetComposition } from './entities/bouquet-composition.entity';
 import { Bouquet, BouquetStatus } from './entities/bouquet.entity';
-import { RedisService } from 'src/redis/redis.service';
 
 export const BOUQUET_SORT_OPTIONS = [
   'price_asc',
@@ -72,7 +71,6 @@ export class BouquetsService {
     private readonly productsRepository: Repository<Product>,
     @InjectRepository(Category)
     private readonly categoriesRepository: Repository<Category>,
-    private readonly redisService: RedisService,
   ) {}
 
   async findAllAdmin(params: FindAllAdminParams) {
@@ -142,14 +140,6 @@ export class BouquetsService {
       sortBy = 'newest',
     } = params;
 
-    const cacheKey = `bouquets:${JSON.stringify(params)}`;
-
-    const cached = await this.redisService.get(cacheKey);
-
-    if (cached) {
-      return cached;
-    }
-
     // Query builder
     const query = this.bouquetsRepository
       .createQueryBuilder('bouquet')
@@ -209,22 +199,6 @@ export class BouquetsService {
 
     const totalPages = Math.ceil(total / limit);
 
-    // 3. Set cache (5 minutes)
-    await this.redisService.set(
-      cacheKey,
-      {
-        data,
-        pagination: {
-          page,
-          limit,
-          total,
-          totalPages,
-          hasMore: page < totalPages,
-        },
-      },
-      300,
-    );
-
     return {
       data,
       pagination: {
@@ -239,10 +213,6 @@ export class BouquetsService {
 
   // Public: Liste bouquets actifs (optionnel: filter par catégorie)
   async findAllPublic(categorySlug?: string): Promise<Bouquet[]> {
-    const cacheKey = `bouquets:public:${categorySlug ?? 'all'}`;
-    const cached: Bouquet[] | null = await this.redisService.get(cacheKey);
-    if (cached) return cached;
-
     const queryBuilder = this.bouquetsRepository
       .createQueryBuilder('bouquet')
       .leftJoinAndSelect('bouquet.category', 'category')
@@ -261,34 +231,23 @@ export class BouquetsService {
       .addOrderBy('bouquet.created_at', 'DESC')
       .getMany();
 
-    await this.redisService.set(cacheKey, result, 300); // 5 min
     return result;
   }
 
   // Public: Bouquets featured
   async findFeatured(): Promise<Bouquet[]> {
-    const cacheKey = 'bouquets:featured';
-
-    const cached: Bouquet[] | null = await this.redisService.get(cacheKey);
-    if (cached) return cached;
-
     const featuredBouquets = await this.bouquetsRepository.find({
       where: { isFeatured: true, status: BouquetStatus.AVAILABLE },
       relations: ['category', 'compositions', 'compositions.product'],
       order: { createdAt: 'DESC' },
       take: 6, // Max 6 featured
     });
-    await this.redisService.set(cacheKey, featuredBouquets, 600); // 10 min
 
     return featuredBouquets;
   }
 
   // Admin: Recherche bouquets pour autocomplete (avec calculatedPrice)
   async searchAdmin(q: string, page: number, limit: number) {
-    const cacheKey = `bouquets:search:${q}:${page}:${limit}`;
-    const cached = await this.redisService.get<SearchAdminResult>(cacheKey);
-    if (cached) return cached;
-
     // Factories partagées — évite de dupliquer les conditions WHERE
     const buildBase = () =>
       this.bouquetsRepository
@@ -335,16 +294,10 @@ export class BouquetsService {
       },
     };
 
-    await this.redisService.set(cacheKey, result, 30); // 30s — autocomplete
     return result;
   }
 
   async findOne(id: string): Promise<Bouquet> {
-    const cacheKey = `bouquet:${id}`;
-
-    const cached: Bouquet | null = await this.redisService.get(cacheKey);
-    if (cached) return cached;
-
     const bouquet = await this.bouquetsRepository.findOne({
       where: { id },
       relations: ['category', 'compositions', 'compositions.product'],
@@ -354,17 +307,10 @@ export class BouquetsService {
       throw new NotFoundException(`Bouquet avec ID ${id} introuvable`);
     }
 
-    await this.redisService.set(cacheKey, bouquet, 600); // 10 min
-
     return bouquet;
   }
 
   async findBySlug(slug: string): Promise<Bouquet> {
-    const cacheKey = `bouquet:slug:${slug}`;
-
-    const cached: Bouquet | null = await this.redisService.get(cacheKey);
-    if (cached) return cached;
-
     const bouquet = await this.bouquetsRepository.findOne({
       where: { slug },
       relations: ['category', 'compositions', 'compositions.product'],
@@ -373,8 +319,6 @@ export class BouquetsService {
     if (!bouquet) {
       throw new NotFoundException(`Bouquet avec slug "${slug}" introuvable`);
     }
-
-    await this.redisService.set(cacheKey, bouquet, 600);
 
     return bouquet;
   }
@@ -451,12 +395,6 @@ export class BouquetsService {
 
     await this.bouquetsRepository.update(id, updateBouquetDto);
 
-    await Promise.all([
-      this.redisService.del(`bouquet:${id}`),
-      this.redisService.del('bouquets:featured'),
-      this.redisService.del('bouquets:public:all'),
-    ]);
-
     return this.findOne(id);
   }
 
@@ -465,12 +403,6 @@ export class BouquetsService {
 
     await this.bouquetsRepository.update(id, { isFeatured: false, status: BouquetStatus.OUT_OF_STOCK });
     this.logger.log(`Bouquet désactivé: "${bouquet.name}" (ID: ${id})`);
-
-    await Promise.all([
-      this.redisService.del(`bouquet:${id}`),
-      this.redisService.del('bouquets:featured'),
-      this.redisService.del('bouquets:public:all'),
-    ]);
 
     return {
       message: `Bouquet "${bouquet.name}" désactivé avec succès`,
@@ -511,12 +443,6 @@ export class BouquetsService {
 
     const saved = await this.compositionsRepository.save(composition);
 
-    await Promise.all([
-      this.redisService.del(`bouquet:${bouquetId}`),
-      this.redisService.del('bouquets:featured'),
-      this.redisService.del('bouquets:public:all'),
-    ]);
-
     return saved;
   }
 
@@ -538,12 +464,6 @@ export class BouquetsService {
     }
 
     await this.compositionsRepository.remove(composition);
-
-    await Promise.all([
-      this.redisService.del(`bouquet:${bouquetId}`),
-      this.redisService.del('bouquets:featured'),
-      this.redisService.del('bouquets:public:all'),
-    ]);
 
     return {
       message: `Produit "${composition.product.name}" retiré du bouquet`,
