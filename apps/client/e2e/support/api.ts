@@ -40,7 +40,13 @@ export const BOUQUETS: Bouquet[] = [
   bouquet(4, "Eclat Royal", 120, false),
 ];
 
-function category(n: number, name: string, slug: string): Category {
+function category(
+  n: number,
+  name: string,
+  slug: string,
+  bouquetCount: number,
+  minPrice: number | null,
+): Category {
   return {
     id: `c${n}`,
     name,
@@ -51,13 +57,16 @@ function category(n: number, name: string, slug: string): Category {
     isActive: true,
     createdAt: DATE,
     updatedAt: DATE,
+    bouquetCount,
+    minPrice,
   };
 }
 
 export const CATEGORIES: Category[] = [
-  category(1, "Mariage", "mariage"),
-  category(2, "Anniversaire", "anniversaire"),
-  category(3, "Fête des Mères", "fete-des-meres"),
+  category(1, "Mariage", "mariage", 4, 65),
+  category(2, "Anniversaire", "anniversaire", 1, 45),
+  // No available bouquet: the card shows no count line.
+  category(3, "Fête des Mères", "fete-des-meres", 0, null),
 ];
 
 export const ZONES: DeliveryZone[] = [

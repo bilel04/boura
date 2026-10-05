@@ -16,6 +16,7 @@ import { UpdateCategoryDto } from './dto/update-category.dto';
 import { Category } from './entities/category.entity';
 import {
   CategoryWithCountDto,
+  PublicCategoryDto,
   BouquetSummaryDto,
   DeactivateCheckDto,
 } from './dto/category-response.dto';
@@ -34,7 +35,7 @@ export class CategoriesPublicController {
 
   @Public()
   @Get()
-  async findAll(): Promise<Category[]> {
+  async findAll(): Promise<PublicCategoryDto[]> {
     return this.categoriesService.findAllPublic();
   }
 

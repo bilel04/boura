@@ -4,6 +4,7 @@ import { ErrorState } from '@/components/errors/error-state';
 import { Container } from '@/components/ui/container';
 import { PageShell } from '@/components/ui/page-shell';
 import { useCategories } from '@/hooks/use-categories';
+import { formatPrice } from '@/lib/format';
 import { SITE } from '@/lib/site';
 import { cn } from '@/lib/utils';
 import { ArrowRight, ChevronRight, Flower2, Phone } from 'lucide-react';
@@ -127,6 +128,14 @@ export default function CategoriesPage() {
                     {category.description && (
                       <p className="text-[15px] leading-normal text-muted-foreground">
                         {category.description}
+                      </p>
+                    )}
+                    {!!category.bouquetCount && (
+                      <p className="text-sm text-subtle">
+                        {category.bouquetCount} bouquet
+                        {category.bouquetCount > 1 ? 's' : ''}
+                        {category.minPrice != null &&
+                          ` · dès ${formatPrice(category.minPrice)}`}
                       </p>
                     )}
                     <span

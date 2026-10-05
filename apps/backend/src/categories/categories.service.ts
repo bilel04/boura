@@ -7,11 +7,13 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Category } from './entities/category.entity';
-import { Bouquet } from '../bouquets/entities/bouquet.entity';
+import { Bouquet, BouquetStatus } from '../bouquets/entities/bouquet.entity';
+import { effectivePriceSql } from '../bouquets/effective-price';
 import { CreateCategoryDto } from './dto/create-category.dto';
 import { UpdateCategoryDto } from './dto/update-category.dto';
 import {
   CategoryWithCountDto,
+  PublicCategoryDto,
   BouquetSummaryDto,
   DeactivateCheckDto,
 } from './dto/category-response.dto';
@@ -28,13 +30,45 @@ export class CategoriesService {
   ) {}
 
   // Public: Liste catégories actives (pour frontend client)
-  async findAllPublic(): Promise<Category[]> {
-    const result = await this.categoriesRepository.find({
-      where: { isActive: true },
-      order: { displayOrder: 'ASC', name: 'ASC' },
-    });
+  // Le compteur et le prix minimum ne portent que sur les bouquets disponibles,
+  // ceux que la liste publique affiche.
+  async findAllPublic(): Promise<PublicCategoryDto[]> {
+    const { entities, raw } = await this.categoriesRepository
+      .createQueryBuilder('category')
+      .addSelect(
+        (subQuery) =>
+          subQuery
+            .select('COUNT(bouquet.id)', 'cnt')
+            .from(Bouquet, 'bouquet')
+            .where('bouquet.category_id = category.id')
+            .andWhere('bouquet.status = :status'),
+        'bouquetCount',
+      )
+      .addSelect(
+        (subQuery) =>
+          subQuery
+            // Un prix effectif à 0 signifie « prix inconnu » : il ne compte pas
+            .select(`MIN(NULLIF(${effectivePriceSql('bouquet')}, 0))`, 'min')
+            .from(Bouquet, 'bouquet')
+            .where('bouquet.category_id = category.id')
+            .andWhere('bouquet.status = :status'),
+        'minPrice',
+      )
+      .where('category.is_active = :isActive', { isActive: true })
+      .setParameter('status', BouquetStatus.AVAILABLE)
+      .orderBy('category.display_order', 'ASC')
+      .addOrderBy('category.name', 'ASC')
+      .getRawAndEntities();
 
-    return result;
+    return entities.map((entity, index) => {
+      const minPrice = raw[index]?.minPrice;
+
+      return {
+        ...entity,
+        bouquetCount: Number.parseInt(raw[index]?.bouquetCount ?? '0', 10),
+        minPrice: minPrice === null || minPrice === undefined ? null : Number(minPrice),
+      };
+    });
   }
 
   // Admin: Liste toutes les catégories avec le nombre de bouquets liés

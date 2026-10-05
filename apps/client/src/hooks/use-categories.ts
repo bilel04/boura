@@ -11,6 +11,10 @@ export interface Category {
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
+  /** Bouquets disponibles ; renvoyé par la liste, pas par `/categories/:slug`. */
+  bouquetCount?: number;
+  /** Plus petit prix parmi ces bouquets, `null` si aucun prix n'est connu. */
+  minPrice?: number | null;
 }
 
 export function useCategories() {

@@ -138,6 +138,8 @@ Aujourd'hui le prix « réel » n'existe qu'en TypeScript (`Bouquet.calculated_p
 
 ### EC3 — Nombre de bouquets et prix minimum par catégorie
 
+**État (5 octobre 2026) :** développé sur `feature/categories-compteurs`. Vérifié en lecture seule sur la base de développement : compteur et prix minimum concordent avec un calcul indépendant sur les 6 catégories actives (7 bouquets disponibles, 7 en rupture, 3 catégories sans bouquet disponible). Écart avec le texte ci-dessous : les deux agrégats sont des sous-requêtes corrélées dans une seule requête, comme le compteur admin existant, plutôt qu'un `GROUP BY`.
+
 **But :** afficher « 24 bouquets · dès 59 DT » sur les cartes de la page catégories.
 
 **Règle (validée, D1) :** ne compter que les bouquets `available`. C'est ce que montre `/bouquets` ; compter les `on_order` annoncerait des bouquets que le visiteur ne trouverait pas dans la liste.
