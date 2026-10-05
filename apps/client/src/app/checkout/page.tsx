@@ -727,8 +727,11 @@ export default function CheckoutPage() {
                     Précédent
                   </button>
 
+                  {/* Distinct keys: without them React reuses the node and the
+                      click on "Suivant" at step 3 submits the form. */}
                   {currentStep < 4 ? (
                     <button
+                      key="next"
                       type="button"
                       onClick={handleNext}
                       className="flex items-center gap-2 px-6 py-3 bg-[#277475] text-white rounded-lg font-semibold 
@@ -740,6 +743,7 @@ export default function CheckoutPage() {
                     </button>
                   ) : (
                     <button
+                      key="submit"
                       type="submit"
                       disabled={createOrderMutation.isPending}
                       className="flex items-center gap-2 px-8 py-3 bg-[#277475] text-white rounded-lg font-semibold 

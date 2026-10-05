@@ -6,7 +6,12 @@
     "dev": "next dev -p 3001",
     "build": "next build",
     "start": "next start -p 3001",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test:smoke": "pnpm test:smoke:open && pnpm test:smoke:closed",
+    "test:smoke:open": "playwright test --project=smoke",
+    "test:smoke:closed": "cross-env E2E_ORDERING=closed playwright test --project=smoke",
+    "test:visual": "playwright test --project=desktop --project=mobile",
+    "test:visual:update": "playwright test --project=desktop --project=mobile --update-snapshots"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",
@@ -31,11 +36,13 @@
   },
   "devDependencies": {
     "@netlify/plugin-nextjs": "^5.15.9",
+    "@playwright/test": "1.63.0",
     "@tailwindcss/postcss": "^4",
     "@tanstack/react-query-devtools": "^5.91.3",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "cross-env": "^10.1.0",
     "eslint": "^9",
     "eslint-config-next": "16.2.0",
     "tailwindcss": "^4",

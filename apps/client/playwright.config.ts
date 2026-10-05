@@ -1,0 +1,58 @@
+import { defineConfig, devices } from "@playwright/test";
+import { MOCK_API_URL, ORDERING_OPEN } from "./e2e/support/env";
+
+// Each ordering mode gets its own build and port: NEXT_PUBLIC_* is inlined at
+// build time, and Next refuses two instances sharing one output directory.
+const mode = ORDERING_OPEN ? "open" : "closed";
+const port = ORDERING_OPEN ? 3101 : 3102;
+const baseURL = `http://localhost:${port}`;
+
+export default defineConfig({
+  testDir: "./e2e",
+  outputDir: "./e2e/.results",
+  snapshotPathTemplate: "{testDir}/__screenshots__/{projectName}/{arg}{ext}",
+  fullyParallel: true,
+  forbidOnly: !!process.env.CI,
+  retries: 0,
+  reporter: [["list"]],
+  use: {
+    baseURL,
+    locale: "fr-FR",
+    timezoneId: "Africa/Tunis",
+    trace: "retain-on-failure",
+  },
+  projects: [
+    {
+      name: "smoke",
+      testIgnore: /visual\.spec\.ts/,
+      use: { ...devices["Desktop Chrome"] },
+    },
+    {
+      name: "desktop",
+      testMatch: /visual\.spec\.ts/,
+      use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } },
+    },
+    {
+      name: "mobile",
+      testMatch: /visual\.spec\.ts/,
+      use: {
+        ...devices["Desktop Chrome"],
+        viewport: { width: 390, height: 844 },
+        isMobile: true,
+        hasTouch: true,
+      },
+    },
+  ],
+  webServer: {
+    command: `pnpm exec next build && pnpm exec next start -p ${port}`,
+    url: baseURL,
+    timeout: 300_000,
+    reuseExistingServer: false,
+    env: {
+      NEXT_DIST_DIR: `.next-e2e-${mode}`,
+      NEXT_PUBLIC_ORDERING_ENABLED: String(ORDERING_OPEN),
+      NEXT_PUBLIC_API_URL: MOCK_API_URL,
+      NEXT_PUBLIC_GA_ID: "",
+    },
+  },
+});
