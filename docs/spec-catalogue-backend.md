@@ -66,7 +66,7 @@ Fichiers admin concernés pour EC5, EC7, EC8 : `src/schemas/bouquet.schema.ts`, 
 
 ### EC1 — Supprimer le cache du catalogue
 
-**État (5 octobre 2026) :** points 1 à 4 développés, non commités, et étendus à tout le backend (produits, commandes, paiements, tableau de bord) à la demande. Restent les points 5 (test du filtre catégorie) et 6 (index).
+**État (5 octobre 2026) :** terminé côté code. Points 1 à 4 fusionnés (PR #15), étendus à tout le backend (produits, commandes, paiements, tableau de bord). Point 5 : `bouquets.query.spec.ts` vérifie le SQL généré. Point 6 : aucun index n'existait ; migration `AddBouquetListIndexes` ajoutée, **à exécuter sur chaque base** (`npm run migration:run`).
 
 **Décision D7 (validée) :** le catalogue est lu directement en base, sans Redis. Le trafic attendu au lancement est faible, et le cache est la source du défaut C1 (listes périmées jusqu'à 5 minutes après une modification). Sans cache, les epics suivants n'ont plus à gérer d'invalidation.
 
