@@ -1,4 +1,4 @@
-import { DataSource, SelectQueryBuilder } from 'typeorm';
+import { DataSource, Repository, SelectQueryBuilder } from 'typeorm';
 
 import { BouquetsService } from './bouquets.service';
 import { Bouquet } from './entities/bouquet.entity';
@@ -6,6 +6,12 @@ import { BouquetComposition } from './entities/bouquet-composition.entity';
 import { Product } from '../products/entities/product.entity';
 import { Category } from '../categories/entities/category.entity';
 import { effectivePriceSql } from './effective-price';
+import {
+  DEFAULT_POPULARITY_MIN_ORDERS as POPULARITY_MIN_ORDERS,
+  DEFAULT_POPULARITY_WINDOW_DAYS as POPULARITY_WINDOW_DAYS,
+  popularityMinOrders,
+  popularityWindowDays,
+} from './popularity';
 
 // Ces tests vérifient le SQL réellement généré par TypeORM, sans base :
 // les métadonnées sont construites, la requête est interceptée avant exécution.
@@ -43,8 +49,20 @@ describe('BouquetsService — SQL de findAllPaginated', () => {
       .replace(/^SELECT (.*) AS "price" FROM .*$/, '$1');
   });
 
+  // Commandes comptées renvoyées par la requête du seuil de popularité
+  let countedOrders: number;
+  let thresholdQuery: { sql: string; parameters: unknown[] };
+
   beforeEach(() => {
     rows = { entities: [], raw: [] };
+    countedOrders = 0;
+
+    jest
+      .spyOn(Repository.prototype, 'query')
+      .mockImplementation((sql: string, parameters: unknown[] = []) => {
+        thresholdQuery = { sql: sql.replace(/\s+/g, ' '), parameters };
+        return Promise.resolve([{ count: String(countedOrders) }]);
+      });
 
     jest
       .spyOn(SelectQueryBuilder.prototype, 'getRawAndEntities')
@@ -168,6 +186,119 @@ describe('BouquetsService — SQL de findAllPaginated', () => {
     });
   });
 
+  describe('popularité', () => {
+    it('trie par nombre de commandes comptées, puis du plus récent au plus ancien', async () => {
+      countedOrders = POPULARITY_MIN_ORDERS;
+
+      await service.findAllPaginated({ ...page, sortBy: 'popular' });
+
+      expect(captured.sql).toContain('AS "popularity"');
+      expect(captured.sql).toContain(
+        'ORDER BY popularity DESC, "bouquet"."created_at" DESC, "bouquet"."id" ASC',
+      );
+    });
+
+    it('ne compte que les commandes confirmées, en préparation, prêtes ou livrées, des 90 derniers jours', async () => {
+      countedOrders = POPULARITY_MIN_ORDERS;
+
+      await service.findAllPaginated({ ...page, sortBy: 'popular' });
+
+      expect(captured.sql).toContain("o.status IN ('CONFIRMED', 'PREPARING', 'READY', 'DELIVERED')");
+      expect(captured.sql).not.toContain("'DRAFT'");
+      expect(captured.sql).not.toContain("'CANCELLED'");
+      expect(captured.sql).toContain('WHERE oi.bouquet_id = bouquet.id');
+
+      const since = captured.parameters.find((value) => value instanceof Date) as Date;
+      const days = (Date.now() - since.getTime()) / (24 * 60 * 60 * 1000);
+      expect(days).toBeCloseTo(POPULARITY_WINDOW_DAYS, 1);
+    });
+
+    it('se comporte comme newest sous le seuil de commandes', async () => {
+      countedOrders = POPULARITY_MIN_ORDERS - 1;
+
+      await service.findAllPaginated({ ...page, sortBy: 'popular' });
+
+      expect(captured.sql).toContain('ORDER BY "bouquet"."created_at" DESC');
+      expect(captured.sql).not.toContain('popularity');
+    });
+
+    it('active le tri exactement au seuil', async () => {
+      countedOrders = POPULARITY_MIN_ORDERS;
+      await expect(service.isPopularityEnabled()).resolves.toBe(true);
+
+      countedOrders = POPULARITY_MIN_ORDERS - 1;
+      await expect(service.isPopularityEnabled()).resolves.toBe(false);
+    });
+
+    it('compte les commandes distinctes liées à un bouquet, sans les lignes sans bouquet', async () => {
+      await service.isPopularityEnabled();
+
+      expect(thresholdQuery.sql).toContain('COUNT(DISTINCT o.id)');
+      expect(thresholdQuery.sql).toContain('oi.bouquet_id IS NOT NULL');
+      expect(thresholdQuery.parameters).toHaveLength(1);
+    });
+
+    describe('réglages par variables d\'environnement', () => {
+      const saved = {
+        min: process.env.POPULARITY_MIN_ORDERS,
+        days: process.env.POPULARITY_WINDOW_DAYS,
+      };
+
+      afterEach(() => {
+        for (const [name, value] of [
+          ['POPULARITY_MIN_ORDERS', saved.min],
+          ['POPULARITY_WINDOW_DAYS', saved.days],
+        ] as const) {
+          if (value === undefined) delete process.env[name];
+          else process.env[name] = value;
+        }
+      });
+
+      it('garde les valeurs par défaut sans variable, ou avec une valeur invalide', () => {
+        delete process.env.POPULARITY_MIN_ORDERS;
+        delete process.env.POPULARITY_WINDOW_DAYS;
+        expect(popularityMinOrders()).toBe(20);
+        expect(popularityWindowDays()).toBe(90);
+
+        for (const invalid of ['', 'abc', '-3', '2.5']) {
+          process.env.POPULARITY_MIN_ORDERS = invalid;
+          process.env.POPULARITY_WINDOW_DAYS = invalid;
+          expect(popularityMinOrders()).toBe(20);
+          expect(popularityWindowDays()).toBe(90);
+        }
+      });
+
+      it('applique le seuil et la fenêtre configurés', async () => {
+        process.env.POPULARITY_MIN_ORDERS = '5';
+        process.env.POPULARITY_WINDOW_DAYS = '30';
+
+        countedOrders = 5;
+        await expect(service.isPopularityEnabled()).resolves.toBe(true);
+        countedOrders = 4;
+        await expect(service.isPopularityEnabled()).resolves.toBe(false);
+
+        const since = thresholdQuery.parameters[0] as Date;
+        expect((Date.now() - since.getTime()) / (24 * 60 * 60 * 1000)).toBeCloseTo(30, 1);
+      });
+
+      it('propose toujours le tri avec un seuil à 0, et borne la fenêtre à 1 jour', async () => {
+        process.env.POPULARITY_MIN_ORDERS = '0';
+        process.env.POPULARITY_WINDOW_DAYS = '0';
+
+        countedOrders = 0;
+        await expect(service.isPopularityEnabled()).resolves.toBe(true);
+        expect(popularityWindowDays()).toBe(1);
+      });
+    });
+
+    it("n'interroge pas les commandes pour les autres tris", async () => {
+      await service.findAllPaginated({ ...page, sortBy: 'newest' });
+      await service.findAllPaginated({ ...page, sortBy: 'price_asc' });
+
+      expect(Repository.prototype.query).not.toHaveBeenCalled();
+    });
+  });
+
   describe('facettes', () => {
     let categoryQuery: { sql: string; parameters: unknown[] };
     let bandQuery: { sql: string; parameters: unknown[] };
@@ -261,6 +392,14 @@ describe('BouquetsService — SQL de findAllPaginated', () => {
         { range: '60-99.99', label: '60 – 100 DT', count: 8 },
         { range: '100-', label: 'Plus de 100 DT', count: 0 },
       ]);
+    });
+
+    it('indique si le tri par popularité est disponible', async () => {
+      countedOrders = POPULARITY_MIN_ORDERS - 1;
+      await expect(service.getFacets({})).resolves.toMatchObject({ popularEnabled: false });
+
+      countedOrders = POPULARITY_MIN_ORDERS;
+      await expect(service.getFacets({})).resolves.toMatchObject({ popularEnabled: true });
     });
   });
 });

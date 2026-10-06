@@ -1,4 +1,4 @@
-import { BOUQUETS, CATEGORIES } from "./support/api";
+import { BOUQUETS, CATEGORIES, FACETS } from "./support/api";
 import { ORDERING_OPEN } from "./support/env";
 import { expect, test } from "./support/test";
 
@@ -92,6 +92,79 @@ test.describe("public pages", () => {
 
     await list;
     await facets;
+  });
+
+  test("the list sorts on recent bouquets while there are too few orders", async ({ page }) => {
+    const list = page.waitForRequest((request) => /\/bouquets\?/.test(request.url()));
+    await page.goto("/bouquets");
+
+    // The list asks for `popular` without waiting; the API sorts it as `newest`
+    expect(new URL((await list).url()).searchParams.get("sortBy")).toBe("popular");
+    await expect(page.getByLabel("Trier les bouquets")).toHaveValue("newest");
+    await expect(page.getByRole("option", { name: "Popularité" })).toHaveCount(0);
+  });
+
+  test("the list loads on recent bouquets when the facets fail", async ({ page }) => {
+    await page.route(
+      (url) => url.pathname === "/api/bouquets/facets",
+      (route) => route.fulfill({ status: 500, json: {} }),
+    );
+    await page.goto("/bouquets");
+
+    // The bouquets do not wait for the facets, retries included
+    await expect(page.getByRole("heading", { name: BOUQUETS[0].name })).toBeVisible({
+      timeout: 3_000,
+    });
+
+    const newest = page.waitForRequest(
+      (request) => /\/bouquets\?/.test(request.url()) && request.url().includes("sortBy=newest"),
+    );
+    await expect(page.getByText("Filtres de prix indisponibles.")).toBeVisible();
+    await newest;
+    await expect(page.getByLabel("Trier les bouquets")).toHaveValue("newest");
+  });
+
+  test("a chosen popularity sort survives a later facets failure", async ({ page }) => {
+    let failing = false;
+    await page.route(
+      (url) => url.pathname === "/api/bouquets/facets",
+      (route) =>
+        failing
+          ? route.fulfill({ status: 500, json: {} })
+          : route.fulfill({ json: { ...FACETS, popularEnabled: true } }),
+    );
+    await page.goto("/bouquets");
+    await expect(page.getByLabel("Trier les bouquets")).toHaveValue("popular");
+
+    failing = true;
+    const list = page.waitForRequest(
+      (request) => /\/bouquets\?/.test(request.url()) && request.url().includes("categories"),
+    );
+    await page.getByRole("checkbox", { name: "Mariage (3)" }).check();
+
+    expect(new URL((await list).url()).searchParams.get("sortBy")).toBe("popular");
+    await expect(page.getByText("Compteurs indisponibles.")).toBeVisible();
+    await expect(page.getByLabel("Trier les bouquets")).toHaveValue("popular");
+  });
+
+  test("the list opens on popularity once the API has enough orders", async ({ page }) => {
+    await page.route(
+      (url) => url.pathname === "/api/bouquets/facets",
+      (route) => route.fulfill({ json: { ...FACETS, popularEnabled: true } }),
+    );
+    const list = page.waitForRequest((request) => /\/bouquets\?/.test(request.url()));
+    await page.goto("/bouquets");
+
+    // The list asks for popularity from the start, so it loads once
+    expect(new URL((await list).url()).searchParams.get("sortBy")).toBe("popular");
+    await expect(page.getByLabel("Trier les bouquets")).toHaveValue("popular");
+
+    // The visitor's own choice then wins
+    const newest = page.waitForRequest(
+      (request) => /\/bouquets\?/.test(request.url()) && request.url().includes("sortBy=newest"),
+    );
+    await page.getByLabel("Trier les bouquets").selectOption("newest");
+    await newest;
   });
 
   test("a product card opens the bouquet page", async ({ page }) => {

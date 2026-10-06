@@ -91,6 +91,8 @@ export const FACETS: BouquetFacets = {
     label,
     count: BOUQUETS.filter((b) => b.effectivePrice! >= min && b.effectivePrice! <= max).length,
   })),
+  // Too few orders to rank on: the page keeps "Plus récents" first.
+  popularEnabled: false,
 };
 
 export const ZONES: DeliveryZone[] = [

@@ -29,7 +29,8 @@ interface BouquetsFilters {
   categories: string[];
   // Ranges as the API's facets give them; several can be ticked together.
   priceRanges: string[];
-  sortBy: SortBy;
+  // The visitor's own choice; until there is one, the default depends on the facets.
+  sortBy: SortBy | undefined;
 }
 
 const SORT_OPTIONS: { value: SortBy; label: string }[] = [
@@ -37,6 +38,12 @@ const SORT_OPTIONS: { value: SortBy; label: string }[] = [
   { value: 'price_asc', label: 'Prix croissant' },
   { value: 'price_desc', label: 'Prix décroissant' },
 ];
+
+// Offered, and the default, only once the API has enough orders to rank on.
+const POPULAR_OPTION: { value: SortBy; label: string } = {
+  value: 'popular',
+  label: 'Popularité',
+};
 
 const GRID = 'grid grid-cols-2 gap-5 xl:grid-cols-3';
 
@@ -148,7 +155,7 @@ function BouquetsContent() {
     search: searchParams.get('search') ?? '',
     categories: [],
     priceRanges: [],
-    sortBy: 'newest',
+    sortBy: undefined,
   });
 
   const { data: categories = [] } = useCategories();
@@ -173,6 +180,39 @@ function BouquetsContent() {
     return () => clearTimeout(timer);
   }, [filters.search]);
 
+  // The counters follow the same filters as the list
+  const {
+    data: facets,
+    isError: isFacetsError,
+    refetch: refetchFacets,
+  } = useBouquetFacets({
+    search: debouncedSearch,
+    categories: filters.categories,
+    priceRanges: filters.priceRanges,
+  });
+
+  // "Popularité" leads only when the API says it has orders to rank on. The
+  // last answer received stays in force when a later facets request fails.
+  const [popularEnabled, setPopularEnabled] = useState<boolean>();
+  if (facets && facets.popularEnabled !== popularEnabled) {
+    setPopularEnabled(facets.popularEnabled);
+  }
+
+  const sortBy: SortBy =
+    filters.sortBy ?? (popularEnabled ? 'popular' : 'newest');
+  // A visitor who chose "Popularité" keeps it in the select whatever follows
+  const sortOptions =
+    popularEnabled || filters.sortBy === 'popular'
+      ? [POPULAR_OPTION, ...SORT_OPTIONS]
+      : SORT_OPTIONS;
+
+  // The list does not wait for the facets: without a choice it asks for
+  // `popular`, which the API sorts as `newest` while orders are too few, so it
+  // loads once either way. Only facets that fail before any answer bring it
+  // back to `newest`, to match what the select shows.
+  const defaultSortBy: SortBy =
+    popularEnabled === undefined && isFacetsError ? 'newest' : 'popular';
+
   const {
     data,
     fetchNextPage,
@@ -184,18 +224,7 @@ function BouquetsContent() {
     search: debouncedSearch,
     categories: filters.categories,
     priceRanges: filters.priceRanges,
-    sortBy: filters.sortBy,
-  });
-
-  // The counters follow the same filters as the list
-  const {
-    data: facets,
-    isError: isFacetsError,
-    refetch: refetchFacets,
-  } = useBouquetFacets({
-    search: debouncedSearch,
-    categories: filters.categories,
-    priceRanges: filters.priceRanges,
+    sortBy: filters.sortBy ?? defaultSortBy,
   });
 
   // The price bands only come from the facets. The last ones received stay
@@ -353,7 +382,7 @@ function BouquetsContent() {
               </button>
 
               <select
-                value={filters.sortBy}
+                value={sortBy}
                 onChange={(e) =>
                   setFilters((prev) => ({
                     ...prev,
@@ -363,7 +392,7 @@ function BouquetsContent() {
                 aria-label="Trier les bouquets"
                 className="h-12 cursor-pointer rounded-full border-[1.5px] border-border bg-surface px-4 text-[15px]"
               >
-                {SORT_OPTIONS.map((option) => (
+                {sortOptions.map((option) => (
                   <option key={option.value} value={option.value}>
                     {option.label}
                   </option>

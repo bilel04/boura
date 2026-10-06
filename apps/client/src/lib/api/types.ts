@@ -55,7 +55,14 @@ export interface GetBouquetsParams {
   maxPrice?: number;
   // Tranches "min-max" combinées en OU, bornes incluses : "60-99.99", "100-"
   priceRanges?: string[];
-  sortBy?: "price_asc" | "price_desc" | "name_asc" | "name_desc" | "newest";
+  sortBy?:
+    | "price_asc"
+    | "price_desc"
+    | "name_asc"
+    | "name_desc"
+    | "newest"
+    // Les plus commandés ; l'API le traite comme "newest" tant que les commandes sont trop peu nombreuses
+    | "popular";
 }
 
 // Filtres communs à la liste et aux facettes
@@ -70,6 +77,8 @@ export interface BouquetFacets {
   // Les tranches viennent de l'API, avec leur libellé : `range` s'envoie tel quel
   // dans `priceRanges`.
   priceRanges: { range: string; label: string; count: number }[];
+  // Vrai quand assez de commandes ont été passées pour que le tri "popular" ait un sens
+  popularEnabled: boolean;
 }
 
 export interface PaginatedResponse<T> {
