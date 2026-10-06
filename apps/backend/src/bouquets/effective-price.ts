@@ -21,6 +21,30 @@ export interface PriceRange {
   max?: number;
 }
 
+/**
+ * Condition SQL d'une tranche et ses paramètres. `key` rend les noms de
+ * paramètres uniques quand plusieurs tranches sont dans la même requête.
+ */
+export function priceRangeCondition(
+  priceSql: string,
+  range: PriceRange,
+  key: string,
+): { sql: string; values: Record<string, number> } {
+  const bounds: string[] = [];
+  const values: Record<string, number> = {};
+
+  if (range.min !== undefined) {
+    bounds.push(`${priceSql} >= :${key}Min`);
+    values[`${key}Min`] = range.min;
+  }
+  if (range.max !== undefined) {
+    bounds.push(`${priceSql} <= :${key}Max`);
+    values[`${key}Max`] = range.max;
+  }
+
+  return { sql: `(${bounds.join(' AND ')})`, values };
+}
+
 const PRICE_RANGE_PATTERN = /^(\d+(?:\.\d+)?)?-(\d+(?:\.\d+)?)?$/;
 
 /**

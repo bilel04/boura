@@ -167,4 +167,100 @@ describe('BouquetsService — SQL de findAllPaginated', () => {
       expect(result.data[0].effectivePrice).toBeUndefined();
     });
   });
+
+  describe('facettes', () => {
+    let categoryQuery: { sql: string; parameters: unknown[] };
+    let bandQuery: { sql: string; parameters: unknown[] };
+    let categoryRows: Record<string, string>[];
+    let bandRow: Record<string, string> | undefined;
+
+    beforeEach(() => {
+      categoryRows = [];
+      bandRow = undefined;
+
+      jest
+        .spyOn(SelectQueryBuilder.prototype, 'getRawMany')
+        .mockImplementation(function (this: SelectQueryBuilder<Bouquet>) {
+          const [sql, parameters] = this.getQueryAndParameters();
+          categoryQuery = { sql: sql.replace(/\s+/g, ' '), parameters };
+          return Promise.resolve(categoryRows);
+        });
+      jest
+        .spyOn(SelectQueryBuilder.prototype, 'getRawOne')
+        .mockImplementation(function (this: SelectQueryBuilder<Bouquet>) {
+          const [sql, parameters] = this.getQueryAndParameters();
+          bandQuery = { sql: sql.replace(/\s+/g, ' '), parameters };
+          return Promise.resolve(bandRow);
+        });
+    });
+
+    it('groupe les bouquets disponibles par catégorie', async () => {
+      await service.getFacets({});
+
+      expect(categoryQuery.sql).toContain('COUNT(*) AS "count"');
+      expect(categoryQuery.sql).toContain('"bouquet"."status" = $1');
+      expect(categoryQuery.sql).toContain('GROUP BY "bouquet"."category_id"');
+    });
+
+    it('compte les catégories sans leur propre filtre, mais avec les autres', async () => {
+      await service.getFacets({
+        categories: ['cat-1'],
+        search: 'rose',
+        priceRanges: [{ max: 60 }],
+      });
+
+      expect(categoryQuery.sql).not.toContain('"category_id" IN');
+      expect(categoryQuery.sql).toContain('ILIKE');
+      expect(categoryQuery.sql).toContain(`${EFFECTIVE_PRICE} <= $3`);
+      expect(categoryQuery.parameters).toEqual(['available', '%rose%', 60]);
+    });
+
+    it('compte les tranches sans filtre de prix, mais avec les autres', async () => {
+      await service.getFacets({
+        categories: ['cat-1'],
+        search: 'rose',
+        minPrice: 10,
+        maxPrice: 200,
+        priceRanges: [{ max: 60 }],
+      });
+
+      expect(bandQuery.sql).toContain('"bouquet"."category_id" IN (');
+      expect(bandQuery.sql).toContain('ILIKE');
+      // Aucune borne ne vient du filtre : seules celles des trois tranches
+      expect(bandQuery.parameters).toEqual(
+        expect.arrayContaining([0, 59.99, 60, 99.99, 100, 'cat-1', '%rose%']),
+      );
+      expect(bandQuery.parameters).not.toContain(10);
+      expect(bandQuery.parameters).not.toContain(200);
+    });
+
+    it('compte chaque tranche avec un COUNT FILTER, en une seule requête', async () => {
+      await service.getFacets({});
+
+      expect(bandQuery.sql.match(/COUNT\(\*\) FILTER \(WHERE /g)).toHaveLength(3);
+      expect(bandQuery.sql).toContain(`(${EFFECTIVE_PRICE} >= $1 AND ${EFFECTIVE_PRICE} <= $2)`);
+      expect(bandQuery.sql).toContain(`(${EFFECTIVE_PRICE} >= $5)`);
+      expect(bandQuery.sql).toContain('AS "band2"');
+    });
+
+    it('renvoie des compteurs numériques et 0 pour une tranche sans ligne', async () => {
+      categoryRows = [
+        { id: 'cat-1', count: '12' },
+        { id: 'cat-2', count: '3' },
+      ];
+      bandRow = { band0: '5', band1: '8' };
+
+      const facets = await service.getFacets({});
+
+      expect(facets.categories).toEqual([
+        { id: 'cat-1', count: 12 },
+        { id: 'cat-2', count: 3 },
+      ]);
+      expect(facets.priceRanges).toEqual([
+        { range: '0-59.99', label: 'Moins de 60 DT', count: 5 },
+        { range: '60-99.99', label: '60 – 100 DT', count: 8 },
+        { range: '100-', label: 'Plus de 100 DT', count: 0 },
+      ]);
+    });
+  });
 });

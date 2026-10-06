@@ -164,6 +164,12 @@ Aujourd'hui le prix « réel » n'existe qu'en TypeScript (`Bouquet.calculated_p
 
 ### EC4 — Facettes : compteurs à côté de chaque filtre
 
+**État (6 octobre 2026) :** développé sur `feature/facettes`. Vérifié en lecture seule sur la base de développement : sur 9 combinaisons de filtres (catégories, tranches, bornes, recherche, mélanges), chaque compteur égale le `total` de `GET /bouquets` pour la même combinaison. Écarts avec le texte ci-dessous :
+- les tranches sont définies dans `price-bands.ts` et renvoyées avec leur `label` ; le client n'en garde aucune copie, et n'affiche le groupe « Prix » qu'une fois les facettes reçues ;
+- une catégorie sans bouquet est absente de `categories` (le client compte alors 0) ;
+- `minPrice` / `maxPrice` comptent comme le groupe « prix » : le compteur des tranches les ignore, comme les tranches cochées ;
+- un bouquet au prix inconnu ne compte dans aucune tranche, comme il ne passe aucun filtre de prix dans la liste.
+
 **But :** « Mariage (12) », « 60 – 100 DT (8) » dans la colonne de filtres.
 
 **Contrat :** `GET /bouquets/facets` accepte les mêmes paramètres que `GET /bouquets` et renvoie :
