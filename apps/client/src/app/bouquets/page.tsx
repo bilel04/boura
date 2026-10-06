@@ -6,6 +6,7 @@ import { Container } from '@/components/ui/container';
 import { PageShell } from '@/components/ui/page-shell';
 import { useBouquetFacets, useBouquets } from '@/hooks/use-bouquets';
 import { useCategories } from '@/hooks/use-categories';
+import { useNewBadgeDays } from '@/hooks/use-settings';
 import { transformBouquetToCard } from '@/lib/api/transform-utils';
 import type { BouquetFacets, GetBouquetsParams } from '@/lib/api/types';
 import { DEBOUNCE_DELAY } from '@/lib/constants';
@@ -164,6 +165,7 @@ function BouquetsContent() {
   });
 
   const { data: categories = [] } = useCategories();
+  const newBadgeDays = useNewBadgeDays();
 
   // Preselect the category from ?category=… once the categories are loaded
   const urlCategoryId = categoryFromUrl
@@ -494,7 +496,7 @@ function BouquetsContent() {
                   {bouquets.map((bouquet) => (
                     <ProductCard
                       key={bouquet.id}
-                      {...transformBouquetToCard(bouquet)}
+                      {...transformBouquetToCard(bouquet, newBadgeDays)}
                       category={categoryNames.get(bouquet.categoryId)}
                     />
                   ))}

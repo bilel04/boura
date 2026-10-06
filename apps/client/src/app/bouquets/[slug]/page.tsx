@@ -3,6 +3,7 @@
 import { PurchaseAction } from "@/components/commerce/purchase-action";
 import { ErrorState } from "@/components/errors/error-state";
 import { useBouquetBySlug } from "@/hooks/use-bouquets";
+import { useNewBadgeDays } from "@/hooks/use-settings";
 import { ApiError } from "@/lib/api/client";
 import { PriceBlock, PromotionBadges } from "@/components/cards/promotion";
 import { getBouquetPrice } from "@/lib/api/transform-utils";
@@ -24,6 +25,7 @@ export default function BouquetPage({
     retry: false,
   });
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
+  const newBadgeDays = useNewBadgeDays();
 
   const images = bouquet
     ? [bouquet.images?.main, ...(bouquet.images?.gallery ?? [])].filter(
@@ -91,7 +93,7 @@ export default function BouquetPage({
                 )}
                 <PromotionBadges
                   isFeatured={bouquet.isFeatured}
-                  isNew={isNewBouquet(bouquet.createdAt)}
+                  isNew={isNewBouquet(bouquet.createdAt, newBadgeDays)}
                   badge={bouquet.badge?.trim() || undefined}
                   deliverableToday={bouquet.deliverableToday === true}
                   className="absolute top-4 left-4"
