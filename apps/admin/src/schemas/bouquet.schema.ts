@@ -51,6 +51,8 @@ const bouquetFields = z.object({
     .max(30, "L'étiquette ne doit pas dépasser 30 caractères")
     .optional(),
 
+  sameDayDelivery: z.boolean().default(false),
+
   isFeatured: z.boolean().default(false),
 
   status: bouquetStatusSchema.default("available"),

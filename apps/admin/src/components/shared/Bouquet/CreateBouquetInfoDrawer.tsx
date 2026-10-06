@@ -59,6 +59,7 @@ const DEFAULT_VALUES: CreateBouquetInput = {
   compareAtPrice: undefined,
   badge: "",
   status: "available",
+  sameDayDelivery: false,
   isFeatured: false,
   images: undefined,
   compositions: [],
@@ -352,6 +353,32 @@ export function CreateBouquetInfoDrawer({
                         </SelectContent>
                       </Select>
                       <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                {/* Livrable le jour même */}
+                <FormField
+                  control={form.control}
+                  name="sameDayDelivery"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Livrable le jour même</FormLabel>
+                      <div className="flex items-center gap-2 h-10">
+                        <FormControl>
+                          <Switch
+                            checked={field.value}
+                            onCheckedChange={field.onChange}
+                          />
+                        </FormControl>
+                        <span className="text-xs text-gray-500">
+                          {field.value ? "Activée" : "Désactivée"}
+                        </span>
+                      </div>
+                      <p className="text-[10px] text-gray-400">
+                        Annoncé au client tant que le bouquet est disponible et
+                        avant l&apos;heure limite de commande du jour.
+                      </p>
                     </FormItem>
                   )}
                 />

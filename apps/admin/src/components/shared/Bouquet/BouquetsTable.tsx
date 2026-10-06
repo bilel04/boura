@@ -183,6 +183,11 @@ export function BouquetsTable({
                 {/* Statut */}
                 <TableCell>
                   <BouquetStatusBadge status={bouquet.status} />
+                  {bouquet.sameDayDelivery && (
+                    <span className="mt-1 inline-block rounded-full bg-[#eaf1ec] px-2 py-0.5 text-[10px] font-medium text-[#277475]">
+                      Jour même
+                    </span>
+                  )}
                 </TableCell>
 
                 {/* Actions */}
