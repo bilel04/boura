@@ -93,6 +93,8 @@ export type CreateBouquetInput = z.input<typeof createBouquetSchema>;
 
 export const updateBouquetSchema = bouquetFields
   .omit({ compositions: true }) // compositions gérées via endpoints dédiés
+  // null efface le prix saisi : le bouquet repasse au prix calculé
+  .extend({ price: bouquetFields.shape.price.nullable() })
   .partial()
   .superRefine(checkPromotion);
 

@@ -10,25 +10,8 @@ import {
   DrawerFooter,
   DrawerClose,
 } from "@/components/ui/drawer";
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+import { Form } from "@/components/ui/form";
 import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
 import { Flower2 } from "lucide-react";
 import {
   createBouquetSchema,
@@ -36,20 +19,13 @@ import {
   type CreateBouquetInput,
 } from "@/schemas/bouquet.schema";
 import { useCreateBouquet } from "@/queries/bouquets";
-import { useCategories } from "@/queries/categories";
-import { ImageUploadField } from "./ImageUploadField";
+import { BouquetInfoFields } from "./BouquetInfoFields";
 
 interface CreateBouquetInfoDrawerProps {
   readonly open: boolean;
   readonly onClose: () => void;
   readonly onSuccess: (bouquetId: string, bouquetName: string) => void;
 }
-
-const STATUS_OPTIONS = [
-  { value: "available", label: "Disponible" },
-  { value: "on_order", label: "Sur commande" },
-  { value: "out_of_stock", label: "Rupture" },
-] as const;
 
 const DEFAULT_VALUES: CreateBouquetInput = {
   name: "",
@@ -71,8 +47,6 @@ export function CreateBouquetInfoDrawer({
   onSuccess,
 }: CreateBouquetInfoDrawerProps) {
   const mutation = useCreateBouquet();
-  const { data: categories = [], isLoading: categoriesLoading } =
-    useCategories();
 
   const form = useForm<CreateBouquetInput, unknown, CreateBouquetDto>({
     resolver: zodResolver(createBouquetSchema),
@@ -153,257 +127,7 @@ export function CreateBouquetInfoDrawer({
                 onSubmit={form.handleSubmit(handleSubmit)}
                 className="space-y-4"
               >
-                {/* Image principale */}
-                <FormField
-                  control={form.control}
-                  name="images.main"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Photo principale</FormLabel>
-                      <ImageUploadField
-                        value={field.value}
-                        onChange={(url) => {
-                          field.onChange(url);
-                          // Synchroniser gallery avec la même URL
-                          form.setValue("images.gallery", [url]);
-                        }}
-                        onClear={() => {
-                          field.onChange(undefined);
-                          form.setValue("images.gallery", undefined);
-                        }}
-                      />
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                {/* Nom */}
-                <FormField
-                  control={form.control}
-                  name="name"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Nom du bouquet</FormLabel>
-                      <FormControl>
-                        <Input placeholder="Ex : Éclat Printanier" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                {/* Description */}
-                <FormField
-                  control={form.control}
-                  name="description"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Description</FormLabel>
-                      <FormControl>
-                        <Textarea
-                          placeholder="Ex : Un bouquet printanier aux couleurs douces..."
-                          className="resize-none"
-                          rows={3}
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                {/* Catégorie */}
-                <FormField
-                  control={form.control}
-                  name="categoryId"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Catégorie</FormLabel>
-                      <Select
-                        onValueChange={field.onChange}
-                        value={field.value}
-                        disabled={categoriesLoading}
-                      >
-                        <FormControl>
-                          <SelectTrigger className="w-full">
-                            <SelectValue placeholder="Choisir..." />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          {categories.map((cat) => (
-                            <SelectItem key={cat.id} value={cat.id}>
-                              {cat.name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                {/* Prix */}
-                <FormField
-                  control={form.control}
-                  name="price"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Prix (TND)</FormLabel>
-                      <FormControl>
-                        <Input
-                          type="number"
-                          min={0}
-                          step={0.01}
-                          placeholder="Calculé auto"
-                          className="w-full"
-                          {...field}
-                          value={field.value ?? ""}
-                          onChange={(e) => {
-                            const val = e.target.value;
-                            field.onChange(
-                              val === "" ? undefined : Number.parseFloat(val),
-                            );
-                          }}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                      <p className="text-[10px] text-gray-400">
-                        Laisser vide = calculé depuis la composition
-                      </p>
-                    </FormItem>
-                  )}
-                />
-
-                {/* Prix d'origine (barré) */}
-                <FormField
-                  control={form.control}
-                  name="compareAtPrice"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Prix d&apos;origine barré (TND)</FormLabel>
-                      <FormControl>
-                        <Input
-                          type="number"
-                          min={0}
-                          step={0.01}
-                          placeholder="Aucune promotion"
-                          className="w-full"
-                          {...field}
-                          value={field.value ?? ""}
-                          onChange={(e) => {
-                            const val = e.target.value;
-                            field.onChange(
-                              val === "" ? undefined : Number.parseFloat(val),
-                            );
-                          }}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                      <p className="text-[10px] text-gray-400">
-                        Doit dépasser le prix ci-dessus. Le montant de la
-                        réduction s&apos;affiche tout seul chez le client.
-                      </p>
-                    </FormItem>
-                  )}
-                />
-
-                {/* Étiquette */}
-                <FormField
-                  control={form.control}
-                  name="badge"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Étiquette</FormLabel>
-                      <FormControl>
-                        <Input
-                          maxLength={30}
-                          placeholder="Ex : Vase offert"
-                          className="w-full"
-                          {...field}
-                          value={field.value ?? ""}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                {/* Statut */}
-                <FormField
-                  control={form.control}
-                  name="status"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Statut</FormLabel>
-                      <Select
-                        onValueChange={field.onChange}
-                        value={field.value}
-                      >
-                        <FormControl>
-                          <SelectTrigger className="w-full">
-                            <SelectValue />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          {STATUS_OPTIONS.map((opt) => (
-                            <SelectItem key={opt.value} value={opt.value}>
-                              {opt.label}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                {/* Livrable le jour même */}
-                <FormField
-                  control={form.control}
-                  name="sameDayDelivery"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Livrable le jour même</FormLabel>
-                      <div className="flex items-center gap-2 h-10">
-                        <FormControl>
-                          <Switch
-                            checked={field.value}
-                            onCheckedChange={field.onChange}
-                          />
-                        </FormControl>
-                        <span className="text-xs text-gray-500">
-                          {field.value ? "Activée" : "Désactivée"}
-                        </span>
-                      </div>
-                      <p className="text-[10px] text-gray-400">
-                        Annoncé au client tant que le bouquet est disponible et
-                        avant l&apos;heure limite de commande du jour.
-                      </p>
-                    </FormItem>
-                  )}
-                />
-
-                {/* Mise en avant */}
-                <FormField
-                  control={form.control}
-                  name="isFeatured"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Mise en avant (Afficher au client ?)</FormLabel>
-                      <div className="flex items-center gap-2 h-10">
-                        <FormControl>
-                          <Switch
-                            checked={field.value}
-                            onCheckedChange={field.onChange}
-                          />
-                        </FormControl>
-                        <span className="text-xs text-gray-500">
-                          {field.value ? "Activée" : "Désactivée"}
-                        </span>
-                      </div>
-                    </FormItem>
-                  )}
-                />
+                <BouquetInfoFields form={form} />
 
                 {errorMessage && (
                   <p className="text-xs text-red-500">{errorMessage}</p>
