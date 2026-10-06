@@ -1,13 +1,36 @@
 import { BOUQUETS_PAGE_SIZE } from "@/lib/constants";
 import { apiClient } from "./client";
-import type { Bouquet, GetBouquetsParams, PaginatedResponse } from "./types";
+import type {
+  Bouquet,
+  BouquetFacets,
+  GetBouquetFacetsParams,
+  GetBouquetsParams,
+  PaginatedResponse,
+} from "./types";
 // API endpoints
 const ENDPOINTS = {
   BOUQUETS: "/bouquets",
+  BOUQUET_FACETS: "/bouquets/facets",
   BOUQUET_BY_ID: (id: string) => `/bouquets/${id}`,
   BOUQUET_BY_SLUG: (slug: string) => `/bouquets/slug/${slug}`,
   FEATURED_BOUQUETS: "/bouquets/featured",
 };
+
+// Filtres de la query string, les mêmes pour la liste et pour les facettes
+function filterParams(params: GetBouquetFacetsParams): URLSearchParams {
+  const { search, categories, minPrice, maxPrice, priceRanges } = params;
+  const queryParams = new URLSearchParams();
+
+  if (search) queryParams.append("search", search);
+  categories?.forEach((cat) => queryParams.append("categories[]", cat));
+  if (minPrice !== undefined)
+    queryParams.append("minPrice", minPrice.toString());
+  if (maxPrice !== undefined)
+    queryParams.append("maxPrice", maxPrice.toString());
+  priceRanges?.forEach((range) => queryParams.append("priceRanges[]", range));
+
+  return queryParams;
+}
 
 // Service pour les bouquets
 export const bouquetsService = {
@@ -17,39 +40,25 @@ export const bouquetsService = {
   async getBouquets(
     params: GetBouquetsParams,
   ): Promise<PaginatedResponse<Bouquet>> {
-    const {
-      page = 1,
-      limit = BOUQUETS_PAGE_SIZE,
-      search,
-      categories,
-      minPrice,
-      maxPrice,
-      priceRanges,
-      sortBy,
-    } = params;
+    const { page = 1, limit = BOUQUETS_PAGE_SIZE, sortBy } = params;
 
-    const queryParams = new URLSearchParams({
-      page: page.toString(),
-      limit: limit.toString(),
-    });
-
-    if (search) queryParams.append("search", search);
-    if (categories && categories.length > 0) {
-      categories.forEach((cat: string) =>
-        queryParams.append("categories[]", cat),
-      );
-    }
-    if (minPrice !== undefined)
-      queryParams.append("minPrice", minPrice.toString());
-    if (maxPrice !== undefined)
-      queryParams.append("maxPrice", maxPrice.toString());
-    priceRanges?.forEach((range) =>
-      queryParams.append("priceRanges[]", range),
-    );
+    const queryParams = filterParams(params);
+    queryParams.set("page", page.toString());
+    queryParams.set("limit", limit.toString());
     if (sortBy) queryParams.append("sortBy", sortBy);
 
     const response = await apiClient.get<PaginatedResponse<Bouquet>>(
       `${ENDPOINTS.BOUQUETS}?${queryParams.toString()}`,
+    );
+    return response.data;
+  },
+
+  /**
+   * Compteurs par catégorie et par tranche de prix, pour les mêmes filtres
+   */
+  async getFacets(params: GetBouquetFacetsParams): Promise<BouquetFacets> {
+    const response = await apiClient.get<BouquetFacets>(
+      `${ENDPOINTS.BOUQUET_FACETS}?${filterParams(params).toString()}`,
     );
     return response.data;
   },

@@ -48,6 +48,37 @@ test.describe("public pages", () => {
     }
   });
 
+  test("the filters show how many bouquets each one matches", async ({ page }) => {
+    await page.goto("/bouquets");
+
+    // Counts come from the API's facets: 3 and 1 bouquets per category here
+    await expect(page.getByRole("checkbox", { name: "Mariage (3)" })).toBeVisible();
+    await expect(page.getByRole("checkbox", { name: "Anniversaire (1)" })).toBeVisible();
+    await expect(page.getByRole("checkbox", { name: "Fête des Mères (0)" })).toBeVisible();
+    // The price bands are the server's, with their own counts
+    await expect(page.getByRole("checkbox", { name: "Moins de 60 DT (0)" })).toBeVisible();
+    await expect(page.getByRole("checkbox", { name: "60 – 100 DT (3)" })).toBeVisible();
+    await expect(page.getByRole("checkbox", { name: "Plus de 100 DT (1)" })).toBeVisible();
+  });
+
+  test("ticking a price band filters the list and the counters alike", async ({ page }) => {
+    await page.goto("/bouquets");
+    await expect(page.getByRole("checkbox", { name: "60 – 100 DT (3)" })).toBeVisible();
+
+    const isBand = (request: { url(): string }) =>
+      decodeURIComponent(request.url()).includes("priceRanges[]=60-99.99");
+    const list = page.waitForRequest(
+      (request) => isBand(request) && /\/bouquets\?/.test(request.url()),
+    );
+    const facets = page.waitForRequest(
+      (request) => isBand(request) && request.url().includes("/bouquets/facets"),
+    );
+    await page.getByRole("checkbox", { name: "60 – 100 DT (3)" }).check();
+
+    await list;
+    await facets;
+  });
+
   test("a product card opens the bouquet page", async ({ page }) => {
     const bouquet = BOUQUETS[0];
     await page.goto("/bouquets");

@@ -55,6 +55,20 @@ export interface GetBouquetsParams {
   sortBy?: "price_asc" | "price_desc" | "name_asc" | "name_desc" | "newest";
 }
 
+// Filtres communs à la liste et aux facettes
+export type GetBouquetFacetsParams = Pick<
+  GetBouquetsParams,
+  "search" | "categories" | "minPrice" | "maxPrice" | "priceRanges"
+>;
+
+// Compteurs à côté de chaque filtre. Une catégorie absente de `categories` compte 0.
+export interface BouquetFacets {
+  categories: { id: string; count: number }[];
+  // Les tranches viennent de l'API, avec leur libellé : `range` s'envoie tel quel
+  // dans `priceRanges`.
+  priceRanges: { range: string; label: string; count: number }[];
+}
+
 export interface PaginatedResponse<T> {
   data: T[];
   pagination: {
