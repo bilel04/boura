@@ -38,6 +38,7 @@ function parseFilters(
   minPrice?: number,
   maxPrice?: number,
   priceRanges?: string | string[],
+  deliverableToday?: string,
 ): BouquetFilters {
   return {
     search,
@@ -45,6 +46,7 @@ function parseFilters(
     minPrice: minPrice ? Number(minPrice) : undefined,
     maxPrice: maxPrice ? Number(maxPrice) : undefined,
     priceRanges: parsePriceRanges(priceRanges),
+    deliverableToday: deliverableToday === 'true' ? true : undefined,
   };
 }
 
@@ -84,6 +86,12 @@ export class BouquetsPublicController {
     description: 'Tranches "min-max" combinées en OU, bornes incluses : "0-60", "100-"',
   })
   @ApiQuery({
+    name: 'deliverableToday',
+    required: false,
+    type: Boolean,
+    description: "`true` : bouquets livrables le jour même (aucun après l'heure limite).",
+  })
+  @ApiQuery({
     name: 'sortBy',
     required: false,
     enum: BOUQUET_SORT_OPTIONS,
@@ -99,11 +107,12 @@ export class BouquetsPublicController {
     @Query('maxPrice') maxPrice?: number,
     @Query('sortBy') sortBy?: string,
     @Query('priceRanges') priceRanges?: string | string[],
+    @Query('deliverableToday') deliverableToday?: string,
   ) {
     return this.bouquetsService.findAllPaginated({
       page: Number(page),
       limit: Number(limit),
-      ...parseFilters(search, categories, minPrice, maxPrice, priceRanges),
+      ...parseFilters(search, categories, minPrice, maxPrice, priceRanges, deliverableToday),
       sortBy: (BOUQUET_SORT_OPTIONS as readonly string[]).includes(sortBy ?? '')
         ? (sortBy as BouquetSortBy)
         : undefined,
@@ -122,15 +131,17 @@ export class BouquetsPublicController {
   @ApiQuery({ name: 'minPrice', required: false, type: Number })
   @ApiQuery({ name: 'maxPrice', required: false, type: Number })
   @ApiQuery({ name: 'priceRanges', required: false, isArray: true, type: String })
+  @ApiQuery({ name: 'deliverableToday', required: false, type: Boolean })
   async getFacets(
     @Query('search') search?: string,
     @Query('categories') categories?: string[],
     @Query('minPrice') minPrice?: number,
     @Query('maxPrice') maxPrice?: number,
     @Query('priceRanges') priceRanges?: string | string[],
+    @Query('deliverableToday') deliverableToday?: string,
   ) {
     return this.bouquetsService.getFacets(
-      parseFilters(search, categories, minPrice, maxPrice, priceRanges),
+      parseFilters(search, categories, minPrice, maxPrice, priceRanges, deliverableToday),
     );
   }
 

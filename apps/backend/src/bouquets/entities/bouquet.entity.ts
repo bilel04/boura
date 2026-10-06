@@ -15,6 +15,7 @@ import { Exclude, Expose } from 'class-transformer';
 import { Category } from '../../categories/entities/category.entity';
 import { BouquetComposition } from './bouquet-composition.entity';
 import { slugify } from '../../common/utils/slugify';
+import { isBeforeSameDayCutoff } from '../same-day';
 
 export enum BouquetStatus {
   AVAILABLE = 'available',
@@ -62,6 +63,10 @@ export class Bouquet {
   @Column({ type: 'varchar', length: 30, nullable: true })
   badge?: string | null;
 
+  // Réglé dans l'admin ; ne suffit pas à lui seul (voir deliverableToday)
+  @Column({ default: false, name: 'same_day_delivery' })
+  sameDayDelivery!: boolean;
+
   @Column({ default: false, name: 'is_featured' })
   isFeatured!: boolean;
 
@@ -104,6 +109,20 @@ export class Bouquet {
   @Expose()
   get isAvailable(): boolean {
     return this.status === BouquetStatus.AVAILABLE;
+  }
+
+  /**
+   * Livrable le jour même : interrupteur actif, bouquet disponible, heure limite
+   * non dépassée. Évalué à chaque lecture, sans cache : aucun bouquet ne reste
+   * annoncé après l'heure limite. Même règle que le filtre `deliverableToday`.
+   */
+  @Expose()
+  get deliverableToday(): boolean {
+    return (
+      this.sameDayDelivery === true &&
+      this.status === BouquetStatus.AVAILABLE &&
+      isBeforeSameDayCutoff()
+    );
   }
 
   // Rempli par les requêtes de liste, qui calculent le prix en SQL sans charger

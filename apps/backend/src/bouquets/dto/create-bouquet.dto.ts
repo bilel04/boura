@@ -80,6 +80,10 @@ export class CreateBouquetDto {
 
   @IsBoolean()
   @IsOptional()
+  sameDayDelivery?: boolean;
+
+  @IsBoolean()
+  @IsOptional()
   isFeatured?: boolean = false;
 
   @IsEnum(BouquetStatus, {

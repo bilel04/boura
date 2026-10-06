@@ -62,6 +62,10 @@ export class UpdateBouquetDto {
 
   @IsBoolean()
   @IsOptional()
+  sameDayDelivery?: boolean;
+
+  @IsBoolean()
+  @IsOptional()
   isFeatured?: boolean;
 
   @IsEnum(BouquetStatus, {
