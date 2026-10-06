@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Statut** | Décisions D1, D2, D3, D7, D8 validées le 5 octobre 2026 · D4, D5, D6 en attente · rien n'est encore développé |
+| **Statut** | Décisions D1, D2, D3, D7, D8 validées le 5 octobre 2026 · D4, D5, D6 en attente (D4 et D5 appliqués avec la valeur proposée) · rien n'est encore développé |
 | **Epics** | EC1 à EC4 (avant ou autour du lancement) · EC5 à EC8 (après le lancement, ils prolongent E5 de la [roadmap](roadmap.md)) |
 | **Périmètre** | `apps/backend` pour tous · `apps/admin` pour EC5, EC7, EC8 · `apps/client` pour tous |
 | **Source** | [todo.md](../todo.md), sections « Refonte page catégories » et « Refonte page bouquets » |
@@ -234,6 +234,12 @@ Aujourd'hui le prix « réel » n'existe qu'en TypeScript (`Bouquet.calculated_p
 
 ### EC6 — Tri par popularité
 
+**État (6 octobre 2026) :** développé sur `feature/tri-popularite`, avec le seuil de 20 commandes proposé (D5, à confirmer ; réglable par la variable d'environnement `POPULARITY_MIN_ORDERS`, comme la fenêtre de 90 jours par `POPULARITY_WINDOW_DAYS` ; défauts dans `apps/backend/src/bouquets/popularity.ts`, lus au démarrage du backend). Aucune migration. Vérifié en lecture seule sur la base de développement : le SQL du tri et celui du seuil s'exécutent, et la base ne contient **aucune commande éligible** (0 sur 90 jours) : le repli est donc actif et « Plus récents » reste le tri par défaut. Écarts avec le texte ci-dessous :
+- le seuil compte les commandes distinctes ayant au moins une ligne rattachée à un bouquet, sur toute la boutique (pas sur la sélection de filtres en cours) ;
+- l'API dit si le repli est actif par `popularEnabled` dans `GET /bouquets/facets` ; le client n'a donc aucune copie du seuil. Sa liste n'attend pas cette réponse : sans choix du visiteur elle demande `popular`, que l'API trie comme `newest` sous le seuil, et ne se charge donc qu'une fois ;
+- sans choix du visiteur, « Popularité » est le tri par défaut quand `popularEnabled` est vrai ; l'option n'apparaît pas dans la liste sinon. La dernière valeur reçue reste en vigueur si une requête de facettes échoue ensuite, et un visiteur qui a choisi « Popularité » garde l'option. Si les facettes échouent sans avoir jamais répondu, la liste repasse sur « Plus récents » ;
+- la colonne « Commandes (90 j) » de l'admin n'est pas faite (option).
+
 **But :** « Popularité » devient le tri par défaut de la maquette.
 
 **Contrat :** `sortBy=popular` dans `GET /bouquets` ; le tri secondaire est `createdAt DESC` pour départager les ex æquo.
@@ -330,7 +336,7 @@ Une branche et une PR par epic, comme pour les pages client (`feature/…`).
 | D2 | « Livrable aujourd'hui » : booléen manuel ou calcul depuis le stock ? | Booléen manuel réglé dans l'admin. | **Validée** | EC7 |
 | D3 | Heure limite de commande du jour, et zones concernées. | Variable d'environnement `SAME_DAY_CUTOFF_HOUR` (fuseau `Africa/Tunis`) ; zones hors v1. | **Validée** | EC7 |
 | D4 | Durée du badge « Nouveau ». | Proposé : 30 jours. | En attente (appliqué en attendant) | EC5 |
-| D5 | Nombre minimal de commandes avant d'activer le tri par popularité. | Proposé : 20. | En attente | EC6 |
+| D5 | Nombre minimal de commandes avant d'activer le tri par popularité. | Proposé : 20 (appliqué en attendant). Base de développement : 0 commande éligible le 6 octobre 2026, donc le tri reste sur « Plus récents » tant que le volume réel n'atteint pas le seuil. À rediscuter avec les premiers mois de commandes : si la boutique en reçoit 20 en 90 jours seulement, baisser le seuil ou élargir la fenêtre. | En attente (appliqué en attendant) | EC6 |
 | D6 | Liste des couleurs : celle de la maquette convient-elle ? | Proposé : oui, telle quelle. | En attente | EC8 |
 | D7 | Garder le cache Redis ? | Non, suppression dans tout le backend (catalogue, produits, commandes, paiements, tableau de bord) : le trafic de lancement est faible. Redis ne sert plus qu'à la révocation des JWT et à la limitation de débit. À réintroduire avec invalidation par version si le besoin apparaît. | **Validée** | EC1, et tous les autres |
 | D8 | Corriger le prix calculé (C2), quitte à refondre ? | Oui. Prix effectif calculé en SQL, défini en un seul endroit ; pas de colonne stockée. | **Validée** | EC2 |
