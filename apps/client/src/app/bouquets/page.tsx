@@ -29,6 +29,8 @@ interface BouquetsFilters {
   categories: string[];
   // Ranges as the API's facets give them; several can be ticked together.
   priceRanges: string[];
+  // Only the bouquets the API announces for same-day delivery.
+  deliverableToday: boolean;
   // The visitor's own choice; until there is one, the default depends on the facets.
   sortBy: SortBy | undefined;
 }
@@ -44,6 +46,8 @@ const POPULAR_OPTION: { value: SortBy; label: string } = {
   value: 'popular',
   label: 'Popularité',
 };
+
+const DELIVERABLE_TODAY_LABEL = "Livrable aujourd'hui";
 
 const GRID = 'grid grid-cols-2 gap-5 xl:grid-cols-3';
 
@@ -155,6 +159,7 @@ function BouquetsContent() {
     search: searchParams.get('search') ?? '',
     categories: [],
     priceRanges: [],
+    deliverableToday: false,
     sortBy: undefined,
   });
 
@@ -189,6 +194,7 @@ function BouquetsContent() {
     search: debouncedSearch,
     categories: filters.categories,
     priceRanges: filters.priceRanges,
+    deliverableToday: filters.deliverableToday,
   });
 
   // "Popularité" leads only when the API says it has orders to rank on. The
@@ -224,6 +230,7 @@ function BouquetsContent() {
     search: debouncedSearch,
     categories: filters.categories,
     priceRanges: filters.priceRanges,
+    deliverableToday: filters.deliverableToday,
     sortBy: filters.sortBy ?? defaultSortBy,
   });
 
@@ -262,6 +269,7 @@ function BouquetsContent() {
       search: '',
       categories: [],
       priceRanges: [],
+      deliverableToday: false,
     }));
   };
 
@@ -280,6 +288,16 @@ function BouquetsContent() {
       label: priceBands?.find((band) => band.range === range)?.label ?? '',
       remove: () => togglePriceRange(range),
     })),
+    ...(filters.deliverableToday
+      ? [
+          {
+            key: 'deliverable-today',
+            label: DELIVERABLE_TODAY_LABEL,
+            remove: () =>
+              setFilters((prev) => ({ ...prev, deliverableToday: false })),
+          },
+        ]
+      : []),
   ];
 
   return (
@@ -350,6 +368,21 @@ function BouquetsContent() {
                     onRetry={() => refetchFacets()}
                   />
                 )}
+              </FilterGroup>
+            )}
+            {facets && (
+              <FilterGroup title="Livraison">
+                <FilterCheckbox
+                  label={DELIVERABLE_TODAY_LABEL}
+                  count={facets.deliverableToday}
+                  checked={filters.deliverableToday}
+                  onChange={() =>
+                    setFilters((prev) => ({
+                      ...prev,
+                      deliverableToday: !prev.deliverableToday,
+                    }))
+                  }
+                />
               </FilterGroup>
             )}
           </aside>

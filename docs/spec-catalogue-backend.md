@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Statut** | Décisions D1, D2, D3, D7, D8 validées le 5 octobre 2026 · D4, D5, D6 en attente (D4 et D5 appliqués avec la valeur proposée) · rien n'est encore développé |
+| **Statut** | Décisions D1, D2, D3, D7, D8 validées le 5 octobre 2026 · D4, D5, D6 en attente (D4 et D5 appliqués avec la valeur proposée) · EC1 à EC7 développés |
 | **Epics** | EC1 à EC4 (avant ou autour du lancement) · EC5 à EC8 (après le lancement, ils prolongent E5 de la [roadmap](roadmap.md)) |
 | **Périmètre** | `apps/backend` pour tous · `apps/admin` pour EC5, EC7, EC8 · `apps/client` pour tous |
 | **Source** | [todo.md](../todo.md), sections « Refonte page catégories » et « Refonte page bouquets » |
@@ -265,6 +265,14 @@ Aujourd'hui le prix « réel » n'existe qu'en TypeScript (`Bouquet.calculated_p
 
 ### EC7 — Filtre et badge « Livrable aujourd'hui » (admin concerné, décision préalable)
 
+**État (6 octobre 2026) :** développé sur `feature/livrable-aujourdhui`. Migration `AddBouquetSameDayDelivery` **à exécuter sur chaque base** (`npm run migration:run`) ; tous les bouquets existants démarrent à « non », l'admin active l'interrupteur bouquet par bouquet. **Heure limite par défaut : 14 h**, valeur choisie faute de proposition dans la décision D3 (à confirmer) ; réglable par `SAME_DAY_CUTOFF_HOUR` (entier de 0 à 23, valeur invalide = défaut, 0 = livraison du jour fermée), lue à chaque requête, fuseau `Africa/Tunis` (`apps/backend/src/bouquets/same-day.ts`). Écarts avec le texte ci-dessous :
+- `deliverableToday` est un champ calculé de l'entité (`Bouquet.deliverableToday`), donc présent sur la liste, la fiche et les mis en avant ; le filtre `?deliverableToday=true` applique la même règle en SQL et ne renvoie rien après l'heure limite ;
+- le compteur d'EC4 est la clé `deliverableToday` de `GET /bouquets/facets` : il ignore son propre filtre et applique les autres, et vaut 0 après l'heure limite ;
+- le client n'a aucune copie de l'heure limite : il affiche ce que l'API annonce, avec la case « Livrable aujourd'hui (n) » dans un groupe « Livraison » (visible une fois les facettes reçues) et une pastille sur les cartes et la fiche ;
+- en mode vitrine, la fiche d'un bouquet livrable aujourd'hui ajoute dans l'encart de commande « appelez-nous pour le recevoir dès ce jour » ;
+- l'admin n'a pas de tiroir d'édition (voir todo.md) : l'interrupteur n'est saisissable qu'à la création, et la liste affiche une pastille « Jour même » ; il se modifie en attendant par `PATCH /admin/bouquets/:id` ;
+- non fait : tester avec la vraie base (aucune exécution de la migration ni de la requête sur Postgres).
+
 **But :** annoncer les bouquets que la boutique peut livrer le jour même.
 
 **Décisions validées (D2, D3) :**
@@ -334,7 +342,7 @@ Une branche et une PR par epic, comme pour les pages client (`feature/…`).
 |---|---|---|---|---|
 | D1 | Quels bouquets comptent pour les compteurs et le prix minimum d'une catégorie ? | `available` seulement. | **Validée** | EC3 |
 | D2 | « Livrable aujourd'hui » : booléen manuel ou calcul depuis le stock ? | Booléen manuel réglé dans l'admin. | **Validée** | EC7 |
-| D3 | Heure limite de commande du jour, et zones concernées. | Variable d'environnement `SAME_DAY_CUTOFF_HOUR` (fuseau `Africa/Tunis`) ; zones hors v1. | **Validée** | EC7 |
+| D3 | Heure limite de commande du jour, et zones concernées. | Variable d'environnement `SAME_DAY_CUTOFF_HOUR` (fuseau `Africa/Tunis`) ; zones hors v1. La valeur par défaut, 14 h, n'a pas été fixée par la décision : à confirmer. | **Validée** (valeur par défaut à confirmer) | EC7 |
 | D4 | Durée du badge « Nouveau ». | Proposé : 30 jours. | En attente (appliqué en attendant) | EC5 |
 | D5 | Nombre minimal de commandes avant d'activer le tri par popularité. | Proposé : 20 (appliqué en attendant). Base de développement : 0 commande éligible le 6 octobre 2026, donc le tri reste sur « Plus récents » tant que le volume réel n'atteint pas le seuil. À rediscuter avec les premiers mois de commandes : si la boutique en reçoit 20 en 90 jours seulement, baisser le seuil ou élargir la fenêtre. | En attente (appliqué en attendant) | EC6 |
 | D6 | Liste des couleurs : celle de la maquette convient-elle ? | Proposé : oui, telle quelle. | En attente | EC8 |

@@ -51,6 +51,8 @@ const bouquetFields = z.object({
     .max(30, "L'étiquette ne doit pas dépasser 30 caractères")
     .optional(),
 
+  sameDayDelivery: z.boolean().default(false),
+
   isFeatured: z.boolean().default(false),
 
   status: bouquetStatusSchema.default("available"),
@@ -91,6 +93,8 @@ export type CreateBouquetInput = z.input<typeof createBouquetSchema>;
 
 export const updateBouquetSchema = bouquetFields
   .omit({ compositions: true }) // compositions gérées via endpoints dédiés
+  // null efface le prix saisi : le bouquet repasse au prix calculé
+  .extend({ price: bouquetFields.shape.price.nullable() })
   .partial()
   .superRefine(checkPromotion);
 

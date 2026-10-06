@@ -18,7 +18,7 @@ const ENDPOINTS = {
 
 // Filtres de la query string, les mêmes pour la liste et pour les facettes
 function filterParams(params: GetBouquetFacetsParams): URLSearchParams {
-  const { search, categories, minPrice, maxPrice, priceRanges } = params;
+  const { search, categories, minPrice, maxPrice, priceRanges, deliverableToday } = params;
   const queryParams = new URLSearchParams();
 
   if (search) queryParams.append("search", search);
@@ -28,6 +28,7 @@ function filterParams(params: GetBouquetFacetsParams): URLSearchParams {
   if (maxPrice !== undefined)
     queryParams.append("maxPrice", maxPrice.toString());
   priceRanges?.forEach((range) => queryParams.append("priceRanges[]", range));
+  if (deliverableToday) queryParams.append("deliverableToday", "true");
 
   return queryParams;
 }

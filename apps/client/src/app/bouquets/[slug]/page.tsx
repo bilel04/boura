@@ -93,6 +93,7 @@ export default function BouquetPage({
                   isFeatured={bouquet.isFeatured}
                   isNew={isNewBouquet(bouquet.createdAt)}
                   badge={bouquet.badge?.trim() || undefined}
+                  deliverableToday={bouquet.deliverableToday === true}
                   className="absolute top-4 left-4"
                 />
               </div>
@@ -159,6 +160,7 @@ export default function BouquetPage({
               <div className="mt-8">
                 <PurchaseAction
                   variant="detail"
+                  deliverableToday={bouquet.deliverableToday === true}
                   bouquet={{
                     id: bouquet.id,
                     name: bouquet.name,

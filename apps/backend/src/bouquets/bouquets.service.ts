@@ -6,7 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Brackets, In, Repository } from 'typeorm';
+import { Brackets, In, Repository, SelectQueryBuilder } from 'typeorm';
 import { Category } from '../categories/entities/category.entity';
 import { Product } from '../products/entities/product.entity';
 import { AddCompositionDto } from './dto/add-composition.dto';
@@ -21,6 +21,7 @@ import {
   priceRangeCondition,
 } from './effective-price';
 import { PRICE_BANDS } from './price-bands';
+import { isBeforeSameDayCutoff } from './same-day';
 import {
   POPULARITY_ORDERS_COUNT_SQL,
   POPULARITY_SINCE_PARAM,
@@ -64,6 +65,7 @@ export interface BouquetFilters {
   minPrice?: number;
   maxPrice?: number;
   priceRanges?: PriceRange[];
+  deliverableToday?: boolean;
 }
 
 interface FindAllParams extends BouquetFilters {
@@ -72,11 +74,13 @@ interface FindAllParams extends BouquetFilters {
   sortBy?: BouquetSortBy;
 }
 
-type FacetGroup = 'categories' | 'price';
+type FacetGroup = 'categories' | 'price' | 'deliverable';
 
 export interface BouquetFacets {
   categories: { id: string; count: number }[];
   priceRanges: { range: string; label: string; count: number }[];
+  // Bouquets livrables le jour même ; 0 après l'heure limite
+  deliverableToday: number;
   // Faux tant que les commandes sont trop peu nombreuses : `popular` trie alors comme `newest`
   popularEnabled: boolean;
 }
@@ -243,7 +247,7 @@ export class BouquetsService {
    * propre filtre et applique tous les autres.
    */
   private filteredQuery(filters: BouquetFilters, omit?: FacetGroup) {
-    const { search, categories, minPrice, maxPrice, priceRanges } = filters;
+    const { search, categories, minPrice, maxPrice, priceRanges, deliverableToday } = filters;
 
     const query = this.bouquetsRepository
       .createQueryBuilder('bouquet')
@@ -284,7 +288,17 @@ export class BouquetsService {
       }
     }
 
+    if (omit !== 'deliverable' && deliverableToday) {
+      this.restrictToDeliverableToday(query);
+    }
+
     return query;
+  }
+
+  // Même règle que `Bouquet.deliverableToday` ; le statut `available` est déjà exigé
+  private restrictToDeliverableToday(query: SelectQueryBuilder<Bouquet>): void {
+    query.andWhere('bouquet.sameDayDelivery = true');
+    if (!isBeforeSameDayCutoff()) query.andWhere('1 = 0');
   }
 
   /**
@@ -321,9 +335,13 @@ export class BouquetsService {
       bandQuery.setParameters(values);
     });
 
-    const [categoryRows, bandRow, popularEnabled] = await Promise.all([
+    const deliverableQuery = this.filteredQuery(filters, 'deliverable');
+    this.restrictToDeliverableToday(deliverableQuery);
+
+    const [categoryRows, bandRow, deliverableToday, popularEnabled] = await Promise.all([
       categoryQuery.getRawMany<{ id: string; count: string }>(),
       bandQuery.getRawOne<Record<string, string>>(),
+      deliverableQuery.getCount(),
       this.isPopularityEnabled(),
     ]);
 
@@ -334,6 +352,7 @@ export class BouquetsService {
         label: band.label,
         count: Number(bandRow?.[`band${index}`] ?? 0),
       })),
+      deliverableToday,
       popularEnabled,
     };
   }

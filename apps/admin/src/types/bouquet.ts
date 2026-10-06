@@ -29,6 +29,8 @@ export interface Bouquet {
   badge?: string | null;
   calculatedPrice: number;
   status: BouquetStatus;
+  // Interrupteur « Livrable le jour même » ; le client ne voit le badge qu'avant l'heure limite
+  sameDayDelivery: boolean;
   isFeatured: boolean;
   category: BouquetCategory;
   categoryId: string;

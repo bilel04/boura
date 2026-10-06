@@ -22,6 +22,7 @@ export function transformBouquetToCard(bouquet: Bouquet): BouquetCardProps {
     compareAtPrice: getCompareAtPrice(bouquet, price),
     badge: bouquet.badge?.trim() || undefined,
     isNew: isNewBouquet(bouquet.createdAt),
+    deliverableToday: bouquet.deliverableToday === true,
     imageUrl: bouquet.images?.main,
     isFeatured: bouquet.isFeatured,
     isAvailable: bouquet.isAvailable,

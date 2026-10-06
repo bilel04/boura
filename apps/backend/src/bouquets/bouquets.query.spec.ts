@@ -6,6 +6,7 @@ import { BouquetComposition } from './entities/bouquet-composition.entity';
 import { Product } from '../products/entities/product.entity';
 import { Category } from '../categories/entities/category.entity';
 import { effectivePriceSql } from './effective-price';
+import { DEFAULT_SAME_DAY_CUTOFF_HOUR, sameDayCutoffHour } from './same-day';
 import {
   DEFAULT_POPULARITY_MIN_ORDERS as POPULARITY_MIN_ORDERS,
   DEFAULT_POPULARITY_WINDOW_DAYS as POPULARITY_WINDOW_DAYS,
@@ -186,6 +187,61 @@ describe('BouquetsService — SQL de findAllPaginated', () => {
     });
   });
 
+  describe("livrable aujourd'hui", () => {
+    afterEach(() => {
+      jest.useRealTimers();
+      delete process.env.SAME_DAY_CUTOFF_HOUR;
+    });
+
+    // 10:00 à Tunis (UTC+1, sans heure d'été) = 09:00 UTC
+    const at = (utcHour: number) => jest.useFakeTimers({ now: new Date(`2026-10-06T${String(utcHour).padStart(2, '0')}:00:00Z`), doNotFake: ['nextTick'] });
+
+    it("n'ajoute aucun filtre sans deliverableToday", async () => {
+      await service.findAllPaginated(page);
+      expect(captured.sql).not.toContain('"same_day_delivery" = true');
+    });
+
+    it("ne garde que les bouquets à interrupteur actif, avant l'heure limite", async () => {
+      at(9);
+      await service.findAllPaginated({ ...page, deliverableToday: true });
+
+      expect(captured.sql).toContain('"bouquet"."same_day_delivery" = true');
+      expect(captured.sql).toContain('"bouquet"."status" = $1');
+      expect(captured.sql).not.toContain('1 = 0');
+    });
+
+    it("ne renvoie rien après l'heure limite, sans action manuelle", async () => {
+      at(13); // 14:00 à Tunis, heure limite par défaut : dépassée
+      await service.findAllPaginated({ ...page, deliverableToday: true });
+
+      expect(captured.sql).toContain('1 = 0');
+    });
+
+    it("lit l'heure de Tunis, pas celle du serveur", async () => {
+      at(12); // 13:00 à Tunis, 12:00 UTC
+      await service.findAllPaginated({ ...page, deliverableToday: true });
+      expect(captured.sql).not.toContain('1 = 0');
+
+      at(23); // minuit passé à Tunis : 00:00 < 14
+      await service.findAllPaginated({ ...page, deliverableToday: true });
+      expect(captured.sql).not.toContain('1 = 0');
+    });
+
+    it("règle l'heure limite par SAME_DAY_CUTOFF_HOUR, ignore une valeur invalide", () => {
+      expect(sameDayCutoffHour()).toBe(DEFAULT_SAME_DAY_CUTOFF_HOUR);
+
+      process.env.SAME_DAY_CUTOFF_HOUR = '11';
+      expect(sameDayCutoffHour()).toBe(11);
+      process.env.SAME_DAY_CUTOFF_HOUR = '0';
+      expect(sameDayCutoffHour()).toBe(0);
+
+      for (const invalid of ['24', '-1', '9.5', 'abc', '']) {
+        process.env.SAME_DAY_CUTOFF_HOUR = invalid;
+        expect(sameDayCutoffHour()).toBe(DEFAULT_SAME_DAY_CUTOFF_HOUR);
+      }
+    });
+  });
+
   describe('popularité', () => {
     it('trie par nombre de commandes comptées, puis du plus récent au plus ancien', async () => {
       countedOrders = POPULARITY_MIN_ORDERS;
@@ -304,6 +360,7 @@ describe('BouquetsService — SQL de findAllPaginated', () => {
     let bandQuery: { sql: string; parameters: unknown[] };
     let categoryRows: Record<string, string>[];
     let bandRow: Record<string, string> | undefined;
+    let deliverableQuery: { sql: string; parameters: unknown[] };
 
     beforeEach(() => {
       categoryRows = [];
@@ -392,6 +449,38 @@ describe('BouquetsService — SQL de findAllPaginated', () => {
         { range: '60-99.99', label: '60 – 100 DT', count: 8 },
         { range: '100-', label: 'Plus de 100 DT', count: 0 },
       ]);
+    });
+
+    it("compte les bouquets livrables aujourd'hui avec les autres filtres, sans le sien", async () => {
+      jest.useFakeTimers({ now: new Date('2026-10-06T09:00:00Z'), doNotFake: ['nextTick'] });
+      const countSpy = jest.spyOn(SelectQueryBuilder.prototype, 'getCount').mockImplementation(function (this: SelectQueryBuilder<Bouquet>) {
+        const [sql, parameters] = this.getQueryAndParameters();
+        deliverableQuery = { sql: sql.replace(/\s+/g, ' '), parameters };
+        return Promise.resolve(6);
+      });
+
+      const facets = await service.getFacets({ categories: ['c1'], deliverableToday: true });
+      jest.useRealTimers();
+
+      expect(countSpy).toHaveBeenCalled();
+      expect(facets.deliverableToday).toBe(6);
+      expect(deliverableQuery.sql).toContain('"bouquet"."same_day_delivery" = true');
+      expect(deliverableQuery.sql).toContain('"bouquet"."category_id" IN ($2)');
+      // Une seule fois : le filtre coché n'est pas appliqué en double
+      expect(deliverableQuery.sql.match(/"same_day_delivery" = true/g)).toHaveLength(1);
+    });
+
+    it("compte 0 après l'heure limite", async () => {
+      jest.useFakeTimers({ now: new Date('2026-10-06T13:00:00Z'), doNotFake: ['nextTick'] });
+      jest.spyOn(SelectQueryBuilder.prototype, 'getCount').mockImplementation(function (this: SelectQueryBuilder<Bouquet>) {
+        const [sql] = this.getQueryAndParameters();
+        return Promise.resolve(sql.includes('1 = 0') ? 0 : 6);
+      });
+
+      const facets = await service.getFacets({});
+      jest.useRealTimers();
+
+      expect(facets.deliverableToday).toBe(0);
     });
 
     it('indique si le tri par popularité est disponible', async () => {

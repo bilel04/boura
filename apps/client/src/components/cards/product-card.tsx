@@ -12,6 +12,7 @@ interface ProductCardProps {
   compareAtPrice?: number;
   badge?: string;
   isNew?: boolean;
+  deliverableToday?: boolean;
   imageUrl?: string;
   isFeatured?: boolean;
   isAvailable?: boolean;
@@ -27,6 +28,7 @@ export function ProductCard({
   compareAtPrice,
   badge,
   isNew = false,
+  deliverableToday = false,
   imageUrl,
   isFeatured = false,
   isAvailable = true,
@@ -63,6 +65,7 @@ export function ProductCard({
           isFeatured={isFeatured}
           isNew={isNew}
           badge={badge}
+          deliverableToday={deliverableToday}
           className="absolute top-3 left-3"
         />
 

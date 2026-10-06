@@ -26,6 +26,7 @@ import { Badge } from "@/components/ui/badge";
 import { useState } from "react";
 import { BouquetsSkeleton } from "./BouquetsSkeleton";
 import { BouquetsTable } from "./BouquetsTable";
+import { EditBouquetDrawer } from "./EditBouquetDrawer";
 import dynamic from "next/dynamic";
 
 const CreateBouquetFlow = dynamic(
@@ -66,6 +67,7 @@ export function BouquetsView() {
   const activateMutation = useActivateBouquet();
   const deleteMutation = useDeleteBouquet();
    const [createOpen, setCreateOpen] = useState(false);
+  const [editBouquet, setEditBouquet] = useState<Bouquet | null>(null);
 
   function handleActivate(bouquet: Bouquet) {
     setActivatingId(bouquet.id);
@@ -204,7 +206,7 @@ export function BouquetsView() {
             onPageChange={setPage}
             onActivate={handleActivate}
             activatingId={activatingId}
-            onEdit={() => {}}
+            onEdit={setEditBouquet}
             onDelete={handleDelete}
             deletingId={deletingId}
           />
@@ -214,6 +216,11 @@ export function BouquetsView() {
       <CreateBouquetFlow
         open={createOpen}
         onClose={() => setCreateOpen(false)}
+      />
+
+      <EditBouquetDrawer
+        bouquet={editBouquet}
+        onClose={() => setEditBouquet(null)}
       />
     </>
   );

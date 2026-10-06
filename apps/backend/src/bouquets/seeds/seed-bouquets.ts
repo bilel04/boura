@@ -71,6 +71,7 @@ async function seedBouquets() {
     price: 20, // Prix calculé automatiquement
     compareAtPrice: 25,
     badge: 'Vase offert',
+    sameDayDelivery: true,
     isFeatured: true,
     isAvailable: true,
   });
