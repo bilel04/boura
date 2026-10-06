@@ -86,7 +86,9 @@ export class BouquetsPublicController {
   @ApiQuery({
     name: 'sortBy',
     required: false,
-    enum: ['price_asc', 'price_desc', 'name_asc', 'name_desc', 'newest'],
+    enum: BOUQUET_SORT_OPTIONS,
+    description:
+      '`popular` : bouquets les plus commandés ; se comporte comme `newest` tant que les commandes sont trop peu nombreuses.',
   })
   async findAll(
     @Query('page') page: number = 1,

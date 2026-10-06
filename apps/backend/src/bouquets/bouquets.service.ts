@@ -21,8 +21,16 @@ import {
   priceRangeCondition,
 } from './effective-price';
 import { PRICE_BANDS } from './price-bands';
+import {
+  POPULARITY_ORDERS_COUNT_SQL,
+  POPULARITY_SINCE_PARAM,
+  popularityMinOrders,
+  popularitySince,
+  popularitySql,
+} from './popularity';
 
 const EFFECTIVE_PRICE_ALIAS = 'effective_price';
+const POPULARITY_ALIAS = 'popularity';
 
 export const BOUQUET_SORT_OPTIONS = [
   'price_asc',
@@ -30,6 +38,7 @@ export const BOUQUET_SORT_OPTIONS = [
   'name_asc',
   'name_desc',
   'newest',
+  'popular',
 ] as const;
 
 export type BouquetSortBy = (typeof BOUQUET_SORT_OPTIONS)[number];
@@ -68,6 +77,8 @@ type FacetGroup = 'categories' | 'price';
 export interface BouquetFacets {
   categories: { id: string; count: number }[];
   priceRanges: { range: string; label: string; count: number }[];
+  // Faux tant que les commandes sont trop peu nombreuses : `popular` trie alors comme `newest`
+  popularEnabled: boolean;
 }
 
 interface FindAllAdminParams {
@@ -152,7 +163,13 @@ export class BouquetsService {
   }
 
   async findAllPaginated(params: FindAllParams) {
-    const { page = 1, limit = 12, sortBy = 'newest' } = params;
+    const { page = 1, limit = 12 } = params;
+    let { sortBy = 'newest' } = params;
+
+    // Repli (D5) : trop peu de commandes pour que « populaire » ait un sens
+    if (sortBy === 'popular' && !(await this.isPopularityEnabled())) {
+      sortBy = 'newest';
+    }
 
     const query = this.filteredQuery(params).addSelect(
       effectivePriceSql('bouquet'),
@@ -161,6 +178,15 @@ export class BouquetsService {
 
     // Tri
     switch (sortBy) {
+      case 'popular':
+        // Ex æquo, dont les bouquets jamais commandés, départagés du plus récent au plus ancien
+        query
+          .addSelect(popularitySql('bouquet'), POPULARITY_ALIAS)
+          .setParameter(POPULARITY_SINCE_PARAM, popularitySince())
+          .orderBy(POPULARITY_ALIAS, 'DESC')
+          .addOrderBy('bouquet.created_at', 'DESC')
+          .addOrderBy('bouquet.id', 'ASC');
+        break;
       case 'price_asc':
         query.orderBy(EFFECTIVE_PRICE_ALIAS, 'ASC', 'NULLS LAST').addOrderBy('bouquet.id', 'ASC');
         break;
@@ -261,6 +287,19 @@ export class BouquetsService {
     return query;
   }
 
+  /**
+   * Le tri par popularité n'est proposé qu'à partir de `popularityMinOrders()`
+   * commandes comptées (décision D5). Le seuil porte sur toute la boutique, pas
+   * sur la sélection de filtres en cours.
+   */
+  async isPopularityEnabled(): Promise<boolean> {
+    const rows: { count: string }[] = await this.bouquetsRepository.query(
+      POPULARITY_ORDERS_COUNT_SQL,
+      [popularitySince()],
+    );
+    return Number(rows[0]?.count ?? 0) >= popularityMinOrders();
+  }
+
   // Public: compteurs à côté de chaque filtre, pour la même combinaison de filtres
   async getFacets(filters: BouquetFilters): Promise<BouquetFacets> {
     const priceSql = effectivePriceSql('bouquet');
@@ -282,9 +321,10 @@ export class BouquetsService {
       bandQuery.setParameters(values);
     });
 
-    const [categoryRows, bandRow] = await Promise.all([
+    const [categoryRows, bandRow, popularEnabled] = await Promise.all([
       categoryQuery.getRawMany<{ id: string; count: string }>(),
       bandQuery.getRawOne<Record<string, string>>(),
+      this.isPopularityEnabled(),
     ]);
 
     return {
@@ -294,6 +334,7 @@ export class BouquetsService {
         label: band.label,
         count: Number(bandRow?.[`band${index}`] ?? 0),
       })),
+      popularEnabled,
     };
   }
 
