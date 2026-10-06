@@ -1,4 +1,4 @@
-import { Transform } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   IsString,
   MaxLength,
@@ -8,11 +8,11 @@ import {
   Min,
   IsOptional,
   IsBoolean,
-  IsArray,
-  IsUrl,
   IsEnum,
+  ValidateNested,
 } from 'class-validator';
 import { BouquetStatus } from '../entities/bouquet.entity';
+import { BouquetImagesDto } from './create-bouquet.dto';
 
 export class UpdateBouquetDto {
   @IsUUID('4', { message: 'Category ID doit être un UUID valide' })
@@ -51,14 +51,10 @@ export class UpdateBouquetDto {
   @IsOptional()
   badge?: string | null;
 
-  @IsArray()
-  @IsUrl({}, { each: true, message: "Chaque URL d'image doit être valide" })
+  @ValidateNested()
+  @Type(() => BouquetImagesDto)
   @IsOptional()
-  images?: {
-    main?: string;
-    gallery?: string[];
-    thumbnail?: string;
-  };
+  images?: BouquetImagesDto;
 
   @IsBoolean()
   @IsOptional()

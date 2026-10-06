@@ -41,4 +41,16 @@ describe.each([
     });
     expect(dto.badge).toBeNull();
   });
+
+  it('accepte les photos sous forme d\'objet et refuse une URL invalide', async () => {
+    const main = 'https://cdn.example.com/rose.jpg';
+    expect(await check({ images: { main, gallery: [main] } })).toEqual([]);
+
+    const errors = await check({ images: { main: 'pas-une-url' } });
+    expect(errors[0].property).toBe('images');
+  });
+
+  it('accepte null pour retirer le prix saisi', async () => {
+    expect(await check({ price: null })).toEqual([]);
+  });
 });
