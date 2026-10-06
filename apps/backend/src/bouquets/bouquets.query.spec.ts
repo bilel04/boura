@@ -5,13 +5,13 @@ import { Bouquet } from './entities/bouquet.entity';
 import { BouquetComposition } from './entities/bouquet-composition.entity';
 import { Product } from '../products/entities/product.entity';
 import { Category } from '../categories/entities/category.entity';
+import { SettingsService } from "../settings/settings.service";
+import { Setting } from "../settings/entities/setting.entity";
 import { effectivePriceSql } from './effective-price';
-import { DEFAULT_SAME_DAY_CUTOFF_HOUR, sameDayCutoffHour } from './same-day';
+import { DEFAULT_SAME_DAY_CUTOFF_HOUR } from './same-day';
 import {
   DEFAULT_POPULARITY_MIN_ORDERS as POPULARITY_MIN_ORDERS,
   DEFAULT_POPULARITY_WINDOW_DAYS as POPULARITY_WINDOW_DAYS,
-  popularityMinOrders,
-  popularityWindowDays,
 } from './popularity';
 
 // Ces tests vérifient le SQL réellement généré par TypeORM, sans base :
@@ -19,6 +19,9 @@ import {
 
 describe('BouquetsService — SQL de findAllPaginated', () => {
   let service: BouquetsService;
+  let settings: SettingsService;
+  // Lignes de la table des réglages renvoyées au service
+  let storedSettings: Setting[];
   const page = { page: 1, limit: 12 };
   let captured: { sql: string; parameters: unknown[] };
   let rows: { entities: Bouquet[]; raw: Record<string, string | null>[] };
@@ -34,11 +37,15 @@ describe('BouquetsService — SQL de findAllPaginated', () => {
     // buildMetadatas est protégé : il suffit ici, aucune connexion n'est ouverte
     await (dataSource as unknown as { buildMetadatas(): Promise<void> }).buildMetadatas();
 
+    settings = new SettingsService({
+      find: () => Promise.resolve(storedSettings),
+    } as unknown as Repository<Setting>);
     service = new BouquetsService(
       dataSource.getRepository(Bouquet),
       dataSource.getRepository(BouquetComposition),
       dataSource.getRepository(Product),
       dataSource.getRepository(Category),
+      settings,
     );
 
     EFFECTIVE_PRICE = dataSource
@@ -56,6 +63,7 @@ describe('BouquetsService — SQL de findAllPaginated', () => {
 
   beforeEach(() => {
     rows = { entities: [], raw: [] };
+    storedSettings = [];
     countedOrders = 0;
 
     jest
@@ -227,17 +235,40 @@ describe('BouquetsService — SQL de findAllPaginated', () => {
       expect(captured.sql).not.toContain('1 = 0');
     });
 
-    it("règle l'heure limite par SAME_DAY_CUTOFF_HOUR, ignore une valeur invalide", () => {
-      expect(sameDayCutoffHour()).toBe(DEFAULT_SAME_DAY_CUTOFF_HOUR);
+    it("applique l'heure limite enregistrée dans l'admin, avant la variable d'environnement", async () => {
+      process.env.SAME_DAY_CUTOFF_HOUR = '20';
+      storedSettings = [{ key: 'sameDayCutoffHour', value: '10' } as Setting];
+
+      at(9); // 10:00 à Tunis : l'heure limite enregistrée (10) est atteinte
+      await service.findAllPaginated({ ...page, deliverableToday: true });
+      expect(captured.sql).toContain('1 = 0');
+
+      at(8); // 09:00 à Tunis
+      await service.findAllPaginated({ ...page, deliverableToday: true });
+      expect(captured.sql).not.toContain('1 = 0');
+    });
+
+    it("renseigne l'heure limite enregistrée sur les bouquets renvoyés", async () => {
+      storedSettings = [{ key: 'sameDayCutoffHour', value: '11' } as Setting];
+      rows.entities = [Object.assign(new Bouquet(), { id: 'b1' })];
+      rows.raw = [{}];
+
+      const { data } = await service.findAllPaginated(page);
+
+      expect(data[0].sameDayCutoffHour).toBe(11);
+    });
+
+    it("règle l'heure limite par SAME_DAY_CUTOFF_HOUR, ignore une valeur invalide", async () => {
+      await expect(settings.get('sameDayCutoffHour')).resolves.toBe(DEFAULT_SAME_DAY_CUTOFF_HOUR);
 
       process.env.SAME_DAY_CUTOFF_HOUR = '11';
-      expect(sameDayCutoffHour()).toBe(11);
+      await expect(settings.get('sameDayCutoffHour')).resolves.toBe(11);
       process.env.SAME_DAY_CUTOFF_HOUR = '0';
-      expect(sameDayCutoffHour()).toBe(0);
+      await expect(settings.get('sameDayCutoffHour')).resolves.toBe(0);
 
       for (const invalid of ['24', '-1', '9.5', 'abc', '']) {
         process.env.SAME_DAY_CUTOFF_HOUR = invalid;
-        expect(sameDayCutoffHour()).toBe(DEFAULT_SAME_DAY_CUTOFF_HOUR);
+        await expect(settings.get('sameDayCutoffHour')).resolves.toBe(DEFAULT_SAME_DAY_CUTOFF_HOUR);
       }
     });
   });
@@ -310,17 +341,17 @@ describe('BouquetsService — SQL de findAllPaginated', () => {
         }
       });
 
-      it('garde les valeurs par défaut sans variable, ou avec une valeur invalide', () => {
+      it('garde les valeurs par défaut sans variable, ou avec une valeur invalide', async () => {
         delete process.env.POPULARITY_MIN_ORDERS;
         delete process.env.POPULARITY_WINDOW_DAYS;
-        expect(popularityMinOrders()).toBe(20);
-        expect(popularityWindowDays()).toBe(90);
+        await expect(settings.get("popularityMinOrders")).resolves.toBe(20);
+        await expect(settings.get("popularityWindowDays")).resolves.toBe(90);
 
         for (const invalid of ['', 'abc', '-3', '2.5']) {
           process.env.POPULARITY_MIN_ORDERS = invalid;
           process.env.POPULARITY_WINDOW_DAYS = invalid;
-          expect(popularityMinOrders()).toBe(20);
-          expect(popularityWindowDays()).toBe(90);
+          await expect(settings.get("popularityMinOrders")).resolves.toBe(20);
+          await expect(settings.get("popularityWindowDays")).resolves.toBe(90);
         }
       });
 
@@ -337,13 +368,13 @@ describe('BouquetsService — SQL de findAllPaginated', () => {
         expect((Date.now() - since.getTime()) / (24 * 60 * 60 * 1000)).toBeCloseTo(30, 1);
       });
 
-      it('propose toujours le tri avec un seuil à 0, et borne la fenêtre à 1 jour', async () => {
+      it('propose toujours le tri avec un seuil à 0, et ignore une fenêtre à 0 jour', async () => {
         process.env.POPULARITY_MIN_ORDERS = '0';
         process.env.POPULARITY_WINDOW_DAYS = '0';
 
         countedOrders = 0;
         await expect(service.isPopularityEnabled()).resolves.toBe(true);
-        expect(popularityWindowDays()).toBe(1);
+        await expect(settings.get("popularityWindowDays")).resolves.toBe(90);
       });
     });
 

@@ -4,6 +4,7 @@ import { ProductCard } from "@/components/cards/product-card";
 import { NoProductsState } from "@/components/errors/empty-state";
 import { ErrorState } from "@/components/errors/error-state";
 import { useFeaturedBouquets } from "@/hooks/use-bouquets";
+import { useNewBadgeDays } from "@/hooks/use-settings";
 import { transformBouquetsToCards } from "@/lib/api/transform-utils";
 
 function GridSkeleton() {
@@ -25,6 +26,7 @@ function GridSkeleton() {
 // The bouquets the shop puts forward, read from the API.
 export function FeaturedBouquets() {
   const { data: bouquets, isLoading, isError } = useFeaturedBouquets();
+  const newBadgeDays = useNewBadgeDays();
 
   if (isLoading) {
     return <GridSkeleton />;
@@ -40,7 +42,7 @@ export function FeaturedBouquets() {
     );
   }
 
-  const products = bouquets ? transformBouquetsToCards(bouquets) : [];
+  const products = bouquets ? transformBouquetsToCards(bouquets, newBadgeDays) : [];
 
   if (products.length === 0) {
     return <NoProductsState />;

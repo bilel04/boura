@@ -2,7 +2,7 @@ import { OrderStatus } from '../orders/entities/order.entity';
 
 /**
  * Popularité d'un bouquet : nombre de lignes de commande qui le contiennent, sur
- * les commandes en cours ou livrées des `popularityWindowDays()` derniers jours.
+ * les commandes en cours ou livrées des derniers jours (réglage `popularityWindowDays`).
  * Seule définition de cette règle. Les brouillons, commandes en attente et
  * annulées ne comptent pas ; les commandes saisies en magasin ou par téléphone,
  * si, ce qui donne un signal utile même quand la commande en ligne est fermée.
@@ -16,22 +16,9 @@ export const DEFAULT_POPULARITY_WINDOW_DAYS = 90;
  */
 export const DEFAULT_POPULARITY_MIN_ORDERS = 20;
 
-// Entier ≥ 0 lu dans l'environnement ; une valeur absente ou invalide donne le défaut
-function envInteger(name: string, fallback: number): number {
-  const raw = process.env[name];
-  const value = raw === undefined || raw.trim() === '' ? Number.NaN : Number(raw);
-  return Number.isInteger(value) && value >= 0 ? value : fallback;
-}
-
-/** Réglable par `POPULARITY_WINDOW_DAYS` ; au moins 1 jour. */
-export function popularityWindowDays(): number {
-  return Math.max(1, envInteger('POPULARITY_WINDOW_DAYS', DEFAULT_POPULARITY_WINDOW_DAYS));
-}
-
-/** Réglable par `POPULARITY_MIN_ORDERS` ; 0 propose toujours le tri. */
-export function popularityMinOrders(): number {
-  return envInteger('POPULARITY_MIN_ORDERS', DEFAULT_POPULARITY_MIN_ORDERS);
-}
+// Le seuil (`popularityMinOrders`, 0 propose toujours le tri) et la fenêtre
+// (`popularityWindowDays`, au moins 1 jour) se règlent depuis l'admin : voir
+// `SettingsService`, qui retombe sur POPULARITY_MIN_ORDERS / POPULARITY_WINDOW_DAYS.
 
 const COUNTED_STATUSES = [
   OrderStatus.CONFIRMED,
@@ -45,8 +32,8 @@ const COUNTED_STATUSES = [
 export const POPULARITY_SINCE_PARAM = 'popularitySince';
 
 /** Début de la fenêtre de comptage, à passer en paramètre `popularitySince`. */
-export function popularitySince(now = new Date()): Date {
-  return new Date(now.getTime() - popularityWindowDays() * 24 * 60 * 60 * 1000);
+export function popularitySince(windowDays: number, now = new Date()): Date {
+  return new Date(now.getTime() - windowDays * 24 * 60 * 60 * 1000);
 }
 
 /**

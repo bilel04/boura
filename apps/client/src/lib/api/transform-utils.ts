@@ -12,7 +12,10 @@ export function getBouquetPrice(bouquet: Bouquet): number {
 /**
  * Transforme un Bouquet API en props pour ProductCard
  */
-export function transformBouquetToCard(bouquet: Bouquet): BouquetCardProps {
+export function transformBouquetToCard(
+  bouquet: Bouquet,
+  newBadgeDays?: number,
+): BouquetCardProps {
   const price = getBouquetPrice(bouquet);
   return {
     id: bouquet.id,
@@ -21,7 +24,7 @@ export function transformBouquetToCard(bouquet: Bouquet): BouquetCardProps {
     price,
     compareAtPrice: getCompareAtPrice(bouquet, price),
     badge: bouquet.badge?.trim() || undefined,
-    isNew: isNewBouquet(bouquet.createdAt),
+    isNew: isNewBouquet(bouquet.createdAt, newBadgeDays),
     deliverableToday: bouquet.deliverableToday === true,
     imageUrl: bouquet.images?.main,
     isFeatured: bouquet.isFeatured,
@@ -33,6 +36,9 @@ export function transformBouquetToCard(bouquet: Bouquet): BouquetCardProps {
 /**
  * Transforme un tableau de Bouquets en props pour ProductCard
  */
-export function transformBouquetsToCards(bouquets: Bouquet[]): BouquetCardProps[] {
-  return bouquets.map(transformBouquetToCard);
+export function transformBouquetsToCards(
+  bouquets: Bouquet[],
+  newBadgeDays?: number,
+): BouquetCardProps[] {
+  return bouquets.map((bouquet) => transformBouquetToCard(bouquet, newBadgeDays));
 }

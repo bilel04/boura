@@ -179,6 +179,7 @@ export async function mockApi(page: Page): Promise<MockApi> {
     }
     if (key === "GET /categories") return json(CATEGORIES);
     if (key === "GET /delivery-zones") return json(ZONES);
+    if (key === "GET /settings") return json({ newBadgeDays: 30 });
     if (key === "POST /orders") {
       const dto = request.postDataJSON() as CreateOrderDTO;
       api.createdOrders.push(dto);

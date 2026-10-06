@@ -13,6 +13,7 @@ import { Bouquet, BouquetStatus } from './entities/bouquet.entity';
 import { BouquetComposition } from './entities/bouquet-composition.entity';
 import { Product } from '../products/entities/product.entity';
 import { Category } from '../categories/entities/category.entity';
+import { SettingsService } from '../settings/settings.service';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -62,6 +63,7 @@ describe('BouquetsService', () => {
         { provide: getRepositoryToken(BouquetComposition), useValue: mockCompositionsRepo },
         { provide: getRepositoryToken(Product), useValue: mockProductsRepo },
         { provide: getRepositoryToken(Category), useValue: mockCategoriesRepo },
+        { provide: SettingsService, useValue: { get: jest.fn() } },
       ],
     }).compile();
 
