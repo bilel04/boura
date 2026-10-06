@@ -15,7 +15,7 @@ import { Exclude, Expose } from 'class-transformer';
 import { Category } from '../../categories/entities/category.entity';
 import { BouquetComposition } from './bouquet-composition.entity';
 import { slugify } from '../../common/utils/slugify';
-import { isBeforeSameDayCutoff } from '../same-day';
+import { DEFAULT_SAME_DAY_CUTOFF_HOUR, isBeforeSameDayCutoff } from '../same-day';
 
 export enum BouquetStatus {
   AVAILABLE = 'available',
@@ -115,15 +115,21 @@ export class Bouquet {
    * Livrable le jour même : interrupteur actif, bouquet disponible, heure limite
    * non dépassée. Évalué à chaque lecture, sans cache : aucun bouquet ne reste
    * annoncé après l'heure limite. Même règle que le filtre `deliverableToday`.
+   * L'heure limite vient de `sameDayCutoffHour`, que `BouquetsService` renseigne
+   * avant de renvoyer les bouquets ; à défaut, l'heure par défaut s'applique.
    */
   @Expose()
   get deliverableToday(): boolean {
     return (
       this.sameDayDelivery === true &&
       this.status === BouquetStatus.AVAILABLE &&
-      isBeforeSameDayCutoff()
+      isBeforeSameDayCutoff(this.sameDayCutoffHour ?? DEFAULT_SAME_DAY_CUTOFF_HOUR)
     );
   }
+
+  // Heure limite du jour réglée dans l'admin, renseignée par BouquetsService (jamais en base)
+  @Exclude()
+  sameDayCutoffHour?: number;
 
   // Rempli par les requêtes de liste, qui calculent le prix en SQL sans charger
   // les compositions (voir effective-price.ts)

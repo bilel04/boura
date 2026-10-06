@@ -39,4 +39,12 @@ describe('Bouquet.deliverableToday', () => {
       expect(bouquet({ sameDayDelivery: true, status }).deliverableToday).toBe(false);
     },
   );
+
+  it('utilise l\'heure limite renseignée par le service, au lieu de celle par défaut', () => {
+    afternoon(); // 14:00 à Tunis
+    const fields = { sameDayDelivery: true, status: BouquetStatus.AVAILABLE };
+    expect(bouquet({ ...fields, sameDayCutoffHour: 16 }).deliverableToday).toBe(true);
+    expect(bouquet({ ...fields, sameDayCutoffHour: 14 }).deliverableToday).toBe(false);
+    expect(bouquet({ ...fields, sameDayCutoffHour: 0 }).deliverableToday).toBe(false);
+  });
 });

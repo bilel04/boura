@@ -21,6 +21,7 @@ import { EventEmitterModule } from '@nestjs/event-emitter';
 import { OrderPaymentsModule } from './order-payments/order-payment.module';
 import { EmailsModule } from './email/email.module';
 import { GdprModule } from './gdpr/gdpr.module';
+import { SettingsModule } from './settings/settings.module';
 
 @Module({
   imports: [
@@ -48,6 +49,7 @@ import { GdprModule } from './gdpr/gdpr.module';
     OrderPaymentsModule,
     EmailsModule,
     GdprModule,
+    SettingsModule,
 
     // Modules métier (à ajouter au fur et à mesure)
     // UsersModule,

@@ -22,10 +22,10 @@ import {
 } from './effective-price';
 import { PRICE_BANDS } from './price-bands';
 import { isBeforeSameDayCutoff } from './same-day';
+import { SettingsService } from '../settings/settings.service';
 import {
   POPULARITY_ORDERS_COUNT_SQL,
   POPULARITY_SINCE_PARAM,
-  popularityMinOrders,
   popularitySince,
   popularitySql,
 } from './popularity';
@@ -108,6 +108,7 @@ export class BouquetsService {
     private readonly productsRepository: Repository<Product>,
     @InjectRepository(Category)
     private readonly categoriesRepository: Repository<Category>,
+    private readonly settingsService: SettingsService,
   ) {}
 
   async findAllAdmin(params: FindAllAdminParams) {
@@ -156,6 +157,7 @@ export class BouquetsService {
     query.skip(skip).take(limit);
 
     const [data, total] = await query.getManyAndCount();
+    await this.applySameDayCutoff(data);
 
     return {
       data,
@@ -175,7 +177,8 @@ export class BouquetsService {
       sortBy = 'newest';
     }
 
-    const query = this.filteredQuery(params).addSelect(
+    const cutoffHour = await this.settingsService.get('sameDayCutoffHour');
+    const query = this.filteredQuery(params, cutoffHour).addSelect(
       effectivePriceSql('bouquet'),
       EFFECTIVE_PRICE_ALIAS,
     );
@@ -186,7 +189,10 @@ export class BouquetsService {
         // Ex æquo, dont les bouquets jamais commandés, départagés du plus récent au plus ancien
         query
           .addSelect(popularitySql('bouquet'), POPULARITY_ALIAS)
-          .setParameter(POPULARITY_SINCE_PARAM, popularitySince())
+          .setParameter(
+            POPULARITY_SINCE_PARAM,
+            popularitySince(await this.settingsService.get('popularityWindowDays')),
+          )
           .orderBy(POPULARITY_ALIAS, 'DESC')
           .addOrderBy('bouquet.created_at', 'DESC')
           .addOrderBy('bouquet.id', 'ASC');
@@ -223,6 +229,7 @@ export class BouquetsService {
     // Prix inconnu (NULL) : effectivePrice reste absent de la réponse.
     const data = entities.map((bouquet, index) => {
       const price = raw[index]?.[EFFECTIVE_PRICE_ALIAS];
+      bouquet.sameDayCutoffHour = cutoffHour;
       bouquet.sqlEffectivePrice = price === null || price === undefined ? undefined : Number(price);
       return bouquet;
     });
@@ -246,7 +253,7 @@ export class BouquetsService {
    * groupe : c'est la règle des facettes, le compteur d'un groupe ignore son
    * propre filtre et applique tous les autres.
    */
-  private filteredQuery(filters: BouquetFilters, omit?: FacetGroup) {
+  private filteredQuery(filters: BouquetFilters, cutoffHour: number, omit?: FacetGroup) {
     const { search, categories, minPrice, maxPrice, priceRanges, deliverableToday } = filters;
 
     const query = this.bouquetsRepository
@@ -289,42 +296,56 @@ export class BouquetsService {
     }
 
     if (omit !== 'deliverable' && deliverableToday) {
-      this.restrictToDeliverableToday(query);
+      this.restrictToDeliverableToday(query, cutoffHour);
     }
 
     return query;
   }
 
+  /**
+   * Renseigne l'heure limite du jour réglée dans l'admin sur les bouquets renvoyés,
+   * pour que `Bouquet.deliverableToday` (accesseur synchrone) l'utilise.
+   */
+  private async applySameDayCutoff(bouquets: Bouquet[]): Promise<void> {
+    const cutoffHour = await this.settingsService.get('sameDayCutoffHour');
+    for (const bouquet of bouquets) bouquet.sameDayCutoffHour = cutoffHour;
+  }
+
   // Même règle que `Bouquet.deliverableToday` ; le statut `available` est déjà exigé
-  private restrictToDeliverableToday(query: SelectQueryBuilder<Bouquet>): void {
+  private restrictToDeliverableToday(query: SelectQueryBuilder<Bouquet>, cutoffHour: number): void {
     query.andWhere('bouquet.sameDayDelivery = true');
-    if (!isBeforeSameDayCutoff()) query.andWhere('1 = 0');
+    if (!isBeforeSameDayCutoff(cutoffHour)) query.andWhere('1 = 0');
   }
 
   /**
-   * Le tri par popularité n'est proposé qu'à partir de `popularityMinOrders()`
+   * Le tri par popularité n'est proposé qu'à partir du réglage `popularityMinOrders`
    * commandes comptées (décision D5). Le seuil porte sur toute la boutique, pas
    * sur la sélection de filtres en cours.
    */
   async isPopularityEnabled(): Promise<boolean> {
+    const [windowDays, minOrders] = await Promise.all([
+      this.settingsService.get('popularityWindowDays'),
+      this.settingsService.get('popularityMinOrders'),
+    ]);
     const rows: { count: string }[] = await this.bouquetsRepository.query(
       POPULARITY_ORDERS_COUNT_SQL,
-      [popularitySince()],
+      [popularitySince(windowDays)],
     );
-    return Number(rows[0]?.count ?? 0) >= popularityMinOrders();
+    return Number(rows[0]?.count ?? 0) >= minOrders;
   }
 
   // Public: compteurs à côté de chaque filtre, pour la même combinaison de filtres
   async getFacets(filters: BouquetFilters): Promise<BouquetFacets> {
     const priceSql = effectivePriceSql('bouquet');
+    const cutoffHour = await this.settingsService.get('sameDayCutoffHour');
 
-    const categoryQuery = this.filteredQuery(filters, 'categories')
+    const categoryQuery = this.filteredQuery(filters, cutoffHour, 'categories')
       .select('bouquet.category_id', 'id')
       .addSelect('COUNT(*)', 'count')
       .groupBy('bouquet.category_id');
 
     // Une seule ligne : un COUNT ... FILTER par tranche
-    const bandQuery = this.filteredQuery(filters, 'price');
+    const bandQuery = this.filteredQuery(filters, cutoffHour, 'price');
     PRICE_BANDS.forEach((band, index) => {
       const [range] = parsePriceRanges(band.range);
       const { sql, values } = priceRangeCondition(priceSql, range, `band${index}`);
@@ -335,8 +356,8 @@ export class BouquetsService {
       bandQuery.setParameters(values);
     });
 
-    const deliverableQuery = this.filteredQuery(filters, 'deliverable');
-    this.restrictToDeliverableToday(deliverableQuery);
+    const deliverableQuery = this.filteredQuery(filters, cutoffHour, 'deliverable');
+    this.restrictToDeliverableToday(deliverableQuery, cutoffHour);
 
     const [categoryRows, bandRow, deliverableToday, popularEnabled] = await Promise.all([
       categoryQuery.getRawMany<{ id: string; count: string }>(),
@@ -377,6 +398,7 @@ export class BouquetsService {
       .addOrderBy('bouquet.created_at', 'DESC')
       .getMany();
 
+    await this.applySameDayCutoff(result);
     return result;
   }
 
@@ -389,6 +411,7 @@ export class BouquetsService {
       take: 6, // Max 6 featured
     });
 
+    await this.applySameDayCutoff(featuredBouquets);
     return featuredBouquets;
   }
 
@@ -445,6 +468,7 @@ export class BouquetsService {
       throw new NotFoundException(`Bouquet avec ID ${id} introuvable`);
     }
 
+    await this.applySameDayCutoff([bouquet]);
     return bouquet;
   }
 
@@ -458,6 +482,7 @@ export class BouquetsService {
       throw new NotFoundException(`Bouquet avec slug "${slug}" introuvable`);
     }
 
+    await this.applySameDayCutoff([bouquet]);
     return bouquet;
   }
 
