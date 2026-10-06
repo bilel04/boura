@@ -61,7 +61,7 @@ describe('CategoriesService — SQL des listes de catégories', () => {
       await service.findAllPublic();
 
       expect(captured.sql).toContain(
-        `LEFT JOIN (SELECT "bouquet"."category_id" AS "category_id", COUNT(*) AS "bouquet_count", MIN(${effectivePrice}) AS "min_price" FROM "bouquets" "bouquet" WHERE "bouquet"."status" = $1 GROUP BY "bouquet"."category_id") "stats" ON stats.category_id = "category"."id"`,
+        `LEFT JOIN (SELECT "bouquet"."category_id" AS "category_id", COUNT(*) AS "bouquet_count", MIN(NULLIF(${effectivePrice}, 0)) AS "min_price" FROM "bouquets" "bouquet" WHERE "bouquet"."status" = $1 GROUP BY "bouquet"."category_id") "stats" ON stats.category_id = "category"."id"`,
       );
       expect(captured.parameters).toEqual(['available', true]);
     });

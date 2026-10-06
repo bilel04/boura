@@ -1,6 +1,11 @@
 import bouquetsService from "@/lib/api/bouquets-service";
-import type { Bouquet, GetBouquetsParams } from "@/lib/api/types";
+import type {
+  Bouquet,
+  GetBouquetFacetsParams,
+  GetBouquetsParams,
+} from "@/lib/api/types";
 import {
+  keepPreviousData,
   useInfiniteQuery,
   useQuery,
   UseQueryOptions,
@@ -12,6 +17,8 @@ export const bouquetKeys = {
   lists: () => [...bouquetKeys.all, "list"] as const,
   list: (params?: GetBouquetsParams) =>
     [...bouquetKeys.lists(), params] as const,
+  facets: (params?: GetBouquetFacetsParams) =>
+    [...bouquetKeys.all, "facets", params] as const,
   featured: () => [...bouquetKeys.all, "featured"] as const,
   details: () => [...bouquetKeys.all, "detail"] as const,
   detail: (id: string) => [...bouquetKeys.details(), id] as const,
@@ -33,6 +40,19 @@ export function useBouquets(params: GetBouquetsParams) {
       }
       return undefined;
     },
+    staleTime: 5 * 60 * 1000,
+  });
+}
+
+/**
+ * Compteurs à côté des filtres. Les anciens compteurs restent affichés pendant
+ * le rechargement, pour que la colonne de filtres ne clignote pas à chaque case.
+ */
+export function useBouquetFacets(params: GetBouquetFacetsParams) {
+  return useQuery({
+    queryKey: bouquetKeys.facets(params),
+    queryFn: () => bouquetsService.getFacets(params),
+    placeholderData: keepPreviousData,
     staleTime: 5 * 60 * 1000,
   });
 }

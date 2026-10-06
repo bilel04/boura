@@ -1,4 +1,4 @@
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   IsArray,
   IsBoolean,
@@ -8,6 +8,7 @@ import {
   IsString,
   IsUrl,
   IsUUID,
+  MaxLength,
   Min,
   MinLength,
   ValidateNested,
@@ -56,6 +57,21 @@ export class CreateBouquetDto {
   @Min(0, { message: 'Le prix doit être positif' })
   @IsOptional()
   price?: number;
+
+  // null retire le prix d'origine
+  @IsNumber()
+  @Min(0, { message: "Le prix d'origine doit être positif" })
+  @IsOptional()
+  compareAtPrice?: number | null;
+
+  // Vide ou espaces = aucun badge
+  @Transform(({ value }) =>
+    typeof value === 'string' ? value.trim() || null : value,
+  )
+  @IsString()
+  @MaxLength(30, { message: "L'étiquette ne doit pas dépasser 30 caractères" })
+  @IsOptional()
+  badge?: string | null;
 
   @ValidateNested()
   @Type(() => BouquetImagesDto)

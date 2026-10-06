@@ -24,6 +24,9 @@ export interface Bouquet {
   name: string;
   description: string;
   price?: number;
+  // Prix d'origine (barré) et étiquette libre
+  compareAtPrice?: number | null;
+  badge?: string | null;
   calculatedPrice: number;
   status: BouquetStatus;
   isFeatured: boolean;

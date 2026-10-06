@@ -38,6 +38,9 @@ export interface Bouquet {
   price?: number;
   // Prix saisi, sinon somme des compositions. Calculé par l'API.
   effectivePrice?: number;
+  // Prix d'origine à barrer et étiquette libre (« Vase offert »), réglés dans l'admin
+  compareAtPrice?: number | string | null;
+  badge?: string | null;
   createdAt: string;
   updatedAt?: string;
 }
@@ -53,6 +56,20 @@ export interface GetBouquetsParams {
   // Tranches "min-max" combinées en OU, bornes incluses : "60-99.99", "100-"
   priceRanges?: string[];
   sortBy?: "price_asc" | "price_desc" | "name_asc" | "name_desc" | "newest";
+}
+
+// Filtres communs à la liste et aux facettes
+export type GetBouquetFacetsParams = Pick<
+  GetBouquetsParams,
+  "search" | "categories" | "minPrice" | "maxPrice" | "priceRanges"
+>;
+
+// Compteurs à côté de chaque filtre. Une catégorie absente de `categories` compte 0.
+export interface BouquetFacets {
+  categories: { id: string; count: number }[];
+  // Les tranches viennent de l'API, avec leur libellé : `range` s'envoie tel quel
+  // dans `priceRanges`.
+  priceRanges: { range: string; label: string; count: number }[];
 }
 
 export interface PaginatedResponse<T> {
@@ -76,6 +93,10 @@ export interface BouquetCardProps {
   isFeatured: boolean;
   isAvailable: boolean;
   slug: string;
+  // Prix d'origine barré, quand il dépasse `price`
+  compareAtPrice?: number;
+  badge?: string;
+  isNew?: boolean;
 }
 
 export interface CheckoutFormData {

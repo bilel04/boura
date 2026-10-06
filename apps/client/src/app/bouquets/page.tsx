@@ -4,10 +4,10 @@ import { ProductCard } from '@/components/cards/product-card';
 import { ErrorState } from '@/components/errors/error-state';
 import { Container } from '@/components/ui/container';
 import { PageShell } from '@/components/ui/page-shell';
-import { useBouquets } from '@/hooks/use-bouquets';
+import { useBouquetFacets, useBouquets } from '@/hooks/use-bouquets';
 import { useCategories } from '@/hooks/use-categories';
 import { transformBouquetToCard } from '@/lib/api/transform-utils';
-import type { GetBouquetsParams } from '@/lib/api/types';
+import type { BouquetFacets, GetBouquetsParams } from '@/lib/api/types';
 import { DEBOUNCE_DELAY } from '@/lib/constants';
 import { cn } from '@/lib/utils';
 import {
@@ -27,8 +27,8 @@ type SortBy = NonNullable<GetBouquetsParams['sortBy']>;
 interface BouquetsFilters {
   search: string;
   categories: string[];
-  // Indexes in PRICE_BANDS; several bands can be ticked together.
-  priceBands: number[];
+  // Ranges as the API's facets give them; several can be ticked together.
+  priceRanges: string[];
   sortBy: SortBy;
 }
 
@@ -36,13 +36,6 @@ const SORT_OPTIONS: { value: SortBy; label: string }[] = [
   { value: 'newest', label: 'Plus récents' },
   { value: 'price_asc', label: 'Prix croissant' },
   { value: 'price_desc', label: 'Prix décroissant' },
-];
-
-// The API bounds are inclusive, hence the .99 upper limits.
-const PRICE_BANDS: { label: string; range: string }[] = [
-  { label: 'Moins de 60 DT', range: '0-59.99' },
-  { label: '60 – 100 DT', range: '60-99.99' },
-  { label: 'Plus de 100 DT', range: '100-' },
 ];
 
 const GRID = 'grid grid-cols-2 gap-5 xl:grid-cols-3';
@@ -87,10 +80,13 @@ function FilterGroup({
 
 function FilterCheckbox({
   label,
+  count,
   checked,
   onChange,
 }: {
   label: string;
+  // Bouquets matching the other filters; unknown until the facets have loaded.
+  count?: number;
   checked: boolean;
   onChange: () => void;
 }) {
@@ -102,8 +98,34 @@ function FilterCheckbox({
         onChange={onChange}
         className="size-4.5 shrink-0 accent-brand-dark"
       />
-      {label}
+      <span className={cn(count === 0 && !checked && 'text-subtle')}>
+        {label}
+        {count !== undefined && (
+          <span className="text-sm text-subtle"> ({count})</span>
+        )}
+      </span>
     </label>
+  );
+}
+
+function FacetsError({
+  message,
+  onRetry,
+}: {
+  message: string;
+  onRetry: () => void;
+}) {
+  return (
+    <p role="alert" className="text-sm text-subtle">
+      {message}{' '}
+      <button
+        type="button"
+        onClick={onRetry}
+        className="cursor-pointer font-medium underline"
+      >
+        Réessayer
+      </button>
+    </p>
   );
 }
 
@@ -125,7 +147,7 @@ function BouquetsContent() {
     // The header search form lands here with ?search=…
     search: searchParams.get('search') ?? '',
     categories: [],
-    priceBands: [],
+    priceRanges: [],
     sortBy: 'newest',
   });
 
@@ -161,9 +183,31 @@ function BouquetsContent() {
   } = useBouquets({
     search: debouncedSearch,
     categories: filters.categories,
-    priceRanges: filters.priceBands.map((index) => PRICE_BANDS[index].range),
+    priceRanges: filters.priceRanges,
     sortBy: filters.sortBy,
   });
+
+  // The counters follow the same filters as the list
+  const {
+    data: facets,
+    isError: isFacetsError,
+    refetch: refetchFacets,
+  } = useBouquetFacets({
+    search: debouncedSearch,
+    categories: filters.categories,
+    priceRanges: filters.priceRanges,
+  });
+
+  // The price bands only come from the facets. The last ones received stay
+  // usable, without counters, when a later facets request fails.
+  const [priceBands, setPriceBands] = useState<BouquetFacets['priceRanges']>();
+  if (facets && facets.priceRanges !== priceBands) {
+    setPriceBands(facets.priceRanges);
+  }
+
+  const categoryCounts = facets
+    ? new Map(facets.categories.map((facet) => [facet.id, facet.count]))
+    : undefined;
 
   const toggleCategory = (categoryId: string) => {
     setFilters((prev) => ({
@@ -174,12 +218,12 @@ function BouquetsContent() {
     }));
   };
 
-  const togglePriceBand = (index: number) => {
+  const togglePriceRange = (range: string) => {
     setFilters((prev) => ({
       ...prev,
-      priceBands: prev.priceBands.includes(index)
-        ? prev.priceBands.filter((band) => band !== index)
-        : [...prev.priceBands, index].sort((a, b) => a - b),
+      priceRanges: prev.priceRanges.includes(range)
+        ? prev.priceRanges.filter((selected) => selected !== range)
+        : [...prev.priceRanges, range],
     }));
   };
 
@@ -188,7 +232,7 @@ function BouquetsContent() {
       ...prev,
       search: '',
       categories: [],
-      priceBands: [],
+      priceRanges: [],
     }));
   };
 
@@ -202,10 +246,10 @@ function BouquetsContent() {
       label: categoryNames.get(id) ?? '',
       remove: () => toggleCategory(id),
     })),
-    ...filters.priceBands.map((index) => ({
-      key: `price-${index}`,
-      label: PRICE_BANDS[index].label,
-      remove: () => togglePriceBand(index),
+    ...filters.priceRanges.map((range) => ({
+      key: `price-${range}`,
+      label: priceBands?.find((band) => band.range === range)?.label ?? '',
+      remove: () => togglePriceRange(range),
     })),
   ];
 
@@ -249,22 +293,36 @@ function BouquetsContent() {
                   <FilterCheckbox
                     key={category.id}
                     label={category.name}
+                    count={categoryCounts && (categoryCounts.get(category.id) ?? 0)}
                     checked={filters.categories.includes(category.id)}
                     onChange={() => toggleCategory(category.id)}
                   />
                 ))}
               </FilterGroup>
             )}
-            <FilterGroup title="Prix">
-              {PRICE_BANDS.map((priceBand, index) => (
-                <FilterCheckbox
-                  key={priceBand.label}
-                  label={priceBand.label}
-                  checked={filters.priceBands.includes(index)}
-                  onChange={() => togglePriceBand(index)}
-                />
-              ))}
-            </FilterGroup>
+            {(priceBands || isFacetsError) && (
+              <FilterGroup title="Prix">
+                {priceBands?.map((band) => (
+                  <FilterCheckbox
+                    key={band.range}
+                    label={band.label}
+                    count={facets && band.count}
+                    checked={filters.priceRanges.includes(band.range)}
+                    onChange={() => togglePriceRange(band.range)}
+                  />
+                ))}
+                {isFacetsError && (
+                  <FacetsError
+                    message={
+                      priceBands
+                        ? 'Compteurs indisponibles.'
+                        : 'Filtres de prix indisponibles.'
+                    }
+                    onRetry={() => refetchFacets()}
+                  />
+                )}
+              </FilterGroup>
+            )}
           </aside>
 
           <div className="flex min-w-0 flex-col gap-5 max-lg:-order-1">

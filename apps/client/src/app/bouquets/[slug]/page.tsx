@@ -4,8 +4,9 @@ import { PurchaseAction } from "@/components/commerce/purchase-action";
 import { ErrorState } from "@/components/errors/error-state";
 import { useBouquetBySlug } from "@/hooks/use-bouquets";
 import { ApiError } from "@/lib/api/client";
+import { PriceBlock, PromotionBadges } from "@/components/cards/promotion";
 import { getBouquetPrice } from "@/lib/api/transform-utils";
-import { formatPrice } from "@/lib/format";
+import { getCompareAtPrice, isNewBouquet } from "@/lib/promotion";
 import { ArrowLeft } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
@@ -88,11 +89,12 @@ export default function BouquetPage({
                     <span className="text-gray-400 text-6xl">🌸</span>
                   </div>
                 )}
-                {bouquet.isFeatured && (
-                  <div className="absolute top-4 left-4 bg-gold text-white text-xs font-bold px-3 py-1 rounded-full">
-                    Coup de cœur
-                  </div>
-                )}
+                <PromotionBadges
+                  isFeatured={bouquet.isFeatured}
+                  isNew={isNewBouquet(bouquet.createdAt)}
+                  badge={bouquet.badge?.trim() || undefined}
+                  className="absolute top-4 left-4"
+                />
               </div>
 
               {images.length > 1 && (
@@ -124,11 +126,16 @@ export default function BouquetPage({
                 {bouquet.name}
               </h1>
 
-              <p className="mt-4 text-3xl font-bold text-gold">
-                {getBouquetPrice(bouquet)
-                  ? formatPrice(getBouquetPrice(bouquet))
-                  : "Prix sur demande"}
-              </p>
+              {getBouquetPrice(bouquet) ? (
+                <PriceBlock
+                  price={getBouquetPrice(bouquet)}
+                  compareAtPrice={getCompareAtPrice(bouquet, getBouquetPrice(bouquet))}
+                  size="detail"
+                  className="mt-4"
+                />
+              ) : (
+                <p className="mt-4 text-3xl font-bold text-gold">Prix sur demande</p>
+              )}
 
               <p className="mt-6 text-gray-700 leading-relaxed whitespace-pre-line">
                 {bouquet.description}

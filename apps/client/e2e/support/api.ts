@@ -6,6 +6,7 @@ import {
   OrderStatus,
   PaymentStatus,
   type Bouquet,
+  type BouquetFacets,
   type CreateOrderDTO,
   type Order,
 } from "../../src/lib/api/types";
@@ -41,7 +42,9 @@ function bouquet(
 
 export const BOUQUETS: Bouquet[] = [
   bouquet(1, "Rosee du Matin", 89, true, "c1"),
-  bouquet(2, "Champetre", 65, true, "c1"),
+  // Promotion : prix d'origine barré et étiquette libre. Pas de « Nouveau » : il
+  // dépend de la date du jour et rendrait les captures instables.
+  { ...bouquet(2, "Champetre", 65, true, "c1"), compareAtPrice: 85, badge: "Vase offert" },
   bouquet(3, "Tendresse", 75, true, "c1"),
   bouquet(4, "Eclat Royal", 120, false, "c2"),
 ];
@@ -70,6 +73,25 @@ export const CATEGORIES: CategoryListItem[] = [
   // No available bouquet: the card shows no count line.
   category(3, "Fête des Mères", "fete-des-meres"),
 ];
+
+// The bands the backend serves; the counts are derived from BOUQUETS, unfiltered.
+const PRICE_BANDS = [
+  { range: "0-59.99", label: "Moins de 60 DT", min: 0, max: 59.99 },
+  { range: "60-99.99", label: "60 – 100 DT", min: 60, max: 99.99 },
+  { range: "100-", label: "Plus de 100 DT", min: 100, max: Infinity },
+];
+
+export const FACETS: BouquetFacets = {
+  categories: ["c1", "c2"].map((id) => ({
+    id,
+    count: BOUQUETS.filter((b) => b.categoryId === id).length,
+  })),
+  priceRanges: PRICE_BANDS.map(({ range, label, min, max }) => ({
+    range,
+    label,
+    count: BOUQUETS.filter((b) => b.effectivePrice! >= min && b.effectivePrice! <= max).length,
+  })),
+};
 
 export const ZONES: DeliveryZone[] = [
   { id: "z1", name: "Houmt Souk", price: 7, description: "Centre", isActive: true },
@@ -136,6 +158,7 @@ export async function mockApi(page: Page): Promise<MockApi> {
     const json = (body: unknown, status = 200) => route.fulfill({ status, json: body });
 
     if (key === "GET /bouquets/featured") return json(BOUQUETS.filter((b) => b.isFeatured));
+    if (key === "GET /bouquets/facets") return json(FACETS);
     if (key === "GET /bouquets") {
       return json({
         data: BOUQUETS,

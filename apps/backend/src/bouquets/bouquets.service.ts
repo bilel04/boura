@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   Logger,
@@ -13,7 +14,13 @@ import { CreateBouquetDto } from './dto/create-bouquet.dto';
 import { UpdateBouquetDto } from './dto/update-bouquet.dto';
 import { BouquetComposition } from './entities/bouquet-composition.entity';
 import { Bouquet, BouquetStatus } from './entities/bouquet.entity';
-import { effectivePriceSql, PriceRange } from './effective-price';
+import {
+  effectivePriceSql,
+  parsePriceRanges,
+  PriceRange,
+  priceRangeCondition,
+} from './effective-price';
+import { PRICE_BANDS } from './price-bands';
 
 const EFFECTIVE_PRICE_ALIAS = 'effective_price';
 
@@ -41,15 +48,26 @@ export interface SearchAdminResult {
   pagination: { page: number; limit: number; total: number; hasMore: boolean };
 }
 
-interface FindAllParams {
-  page: number;
-  limit: number;
+// Filtres de la liste publique, communs à la liste et aux facettes
+export interface BouquetFilters {
   search?: string;
   categories?: string[];
   minPrice?: number;
   maxPrice?: number;
   priceRanges?: PriceRange[];
+}
+
+interface FindAllParams extends BouquetFilters {
+  page: number;
+  limit: number;
   sortBy?: BouquetSortBy;
+}
+
+type FacetGroup = 'categories' | 'price';
+
+export interface BouquetFacets {
+  categories: { id: string; count: number }[];
+  priceRanges: { range: string; label: string; count: number }[];
 }
 
 interface FindAllAdminParams {
@@ -134,66 +152,12 @@ export class BouquetsService {
   }
 
   async findAllPaginated(params: FindAllParams) {
-    const {
-      page = 1,
-      limit = 12,
-      search,
-      categories,
-      minPrice,
-      maxPrice,
-      priceRanges,
-      sortBy = 'newest',
-    } = params;
+    const { page = 1, limit = 12, sortBy = 'newest' } = params;
 
-    // Query builder
-    const query = this.bouquetsRepository
-      .createQueryBuilder('bouquet')
-      .where('bouquet.status = :status', { status: BouquetStatus.AVAILABLE });
-
-    // Filtre recherche
-    if (search) {
-      query.andWhere(
-        '(bouquet.name ILIKE :search OR bouquet.description ILIKE :search)',
-        { search: `%${search}%` },
-      );
-    }
-
-    // Filtre catégories
-    if (categories && categories.length > 0) {
-      query.andWhere('bouquet.category IN (:...categories)', { categories });
-    }
-
-    // Filtre prix, sur le prix effectif (prix saisi ou somme des compositions)
-    const priceSql = effectivePriceSql('bouquet');
-    query.addSelect(priceSql, EFFECTIVE_PRICE_ALIAS);
-
-    if (minPrice !== undefined) {
-      query.andWhere(`${priceSql} >= :minPrice`, { minPrice });
-    }
-    if (maxPrice !== undefined) {
-      query.andWhere(`${priceSql} <= :maxPrice`, { maxPrice });
-    }
-
-    // Tranches cochées ensemble : un bouquet passe s'il est dans l'une d'elles
-    if (priceRanges && priceRanges.length > 0) {
-      query.andWhere(
-        new Brackets((qb) => {
-          priceRanges.forEach((range, index) => {
-            const bounds: string[] = [];
-            const values: Record<string, number> = {};
-            if (range.min !== undefined) {
-              bounds.push(`${priceSql} >= :rangeMin${index}`);
-              values[`rangeMin${index}`] = range.min;
-            }
-            if (range.max !== undefined) {
-              bounds.push(`${priceSql} <= :rangeMax${index}`);
-              values[`rangeMax${index}`] = range.max;
-            }
-            qb.orWhere(`(${bounds.join(' AND ')})`, values);
-          });
-        }),
-      );
-    }
+    const query = this.filteredQuery(params).addSelect(
+      effectivePriceSql('bouquet'),
+      EFFECTIVE_PRICE_ALIAS,
+    );
 
     // Tri
     switch (sortBy) {
@@ -244,6 +208,92 @@ export class BouquetsService {
         totalPages,
         hasMore: page < totalPages,
       },
+    };
+  }
+
+  /**
+   * Bouquets disponibles qui passent les filtres. `omit` écarte le filtre d'un
+   * groupe : c'est la règle des facettes, le compteur d'un groupe ignore son
+   * propre filtre et applique tous les autres.
+   */
+  private filteredQuery(filters: BouquetFilters, omit?: FacetGroup) {
+    const { search, categories, minPrice, maxPrice, priceRanges } = filters;
+
+    const query = this.bouquetsRepository
+      .createQueryBuilder('bouquet')
+      .where('bouquet.status = :status', { status: BouquetStatus.AVAILABLE });
+
+    if (search) {
+      query.andWhere(
+        '(bouquet.name ILIKE :search OR bouquet.description ILIKE :search)',
+        { search: `%${search}%` },
+      );
+    }
+
+    if (omit !== 'categories' && categories && categories.length > 0) {
+      query.andWhere('bouquet.category IN (:...categories)', { categories });
+    }
+
+    if (omit !== 'price') {
+      // Filtre prix, sur le prix effectif (prix saisi ou somme des compositions)
+      const priceSql = effectivePriceSql('bouquet');
+
+      if (minPrice !== undefined) {
+        query.andWhere(`${priceSql} >= :minPrice`, { minPrice });
+      }
+      if (maxPrice !== undefined) {
+        query.andWhere(`${priceSql} <= :maxPrice`, { maxPrice });
+      }
+
+      // Tranches cochées ensemble : un bouquet passe s'il est dans l'une d'elles
+      if (priceRanges && priceRanges.length > 0) {
+        query.andWhere(
+          new Brackets((qb) => {
+            priceRanges.forEach((range, index) => {
+              const { sql, values } = priceRangeCondition(priceSql, range, `range${index}`);
+              qb.orWhere(sql, values);
+            });
+          }),
+        );
+      }
+    }
+
+    return query;
+  }
+
+  // Public: compteurs à côté de chaque filtre, pour la même combinaison de filtres
+  async getFacets(filters: BouquetFilters): Promise<BouquetFacets> {
+    const priceSql = effectivePriceSql('bouquet');
+
+    const categoryQuery = this.filteredQuery(filters, 'categories')
+      .select('bouquet.category_id', 'id')
+      .addSelect('COUNT(*)', 'count')
+      .groupBy('bouquet.category_id');
+
+    // Une seule ligne : un COUNT ... FILTER par tranche
+    const bandQuery = this.filteredQuery(filters, 'price');
+    PRICE_BANDS.forEach((band, index) => {
+      const [range] = parsePriceRanges(band.range);
+      const { sql, values } = priceRangeCondition(priceSql, range, `band${index}`);
+      const count = `COUNT(*) FILTER (WHERE ${sql})`;
+
+      if (index === 0) bandQuery.select(count, `band${index}`);
+      else bandQuery.addSelect(count, `band${index}`);
+      bandQuery.setParameters(values);
+    });
+
+    const [categoryRows, bandRow] = await Promise.all([
+      categoryQuery.getRawMany<{ id: string; count: string }>(),
+      bandQuery.getRawOne<Record<string, string>>(),
+    ]);
+
+    return {
+      categories: categoryRows.map((row) => ({ id: row.id, count: Number(row.count) })),
+      priceRanges: PRICE_BANDS.map((band, index) => ({
+        range: band.range,
+        label: band.label,
+        count: Number(bandRow?.[`band${index}`] ?? 0),
+      })),
     };
   }
 
@@ -351,8 +401,32 @@ export class BouquetsService {
     return bouquet;
   }
 
+  /**
+   * Le prix d'origine n'a de sens qu'au-dessus d'un prix saisi : avec un prix
+   * calculé depuis les compositions, l'écart n'aurait pas de base stable.
+   */
+  private assertPromotion(
+    price: number | null | undefined,
+    compareAtPrice: number | null | undefined,
+  ): void {
+    if (compareAtPrice === null || compareAtPrice === undefined) return;
+
+    if (price === null || price === undefined) {
+      throw new BadRequestException(
+        "Le prix d'origine suppose un prix saisi : renseignez le prix du bouquet",
+      );
+    }
+    if (Number(compareAtPrice) <= Number(price)) {
+      throw new BadRequestException(
+        "Le prix d'origine doit être strictement supérieur au prix du bouquet",
+      );
+    }
+  }
+
   async create(createBouquetDto: CreateBouquetDto): Promise<Bouquet> {
     const { categoryId, compositions, ...bouquetData } = createBouquetDto;
+
+    this.assertPromotion(bouquetData.price, bouquetData.compareAtPrice);
 
     // Vérifier que la catégorie existe
     const category = await this.categoriesRepository.findOne({
@@ -406,7 +480,19 @@ export class BouquetsService {
     id: string,
     updateBouquetDto: UpdateBouquetDto,
   ): Promise<Bouquet> {
-    await this.findOne(id); // Vérifier existence
+    const existing = await this.findOne(id); // Vérifier existence
+
+    // Contrôlé sur le résultat final : retirer le prix d'un bouquet qui porte
+    // un prix d'origine est refusé tout autant que saisir un prix d'origine trop bas.
+    this.assertPromotion(
+      // `in` ne convient pas : une instance du DTO porte tous ses champs à undefined.
+      updateBouquetDto.price !== undefined
+        ? updateBouquetDto.price
+        : existing.price,
+      updateBouquetDto.compareAtPrice !== undefined
+        ? updateBouquetDto.compareAtPrice
+        : existing.compareAtPrice,
+    );
 
     // Si categoryId change, vérifier qu'elle existe
     if (updateBouquetDto.categoryId) {

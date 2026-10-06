@@ -26,7 +26,7 @@ export const bouquetImagesSchema = z
 
 // ─── CreateBouquetDto ─────────────────────────────────────────────────────────
 
-export const createBouquetSchema = z.object({
+const bouquetFields = z.object({
   categoryId: z.uuid("Category ID doit être un UUID valide"),
 
   name: z.string().min(2, "Le nom doit contenir au moins 2 caractères"),
@@ -40,6 +40,17 @@ export const createBouquetSchema = z.object({
     .min(0, "Le prix doit être positif")
     .optional(),
 
+  compareAtPrice: z
+    .number({ error: "Le prix d'origine doit être un nombre" })
+    .min(0, "Le prix d'origine doit être positif")
+    .nullable()
+    .optional(),
+
+  badge: z
+    .string()
+    .max(30, "L'étiquette ne doit pas dépasser 30 caractères")
+    .optional(),
+
   isFeatured: z.boolean().default(false),
 
   status: bouquetStatusSchema.default("available"),
@@ -49,13 +60,38 @@ export const createBouquetSchema = z.object({
   compositions: z.array(compositionItemSchema).optional(),
 });
 
+// Le prix d'origine n'a de sens qu'au-dessus d'un prix saisi (même règle que l'API)
+function checkPromotion(
+  value: { price?: number | null; compareAtPrice?: number | null },
+  ctx: z.RefinementCtx,
+) {
+  if (value.compareAtPrice === null || value.compareAtPrice === undefined) return;
+
+  if (value.price === null || value.price === undefined) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["compareAtPrice"],
+      message: "Renseignez d'abord le prix du bouquet",
+    });
+  } else if (value.compareAtPrice <= value.price) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["compareAtPrice"],
+      message: "Le prix d'origine doit être supérieur au prix",
+    });
+  }
+}
+
+export const createBouquetSchema = bouquetFields.superRefine(checkPromotion);
+
 export type CreateBouquetDto = z.output<typeof createBouquetSchema>;
 export type CreateBouquetInput = z.input<typeof createBouquetSchema>;
 
 // ─── UpdateBouquetDto ─────────────────────────────────────────────────────────
 
-export const updateBouquetSchema = createBouquetSchema
+export const updateBouquetSchema = bouquetFields
   .omit({ compositions: true }) // compositions gérées via endpoints dédiés
-  .partial();
+  .partial()
+  .superRefine(checkPromotion);
 
 export type UpdateBouquetDto = z.infer<typeof updateBouquetSchema>;

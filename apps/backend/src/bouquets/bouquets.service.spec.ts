@@ -1,8 +1,14 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { getRepositoryToken } from '@nestjs/typeorm';
 
+import { plainToInstance } from 'class-transformer';
 import { BouquetsService } from './bouquets.service';
+import { UpdateBouquetDto } from './dto/update-bouquet.dto';
 import { Bouquet, BouquetStatus } from './entities/bouquet.entity';
 import { BouquetComposition } from './entities/bouquet-composition.entity';
 import { Product } from '../products/entities/product.entity';
@@ -104,6 +110,149 @@ describe('BouquetsService', () => {
         service.update('bouquet-uuid', { categoryId: 'bad-cat' }),
       ).rejects.toThrow(NotFoundException);
       expect(mockBouquetsRepo.update).not.toHaveBeenCalled();
+    });
+  });
+
+  // ── Prix d'origine ────────────────────────────────────────────────────────
+
+  describe("prix d'origine (compareAtPrice)", () => {
+    it('update() accepte un prix d\'origine supérieur au prix saisi', async () => {
+      mockBouquetsRepo.findOne.mockResolvedValue(makeBouquet({ price: 80 }));
+
+      await service.update('bouquet-uuid', { compareAtPrice: 100 });
+
+      expect(mockBouquetsRepo.update).toHaveBeenCalledWith(
+        'bouquet-uuid',
+        expect.objectContaining({ compareAtPrice: 100 }),
+      );
+    });
+
+    it('update() refuse un prix d\'origine inférieur ou égal au prix', async () => {
+      mockBouquetsRepo.findOne.mockResolvedValue(makeBouquet({ price: 80 }));
+
+      await expect(
+        service.update('bouquet-uuid', { compareAtPrice: 80 }),
+      ).rejects.toThrow(BadRequestException);
+      await expect(
+        service.update('bouquet-uuid', { compareAtPrice: 50 }),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockBouquetsRepo.update).not.toHaveBeenCalled();
+    });
+
+    it('update() refuse un prix d\'origine quand le prix est calculé', async () => {
+      mockBouquetsRepo.findOne.mockResolvedValue(makeBouquet({ price: undefined }));
+
+      await expect(
+        service.update('bouquet-uuid', { compareAtPrice: 100 }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('update() compare à un prix décimal reçu en chaîne', async () => {
+      mockBouquetsRepo.findOne.mockResolvedValue(
+        makeBouquet({ price: '80.00' as unknown as number }),
+      );
+
+      await expect(
+        service.update('bouquet-uuid', { compareAtPrice: 79 }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('update() refuse de baisser le prix sous le prix d\'origine existant', async () => {
+      mockBouquetsRepo.findOne.mockResolvedValue(
+        makeBouquet({ price: 80, compareAtPrice: 100 }),
+      );
+
+      await expect(
+        service.update('bouquet-uuid', { price: 120 }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('update() refuse de retirer le prix d\'un bouquet qui porte un prix d\'origine', async () => {
+      mockBouquetsRepo.findOne.mockResolvedValue(
+        makeBouquet({ price: 80, compareAtPrice: 100 }),
+      );
+
+      await expect(
+        service.update('bouquet-uuid', { price: null as unknown as undefined }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('update() retire le prix d\'origine avec null', async () => {
+      mockBouquetsRepo.findOne.mockResolvedValue(
+        makeBouquet({ price: 80, compareAtPrice: 100 }),
+      );
+
+      await service.update('bouquet-uuid', { compareAtPrice: null });
+
+      expect(mockBouquetsRepo.update).toHaveBeenCalledWith(
+        'bouquet-uuid',
+        expect.objectContaining({ compareAtPrice: null }),
+      );
+    });
+
+    it('update() ne touche pas à la promotion quand elle n\'est pas envoyée', async () => {
+      mockBouquetsRepo.findOne.mockResolvedValue(
+        makeBouquet({ price: 80, compareAtPrice: 100 }),
+      );
+
+      await service.update('bouquet-uuid', { name: 'Autre nom' });
+
+      expect(mockBouquetsRepo.update).toHaveBeenCalled();
+    });
+
+    // Une requête réelle arrive en instance du DTO, dont les champs non envoyés
+    // existent à undefined : le repli sur le bouquet existant doit tenir.
+    it('update() complète une instance du DTO avec le prix existant', async () => {
+      mockBouquetsRepo.findOne.mockResolvedValue(makeBouquet({ price: 80 }));
+
+      await service.update(
+        'bouquet-uuid',
+        plainToInstance(UpdateBouquetDto, { compareAtPrice: 100 }),
+      );
+
+      expect(mockBouquetsRepo.update).toHaveBeenCalledWith(
+        'bouquet-uuid',
+        expect.objectContaining({ compareAtPrice: 100 }),
+      );
+    });
+
+    it('update() compare une instance du DTO au prix d\'origine existant', async () => {
+      mockBouquetsRepo.findOne.mockResolvedValue(
+        makeBouquet({ price: 80, compareAtPrice: 100 }),
+      );
+
+      await expect(
+        service.update(
+          'bouquet-uuid',
+          plainToInstance(UpdateBouquetDto, { price: 120 }),
+        ),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockBouquetsRepo.update).not.toHaveBeenCalled();
+    });
+
+    it('create() refuse un prix d\'origine sans prix saisi', async () => {
+      await expect(
+        service.create({
+          categoryId: 'cat',
+          name: 'Rose',
+          description: 'Une description assez longue',
+          compareAtPrice: 100,
+        }),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockBouquetsRepo.save).not.toHaveBeenCalled();
+    });
+
+    it('create() refuse un prix d\'origine inférieur au prix', async () => {
+      await expect(
+        service.create({
+          categoryId: 'cat',
+          name: 'Rose',
+          description: 'Une description assez longue',
+          price: 90,
+          compareAtPrice: 60,
+        }),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockBouquetsRepo.save).not.toHaveBeenCalled();
     });
   });
 
