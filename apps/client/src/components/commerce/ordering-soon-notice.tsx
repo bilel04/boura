@@ -9,7 +9,13 @@ const ACTION_CLASS =
  * Shown where the purchase button would be while online ordering is closed.
  * With a bouquet name, the contact channels are pre-filled with it.
  */
-export function OrderingSoonNotice({ bouquetName }: { bouquetName?: string }) {
+export function OrderingSoonNotice({
+  bouquetName,
+  deliverableToday = false,
+}: {
+  bouquetName?: string;
+  deliverableToday?: boolean;
+}) {
   const message = bouquetName
     ? `Bonjour, je souhaite commander le bouquet « ${bouquetName} ».`
     : "Bonjour, je souhaite commander un bouquet.";
@@ -25,6 +31,12 @@ export function OrderingSoonNotice({ bouquetName }: { bouquetName?: string }) {
           ? "En attendant, commandez ce bouquet directement auprès de nous."
           : "En attendant, commandez directement auprès de nous."}
       </p>
+      {deliverableToday && (
+        <p className="mt-2 font-medium text-brand-dark">
+          Ce bouquet est livrable aujourd&apos;hui : appelez-nous pour le recevoir
+          dès ce jour.
+        </p>
+      )}
 
       <div className="mt-5 flex flex-wrap gap-3">
         <a

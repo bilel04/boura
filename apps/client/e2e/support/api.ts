@@ -45,7 +45,8 @@ export const BOUQUETS: Bouquet[] = [
   // Promotion : prix d'origine barré et étiquette libre. Pas de « Nouveau » : il
   // dépend de la date du jour et rendrait les captures instables.
   { ...bouquet(2, "Champetre", 65, true, "c1"), compareAtPrice: 85, badge: "Vase offert" },
-  bouquet(3, "Tendresse", 75, true, "c1"),
+  // Annoncé pour une livraison le jour même ; l'API en juge à chaque requête (heure limite).
+  { ...bouquet(3, "Tendresse", 75, true, "c1"), deliverableToday: true },
   bouquet(4, "Eclat Royal", 120, false, "c2"),
 ];
 
@@ -91,6 +92,7 @@ export const FACETS: BouquetFacets = {
     label,
     count: BOUQUETS.filter((b) => b.effectivePrice! >= min && b.effectivePrice! <= max).length,
   })),
+  deliverableToday: BOUQUETS.filter((b) => b.deliverableToday).length,
   // Too few orders to rank on: the page keeps "Plus récents" first.
   popularEnabled: false,
 };
@@ -162,9 +164,11 @@ export async function mockApi(page: Page): Promise<MockApi> {
     if (key === "GET /bouquets/featured") return json(BOUQUETS.filter((b) => b.isFeatured));
     if (key === "GET /bouquets/facets") return json(FACETS);
     if (key === "GET /bouquets") {
+      const deliverableOnly = new URL(request.url()).searchParams.get("deliverableToday") === "true";
+      const data = deliverableOnly ? BOUQUETS.filter((b) => b.deliverableToday) : BOUQUETS;
       return json({
-        data: BOUQUETS,
-        pagination: { page: 1, limit: BOUQUETS.length, total: BOUQUETS.length, totalPages: 1, hasMore: false },
+        data,
+        pagination: { page: 1, limit: data.length, total: data.length, totalPages: 1, hasMore: false },
       });
     }
     if (path.startsWith("/bouquets/slug/") && request.method() === "GET") {

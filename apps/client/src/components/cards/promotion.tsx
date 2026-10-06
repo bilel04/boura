@@ -5,17 +5,20 @@ interface PromotionBadgesProps {
   isNew?: boolean;
   // Étiquette libre réglée dans l'admin (« Vase offert »)
   badge?: string;
+  // Livrable le jour même, tel que l'API l'annonce
+  deliverableToday?: boolean;
   className?: string;
 }
 
-/** Pastilles posées sur la photo : coup de cœur, nouveau, étiquette libre. */
+/** Pastilles posées sur la photo : coup de cœur, nouveau, étiquette libre, livrable aujourd'hui. */
 export function PromotionBadges({
   isFeatured = false,
   isNew = false,
   badge,
+  deliverableToday = false,
   className = "",
 }: PromotionBadgesProps) {
-  if (!isFeatured && !isNew && !badge) return null;
+  if (!isFeatured && !isNew && !badge && !deliverableToday) return null;
 
   return (
     <div className={`flex flex-col items-start gap-1.5 ${className}`}>
@@ -27,6 +30,11 @@ export function PromotionBadges({
       {isNew && (
         <span className="rounded-full bg-brand px-2.5 py-1 text-xs font-semibold text-white">
           Nouveau
+        </span>
+      )}
+      {deliverableToday && (
+        <span className="rounded-full bg-brand-dark px-2.5 py-1 text-xs font-semibold text-white">
+          Livrable aujourd&apos;hui
         </span>
       )}
       {badge && (

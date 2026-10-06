@@ -94,6 +94,39 @@ test.describe("public pages", () => {
     await facets;
   });
 
+  test("only the bouquets the API announces carry the same-day badge", async ({ page }) => {
+    await page.goto("/bouquets");
+
+    await expect(page.getByRole("link", { name: /Tendresse/ }).getByText("Livrable aujourd'hui")).toBeVisible();
+    await expect(page.getByRole("link", { name: /Rosee du Matin/ }).getByText("Livrable aujourd'hui")).toHaveCount(0);
+  });
+
+  test("ticking same-day delivery filters the list and the counters alike", async ({ page }) => {
+    await page.goto("/bouquets");
+    // The counter comes from the facets, not from a copy of the rule
+    const filter = page.getByRole("checkbox", { name: "Livrable aujourd'hui (1)" });
+    await expect(filter).toBeVisible();
+
+    const isFiltered = (request: { url(): string }) =>
+      request.url().includes("deliverableToday=true");
+    const list = page.waitForRequest(
+      (request) => isFiltered(request) && /\/bouquets\?/.test(request.url()),
+    );
+    const facets = page.waitForRequest(
+      (request) => isFiltered(request) && request.url().includes("/bouquets/facets"),
+    );
+    await filter.check();
+    await list;
+    await facets;
+
+    await expect(page.getByText("1 bouquet disponible")).toBeVisible();
+    await expect(page.getByRole("link", { name: /Rosee du Matin/ })).toHaveCount(0);
+
+    // The chip takes the filter off again
+    await page.getByRole("button", { name: "Retirer le filtre Livrable aujourd'hui" }).click();
+    await expect(page.getByText("4 bouquets disponibles")).toBeVisible();
+  });
+
   test("the list sorts on recent bouquets while there are too few orders", async ({ page }) => {
     const list = page.waitForRequest((request) => /\/bouquets\?/.test(request.url()));
     await page.goto("/bouquets");
@@ -295,6 +328,17 @@ test.describe("ordering closed", () => {
     await page.getByRole("link", { name: "Nous écrire" }).click();
     await expect(page).toHaveURL(/\/contact\?bouquet=/);
     await expect(page.locator('input[name="subject"]')).toHaveValue(`Commande : ${bouquet.name}`);
+  });
+
+  test("a same-day bouquet sends the visitor to the phone, not to a cart", async ({ page }) => {
+    await page.goto("/bouquets/tendresse");
+
+    await expect(page.getByText("Ce bouquet est livrable aujourd'hui")).toBeVisible();
+    await expect(page.getByRole("link", { name: /Appeler/ })).toHaveAttribute("href", "tel:+21627273760");
+    await expect(page.getByRole("button", { name: "Ajouter au panier" })).toHaveCount(0);
+
+    await page.goto(`/bouquets/${BOUQUETS[0].slug}`);
+    await expect(page.getByText("Ce bouquet est livrable aujourd'hui")).toHaveCount(0);
   });
 
   test("the announcement page renders", async ({ page }) => {
