@@ -69,6 +69,8 @@ async function seedBouquets() {
     description:
       "Bouquet raffiné composé de roses rouges et blanches sublimées par du gypsophile délicat et de l'eucalyptus parfumé. Parfait pour un mariage ou une occasion spéciale.",
     price: 20, // Prix calculé automatiquement
+    compareAtPrice: 25,
+    badge: 'Vase offert',
     isFeatured: true,
     isAvailable: true,
   });

@@ -56,6 +56,8 @@ const DEFAULT_VALUES: CreateBouquetInput = {
   description: "",
   categoryId: "",
   price: undefined,
+  compareAtPrice: undefined,
+  badge: "",
   status: "available",
   isFeatured: false,
   images: undefined,
@@ -267,6 +269,60 @@ export function CreateBouquetInfoDrawer({
                       <p className="text-[10px] text-gray-400">
                         Laisser vide = calculé depuis la composition
                       </p>
+                    </FormItem>
+                  )}
+                />
+
+                {/* Prix d'origine (barré) */}
+                <FormField
+                  control={form.control}
+                  name="compareAtPrice"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Prix d&apos;origine barré (TND)</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="number"
+                          min={0}
+                          step={0.01}
+                          placeholder="Aucune promotion"
+                          className="w-full"
+                          {...field}
+                          value={field.value ?? ""}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            field.onChange(
+                              val === "" ? undefined : Number.parseFloat(val),
+                            );
+                          }}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                      <p className="text-[10px] text-gray-400">
+                        Doit dépasser le prix ci-dessus. Le montant de la
+                        réduction s&apos;affiche tout seul chez le client.
+                      </p>
+                    </FormItem>
+                  )}
+                />
+
+                {/* Étiquette */}
+                <FormField
+                  control={form.control}
+                  name="badge"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Étiquette</FormLabel>
+                      <FormControl>
+                        <Input
+                          maxLength={30}
+                          placeholder="Ex : Vase offert"
+                          className="w-full"
+                          {...field}
+                          value={field.value ?? ""}
+                        />
+                      </FormControl>
+                      <FormMessage />
                     </FormItem>
                   )}
                 />

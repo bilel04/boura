@@ -47,6 +47,21 @@ export class Bouquet {
   @Column({ type: 'decimal', precision: 10, scale: 2, nullable: true })
   price?: number; // Null = calculé automatiquement
 
+  // Prix d'origine, affiché barré. Strictement supérieur à `price`, et seulement
+  // quand `price` est saisi (voir assertPromotion dans bouquets.service.ts).
+  @Column({
+    type: 'decimal',
+    precision: 10,
+    scale: 2,
+    nullable: true,
+    name: 'compare_at_price',
+  })
+  compareAtPrice?: number | null;
+
+  // Libellé libre (« Vase offert »). Null = aucun badge.
+  @Column({ type: 'varchar', length: 30, nullable: true })
+  badge?: string | null;
+
   @Column({ default: false, name: 'is_featured' })
   isFeatured!: boolean;
 

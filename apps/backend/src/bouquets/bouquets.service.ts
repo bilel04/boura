@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   Logger,
@@ -400,8 +401,32 @@ export class BouquetsService {
     return bouquet;
   }
 
+  /**
+   * Le prix d'origine n'a de sens qu'au-dessus d'un prix saisi : avec un prix
+   * calculé depuis les compositions, l'écart n'aurait pas de base stable.
+   */
+  private assertPromotion(
+    price: number | null | undefined,
+    compareAtPrice: number | null | undefined,
+  ): void {
+    if (compareAtPrice === null || compareAtPrice === undefined) return;
+
+    if (price === null || price === undefined) {
+      throw new BadRequestException(
+        "Le prix d'origine suppose un prix saisi : renseignez le prix du bouquet",
+      );
+    }
+    if (Number(compareAtPrice) <= Number(price)) {
+      throw new BadRequestException(
+        "Le prix d'origine doit être strictement supérieur au prix du bouquet",
+      );
+    }
+  }
+
   async create(createBouquetDto: CreateBouquetDto): Promise<Bouquet> {
     const { categoryId, compositions, ...bouquetData } = createBouquetDto;
+
+    this.assertPromotion(bouquetData.price, bouquetData.compareAtPrice);
 
     // Vérifier que la catégorie existe
     const category = await this.categoriesRepository.findOne({
@@ -455,7 +480,19 @@ export class BouquetsService {
     id: string,
     updateBouquetDto: UpdateBouquetDto,
   ): Promise<Bouquet> {
-    await this.findOne(id); // Vérifier existence
+    const existing = await this.findOne(id); // Vérifier existence
+
+    // Contrôlé sur le résultat final : retirer le prix d'un bouquet qui porte
+    // un prix d'origine est refusé tout autant que saisir un prix d'origine trop bas.
+    this.assertPromotion(
+      // `in` ne convient pas : une instance du DTO porte tous ses champs à undefined.
+      updateBouquetDto.price !== undefined
+        ? updateBouquetDto.price
+        : existing.price,
+      updateBouquetDto.compareAtPrice !== undefined
+        ? updateBouquetDto.compareAtPrice
+        : existing.compareAtPrice,
+    );
 
     // Si categoryId change, vérifier qu'elle existe
     if (updateBouquetDto.categoryId) {

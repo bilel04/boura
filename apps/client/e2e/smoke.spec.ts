@@ -48,6 +48,21 @@ test.describe("public pages", () => {
     }
   });
 
+  test("a promoted bouquet shows its struck price, the saving and its badge", async ({ page }) => {
+    await page.goto("/bouquets");
+
+    // Champetre: 65 TND instead of 85, with the free-text badge from the admin
+    const card = page.getByRole("link", { name: /Champetre/ });
+    await expect(card.locator("s")).toContainText("85,00 TND");
+    await expect(card.getByText("−20,00 TND")).toBeVisible();
+    await expect(card.getByText("Vase offert")).toBeVisible();
+
+    // Neither a saving nor a badge on a bouquet without a promotion
+    const plain = page.getByRole("link", { name: /Tendresse/ });
+    await expect(plain.locator("s")).toHaveCount(0);
+    await expect(plain.getByText("Vase offert")).toHaveCount(0);
+  });
+
   test("the filters show how many bouquets each one matches", async ({ page }) => {
     await page.goto("/bouquets");
 

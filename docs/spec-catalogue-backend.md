@@ -200,6 +200,8 @@ Aujourd'hui le prix « réel » n'existe qu'en TypeScript (`Bouquet.calculated_p
 
 ### EC5 — Promotions et badges (admin concerné)
 
+**État (6 octobre 2026) :** développé sur `feature/promotions-badges`, avec le seuil de 30 jours proposé (D4, à confirmer ; une seule constante, `NEW_BADGE_DAYS` dans `apps/client/src/lib/promotion.ts`). Migration `AddBouquetPromotion` **à exécuter sur chaque base**. Écarts avec le texte ci-dessous : l'admin n'a pas de tiroir d'édition, les deux champs sont donc dans le tiroir de création seulement, et la liste affiche le prix barré et l'étiquette sous le prix ; la règle « prix d'origine > prix » est contrôlée sur le résultat final côté API (retirer le prix d'un bouquet qui porte un prix d'origine est refusé).
+
 **But :** prix barré avec « −20 DT », badge « Vase offert », badge « Nouveau ».
 
 **Modèle** (migration) :
@@ -327,7 +329,7 @@ Une branche et une PR par epic, comme pour les pages client (`feature/…`).
 | D1 | Quels bouquets comptent pour les compteurs et le prix minimum d'une catégorie ? | `available` seulement. | **Validée** | EC3 |
 | D2 | « Livrable aujourd'hui » : booléen manuel ou calcul depuis le stock ? | Booléen manuel réglé dans l'admin. | **Validée** | EC7 |
 | D3 | Heure limite de commande du jour, et zones concernées. | Variable d'environnement `SAME_DAY_CUTOFF_HOUR` (fuseau `Africa/Tunis`) ; zones hors v1. | **Validée** | EC7 |
-| D4 | Durée du badge « Nouveau ». | Proposé : 30 jours. | En attente | EC5 |
+| D4 | Durée du badge « Nouveau ». | Proposé : 30 jours. | En attente (appliqué en attendant) | EC5 |
 | D5 | Nombre minimal de commandes avant d'activer le tri par popularité. | Proposé : 20. | En attente | EC6 |
 | D6 | Liste des couleurs : celle de la maquette convient-elle ? | Proposé : oui, telle quelle. | En attente | EC8 |
 | D7 | Garder le cache Redis ? | Non, suppression dans tout le backend (catalogue, produits, commandes, paiements, tableau de bord) : le trafic de lancement est faible. Redis ne sert plus qu'à la révocation des JWT et à la limitation de débit. À réintroduire avec invalidation par version si le besoin apparaît. | **Validée** | EC1, et tous les autres |

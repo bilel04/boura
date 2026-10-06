@@ -1,4 +1,5 @@
 import type { Bouquet, BouquetCardProps } from '@/lib/api/types';
+import { getCompareAtPrice, isNewBouquet } from '@/lib/promotion';
 
 /**
  * Prix à afficher : le prix effectif de l'API, qui couvre aussi les bouquets
@@ -12,11 +13,15 @@ export function getBouquetPrice(bouquet: Bouquet): number {
  * Transforme un Bouquet API en props pour ProductCard
  */
 export function transformBouquetToCard(bouquet: Bouquet): BouquetCardProps {
+  const price = getBouquetPrice(bouquet);
   return {
     id: bouquet.id,
     name: bouquet.name,
     description: bouquet.description,
-    price: getBouquetPrice(bouquet),
+    price,
+    compareAtPrice: getCompareAtPrice(bouquet, price),
+    badge: bouquet.badge?.trim() || undefined,
+    isNew: isNewBouquet(bouquet.createdAt),
     imageUrl: bouquet.images?.main,
     isFeatured: bouquet.isFeatured,
     isAvailable: bouquet.isAvailable,

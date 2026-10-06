@@ -42,7 +42,9 @@ function bouquet(
 
 export const BOUQUETS: Bouquet[] = [
   bouquet(1, "Rosee du Matin", 89, true, "c1"),
-  bouquet(2, "Champetre", 65, true, "c1"),
+  // Promotion : prix d'origine barré et étiquette libre. Pas de « Nouveau » : il
+  // dépend de la date du jour et rendrait les captures instables.
+  { ...bouquet(2, "Champetre", 65, true, "c1"), compareAtPrice: 85, badge: "Vase offert" },
   bouquet(3, "Tendresse", 75, true, "c1"),
   bouquet(4, "Eclat Royal", 120, false, "c2"),
 ];

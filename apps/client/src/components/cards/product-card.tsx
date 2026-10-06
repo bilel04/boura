@@ -1,5 +1,5 @@
 import { PurchaseAction } from "@/components/commerce/purchase-action";
-import { formatPrice } from "@/lib/format";
+import { PriceBlock, PromotionBadges } from "@/components/cards/promotion";
 import { Flower2 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
@@ -9,6 +9,9 @@ interface ProductCardProps {
   name: string;
   description: string;
   price: number;
+  compareAtPrice?: number;
+  badge?: string;
+  isNew?: boolean;
   imageUrl?: string;
   isFeatured?: boolean;
   isAvailable?: boolean;
@@ -21,6 +24,9 @@ export function ProductCard({
   id,
   name,
   price,
+  compareAtPrice,
+  badge,
+  isNew = false,
   imageUrl,
   isFeatured = false,
   isAvailable = true,
@@ -53,11 +59,12 @@ export function ProductCard({
           </div>
         )}
 
-        {isFeatured && (
-          <div className="absolute top-3 left-3 rounded-full bg-gold-light px-2.5 py-1 text-xs font-semibold text-foreground">
-            Coup de cœur
-          </div>
-        )}
+        <PromotionBadges
+          isFeatured={isFeatured}
+          isNew={isNew}
+          badge={badge}
+          className="absolute top-3 left-3"
+        />
 
         <PurchaseAction bouquet={bouquet} variant="card-overlay" />
       </div>
@@ -69,9 +76,7 @@ export function ProductCard({
         <h3 className="font-heading text-[19px] text-foreground">{name}</h3>
 
         <div className="mt-auto flex flex-wrap items-center justify-between gap-2.5">
-          <div className="font-semibold whitespace-nowrap text-brand-dark">
-            {price ? formatPrice(price) : "Prix indisponible"}
-          </div>
+          <PriceBlock price={price} compareAtPrice={compareAtPrice} />
 
           <PurchaseAction bouquet={bouquet} variant="card-inline" />
         </div>

@@ -38,6 +38,9 @@ export interface Bouquet {
   price?: number;
   // Prix saisi, sinon somme des compositions. Calculé par l'API.
   effectivePrice?: number;
+  // Prix d'origine à barrer et étiquette libre (« Vase offert »), réglés dans l'admin
+  compareAtPrice?: number | string | null;
+  badge?: string | null;
   createdAt: string;
   updatedAt?: string;
 }
@@ -90,6 +93,10 @@ export interface BouquetCardProps {
   isFeatured: boolean;
   isAvailable: boolean;
   slug: string;
+  // Prix d'origine barré, quand il dépasse `price`
+  compareAtPrice?: number;
+  badge?: string;
+  isNew?: boolean;
 }
 
 export interface CheckoutFormData {

@@ -118,11 +118,11 @@ export function BouquetsTable({
                 </TableCell>
 
                 {/* Nom */}
-                <TableCell>
+                <TableCell className="max-w-md whitespace-normal">
                   <p className="font-semibold text-gray-900 text-sm">
                     {bouquet.name}
                   </p>
-                  <p className="text-xs text-gray-400 mt-0.5 line-clamp-1">
+                  <p className="text-xs text-gray-400 mt-0.5 line-clamp-3 break-words">
                     {bouquet.description}
                   </p>
                 </TableCell>
@@ -167,6 +167,16 @@ export function BouquetsTable({
                   </span>
                   {!bouquet.price && (
                     <p className="text-[10px] text-gray-400 mt-0.5">calculé</p>
+                  )}
+                  {bouquet.compareAtPrice != null && (
+                    <p className="text-[10px] text-gray-400 line-through mt-0.5">
+                      {formatPrice(bouquet.compareAtPrice)}
+                    </p>
+                  )}
+                  {bouquet.badge && (
+                    <span className="mt-1 inline-block rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-700">
+                      {bouquet.badge}
+                    </span>
                   )}
                 </TableCell>
 
