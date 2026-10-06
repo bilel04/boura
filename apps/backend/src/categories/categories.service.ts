@@ -66,7 +66,7 @@ export class CategoriesService {
   // Catégories avec le nombre de leurs bouquets (tous, ou d'un seul statut).
   // Les bouquets sont lus en une passe, groupés par catégorie ; la jointure donne
   // au plus une ligne par catégorie, donc les lignes brutes restent alignées sur
-  // les entités. `stats.min_price`, le plus petit prix effectif connu, n'est
+  // les entités. `stats.min_price`, le plus petit prix effectif connu et non nul, n'est
   // calculé que si la requête le sélectionne (Postgres écarte les colonnes
   // inutilisées d'une sous-requête).
   private categoriesWithBouquetStats(status?: BouquetStatus): SelectQueryBuilder<Category> {
@@ -77,7 +77,8 @@ export class CategoriesService {
           subQuery
             .select('bouquet.category_id', 'category_id')
             .addSelect('COUNT(*)', 'bouquet_count')
-            .addSelect(`MIN(${effectivePriceSql('bouquet')})`, 'min_price')
+            // Un prix effectif à 0 n'est pas un prix affichable : il ne compte pas
+            .addSelect(`MIN(NULLIF(${effectivePriceSql('bouquet')}, 0))`, 'min_price')
             .from(Bouquet, 'bouquet')
             .groupBy('bouquet.category_id');
 
