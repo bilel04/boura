@@ -7,7 +7,7 @@ import { PageShell } from '@/components/ui/page-shell';
 import { useBouquetFacets, useBouquets } from '@/hooks/use-bouquets';
 import { useCategories } from '@/hooks/use-categories';
 import { transformBouquetToCard } from '@/lib/api/transform-utils';
-import type { GetBouquetsParams } from '@/lib/api/types';
+import type { BouquetFacets, GetBouquetsParams } from '@/lib/api/types';
 import { DEBOUNCE_DELAY } from '@/lib/constants';
 import { cn } from '@/lib/utils';
 import {
@@ -108,6 +108,27 @@ function FilterCheckbox({
   );
 }
 
+function FacetsError({
+  message,
+  onRetry,
+}: {
+  message: string;
+  onRetry: () => void;
+}) {
+  return (
+    <p role="alert" className="text-sm text-subtle">
+      {message}{' '}
+      <button
+        type="button"
+        onClick={onRetry}
+        className="cursor-pointer font-medium underline"
+      >
+        Réessayer
+      </button>
+    </p>
+  );
+}
+
 export default function BouquetsPage() {
   return (
     <Suspense>
@@ -167,11 +188,23 @@ function BouquetsContent() {
   });
 
   // The counters follow the same filters as the list
-  const { data: facets } = useBouquetFacets({
+  const {
+    data: facets,
+    isError: isFacetsError,
+    refetch: refetchFacets,
+  } = useBouquetFacets({
     search: debouncedSearch,
     categories: filters.categories,
     priceRanges: filters.priceRanges,
   });
+
+  // The price bands only come from the facets. The last ones received stay
+  // usable, without counters, when a later facets request fails.
+  const [priceBands, setPriceBands] = useState<BouquetFacets['priceRanges']>();
+  if (facets && facets.priceRanges !== priceBands) {
+    setPriceBands(facets.priceRanges);
+  }
+
   const categoryCounts = facets
     ? new Map(facets.categories.map((facet) => [facet.id, facet.count]))
     : undefined;
@@ -215,7 +248,7 @@ function BouquetsContent() {
     })),
     ...filters.priceRanges.map((range) => ({
       key: `price-${range}`,
-      label: facets?.priceRanges.find((band) => band.range === range)?.label ?? '',
+      label: priceBands?.find((band) => band.range === range)?.label ?? '',
       remove: () => togglePriceRange(range),
     })),
   ];
@@ -267,17 +300,27 @@ function BouquetsContent() {
                 ))}
               </FilterGroup>
             )}
-            {facets && (
+            {(priceBands || isFacetsError) && (
               <FilterGroup title="Prix">
-                {facets.priceRanges.map((band) => (
+                {priceBands?.map((band) => (
                   <FilterCheckbox
                     key={band.range}
                     label={band.label}
-                    count={band.count}
+                    count={facets && band.count}
                     checked={filters.priceRanges.includes(band.range)}
                     onChange={() => togglePriceRange(band.range)}
                   />
                 ))}
+                {isFacetsError && (
+                  <FacetsError
+                    message={
+                      priceBands
+                        ? 'Compteurs indisponibles.'
+                        : 'Filtres de prix indisponibles.'
+                    }
+                    onRetry={() => refetchFacets()}
+                  />
+                )}
               </FilterGroup>
             )}
           </aside>
