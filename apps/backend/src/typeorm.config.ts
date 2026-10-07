@@ -31,8 +31,9 @@ export const dataSourceOptions: DataSourceOptions = {
 
   // Configuration pool de connexions
   extra: {
-    // Le pooler Supabase (mode session) plafonne les clients : rester bas.
-    max: Number.parseInt(process.env.DB_POOL_MAX ?? '3', 10),
+    // Le pooler Supabase (mode session) plafonne les clients à 15 (pool size) :
+    // 10 par instance laisse de la marge pour les migrations et le dashboard.
+    max: Number.parseInt(process.env.DB_POOL_MAX! , 10),
     idleTimeoutMillis: 10000, // Rendre vite les connexions inactives au pooler
     connectionTimeoutMillis: 10000, // Échouer vite plutôt que rester pendu
   },
