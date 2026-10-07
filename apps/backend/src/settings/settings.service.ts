@@ -79,6 +79,14 @@ export class SettingsService {
     return this.resolve(key, await this.stored()).value;
   }
 
+  /** Toutes les valeurs en une seule lecture, pour les appels qui en utilisent plusieurs. */
+  async getAll(): Promise<Record<SettingKey, number>> {
+    const stored = await this.stored();
+    return Object.fromEntries(
+      SETTING_KEYS.map((key) => [key, this.resolve(key, stored).value]),
+    ) as Record<SettingKey, number>;
+  }
+
   /** Réglages lisibles sans authentification. */
   async getPublic(): Promise<Partial<Record<SettingKey, number>>> {
     const stored = await this.stored();

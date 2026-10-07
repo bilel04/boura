@@ -23,6 +23,7 @@ import {
 import { PRICE_BANDS } from './price-bands';
 import { isBeforeSameDayCutoff } from './same-day';
 import { SettingsService } from '../settings/settings.service';
+import { SettingKey } from '../settings/settings.definitions';
 import {
   POPULARITY_ORDERS_COUNT_SQL,
   POPULARITY_SINCE_PARAM,
@@ -172,12 +173,14 @@ export class BouquetsService {
     const { page = 1, limit = 12 } = params;
     let { sortBy = 'newest' } = params;
 
+    const settings = await this.settingsService.getAll();
+
     // Repli (D5) : trop peu de commandes pour que « populaire » ait un sens
-    if (sortBy === 'popular' && !(await this.isPopularityEnabled())) {
+    if (sortBy === 'popular' && !(await this.isPopularityEnabled(settings))) {
       sortBy = 'newest';
     }
 
-    const cutoffHour = await this.settingsService.get('sameDayCutoffHour');
+    const cutoffHour = settings.sameDayCutoffHour;
     const query = this.filteredQuery(params, cutoffHour).addSelect(
       effectivePriceSql('bouquet'),
       EFFECTIVE_PRICE_ALIAS,
@@ -191,7 +194,7 @@ export class BouquetsService {
           .addSelect(popularitySql('bouquet'), POPULARITY_ALIAS)
           .setParameter(
             POPULARITY_SINCE_PARAM,
-            popularitySince(await this.settingsService.get('popularityWindowDays')),
+            popularitySince(settings.popularityWindowDays),
           )
           .orderBy(POPULARITY_ALIAS, 'DESC')
           .addOrderBy('bouquet.created_at', 'DESC')
@@ -322,22 +325,23 @@ export class BouquetsService {
    * commandes comptées (décision D5). Le seuil porte sur toute la boutique, pas
    * sur la sélection de filtres en cours.
    */
-  async isPopularityEnabled(): Promise<boolean> {
-    const [windowDays, minOrders] = await Promise.all([
-      this.settingsService.get('popularityWindowDays'),
-      this.settingsService.get('popularityMinOrders'),
-    ]);
+  async isPopularityEnabled(
+    settings?: Pick<Record<SettingKey, number>, 'popularityWindowDays' | 'popularityMinOrders'>,
+  ): Promise<boolean> {
+    const { popularityWindowDays, popularityMinOrders } =
+      settings ?? (await this.settingsService.getAll());
     const rows: { count: string }[] = await this.bouquetsRepository.query(
       POPULARITY_ORDERS_COUNT_SQL,
-      [popularitySince(windowDays)],
+      [popularitySince(popularityWindowDays)],
     );
-    return Number(rows[0]?.count ?? 0) >= minOrders;
+    return Number(rows[0]?.count ?? 0) >= popularityMinOrders;
   }
 
   // Public: compteurs à côté de chaque filtre, pour la même combinaison de filtres
   async getFacets(filters: BouquetFilters): Promise<BouquetFacets> {
     const priceSql = effectivePriceSql('bouquet');
-    const cutoffHour = await this.settingsService.get('sameDayCutoffHour');
+    const settings = await this.settingsService.getAll();
+    const cutoffHour = settings.sameDayCutoffHour;
 
     const categoryQuery = this.filteredQuery(filters, cutoffHour, 'categories')
       .select('bouquet.category_id', 'id')
@@ -363,7 +367,7 @@ export class BouquetsService {
       categoryQuery.getRawMany<{ id: string; count: string }>(),
       bandQuery.getRawOne<Record<string, string>>(),
       deliverableQuery.getCount(),
-      this.isPopularityEnabled(),
+      this.isPopularityEnabled(settings),
     ]);
 
     return {
