@@ -21,8 +21,8 @@ export function OrderingSoonNotice({
     : "Bonjour, je souhaite commander un bouquet.";
 
   return (
-    <div className="rounded-2xl border border-brand/20 bg-brand/5 p-6">
-      <p className="flex items-center gap-2 text-lg font-semibold text-brand">
+    <div className="rounded-2xl bg-surface p-6 shadow-md">
+      <p className="flex items-center gap-2 text-lg font-semibold text-brand-dark">
         <Clock className="w-5 h-5" />
         Commande en ligne bientôt disponible
       </p>

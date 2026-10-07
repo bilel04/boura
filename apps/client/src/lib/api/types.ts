@@ -34,6 +34,9 @@ export interface Bouquet {
   status: BouquetStatus;
   isAvailable: boolean;
   categoryId: string;
+  // Chargés par la fiche (GET /bouquets/slug/:slug), pas par la liste
+  category?: { id: string; name: string; slug: string };
+  colors?: { id: string; name: string; slug: string; hex: string }[];
   compositions: BouquetComposition[];
   price?: number;
   // Prix saisi, sinon somme des compositions. Calculé par l'API.
