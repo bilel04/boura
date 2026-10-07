@@ -195,8 +195,14 @@ export async function mockApi(page: Page): Promise<MockApi> {
     }
     if (path.startsWith("/bouquets/slug/") && request.method() === "GET") {
       const found = BOUQUETS.find((b) => b.slug === path.split("/").pop());
-      return found
-        ? json(found)
+      // The page of one bouquet also carries its category and colours; the list does not
+      const detail = found && {
+        ...found,
+        category: CATEGORIES.find((c) => c.id === found.categoryId),
+        colors: COLORS.filter((color) => hasColor(found, [color.slug])),
+      };
+      return detail
+        ? json(detail)
         : json({ statusCode: 404, message: "Bouquet introuvable", error: "Not Found" }, 404);
     }
     if (key === "GET /categories") return json(CATEGORIES);
