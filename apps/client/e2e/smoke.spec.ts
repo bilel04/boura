@@ -127,6 +127,35 @@ test.describe("public pages", () => {
     await expect(page.getByText("4 bouquets disponibles")).toBeVisible();
   });
 
+  test("on a phone the filters open above the bouquets, under the search bar", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.goto("/bouquets");
+    const toggle = page.getByRole("button", { name: "Filtres" });
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    const closedColor = await toggle.evaluate((el) => getComputedStyle(el).backgroundColor);
+    await toggle.click();
+
+    // The button looks pressed while the panel is open, and plain again once closed
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect.poll(() => toggle.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe(closedColor);
+
+    const top = async (locator: ReturnType<typeof page.locator>) =>
+      (await locator.boundingBox())!.y;
+    const search = await top(page.getByRole("searchbox", { name: "Rechercher un bouquet" }));
+    const filters = await top(page.getByRole("complementary", { name: "Filtres" }));
+    const firstBouquet = await top(page.getByRole("link", { name: /Rosee du Matin/ }));
+
+    expect(search).toBeLessThan(filters);
+    expect(filters).toBeLessThan(firstBouquet);
+
+    await page.getByRole("checkbox", { name: /Rose/ }).check();
+    await toggle.click();
+    await expect(page.getByRole("complementary", { name: "Filtres" })).toBeHidden();
+    // The count of active filters stays on the closed button
+    await expect(toggle).toContainText("1");
+    await expect.poll(() => toggle.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(closedColor);
+  });
+
   test("ticking a colour sends its slug and keeps only the bouquets that carry it", async ({ page }) => {
     await page.goto("/bouquets");
     // Name, swatch and counter all come from the facets; a bouquet with two colours counts in both
@@ -172,7 +201,10 @@ test.describe("public pages", () => {
 
     // The list asks for `popular` without waiting; the API sorts it as `newest`
     expect(new URL((await list).url()).searchParams.get("sortBy")).toBe("popular");
-    await expect(page.getByLabel("Trier les bouquets")).toHaveValue("newest");
+    await expect(page.getByRole("combobox", { name: "Trier les bouquets" })).toHaveText("Plus récents");
+    // The choices exist only once the menu is open: "Popularité" is not among them
+    await page.getByRole("combobox", { name: "Trier les bouquets" }).click();
+    await expect(page.getByRole("option", { name: "Prix croissant" })).toBeVisible();
     await expect(page.getByRole("option", { name: "Popularité" })).toHaveCount(0);
   });
 
@@ -193,7 +225,7 @@ test.describe("public pages", () => {
     );
     await expect(page.getByText("Filtres de prix indisponibles.")).toBeVisible();
     await newest;
-    await expect(page.getByLabel("Trier les bouquets")).toHaveValue("newest");
+    await expect(page.getByRole("combobox", { name: "Trier les bouquets" })).toHaveText("Plus récents");
   });
 
   test("a chosen popularity sort survives a later facets failure", async ({ page }) => {
@@ -206,7 +238,7 @@ test.describe("public pages", () => {
           : route.fulfill({ json: { ...FACETS, popularEnabled: true } }),
     );
     await page.goto("/bouquets");
-    await expect(page.getByLabel("Trier les bouquets")).toHaveValue("popular");
+    await expect(page.getByRole("combobox", { name: "Trier les bouquets" })).toHaveText("Popularité");
 
     failing = true;
     const list = page.waitForRequest(
@@ -216,7 +248,7 @@ test.describe("public pages", () => {
 
     expect(new URL((await list).url()).searchParams.get("sortBy")).toBe("popular");
     await expect(page.getByText("Compteurs indisponibles.")).toBeVisible();
-    await expect(page.getByLabel("Trier les bouquets")).toHaveValue("popular");
+    await expect(page.getByRole("combobox", { name: "Trier les bouquets" })).toHaveText("Popularité");
   });
 
   test("the list opens on popularity once the API has enough orders", async ({ page }) => {
@@ -229,13 +261,14 @@ test.describe("public pages", () => {
 
     // The list asks for popularity from the start, so it loads once
     expect(new URL((await list).url()).searchParams.get("sortBy")).toBe("popular");
-    await expect(page.getByLabel("Trier les bouquets")).toHaveValue("popular");
+    await expect(page.getByRole("combobox", { name: "Trier les bouquets" })).toHaveText("Popularité");
 
     // The visitor's own choice then wins
     const newest = page.waitForRequest(
       (request) => /\/bouquets\?/.test(request.url()) && request.url().includes("sortBy=newest"),
     );
-    await page.getByLabel("Trier les bouquets").selectOption("newest");
+    await page.getByRole("combobox", { name: "Trier les bouquets" }).click();
+    await page.getByRole("option", { name: "Plus récents" }).click();
     await newest;
   });
 
