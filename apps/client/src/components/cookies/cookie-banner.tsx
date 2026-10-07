@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Cookie } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { useCookieConsent } from "@/stores/cookie-consent-store";
 
 export function CookieBanner() {
@@ -11,23 +12,22 @@ export function CookieBanner() {
     <div
       role="dialog"
       aria-label="Gestion des cookies"
-      className="fixed bottom-0 left-0 right-0 z-50 p-4 md:p-6 animate-slide-up"
+      className="fixed inset-x-0 bottom-0 z-50 p-4 animate-slide-up motion-reduce:animate-none md:p-6"
     >
-      <div className="mx-auto max-w-5xl bg-white rounded-2xl shadow-2xl border border-gray-100 p-6 md:flex md:items-center md:gap-8">
-        {/* Icône + texte */}
-        <div className="flex items-start gap-4 flex-1 mb-5 md:mb-0">
-          <div className="shrink-0 p-2.5 rounded-xl bg-gradient-to-br from-brand to-brand-dark">
-            <Cookie className="w-5 h-5 text-white" />
-          </div>
+      <div className="mx-auto max-w-5xl rounded-2xl border border-border bg-surface p-6 shadow-2xl md:flex md:items-center md:gap-8">
+        <div className="mb-5 flex flex-1 items-start gap-4 md:mb-0">
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-soft text-brand-dark">
+            <Cookie aria-hidden className="size-5" />
+          </span>
           <div>
-            <p className="font-semibold text-gray-900 mb-1">
+            <p className="mb-1 font-heading text-lg font-semibold text-brand-dark">
               Nous utilisons des cookies
             </p>
-            <p className="text-sm text-gray-600 leading-relaxed">
+            <p className="text-sm leading-relaxed text-muted-foreground">
               Certains cookies sont nécessaires au fonctionnement du site. D&rsquo;autres nous aident à améliorer votre expérience.{" "}
               <Link
                 href="/politique-de-confidentialite"
-                className="text-brand hover:underline font-medium"
+                className="font-medium text-brand-dark underline-offset-2 hover:underline"
               >
                 En savoir plus
               </Link>
@@ -35,26 +35,16 @@ export function CookieBanner() {
           </div>
         </div>
 
-        {/* Actions */}
-        <div className="flex flex-col sm:flex-row gap-2 shrink-0">
-          <button
-            onClick={rejectAll}
-            className="px-5 py-2.5 rounded-lg border border-gray-300 text-gray-700 text-sm font-medium hover:bg-gray-50 transition-colors cursor-pointer"
-          >
+        <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
+          <Button variant="secondary" size="sm" onClick={rejectAll}>
             Tout refuser
-          </button>
-          <button
-            onClick={openPreferences}
-            className="px-5 py-2.5 rounded-lg border border-brand text-brand text-sm font-medium hover:bg-brand/5 transition-colors cursor-pointer"
-          >
+          </Button>
+          <Button variant="ghost" size="sm" onClick={openPreferences}>
             Personnaliser
-          </button>
-          <button
-            onClick={acceptAll}
-            className="px-5 py-2.5 rounded-lg bg-gradient-to-r from-brand to-brand-dark text-white text-sm font-semibold hover:shadow-md transition-all hover:-translate-y-0.5 cursor-pointer"
-          >
+          </Button>
+          <Button size="sm" onClick={acceptAll}>
             Tout accepter
-          </button>
+          </Button>
         </div>
       </div>
     </div>

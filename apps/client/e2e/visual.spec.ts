@@ -67,6 +67,22 @@ test("cookie-banner", async ({ browser, baseURL }, testInfo) => {
   await context.close();
 });
 
+test("cookie-preferences", async ({ browser, baseURL }, testInfo) => {
+  const context = await browser.newContext({ ...testInfo.project.use, baseURL });
+  const page = await context.newPage();
+  await page.goto("/cgv");
+  await page.getByRole("button", { name: "Personnaliser" }).click();
+  await expect(page.getByRole("dialog", { name: "Préférences cookies" })).toBeVisible();
+
+  await expect(page).toHaveScreenshot("cookie-preferences.png", { animations: "disabled" });
+  await context.close();
+});
+
+test("not-found", async ({ page }) => {
+  await page.goto("/cette-page-n-existe-pas");
+  await capture(page, "not-found");
+});
+
 test.describe("ordering screens", () => {
   test.skip(!ORDERING_OPEN, "ordering is closed in this run");
 

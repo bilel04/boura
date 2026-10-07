@@ -1,6 +1,7 @@
 'use client';
 
 import { ProductCard } from '@/components/cards/product-card';
+import { EmptyState } from '@/components/errors/empty-state';
 import { ErrorState } from '@/components/errors/error-state';
 import { Container } from '@/components/ui/container';
 import { PageShell } from '@/components/ui/page-shell';
@@ -18,7 +19,6 @@ import { BOUQUETS_PAGE_SIZE, DEBOUNCE_DELAY } from '@/lib/constants';
 import { cn } from '@/lib/utils';
 import {
   ChevronRight,
-  Flower2,
   Loader2,
   Search,
   SlidersHorizontal,
@@ -581,20 +581,12 @@ function BouquetsContent() {
                 onRetry={() => window.location.reload()}
               />
             ) : bouquets.length === 0 ? (
-              <div className="flex flex-col items-center gap-3 rounded-[18px] bg-soft px-5 py-14 text-center">
-                <Flower2 aria-hidden className="size-8 text-rose-light" />
-                <b className="text-lg">Aucun bouquet ne correspond</b>
-                <span className="text-muted-foreground">
-                  Essayez de retirer un filtre.
-                </span>
-                <button
-                  type="button"
-                  onClick={clearFilters}
-                  className={OUTLINE_BUTTON}
-                >
-                  Effacer les filtres
-                </button>
-              </div>
+              <EmptyState
+                title="Aucun bouquet ne correspond"
+                message="Essayez de retirer un filtre."
+                actionLabel="Effacer les filtres"
+                onAction={clearFilters}
+              />
             ) : (
               <>
                 <div className={GRID}>
