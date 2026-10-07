@@ -8,7 +8,11 @@ import { useBouquetFacets, useBouquets } from '@/hooks/use-bouquets';
 import { useCategories } from '@/hooks/use-categories';
 import { useNewBadgeDays } from '@/hooks/use-settings';
 import { transformBouquetToCard } from '@/lib/api/transform-utils';
-import type { BouquetFacets, GetBouquetsParams } from '@/lib/api/types';
+import type {
+  BouquetFacets,
+  ColorFacet,
+  GetBouquetsParams,
+} from '@/lib/api/types';
 import { DEBOUNCE_DELAY } from '@/lib/constants';
 import { cn } from '@/lib/utils';
 import {
@@ -32,6 +36,8 @@ interface BouquetsFilters {
   priceRanges: string[];
   // Only the bouquets the API announces for same-day delivery.
   deliverableToday: boolean;
+  // Colour slugs from the facets; several can be ticked together.
+  colors: string[];
   // The visitor's own choice; until there is one, the default depends on the facets.
   sortBy: SortBy | undefined;
 }
@@ -95,12 +101,15 @@ function FilterCheckbox({
   count,
   checked,
   onChange,
+  swatch,
 }: {
   label: string;
   // Bouquets matching the other filters; unknown until the facets have loaded.
   count?: number;
   checked: boolean;
   onChange: () => void;
+  // A colour typed in by the shop owner, shown before the label.
+  swatch?: string;
 }) {
   return (
     <label className="flex cursor-pointer items-center gap-2.5 text-[15px]">
@@ -110,6 +119,14 @@ function FilterCheckbox({
         onChange={onChange}
         className="size-4.5 shrink-0 accent-brand-dark"
       />
+      {swatch && (
+        // The hairline keeps a white swatch visible on the ivory background
+        <span
+          aria-hidden
+          className="size-4.5 shrink-0 rounded-full border border-foreground/25"
+          style={{ backgroundColor: swatch }}
+        />
+      )}
       <span className={cn(count === 0 && !checked && 'text-subtle')}>
         {label}
         {count !== undefined && (
@@ -161,6 +178,7 @@ function BouquetsContent() {
     categories: [],
     priceRanges: [],
     deliverableToday: false,
+    colors: [],
     sortBy: undefined,
   });
 
@@ -197,6 +215,7 @@ function BouquetsContent() {
     categories: filters.categories,
     priceRanges: filters.priceRanges,
     deliverableToday: filters.deliverableToday,
+    colors: filters.colors,
   });
 
   // "Popularité" leads only when the API says it has orders to rank on. The
@@ -233,6 +252,7 @@ function BouquetsContent() {
     categories: filters.categories,
     priceRanges: filters.priceRanges,
     deliverableToday: filters.deliverableToday,
+    colors: filters.colors,
     sortBy: filters.sortBy ?? defaultSortBy,
   });
 
@@ -241,6 +261,20 @@ function BouquetsContent() {
   const [priceBands, setPriceBands] = useState<BouquetFacets['priceRanges']>();
   if (facets && facets.priceRanges !== priceBands) {
     setPriceBands(facets.priceRanges);
+  }
+
+  // The colours only come from the facets. Every colour seen stays known, so a
+  // ticked one that no longer matches the other filters keeps its chip label.
+  const [knownColors, setKnownColors] = useState<Record<string, ColorFacet>>({});
+  const hasNewColors = facets?.colors.some((color) => {
+    const known = knownColors[color.slug];
+    return known?.hex !== color.hex || known?.name !== color.name;
+  });
+  if (facets && hasNewColors) {
+    setKnownColors((prev) => ({
+      ...prev,
+      ...Object.fromEntries(facets.colors.map((color) => [color.slug, color])),
+    }));
   }
 
   const categoryCounts = facets
@@ -265,6 +299,15 @@ function BouquetsContent() {
     }));
   };
 
+  const toggleColor = (slug: string) => {
+    setFilters((prev) => ({
+      ...prev,
+      colors: prev.colors.includes(slug)
+        ? prev.colors.filter((selected) => selected !== slug)
+        : [...prev.colors, slug],
+    }));
+  };
+
   const clearFilters = () => {
     setFilters((prev) => ({
       ...prev,
@@ -272,6 +315,7 @@ function BouquetsContent() {
       categories: [],
       priceRanges: [],
       deliverableToday: false,
+      colors: [],
     }));
   };
 
@@ -289,6 +333,11 @@ function BouquetsContent() {
       key: `price-${range}`,
       label: priceBands?.find((band) => band.range === range)?.label ?? '',
       remove: () => togglePriceRange(range),
+    })),
+    ...filters.colors.map((slug) => ({
+      key: `color-${slug}`,
+      label: knownColors[slug]?.name ?? slug,
+      remove: () => toggleColor(slug),
     })),
     ...(filters.deliverableToday
       ? [
@@ -370,6 +419,20 @@ function BouquetsContent() {
                     onRetry={() => refetchFacets()}
                   />
                 )}
+              </FilterGroup>
+            )}
+            {facets && facets.colors.length > 0 && (
+              <FilterGroup title="Couleur">
+                {facets.colors.map((color) => (
+                  <FilterCheckbox
+                    key={color.slug}
+                    label={color.name}
+                    count={color.count}
+                    swatch={color.hex}
+                    checked={filters.colors.includes(color.slug)}
+                    onChange={() => toggleColor(color.slug)}
+                  />
+                ))}
               </FilterGroup>
             )}
             {facets && (

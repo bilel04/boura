@@ -377,7 +377,9 @@ Développée sur `feature/couleurs-backend` ; `tsc` passe, mais l'interface n'a 
 
 **Reprise des données :** à faire à ce stade, avant la tranche 3 en production : renseigner la couleur de chaque bouquet existant depuis l'admin.
 
-#### Tranche 3 — Client : filtre « Couleur »
+#### Tranche 3 — Client : filtre « Couleur » — faite
+
+Développée sur `feature/couleurs-client` ; tests smoke et visuels passent (deux tests e2e ajoutés : filtre à une puis deux couleurs avec pastille retirable, groupe absent sans couleur). Une couleur cochée qui disparaît des facettes (autres filtres plus restrictifs) garde son libellé dans la pastille de filtre actif. Non vérifiée sur la vraie API avec des bouquets colorés : le catalogue n'a encore aucune couleur renseignée.
 
 - Types : `GetBouquetsParams.colors` (slugs) et `BouquetFacets.colors` (`{ id, name, slug, hex, count }`) dans `apps/client/src/lib/api/types`.
 - `bouquets-service.ts` : `filterParams` ajoute `colors[]`, pour la liste et pour les facettes.

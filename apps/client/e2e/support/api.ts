@@ -82,6 +82,19 @@ const PRICE_BANDS = [
   { range: "100-", label: "Plus de 100 DT", min: 100, max: Infinity },
 ];
 
+// Colours the shop owner entered, by bouquet id (the list does not return them).
+// The first bouquet carries two: it counts in both.
+const COLORS = [
+  { id: "k1", name: "Rose", slug: "rose", hex: "#F48FB1" },
+  { id: "k2", name: "Blanc", slug: "blanc", hex: "#FFFFFF" },
+];
+const BOUQUET_COLORS: Record<string, string[]> = {
+  [BOUQUETS[0].id]: ["rose", "blanc"],
+  [BOUQUETS[2].id]: ["rose"],
+};
+export const hasColor = (b: Bouquet, slugs: string[]) =>
+  slugs.some((slug) => BOUQUET_COLORS[b.id]?.includes(slug));
+
 export const FACETS: BouquetFacets = {
   categories: ["c1", "c2"].map((id) => ({
     id,
@@ -93,6 +106,10 @@ export const FACETS: BouquetFacets = {
     count: BOUQUETS.filter((b) => b.effectivePrice! >= min && b.effectivePrice! <= max).length,
   })),
   deliverableToday: BOUQUETS.filter((b) => b.deliverableToday).length,
+  colors: COLORS.map((color) => ({
+    ...color,
+    count: BOUQUETS.filter((b) => hasColor(b, [color.slug])).length,
+  })),
   // Too few orders to rank on: the page keeps "Plus récents" first.
   popularEnabled: false,
 };
@@ -164,8 +181,13 @@ export async function mockApi(page: Page): Promise<MockApi> {
     if (key === "GET /bouquets/featured") return json(BOUQUETS.filter((b) => b.isFeatured));
     if (key === "GET /bouquets/facets") return json(FACETS);
     if (key === "GET /bouquets") {
-      const deliverableOnly = new URL(request.url()).searchParams.get("deliverableToday") === "true";
-      const data = deliverableOnly ? BOUQUETS.filter((b) => b.deliverableToday) : BOUQUETS;
+      const query = new URL(request.url()).searchParams;
+      const deliverableOnly = query.get("deliverableToday") === "true";
+      const colors = query.getAll("colors[]");
+      const data = BOUQUETS.filter(
+        (b) =>
+          (!deliverableOnly || b.deliverableToday) && (colors.length === 0 || hasColor(b, colors)),
+      );
       return json({
         data,
         pagination: { page: 1, limit: data.length, total: data.length, totalPages: 1, hasMore: false },
