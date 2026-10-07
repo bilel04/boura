@@ -32,13 +32,14 @@ export function QuickCategories() {
       aria-label="Occasions"
       className="flex gap-4 overflow-x-auto no-scrollbar pt-10 pb-2 md:gap-8"
     >
-      {active.map((category) => (
+      {active.map((category, index) => (
         <Link
           key={category.id}
           href={`/bouquets?category=${category.slug}`}
-          className="flex w-29 shrink-0 flex-col items-center gap-2.5 text-center text-[15px] font-medium text-foreground transition-colors hover:text-brand-dark"
+          style={{ animationDelay: `${index * 80}ms` }}
+          className="group flex w-29 shrink-0 animate-fade-in-scale flex-col items-center gap-2.5 text-center text-[15px] font-medium text-foreground transition-colors hover:text-brand-dark motion-reduce:animate-none"
         >
-          <span className="relative flex size-26 items-center justify-center overflow-hidden rounded-full bg-soft text-brand-dark">
+          <span className="relative flex size-26 items-center justify-center overflow-hidden rounded-full bg-soft text-brand-dark transition-transform duration-300 group-hover:scale-105 motion-reduce:transition-none">
             {category.imageUrl ? (
               <Image src={category.imageUrl} alt="" fill sizes="104px" className="object-cover" />
             ) : (

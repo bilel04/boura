@@ -175,9 +175,7 @@ export default function HomePage() {
           </div>
         </div>
 
-        <Reveal>
-          <QuickCategories />
-        </Reveal>
+        <QuickCategories />
       </Container>
 
       <Section className="flex flex-col gap-7">
