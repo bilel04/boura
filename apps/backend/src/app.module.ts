@@ -23,6 +23,7 @@ import { OrderPaymentsModule } from './order-payments/order-payment.module';
 import { EmailsModule } from './email/email.module';
 import { GdprModule } from './gdpr/gdpr.module';
 import { SettingsModule } from './settings/settings.module';
+import { ShopInfoModule } from './shop-info/shop-info.module';
 
 @Module({
   imports: [
@@ -52,6 +53,7 @@ import { SettingsModule } from './settings/settings.module';
     EmailsModule,
     GdprModule,
     SettingsModule,
+    ShopInfoModule,
 
     // Modules métier (à ajouter au fur et à mesure)
     // UsersModule,

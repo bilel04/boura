@@ -419,6 +419,22 @@ test.describe("ordering closed", () => {
     await expect(page.getByLabel("Nom complet")).toHaveValue("");
   });
 
+  test("the shop details come from the API, not from the code", async ({ page, api }) => {
+    api.shopInfo = {
+      ...api.shopInfo,
+      phone: "+216 99 888 777",
+      email: "bonjour@exemple.tn",
+      hours: "Tous les jours : 8h - 20h",
+    };
+    await page.goto("/contact");
+
+    await expect(page.getByRole("main").getByRole("link", { name: /Appeler/ })).toHaveAttribute("href", "tel:+21699888777");
+    await expect(page.getByRole("main").getByRole("link", { name: "WhatsApp" })).toHaveAttribute("href", /wa\.me\/21699888777/);
+    await expect(page.getByRole("main").getByText("Tous les jours : 8h - 20h")).toBeVisible();
+    await expect(page.getByRole("main").getByRole("link", { name: "bonjour@exemple.tn" })).toBeVisible();
+    await expect(page.getByRole("contentinfo").getByRole("link", { name: "bonjour@exemple.tn" })).toBeVisible();
+  });
+
   test("a same-day bouquet sends the visitor to the phone, not to a cart", async ({ page }) => {
     await page.goto("/bouquets/tendresse");
 

@@ -5,7 +5,8 @@ import { Container } from '@/components/ui/container';
 import { PageShell } from '@/components/ui/page-shell';
 import { useCategories } from '@/hooks/use-categories';
 import { formatPrice } from '@/lib/format';
-import { SITE } from '@/lib/site';
+import { useShopInfo } from '@/hooks/use-shop-info';
+import { phoneHref } from '@/lib/site';
 import { cn } from '@/lib/utils';
 import { ArrowRight, ChevronRight, Flower2, Phone } from 'lucide-react';
 import Image from 'next/image';
@@ -31,6 +32,7 @@ function GridSkeleton() {
 }
 
 export default function CategoriesPage() {
+  const shop = useShopInfo();
   const { data: categories, isLoading, isError } = useCategories();
 
   return (
@@ -168,11 +170,11 @@ export default function CategoriesPage() {
             </p>
           </div>
           <a
-            href={SITE.phoneHref}
+            href={phoneHref(shop.phone)}
             className="inline-flex items-center gap-2.5 rounded-full bg-brand px-6 py-3.5 text-[15px] font-semibold text-white transition-colors hover:bg-brand-dark"
           >
             <Phone aria-hidden className="size-4" />
-            {SITE.phone}
+            {shop.phone}
           </a>
         </div>
       </Container>

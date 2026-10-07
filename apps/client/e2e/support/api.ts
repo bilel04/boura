@@ -166,10 +166,23 @@ export interface MockApi {
   createdOrders: CreateOrderDTO[];
   /** Calls the mock had no answer for; a test should end with none. */
   unhandled: string[];
+  /** What GET /shop-info answers; a test may change it before loading a page. */
+  shopInfo: Record<string, string>;
 }
 
 export async function mockApi(page: Page): Promise<MockApi> {
-  const api: MockApi = { createdOrders: [], unhandled: [] };
+  const api: MockApi = {
+    createdOrders: [],
+    unhandled: [],
+    shopInfo: {
+      phone: "+216 27 273 760",
+      email: "contact@boura.tn",
+      address: "Midoun Center, Midoun\nDjerba, Tunisie",
+      hours: "Lundi - Samedi : 9h - 18h\nDimanche : 10h - 18h",
+      instagram: "https://www.instagram.com/boura_by_cha",
+      facebook: "https://www.facebook.com/EntretienJardinVentePlanteDecor",
+    },
+  };
   let lastOrder = SAMPLE_ORDER;
 
   await page.route(`${MOCK_API_URL}/**`, async (route: Route) => {
@@ -207,6 +220,7 @@ export async function mockApi(page: Page): Promise<MockApi> {
     }
     if (key === "GET /categories") return json(CATEGORIES);
     if (key === "GET /delivery-zones") return json(ZONES);
+    if (key === "GET /shop-info") return json(api.shopInfo);
     if (key === "GET /settings") return json({ newBadgeDays: 30 });
     if (key === "POST /orders") {
       const dto = request.postDataJSON() as CreateOrderDTO;

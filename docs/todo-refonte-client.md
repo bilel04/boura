@@ -114,7 +114,7 @@ Spec : [spec-refonte-design-client.md](spec-refonte-design-client.md) § 6 à §
 - [x] **E3-4 · Liste des bouquets** selon la maquette (PR #13), puis complétée par les compteurs, le prix barré et les étiquettes, le tri par popularité, « Livrable aujourd'hui » et le filtre « Couleur » (spec du catalogue).
 - [ ] **E3-5 · Fiche bouquet** : mise en page redessinée sur `feature/refonte-fiche-bouquet` (fil d'Ariane, photo 4/5, catégorie, couleurs, composition, engagements), en attente de validation ; restent le composant serveur et `generateMetadata` (reportés d'E1-9) ; pas de maquette, à déduire du système de l'accueil et à faire valider avant les pages suivantes. JSON-LD `Product`.
 - [ ] **E3-6 · Catégories** : mise en page selon la maquette faite (PR #13, avec compteur et prix minimum) ; reste le passage en composant serveur.
-- [ ] **E3-7 · Contact.**
+- [ ] **E3-7 · Contact** : page redessinée (moyens directs, coordonnées, formulaire, carte). Téléphone, e-mail, adresse, horaires, Instagram et Facebook sont modifiables depuis Réglages dans l’admin (`GET /shop-info`, `PATCH /admin/shop-info`, table `settings`, clés `shop.*`). Restent à brancher : les pages légales (numéro et e-mail écrits en dur), à traiter avec E3-9.
 - [ ] **E3-8 · Page d'annonce** : textes définitifs.
 - [ ] **E3-9 · Pages légales** : `cgv`, `livraison`, `politique-de-confidentialite` sur `LegalPage`, texte inchangé.
 - [ ] **E3-10 · Cookies et états** : bannière, modale, vide, erreur, chargement.
