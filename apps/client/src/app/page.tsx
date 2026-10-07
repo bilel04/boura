@@ -2,6 +2,7 @@ import { BouquetFinder } from "@/components/home/bouquet-finder";
 import { FeaturedBouquets } from "@/components/home/featured-bouquets";
 import { QuickCategories } from "@/components/quick-categories";
 import { Container, Section } from "@/components/ui/container";
+import { Reveal } from "@/components/ui/reveal";
 import { ORDERING_ENABLED } from "@/lib/features";
 import { ArrowRight, BadgeCheck, HandHeart, Truck } from "lucide-react";
 import { existsSync } from "node:fs";
@@ -128,21 +129,33 @@ export default function HomePage() {
               fill
               priority
               sizes="(min-width: 1280px) 760px, 100vw"
-              className="object-cover"
+              className="animate-hero-zoom object-cover motion-reduce:animate-none"
             />
             <div className="absolute inset-0 bg-linear-to-t from-[rgb(16_46_44/0.85)] via-[rgb(16_46_44/0.35)] via-55% to-transparent to-85%" />
 
             <div className="relative flex flex-col gap-4 p-[clamp(1.5rem,4vw,3rem)]">
-              <span className="text-[13px] font-medium tracking-[0.2em] text-gold-light uppercase">
+              <span
+                style={{ animationDelay: "150ms" }}
+                className="animate-fade-in-up text-[13px] font-medium tracking-[0.2em] text-gold-light uppercase motion-reduce:animate-none"
+              >
                 Fleuriste à Djerba
               </span>
-              <h1 className="max-w-[560px] font-heading text-[clamp(2.5rem,5vw,4rem)] leading-[1.04] font-semibold text-white">
+              <h1
+                style={{ animationDelay: "300ms" }}
+                className="max-w-[560px] animate-fade-in-up font-heading text-[clamp(2.5rem,5vw,4rem)] leading-[1.04] font-semibold text-white motion-reduce:animate-none"
+              >
                 Offrez de la Beauté
               </h1>
-              <p className="max-w-[460px] text-lg leading-normal text-white/85">
+              <p
+                style={{ animationDelay: "450ms" }}
+                className="max-w-[460px] animate-fade-in-up text-lg leading-normal text-white/85 motion-reduce:animate-none"
+              >
                 Des bouquets artisanaux qui racontent votre histoire
               </p>
-              <div>
+              <div
+                style={{ animationDelay: "600ms" }}
+                className="animate-fade-in-up motion-reduce:animate-none"
+              >
                 <Link
                   href="/bouquets"
                   className="inline-flex items-center gap-2.5 rounded-full bg-white px-6 py-3.5 text-[15px] font-semibold text-brand-dark transition-colors hover:bg-soft"
@@ -154,14 +167,19 @@ export default function HomePage() {
             </div>
           </div>
 
-          <BouquetFinder />
+          <div
+            style={{ animationDelay: "250ms" }}
+            className="animate-fade-in-up motion-reduce:animate-none"
+          >
+            <BouquetFinder />
+          </div>
         </div>
 
         <QuickCategories />
       </Container>
 
       <Section className="flex flex-col gap-7">
-        <div className="flex flex-wrap items-end justify-between gap-4">
+        <Reveal className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h2 className={HEADING}>Nos bouquets à offrir</h2>
             <p className="mt-1.5 text-muted-foreground">
@@ -175,16 +193,19 @@ export default function HomePage() {
             Voir toute la collection
             <ArrowRight aria-hidden className="size-4" />
           </Link>
-        </div>
+        </Reveal>
 
-        <FeaturedBouquets />
+        <Reveal>
+          <FeaturedBouquets />
+        </Reveal>
       </Section>
 
       <Section>
         <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
-          {TRUST.map(({ icon: Icon, color, title, text }) => (
-            <div
+          {TRUST.map(({ icon: Icon, color, title, text }, index) => (
+            <Reveal
               key={title}
+              delay={index * 120}
               className="flex flex-col gap-3 rounded-2xl bg-soft p-7"
             >
               <Icon aria-hidden className={`size-7 ${color}`} />
@@ -192,25 +213,29 @@ export default function HomePage() {
               <p className="text-[15px] leading-relaxed text-muted-foreground">
                 {text}
               </p>
-            </div>
+            </Reveal>
           ))}
         </div>
       </Section>
 
       <Section className="flex flex-col gap-7">
-        <h2 className={HEADING}>Comment ça marche ?</h2>
+        <Reveal>
+          <h2 className={HEADING}>Comment ça marche ?</h2>
+        </Reveal>
         <ol className="grid grid-cols-1 gap-5 md:grid-cols-3">
           {STEPS.map(({ title, text }, index) => (
-            <li key={title} className="flex items-start gap-4">
-              <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-dark font-heading text-xl text-white">
-                {index + 1}
-              </span>
-              <div>
-                <h3 className="mb-1 text-[17px] font-semibold">{title}</h3>
-                <p className="text-[15px] leading-normal text-muted-foreground">
-                  {text}
-                </p>
-              </div>
+            <li key={title}>
+              <Reveal delay={index * 120} className="flex items-start gap-4">
+                <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-dark font-heading text-xl text-white">
+                  {index + 1}
+                </span>
+                <div>
+                  <h3 className="mb-1 text-[17px] font-semibold">{title}</h3>
+                  <p className="text-[15px] leading-normal text-muted-foreground">
+                    {text}
+                  </p>
+                </div>
+              </Reveal>
             </li>
           ))}
         </ol>

@@ -353,6 +353,17 @@ test.describe("public pages", () => {
     await expect(page.getByRole("link", { name: "Voir les bouquets" })).toHaveAttribute("href", "/bouquets");
   });
 
+  test("home sections below the fold appear as they scroll into view", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.goto("/");
+    const title = page.getByRole("heading", { name: "Comment ça marche ?" });
+    const section = title.locator("xpath=..");
+
+    await expect(section).toHaveCSS("opacity", "0");
+    await title.scrollIntoViewIfNeeded();
+    await expect(section).toHaveCSS("opacity", "1");
+  });
+
   test("first visit shows the cookie banner", async ({ browser }) => {
     // A bare context: the shared fixture would dismiss the banner.
     const context = await browser.newContext();

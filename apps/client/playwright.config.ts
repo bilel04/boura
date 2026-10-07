@@ -22,6 +22,8 @@ export default defineConfig({
     locale: "fr-FR",
     timezoneId: "Africa/Tunis",
     trace: "retain-on-failure",
+    // Scroll reveals would leave the lower half of full-page captures blank.
+    reducedMotion: "reduce",
   },
   projects: [
     {
