@@ -11,6 +11,7 @@ describe('SettingsService', () => {
   let countedOrders: string;
   let upsert: jest.Mock;
   let remove: jest.Mock;
+  let find: jest.Mock;
   let service: SettingsService;
   const savedEnv = {
     min: process.env.POPULARITY_MIN_ORDERS,
@@ -35,8 +36,13 @@ describe('SettingsService', () => {
       delete stored[key];
       return Promise.resolve();
     });
+    find = jest
+      .fn()
+      .mockImplementation(() =>
+        Promise.resolve(Object.entries(stored).map(([key, value]) => ({ key, value }))),
+      );
     service = new SettingsService({
-      find: () => Promise.resolve(Object.entries(stored).map(([key, value]) => ({ key, value }))),
+      find,
       query: () => Promise.resolve([{ count: countedOrders }]),
       upsert,
       delete: remove,
@@ -92,6 +98,36 @@ describe('SettingsService', () => {
       stored.popularityMinOrders = '0';
       await expect(service.get('newBadgeDays')).resolves.toBe(0);
       await expect(service.get('popularityMinOrders')).resolves.toBe(0);
+    });
+  });
+
+  describe('lecture groupée', () => {
+    it('renvoie les défauts sans base ni variable', async () => {
+      await expect(service.getAll()).resolves.toEqual({
+        popularityMinOrders: 20,
+        popularityWindowDays: 90,
+        newBadgeDays: 30,
+        sameDayCutoffHour: 14,
+      });
+    });
+
+    it('applique le même ordre de repli que get()', async () => {
+      process.env.POPULARITY_MIN_ORDERS = '5';
+      process.env.POPULARITY_WINDOW_DAYS = '45';
+      stored.popularityMinOrders = '8'; // la base l'emporte sur la variable
+      stored.newBadgeDays = '999'; // hors bornes : repli sur le défaut
+
+      const all = await service.getAll();
+
+      expect(all.popularityMinOrders).toBe(8);
+      expect(all.popularityWindowDays).toBe(45);
+      expect(all.newBadgeDays).toBe(30);
+      await expect(service.get('popularityMinOrders')).resolves.toBe(all.popularityMinOrders);
+    });
+
+    it('lit la table une seule fois pour toutes les clés', async () => {
+      await service.getAll();
+      expect(find).toHaveBeenCalledTimes(1);
     });
   });
 

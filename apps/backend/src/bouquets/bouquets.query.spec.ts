@@ -22,6 +22,7 @@ describe('BouquetsService — SQL de findAllPaginated', () => {
   let settings: SettingsService;
   // Lignes de la table des réglages renvoyées au service
   let storedSettings: Setting[];
+  let findSettings: jest.Mock;
   const page = { page: 1, limit: 12 };
   let captured: { sql: string; parameters: unknown[] };
   let rows: { entities: Bouquet[]; raw: Record<string, string | null>[] };
@@ -37,8 +38,9 @@ describe('BouquetsService — SQL de findAllPaginated', () => {
     // buildMetadatas est protégé : il suffit ici, aucune connexion n'est ouverte
     await (dataSource as unknown as { buildMetadatas(): Promise<void> }).buildMetadatas();
 
+    findSettings = jest.fn().mockImplementation(() => Promise.resolve(storedSettings));
     settings = new SettingsService({
-      find: () => Promise.resolve(storedSettings),
+      find: findSettings,
     } as unknown as Repository<Setting>);
     service = new BouquetsService(
       dataSource.getRepository(Bouquet),
@@ -315,6 +317,33 @@ describe('BouquetsService — SQL de findAllPaginated', () => {
 
       countedOrders = POPULARITY_MIN_ORDERS - 1;
       await expect(service.isPopularityEnabled()).resolves.toBe(false);
+    });
+
+    it('findAllPaginated lit les réglages une seule fois, tri populaire compris', async () => {
+      countedOrders = POPULARITY_MIN_ORDERS;
+      findSettings.mockClear();
+
+      await service.findAllPaginated({ ...page, sortBy: 'popular' });
+
+      expect(findSettings).toHaveBeenCalledTimes(1);
+    });
+
+    it('getFacets lit les réglages une seule fois', async () => {
+      jest.spyOn(SelectQueryBuilder.prototype, 'getRawMany').mockResolvedValue([]);
+      jest.spyOn(SelectQueryBuilder.prototype, 'getRawOne').mockResolvedValue({});
+      findSettings.mockClear();
+
+      await service.getFacets({});
+
+      expect(findSettings).toHaveBeenCalledTimes(1);
+    });
+
+    it('isPopularityEnabled sans argument lit les réglages lui-même', async () => {
+      findSettings.mockClear();
+
+      await service.isPopularityEnabled();
+
+      expect(findSettings).toHaveBeenCalledTimes(1);
     });
 
     it('compte les commandes distinctes liées à un bouquet, sans les lignes sans bouquet', async () => {
