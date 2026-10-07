@@ -402,6 +402,23 @@ test.describe("ordering closed", () => {
     await expect(page.locator('input[name="subject"]')).toHaveValue(`Commande : ${bouquet.name}`);
   });
 
+  test("the contact page offers direct channels and sends a message", async ({ page }) => {
+    await page.goto("/contact");
+
+    await expect(page.getByRole("link", { name: /Appeler/ })).toHaveAttribute("href", "tel:+21627273760");
+    await expect(page.getByRole("link", { name: "WhatsApp" })).toHaveAttribute("href", /^https:\/\/wa\.me\/21627273760/);
+    await expect(page.getByRole("main").getByRole("link", { name: "Instagram" })).toBeVisible();
+
+    await page.getByLabel("Nom complet").fill("Amel Test");
+    await page.getByLabel("Email").fill("amel@example.com");
+    await page.getByLabel("Sujet").fill("Question");
+    await page.getByLabel("Message").fill("Bonjour, une question.");
+    await page.getByRole("button", { name: "Envoyer le message" }).click();
+
+    await expect(page.getByRole("status")).toContainText("Message envoyé");
+    await expect(page.getByLabel("Nom complet")).toHaveValue("");
+  });
+
   test("a same-day bouquet sends the visitor to the phone, not to a cart", async ({ page }) => {
     await page.goto("/bouquets/tendresse");
 
