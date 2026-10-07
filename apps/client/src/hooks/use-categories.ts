@@ -21,10 +21,13 @@ export interface CategoryListItem extends Category {
   minPrice: number | null;
 }
 
-export function useCategories() {
+// `fresh` : relire la liste à chaque arrivée sur la page, même si l'en-tête l'a
+// déjà mise en cache. Les compteurs suivent alors l'état réel des bouquets.
+export function useCategories({ fresh = false }: { fresh?: boolean } = {}) {
   return useQuery({
     queryKey: ["categories"],
     queryFn: () => get<CategoryListItem[]>("/categories"),
+    ...(fresh && { refetchOnMount: "always" as const }),
   });
 }
 

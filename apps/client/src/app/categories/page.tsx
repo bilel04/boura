@@ -33,7 +33,7 @@ function GridSkeleton() {
 
 export default function CategoriesPage() {
   const shop = useShopInfo();
-  const { data: categories, isLoading, isError } = useCategories();
+  const { data: categories, isLoading, isError } = useCategories({ fresh: true });
 
   return (
     <PageShell>
