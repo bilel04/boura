@@ -127,6 +127,45 @@ test.describe("public pages", () => {
     await expect(page.getByText("4 bouquets disponibles")).toBeVisible();
   });
 
+  test("ticking a colour sends its slug and keeps only the bouquets that carry it", async ({ page }) => {
+    await page.goto("/bouquets");
+    // Name, swatch and counter all come from the facets; a bouquet with two colours counts in both
+    const rose = page.getByRole("checkbox", { name: "Rose (2)" });
+    await expect(rose).toBeVisible();
+    await expect(page.getByRole("checkbox", { name: "Blanc (1)" })).toBeVisible();
+
+    const isRose = (request: { url(): string }) =>
+      decodeURIComponent(request.url()).includes("colors[]=rose");
+    const list = page.waitForRequest(
+      (request) => isRose(request) && /\/bouquets\?/.test(request.url()),
+    );
+    const facets = page.waitForRequest(
+      (request) => isRose(request) && request.url().includes("/bouquets/facets"),
+    );
+    await rose.check();
+    await list;
+    await facets;
+
+    await expect(page.getByText("2 bouquets disponibles")).toBeVisible();
+    await expect(page.getByRole("link", { name: /Eclat Royal/ })).toHaveCount(0);
+
+    // Colours add up (OR), and the chip takes one off again
+    await page.getByRole("checkbox", { name: "Blanc (1)" }).check();
+    await expect(page.getByRole("button", { name: "Retirer le filtre Blanc" })).toBeVisible();
+    await page.getByRole("button", { name: "Retirer le filtre Rose" }).click();
+    await expect(page.getByText("1 bouquet disponible")).toBeVisible();
+  });
+
+  test("the colour group is absent while no bouquet carries a colour", async ({ page }) => {
+    await page.route("**/api/bouquets/facets*", (route) =>
+      route.fulfill({ json: { ...FACETS, colors: [] } }),
+    );
+    await page.goto("/bouquets");
+
+    await expect(page.getByRole("checkbox", { name: /Livrable aujourd'hui/ })).toBeVisible();
+    await expect(page.getByRole("group", { name: "Couleur" })).toHaveCount(0);
+  });
+
   test("the list sorts on recent bouquets while there are too few orders", async ({ page }) => {
     const list = page.waitForRequest((request) => /\/bouquets\?/.test(request.url()));
     await page.goto("/bouquets");

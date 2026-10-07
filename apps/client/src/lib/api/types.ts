@@ -60,6 +60,8 @@ export interface GetBouquetsParams {
   priceRanges?: string[];
   // Uniquement les bouquets livrables le jour même ; absent = pas de filtre
   deliverableToday?: boolean;
+  // Slugs de couleur combinés en OU ; un bouquet à deux couleurs suffit d'en avoir une
+  colors?: string[];
   sortBy?:
     | "price_asc"
     | "price_desc"
@@ -73,8 +75,17 @@ export interface GetBouquetsParams {
 // Filtres communs à la liste et aux facettes
 export type GetBouquetFacetsParams = Pick<
   GetBouquetsParams,
-  "search" | "categories" | "minPrice" | "maxPrice" | "priceRanges" | "deliverableToday"
+  "search" | "categories" | "minPrice" | "maxPrice" | "priceRanges" | "deliverableToday" | "colors"
 >;
+
+// Couleur telle que le gérant la saisit : le nom, l'hexa et l'ordre viennent de l'API
+export interface ColorFacet {
+  id: string;
+  name: string;
+  slug: string;
+  hex: string;
+  count: number;
+}
 
 // Compteurs à côté de chaque filtre. Une catégorie absente de `categories` compte 0.
 export interface BouquetFacets {
@@ -84,6 +95,9 @@ export interface BouquetFacets {
   priceRanges: { range: string; label: string; count: number }[];
   // Bouquets livrables le jour même pour les autres filtres ; 0 après l'heure limite
   deliverableToday: number;
+  // Couleurs actives portées par au moins un bouquet retenu, dans l'ordre d'affichage ;
+  // vide tant qu'aucun bouquet n'a de couleur. Un bouquet à deux couleurs compte dans chacune.
+  colors: ColorFacet[];
   // Vrai quand assez de commandes ont été passées pour que le tri "popular" ait un sens
   popularEnabled: boolean;
 }
