@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Statut** | Décisions D1, D2, D3, D7, D8 validées le 5 octobre 2026 · D4, D5, D6 en attente (D4 et D5 appliqués avec la valeur proposée) · EC1 à EC7 développés · EC8 découpé en trois tranches, pas développé |
+| **Statut** | Décisions D1, D2, D3, D7, D8 validées le 5 octobre 2026 · D4, D5 en attente (appliqués avec la valeur proposée) · D6 validée le 7 octobre 2026 · EC1 à EC7 développés · EC8 : tranche 1 (backend) développée, tranches 2 et 3 à faire |
 | **Epics** | EC1 à EC4 (avant ou autour du lancement) · EC5 à EC8 (après le lancement, ils prolongent E5 de la [roadmap](roadmap.md)) |
 | **Périmètre** | `apps/backend` pour tous · `apps/admin` pour EC5, EC7, EC8 · `apps/client` pour tous |
 | **Source** | [todo.md](../todo.md), sections « Refonte page catégories » et « Refonte page bouquets » |
@@ -178,7 +178,7 @@ Aujourd'hui le prix « réel » n'existe qu'en TypeScript (`Bouquet.calculated_p
 {
   "categories": [{ "id": "…", "count": 12 }],
   "priceRanges": [{ "range": "0-60", "count": 5 }, { "range": "60-100", "count": 8 }, { "range": "100-", "count": 3 }],
-  "colors": [{ "value": "rouge", "count": 4 }],
+  "colors": [{ "id": "…", "name": "Rouge", "slug": "rouge", "hex": "#C62828", "count": 4 }],
   "deliverableToday": 6
 }
 ```
@@ -303,13 +303,25 @@ Aujourd'hui le prix « réel » n'existe qu'en TypeScript (`Bouquet.calculated_p
 
 ### EC8 — Filtre par couleur (admin concerné)
 
-**État (7 octobre 2026) :** spécifié et découpé en trois tranches ci-dessous, pas développé. Le bouquet n'a ni colonne `colors`, ni champ dans le DTO, l'admin ou le client. Décision D6 (liste des couleurs) en attente, appliquée telle quelle.
+**État (7 octobre 2026) :** tranche 1 (backend) développée sur `feature/couleurs-backend`, migration `CreateColors` **à exécuter sur chaque base** (appliquée sur la base de développement). Tranches 2 (admin) et 3 (client) à faire.
 
-**But :** pastilles Rouge, Rose, Blanc, Orange, Pastel, Violet, Multicolore.
+**Modèle retenu (changement du 7 octobre, décision D6) :** les couleurs ne sont pas une liste figée dans le code mais des **données gérées depuis l'admin**, avec un nom et un code hexadécimal. Une version précédente de cette spec les voyait en énumération fixe ; elle a été abandonnée avant d'être fusionnée.
 
-**Modèle :** un bouquet peut porter plusieurs couleurs (un bouquet « rose et blanc »). Colonne `colors` en tableau d'une énumération fixe (`rouge`, `rose`, `blanc`, `orange`, `pastel`, `violet`, `multicolore`), vide par défaut. L'énumération vit dans un seul fichier backend et est exposée par l'API pour que l'admin et le client n'aient pas à la recopier. Migration avec valeur par défaut `{}` : les bouquets existants restent valides, simplement sans couleur.
+**But :** pastilles Rouge, Rose, Blanc, Orange, Pastel, Violet, Multicolore au départ, modifiables et extensibles par le gérant.
 
-**Contrat :** `GET /bouquets?colors[]=rouge&colors[]=rose`, **OR** entre couleurs (un bouquet qui a au moins l'une d'elles) ; compteurs dans EC4.
+**Modèle :** un bouquet peut porter plusieurs couleurs (un bouquet « rose et blanc »).
+- Table `colors` : `id`, `name` (unique), `slug` (unique, stable), `hex` (`#RRGGBB`, majuscules), `display_order`, `is_active`.
+- Table de liaison `bouquet_colors` (`bouquet_id`, `color_id`), plusieurs à plusieurs. Supprimer un bouquet retire ses liens (`CASCADE`) ; une couleur liée à un bouquet ne peut pas disparaître (`RESTRICT`).
+- La migration crée les deux tables et les **sept couleurs de départ**, avec des teintes par défaut que le gérant ajuste. Les bouquets existants restent valides, sans couleur.
+- Le `slug` ne change jamais, même quand le nom change : il sert de valeur au filtre, les liens déjà partagés restent valides.
+- « Multicolore » a un code neutre : un seul hexa ne peut pas montrer plusieurs couleurs (dégradé éventuel plus tard).
+
+**Contrat**
+- `GET /colors` (public) : couleurs actives, `[{ id, name, slug, hex }]`, dans l'ordre d'affichage. Seule source de la liste.
+- `GET /bouquets?colors[]=rouge&colors[]=rose` : filtre par `slug`, **OR** entre couleurs. Un slug inconnu ne correspond à aucun bouquet (pas d'erreur : la liste change dans l'admin).
+- `POST/PATCH /admin/colors`, `PATCH /admin/colors/:id/activate`, `DELETE /admin/colors/:id` (ADMIN). Pas de suppression définitive : `DELETE` désactive, et la désactivation est refusée (409) tant qu'un bouquet porte la couleur.
+- `POST/PATCH /admin/bouquets` acceptent `colorIds: string[]` (identifiants). `PATCH` remplace les couleurs, `[]` les retire toutes, absent les laisse inchangées. Une couleur inconnue (404) ou désactivée (400) est refusée avant toute écriture.
+- `GET /bouquets/facets` ajoute `colors: [{ id, name, slug, hex, count }]` (couleurs actives portées par au moins un bouquet) ; compteurs dans EC4.
 
 **Admin :** sélecteur à choix multiple (pastilles cliquables) dans les tiroirs de création et d'édition ; `colors` dans `bouquet.schema.ts`.
 
@@ -317,57 +329,66 @@ Aujourd'hui le prix « réel » n'existe qu'en TypeScript (`Bouquet.calculated_p
 
 **Critères d'acceptation**
 - Un bouquet « rose, blanc » ressort sous « Rose » comme sous « Blanc ».
-- Couleur hors liste : `400`, à l'enregistrement d'un bouquet comme dans le filtre.
+- Couleur inconnue ou désactivée à l'enregistrement d'un bouquet : refusée (404 / 400).
+- Changer le nom ou le hexa d'une couleur se voit partout sans toucher aux bouquets ; le slug reste.
 - Les compteurs de couleur suivent la règle des facettes d'EC4 : ils ignorent le filtre couleur et appliquent tous les autres.
 - Tant qu'aucun bouquet n'a de couleur, le client n'affiche pas la section « Couleur ».
 
-**Estimation :** 1,5 jour (0,5 par tranche), plus le temps de renseigner le catalogue.
+**Estimation :** 2,5 jours (1,5 pour le backend, 1 pour l'admin et le client avec la gestion des couleurs), plus le temps de renseigner le catalogue.
 
-#### Tranche 1 — Backend : modèle, filtre, facettes
+#### Tranche 1 — Backend : modèle, filtre, facettes — faite
+
+Développée sur `feature/couleurs-backend` ; vérifiée sur la base de développement avec le vrai service, dans une transaction annulée (filtre à une et plusieurs couleurs, slug inconnu, facettes avec et sans filtre couleur, remplacement et retrait, refus de désactiver une couleur portée, création et désactivation d'une couleur).
 
 | Élément | Fichier | Travail |
 |---|---|---|
-| Énumération | `apps/backend/src/bouquets/colors.ts` (nouveau) | `BOUQUET_COLORS` (valeur et libellé), seule définition, sur le modèle de `price-bands.ts`. |
-| Liste exposée | `bouquets.controller.ts` | `GET /bouquets/colors` public : `[{ value, label }]`. À déclarer avant `:id`. |
-| Migration | `src/migrations/<horodatage>-AddBouquetColors.ts` | Colonne `colors` en tableau de texte, `NOT NULL DEFAULT '{}'`. Horodatage supérieur à `1759881600000`. À exécuter sur chaque base. Pas d'index : à ce volume, le balayage est négligeable. |
-| Entité | `entities/bouquet.entity.ts` | `colors!: string[]`, valeur par défaut `[]`. |
-| DTO | `create-bouquet.dto.ts`, `update-bouquet.dto.ts` | `@IsArray()`, `@IsIn(valeurs de BOUQUET_COLORS, { each: true })`, `@ArrayUnique()`, `@IsOptional()`, avec un message qui liste les valeurs permises. |
-| Filtre | `bouquets.service.ts`, `parseFilters` du contrôleur | `colors` dans `BouquetFilters` ; clause `bouquet.colors && ARRAY[:...colors]::text[]` (recouvrement = OR). Valeur inconnue dans la query : `400`, comme une tranche de prix mal formée. |
-| Facettes | `bouquets.service.ts` | `FacetGroup` gagne `'colors'` ; `getFacets` ajoute `colors: [{ value, count }]` via `unnest(bouquet.colors)` groupé par couleur, en ignorant le filtre couleur (`omit`). Une couleur sans bouquet est absente, comme une catégorie vide. |
-| Seed | `seeds/seed-bouquets.ts` | Couleurs sur les bouquets du seed. |
+| Module | `src/colors/` (nouveau) | Entité `Color`, service, `ColorsPublicController` (`GET /colors`) et `ColorsAdminController` (`/admin/colors`), sur le modèle des catégories. |
+| DTO couleur | `colors/dto/` | Nom de 2 à 30 caractères ; `hex` au format `#RRGGBB`, ramené en majuscules ; pas de `slug` à la modification. |
+| Migration | `migrations/1759968000000-CreateColors.ts` | Tables `colors` et `bouquet_colors`, index sur `color_id`, sept couleurs de départ. |
+| Entité bouquet | `entities/bouquet.entity.ts` | `@ManyToMany` vers `Color` par `bouquet_colors`. Chargée par `findOne`, `findBySlug` et la liste admin ; pas par la liste publique. |
+| DTO bouquet | `create-bouquet.dto.ts`, `update-bouquet.dto.ts` | `colorIds` : tableau d'UUID sans doublon. |
+| Service bouquet | `bouquets.service.ts` | Couleurs vérifiées avant toute écriture ; `PATCH` n'écrit que la différence dans la table de liaison. |
+| Filtre | `bouquets.service.ts`, contrôleur | `colors[]` (slugs), clause `EXISTS` sur la liaison. |
+| Facettes | `bouquets.service.ts` | Requête des bouquets retenus (sans filtre couleur) jointe à la liaison et aux couleurs actives. |
+| Seed | `seeds/seed-bouquets.ts` | « Élégance » lié à Rouge et Blanc. |
 
-Point d'attention : un bouquet à deux couleurs compte dans chacune. La somme des compteurs dépasse donc le total, et le client ne doit jamais les additionner.
+Points d'attention : un bouquet à deux couleurs compte dans chacune (la somme dépasse le total). `GET /bouquets` ne renvoie pas les couleurs de chaque bouquet : le client n'en a pas besoin pour filtrer.
 
-**Tests**
-- `bouquets.query.spec.ts` : le SQL de la liste porte le recouvrement ; celui des facettes l'omet pour le groupe couleur et l'applique aux autres groupes.
-- `bouquets.service.spec.ts` : `getFacets` renvoie les couleurs ; une valeur inconnue est refusée.
-- DTO : couleur hors liste refusée, doublon refusé, tableau vide accepté.
+**Terminé quand :** `GET /bouquets?colors[]=rose` renvoie les bouquets roses, `GET /bouquets/facets` donne les compteurs, `build` et les tests passent.
 
-**Terminé quand :** `GET /bouquets?colors[]=rose` renvoie les bouquets roses, `GET /bouquets/facets` donne les compteurs, `build`, `lint` et les tests passent.
+#### Tranche 2 — Admin : gestion des couleurs et saisie sur le bouquet — faite (hors navigateur)
 
-#### Tranche 2 — Admin : saisie des couleurs
+Développée sur `feature/couleurs-backend` ; `tsc` passe, mais l'interface n'a pas encore été lancée dans un navigateur. Écarts avec le plan ci-dessous : page `/colors` avec un seul tiroir pour la création et la modification, erreur 409 affichée dans une boîte de dialogue, pastilles dans la liste des bouquets non faites.
 
-- `src/schemas/bouquet.schema.ts` : `colors` (tableau de valeurs de l'énumération, vide par défaut) dans `bouquetFields`, donc dans les schémas de création et de modification.
-- `src/types/bouquet.ts` : `colors: string[]`.
-- Composant de pastilles cliquables à choix multiple, branché dans `BouquetInfoFields.tsx` (à confirmer s'il sert bien aux deux tiroirs) et pré-rempli par `EditBouquetDrawer.tsx`. Valeurs et libellés viennent de `GET /bouquets/colors` : l'admin ne recopie pas la liste, seule la teinte de chaque pastille est de son ressort.
+**Gestion des couleurs** (nouvelle page ou tiroir « Couleurs », sur le modèle des catégories) :
+- Liste : pastille, nom, code hexa, nombre de bouquets, statut. Ordre d'affichage modifiable.
+- Création et modification : nom et sélecteur de couleur avec champ hexa et aperçu de la pastille, validé `#RRGGBB` côté client avec le même message que l'API.
+- Désactivation : l'erreur 409 de l'API (« N bouquets la portent ») s'affiche sous le formulaire ; réactivation possible.
+- Requêtes et schéma : `src/services/colors.ts`, `src/schemas/color.schema.ts`, hooks sur le modèle de ceux des catégories.
+
+**Sur le bouquet :**
+- `src/schemas/bouquet.schema.ts` : `colorIds` (tableau d'UUID, vide par défaut) dans `bouquetFields`, donc dans les schémas de création et de modification.
+- `src/types/bouquet.ts` : `colors` (objets renvoyés par l'API) en lecture.
+- Pastilles cliquables à choix multiple dans `BouquetInfoFields.tsx` (à confirmer s'il sert bien aux deux tiroirs), alimentées par `GET /colors`, pré-remplies par `EditBouquetDrawer.tsx`. Seules les couleurs actives sont proposées.
 - Liste (`BouquetsTable.tsx`) : pastilles de couleur sous le nom, optionnel.
-- Vider la sélection envoie `[]`.
+- Vider la sélection envoie `colorIds: []`.
 
-**Terminé quand :** on coche deux couleurs à la création, on les retrouve à l'édition, on les retire, et l'API reflète chaque changement.
+**Terminé quand :** on crée une couleur, on la coche sur un bouquet, on change son hexa et la pastille change partout, on la retire du bouquet puis on la désactive.
 
 **Reprise des données :** à faire à ce stade, avant la tranche 3 en production : renseigner la couleur de chaque bouquet existant depuis l'admin.
 
 #### Tranche 3 — Client : filtre « Couleur »
 
-- Types : `Bouquet.colors`, `GetBouquetsParams.colors`, `BouquetFacets.colors` (`apps/client/src/lib/api/types`).
+- Types : `GetBouquetsParams.colors` (slugs) et `BouquetFacets.colors` (`{ id, name, slug, hex, count }`) dans `apps/client/src/lib/api/types`.
 - `bouquets-service.ts` : `filterParams` ajoute `colors[]`, pour la liste et pour les facettes.
-- `use-bouquets.ts` et la page `/bouquets` : groupe « Couleur » dans la colonne de filtres, pastilles avec compteur, cumulables (OR). Les libellés viennent de l'API ; les teintes passent par des tokens de couleur (règle de la [roadmap](roadmap.md) : aucune couleur en dur).
+- `use-bouquets.ts` et la page `/bouquets` : groupe « Couleur » dans la colonne de filtres, pastilles avec compteur, cumulables (OR). Nom, hexa et ordre viennent des facettes : le client n'a aucune liste ni aucune teinte à lui.
+- Les hexa sont du contenu saisi par le gérant, pas des couleurs de style : la règle « aucune couleur en dur » de la [roadmap](roadmap.md) ne s'applique pas à ces pastilles. Prévoir un liseré pour une pastille blanche sur fond ivoire.
 - Le groupe n'apparaît qu'une fois les facettes reçues et si `colors` n'est pas vide, comme les groupes « Prix » et « Livraison ».
 - Tests e2e : données simulées enrichies (`apps/client/e2e/support/api.ts`) et captures régénérées dans la même PR.
 
 **Terminé quand :** cocher « Rose » ne laisse que les bouquets roses, les autres compteurs se mettent à jour, et la section est absente tant qu'aucun bouquet n'a de couleur.
 
-**Ordre :** 1, puis 2, puis renseigner le catalogue, puis 3. La tranche 3 peut être fusionnée avant la reprise des données, puisqu'elle reste masquée sans couleur.
+**Ordre :** 1 (faite), puis 2, puis renseigner le catalogue, puis 3. La tranche 3 peut être fusionnée avant la reprise des données, puisqu'elle reste masquée sans couleur.
 
 ---
 
@@ -395,7 +416,7 @@ Une branche et une PR par epic, comme pour les pages client (`feature/…`).
 | D3 | Heure limite de commande du jour, et zones concernées. | Variable d'environnement `SAME_DAY_CUTOFF_HOUR` (fuseau `Africa/Tunis`) ; zones hors v1. La valeur par défaut, 14 h, n'a pas été fixée par la décision : à confirmer. | **Validée** (valeur par défaut à confirmer) | EC7 |
 | D4 | Durée du badge « Nouveau ». | Proposé : 30 jours. | En attente (appliqué en attendant) | EC5 |
 | D5 | Nombre minimal de commandes avant d'activer le tri par popularité. | Proposé : 20 (appliqué en attendant). Base de développement : 0 commande éligible le 6 octobre 2026, donc le tri reste sur « Plus récents » tant que le volume réel n'atteint pas le seuil. À rediscuter avec les premiers mois de commandes : si la boutique en reçoit 20 en 90 jours seulement, baisser le seuil ou élargir la fenêtre. | En attente (appliqué en attendant) | EC6 |
-| D6 | Liste des couleurs : celle de la maquette convient-elle ? | Proposé : oui, telle quelle. | En attente | EC8 |
+| D6 | Liste des couleurs : figée dans le code ou gérée par le gérant ? | Gérée depuis l'admin (nom et code hexadécimal), avec les sept couleurs de la maquette pour point de départ. « Multicolore » : teinte neutre. Désactivation seule, refusée tant qu'un bouquet porte la couleur. Filtre par `slug`. | **Validée** le 7 octobre 2026 (propositions de détail non contredites) | EC8 |
 | D7 | Garder le cache Redis ? | Non, suppression dans tout le backend (catalogue, produits, commandes, paiements, tableau de bord) : le trafic de lancement est faible. Redis ne sert plus qu'à la révocation des JWT et à la limitation de débit. À réintroduire avec invalidation par version si le besoin apparaît. | **Validée** | EC1, et tous les autres |
 | D8 | Corriger le prix calculé (C2), quitte à refondre ? | Oui. Prix effectif calculé en SQL, défini en un seul endroit ; pas de colonne stockée. | **Validée** | EC2 |
 

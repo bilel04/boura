@@ -31,6 +31,7 @@ const DEFAULT_VALUES: CreateBouquetInput = {
   name: "",
   description: "",
   categoryId: "",
+  colorIds: [],
   price: undefined,
   compareAtPrice: undefined,
   badge: "",

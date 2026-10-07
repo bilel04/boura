@@ -8,6 +8,7 @@ import { RateLimitGuard } from './common/rate-limit.guard';
 import { AuthModule } from './auth/auth.module';
 import { BouquetsModule } from './bouquets/bouquets.module';
 import { CategoriesModule } from './categories/categories.module';
+import { ColorsModule } from './colors/colors.module';
 import { HttpLoggerMiddleware } from './common/http-logger.middleware';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { DeliveryZonesModule } from './delivery-zones/delivery-zones.module';
@@ -38,6 +39,7 @@ import { SettingsModule } from './settings/settings.module';
     }),
     AuthModule,
     CategoriesModule,
+    ColorsModule,
     ProductsModule,
     BouquetsModule,
     OrdersModule,

@@ -5,6 +5,7 @@ import { Category } from './entities/category.entity';
 import { Bouquet } from '../bouquets/entities/bouquet.entity';
 import { BouquetComposition } from '../bouquets/entities/bouquet-composition.entity';
 import { Product } from '../products/entities/product.entity';
+import { Color } from '../colors/entities/color.entity';
 import { effectivePriceSql } from '../bouquets/effective-price';
 
 // Ces tests vérifient le SQL réellement généré par TypeORM, sans base :
@@ -21,7 +22,7 @@ describe('CategoriesService — SQL des listes de catégories', () => {
   beforeAll(async () => {
     const dataSource = new DataSource({
       type: 'postgres',
-      entities: [Bouquet, BouquetComposition, Category, Product],
+      entities: [Bouquet, BouquetComposition, Category, Product, Color],
     });
     // buildMetadatas est protégé : il suffit ici, aucune connexion n'est ouverte
     await (dataSource as unknown as { buildMetadatas(): Promise<void> }).buildMetadatas();

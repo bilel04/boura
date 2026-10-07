@@ -21,6 +21,7 @@ import {
   priceRangeCondition,
 } from './effective-price';
 import { PRICE_BANDS } from './price-bands';
+import { Color } from '../colors/entities/color.entity';
 import { isBeforeSameDayCutoff } from './same-day';
 import { SettingsService } from '../settings/settings.service';
 import { SettingKey } from '../settings/settings.definitions';
@@ -67,6 +68,8 @@ export interface BouquetFilters {
   maxPrice?: number;
   priceRanges?: PriceRange[];
   deliverableToday?: boolean;
+  // Slugs de couleurs : un bouquet passe s'il porte au moins l'une d'elles
+  colors?: string[];
 }
 
 interface FindAllParams extends BouquetFilters {
@@ -75,11 +78,14 @@ interface FindAllParams extends BouquetFilters {
   sortBy?: BouquetSortBy;
 }
 
-type FacetGroup = 'categories' | 'price' | 'deliverable';
+type FacetGroup = 'categories' | 'price' | 'deliverable' | 'colors';
 
 export interface BouquetFacets {
   categories: { id: string; count: number }[];
   priceRanges: { range: string; label: string; count: number }[];
+  // Couleurs actives portées par au moins un bouquet, avec leur code hexadécimal.
+  // Un bouquet à deux couleurs compte dans chacune : la somme dépasse le total.
+  colors: { id: string; name: string; slug: string; hex: string; count: number }[];
   // Bouquets livrables le jour même ; 0 après l'heure limite
   deliverableToday: number;
   // Faux tant que les commandes sont trop peu nombreuses : `popular` trie alors comme `newest`
@@ -110,6 +116,8 @@ export class BouquetsService {
     @InjectRepository(Category)
     private readonly categoriesRepository: Repository<Category>,
     private readonly settingsService: SettingsService,
+    @InjectRepository(Color)
+    private readonly colorsRepository: Repository<Color>,
   ) {}
 
   async findAllAdmin(params: FindAllAdminParams) {
@@ -127,7 +135,8 @@ export class BouquetsService {
       .createQueryBuilder('bouquet')
       .leftJoinAndSelect('bouquet.category', 'category')
       .leftJoinAndSelect('bouquet.compositions', 'compositions')
-      .leftJoinAndSelect('compositions.product', 'product');
+      .leftJoinAndSelect('compositions.product', 'product')
+      .leftJoinAndSelect('bouquet.colors', 'colors');
 
     if (search) {
       query.andWhere(
@@ -257,7 +266,8 @@ export class BouquetsService {
    * propre filtre et applique tous les autres.
    */
   private filteredQuery(filters: BouquetFilters, cutoffHour: number, omit?: FacetGroup) {
-    const { search, categories, minPrice, maxPrice, priceRanges, deliverableToday } = filters;
+    const { search, categories, minPrice, maxPrice, priceRanges, deliverableToday, colors } =
+      filters;
 
     const query = this.bouquetsRepository
       .createQueryBuilder('bouquet')
@@ -272,6 +282,18 @@ export class BouquetsService {
 
     if (omit !== 'categories' && categories && categories.length > 0) {
       query.andWhere('bouquet.category IN (:...categories)', { categories });
+    }
+
+    // Au moins une des couleurs (OU entre couleurs). Un slug inconnu ne correspond à rien.
+    if (omit !== 'colors' && colors && colors.length > 0) {
+      query.andWhere(
+        `EXISTS (
+          SELECT 1 FROM bouquet_colors bc
+          JOIN colors c ON c.id = bc.color_id
+          WHERE bc.bouquet_id = bouquet.id AND c.slug IN (:...colors)
+        )`,
+        { colors },
+      );
     }
 
     if (omit !== 'price') {
@@ -363,11 +385,12 @@ export class BouquetsService {
     const deliverableQuery = this.filteredQuery(filters, cutoffHour, 'deliverable');
     this.restrictToDeliverableToday(deliverableQuery, cutoffHour);
 
-    const [categoryRows, bandRow, deliverableToday, popularEnabled] = await Promise.all([
+    const [categoryRows, bandRow, deliverableToday, popularEnabled, colorRows] = await Promise.all([
       categoryQuery.getRawMany<{ id: string; count: string }>(),
       bandQuery.getRawOne<Record<string, string>>(),
       deliverableQuery.getCount(),
       this.isPopularityEnabled(settings),
+      this.countColors(filters, cutoffHour),
     ]);
 
     return {
@@ -377,9 +400,81 @@ export class BouquetsService {
         label: band.label,
         count: Number(bandRow?.[`band${index}`] ?? 0),
       })),
+      colors: colorRows,
       deliverableToday,
       popularEnabled,
     };
+  }
+
+  /**
+   * Bouquets par couleur, sans le filtre couleur mais avec tous les autres : la
+   * requête des bouquets retenus est englobée, puis jointe aux couleurs actives.
+   * Dans l'ordre d'affichage des couleurs ; une couleur sans bouquet est absente.
+   */
+  private async countColors(
+    filters: BouquetFilters,
+    cutoffHour: number,
+  ): Promise<BouquetFacets['colors']> {
+    const inner = this.filteredQuery(filters, cutoffHour, 'colors').select(
+      'bouquet.id',
+      'bouquet_id',
+    );
+    const [sql, parameters] = inner.getQueryAndParameters();
+
+    const rows: { id: string; name: string; slug: string; hex: string; count: string }[] =
+      await this.bouquetsRepository.query(
+        `SELECT c.id, c.name, c.slug, c.hex, COUNT(*) AS count
+         FROM (${sql}) AS filtered
+         JOIN bouquet_colors bc ON bc.bouquet_id = filtered.bouquet_id
+         JOIN colors c ON c.id = bc.color_id
+         WHERE c.is_active = true
+         GROUP BY c.id, c.name, c.slug, c.hex, c.display_order
+         ORDER BY c.display_order ASC, c.name ASC`,
+        parameters,
+      );
+
+    return rows.map((row) => ({ ...row, count: Number(row.count) }));
+  }
+
+  // Remplace les couleurs du bouquet en n'écrivant que la différence
+  private async replaceColors(bouquetId: string, current: Color[], next: Color[]): Promise<void> {
+    const currentIds = new Set(current.map((color) => color.id));
+    const nextIds = new Set(next.map((color) => color.id));
+
+    const toAdd = [...nextIds].filter((id) => !currentIds.has(id));
+    const toRemove = [...currentIds].filter((id) => !nextIds.has(id));
+    if (toAdd.length === 0 && toRemove.length === 0) return;
+
+    await this.bouquetsRepository
+      .createQueryBuilder()
+      .relation(Bouquet, 'colors')
+      .of(bouquetId)
+      .addAndRemove(toAdd, toRemove);
+  }
+
+  /**
+   * Couleurs à lier à un bouquet, d'après leurs identifiants. Une couleur inconnue
+   * ou désactivée est refusée : elle ne serait plus proposée aux visiteurs.
+   */
+  private async resolveColors(colorIds: string[]): Promise<Color[]> {
+    if (colorIds.length === 0) return [];
+
+    const colors = await this.colorsRepository.find({ where: { id: In(colorIds) } });
+    const found = new Map(colors.map((color) => [color.id, color]));
+
+    const missing = colorIds.filter((id) => !found.has(id));
+    if (missing.length > 0) {
+      throw new NotFoundException(`Couleur introuvable : ${missing.join(', ')}`);
+    }
+
+    const inactive = colors.filter((color) => !color.isActive);
+    if (inactive.length > 0) {
+      throw new BadRequestException(
+        `Couleur désactivée : ${inactive.map((color) => color.name).join(', ')}`,
+      );
+    }
+
+    return colorIds.map((id) => found.get(id)!);
   }
 
   // Public: Liste bouquets actifs (optionnel: filter par catégorie)
@@ -465,7 +560,7 @@ export class BouquetsService {
   async findOne(id: string): Promise<Bouquet> {
     const bouquet = await this.bouquetsRepository.findOne({
       where: { id },
-      relations: ['category', 'compositions', 'compositions.product'],
+      relations: ['category', 'compositions', 'compositions.product', 'colors'],
     });
 
     if (!bouquet) {
@@ -479,7 +574,7 @@ export class BouquetsService {
   async findBySlug(slug: string): Promise<Bouquet> {
     const bouquet = await this.bouquetsRepository.findOne({
       where: { slug },
-      relations: ['category', 'compositions', 'compositions.product'],
+      relations: ['category', 'compositions', 'compositions.product', 'colors'],
     });
 
     if (!bouquet) {
@@ -513,9 +608,10 @@ export class BouquetsService {
   }
 
   async create(createBouquetDto: CreateBouquetDto): Promise<Bouquet> {
-    const { categoryId, compositions, ...bouquetData } = createBouquetDto;
+    const { categoryId, compositions, colorIds, ...bouquetData } = createBouquetDto;
 
     this.assertPromotion(bouquetData.price, bouquetData.compareAtPrice);
+    const colors = await this.resolveColors(colorIds ?? []);
 
     // Vérifier que la catégorie existe
     const category = await this.categoriesRepository.findOne({
@@ -532,6 +628,7 @@ export class BouquetsService {
     const bouquet = this.bouquetsRepository.create({
       ...bouquetData,
       categoryId,
+      colors,
     });
 
     const savedBouquet = await this.bouquetsRepository.save(bouquet);
@@ -596,7 +693,16 @@ export class BouquetsService {
       }
     }
 
-    await this.bouquetsRepository.update(id, updateBouquetDto);
+    // Les couleurs passent par la table de liaison : vérifiées avant toute écriture
+    const { colorIds, ...fields } = updateBouquetDto;
+    const colors = colorIds === undefined ? undefined : await this.resolveColors(colorIds);
+
+    // TypeORM refuse un UPDATE sans valeur : rien à écrire si seules les couleurs changent
+    if (Object.values(fields).some((value) => value !== undefined)) {
+      await this.bouquetsRepository.update(id, fields);
+    }
+
+    if (colors) await this.replaceColors(id, existing.colors ?? [], colors);
 
     return this.findOne(id);
   }

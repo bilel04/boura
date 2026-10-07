@@ -1,9 +1,10 @@
-import { DataSource } from 'typeorm';
+import { DataSource, In } from 'typeorm';
 import { dataSourceOptions } from '../../typeorm.config';
 import { Bouquet } from '../entities/bouquet.entity';
 import { BouquetComposition } from '../entities/bouquet-composition.entity';
 import { Category } from '../../categories/entities/category.entity';
 import { Product } from '../../products/entities/product.entity';
+import { Color } from '../../colors/entities/color.entity';
 
 async function seedBouquets() {
   const dataSource = new DataSource(dataSourceOptions);
@@ -13,6 +14,7 @@ async function seedBouquets() {
   const compositionRepository = dataSource.getRepository(BouquetComposition);
   const categoryRepository = dataSource.getRepository(Category);
   const productRepository = dataSource.getRepository(Product);
+  const colorRepository = dataSource.getRepository(Color);
 
   console.log('🌸 Seed du bouquet Élégance...');
 
@@ -62,6 +64,9 @@ async function seedBouquets() {
     return;
   }
 
+  // Couleurs (créées par la migration CreateColors) : roses rouges et blanches
+  const colors = await colorRepository.find({ where: { slug: In(['rouge', 'blanc']) } });
+
   // Créer bouquet
   const bouquet = bouquetRepository.create({
     categoryId: mariageCategory.id,
@@ -74,6 +79,7 @@ async function seedBouquets() {
     sameDayDelivery: true,
     isFeatured: true,
     isAvailable: true,
+    colors,
   });
 
   const savedBouquet = await bouquetRepository.save(bouquet);
