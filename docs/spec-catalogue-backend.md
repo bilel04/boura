@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Statut** | Décisions D1, D2, D3, D7, D8 validées le 5 octobre 2026 · D4, D5 en attente (appliqués avec la valeur proposée) · D6 validée le 7 octobre 2026 · EC1 à EC8 développés et fusionnés dans `develop` · restent, pour l'EC8, la reprise des données et la vérification dans le navigateur |
+| **Statut** | Décisions D1, D2, D3, D7, D8 validées le 5 octobre 2026 · D4, D5 en attente (appliqués avec la valeur proposée) · D6 validée le 7 octobre 2026 · EC1 à EC8 développés et fusionnés dans `develop` · reste, pour l'EC8, la vérification dans le navigateur |
 | **Epics** | EC1 à EC4 (avant ou autour du lancement) · EC5 à EC8 (après le lancement, ils prolongent E5 de la [roadmap](roadmap.md)) |
 | **Périmètre** | `apps/backend` pour tous · `apps/admin` pour EC5, EC7, EC8 · `apps/client` pour tous |
 | **Source** | [todo.md](../todo.md), sections « Refonte page catégories » et « Refonte page bouquets » |
@@ -303,7 +303,7 @@ Aujourd'hui le prix « réel » n'existe qu'en TypeScript (`Bouquet.calculated_p
 
 ### EC8 — Filtre par couleur (admin concerné)
 
-**État (7 octobre 2026) :** les trois tranches sont développées et fusionnées dans `develop` (backend : PR #25, admin : PR #25, client : PR #26). La migration `CreateColors` est appliquée sur la base de développement, qui est aujourd'hui la seule base (Supabase). Restent : renseigner la couleur des bouquets existants, et vérifier à la main la page Couleurs de l'admin et le filtre du client.
+**État (7 octobre 2026) :** les trois tranches sont développées et fusionnées dans `develop` (backend : PR #25, admin : PR #25, client : PR #26). La migration `CreateColors` est appliquée sur la base de développement, qui est aujourd'hui la seule base (Supabase). La couleur des bouquets existants a été renseignée à la main depuis l'admin. Reste à vérifier à la main la page Couleurs de l'admin et le filtre du client.
 
 **Modèle retenu (changement du 7 octobre, décision D6) :** les couleurs ne sont pas une liste figée dans le code mais des **données gérées depuis l'admin**, avec un nom et un code hexadécimal. Une version précédente de cette spec les voyait en énumération fixe ; elle a été abandonnée avant d'être fusionnée.
 
@@ -375,7 +375,7 @@ Développée sur `feature/couleurs-backend` ; `tsc` passe, mais l'interface n'a 
 
 **Terminé quand :** on crée une couleur, on la coche sur un bouquet, on change son hexa et la pastille change partout, on la retire du bouquet puis on la désactive.
 
-**Reprise des données :** à faire à ce stade, avant la tranche 3 en production : renseigner la couleur de chaque bouquet existant depuis l'admin.
+**Reprise des données :** faite à la main depuis l'admin (7 octobre 2026) : la couleur de chaque bouquet existant est renseignée.
 
 #### Tranche 3 — Client : filtre « Couleur » — faite
 
@@ -390,7 +390,7 @@ Développée sur `feature/couleurs-client` ; tests smoke et visuels passent (deu
 
 **Terminé quand :** cocher « Rose » ne laisse que les bouquets roses, les autres compteurs se mettent à jour, et la section est absente tant qu'aucun bouquet n'a de couleur.
 
-**Ordre :** 1, 2 et 3 faites. La tranche 3 a été fusionnée avant la reprise des données, puisqu'elle reste masquée sans couleur ; renseigner le catalogue reste à faire avant de compter sur le filtre.
+**Ordre :** 1, 2 et 3 faites. La tranche 3 a été fusionnée avant la reprise des données, puisqu'elle reste masquée sans couleur ; le catalogue existant a été renseigné à la main depuis l'admin.
 
 ---
 

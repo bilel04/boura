@@ -150,7 +150,7 @@ Spec : [spec-mode-vitrine.md](spec-mode-vitrine.md) § 8
 Une spec par ligne avant de commencer.
 
 - [ ] **E5-1 · Recherche guidée** : occasion, zone de Djerba, date. Le bloc est sur l'accueil ; seule l'occasion filtre.
-- [x] **E5-2 · Couleur des bouquets** : attribut, saisie dans l'admin, filtre. Fait (EC8) ; reste à renseigner les couleurs des bouquets existants.
+- [x] **E5-2 · Couleur des bouquets** : attribut, saisie dans l'admin, filtre. Fait (EC8), couleurs des bouquets existants renseignées.
 - [x] **E5-3 · Promotions et étiquettes** : prix barré, « Nouveau », « Livrable aujourd'hui », étiquette libre. Fait (EC5, EC7).
 - [ ] **E5-4 · Lettre d'information.**
 - [ ] **E5-5 · Compte client.**
