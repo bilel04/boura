@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { X, ShieldCheck, BarChart2, Megaphone } from "lucide-react";
 import Link from "next/link";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { useCookieConsent } from "@/stores/cookie-consent-store";
 
 interface ToggleProps {
@@ -16,21 +18,22 @@ function Toggle({ enabled, disabled = false, onChange, id }: ToggleProps) {
   return (
     <button
       id={id}
+      type="button"
       role="switch"
       aria-checked={enabled}
       disabled={disabled}
-      onClick={() => !disabled && onChange(!enabled)}
-      className={[
-        "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-200",
+      onClick={() => onChange(!enabled)}
+      className={cn(
+        "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2",
         enabled ? "bg-brand" : "bg-gray-300",
-        disabled ? "opacity-60 cursor-not-allowed" : "cursor-pointer",
-      ].join(" ")}
+        disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer",
+      )}
     >
       <span
-        className={[
-          "inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform duration-200",
+        className={cn(
+          "inline-block size-4 rounded-full bg-white shadow transition-transform duration-200 motion-reduce:transition-none",
           enabled ? "translate-x-6" : "translate-x-1",
-        ].join(" ")}
+        )}
       />
     </button>
   );
@@ -83,52 +86,60 @@ export function CookiePreferencesModal() {
 function PreferencesPanel() {
   const { preferences, closePreferences, savePreferences, acceptAll } =
     useCookieConsent();
+  const panelRef = useRef<HTMLDivElement>(null);
 
   const [draft, setDraft] = useState({
     analytics: preferences.analytics,
     marketing: preferences.marketing,
   });
 
+  // Keyboard users land in the dialog, and go back where they were when it closes
+  useEffect(() => {
+    const previous = document.activeElement as HTMLElement | null;
+    panelRef.current?.focus();
+    return () => previous?.focus?.();
+  }, []);
+
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center p-4"
+      className="fixed inset-0 z-60 flex items-center justify-center p-4"
       aria-modal="true"
       role="dialog"
-      aria-label="Préférences cookies"
+      aria-labelledby="cookie-preferences-title"
     >
-      {/* Overlay */}
       <div
-        className="absolute inset-0 bg-black/50 backdrop-blur-sm"
+        className="absolute inset-0 animate-fade-in bg-foreground/50 backdrop-blur-sm motion-reduce:animate-none"
         onClick={closePreferences}
       />
 
-      {/* Panel */}
-      <div className="relative w-full max-w-lg bg-white rounded-2xl shadow-2xl overflow-hidden">
-        {/* Header */}
-        <div
-          className="px-6 py-5 flex items-center justify-between bg-brand-gradient"
-        >
+      <div
+        ref={panelRef}
+        tabIndex={-1}
+        className="relative w-full max-w-lg animate-fade-in-scale overflow-hidden rounded-2xl bg-surface shadow-2xl outline-none motion-reduce:animate-none"
+      >
+        <div className="flex items-center justify-between bg-brand-gradient px-6 py-5">
           <h2
-            className="text-lg font-bold text-white font-heading"
+            id="cookie-preferences-title"
+            className="font-heading text-xl font-semibold text-white"
           >
             Préférences cookies
           </h2>
           <button
+            type="button"
             onClick={closePreferences}
-            className="p-1.5 rounded-lg text-white/80 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+            className="cursor-pointer rounded-full p-1.5 text-white/80 outline-none transition-colors hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white"
             aria-label="Fermer"
           >
-            <X className="w-5 h-5" />
+            <X className="size-5" />
           </button>
         </div>
 
-        {/* Body */}
-        <div className="px-6 py-5 space-y-4 max-h-[60vh] overflow-y-auto">
-          <p className="text-sm text-gray-600">
+        <div className="max-h-[60vh] space-y-4 overflow-y-auto px-6 py-5">
+          <p className="text-sm text-muted-foreground">
             Choisissez les cookies que vous autorisez. Consultez notre{" "}
             <Link
               href="/politique-de-confidentialite"
-              className="text-brand hover:underline font-medium"
+              className="font-medium text-brand-dark underline-offset-2 hover:underline"
               onClick={closePreferences}
             >
               politique de confidentialité
@@ -137,22 +148,21 @@ function PreferencesPanel() {
           </p>
 
           {CATEGORIES.map(({ key, icon: Icon, label, description, alwaysOn }) => {
-            const enabled =
-              key === "necessary" ? true : draft[key as "analytics" | "marketing"];
+            const enabled = key === "necessary" ? true : draft[key];
 
             return (
               <div
                 key={key}
-                className="flex items-start gap-4 p-4 rounded-xl border border-gray-100 bg-gray-50"
+                className="flex items-start gap-4 rounded-xl bg-soft p-4"
               >
-                <div className="shrink-0 p-2 rounded-lg bg-white shadow-sm border border-gray-200 mt-0.5">
-                  <Icon className="w-4 h-4 text-brand" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between gap-3 mb-1">
+                <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-full bg-surface text-brand-dark">
+                  <Icon aria-hidden className="size-4" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="mb-1 flex items-center justify-between gap-3">
                     <label
                       htmlFor={`toggle-${key}`}
-                      className="text-sm font-semibold text-gray-900 cursor-pointer"
+                      className="cursor-pointer text-sm font-semibold text-foreground"
                     >
                       {label}
                     </label>
@@ -166,11 +176,11 @@ function PreferencesPanel() {
                       }
                     />
                   </div>
-                  <p className="text-xs text-gray-500 leading-relaxed">
+                  <p className="text-xs leading-relaxed text-muted-foreground">
                     {description}
                   </p>
                   {alwaysOn && (
-                    <span className="inline-block mt-1.5 text-xs font-medium text-brand bg-brand/10 px-2 py-0.5 rounded-full">
+                    <span className="mt-1.5 inline-block rounded-full bg-brand/10 px-2 py-0.5 text-xs font-medium text-brand-dark">
                       Toujours actif
                     </span>
                   )}
@@ -180,20 +190,18 @@ function PreferencesPanel() {
           })}
         </div>
 
-        {/* Footer */}
-        <div className="px-6 py-4 border-t border-gray-100 flex flex-col sm:flex-row gap-2">
-          <button
+        <div className="flex flex-col gap-2 border-t border-border px-6 py-4 sm:flex-row">
+          <Button
+            variant="secondary"
+            size="sm"
+            className="flex-1"
             onClick={() => savePreferences(draft)}
-            className="flex-1 px-4 py-2.5 rounded-lg border border-brand text-brand text-sm font-semibold hover:bg-brand/5 transition-colors cursor-pointer"
           >
             Enregistrer mes choix
-          </button>
-          <button
-            onClick={acceptAll}
-            className="flex-1 px-4 py-2.5 rounded-lg bg-gradient-to-r from-brand to-brand-dark text-white text-sm font-semibold hover:shadow-md transition-all cursor-pointer"
-          >
+          </Button>
+          <Button size="sm" className="flex-1" onClick={acceptAll}>
             Tout accepter
-          </button>
+          </Button>
         </div>
       </div>
     </div>

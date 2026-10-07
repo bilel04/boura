@@ -117,7 +117,7 @@ Spec : [spec-refonte-design-client.md](spec-refonte-design-client.md) § 6 à §
 - [ ] **E3-7 · Contact** : page redessinée (moyens directs, coordonnées, formulaire, carte). Téléphone, e-mail, adresse, horaires, Instagram et Facebook sont modifiables depuis Réglages dans l’admin (`GET /shop-info`, `PATCH /admin/shop-info`, table `settings`, clés `shop.*`). Restent à brancher : les pages légales (numéro et e-mail écrits en dur), à traiter avec E3-9.
 - [ ] **E3-8 · Page d'annonce** : textes définitifs.
 - [ ] **E3-9 · Pages légales** : `cgv`, `livraison`, `politique-de-confidentialite` sur `LegalPage`, texte inchangé.
-- [ ] **E3-10 · Cookies et états** : bannière, modale, vide, erreur, chargement.
+- [x] **E3-10 · Cookies et états** : bannière et modale sur les composants du système (focus rendu à la fermeture, mouvement réduit respecté) ; état vide et état d’erreur harmonisés ; nouvelles pages d’erreur (`error.tsx`) et 404 (`not-found.tsx`). Le squelette de chargement partagé, inutilisé, est supprimé : chaque page garde le sien.
 - [ ] **E3-11 · Textes alignés** : Djerba partout (D6) ; « Satisfait ou relivré » et « Livraison 7j/7 » écrits dans les CGV et la page Livraison (D9).
 - [ ] **E3-12 · Recette de fin d'E3** et mise en ligne M2.
 

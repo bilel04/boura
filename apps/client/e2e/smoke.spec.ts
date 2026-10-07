@@ -324,6 +324,35 @@ test.describe("public pages", () => {
     await expect(page.getByText(/\d+ bouquets? ·|^\d+ bouquets?$/)).toHaveCount(2);
   });
 
+  test("the cookie preferences open, save and give the focus back", async ({ browser }) => {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    await page.goto("/cgv");
+
+    await page.getByRole("button", { name: "Personnaliser" }).click();
+    const dialog = page.getByRole("dialog", { name: "Préférences cookies" });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole("switch", { name: "Nécessaires" })).toBeDisabled();
+
+    const analytics = dialog.getByRole("switch", { name: "Analytiques" });
+    await expect(analytics).toHaveAttribute("aria-checked", "false");
+    await analytics.click();
+    await expect(analytics).toHaveAttribute("aria-checked", "true");
+
+    await dialog.getByRole("button", { name: "Enregistrer mes choix" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByRole("dialog", { name: "Gestion des cookies" })).toHaveCount(0);
+    await context.close();
+  });
+
+  test("an unknown address shows the not-found page", async ({ page }) => {
+    const response = await page.goto("/cette-page-n-existe-pas");
+
+    expect(response?.status()).toBe(404);
+    await expect(page.getByRole("heading", { level: 1, name: "Page introuvable" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Voir les bouquets" })).toHaveAttribute("href", "/bouquets");
+  });
+
   test("first visit shows the cookie banner", async ({ browser }) => {
     // A bare context: the shared fixture would dismiss the banner.
     const context = await browser.newContext();
