@@ -201,7 +201,10 @@ test.describe("public pages", () => {
 
     // The list asks for `popular` without waiting; the API sorts it as `newest`
     expect(new URL((await list).url()).searchParams.get("sortBy")).toBe("popular");
-    await expect(page.getByLabel("Trier les bouquets")).toHaveValue("newest");
+    await expect(page.getByRole("combobox", { name: "Trier les bouquets" })).toHaveText("Plus récents");
+    // The choices exist only once the menu is open: "Popularité" is not among them
+    await page.getByRole("combobox", { name: "Trier les bouquets" }).click();
+    await expect(page.getByRole("option", { name: "Prix croissant" })).toBeVisible();
     await expect(page.getByRole("option", { name: "Popularité" })).toHaveCount(0);
   });
 
@@ -222,7 +225,7 @@ test.describe("public pages", () => {
     );
     await expect(page.getByText("Filtres de prix indisponibles.")).toBeVisible();
     await newest;
-    await expect(page.getByLabel("Trier les bouquets")).toHaveValue("newest");
+    await expect(page.getByRole("combobox", { name: "Trier les bouquets" })).toHaveText("Plus récents");
   });
 
   test("a chosen popularity sort survives a later facets failure", async ({ page }) => {
@@ -235,7 +238,7 @@ test.describe("public pages", () => {
           : route.fulfill({ json: { ...FACETS, popularEnabled: true } }),
     );
     await page.goto("/bouquets");
-    await expect(page.getByLabel("Trier les bouquets")).toHaveValue("popular");
+    await expect(page.getByRole("combobox", { name: "Trier les bouquets" })).toHaveText("Popularité");
 
     failing = true;
     const list = page.waitForRequest(
@@ -245,7 +248,7 @@ test.describe("public pages", () => {
 
     expect(new URL((await list).url()).searchParams.get("sortBy")).toBe("popular");
     await expect(page.getByText("Compteurs indisponibles.")).toBeVisible();
-    await expect(page.getByLabel("Trier les bouquets")).toHaveValue("popular");
+    await expect(page.getByRole("combobox", { name: "Trier les bouquets" })).toHaveText("Popularité");
   });
 
   test("the list opens on popularity once the API has enough orders", async ({ page }) => {
@@ -258,13 +261,14 @@ test.describe("public pages", () => {
 
     // The list asks for popularity from the start, so it loads once
     expect(new URL((await list).url()).searchParams.get("sortBy")).toBe("popular");
-    await expect(page.getByLabel("Trier les bouquets")).toHaveValue("popular");
+    await expect(page.getByRole("combobox", { name: "Trier les bouquets" })).toHaveText("Popularité");
 
     // The visitor's own choice then wins
     const newest = page.waitForRequest(
       (request) => /\/bouquets\?/.test(request.url()) && request.url().includes("sortBy=newest"),
     );
-    await page.getByLabel("Trier les bouquets").selectOption("newest");
+    await page.getByRole("combobox", { name: "Trier les bouquets" }).click();
+    await page.getByRole("option", { name: "Plus récents" }).click();
     await newest;
   });
 

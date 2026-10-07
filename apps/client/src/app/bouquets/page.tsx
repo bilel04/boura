@@ -4,6 +4,7 @@ import { ProductCard } from '@/components/cards/product-card';
 import { ErrorState } from '@/components/errors/error-state';
 import { Container } from '@/components/ui/container';
 import { PageShell } from '@/components/ui/page-shell';
+import { SortSelect } from '@/components/ui/sort-select';
 import { useBouquetFacets, useBouquets } from '@/hooks/use-bouquets';
 import { useCategories } from '@/hooks/use-categories';
 import { useNewBadgeDays } from '@/hooks/use-settings';
@@ -521,23 +522,15 @@ function BouquetsContent() {
                 )}
               </button>
 
-              <select
+              <SortSelect
+                label="Trier les bouquets"
                 value={sortBy}
-                onChange={(e) =>
-                  setFilters((prev) => ({
-                    ...prev,
-                    sortBy: e.target.value as SortBy,
-                  }))
+                options={sortOptions}
+                onValueChange={(next) =>
+                  setFilters((prev) => ({ ...prev, sortBy: next }))
                 }
-                aria-label="Trier les bouquets"
-                className="h-12 cursor-pointer rounded-full border-[1.5px] border-border bg-surface px-4 text-[15px]"
-              >
-                {sortOptions.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
+                className="max-sm:w-full"
+              />
             </div>
 
             <div className="flex min-w-0 flex-col gap-5 max-lg:order-3">
