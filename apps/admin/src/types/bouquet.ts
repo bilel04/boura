@@ -1,4 +1,6 @@
-export type BouquetStatus = 'available' | 'on_order' | 'out_of_stock';
+import type { ColorSwatch } from '@/types/color';
+
+export type BouquetStatus ='available' | 'on_order' | 'out_of_stock';
 
 export const PAGE_SIZE_BOUQUET = 10;
 
@@ -34,6 +36,7 @@ export interface Bouquet {
   isFeatured: boolean;
   category: BouquetCategory;
   categoryId: string;
+  colors?: ColorSwatch[];
   compositions: BouquetComposition[];
   images?: {
     main?: string;

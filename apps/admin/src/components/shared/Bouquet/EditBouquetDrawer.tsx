@@ -35,6 +35,7 @@ function toFormValues(bouquet: Bouquet): CreateBouquetInput {
     name: bouquet.name,
     description: bouquet.description,
     categoryId: bouquet.categoryId,
+    colorIds: bouquet.colors?.map((color) => color.id) ?? [],
     price: bouquet.price == null ? undefined : Number(bouquet.price),
     compareAtPrice:
       bouquet.compareAtPrice == null

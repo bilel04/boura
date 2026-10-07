@@ -59,6 +59,9 @@ const bouquetFields = z.object({
 
   images: bouquetImagesSchema,
 
+  // Absent = inchangé ; [] = retire toutes les couleurs
+  colorIds: z.array(z.uuid()).optional(),
+
   compositions: z.array(compositionItemSchema).optional(),
 });
 

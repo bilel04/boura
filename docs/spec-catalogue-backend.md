@@ -356,7 +356,9 @@ Points d'attention : un bouquet à deux couleurs compte dans chacune (la somme d
 
 **Terminé quand :** `GET /bouquets?colors[]=rose` renvoie les bouquets roses, `GET /bouquets/facets` donne les compteurs, `build` et les tests passent.
 
-#### Tranche 2 — Admin : gestion des couleurs et saisie sur le bouquet
+#### Tranche 2 — Admin : gestion des couleurs et saisie sur le bouquet — faite (hors navigateur)
+
+Développée sur `feature/couleurs-backend` ; `tsc` passe, mais l'interface n'a pas encore été lancée dans un navigateur. Écarts avec le plan ci-dessous : page `/colors` avec un seul tiroir pour la création et la modification, erreur 409 affichée dans une boîte de dialogue, pastilles dans la liste des bouquets non faites.
 
 **Gestion des couleurs** (nouvelle page ou tiroir « Couleurs », sur le modèle des catégories) :
 - Liste : pastille, nom, code hexa, nombre de bouquets, statut. Ordre d'affichage modifiable.

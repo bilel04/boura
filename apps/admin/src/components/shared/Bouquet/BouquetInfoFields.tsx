@@ -23,6 +23,7 @@ import type {
   CreateBouquetInput,
 } from "@/schemas/bouquet.schema";
 import { useCategories } from "@/queries/categories";
+import { useActiveColors } from "@/queries/colors";
 import { ImageUploadField } from "./ImageUploadField";
 
 interface BouquetInfoFieldsProps {
@@ -39,6 +40,12 @@ const STATUS_OPTIONS = [
 export function BouquetInfoFields({ form }: BouquetInfoFieldsProps) {
   const { data: categories = [], isLoading: categoriesLoading } =
     useCategories();
+  const { data: colors = [], isLoading: colorsLoading } = useActiveColors();
+
+  let colorsMessage: string | null = null;
+  if (colorsLoading) colorsMessage = "Chargement…";
+  else if (colors.length === 0)
+    colorsMessage = "Aucune couleur disponible. Créez-en dans la page Couleurs.";
 
   return (
     <>
@@ -132,6 +139,57 @@ export function BouquetInfoFields({ form }: BouquetInfoFieldsProps) {
             <FormMessage />
           </FormItem>
         )}
+      />
+
+      {/* Couleurs */}
+      <FormField
+        control={form.control}
+        name="colorIds"
+        render={({ field }) => {
+          const selected = field.value ?? [];
+          const toggle = (id: string) =>
+            field.onChange(
+              selected.includes(id)
+                ? selected.filter((value) => value !== id)
+                : [...selected, id],
+            );
+
+          return (
+            <FormItem>
+              <FormLabel>Couleurs</FormLabel>
+              {colorsMessage ? (
+                <p className="text-xs text-gray-400">{colorsMessage}</p>
+              ) : (
+                <div className="flex flex-wrap gap-2">
+                  {colors.map((color) => {
+                    const isSelected = selected.includes(color.id);
+                    return (
+                      <button
+                        key={color.id}
+                        type="button"
+                        onClick={() => toggle(color.id)}
+                        aria-pressed={isSelected}
+                        className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
+                          isSelected
+                            ? "border-[#277475] bg-teal-50 text-[#277475]"
+                            : "border-gray-200 text-gray-600 hover:border-gray-300"
+                        }`}
+                      >
+                        <span
+                          className="h-4 w-4 rounded-full border border-gray-300"
+                          style={{ backgroundColor: color.hex }}
+                          aria-hidden
+                        />
+                        {color.name}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+              <FormMessage />
+            </FormItem>
+          );
+        }}
       />
 
       {/* Prix */}

@@ -8,6 +8,7 @@ import {
   ScrollText,
   Flower2,
   Tag,
+  Palette,
   Package,
   Settings,
   type LucideIcon,
@@ -21,6 +22,7 @@ const NAV_ITEMS: { href: string; icon: LucideIcon; label: string; adminOnly?: bo
   { href: "/orders", icon: ScrollText, label: "Commandes" },
   { href: "/bouquets", icon: Flower2, label: "Bouquets" },
   { href: "/categories", icon: Tag, label: "Catégories" },
+  { href: "/colors", icon: Palette, label: "Couleurs" },
   { href: "/inventory", icon: Package, label: "Produits" },
   { href: "/settings", icon: Settings, label: "Réglages", adminOnly: true },
 ];
