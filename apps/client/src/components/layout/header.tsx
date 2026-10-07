@@ -1,9 +1,12 @@
+"use client";
+
 import Image from "next/image";
 import Link from "next/link";
 import { Mail, PackageSearch, Search, Truck } from "lucide-react";
 import { Container } from "@/components/ui/container";
 import { ORDERING_ENABLED } from "@/lib/features";
-import { SITE } from "@/lib/site";
+import { useShopInfo } from "@/hooks/use-shop-info";
+import { phoneHref } from "@/lib/site";
 import { cn } from "@/lib/utils";
 import { HeaderCart } from "./header-cart";
 import { HeaderNav } from "./header-nav";
@@ -12,6 +15,7 @@ const ACTION =
   "relative flex flex-col items-center gap-0.5 rounded-lg px-2.5 py-1.5 text-xs text-foreground transition-colors hover:bg-soft [&_svg]:size-[21px] [&_svg]:text-brand-dark";
 
 export function Header() {
+  const shop = useShopInfo();
   return (
     <header>
       <div className="flex flex-wrap justify-center gap-x-7 gap-y-1 bg-brand-dark px-5 py-2 text-[13px] text-white/85">
@@ -21,8 +25,8 @@ export function Header() {
         </span>
         <span>
           Demande spéciale ? Appelez le{" "}
-          <a href={SITE.phoneHref} className="font-semibold text-white">
-            {SITE.phone}
+          <a href={phoneHref(shop.phone)} className="font-semibold text-white">
+            {shop.phone}
           </a>
         </span>
       </div>

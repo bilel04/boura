@@ -4,50 +4,22 @@ import { AlertCircle, CheckCircle, Clock, Instagram, Mail, MapPin, MessageCircle
 import { useEffect, useState } from "react";
 import { sendContactMessage } from "@/lib/api/contact-service";
 import { ApiError } from "@/lib/api/client";
-import { SITE, whatsappHref } from "@/lib/site";
+import { useShopInfo } from "@/hooks/use-shop-info";
+import { phoneHref, whatsappHref } from "@/lib/site";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Textarea } from "@/components/ui/field";
 import { PageShell } from "@/components/ui/page-shell";
 import { Container } from "@/components/ui/container";
 import { PageHeader } from "@/components/ui/page-header";
 
-const DETAILS = [
-  {
-    icon: MapPin,
-    title: "Adresse",
-    lines: (
-      <p className="text-muted-foreground">
-        Midoun Center, Midoun
-        <br />
-        Djerba, Tunisie
-      </p>
-    ),
-  },
-  {
-    icon: Clock,
-    title: "Horaires",
-    lines: (
-      <p className="text-muted-foreground">
-        Lundi - Samedi : 9h - 18h
-        <br />
-        Dimanche : 10h - 18h
-      </p>
-    ),
-  },
-  {
-    icon: Mail,
-    title: "Email",
-    lines: (
-      <a href={`mailto:${SITE.email}`} className="text-brand-dark hover:text-brand">
-        {SITE.email}
-      </a>
-    ),
-  },
-];
-
 const EMPTY_FORM = { name: "", email: "", phone: "", subject: "", message: "" };
 
 export default function ContactPage() {
+  const shop = useShopInfo();
+  const details = [
+    { icon: MapPin, title: "Adresse", text: shop.address },
+    { icon: Clock, title: "Horaires", text: shop.hours },
+  ];
   const [formData, setFormData] = useState(EMPTY_FORM);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
@@ -109,14 +81,14 @@ export default function ContactPage() {
               </p>
               <div className="mt-5 flex flex-col gap-3">
                 <Button asChild>
-                  <a href={SITE.phoneHref}>
+                  <a href={phoneHref(shop.phone)}>
                     <Phone />
-                    Appeler le {SITE.phone}
+                    Appeler le {shop.phone}
                   </a>
                 </Button>
                 <Button asChild variant="secondary">
                   <a
-                    href={whatsappHref("Bonjour, je souhaite commander un bouquet.")}
+                    href={whatsappHref("Bonjour, je souhaite commander un bouquet.", shop.phone)}
                     target="_blank"
                     rel="noopener noreferrer"
                   >
@@ -125,7 +97,7 @@ export default function ContactPage() {
                   </a>
                 </Button>
                 <Button asChild variant="secondary">
-                  <a href={SITE.instagram} target="_blank" rel="noopener noreferrer">
+                  <a href={shop.instagram} target="_blank" rel="noopener noreferrer">
                     <Instagram />
                     Instagram
                   </a>
@@ -138,17 +110,28 @@ export default function ContactPage() {
                 Nos coordonnées
               </h2>
               <ul className="mt-5 space-y-5">
-                {DETAILS.map(({ icon: Icon, title, lines }) => (
+                {details.map(({ icon: Icon, title, text }) => (
                   <li key={title} className="flex items-start gap-4">
                     <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-soft text-brand-dark">
                       <Icon aria-hidden className="size-5" />
                     </span>
                     <div>
                       <h3 className="font-semibold text-foreground">{title}</h3>
-                      {lines}
+                      <p className="whitespace-pre-line text-muted-foreground">{text}</p>
                     </div>
                   </li>
                 ))}
+                <li className="flex items-start gap-4">
+                  <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-soft text-brand-dark">
+                    <Mail aria-hidden className="size-5" />
+                  </span>
+                  <div>
+                    <h3 className="font-semibold text-foreground">Email</h3>
+                    <a href={`mailto:${shop.email}`} className="text-brand-dark hover:text-brand">
+                      {shop.email}
+                    </a>
+                  </div>
+                </li>
               </ul>
             </section>
           </div>

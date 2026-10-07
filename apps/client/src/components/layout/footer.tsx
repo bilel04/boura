@@ -1,10 +1,13 @@
+"use client";
+
 import { Facebook, Instagram, Mail, MapPin, Phone } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { ManageCookiesButton } from "@/components/cookies/manage-cookies-button";
 import { Container } from "@/components/ui/container";
 import { ORDERING_ENABLED } from "@/lib/features";
-import { SITE } from "@/lib/site";
+import { useShopInfo } from "@/hooks/use-shop-info";
+import { phoneHref } from "@/lib/site";
 
 const LINK = "transition-colors hover:text-white";
 const HEADING = "mb-2 font-heading text-lg text-gold-light";
@@ -12,6 +15,7 @@ const SOCIAL =
   "flex size-10 items-center justify-center rounded-full bg-white/12 text-white transition-colors hover:bg-white/25";
 
 export function Footer() {
+  const shop = useShopInfo();
   return (
     <footer className="mt-16 bg-brand-gradient text-white/85">
       <Container className="flex flex-col gap-10 pt-14 pb-7">
@@ -24,7 +28,7 @@ export function Footer() {
             </p>
             <div className="flex gap-2.5">
               <a
-                href={SITE.instagram}
+                href={shop.instagram}
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Instagram"
@@ -33,7 +37,7 @@ export function Footer() {
                 <Instagram aria-hidden size={17} />
               </a>
               <a
-                href={SITE.facebook}
+                href={shop.facebook}
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Facebook"
@@ -75,13 +79,13 @@ export function Footer() {
 
           <div className="flex flex-col gap-2.5 text-[15px]">
             <h2 className={HEADING}>Contact</h2>
-            <a href={`mailto:${SITE.email}`} className={`flex items-center gap-2.5 ${LINK}`}>
+            <a href={`mailto:${shop.email}`} className={`flex items-center gap-2.5 ${LINK}`}>
               <Mail aria-hidden size={16} />
-              {SITE.email}
+              {shop.email}
             </a>
-            <a href={SITE.phoneHref} className={`flex items-center gap-2.5 ${LINK}`}>
+            <a href={phoneHref(shop.phone)} className={`flex items-center gap-2.5 ${LINK}`}>
               <Phone aria-hidden size={16} />
-              {SITE.phone}
+              {shop.phone}
             </a>
             <span className="flex items-center gap-2.5">
               <MapPin aria-hidden size={16} />

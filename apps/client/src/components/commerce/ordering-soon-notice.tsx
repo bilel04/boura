@@ -1,4 +1,7 @@
-import { contactHref, SITE, whatsappHref } from "@/lib/site";
+"use client";
+
+import { useShopInfo } from "@/hooks/use-shop-info";
+import { contactHref, phoneHref, whatsappHref } from "@/lib/site";
 import { Clock, Instagram, Mail, MessageCircle, Phone } from "lucide-react";
 import Link from "next/link";
 
@@ -16,6 +19,7 @@ export function OrderingSoonNotice({
   bouquetName?: string;
   deliverableToday?: boolean;
 }) {
+  const shop = useShopInfo();
   const message = bouquetName
     ? `Bonjour, je souhaite commander le bouquet « ${bouquetName} ».`
     : "Bonjour, je souhaite commander un bouquet.";
@@ -40,14 +44,14 @@ export function OrderingSoonNotice({
 
       <div className="mt-5 flex flex-wrap gap-3">
         <a
-          href={SITE.phoneHref}
+          href={phoneHref(shop.phone)}
           className={`${ACTION_CLASS} bg-brand text-white hover:bg-brand-dark`}
         >
           <Phone className="w-4 h-4" />
-          Appeler le {SITE.phone}
+          Appeler le {shop.phone}
         </a>
         <a
-          href={whatsappHref(message)}
+          href={whatsappHref(message, shop.phone)}
           target="_blank"
           rel="noopener noreferrer"
           className={`${ACTION_CLASS} border border-brand text-brand hover:bg-brand hover:text-white`}
@@ -63,7 +67,7 @@ export function OrderingSoonNotice({
           Nous écrire
         </Link>
         <a
-          href={SITE.instagram}
+          href={shop.instagram}
           target="_blank"
           rel="noopener noreferrer"
           className={`${ACTION_CLASS} border border-brand text-brand hover:bg-brand hover:text-white`}

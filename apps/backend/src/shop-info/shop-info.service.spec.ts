@@ -1,0 +1,36 @@
+import { ShopInfoService } from './shop-info.service';
+import { SHOP_INFO_DEFAULTS } from './shop-info.definitions';
+
+function build(rows: { key: string; value: string }[] = []) {
+  const repo = {
+    find: jest.fn().mockResolvedValue(rows),
+    delete: jest.fn(),
+    upsert: jest.fn(),
+  };
+  return { repo, service: new ShopInfoService(repo as never) };
+}
+
+describe('ShopInfoService', () => {
+  it('returns the defaults when nothing is stored', async () => {
+    const { service } = build();
+    await expect(service.get()).resolves.toEqual(SHOP_INFO_DEFAULTS);
+  });
+
+  it('prefers a stored value and ignores a blank one', async () => {
+    const { service } = build([
+      { key: 'shop.phone', value: '+216 11 111 111' },
+      { key: 'shop.email', value: '  ' },
+    ]);
+    const info = await service.get();
+    expect(info.phone).toBe('+216 11 111 111');
+    expect(info.email).toBe(SHOP_INFO_DEFAULTS.email);
+  });
+
+  it('upserts present fields and resets null ones', async () => {
+    const { repo, service } = build();
+    await service.update({ phone: ' +216 22 222 222 ', email: null });
+    expect(repo.upsert).toHaveBeenCalledWith({ key: 'shop.phone', value: '+216 22 222 222' }, ['key']);
+    expect(repo.delete).toHaveBeenCalledWith({ key: 'shop.email' });
+    expect(repo.upsert).toHaveBeenCalledTimes(1);
+  });
+});
