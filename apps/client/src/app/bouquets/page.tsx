@@ -13,7 +13,7 @@ import type {
   ColorFacet,
   GetBouquetsParams,
 } from '@/lib/api/types';
-import { DEBOUNCE_DELAY } from '@/lib/constants';
+import { BOUQUETS_PAGE_SIZE, DEBOUNCE_DELAY } from '@/lib/constants';
 import { cn } from '@/lib/utils';
 import {
   ChevronRight,
@@ -56,14 +56,17 @@ const POPULAR_OPTION: { value: SortBy; label: string } = {
 
 const DELIVERABLE_TODAY_LABEL = "Livrable aujourd'hui";
 
-const GRID = 'grid grid-cols-2 gap-5 xl:grid-cols-3';
+// Matches the chip's `duration-200`, a little under it.
+const CHIP_EXIT_MS = 180;
+
+const GRID ='grid grid-cols-2 gap-5 xl:grid-cols-3';
 
 const OUTLINE_BUTTON =
   'h-[50px] cursor-pointer rounded-full border-[1.5px] border-brand-dark px-7 text-[15px] font-semibold text-brand-dark transition-colors hover:bg-brand-dark hover:text-white disabled:cursor-default disabled:opacity-60';
 
 function GridSkeleton() {
   return (
-    <div className={GRID}>
+    <div className={cn(GRID, 'animate-fade-in motion-reduce:animate-none')}>
       {[1, 2, 3, 4, 5, 6].map((i) => (
         <div key={i} className="overflow-hidden rounded-xl bg-surface">
           <div className="aspect-4/5 animate-pulse bg-soft" />
@@ -308,6 +311,18 @@ function BouquetsContent() {
     }));
   };
 
+  // A removed chip shrinks and fades before the filter really goes, so the
+  // list does not jump under the visitor's finger.
+  const [leavingChips, setLeavingChips] = useState<string[]>([]);
+  const dismissChip = (chip: { key: string; remove: () => void }) => {
+    if (leavingChips.includes(chip.key)) return;
+    setLeavingChips((prev) => [...prev, chip.key]);
+    setTimeout(() => {
+      chip.remove();
+      setLeavingChips((prev) => prev.filter((key) => key !== chip.key));
+    }, CHIP_EXIT_MS);
+  };
+
   const clearFilters = () => {
     setFilters((prev) => ({
       ...prev,
@@ -376,13 +391,19 @@ function BouquetsContent() {
           </p>
         </div>
 
-        <div className="grid items-start gap-5 pt-8 lg:grid-cols-[250px_minmax(0,1fr)] lg:gap-10">
+        <div className="grid items-start pt-8 lg:grid-cols-[250px_minmax(0,1fr)] lg:gap-10">
           <aside
             id="bouquets-filters"
             aria-label="Filtres"
             className={cn(
-              'flex-col gap-1.5 max-lg:order-2 max-lg:rounded-[18px] max-lg:bg-surface max-lg:p-5 lg:sticky lg:top-4 lg:flex',
-              showFilters ? 'flex' : 'hidden',
+              'flex flex-col gap-1.5 lg:sticky lg:top-4',
+              // Below lg the panel unfolds and folds instead of appearing: its
+              // height, padding and opacity move together, and `invisible` keeps
+              // the closed panel out of the tab order once it has folded.
+              'max-lg:order-2 max-lg:overflow-hidden max-lg:rounded-[18px] max-lg:bg-surface max-lg:px-5 max-lg:transition-all max-lg:duration-300 max-lg:ease-out motion-reduce:max-lg:transition-none',
+              showFilters
+                ? 'max-lg:mb-5 max-lg:max-h-240 max-lg:py-5 max-lg:opacity-100'
+                : 'max-lg:invisible max-lg:max-h-0 max-lg:py-0 max-lg:opacity-0',
             )}
           >
             {categories.length > 0 && (
@@ -455,7 +476,7 @@ function BouquetsContent() {
           {/* Below lg the column dissolves into the grid: the search bar and its
               buttons come first, then the filters they open, then the results. */}
           <div className="flex min-w-0 flex-col gap-5 max-lg:contents">
-            <div className="flex flex-wrap items-center gap-3 max-lg:order-1">
+            <div className="flex flex-wrap items-center gap-3 max-lg:order-1 max-lg:mb-5">
               <label className="flex h-12 min-w-55 flex-1 items-center gap-2.5 rounded-full border-[1.5px] border-border bg-surface px-4.5 text-subtle transition-colors focus-within:border-brand">
                 <Search aria-hidden className="size-4 shrink-0" />
                 <input
@@ -475,10 +496,29 @@ function BouquetsContent() {
                 onClick={() => setShowFilters((open) => !open)}
                 aria-expanded={showFilters}
                 aria-controls="bouquets-filters"
-                className="flex h-12 cursor-pointer items-center gap-2 rounded-full border-[1.5px] border-border bg-surface px-4.5 font-medium lg:hidden"
+                className={cn(
+                  'flex h-12 cursor-pointer items-center gap-2 rounded-full border-[1.5px] px-4.5 font-medium transition-[background-color,border-color,color,transform] duration-300 active:scale-95 motion-reduce:transition-none lg:hidden',
+                  // Pressed while the panel is open, so the button reads as a toggle
+                  showFilters
+                    ? 'border-brand-dark bg-brand-dark text-white'
+                    : 'border-border bg-surface',
+                )}
               >
                 <SlidersHorizontal aria-hidden className="size-4" />
                 Filtres
+                {chips.length > 0 && (
+                  <span
+                    className={cn(
+                      'flex size-5 items-center justify-center rounded-full text-xs font-semibold',
+                      showFilters
+                        ? 'bg-white text-brand-dark'
+                        : 'bg-brand text-white',
+                    )}
+                  >
+                    <span className="sr-only">Filtres actifs : </span>
+                    {chips.length}
+                  </span>
+                )}
               </button>
 
               <select
@@ -514,9 +554,15 @@ function BouquetsContent() {
                     <button
                       key={chip.key}
                       type="button"
-                      onClick={chip.remove}
+                      onClick={() => dismissChip(chip)}
                       aria-label={`Retirer le filtre ${chip.label}`}
-                      className="flex h-8.5 cursor-pointer items-center gap-1.5 rounded-full bg-brand/10 px-3 text-[13px] font-medium text-brand-dark"
+                      className={cn(
+                        // Pops in when the filter is added; the fill mode is
+                        // "backwards" so the leaving state below can take over.
+                        'flex h-8.5 animate-fade-in-scale cursor-pointer items-center gap-1.5 rounded-full bg-brand/10 px-3 text-[13px] font-medium text-brand-dark transition-[opacity,transform,background-color] duration-200 animation-duration-[250ms] fill-mode-[backwards] hover:bg-brand/20 motion-reduce:animate-none motion-reduce:transition-none',
+                        leavingChips.includes(chip.key) &&
+                          'pointer-events-none scale-90 opacity-0',
+                      )}
                     >
                       {chip.label}
                       <X aria-hidden className="size-3.5" />
@@ -559,12 +605,25 @@ function BouquetsContent() {
             ) : (
               <>
                 <div className={GRID}>
-                  {bouquets.map((bouquet) => (
-                    <ProductCard
+                  {bouquets.map((bouquet, index) => (
+                    // Plays when a card first appears: after a filter or a search,
+                    // and for the cards "Voir plus" adds, not again for the others.
+                    <div
                       key={bouquet.id}
-                      {...transformBouquetToCard(bouquet, newBadgeDays)}
-                      category={categoryNames.get(bouquet.categoryId)}
-                    />
+                      className="animate-fade-in-up motion-reduce:animate-none"
+                      style={{
+                        animationDuration: '400ms',
+                        // Nothing stays applied once played: a lingering transform
+                        // would re-render the card's text on its own layer
+                        animationFillMode: 'backwards',
+                        animationDelay: `${(index % BOUQUETS_PAGE_SIZE) * 40}ms`,
+                      }}
+                    >
+                      <ProductCard
+                        {...transformBouquetToCard(bouquet, newBadgeDays)}
+                        category={categoryNames.get(bouquet.categoryId)}
+                      />
+                    </div>
                   ))}
                 </div>
 

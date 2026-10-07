@@ -130,7 +130,14 @@ test.describe("public pages", () => {
   test("on a phone the filters open above the bouquets, under the search bar", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 800 });
     await page.goto("/bouquets");
-    await page.getByRole("button", { name: "Filtres" }).click();
+    const toggle = page.getByRole("button", { name: "Filtres" });
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    const closedColor = await toggle.evaluate((el) => getComputedStyle(el).backgroundColor);
+    await toggle.click();
+
+    // The button looks pressed while the panel is open, and plain again once closed
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect.poll(() => toggle.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe(closedColor);
 
     const top = async (locator: ReturnType<typeof page.locator>) =>
       (await locator.boundingBox())!.y;
@@ -140,6 +147,13 @@ test.describe("public pages", () => {
 
     expect(search).toBeLessThan(filters);
     expect(filters).toBeLessThan(firstBouquet);
+
+    await page.getByRole("checkbox", { name: /Rose/ }).check();
+    await toggle.click();
+    await expect(page.getByRole("complementary", { name: "Filtres" })).toBeHidden();
+    // The count of active filters stays on the closed button
+    await expect(toggle).toContainText("1");
+    await expect.poll(() => toggle.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(closedColor);
   });
 
   test("ticking a colour sends its slug and keeps only the bouquets that carry it", async ({ page }) => {
