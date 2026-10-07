@@ -5,6 +5,7 @@ import { Bouquet } from './entities/bouquet.entity';
 import { BouquetComposition } from './entities/bouquet-composition.entity';
 import { Product } from '../products/entities/product.entity';
 import { Category } from '../categories/entities/category.entity';
+import { Color } from '../colors/entities/color.entity';
 import { SettingsService } from "../settings/settings.service";
 import { Setting } from "../settings/entities/setting.entity";
 import { effectivePriceSql } from './effective-price';
@@ -33,7 +34,7 @@ describe('BouquetsService — SQL de findAllPaginated', () => {
   beforeAll(async () => {
     const dataSource = new DataSource({
       type: 'postgres',
-      entities: [Bouquet, BouquetComposition, Category, Product],
+      entities: [Bouquet, BouquetComposition, Category, Product, Color],
     });
     // buildMetadatas est protégé : il suffit ici, aucune connexion n'est ouverte
     await (dataSource as unknown as { buildMetadatas(): Promise<void> }).buildMetadatas();
@@ -48,6 +49,7 @@ describe('BouquetsService — SQL de findAllPaginated', () => {
       dataSource.getRepository(Product),
       dataSource.getRepository(Category),
       settings,
+      dataSource.getRepository(Color),
     );
 
     EFFECTIVE_PRICE = dataSource
@@ -62,16 +64,25 @@ describe('BouquetsService — SQL de findAllPaginated', () => {
   // Commandes comptées renvoyées par la requête du seuil de popularité
   let countedOrders: number;
   let thresholdQuery: { sql: string; parameters: unknown[] };
+  // Requête des facettes de couleur (SQL brut englobant) et les lignes qu'elle renvoie
+  let colorsQuery: { sql: string; parameters: unknown[] };
+  let colorRows: { id: string; name: string; slug: string; hex: string; count: string }[];
 
   beforeEach(() => {
     rows = { entities: [], raw: [] };
     storedSettings = [];
     countedOrders = 0;
+    colorRows = [];
 
     jest
       .spyOn(Repository.prototype, 'query')
       .mockImplementation((sql: string, parameters: unknown[] = []) => {
-        thresholdQuery = { sql: sql.replace(/\s+/g, ' '), parameters };
+        const query = { sql: sql.replace(/\s+/g, ' '), parameters };
+        if (query.sql.includes('JOIN bouquet_colors')) {
+          colorsQuery = query;
+          return Promise.resolve(colorRows);
+        }
+        thresholdQuery = query;
         return Promise.resolve([{ count: String(countedOrders) }]);
       });
 
@@ -194,6 +205,32 @@ describe('BouquetsService — SQL de findAllPaginated', () => {
       const result = await service.findAllPaginated(page);
 
       expect(result.data[0].effectivePrice).toBeUndefined();
+    });
+  });
+
+  describe('couleurs', () => {
+    it("n'ajoute aucun filtre sans couleur, ou avec une liste vide", async () => {
+      await service.findAllPaginated(page);
+      expect(captured.sql).not.toContain('"colors" &&');
+
+      await service.findAllPaginated({ ...page, colors: [] });
+      expect(captured.sql).not.toContain('"colors" &&');
+    });
+
+    it('garde les bouquets qui portent au moins une des couleurs, par slug', async () => {
+      await service.findAllPaginated({ ...page, colors: ['rose', 'blanc'] });
+
+      expect(captured.sql).toContain('EXISTS ( SELECT 1 FROM bouquet_colors bc JOIN colors c ON c.id = bc.color_id');
+      expect(captured.sql).toContain('bc.bouquet_id = "bouquet"."id" AND c.slug IN ($2, $3) )');
+      expect(captured.parameters).toEqual(['available', 'rose', 'blanc']);
+    });
+
+    it('se combine avec les autres filtres', async () => {
+      await service.findAllPaginated({ ...page, categories: ['cat-1'], colors: ['rouge'] });
+
+      expect(captured.sql).toContain('"bouquet"."category_id" IN ($2)');
+      expect(captured.sql).toContain('c.slug IN ($3)');
+      expect(captured.parameters).toEqual(['available', 'cat-1', 'rouge']);
     });
   });
 
@@ -541,6 +578,46 @@ describe('BouquetsService — SQL de findAllPaginated', () => {
       jest.useRealTimers();
 
       expect(facets.deliverableToday).toBe(0);
+    });
+
+    it('compte les couleurs sans le filtre couleur, mais avec les autres', async () => {
+      await service.getFacets({ categories: ['cat-1'], search: 'rose', colors: ['rose'] });
+
+      // Les bouquets retenus, sans filtre couleur, puis joints aux couleurs actives
+      expect(colorsQuery.sql).toContain('FROM (SELECT "bouquet"."id" AS "bouquet_id" FROM "bouquets" "bouquet"');
+      expect(colorsQuery.sql).not.toContain('c.slug IN');
+      expect(colorsQuery.sql).toContain('"bouquet"."category_id" IN ($3)');
+      expect(colorsQuery.sql).toContain('ILIKE');
+      expect(colorsQuery.sql).toContain('WHERE c.is_active = true');
+      expect(colorsQuery.sql).toContain('ORDER BY c.display_order ASC, c.name ASC');
+      expect(colorsQuery.parameters).toEqual(['available', '%rose%', 'cat-1']);
+    });
+
+    it('applique le filtre couleur aux autres groupes de facettes', async () => {
+      await service.getFacets({ colors: ['rose', 'blanc'] });
+
+      expect(categoryQuery.sql).toContain('c.slug IN ($2, $3)');
+      expect(bandQuery.sql).toContain('c.slug IN (');
+    });
+
+    it('renvoie les couleurs avec leur code hexadécimal et un compteur numérique', async () => {
+      colorRows = [
+        { id: 'c1', name: 'Rouge', slug: 'rouge', hex: '#C62828', count: '4' },
+        { id: 'c2', name: 'Rose', slug: 'rose', hex: '#F48FB1', count: '3' },
+      ];
+
+      const facets = await service.getFacets({});
+
+      expect(facets.colors).toEqual([
+        { id: 'c1', name: 'Rouge', slug: 'rouge', hex: '#C62828', count: 4 },
+        { id: 'c2', name: 'Rose', slug: 'rose', hex: '#F48FB1', count: 3 },
+      ]);
+    });
+
+    it("n'affiche aucune couleur quand aucun bouquet n'en porte", async () => {
+      const facets = await service.getFacets({});
+
+      expect(facets.colors).toEqual([]);
     });
 
     it('indique si le tri par popularité est disponible', async () => {

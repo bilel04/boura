@@ -13,6 +13,7 @@ import { Bouquet, BouquetStatus } from './entities/bouquet.entity';
 import { BouquetComposition } from './entities/bouquet-composition.entity';
 import { Product } from '../products/entities/product.entity';
 import { Category } from '../categories/entities/category.entity';
+import { Color } from '../colors/entities/color.entity';
 import { SettingsService } from '../settings/settings.service';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -36,6 +37,7 @@ const mockBouquetsRepo = {
   create: jest.fn(),
   save: jest.fn(),
   update: jest.fn(),
+  createQueryBuilder: jest.fn(),
 };
 
 const mockCompositionsRepo = {
@@ -47,6 +49,14 @@ const mockCompositionsRepo = {
 
 const mockProductsRepo = { findOne: jest.fn() };
 const mockCategoriesRepo = { findOne: jest.fn() };
+const mockColorsRepo = { find: jest.fn() };
+
+// createQueryBuilder().relation(...).of(...).addAndRemove(...) : la liaison bouquet-couleurs
+const relationBuilder = {
+  relation: jest.fn().mockReturnThis(),
+  of: jest.fn().mockReturnThis(),
+  addAndRemove: jest.fn().mockResolvedValue(undefined),
+};
 
 // ── Suite ─────────────────────────────────────────────────────────────────────
 
@@ -63,6 +73,7 @@ describe('BouquetsService', () => {
         { provide: getRepositoryToken(BouquetComposition), useValue: mockCompositionsRepo },
         { provide: getRepositoryToken(Product), useValue: mockProductsRepo },
         { provide: getRepositoryToken(Category), useValue: mockCategoriesRepo },
+        { provide: getRepositoryToken(Color), useValue: mockColorsRepo },
         { provide: SettingsService, useValue: { get: jest.fn() } },
       ],
     }).compile();
@@ -71,6 +82,11 @@ describe('BouquetsService', () => {
 
     mockBouquetsRepo.findOne.mockResolvedValue(makeBouquet());
     mockBouquetsRepo.update.mockResolvedValue(undefined);
+    mockColorsRepo.find.mockResolvedValue([]);
+    relationBuilder.relation.mockReturnThis();
+    relationBuilder.of.mockReturnThis();
+    relationBuilder.addAndRemove.mockResolvedValue(undefined);
+    mockBouquetsRepo.createQueryBuilder.mockReturnValue(relationBuilder);
   });
 
   // ── findOne() ─────────────────────────────────────────────────────────────
@@ -112,6 +128,107 @@ describe('BouquetsService', () => {
         service.update('bouquet-uuid', { categoryId: 'bad-cat' }),
       ).rejects.toThrow(NotFoundException);
       expect(mockBouquetsRepo.update).not.toHaveBeenCalled();
+    });
+  });
+
+  // ── Couleurs ──────────────────────────────────────────────────────────────
+
+  describe('couleurs', () => {
+    const rouge = { id: 'c-rouge', name: 'Rouge', isActive: true };
+    const rose = { id: 'c-rose', name: 'Rose', isActive: true };
+    const blanc = { id: 'c-blanc', name: 'Blanc', isActive: true };
+
+    beforeEach(() => {
+      mockBouquetsRepo.findOne.mockResolvedValue(makeBouquet({ colors: [rouge, rose] as never }));
+    });
+
+    it("remplace les couleurs en n'écrivant que la différence", async () => {
+      mockColorsRepo.find.mockResolvedValue([rose, blanc]);
+
+      await service.update('bouquet-uuid', { colorIds: ['c-rose', 'c-blanc'] });
+
+      expect(relationBuilder.of).toHaveBeenCalledWith('bouquet-uuid');
+      expect(relationBuilder.addAndRemove).toHaveBeenCalledWith(['c-blanc'], ['c-rouge']);
+    });
+
+    it("n'écrit rien dans la table du bouquet quand seules les couleurs changent", async () => {
+      mockColorsRepo.find.mockResolvedValue([blanc]);
+
+      await service.update('bouquet-uuid', { colorIds: ['c-blanc'] });
+
+      expect(mockBouquetsRepo.update).not.toHaveBeenCalled();
+    });
+
+    it('retire toutes les couleurs avec un tableau vide', async () => {
+      await service.update('bouquet-uuid', { colorIds: [] });
+
+      expect(relationBuilder.addAndRemove).toHaveBeenCalledWith([], ['c-rouge', 'c-rose']);
+    });
+
+    it('laisse les couleurs inchangées quand colorIds est absent', async () => {
+      await service.update('bouquet-uuid', { name: 'Nouveau nom' });
+
+      expect(relationBuilder.addAndRemove).not.toHaveBeenCalled();
+    });
+
+    it("n'écrit rien si les couleurs sont identiques", async () => {
+      mockColorsRepo.find.mockResolvedValue([rouge, rose]);
+
+      await service.update('bouquet-uuid', { colorIds: ['c-rouge', 'c-rose'] });
+
+      expect(relationBuilder.addAndRemove).not.toHaveBeenCalled();
+    });
+
+    it('refuse une couleur inconnue, avant toute écriture', async () => {
+      mockColorsRepo.find.mockResolvedValue([blanc]);
+
+      await expect(
+        service.update('bouquet-uuid', { name: 'x', colorIds: ['c-blanc', 'inconnue'] }),
+      ).rejects.toThrow(NotFoundException);
+      expect(mockBouquetsRepo.update).not.toHaveBeenCalled();
+      expect(relationBuilder.addAndRemove).not.toHaveBeenCalled();
+    });
+
+    it('refuse une couleur désactivée', async () => {
+      mockColorsRepo.find.mockResolvedValue([{ ...blanc, isActive: false }]);
+
+      await expect(service.update('bouquet-uuid', { colorIds: ['c-blanc'] })).rejects.toThrow(
+        BadRequestException,
+      );
+    });
+
+    it('create() lie les couleurs au nouveau bouquet', async () => {
+      mockCategoriesRepo.findOne.mockResolvedValue({ id: 'cat' });
+      mockBouquetsRepo.create.mockImplementation((data: object) => data);
+      mockBouquetsRepo.save.mockResolvedValue({ id: 'bouquet-uuid' });
+      mockColorsRepo.find.mockResolvedValue([rose, blanc]);
+
+      await service.create({
+        categoryId: 'cat',
+        name: 'Rose',
+        description: 'Une description assez longue',
+        colorIds: ['c-rose', 'c-blanc'],
+      });
+
+      expect(mockBouquetsRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({ colors: [rose, blanc] }),
+      );
+      expect(mockBouquetsRepo.create.mock.calls[0][0]).not.toHaveProperty('colorIds');
+    });
+
+    it('create() refuse une couleur inconnue sans rien enregistrer', async () => {
+      mockCategoriesRepo.findOne.mockResolvedValue({ id: 'cat' });
+      mockColorsRepo.find.mockResolvedValue([]);
+
+      await expect(
+        service.create({
+          categoryId: 'cat',
+          name: 'Rose',
+          description: 'Une description assez longue',
+          colorIds: ['inconnue'],
+        }),
+      ).rejects.toThrow(NotFoundException);
+      expect(mockBouquetsRepo.save).not.toHaveBeenCalled();
     });
   });
 

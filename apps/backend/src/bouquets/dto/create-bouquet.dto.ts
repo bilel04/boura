@@ -1,5 +1,6 @@
 import { Transform, Type } from 'class-transformer';
 import {
+  ArrayUnique,
   IsArray,
   IsBoolean,
   IsEnum,
@@ -77,6 +78,13 @@ export class CreateBouquetDto {
   @Type(() => BouquetImagesDto)
   @IsOptional()
   images?: BouquetImagesDto;
+
+  // Identifiants de couleurs (GET /colors) ; [] ou absent = aucune couleur
+  @IsArray()
+  @ArrayUnique({ message: 'Une couleur ne peut être choisie qu\'une fois' })
+  @IsUUID('4', { each: true, message: 'Chaque couleur doit être un identifiant valide' })
+  @IsOptional()
+  colorIds?: string[];
 
   @IsBoolean()
   @IsOptional()

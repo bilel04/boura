@@ -31,6 +31,14 @@ import { Role } from '../users/entities/user.entity';
 import { ApiQuery } from '@nestjs/swagger/dist/decorators/api-query.decorator';
 import { ApiOperation } from '@nestjs/swagger/dist/decorators/api-operation.decorator';
 
+// Slugs de couleurs de la query string (`colors[]=rose`), sans doublons ni valeurs vides.
+// Un slug inconnu ne correspond à aucun bouquet, il n'est pas une erreur : la liste
+// des couleurs est gérée dans l'admin et peut changer sous un lien déjà partagé.
+function parseColorSlugs(raw?: string | string[]): string[] {
+  if (raw === undefined) return [];
+  return [...new Set([raw].flat().filter((slug) => slug.length > 0))];
+}
+
 // Filtres de la query string, lus de la même façon pour la liste et les facettes
 function parseFilters(
   search?: string,
@@ -39,6 +47,7 @@ function parseFilters(
   maxPrice?: number,
   priceRanges?: string | string[],
   deliverableToday?: string,
+  colors?: string | string[],
 ): BouquetFilters {
   return {
     search,
@@ -47,6 +56,7 @@ function parseFilters(
     maxPrice: maxPrice ? Number(maxPrice) : undefined,
     priceRanges: parsePriceRanges(priceRanges),
     deliverableToday: deliverableToday === 'true' ? true : undefined,
+    colors: parseColorSlugs(colors),
   };
 }
 
@@ -92,6 +102,14 @@ export class BouquetsPublicController {
     description: "`true` : bouquets livrables le jour même (aucun après l'heure limite).",
   })
   @ApiQuery({
+    name: 'colors',
+    required: false,
+    isArray: true,
+    type: String,
+    description:
+      "Slugs de couleurs (GET /colors) combinés en OU : un bouquet qui porte au moins l'une d'elles.",
+  })
+  @ApiQuery({
     name: 'sortBy',
     required: false,
     enum: BOUQUET_SORT_OPTIONS,
@@ -108,11 +126,12 @@ export class BouquetsPublicController {
     @Query('sortBy') sortBy?: string,
     @Query('priceRanges') priceRanges?: string | string[],
     @Query('deliverableToday') deliverableToday?: string,
+    @Query('colors') colors?: string | string[],
   ) {
     return this.bouquetsService.findAllPaginated({
       page: Number(page),
       limit: Number(limit),
-      ...parseFilters(search, categories, minPrice, maxPrice, priceRanges, deliverableToday),
+      ...parseFilters(search, categories, minPrice, maxPrice, priceRanges, deliverableToday, colors),
       sortBy: (BOUQUET_SORT_OPTIONS as readonly string[]).includes(sortBy ?? '')
         ? (sortBy as BouquetSortBy)
         : undefined,
@@ -132,6 +151,7 @@ export class BouquetsPublicController {
   @ApiQuery({ name: 'maxPrice', required: false, type: Number })
   @ApiQuery({ name: 'priceRanges', required: false, isArray: true, type: String })
   @ApiQuery({ name: 'deliverableToday', required: false, type: Boolean })
+  @ApiQuery({ name: 'colors', required: false, isArray: true, type: String })
   async getFacets(
     @Query('search') search?: string,
     @Query('categories') categories?: string[],
@@ -139,9 +159,10 @@ export class BouquetsPublicController {
     @Query('maxPrice') maxPrice?: number,
     @Query('priceRanges') priceRanges?: string | string[],
     @Query('deliverableToday') deliverableToday?: string,
+    @Query('colors') colors?: string | string[],
   ) {
     return this.bouquetsService.getFacets(
-      parseFilters(search, categories, minPrice, maxPrice, priceRanges, deliverableToday),
+      parseFilters(search, categories, minPrice, maxPrice, priceRanges, deliverableToday, colors),
     );
   }
 

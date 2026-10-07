@@ -3,7 +3,9 @@ import {
   PrimaryGeneratedColumn,
   Column,
   ManyToOne,
+  ManyToMany,
   OneToMany,
+  JoinTable,
   JoinColumn,
   CreateDateColumn,
   UpdateDateColumn,
@@ -16,6 +18,7 @@ import { Category } from '../../categories/entities/category.entity';
 import { BouquetComposition } from './bouquet-composition.entity';
 import { slugify } from '../../common/utils/slugify';
 import { DEFAULT_SAME_DAY_CUTOFF_HOUR, isBeforeSameDayCutoff } from '../same-day';
+import { Color } from '../../colors/entities/color.entity';
 
 export enum BouquetStatus {
   AVAILABLE = 'available',
@@ -66,6 +69,15 @@ export class Bouquet {
   // Réglé dans l'admin ; ne suffit pas à lui seul (voir deliverableToday)
   @Column({ default: false, name: 'same_day_delivery' })
   sameDayDelivery!: boolean;
+
+  // Un bouquet peut porter plusieurs couleurs (table `bouquet_colors`). Chargées à la demande.
+  @ManyToMany(() => Color)
+  @JoinTable({
+    name: 'bouquet_colors',
+    joinColumn: { name: 'bouquet_id', referencedColumnName: 'id' },
+    inverseJoinColumn: { name: 'color_id', referencedColumnName: 'id' },
+  })
+  colors?: Color[];
 
   @Column({ default: false, name: 'is_featured' })
   isFeatured!: boolean;
