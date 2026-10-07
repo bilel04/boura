@@ -127,6 +127,21 @@ test.describe("public pages", () => {
     await expect(page.getByText("4 bouquets disponibles")).toBeVisible();
   });
 
+  test("on a phone the filters open above the bouquets, under the search bar", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.goto("/bouquets");
+    await page.getByRole("button", { name: "Filtres" }).click();
+
+    const top = async (locator: ReturnType<typeof page.locator>) =>
+      (await locator.boundingBox())!.y;
+    const search = await top(page.getByRole("searchbox", { name: "Rechercher un bouquet" }));
+    const filters = await top(page.getByRole("complementary", { name: "Filtres" }));
+    const firstBouquet = await top(page.getByRole("link", { name: /Rosee du Matin/ }));
+
+    expect(search).toBeLessThan(filters);
+    expect(filters).toBeLessThan(firstBouquet);
+  });
+
   test("ticking a colour sends its slug and keeps only the bouquets that carry it", async ({ page }) => {
     await page.goto("/bouquets");
     // Name, swatch and counter all come from the facets; a bouquet with two colours counts in both

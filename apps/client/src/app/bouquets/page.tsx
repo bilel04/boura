@@ -376,12 +376,12 @@ function BouquetsContent() {
           </p>
         </div>
 
-        <div className="grid items-start gap-10 pt-8 lg:grid-cols-[250px_minmax(0,1fr)]">
+        <div className="grid items-start gap-5 pt-8 lg:grid-cols-[250px_minmax(0,1fr)] lg:gap-10">
           <aside
             id="bouquets-filters"
             aria-label="Filtres"
             className={cn(
-              'flex-col gap-1.5 max-lg:rounded-[18px] max-lg:bg-surface max-lg:p-5 lg:sticky lg:top-4 lg:flex',
+              'flex-col gap-1.5 max-lg:order-2 max-lg:rounded-[18px] max-lg:bg-surface max-lg:p-5 lg:sticky lg:top-4 lg:flex',
               showFilters ? 'flex' : 'hidden',
             )}
           >
@@ -452,8 +452,10 @@ function BouquetsContent() {
             )}
           </aside>
 
-          <div className="flex min-w-0 flex-col gap-5 max-lg:-order-1">
-            <div className="flex flex-wrap items-center gap-3">
+          {/* Below lg the column dissolves into the grid: the search bar and its
+              buttons come first, then the filters they open, then the results. */}
+          <div className="flex min-w-0 flex-col gap-5 max-lg:contents">
+            <div className="flex flex-wrap items-center gap-3 max-lg:order-1">
               <label className="flex h-12 min-w-55 flex-1 items-center gap-2.5 rounded-full border-[1.5px] border-border bg-surface px-4.5 text-subtle transition-colors focus-within:border-brand">
                 <Search aria-hidden className="size-4 shrink-0" />
                 <input
@@ -498,6 +500,7 @@ function BouquetsContent() {
               </select>
             </div>
 
+            <div className="flex min-w-0 flex-col gap-5 max-lg:order-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <span className="text-sm text-subtle" aria-live="polite">
                 {!isLoading &&
@@ -583,6 +586,7 @@ function BouquetsContent() {
                 )}
               </>
             )}
+            </div>
           </div>
         </div>
       </Container>
