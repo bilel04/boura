@@ -103,9 +103,9 @@ Ordre : en-tête et pied de page → accueil → liste des bouquets → détail 
 
 **But :** les blocs de la maquette qui demandent des données ou des fonctions nouvelles (décision D8). Chacun est indépendant et touche le backend, l'admin et le client.
 
-- Recherche guidée : occasion, zone de Djerba, date de livraison.
-- Attribut couleur sur les bouquets et filtre par couleur.
-- Promotions : prix barré, étiquettes (« Nouveau », « Livrable aujourd'hui », « Vase offert »).
+- Recherche guidée : occasion, zone de Djerba, date de livraison. *En partie faite : le bloc est sur l'accueil, seule l'occasion filtre.*
+- ~~Attribut couleur sur les bouquets et filtre par couleur.~~ *Fait (EC8, couleurs gérées depuis l'admin).*
+- ~~Promotions : prix barré, étiquettes (« Nouveau », « Livrable aujourd'hui », « Vase offert »).~~ *Fait (EC5 et EC7).*
 - Lettre d'information, avec consentement et mise à jour de la politique de confidentialité.
 - Compte client.
 
@@ -149,8 +149,8 @@ Le site n'a jamais été en production : M1 sera sa première mise en ligne. Auc
 | E0 Filet de sécurité | Fait, fusionné dans `develop` | `chore/client-smoke-tests` |
 | E1 Mode vitrine | Fusionné dans `develop` ; restent la limitation de débit et la recette manuelle | `feature/mode-vitrine` |
 | E2 Fondations design | Fait, fusionné dans `develop` | `feature/design-fondations` |
-| E3 Refonte des pages vitrine | En cours : tokens, en-tête et pied de page faits | `feature/refonte-<page>` (une par page) |
+| E3 Refonte des pages vitrine | En cours : tokens, en-tête, pied de page, accueil, liste des bouquets et catégories faits ; restent la fiche bouquet, le contact, la page d'annonce, les pages légales, les cookies et la recette | `feature/refonte-<page>` (une par page) |
 | E4 Réouverture de la commande | À faire | `feature/reouverture-commande` |
-| E5 Évolutions du catalogue | Après M3, à spécifier | — |
+| E5 Évolutions du catalogue | Largement livré en avance, hors de cette feuille de route, par les epics EC1 à EC8 de la [spec du catalogue](spec-catalogue-backend.md) : promotions et étiquettes, filtre par couleur, « Livrable aujourd'hui », facettes, tri par popularité. Restent la recherche guidée (le bloc de l'accueil existe, seule l'occasion filtre), la lettre d'information et le compte client. | `feature/*` (voir la spec du catalogue) |
 
 Le détail tâche par tâche est dans [todo-refonte-client.md](todo-refonte-client.md).

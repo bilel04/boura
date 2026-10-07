@@ -111,9 +111,9 @@ Spec : [spec-refonte-design-client.md](spec-refonte-design-client.md) § 6 à §
 - [x] **E3-1 · Tokens mis aux valeurs de la maquette** (§ 6.1 de la spec). Les gris de Tailwind sont reteintés dans `globals.css` pour s'accorder au fond ivoire : toutes les pages suivent, écrans de commande compris.
 - [x] **E3-2 · En-tête et pied de page.** L'en-tête n'est plus fixe ni transparent sur l'accueil : plus aucun décalage à compenser dans les pages. Le menu mobile plein écran est remplacé par la navigation défilante de la maquette — à confirmer sur un vrai téléphone. La recherche de l'en-tête mène à `/bouquets?search=`.
 - [x] **E3-3 · Accueil** selon la maquette, blocs du § 6.2 de la spec : bandeau, pastilles d’occasions, grille des bouquets mis en avant, réassurance, « Comment ça marche ? » (texte vitrine ou texte de la maquette selon l’interrupteur), JSON-LD. bloc « Que cherchez-vous ? » à droite du bandeau (occasion, zone de livraison, date ; seule l’occasion filtre pour l’instant), La page est un composant serveur ; les deux blocs alimentés par l’API (occasions, bouquets mis en avant) restent chargés côté navigateur. Leur rendu serveur demande un faux serveur d’API pour les tests : reporté, à traiter avec E3-5.
-- [ ] **E3-4 · Liste des bouquets.**
+- [x] **E3-4 · Liste des bouquets** selon la maquette (PR #13), puis complétée par les compteurs, le prix barré et les étiquettes, le tri par popularité, « Livrable aujourd'hui » et le filtre « Couleur » (spec du catalogue).
 - [ ] **E3-5 · Fiche bouquet** : composant serveur et `generateMetadata` (reportés d'E1-9) ; pas de maquette, à déduire du système de l'accueil et à faire valider avant les pages suivantes. JSON-LD `Product`.
-- [ ] **E3-6 · Catégories** : composant serveur.
+- [ ] **E3-6 · Catégories** : mise en page selon la maquette faite (PR #13, avec compteur et prix minimum) ; reste le passage en composant serveur.
 - [ ] **E3-7 · Contact.**
 - [ ] **E3-8 · Page d'annonce** : textes définitifs.
 - [ ] **E3-9 · Pages légales** : `cgv`, `livraison`, `politique-de-confidentialite` sur `LegalPage`, texte inchangé.
@@ -149,8 +149,8 @@ Spec : [spec-mode-vitrine.md](spec-mode-vitrine.md) § 8
 
 Une spec par ligne avant de commencer.
 
-- [ ] **E5-1 · Recherche guidée** : occasion, zone de Djerba, date.
-- [ ] **E5-2 · Couleur des bouquets** : attribut, saisie dans l'admin, filtre.
-- [ ] **E5-3 · Promotions et étiquettes** : prix barré, « Nouveau », « Livrable aujourd'hui », « Vase offert ».
+- [ ] **E5-1 · Recherche guidée** : occasion, zone de Djerba, date. Le bloc est sur l'accueil ; seule l'occasion filtre.
+- [x] **E5-2 · Couleur des bouquets** : attribut, saisie dans l'admin, filtre. Fait (EC8) ; reste à renseigner les couleurs des bouquets existants.
+- [x] **E5-3 · Promotions et étiquettes** : prix barré, « Nouveau », « Livrable aujourd'hui », étiquette libre. Fait (EC5, EC7).
 - [ ] **E5-4 · Lettre d'information.**
 - [ ] **E5-5 · Compte client.**

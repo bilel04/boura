@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Statut** | E2 développé · E3 à faire · direction artistique : maquette « Accueil v3 » |
+| **Statut** | E2 développé · E3 en cours (en-tête, pied de page, accueil, liste des bouquets et catégories faits) · direction artistique : maquette « Accueil v3 » |
 | **Epics** | E2, E3 — voir [roadmap.md](roadmap.md) |
 | **Branches** | `feature/design-fondations`, puis `feature/refonte-<page>` |
 | **Périmètre** | `apps/client` |
