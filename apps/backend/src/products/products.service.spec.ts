@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { getRepositoryToken } from '@nestjs/typeorm';
+import { DataSource } from 'typeorm';
 
 import { ProductsService } from './products.service';
 import { Product } from './entities/product.entity';
@@ -63,6 +64,10 @@ const mockStockMovementsRepo = {
   find: jest.fn(),
 };
 
+const mockDataSource = {
+  query: jest.fn(),
+};
+
 // ── Suite ─────────────────────────────────────────────────────────────────────
 
 describe('ProductsService', () => {
@@ -76,6 +81,7 @@ describe('ProductsService', () => {
         ProductsService,
         { provide: getRepositoryToken(Product), useValue: mockProductsRepo },
         { provide: getRepositoryToken(StockMovement), useValue: mockStockMovementsRepo },
+        { provide: DataSource, useValue: mockDataSource },
       ],
     }).compile();
 
@@ -234,6 +240,8 @@ describe('ProductsService', () => {
 
     beforeEach(() => {
       mockProductsRepo.findOne.mockResolvedValue(makeProduct({ stockQuantity: 100 }));
+      // Stock au-dessus du seuil : la remise en vente des bouquets est vérifiée, sans bouquet éligible
+      mockDataSource.query.mockResolvedValue([]);
 
       const mockTxManager = {
         update: jest.fn().mockResolvedValue(undefined),
@@ -306,29 +314,63 @@ describe('ProductsService', () => {
         createdById: ADMIN_ID,
       });
     });
+
+    describe('remise en vente des bouquets', () => {
+      it('remet en vente les bouquets éligibles quand le stock repasse au seuil', async () => {
+        mockProductsRepo.findOne.mockResolvedValue(
+          makeProduct({ stockQuantity: 2, stockAlertThreshold: 10 }),
+        );
+        mockDataSource.query
+          .mockResolvedValueOnce([{ id: 'bouquet-1' }, { id: 'bouquet-2' }])
+          .mockResolvedValueOnce(undefined);
+
+        await service.updateStock('prod-uuid', { quantity: 20, operation: 'ADD' }, ADMIN_ID);
+
+        expect(mockDataSource.query).toHaveBeenCalledTimes(2);
+        expect(mockDataSource.query.mock.calls[0][1]).toEqual(['prod-uuid']);
+        expect(mockDataSource.query.mock.calls[1][0]).toContain(
+          "UPDATE bouquets SET status = 'available'",
+        );
+        expect(mockDataSource.query.mock.calls[1][1]).toEqual([['bouquet-1', 'bouquet-2']]);
+      });
+
+      it("ne modifie aucun bouquet quand aucun n'est éligible", async () => {
+        mockDataSource.query.mockResolvedValueOnce([]);
+
+        await service.updateStock('prod-uuid', { quantity: 20, operation: 'ADD' }, ADMIN_ID);
+
+        expect(mockDataSource.query).toHaveBeenCalledTimes(1);
+      });
+
+      it('ne cherche pas de bouquet quand le stock reste sous le seuil', async () => {
+        mockProductsRepo.findOne.mockResolvedValue(
+          makeProduct({ stockQuantity: 8, stockAlertThreshold: 10 }),
+        );
+
+        await service.updateStock('prod-uuid', { quantity: 5, operation: 'SET' }, ADMIN_ID);
+
+        expect(mockDataSource.query).not.toHaveBeenCalled();
+      });
+    });
   });
 
   // ── getStats() ────────────────────────────────────────────────────────────
 
   describe('getStats()', () => {
     it('calcule les stats', async () => {
-      const qb = makeQb({
-        getCount: jest.fn().mockResolvedValue(3),
-        getRawOne: jest.fn().mockResolvedValue({ totalValue: '1500.00' }),
-      });
-      mockProductsRepo.count.mockResolvedValue(20);
-      mockProductsRepo.createQueryBuilder.mockReturnValue(qb);
+      mockDataSource.query.mockResolvedValue([
+        { total_items: '20', low_stock_count: '3', total_value: '1500.00' },
+      ]);
 
       const result = await service.getStats();
 
-      expect(result.totalItems).toBe(20);
-      expect(result.totalValue).toBe(1500);
+      expect(result).toEqual({ totalItems: 20, lowStockCount: 3, totalValue: 1500 });
     });
 
     it('retourne 0 si la query valeur totale retourne null', async () => {
-      const qb = makeQb({ getRawOne: jest.fn().mockResolvedValue(null) });
-      mockProductsRepo.count.mockResolvedValue(0);
-      mockProductsRepo.createQueryBuilder.mockReturnValue(qb);
+      mockDataSource.query.mockResolvedValue([
+        { total_items: '0', low_stock_count: '0', total_value: null },
+      ]);
 
       const result = await service.getStats();
 

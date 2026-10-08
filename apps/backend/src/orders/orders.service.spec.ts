@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { ConfigService } from '@nestjs/config';
 import { DataSource } from 'typeorm';
 
 import { OrdersService } from './orders.service';
@@ -9,6 +10,7 @@ import { Order, OrderStatus, DeliveryType } from './entities/order.entity';
 import { PaymentStatus } from './enums/payment-status.enum';
 import { OrderPayment } from './entities/order-payment.entity';
 import { DeliveryZonesService } from '../delivery-zones/delivery-zones.service';
+import { EmailService } from '../email/email.service';
 import {
   ORDER_CANCELLED_EVENT,
   OrderCancelledEvent,
@@ -94,6 +96,14 @@ const mockEventEmitter = {
   emit: jest.fn(),
 };
 
+const mockEmailService = {
+  sendOrderConfirmation: jest.fn(),
+};
+
+const mockConfigService = {
+  get: jest.fn(),
+};
+
 // ── Suite ─────────────────────────────────────────────────────────────────────
 
 describe('OrdersService', () => {
@@ -110,6 +120,8 @@ describe('OrdersService', () => {
         { provide: DeliveryZonesService, useValue: mockDeliveryZonesService },
         { provide: DataSource, useValue: mockDataSource },
         { provide: EventEmitter2, useValue: mockEventEmitter },
+        { provide: EmailService, useValue: mockEmailService },
+        { provide: ConfigService, useValue: mockConfigService },
       ],
     }).compile();
 
