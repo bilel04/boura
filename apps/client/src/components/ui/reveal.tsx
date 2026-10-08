@@ -1,14 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 
 import { cn } from "@/lib/utils";
-
-type Phase = "idle" | "hidden" | "shown";
 
 // Fades its content in as it scrolls into view. What is already on screen, and
 // every visitor who asked for less motion, sees it at once; so does anyone
 // without JavaScript, since the content is only hidden once the page is live.
+// The phase lives in a `data-reveal` attribute set on the element, not in React
+// state: hiding it needs no extra render once the page is live.
 export function Reveal({
   children,
   className,
@@ -20,7 +20,6 @@ export function Reveal({
   delay?: number;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [phase, setPhase] = useState<Phase>("idle");
 
   useEffect(() => {
     const el = ref.current;
@@ -28,11 +27,12 @@ export function Reveal({
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     if (el.getBoundingClientRect().top < window.innerHeight) return;
 
-    setPhase("hidden");
+    el.dataset.reveal = "hidden";
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting) {
-          setPhase("shown");
+          el.style.transitionDelay = `${delay}ms`;
+          el.dataset.reveal = "shown";
           observer.disconnect();
         }
       },
@@ -40,15 +40,14 @@ export function Reveal({
     );
     observer.observe(el);
     return () => observer.disconnect();
-  }, []);
+  }, [delay]);
 
   return (
     <div
       ref={ref}
-      style={phase === "shown" ? { transitionDelay: `${delay}ms` } : undefined}
       className={cn(
-        phase === "hidden" && "translate-y-6 opacity-0",
-        phase === "shown" && "transition-[opacity,translate] duration-700 ease-out",
+        "data-[reveal=hidden]:translate-y-6 data-[reveal=hidden]:opacity-0",
+        "data-[reveal=shown]:transition-[opacity,translate] data-[reveal=shown]:duration-700 data-[reveal=shown]:ease-out",
         className,
       )}
     >
