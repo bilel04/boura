@@ -11,6 +11,7 @@ import { Field, Input, Textarea } from "@/components/ui/field";
 import { PageShell } from "@/components/ui/page-shell";
 import { Container } from "@/components/ui/container";
 import { PageHeader } from "@/components/ui/page-header";
+import { MapEmbed } from "@/components/contact/map-embed";
 
 const EMPTY_FORM = { name: "", email: "", phone: "", subject: "", message: "" };
 
@@ -255,17 +256,7 @@ export default function ContactPage() {
             Notre emplacement
           </h2>
           <div className="overflow-hidden rounded-2xl shadow-md">
-            <iframe
-              title="Boura by Cha sur Google Maps"
-              src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3315.1623464899567!2d10.991474999999998!3d33.8081233!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x13aa978c03cc8fc5%3A0x9f949008e9be54d7!2sBoura%20by%20cha!5e0!3m2!1sfr!2stn!4v1775510412170!5m2!1sfr!2stn"
-              width="600"
-              height="450"
-              style={{ border: 0 }}
-              allowFullScreen
-              loading="lazy"
-              referrerPolicy="no-referrer-when-downgrade"
-              className="h-80 w-full md:h-112"
-            />
+            <MapEmbed address={shop.address} />
           </div>
         </section>
       </Container>

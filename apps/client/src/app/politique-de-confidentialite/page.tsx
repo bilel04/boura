@@ -178,6 +178,10 @@ export default function PolitiqueConfidentialitePage() {
                   <span className="mt-1.5 w-2 h-2 rounded-full bg-brand shrink-0" />
                   <span><span className="font-medium">Service d&rsquo;envoi d&rsquo;e-mails (Resend)</span> — acheminement de la confirmation de commande.</span>
                 </li>
+                <li className="flex items-start gap-2">
+                  <span className="mt-1.5 w-2 h-2 rounded-full bg-brand shrink-0" />
+                  <span><span className="font-medium">Google</span> — affichage de la carte de la boutique, à votre demande, et mesure d&rsquo;audience si vous l&rsquo;acceptez. Google traite ces données sous sa propre responsabilité.</span>
+                </li>
               </ul>
             </section>
 
@@ -220,10 +224,10 @@ export default function PolitiqueConfidentialitePage() {
             {/* Section 7 */}
             <section id="cookies" className="bg-white rounded-xl shadow-md p-8 scroll-mt-28">
               <h2 className="text-xl font-bold text-gray-900 mb-4 font-heading">
-                7. Cookies
+                7. Cookies et contenus de tiers
               </h2>
               <p className="text-gray-700 leading-relaxed">
-                Notre site utilise <span className="font-semibold">uniquement des cookies strictement nécessaires</span> au fonctionnement du site :
+                Notre site utilise des cookies et un stockage local <span className="font-semibold">strictement nécessaires</span> à son fonctionnement :
               </p>
               <ul className="mt-3 space-y-2 text-gray-700">
                 <li className="flex items-start gap-2">
@@ -235,8 +239,15 @@ export default function PolitiqueConfidentialitePage() {
                   <span><span className="font-medium">Session</span> — maintien de votre session lors de la navigation.</span>
                 </li>
               </ul>
+              <p className="mt-4 text-gray-700 leading-relaxed">
+                <span className="font-semibold">Mesure d&rsquo;audience (facultative).</span> Si vous l&rsquo;acceptez dans le bandeau, nous utilisons Google Analytics pour mesurer la fréquentation du site. Ces cookies ne sont déposés qu&rsquo;avec votre accord, que vous pouvez retirer à tout moment avec « Gérer mes cookies », en bas de page.
+              </p>
+              <p className="mt-3 text-gray-700 leading-relaxed">
+                <span className="font-semibold">Carte Google Maps (page Contact).</span> La carte n&rsquo;est pas chargée automatiquement. Lorsque vous cliquez sur « Afficher la carte », votre navigateur se connecte aux serveurs de Google, qui peuvent recevoir votre adresse IP et déposer leurs propres cookies, selon leur{" "}
+                <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer" className="underline">politique de confidentialité</a>. Sans ce clic, aucune donnée n&rsquo;est transmise à Google. Vous pouvez aussi utiliser le lien « Ouvrir dans Google Maps », qui vous emmène sur le site de Google.
+              </p>
               <p className="mt-4 text-gray-600 text-sm">
-                Aucun cookie publicitaire, de suivi ou analytique n&rsquo;est utilisé sur ce site. Le consentement n&rsquo;est donc pas requis pour ces cookies techniques.
+                Nous n&rsquo;utilisons aucun cookie publicitaire. Le consentement n&rsquo;est pas requis pour les cookies strictement nécessaires.
               </p>
             </section>
 

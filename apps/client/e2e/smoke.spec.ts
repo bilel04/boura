@@ -203,6 +203,35 @@ test.describe("public pages", () => {
     await expect(page.getByRole("checkbox", { name: /Rose/ })).not.toBeChecked();
   });
 
+  test("the map only loads after the visitor asks for it", async ({ page, api }) => {
+    api.shopInfo = { ...api.shopInfo, address: "12 rue des Fleurs\nTunis, Tunisie" };
+    const googleRequests: string[] = [];
+    await page.route("https://www.google.com/**", (route) => {
+      googleRequests.push(route.request().url());
+      return route.fulfill({ contentType: "text/html", body: "<p>carte</p>" });
+    });
+    await page.goto("/contact");
+
+    // Nothing is sent to Google, and no frame exists, until the visitor clicks
+    const show = page.getByRole("button", { name: "Afficher la carte" });
+    await show.scrollIntoViewIfNeeded();
+    await expect(show).toBeVisible();
+    await page.waitForTimeout(500);
+    expect(googleRequests).toEqual([]);
+    await expect(page.locator("iframe")).toHaveCount(0);
+
+    // The outbound link follows the address from the shop settings
+    const link = page.getByRole("link", { name: "Ouvrir dans Google Maps" });
+    const href = (await link.getAttribute("href")) ?? "";
+    expect(href).toContain("https://www.google.com/maps/search/?api=1&query=");
+    expect(decodeURIComponent(href)).toContain("12 rue des Fleurs, Tunis, Tunisie");
+
+    await show.click();
+    await expect(page.locator("iframe[title='Boura by Cha sur Google Maps']")).toBeVisible();
+    await expect(show).toHaveCount(0);
+    expect(googleRequests.length).toBeGreaterThan(0);
+  });
+
   test("the colour group is absent while no bouquet carries a colour", async ({ page }) => {
     await page.route("**/api/bouquets/facets*", (route) =>
       route.fulfill({ json: { ...FACETS, colors: [] } }),
