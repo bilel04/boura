@@ -1,7 +1,9 @@
 import { IsEmail, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
 
-const SOCIAL = (host: string) =>
-  new RegExp(`^https://(www\.)?${host.replace('.', '\.')}/\S+$`, 'i');
+// Littéraux plutôt qu'un gabarit : dans une chaîne, `\S` et `\.` perdent leur barre oblique
+// Domaine principal ou court, avec `www.` ou `m.` (lien copié depuis un téléphone)
+const INSTAGRAM_URL = /^https:\/\/((www|m)\.)?(instagram\.com|instagr\.am)\/\S+$/i;
+const FACEBOOK_URL = /^https:\/\/((www|m)\.)?(facebook\.com|fb\.com)\/\S+$/i;
 
 /** Chaque champ est optionnel ; `null` rétablit la valeur par défaut. */
 export class UpdateShopInfoDto {
@@ -27,12 +29,12 @@ export class UpdateShopInfoDto {
   hours?: string | null;
 
   @IsOptional()
-  @Matches(SOCIAL('instagram.com'), { message: 'Lien Instagram attendu (https://instagram.com/…)' })
+  @Matches(INSTAGRAM_URL, { message: 'Lien Instagram attendu (https://instagram.com/…)' })
   @MaxLength(200)
   instagram?: string | null;
 
   @IsOptional()
-  @Matches(SOCIAL('facebook.com'), { message: 'Lien Facebook attendu (https://facebook.com/…)' })
+  @Matches(FACEBOOK_URL, { message: 'Lien Facebook attendu (https://facebook.com/…)' })
   @MaxLength(200)
   facebook?: string | null;
 }
