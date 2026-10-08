@@ -18,7 +18,7 @@ import {
   BouquetSortBy,
 } from './bouquets.service';
 import { parsePriceRanges } from './effective-price';
-import { positiveInt } from './pagination';
+import { MAX_PAGE_SIZE, positiveInt } from './pagination';
 import { CreateBouquetDto } from './dto/create-bouquet.dto';
 import { UpdateBouquetDto } from './dto/update-bouquet.dto';
 import { AddCompositionDto } from './dto/add-composition.dto';
@@ -131,7 +131,7 @@ export class BouquetsPublicController {
   ) {
     return this.bouquetsService.findAllPaginated({
       page: positiveInt(page, 1),
-      limit: positiveInt(limit, 10),
+      limit: positiveInt(limit, 10, MAX_PAGE_SIZE),
       ...parseFilters(search, categories, minPrice, maxPrice, priceRanges, deliverableToday, colors),
       sortBy: (BOUQUET_SORT_OPTIONS as readonly string[]).includes(sortBy ?? '')
         ? (sortBy as BouquetSortBy)
@@ -223,7 +223,7 @@ export class BouquetsAdminController {
   ) {
     return this.bouquetsService.findAllAdmin({
       page: positiveInt(page, 1),
-      limit: positiveInt(limit, 10),
+      limit: positiveInt(limit, 10, MAX_PAGE_SIZE),
       search,
       status,
       categoryId,
@@ -242,7 +242,11 @@ export class BouquetsAdminController {
     @Query('page') page: number = 1,
     @Query('limit') limit: number = 10,
   ) {
-    return this.bouquetsService.searchAdmin(q, positiveInt(page, 1), positiveInt(limit, 10));
+    return this.bouquetsService.searchAdmin(
+      q,
+      positiveInt(page, 1),
+      positiveInt(limit, 10, MAX_PAGE_SIZE),
+    );
   }
 
   @Get(':id')
