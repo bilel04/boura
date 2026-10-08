@@ -26,6 +26,16 @@ describe('ShopInfoService', () => {
     expect(info.email).toBe(SHOP_INFO_DEFAULTS.email);
   });
 
+  it('adds the country code to a phone stored without it', async () => {
+    const { service } = build([{ key: 'shop.phone', value: '27 273 760' }]);
+    await expect(service.get()).resolves.toMatchObject({ phone: '+216 27 273 760' });
+  });
+
+  it('leaves an unrecognised stored phone as it is', async () => {
+    const { service } = build([{ key: 'shop.phone', value: '+33 6 12 34 56 78' }]);
+    await expect(service.get()).resolves.toMatchObject({ phone: '+33 6 12 34 56 78' });
+  });
+
   it('upserts present fields and resets null ones', async () => {
     const { repo, service } = build();
     await service.update({ phone: ' +216 22 222 222 ', email: null });

@@ -6,6 +6,26 @@ import { SHOP_INFO_DEFAULTS } from '../shop-info.definitions';
 const errorsOn = async (body: object) =>
   (await validate(plainToInstance(UpdateShopInfoDto, body))).map((error) => error.property);
 
+describe('UpdateShopInfoDto — téléphone', () => {
+  it.each(['27 273 760', '27273760', '+216 27 273 760'])(
+    'accepte %p et le ramène à +216 27 273 760',
+    async (phone) => {
+      const dto = plainToInstance(UpdateShopInfoDto, { phone });
+
+      expect(await validate(dto)).toEqual([]);
+      expect(dto.phone).toBe('+216 27 273 760');
+    },
+  );
+
+  it.each(['2727376', '+33 6 12 34 56 78', 'numéro'])('refuse %p', async (phone) => {
+    expect(await errorsOn({ phone })).toEqual(['phone']);
+  });
+
+  it('accepte null pour rétablir la valeur par défaut', async () => {
+    expect(await errorsOn({ phone: null })).toEqual([]);
+  });
+});
+
 describe('UpdateShopInfoDto', () => {
   it('accepte les liens par défaut de la boutique', async () => {
     expect(

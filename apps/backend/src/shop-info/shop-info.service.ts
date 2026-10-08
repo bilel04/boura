@@ -9,6 +9,7 @@ import {
   ShopInfo,
   shopInfoRowKey,
 } from './shop-info.definitions';
+import { normalizeTunisianPhone } from './phone';
 
 @Injectable()
 export class ShopInfoService {
@@ -22,12 +23,15 @@ export class ShopInfoService {
       where: { key: In(SHOP_INFO_KEYS.map(shopInfoRowKey)) },
     });
     const stored = new Map(rows.map((row) => [row.key, row.value]));
-    return Object.fromEntries(
+    const info = Object.fromEntries(
       SHOP_INFO_KEYS.map((key) => {
         const value = stored.get(shopInfoRowKey(key))?.trim();
         return [key, value || SHOP_INFO_DEFAULTS[key]];
       }),
     ) as ShopInfo;
+
+    // Un numéro enregistré sans indicatif (avant la normalisation) est complété à la lecture
+    return { ...info, phone: normalizeTunisianPhone(info.phone) ?? info.phone };
   }
 
   /** Écrit les champs présents ; `null` (ou vide) rétablit la valeur par défaut. */

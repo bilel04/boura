@@ -23,8 +23,9 @@ const FIELDS: FieldConfig[] = [
   {
     key: "phone",
     label: "Téléphone",
-    help: "Affiché sur le site ; sert aussi au bouton WhatsApp. Format international : +216 27 273 760.",
+    help: "Les 8 chiffres, sans indicatif ni + : le +216 est ajouté automatiquement. Affiché sur le site ; sert aussi au bouton WhatsApp.",
     type: "tel",
+    placeholder: "27 273 760",
   },
   { key: "email", label: "E-mail", type: "email" },
   {

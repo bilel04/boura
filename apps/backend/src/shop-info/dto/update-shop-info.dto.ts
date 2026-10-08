@@ -1,4 +1,6 @@
+import { Transform } from 'class-transformer';
 import { IsEmail, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
+import { normalizeTunisianPhone } from '../phone';
 
 // Littéraux plutôt qu'un gabarit : dans une chaîne, `\S` et `\.` perdent leur barre oblique
 // Domaine principal ou court, avec `www.` ou `m.` (lien copié depuis un téléphone)
@@ -7,8 +9,14 @@ const FACEBOOK_URL = /^https:\/\/((www|m)\.)?(facebook\.com|fb\.com)\/\S+$/i;
 
 /** Chaque champ est optionnel ; `null` rétablit la valeur par défaut. */
 export class UpdateShopInfoDto {
+  // Ramené à `+216 27 273 760` avant validation ; une saisie non reconnue reste telle quelle et échoue
   @IsOptional()
-  @Matches(/^\+?[0-9 ]{8,20}$/, { message: 'Numéro invalide (chiffres et espaces, 8 à 20 caractères)' })
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? (normalizeTunisianPhone(value) ?? value) : value,
+  )
+  @Matches(/^\+216 \d{2} \d{3} \d{3}$/, {
+    message: 'Numéro tunisien attendu : 8 chiffres, sans indicatif, par exemple 27 273 760',
+  })
   phone?: string | null;
 
   @IsOptional()
