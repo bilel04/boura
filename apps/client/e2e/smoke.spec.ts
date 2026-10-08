@@ -185,6 +185,24 @@ test.describe("public pages", () => {
     await expect(page.getByText("1 bouquet disponible")).toBeVisible();
   });
 
+  test("clearing the filters while a chip is leaving does not bring its filter back", async ({ page }) => {
+    // The chip only takes its filter off once its exit animation is over; a
+    // "Tout effacer" pressed in between must stay final.
+    await page.goto("/bouquets");
+    await page.getByRole("checkbox", { name: "Rose (2)" }).check();
+    const chip = page.getByRole("button", { name: "Retirer le filtre Rose" });
+    await expect(chip).toBeVisible();
+
+    await chip.click();
+    await page.getByRole("button", { name: "Tout effacer" }).click();
+
+    await expect(page.getByText("4 bouquets disponibles")).toBeVisible();
+    // Past the exit delay, nothing has been put back
+    await page.waitForTimeout(500);
+    await expect(chip).toHaveCount(0);
+    await expect(page.getByRole("checkbox", { name: /Rose/ })).not.toBeChecked();
+  });
+
   test("the colour group is absent while no bouquet carries a colour", async ({ page }) => {
     await page.route("**/api/bouquets/facets*", (route) =>
       route.fulfill({ json: { ...FACETS, colors: [] } }),

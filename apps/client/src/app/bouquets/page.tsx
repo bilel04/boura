@@ -313,7 +313,9 @@ function BouquetsContent() {
   };
 
   // A removed chip shrinks and fades before the filter really goes, so the
-  // list does not jump under the visitor's finger.
+  // list does not jump under the visitor's finger. The removal runs after that
+  // delay, so it must remove and never toggle: a filter cleared or unticked in
+  // the meantime would otherwise come back.
   const [leavingChips, setLeavingChips] = useState<string[]>([]);
   const dismissChip = (chip: { key: string; remove: () => void }) => {
     if (leavingChips.includes(chip.key)) return;
@@ -343,17 +345,31 @@ function BouquetsContent() {
     ...filters.categories.map((id) => ({
       key: id,
       label: categoryNames.get(id) ?? '',
-      remove: () => toggleCategory(id),
+      remove: () =>
+        setFilters((prev) => ({
+          ...prev,
+          categories: prev.categories.filter((selected) => selected !== id),
+        })),
     })),
     ...filters.priceRanges.map((range) => ({
       key: `price-${range}`,
       label: priceBands?.find((band) => band.range === range)?.label ?? '',
-      remove: () => togglePriceRange(range),
+      remove: () =>
+        setFilters((prev) => ({
+          ...prev,
+          priceRanges: prev.priceRanges.filter(
+            (selected) => selected !== range,
+          ),
+        })),
     })),
     ...filters.colors.map((slug) => ({
       key: `color-${slug}`,
       label: knownColors[slug]?.name ?? slug,
-      remove: () => toggleColor(slug),
+      remove: () =>
+        setFilters((prev) => ({
+          ...prev,
+          colors: prev.colors.filter((selected) => selected !== slug),
+        })),
     })),
     ...(filters.deliverableToday
       ? [
