@@ -1,0 +1,558 @@
+import { BOUQUETS, CATEGORIES, FACETS } from "./support/api";
+import { ORDERING_OPEN } from "./support/env";
+import { expect, test } from "./support/test";
+
+// Pages every visitor can reach, whatever the ordering mode.
+const PUBLIC_PAGES = [
+  { path: "/", heading: "Offrez de la Beauté" },
+  { path: "/bouquets", heading: "Nos Bouquets" },
+  { path: "/categories", heading: "Nos Catégories" },
+  { path: "/contact", heading: "Contactez-nous" },
+  { path: "/cgv", heading: "Conditions Générales de Vente" },
+  { path: "/livraison", heading: "Livraison" },
+  { path: "/politique-de-confidentialite", heading: "Politique de confidentialité" },
+];
+
+// Pages of the ordering flow, as they render with an empty cart.
+const ORDERING_PAGES = [
+  { path: "/panier", heading: "Votre panier est vide" },
+  { path: "/checkout", heading: "Votre panier est vide" },
+  { path: "/order-verify", heading: "Vérifier ma commande" },
+];
+
+test.describe("public pages", () => {
+  for (const { path, heading } of PUBLIC_PAGES) {
+    test(`${path} renders`, async ({ page }) => {
+      const response = await page.goto(path);
+
+      expect(response?.status()).toBe(200);
+      await expect(page.getByRole("heading", { level: 1, name: heading, exact: true })).toBeVisible();
+      await expect(page.getByRole("banner")).toBeVisible();
+      await expect(page.getByRole("contentinfo")).toBeVisible();
+    });
+  }
+
+  test("home lists the featured bouquets", async ({ page }) => {
+    await page.goto("/");
+
+    for (const bouquet of BOUQUETS.filter((b) => b.isFeatured)) {
+      await expect(page.getByRole("heading", { name: bouquet.name })).toBeVisible();
+    }
+  });
+
+  test("catalogue lists every bouquet", async ({ page }) => {
+    await page.goto("/bouquets");
+
+    for (const bouquet of BOUQUETS) {
+      await expect(page.getByRole("heading", { name: bouquet.name })).toBeVisible();
+    }
+  });
+
+  test("a promoted bouquet shows its struck price, the saving and its badge", async ({ page }) => {
+    await page.goto("/bouquets");
+
+    // Champetre: 65 TND instead of 85, with the free-text badge from the admin
+    const card = page.getByRole("link", { name: /Champetre/ });
+    await expect(card.locator("s")).toContainText("85,00 TND");
+    await expect(card.getByText("−20,00 TND")).toBeVisible();
+    await expect(card.getByText("Vase offert")).toBeVisible();
+
+    // Neither a saving nor a badge on a bouquet without a promotion
+    const plain = page.getByRole("link", { name: /Tendresse/ });
+    await expect(plain.locator("s")).toHaveCount(0);
+    await expect(plain.getByText("Vase offert")).toHaveCount(0);
+  });
+
+  test("the filters show how many bouquets each one matches", async ({ page }) => {
+    await page.goto("/bouquets");
+
+    // Counts come from the API's facets: 3 and 1 bouquets per category here
+    await expect(page.getByRole("checkbox", { name: "Mariage (3)" })).toBeVisible();
+    await expect(page.getByRole("checkbox", { name: "Anniversaire (1)" })).toBeVisible();
+    await expect(page.getByRole("checkbox", { name: "Fête des Mères (0)" })).toBeVisible();
+    // The price bands are the server's, with their own counts
+    await expect(page.getByRole("checkbox", { name: "Moins de 60 DT (0)" })).toBeVisible();
+    await expect(page.getByRole("checkbox", { name: "60 – 100 DT (3)" })).toBeVisible();
+    await expect(page.getByRole("checkbox", { name: "Plus de 100 DT (1)" })).toBeVisible();
+  });
+
+  test("ticking a price band filters the list and the counters alike", async ({ page }) => {
+    await page.goto("/bouquets");
+    await expect(page.getByRole("checkbox", { name: "60 – 100 DT (3)" })).toBeVisible();
+
+    const isBand = (request: { url(): string }) =>
+      decodeURIComponent(request.url()).includes("priceRanges[]=60-99.99");
+    const list = page.waitForRequest(
+      (request) => isBand(request) && /\/bouquets\?/.test(request.url()),
+    );
+    const facets = page.waitForRequest(
+      (request) => isBand(request) && request.url().includes("/bouquets/facets"),
+    );
+    await page.getByRole("checkbox", { name: "60 – 100 DT (3)" }).check();
+
+    await list;
+    await facets;
+  });
+
+  test("only the bouquets the API announces carry the same-day badge", async ({ page }) => {
+    await page.goto("/bouquets");
+
+    await expect(page.getByRole("link", { name: /Tendresse/ }).getByText("Livrable aujourd'hui")).toBeVisible();
+    await expect(page.getByRole("link", { name: /Rosee du Matin/ }).getByText("Livrable aujourd'hui")).toHaveCount(0);
+  });
+
+  test("ticking same-day delivery filters the list and the counters alike", async ({ page }) => {
+    await page.goto("/bouquets");
+    // The counter comes from the facets, not from a copy of the rule
+    const filter = page.getByRole("checkbox", { name: "Livrable aujourd'hui (1)" });
+    await expect(filter).toBeVisible();
+
+    const isFiltered = (request: { url(): string }) =>
+      request.url().includes("deliverableToday=true");
+    const list = page.waitForRequest(
+      (request) => isFiltered(request) && /\/bouquets\?/.test(request.url()),
+    );
+    const facets = page.waitForRequest(
+      (request) => isFiltered(request) && request.url().includes("/bouquets/facets"),
+    );
+    await filter.check();
+    await list;
+    await facets;
+
+    await expect(page.getByText("1 bouquet disponible")).toBeVisible();
+    await expect(page.getByRole("link", { name: /Rosee du Matin/ })).toHaveCount(0);
+
+    // The chip takes the filter off again
+    await page.getByRole("button", { name: "Retirer le filtre Livrable aujourd'hui" }).click();
+    await expect(page.getByText("4 bouquets disponibles")).toBeVisible();
+  });
+
+  test("on a phone the filters open above the bouquets, under the search bar", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.goto("/bouquets");
+    const toggle = page.getByRole("button", { name: "Filtres" });
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    const closedColor = await toggle.evaluate((el) => getComputedStyle(el).backgroundColor);
+    await toggle.click();
+
+    // The button looks pressed while the panel is open, and plain again once closed
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect.poll(() => toggle.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe(closedColor);
+
+    const top = async (locator: ReturnType<typeof page.locator>) =>
+      (await locator.boundingBox())!.y;
+    const search = await top(page.getByRole("searchbox", { name: "Rechercher un bouquet" }));
+    const filters = await top(page.getByRole("complementary", { name: "Filtres" }));
+    const firstBouquet = await top(page.getByRole("link", { name: /Rosee du Matin/ }));
+
+    expect(search).toBeLessThan(filters);
+    expect(filters).toBeLessThan(firstBouquet);
+
+    await page.getByRole("checkbox", { name: /Rose/ }).check();
+    await toggle.click();
+    await expect(page.getByRole("complementary", { name: "Filtres" })).toBeHidden();
+    // The count of active filters stays on the closed button
+    await expect(toggle).toContainText("1");
+    await expect.poll(() => toggle.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(closedColor);
+  });
+
+  test("ticking a colour sends its slug and keeps only the bouquets that carry it", async ({ page }) => {
+    await page.goto("/bouquets");
+    // Name, swatch and counter all come from the facets; a bouquet with two colours counts in both
+    const rose = page.getByRole("checkbox", { name: "Rose (2)" });
+    await expect(rose).toBeVisible();
+    await expect(page.getByRole("checkbox", { name: "Blanc (1)" })).toBeVisible();
+
+    const isRose = (request: { url(): string }) =>
+      decodeURIComponent(request.url()).includes("colors[]=rose");
+    const list = page.waitForRequest(
+      (request) => isRose(request) && /\/bouquets\?/.test(request.url()),
+    );
+    const facets = page.waitForRequest(
+      (request) => isRose(request) && request.url().includes("/bouquets/facets"),
+    );
+    await rose.check();
+    await list;
+    await facets;
+
+    await expect(page.getByText("2 bouquets disponibles")).toBeVisible();
+    await expect(page.getByRole("link", { name: /Eclat Royal/ })).toHaveCount(0);
+
+    // Colours add up (OR), and the chip takes one off again
+    await page.getByRole("checkbox", { name: "Blanc (1)" }).check();
+    await expect(page.getByRole("button", { name: "Retirer le filtre Blanc" })).toBeVisible();
+    await page.getByRole("button", { name: "Retirer le filtre Rose" }).click();
+    await expect(page.getByText("1 bouquet disponible")).toBeVisible();
+  });
+
+  test("clearing the filters while a chip is leaving does not bring its filter back", async ({ page }) => {
+    // The chip only takes its filter off once its exit animation is over; a
+    // "Tout effacer" pressed in between must stay final.
+    await page.goto("/bouquets");
+    await page.getByRole("checkbox", { name: "Rose (2)" }).check();
+    const chip = page.getByRole("button", { name: "Retirer le filtre Rose" });
+    await expect(chip).toBeVisible();
+
+    await chip.click();
+    await page.getByRole("button", { name: "Tout effacer" }).click();
+
+    await expect(page.getByText("4 bouquets disponibles")).toBeVisible();
+    // Past the exit delay, nothing has been put back
+    await page.waitForTimeout(500);
+    await expect(chip).toHaveCount(0);
+    await expect(page.getByRole("checkbox", { name: /Rose/ })).not.toBeChecked();
+  });
+
+  test("the map only loads after the visitor asks for it", async ({ page, api }) => {
+    api.shopInfo = { ...api.shopInfo, address: "12 rue des Fleurs\nTunis, Tunisie" };
+    const googleRequests: string[] = [];
+    await page.route("https://www.google.com/**", (route) => {
+      googleRequests.push(route.request().url());
+      return route.fulfill({ contentType: "text/html", body: "<p>carte</p>" });
+    });
+    await page.goto("/contact");
+
+    // Nothing is sent to Google, and no frame exists, until the visitor clicks
+    const show = page.getByRole("button", { name: "Afficher la carte" });
+    await show.scrollIntoViewIfNeeded();
+    await expect(show).toBeVisible();
+    await page.waitForTimeout(500);
+    expect(googleRequests).toEqual([]);
+    await expect(page.locator("iframe")).toHaveCount(0);
+
+    // The outbound link follows the address from the shop settings
+    const link = page.getByRole("link", { name: "Ouvrir dans Google Maps" });
+    const href = (await link.getAttribute("href")) ?? "";
+    expect(href).toContain("https://www.google.com/maps/search/?api=1&query=");
+    expect(decodeURIComponent(href)).toContain("12 rue des Fleurs, Tunis, Tunisie");
+
+    await show.click();
+    await expect(page.locator("iframe[title='Boura by Cha sur Google Maps']")).toBeVisible();
+    await expect(show).toHaveCount(0);
+    expect(googleRequests.length).toBeGreaterThan(0);
+  });
+
+  test("the colour group is absent while no bouquet carries a colour", async ({ page }) => {
+    await page.route("**/api/bouquets/facets*", (route) =>
+      route.fulfill({ json: { ...FACETS, colors: [] } }),
+    );
+    await page.goto("/bouquets");
+
+    await expect(page.getByRole("checkbox", { name: /Livrable aujourd'hui/ })).toBeVisible();
+    await expect(page.getByRole("group", { name: "Couleur" })).toHaveCount(0);
+  });
+
+  test("the list sorts on recent bouquets while there are too few orders", async ({ page }) => {
+    const list = page.waitForRequest((request) => /\/bouquets\?/.test(request.url()));
+    await page.goto("/bouquets");
+
+    // The list asks for `popular` without waiting; the API sorts it as `newest`
+    expect(new URL((await list).url()).searchParams.get("sortBy")).toBe("popular");
+    await expect(page.getByRole("combobox", { name: "Trier les bouquets" })).toHaveText("Plus récents");
+    // The choices exist only once the menu is open: "Popularité" is not among them
+    await page.getByRole("combobox", { name: "Trier les bouquets" }).click();
+    await expect(page.getByRole("option", { name: "Prix croissant" })).toBeVisible();
+    await expect(page.getByRole("option", { name: "Popularité" })).toHaveCount(0);
+  });
+
+  test("the list loads on recent bouquets when the facets fail", async ({ page }) => {
+    await page.route(
+      (url) => url.pathname === "/api/bouquets/facets",
+      (route) => route.fulfill({ status: 500, json: {} }),
+    );
+    await page.goto("/bouquets");
+
+    // The bouquets do not wait for the facets, retries included
+    await expect(page.getByRole("heading", { name: BOUQUETS[0].name })).toBeVisible({
+      timeout: 3_000,
+    });
+
+    const newest = page.waitForRequest(
+      (request) => /\/bouquets\?/.test(request.url()) && request.url().includes("sortBy=newest"),
+    );
+    await expect(page.getByText("Filtres de prix indisponibles.")).toBeVisible();
+    await newest;
+    await expect(page.getByRole("combobox", { name: "Trier les bouquets" })).toHaveText("Plus récents");
+  });
+
+  test("a chosen popularity sort survives a later facets failure", async ({ page }) => {
+    let failing = false;
+    await page.route(
+      (url) => url.pathname === "/api/bouquets/facets",
+      (route) =>
+        failing
+          ? route.fulfill({ status: 500, json: {} })
+          : route.fulfill({ json: { ...FACETS, popularEnabled: true } }),
+    );
+    await page.goto("/bouquets");
+    await expect(page.getByRole("combobox", { name: "Trier les bouquets" })).toHaveText("Popularité");
+
+    failing = true;
+    const list = page.waitForRequest(
+      (request) => /\/bouquets\?/.test(request.url()) && request.url().includes("categories"),
+    );
+    await page.getByRole("checkbox", { name: "Mariage (3)" }).check();
+
+    expect(new URL((await list).url()).searchParams.get("sortBy")).toBe("popular");
+    await expect(page.getByText("Compteurs indisponibles.")).toBeVisible();
+    await expect(page.getByRole("combobox", { name: "Trier les bouquets" })).toHaveText("Popularité");
+  });
+
+  test("the list opens on popularity once the API has enough orders", async ({ page }) => {
+    await page.route(
+      (url) => url.pathname === "/api/bouquets/facets",
+      (route) => route.fulfill({ json: { ...FACETS, popularEnabled: true } }),
+    );
+    const list = page.waitForRequest((request) => /\/bouquets\?/.test(request.url()));
+    await page.goto("/bouquets");
+
+    // The list asks for popularity from the start, so it loads once
+    expect(new URL((await list).url()).searchParams.get("sortBy")).toBe("popular");
+    await expect(page.getByRole("combobox", { name: "Trier les bouquets" })).toHaveText("Popularité");
+
+    // The visitor's own choice then wins
+    const newest = page.waitForRequest(
+      (request) => /\/bouquets\?/.test(request.url()) && request.url().includes("sortBy=newest"),
+    );
+    await page.getByRole("combobox", { name: "Trier les bouquets" }).click();
+    await page.getByRole("option", { name: "Plus récents" }).click();
+    await newest;
+  });
+
+  test("a product card opens the bouquet page", async ({ page }) => {
+    const bouquet = BOUQUETS[0];
+    await page.goto("/bouquets");
+    await page.getByRole("link", { name: bouquet.name }).click();
+
+    await expect(page).toHaveURL(new RegExp(`/bouquets/${bouquet.slug}$`));
+    await expect(page.getByRole("heading", { level: 1, name: bouquet.name })).toBeVisible();
+  });
+
+  test("an unknown bouquet says so", async ({ page }) => {
+    await page.goto("/bouquets/inconnu");
+
+    await expect(page.getByRole("heading", { name: "Bouquet introuvable" })).toBeVisible();
+  });
+
+  test("a category link filters the catalogue by slug", async ({ page }) => {
+    // Name and slug differ for this one: "Fête des Mères" / "fete-des-meres".
+    const category = CATEGORIES[2];
+    const filtered = page.waitForRequest((request) =>
+      decodeURIComponent(request.url()).includes(`categories[]=${category.id}`),
+    );
+    await page.goto(`/bouquets?category=${category.slug}`);
+
+    await filtered;
+  });
+
+  test("no page links to a missing route", async ({ page, request }) => {
+    await page.goto("/");
+    const hrefs = await page
+      .locator('a[href^="/"]')
+      .evaluateAll((links) => [...new Set(links.map((a) => a.getAttribute("href")!.split(/[?#]/)[0]))]);
+
+    for (const href of hrefs) {
+      // Redirects count as found: that is how closed ordering routes answer.
+      const response = await request.get(href);
+      expect(response.status(), href).toBe(200);
+    }
+  });
+
+  test("categories page lists every category", async ({ page }) => {
+    await page.goto("/categories");
+
+    for (const category of CATEGORIES) {
+      await expect(page.getByRole("heading", { name: category.name })).toBeVisible();
+    }
+
+    await expect(page.getByText("3 bouquets · dès 65,00 TND")).toBeVisible();
+    await expect(page.getByText("1 bouquet · dès 120,00 TND")).toBeVisible();
+    // The third category has no available bouquet: no count line at all.
+    await expect(page.getByText(/\d+ bouquets? ·|^\d+ bouquets?$/)).toHaveCount(2);
+  });
+
+  test("the cookie preferences open, save and give the focus back", async ({ browser }) => {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    await page.goto("/cgv");
+
+    await page.getByRole("button", { name: "Personnaliser" }).click();
+    const dialog = page.getByRole("dialog", { name: "Préférences cookies" });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole("switch", { name: "Nécessaires" })).toBeDisabled();
+
+    const analytics = dialog.getByRole("switch", { name: "Analytiques" });
+    await expect(analytics).toHaveAttribute("aria-checked", "false");
+    await analytics.click();
+    await expect(analytics).toHaveAttribute("aria-checked", "true");
+
+    await dialog.getByRole("button", { name: "Enregistrer mes choix" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByRole("dialog", { name: "Gestion des cookies" })).toHaveCount(0);
+    await context.close();
+  });
+
+  test("an unknown address shows the not-found page", async ({ page }) => {
+    const response = await page.goto("/cette-page-n-existe-pas");
+
+    expect(response?.status()).toBe(404);
+    await expect(page.getByRole("heading", { level: 1, name: "Page introuvable" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Voir les bouquets" })).toHaveAttribute("href", "/bouquets");
+  });
+
+  test("home sections below the fold appear as they scroll into view", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.goto("/");
+    const title = page.getByRole("heading", { name: "Comment ça marche ?" });
+    const section = title.locator("xpath=..");
+
+    await expect(section).toHaveCSS("opacity", "0");
+    await title.scrollIntoViewIfNeeded();
+    await expect(section).toHaveCSS("opacity", "1");
+  });
+
+  test("first visit shows the cookie banner", async ({ browser }) => {
+    // A bare context: the shared fixture would dismiss the banner.
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    await page.goto("/cgv");
+
+    await expect(page.getByRole("dialog", { name: "Gestion des cookies" })).toBeVisible();
+    await context.close();
+  });
+});
+
+test.describe("ordering open", () => {
+  test.skip(!ORDERING_OPEN, "ordering is closed in this run");
+
+  for (const { path, heading } of ORDERING_PAGES) {
+    test(`${path} renders`, async ({ page }) => {
+      const response = await page.goto(path);
+
+      expect(response?.status()).toBe(200);
+      await expect(page.getByRole("heading", { level: 1, name: heading, exact: true })).toBeVisible();
+    });
+  }
+
+  test("the bouquet page offers to add it to the cart", async ({ page }) => {
+    await page.goto(`/bouquets/${BOUQUETS[0].slug}`);
+
+    await expect(page.getByRole("button", { name: "Ajouter au panier" })).toBeVisible();
+    await expect(page.getByText("Commande en ligne bientôt disponible")).toHaveCount(0);
+  });
+
+  test("the announcement page gives way to the catalogue", async ({ page }) => {
+    await page.goto("/commande-en-ligne");
+
+    await expect(page).toHaveURL(/\/bouquets$/);
+  });
+
+  test("header links to the cart and to order tracking", async ({ page }) => {
+    await page.goto("/cgv");
+    const header = page.getByRole("banner");
+
+    await expect(header.getByRole("link", { name: "Panier" })).toBeVisible();
+    await expect(header.getByRole("link", { name: "Suivre ma commande" })).toBeVisible();
+  });
+});
+
+test.describe("ordering closed", () => {
+  test.skip(ORDERING_OPEN, "ordering is open in this run");
+
+  for (const path of ["/panier", "/checkout", "/order-verify", "/order-confirmation/BOU-1"]) {
+    test(`${path} redirects to the announcement`, async ({ page }) => {
+      await page.goto(path);
+
+      await expect(page).toHaveURL(/\/commande-en-ligne$/);
+    });
+  }
+
+  test("header has no cart and no order tracking", async ({ page }) => {
+    await page.goto("/cgv");
+    const header = page.getByRole("banner");
+
+    await expect(header.getByRole("link", { name: "Panier" })).toHaveCount(0);
+    await expect(header.getByRole("link", { name: "Suivre ma commande" })).toHaveCount(0);
+  });
+
+  test("the bouquet page announces online ordering and how to order meanwhile", async ({ page }) => {
+    const bouquet = BOUQUETS[0];
+    await page.goto(`/bouquets/${bouquet.slug}`);
+
+    await expect(page.getByText("Commande en ligne bientôt disponible")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Ajouter au panier" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: /Appeler/ })).toHaveAttribute("href", "tel:+21627273760");
+    await expect(page.getByRole("link", { name: "WhatsApp" })).toHaveAttribute("href", /^https:\/\/wa\.me\/21627273760\?text=/);
+
+    await page.getByRole("link", { name: "Nous écrire" }).click();
+    await expect(page).toHaveURL(/\/contact\?bouquet=/);
+    await expect(page.locator('input[name="subject"]')).toHaveValue(`Commande : ${bouquet.name}`);
+  });
+
+  test("the contact page offers direct channels and sends a message", async ({ page }) => {
+    await page.goto("/contact");
+
+    await expect(page.getByRole("link", { name: /Appeler/ })).toHaveAttribute("href", "tel:+21627273760");
+    await expect(page.getByRole("link", { name: "WhatsApp" })).toHaveAttribute("href", /^https:\/\/wa\.me\/21627273760/);
+    await expect(page.getByRole("main").getByRole("link", { name: "Instagram" })).toBeVisible();
+
+    await page.getByLabel("Nom complet").fill("Amel Test");
+    await page.getByLabel("Email").fill("amel@example.com");
+    await page.getByLabel("Sujet").fill("Question");
+    await page.getByLabel("Message").fill("Bonjour, une question.");
+    await page.getByRole("button", { name: "Envoyer le message" }).click();
+
+    await expect(page.getByRole("status")).toContainText("Message envoyé");
+    await expect(page.getByLabel("Nom complet")).toHaveValue("");
+  });
+
+  test("the shop details come from the API, not from the code", async ({ page, api }) => {
+    api.shopInfo = {
+      ...api.shopInfo,
+      phone: "+216 99 888 777",
+      email: "bonjour@exemple.tn",
+      hours: "Tous les jours : 8h - 20h",
+    };
+    await page.goto("/contact");
+
+    await expect(page.getByRole("main").getByRole("link", { name: /Appeler/ })).toHaveAttribute("href", "tel:+21699888777");
+    await expect(page.getByRole("main").getByRole("link", { name: "WhatsApp" })).toHaveAttribute("href", /wa\.me\/21699888777/);
+    await expect(page.getByRole("main").getByText("Tous les jours : 8h - 20h")).toBeVisible();
+    await expect(page.getByRole("main").getByRole("link", { name: "bonjour@exemple.tn" })).toBeVisible();
+    await expect(page.getByRole("contentinfo").getByRole("link", { name: "bonjour@exemple.tn" })).toBeVisible();
+  });
+
+  test("a same-day bouquet sends the visitor to the phone, not to a cart", async ({ page }) => {
+    await page.goto("/bouquets/tendresse");
+
+    await expect(page.getByText("Ce bouquet est livrable aujourd'hui")).toBeVisible();
+    await expect(page.getByRole("link", { name: /Appeler/ })).toHaveAttribute("href", "tel:+21627273760");
+    await expect(page.getByRole("button", { name: "Ajouter au panier" })).toHaveCount(0);
+
+    await page.goto(`/bouquets/${BOUQUETS[0].slug}`);
+    await expect(page.getByText("Ce bouquet est livrable aujourd'hui")).toHaveCount(0);
+  });
+
+  test("the announcement page renders", async ({ page }) => {
+    await page.goto("/commande-en-ligne");
+
+    await expect(page.getByRole("heading", { level: 1, name: "La commande en ligne arrive bientôt" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Découvrir nos bouquets" })).toBeVisible();
+  });
+
+  test("footer has no order tracking and no terms of sale", async ({ page }) => {
+    await page.goto("/");
+    const footer = page.getByRole("contentinfo");
+
+    await expect(footer.getByRole("link", { name: "Suivre ma commande" })).toHaveCount(0);
+    await expect(footer.getByRole("link", { name: "CGV" })).toHaveCount(0);
+  });
+
+  test("product cards offer no add-to-cart", async ({ page }) => {
+    await page.goto("/bouquets");
+    const card = page.getByRole("link", { name: BOUQUETS[0].name });
+
+    await expect(card).toBeVisible();
+    await expect(card.getByRole("button")).toHaveCount(0);
+  });
+});

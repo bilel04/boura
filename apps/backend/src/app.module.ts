@@ -8,6 +8,7 @@ import { RateLimitGuard } from './common/rate-limit.guard';
 import { AuthModule } from './auth/auth.module';
 import { BouquetsModule } from './bouquets/bouquets.module';
 import { CategoriesModule } from './categories/categories.module';
+import { ColorsModule } from './colors/colors.module';
 import { HttpLoggerMiddleware } from './common/http-logger.middleware';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { DeliveryZonesModule } from './delivery-zones/delivery-zones.module';
@@ -20,6 +21,9 @@ import { dataSourceOptions } from './typeorm.config';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { OrderPaymentsModule } from './order-payments/order-payment.module';
 import { EmailsModule } from './email/email.module';
+import { GdprModule } from './gdpr/gdpr.module';
+import { SettingsModule } from './settings/settings.module';
+import { ShopInfoModule } from './shop-info/shop-info.module';
 
 @Module({
   imports: [
@@ -36,6 +40,7 @@ import { EmailsModule } from './email/email.module';
     }),
     AuthModule,
     CategoriesModule,
+    ColorsModule,
     ProductsModule,
     BouquetsModule,
     OrdersModule,
@@ -45,7 +50,10 @@ import { EmailsModule } from './email/email.module';
     DashboardModule,
     NotificationsModule,
     OrderPaymentsModule,
-    EmailsModule
+    EmailsModule,
+    GdprModule,
+    SettingsModule,
+    ShopInfoModule,
 
     // Modules métier (à ajouter au fur et à mesure)
     // UsersModule,

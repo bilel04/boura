@@ -5,6 +5,15 @@ import { DataSource, DataSourceOptions } from 'typeorm';
 import { join } from 'path';
 dotenv.config({ path: join(__dirname, '../../../.env') });
 
+// Taille du pool : 10 par défaut quand DB_POOL_MAX est absent ou invalide
+// (parseInt(undefined) donnerait NaN et pg retomberait sur 10 sans que ce soit dit).
+const DEFAULT_POOL_MAX = 10;
+
+function poolMax(): number {
+  const max = Number.parseInt(process.env.DB_POOL_MAX ?? '', 10);
+  return Number.isInteger(max) && max >= 1 ? max : DEFAULT_POOL_MAX;
+}
+
 export const dataSourceOptions: DataSourceOptions = {
   type: 'postgres',
 
@@ -31,9 +40,11 @@ export const dataSourceOptions: DataSourceOptions = {
 
   // Configuration pool de connexions
   extra: {
-    max: 10, // Max connexions simultanées
-    idleTimeoutMillis: 30000, // Fermer connexions inactives après 30s
-    connectionTimeoutMillis: 30000, // Timeout connexion
+    // Le pooler Supabase (mode session) plafonne les clients à 15 (pool size) :
+    // 10 par instance laisse de la marge pour les migrations et le dashboard.
+    max: poolMax(),
+    idleTimeoutMillis: 10000, // Rendre vite les connexions inactives au pooler
+    connectionTimeoutMillis: 10000, // Échouer vite plutôt que rester pendu
   },
 
   // Entities - sera rempli au fur et à mesure

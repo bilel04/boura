@@ -2,10 +2,12 @@ import { Injectable, CanActivate, ExecutionContext, HttpException, HttpStatus } 
 import { RedisService } from 'src/redis/redis.service';
 
 // Auth endpoints: 5 attempts per 15 minutes per IP (brute-force protection)
+// GDPR export: 5 per 15 minutes per IP (sends e-mails, returns personal data)
 // Public write endpoints (orders, contact): 10 per 5 minutes per IP
 // General API: 100 per minute per IP
 const TIERS: { pattern: RegExp; limit: number; window: number }[] = [
   { pattern: /^\/api\/auth\/(login|refresh)/, limit: 5,   window: 900  },
+  { pattern: /^\/api\/gdpr/,                  limit: 5,   window: 900  },
   { pattern: /^\/api\/(orders|email)/,        limit: 10,  window: 300  },
   { pattern: /.*/,                             limit: 100, window: 60   },
 ];

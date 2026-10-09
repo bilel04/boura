@@ -12,7 +12,6 @@ import {
 import { Order, OrderStatus } from '../orders/entities/order.entity';
 import { PaymentStatus } from '../orders/enums/payment-status.enum';
 import { CreateDepositDto, CreateOrderPaymentDto } from './dto/order-payments.dto';
-import { RedisService } from '../redis/redis.service';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -57,12 +56,6 @@ const mockDataSource = {
 const mockOrdersRepository = { findOne: jest.fn() };
 const mockPaymentsRepository = { find: jest.fn() };
 
-const mockRedisService = {
-  del: jest.fn().mockResolvedValue(undefined),
-  get: jest.fn().mockResolvedValue(null),
-  set: jest.fn().mockResolvedValue(undefined),
-};
-
 // ── Suite ─────────────────────────────────────────────────────────────────────
 
 describe('OrderPaymentsService', () => {
@@ -77,7 +70,6 @@ describe('OrderPaymentsService', () => {
         { provide: getRepositoryToken(OrderPayment), useValue: mockPaymentsRepository },
         { provide: getRepositoryToken(Order), useValue: mockOrdersRepository },
         { provide: DataSource, useValue: mockDataSource },
-        { provide: RedisService, useValue: mockRedisService },
       ],
     }).compile();
 
@@ -341,15 +333,6 @@ describe('OrderPaymentsService', () => {
       const result = await service.recordPayment(ORDER_ID, dto);
 
       expect(result).toEqual(createdPayment);
-    });
-
-    it('invalide le cache des paiements journaliers et du dashboard', async () => {
-      await service.recordPayment(ORDER_ID, dto);
-
-      expect(mockRedisService.del).toHaveBeenCalledWith(
-        expect.stringContaining('orders:daily-payments:'),
-      );
-      expect(mockRedisService.del).toHaveBeenCalledWith('dashboard:stats');
     });
   });
 });

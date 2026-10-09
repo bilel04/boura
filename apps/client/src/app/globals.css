@@ -3,118 +3,107 @@
 @import "shadcn/tailwind.css";
 @import "flatpickr/dist/flatpickr.min.css";
 
+/* No dark theme. The variant is tied to a class nobody sets, so that the
+   dark: classes shipped with the ui/ components never follow the OS setting. */
 @custom-variant dark (&:is(.dark *));
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-sans);
-  --font-mono: var(--font-geist-mono);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
-  --color-chart-1: var(--chart-1);
-  --color-ring: var(--ring);
-  --color-input: var(--input);
-  --color-border: var(--border);
-  --color-destructive: var(--destructive);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-accent: var(--accent);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-muted: var(--muted);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-secondary: var(--secondary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-primary: var(--primary);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-popover: var(--popover);
-  --color-card-foreground: var(--card-foreground);
-  --color-card: var(--card);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
+/* Design tokens: the only place where a colour or a font is written down.
+   Everything in src/ goes through the classes they generate (text-brand,
+   bg-gold, font-heading…). */
+@theme {
+  /* Brand: brand fills buttons, brand-dark writes titles and links,
+     brand-deep closes the footer gradient. */
+  --color-brand: #267673;
+  --color-brand-dark: #1d5c5a;
+  --color-brand-deep: #1f5440;
+
+  /* Accents: the plain shade is for light backgrounds, -light for dark ones. */
+  --color-gold: #b88c17;
+  --color-gold-light: #e7c766;
+  --color-gold-dark: #9a7310;
+  --color-rose: #a23e55;
+  --color-rose-light: #c0566c;
+
+  /* Neutrals */
+  --color-background: #f7f2ec;
+  --color-foreground: #1c2b2a;
+  --color-surface: #ffffff;
+  --color-soft: #eee5da;
+  --color-muted: #eee5da;
+  --color-muted-foreground: #3f4f4d;
+  --color-subtle: #5a6866;
+  --color-border: #e2d6d1;
+  --color-input: #e2d6d1;
+  --color-ring: #267673;
+  --color-card: #ffffff;
+  --color-card-foreground: #1c2b2a;
+
+  /* Tailwind's cool greys, re-tinted to sit on the ivory background. Every
+     text-gray-* and bg-gray-* in the pages follows. */
+  --color-gray-50: #f7f2ec;
+  --color-gray-100: #eee5da;
+  --color-gray-200: #e2d6d1;
+  --color-gray-300: #d0c4be;
+  --color-gray-400: #8a9593;
+  --color-gray-500: #5a6866;
+  --color-gray-600: #3f4f4d;
+  --color-gray-700: #33423f;
+  --color-gray-800: #263534;
+  --color-gray-900: #1c2b2a;
+
+  /* States */
+  --color-success: var(--color-green-600);
+  --color-warning: var(--color-amber-700);
+  --color-danger: var(--color-red-600);
+
+  /* Roles used by the ui/ components */
+  --color-primary: var(--color-brand);
+  --color-primary-foreground: #ffffff;
+  --color-secondary: var(--color-soft);
+  --color-secondary-foreground: var(--color-foreground);
+  --color-accent: var(--color-gold);
+  --color-accent-foreground: #ffffff;
+  --color-destructive: var(--color-danger);
+
+  /* Typography: the families loaded by next/font in layout.tsx */
+  --font-heading: var(--font-playfair), serif;
+  --font-body: var(--font-jost), sans-serif;
+  --default-font-family: var(--font-body);
+
+  /* Layout */
+  --container-page: 80rem;
+
+  /* Shape: 12px fields, 16px cards, 20px blocks; buttons are pills. */
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+  --radius-2xl: 1.25rem;
+  --radius-3xl: 1.5rem;
+  --radius-4xl: 2rem;
+
+  /* Shadows carry a warm tint instead of black. */
+  --shadow-sm: 0 1px 3px rgb(80 40 30 / 0.06);
+  --shadow-md: 0 6px 16px rgb(80 40 30 / 0.08);
+  --shadow-lg: 0 10px 30px rgb(80 40 30 / 0.08);
+  --shadow-xl: 0 14px 30px rgb(80 40 30 / 0.12);
+
+  /* Motion */
+  --animate-slide-in:      slide-in      0.3s ease-out;
+  --animate-slide-up:      slide-up      0.4s ease-out both;
+  --animate-float:         float         2s   ease-in-out infinite;
+  --animate-fade-in:       fade-in       0.5s ease-out both;
+  --animate-fade-in-up:    fade-in-up    0.6s ease-out both;
+  --animate-fade-in-scale: fade-in-scale 0.5s ease-out both;
+  --animate-shimmer:       shimmer       2s   linear    infinite;
+  --animate-pulse-soft:    pulse-soft    2s   ease-in-out infinite;
+  --animate-scale-in:      scale-in      0.4s ease-out both;
+  --animate-hero-zoom:     hero-zoom     8s   ease-out both;
 }
 
-:root {
-  --background: 0 0% 100%;
-    --foreground: 222.2 84% 4.9%;
-    --primary: 142 45% 28%; /* Vert Boura #277475 */
-    --primary-foreground: 210 40% 98%;
-    --secondary: 351 50% 82%; /* Rose #e8b4b8 */
-    --secondary-foreground: 222.2 47.4% 11.2%;
-    --accent: 45 94% 53%; /* Or #d4af37 */
-    --accent-foreground: 222.2 47.4% 11.2%;
-    --muted: 210 40% 96.1%;
-    --muted-foreground: 215.4 16.3% 46.9%;
-    --border: 214.3 31.8% 91.4%;
-  --radius: 0.5rem;
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.809 0.105 251.813);
-  --chart-2: oklch(0.623 0.214 259.815);
-  --chart-3: oklch(0.546 0.245 262.881);
-  --chart-4: oklch(0.488 0.243 264.376);
-  --chart-5: oklch(0.424 0.199 265.638);
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
-}
-
-.dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.809 0.105 251.813);
-  --chart-2: oklch(0.623 0.214 259.815);
-  --chart-3: oklch(0.546 0.245 262.881);
-  --chart-4: oklch(0.488 0.243 264.376);
-  --chart-5: oklch(0.424 0.199 265.638);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+@keyframes hero-zoom {
+  from { transform: scale(1.08); }
+  to   { transform: scale(1);    }
 }
 
 @keyframes slide-in {
@@ -157,15 +146,25 @@
   to   { transform: scale(1);   opacity: 1; }
 }
 
-@theme inline {
-  --animate-slide-in:      slide-in      0.3s ease-out;
-  --animate-float:         float         2s   ease-in-out infinite;
-  --animate-fade-in:       fade-in       0.5s ease-out both;
-  --animate-fade-in-up:    fade-in-up    0.6s ease-out both;
-  --animate-fade-in-scale: fade-in-scale 0.5s ease-out both;
-  --animate-shimmer:       shimmer       2s   linear    infinite;
-  --animate-pulse-soft:    pulse-soft    2s   ease-in-out infinite;
-  --animate-scale-in:      scale-in      0.4s ease-out both;
+@keyframes slide-up {
+  from { transform: translateY(100%); opacity: 0; }
+  to   { transform: translateY(0);    opacity: 1; }
+}
+
+/* The brand gradient of page banners, the footer and the cookie modal. */
+@utility bg-brand-gradient {
+  background-image: linear-gradient(135deg, var(--color-brand), var(--color-brand-deep));
+}
+
+/* The moving highlight of loading placeholders; pair with animate-shimmer. */
+@utility bg-shimmer {
+  background-image: linear-gradient(
+    90deg,
+    var(--color-gray-200) 0%,
+    var(--color-gray-100) 50%,
+    var(--color-gray-200) 100%
+  );
+  background-size: 200% 100%;
 }
 
 @layer base {
@@ -175,7 +174,9 @@
   body {
     @apply bg-background text-foreground;
   }
-  html {
-    @apply font-sans;
-  }
+}
+
+/* Side padding of the page column: 20px on a phone, 64px on a wide screen. */
+@utility px-page {
+  padding-inline: clamp(1.25rem, 5vw, 4rem);
 }

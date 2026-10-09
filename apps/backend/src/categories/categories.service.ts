@@ -5,19 +5,25 @@ import {
   ConflictException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, SelectQueryBuilder } from 'typeorm';
 import { Category } from './entities/category.entity';
-import { Bouquet } from '../bouquets/entities/bouquet.entity';
+import { Bouquet, BouquetStatus } from '../bouquets/entities/bouquet.entity';
+import { effectivePriceSql } from '../bouquets/effective-price';
 import { CreateCategoryDto } from './dto/create-category.dto';
 import { UpdateCategoryDto } from './dto/update-category.dto';
 import {
   CategoryWithCountDto,
+  PublicCategoryDto,
   BouquetSummaryDto,
   DeactivateCheckDto,
 } from './dto/category-response.dto';
-import { RedisService } from 'src/redis/redis.service';
 
-const CACHE_TTL = 600; // 10 min
+// Colonnes brutes ajoutées par categoriesWithBouquetStats (Postgres renvoie
+// COUNT et les décimaux en chaînes)
+interface BouquetStatsRow {
+  bouquetCount: string | null;
+  minPrice?: string | null;
+}
 
 @Injectable()
 export class CategoriesService {
@@ -28,59 +34,77 @@ export class CategoriesService {
     private readonly categoriesRepository: Repository<Category>,
     @InjectRepository(Bouquet)
     private readonly bouquetsRepository: Repository<Bouquet>,
-    private readonly redisService: RedisService,
   ) {}
 
   // Public: Liste catégories actives (pour frontend client)
-  async findAllPublic(): Promise<Category[]> {
-    const cacheKey = 'categories:public';
-    const cached = await this.redisService.get<Category[]>(cacheKey);
-    if (cached) return cached;
+  // Le compteur et le prix minimum ne portent que sur les bouquets disponibles,
+  // ceux que la liste publique affiche.
+  async findAllPublic(): Promise<PublicCategoryDto[]> {
+    const { entities, raw } = await this.categoriesWithBouquetStats(BouquetStatus.AVAILABLE)
+      .addSelect('stats.min_price', 'minPrice')
+      .where('category.is_active = :isActive', { isActive: true })
+      .getRawAndEntities<BouquetStatsRow>();
 
-    const result = await this.categoriesRepository.find({
-      where: { isActive: true },
-      order: { displayOrder: 'ASC', name: 'ASC' },
+    return entities.map((entity, index) => {
+      const minPrice = raw[index]?.minPrice;
+
+      return {
+        ...this.withBouquetCount(entity, raw[index]),
+        minPrice: minPrice === null || minPrice === undefined ? null : Number(minPrice),
+      };
     });
-
-    await this.redisService.set(cacheKey, result, CACHE_TTL);
-    return result;
   }
 
   // Admin: Liste toutes les catégories avec le nombre de bouquets liés
   async findAll(): Promise<CategoryWithCountDto[]> {
-    const cacheKey = 'categories:all';
-    const cached = await this.redisService.get<CategoryWithCountDto[]>(cacheKey);
-    if (cached) return cached;
+    const { entities, raw } = await this.categoriesWithBouquetStats()
+      .getRawAndEntities<BouquetStatsRow>();
 
-    const { entities, raw } = await this.categoriesRepository
+    return entities.map((entity, index) => this.withBouquetCount(entity, raw[index]));
+  }
+
+  // Catégories avec le nombre de leurs bouquets (tous, ou d'un seul statut).
+  // Les bouquets sont lus en une passe, groupés par catégorie ; la jointure donne
+  // au plus une ligne par catégorie, donc les lignes brutes restent alignées sur
+  // les entités. `stats.min_price`, le plus petit prix effectif connu et non nul, n'est
+  // calculé que si la requête le sélectionne (Postgres écarte les colonnes
+  // inutilisées d'une sous-requête).
+  private categoriesWithBouquetStats(status?: BouquetStatus): SelectQueryBuilder<Category> {
+    return this.categoriesRepository
       .createQueryBuilder('category')
-      .addSelect(
-        (subQuery) =>
+      .leftJoin(
+        (subQuery) => {
           subQuery
-            .select('COUNT(bouquet.id)', 'cnt')
+            .select('bouquet.category_id', 'category_id')
+            .addSelect('COUNT(*)', 'bouquet_count')
+            // Un prix effectif à 0 n'est pas un prix affichable : il ne compte pas
+            .addSelect(`MIN(NULLIF(${effectivePriceSql('bouquet')}, 0))`, 'min_price')
             .from(Bouquet, 'bouquet')
-            .where('bouquet.category_id = category.id'),
-        'bouquetCount',
+            .groupBy('bouquet.category_id');
+
+          if (status) {
+            subQuery.where('bouquet.status = :status', { status });
+          }
+
+          return subQuery;
+        },
+        'stats',
+        'stats.category_id = category.id',
       )
+      .addSelect('COALESCE(stats.bouquet_count, 0)', 'bouquetCount')
       .orderBy('category.display_order', 'ASC')
-      .addOrderBy('category.name', 'ASC')
-      .getRawAndEntities();
+      .addOrderBy('category.name', 'ASC');
+  }
 
-    const result: CategoryWithCountDto[] = entities.map((entity, index) => ({
+  private withBouquetCount(entity: Category, row?: BouquetStatsRow): CategoryWithCountDto {
+    return {
       ...entity,
-      bouquetCount: Number.parseInt(raw[index]?.bouquetCount ?? '0', 10),
-    }));
-
-    await this.redisService.set(cacheKey, result, CACHE_TTL);
-    return result;
+      bouquetCount: Number.parseInt(row?.bouquetCount ?? '0', 10),
+    };
   }
 
   // Public: Get par slug (pour URL friendly)
   async findBySlug(slug: string): Promise<Category> {
-    const cacheKey = `category:slug:${slug}`;
-    const cached = await this.redisService.get<Category>(cacheKey);
-    if (cached) return cached;
-
     const category = await this.categoriesRepository.findOne({
       where: { slug, isActive: true },
     });
@@ -89,16 +113,11 @@ export class CategoriesService {
       throw new NotFoundException(`Catégorie avec slug "${slug}" introuvable`);
     }
 
-    await this.redisService.set(cacheKey, category, CACHE_TTL);
     return category;
   }
 
   // Admin: Get par ID
   async findOne(id: string): Promise<Category> {
-    const cacheKey = `category:${id}`;
-    const cached = await this.redisService.get<Category>(cacheKey);
-    if (cached) return cached;
-
     const category = await this.categoriesRepository.findOne({
       where: { id },
     });
@@ -107,7 +126,6 @@ export class CategoriesService {
       throw new NotFoundException(`Catégorie avec ID ${id} introuvable`);
     }
 
-    await this.redisService.set(cacheKey, category, CACHE_TTL);
     return category;
   }
 
@@ -163,13 +181,6 @@ export class CategoriesService {
     await this.categoriesRepository.update(id, { isActive: true });
     this.logger.log(`Catégorie activée: "${category.name}" (ID: ${id})`);
 
-    await Promise.all([
-      this.redisService.del('categories:public'),
-      this.redisService.del('categories:all'),
-      this.redisService.del(`category:${id}`),
-      this.redisService.del(`category:slug:${category.slug}`),
-    ]);
-
     return this.findOne(id);
   }
 
@@ -212,11 +223,6 @@ export class CategoriesService {
     const savedCategory = await this.categoriesRepository.save(category);
     this.logger.log(`Catégorie créée: "${savedCategory.name}" (slug: ${savedCategory.slug})`);
 
-    await Promise.all([
-      this.redisService.del('categories:public'),
-      this.redisService.del('categories:all'),
-    ]);
-
     return savedCategory;
   }
 
@@ -234,13 +240,6 @@ export class CategoriesService {
     }
 
     await this.categoriesRepository.update(id, updateCategoryDto);
-
-    await Promise.all([
-      this.redisService.del('categories:public'),
-      this.redisService.del('categories:all'),
-      this.redisService.del(`category:${id}`),
-      this.redisService.del(`category:slug:${category.slug}`),
-    ]);
 
     return this.findOne(id);
   }
@@ -260,13 +259,6 @@ export class CategoriesService {
 
     await this.categoriesRepository.update(id, { isActive: false });
     this.logger.log(`Catégorie désactivée: "${category.name}" (ID: ${id})`);
-
-    await Promise.all([
-      this.redisService.del('categories:public'),
-      this.redisService.del('categories:all'),
-      this.redisService.del(`category:${id}`),
-      this.redisService.del(`category:slug:${category.slug}`),
-    ]);
 
     return {
       message: `Catégorie "${category.name}" désactivée avec succès`,

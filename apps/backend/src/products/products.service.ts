@@ -11,7 +11,6 @@ import { QueryProductsDto } from './dto/query-products.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { UpdateStockDto } from './dto/update-stock.dto';
 import { Product } from './entities/product.entity';
-import { RedisService } from 'src/redis/redis.service';
 import { ProductStatsDto } from './dto/product-stats.dto';
 import {
   MovementType,
@@ -42,7 +41,6 @@ export class ProductsService {
   constructor(
     @InjectRepository(Product)
     private readonly productsRepository: Repository<Product>,
-    private readonly redisService: RedisService,
     @InjectRepository(StockMovement)
     private readonly stockMovementsRepository: Repository<StockMovement>,
     private readonly dataSource: DataSource,
@@ -50,15 +48,6 @@ export class ProductsService {
 
   // Public: Liste avec search, filters et pagination
   async findAll(query: QueryProductsDto): Promise<PaginatedProducts> {
-    const cacheKey = `products:list:${JSON.stringify(
-      Object.fromEntries(
-        Object.entries(query)
-          .filter(([, v]) => v !== undefined)
-          .sort(([a], [b]) => a.localeCompare(b)),
-      ),
-    )}`;
-    const cached = await this.redisService.get<PaginatedProducts>(cacheKey);
-    if (cached) return cached;
     const {
       page = 1,
       limit = LIMIT,
@@ -122,29 +111,19 @@ export class ProductsService {
       totalPages: Math.ceil(total / limit),
     };
 
-    await this.redisService.set(cacheKey, result, 300); // 5 min
     return result;
   }
 
   // Admin: Liste tous (sans pagination par défaut)
   async findAllAdmin(): Promise<Product[]> {
-    const cacheKey = 'products:admin';
-    const cached = await this.redisService.get<Product[]>(cacheKey);
-    if (cached) return cached;
-
     const result = await this.productsRepository.find({
       order: { createdAt: 'DESC' },
     });
 
-    await this.redisService.set(cacheKey, result, 300); // 5 min
     return result;
   }
 
   async findOne(id: string): Promise<Product> {
-    const cacheKey = `product:${id}`;
-    const cached = await this.redisService.get<Product>(cacheKey);
-    if (cached) return cached;
-
     const product = await this.productsRepository.findOne({
       where: { id },
     });
@@ -153,7 +132,6 @@ export class ProductsService {
       throw new NotFoundException(`Produit avec ID ${id} introuvable`);
     }
 
-    await this.redisService.set(cacheKey, product, 600); // 10 min
     return product;
   }
 
@@ -173,12 +151,6 @@ export class ProductsService {
       });
     }
 
-    await Promise.all([
-      this.redisService.del('products:admin'),
-      this.redisService.del('products:low_stock'),
-      this.redisService.del('products:stats'),
-    ]);
-
     return saved;
   }
 
@@ -190,13 +162,6 @@ export class ProductsService {
 
     await this.productsRepository.update(id, updateProductDto);
 
-    await Promise.all([
-      this.redisService.del(`product:${id}`),
-      this.redisService.del('products:admin'),
-      this.redisService.del('products:low_stock'),
-      this.redisService.del('products:stats'),
-    ]);
-
     return this.findOne(id);
   }
 
@@ -206,13 +171,6 @@ export class ProductsService {
     // Soft delete
     await this.productsRepository.update(id, { isAvailable: false });
     this.logger.log(`Produit désactivé: "${product.name}" (ID: ${id})`);
-
-    await Promise.all([
-      this.redisService.del(`product:${id}`),
-      this.redisService.del('products:admin'),
-      this.redisService.del('products:low_stock'),
-      this.redisService.del('products:stats'),
-    ]);
 
     return {
       message: `Produit "${product.name}" désactivé avec succès`,
@@ -274,14 +232,6 @@ export class ProductsService {
       `Stock mis à jour: produit ${id} - ${operation} ${quantity} → stock: ${newStock}`,
     );
 
-    await Promise.all([
-      this.redisService.del(`product:${id}`),
-      this.redisService.del(`product:${id}:movements`),
-      this.redisService.del('products:admin'),
-      this.redisService.del('products:low_stock'),
-      this.redisService.del('products:stats'),
-    ]);
-
     if (newStock >= product.stockAlertThreshold) {
       await this.restoreBouquetsIfEligible(id);
     }
@@ -316,8 +266,6 @@ export class ProductsService {
       [eligibleIds],
     );
 
-    await this.redisService.del('bouquets:featured');
-
     this.logger.log(
       `${eligibleIds.length} bouquet(s) remis AVAILABLE après réapprovisionnement produit ${productId}`,
     );
@@ -325,10 +273,6 @@ export class ProductsService {
 
   // Helper: Produits stock faible
   async findLowStock(): Promise<Product[]> {
-    const cacheKey = 'products:low_stock';
-    const cached = await this.redisService.get<Product[]>(cacheKey);
-    if (cached) return cached;
-
     const result = await this.productsRepository
       .createQueryBuilder('product')
       .where('product.stockQuantity <= product.stockAlertThreshold')
@@ -336,7 +280,6 @@ export class ProductsService {
       .orderBy('product.stockQuantity', 'ASC')
       .getMany();
 
-    await this.redisService.set(cacheKey, result, 120); // 2 min (données sensibles)
     return result;
   }
 
@@ -352,10 +295,6 @@ export class ProductsService {
   // À ajouter dans products.service.ts
 
   async getStats(): Promise<ProductStatsDto> {
-    const cacheKey = 'products:stats';
-    const cached = await this.redisService.get<ProductStatsDto>(cacheKey);
-    if (cached) return cached;
-
     const [row] = await this.dataSource.query<
       { total_items: string; low_stock_count: string; total_value: string }[]
     >(
@@ -372,15 +311,10 @@ export class ProductsService {
       totalValue: Number.parseFloat(row?.total_value ?? '0'),
     };
 
-    await this.redisService.set(cacheKey, result, 120); // 2 min
     return result;
   }
 
   async findStockMovements(productId: string): Promise<StockMovement[]> {
-    const cacheKey = `product:${productId}:movements`;
-    const cached = await this.redisService.get<StockMovement[]>(cacheKey);
-    if (cached) return cached;
-
     const result = await this.stockMovementsRepository.find({
       where: { productId },
       relations: ['createdBy'],
@@ -388,7 +322,6 @@ export class ProductsService {
       take: 50,
     });
 
-    await this.redisService.set(cacheKey, result, 60); // 1 min
     return result;
   }
 }

@@ -1,0 +1,49 @@
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { In, Repository } from 'typeorm';
+import { Setting } from '../settings/entities/setting.entity';
+import { UpdateShopInfoDto } from './dto/update-shop-info.dto';
+import {
+  SHOP_INFO_DEFAULTS,
+  SHOP_INFO_KEYS,
+  ShopInfo,
+  shopInfoRowKey,
+} from './shop-info.definitions';
+import { normalizeTunisianPhone } from './phone';
+
+@Injectable()
+export class ShopInfoService {
+  constructor(
+    @InjectRepository(Setting)
+    private readonly settingsRepository: Repository<Setting>,
+  ) {}
+
+  async get(): Promise<ShopInfo> {
+    const rows = await this.settingsRepository.find({
+      where: { key: In(SHOP_INFO_KEYS.map(shopInfoRowKey)) },
+    });
+    const stored = new Map(rows.map((row) => [row.key, row.value]));
+    const info = Object.fromEntries(
+      SHOP_INFO_KEYS.map((key) => {
+        const value = stored.get(shopInfoRowKey(key))?.trim();
+        return [key, value || SHOP_INFO_DEFAULTS[key]];
+      }),
+    ) as ShopInfo;
+
+    // Un numéro enregistré sans indicatif (avant la normalisation) est complété à la lecture
+    return { ...info, phone: normalizeTunisianPhone(info.phone) ?? info.phone };
+  }
+
+  /** Écrit les champs présents ; `null` (ou vide) rétablit la valeur par défaut. */
+  async update(dto: UpdateShopInfoDto): Promise<ShopInfo> {
+    for (const key of SHOP_INFO_KEYS) {
+      const value = dto[key];
+      if (value === undefined) continue;
+      const rowKey = shopInfoRowKey(key);
+      const clean = value?.trim();
+      if (!clean) await this.settingsRepository.delete({ key: rowKey });
+      else await this.settingsRepository.upsert({ key: rowKey, value: clean }, ['key']);
+    }
+    return this.get();
+  }
+}

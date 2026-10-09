@@ -45,6 +45,13 @@ export class CategoryWithCountDto {
   bouquetCount!: number;
 }
 
+// Catégorie publique : le compteur et le prix ne portent que sur les bouquets disponibles
+export class PublicCategoryDto extends CategoryWithCountDto {
+  @IsNumber()
+  @IsOptional()
+  minPrice!: number | null;
+}
+
 export class BouquetSummaryDto {
   @IsString()
   id!: string;

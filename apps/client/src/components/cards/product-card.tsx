@@ -1,53 +1,41 @@
-"use client";
-
-import { useCart } from "@/contexts/cart";
-import { useToast } from "@/contexts/toast";
-import { formatPrice } from "@/lib/format";
-import { ShoppingCart, Trash2 } from "lucide-react";
+import { PurchaseAction } from "@/components/commerce/purchase-action";
+import { PriceBlock, PromotionBadges } from "@/components/cards/promotion";
+import { Flower2 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
 
 interface ProductCardProps {
   id: string;
   name: string;
   description: string;
   price: number;
+  compareAtPrice?: number;
+  badge?: string;
+  isNew?: boolean;
+  deliverableToday?: boolean;
   imageUrl?: string;
   isFeatured?: boolean;
   isAvailable?: boolean;
   slug: string;
+  // Category name, shown above the title in the catalogue.
+  category?: string;
 }
 
 export function ProductCard({
   id,
   name,
-  description,
   price,
+  compareAtPrice,
+  badge,
+  isNew = false,
+  deliverableToday = false,
   imageUrl,
   isFeatured = false,
   isAvailable = true,
   slug,
+  category,
 }: ProductCardProps) {
-  const { addItem, removeItem, isInCart } = useCart();
-  const { success, warning } = useToast();
-  const [isAdding, setIsAdding] = useState(false);
-  const inCart = isInCart(id);
-
-  const handleAddToCart = (e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-
-    if (inCart) {
-      removeItem(id);
-      warning(`"${name}" a été retiré du panier.`);
-    } else {
-      setIsAdding(true);
-      addItem({ bouquetId: id, name, price, imageUrl, slug });
-      success(`"${name}" a été ajouté au panier !`);
-      setTimeout(() => setIsAdding(false), 1500);
-    }
-  };
+  const bouquet = { id, name, price, imageUrl, slug };
 
   if (!isAvailable) {
     return null;
@@ -56,103 +44,44 @@ export function ProductCard({
   return (
     <Link
       href={`/bouquets/${slug}`}
-      className="group block bg-white rounded-lg border border-gray-200 overflow-hidden 
-                 hover:shadow-lg transition-all duration-300 
-                 h-full flex flex-col"
+      className="group flex h-full flex-col overflow-hidden rounded-xl bg-surface transition-all duration-200 hover:-translate-y-1 hover:shadow-xl"
     >
-      {/* Image Container - Ratio fixe */}
-      <div className="relative aspect-square overflow-hidden bg-gray-100 flex-shrink-0">
+      <div className="relative aspect-[4/5] shrink-0 overflow-hidden bg-soft">
         {imageUrl ? (
           <Image
             src={imageUrl}
-            alt={name}
+            alt=""
             fill
-            className="object-cover group-hover:scale-105 transition-transform duration-300"
+            sizes="(min-width: 1024px) 25vw, 50vw"
+            className="object-cover"
           />
         ) : (
-          <div className="absolute inset-0 flex items-center justify-center bg-gray-200">
-            <span className="text-gray-400 text-4xl">🌸</span>
+          <div className="absolute inset-0 flex items-center justify-center text-subtle">
+            <Flower2 aria-hidden className="size-10" />
           </div>
         )}
 
-        {/* Featured Badge */}
-        {isFeatured && (
-          <div className="absolute top-3 left-3 bg-[#d4af37] text-white text-xs font-bold px-3 py-1 rounded-full">
-            Coup de cœur
-          </div>
-        )}
+        <PromotionBadges
+          isFeatured={isFeatured}
+          isNew={isNew}
+          badge={badge}
+          deliverableToday={deliverableToday}
+          className="absolute top-3 left-3"
+        />
 
-        {/* Quick Add Button (Desktop) */}
-        <button
-          onClick={handleAddToCart}
-          disabled={isAdding}
-          className={`cursor-pointer absolute bottom-3 right-3 w-10 h-10 rounded-full 
-                     flex items-center justify-center transition-all duration-200  
-                     ${
-                       inCart
-                         ? "bg-red-500 text-white hover:bg-red-600"
-                         : "bg-white text-[#277475] hover:bg-[#277475] hover:text-white opacity-0 group-hover:opacity-100"
-                     }`}
-        >
-          {inCart ? (
-            <Trash2 className="w-5 h-5" />
-          ) : (
-            <ShoppingCart className="w-5 h-5" />
-          )}
-        </button>
+        <PurchaseAction bouquet={bouquet} variant="card-overlay" />
       </div>
 
-      {/* Content - Hauteur fixe */}
-      <div className="p-4 flex-1 flex flex-col">
-        {/* Title - Hauteur fixe 2 lignes */}
-        <h3
-          className="text-xl font-bold text-[#277475] line-clamp-2 min-h-[3.5rem]"
-          style={{ fontFamily: "Playfair Display, serif" }}
-        >
-          {name}
-        </h3>
+      <div className="flex flex-1 flex-col gap-2.5 px-4 pt-4 pb-4.5">
+        {category && (
+          <span className="-mb-1.5 text-[13px] text-subtle">{category}</span>
+        )}
+        <h3 className="font-heading text-[19px] text-foreground">{name}</h3>
 
-        {/* Description - Hauteur fixe 2 lignes */}
-        <p className="text-sm text-gray-600 line-clamp-2 min-h-[2.5rem] mt-2 mb-3">
-          {description}
-        </p>
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-2.5">
+          <PriceBlock price={price} compareAtPrice={compareAtPrice} />
 
-        {/* Footer - Toujours en bas */}
-        <div className="flex items-center justify-between pt-2 mt-auto border-t border-gray-100">
-          {/* Price */}
-          <div className="text-2xl font-bold text-[#d4af37]">
-            {price ? formatPrice(price) : "Prix indisponible"}
-          </div>
-
-          {/* Add to Cart Button (Mobile) */}
-          <button
-            onClick={handleAddToCart}
-            disabled={isAdding}
-            className={`md:hidden flex items-center gap-2 px-4 py-2 rounded-full 
-                       text-sm font-semibold transition-all duration-200 
-                       ${
-                         inCart
-                           ? "bg-red-500 text-white hover:bg-red-600"
-                           : "bg-[#277475] text-white hover:bg-[#1d4f2f]"
-                       }`}
-          >
-            {inCart ? (
-              <>
-                <Trash2 className="w-4 h-4" />
-                Retirer
-              </>
-            ) : isAdding ? (
-              <>
-                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                Ajout...
-              </>
-            ) : (
-              <>
-                <ShoppingCart className="w-4 h-4" />
-                Ajouter
-              </>
-            )}
-          </button>
+          <PurchaseAction bouquet={bouquet} variant="card-inline" />
         </div>
       </div>
     </Link>

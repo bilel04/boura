@@ -1,16 +1,20 @@
+import { Transform, Type } from 'class-transformer';
 import {
+  ArrayUnique,
+  IsArray,
   IsString,
+  MaxLength,
   MinLength,
   IsUUID,
   IsNumber,
   Min,
   IsOptional,
   IsBoolean,
-  IsArray,
-  IsUrl,
   IsEnum,
+  ValidateNested,
 } from 'class-validator';
 import { BouquetStatus } from '../entities/bouquet.entity';
+import { BouquetImagesDto } from './create-bouquet.dto';
 
 export class UpdateBouquetDto {
   @IsUUID('4', { message: 'Category ID doit être un UUID valide' })
@@ -34,14 +38,36 @@ export class UpdateBouquetDto {
   @IsOptional()
   price?: number;
 
-  @IsArray()
-  @IsUrl({}, { each: true, message: "Chaque URL d'image doit être valide" })
+  // null retire le prix d'origine
+  @IsNumber()
+  @Min(0, { message: "Le prix d'origine doit être positif" })
   @IsOptional()
-  images?: {
-    main?: string;
-    gallery?: string[];
-    thumbnail?: string;
-  };
+  compareAtPrice?: number | null;
+
+  // Vide ou espaces = aucun badge
+  @Transform(({ value }) =>
+    typeof value === 'string' ? value.trim() || null : value,
+  )
+  @IsString()
+  @MaxLength(30, { message: "L'étiquette ne doit pas dépasser 30 caractères" })
+  @IsOptional()
+  badge?: string | null;
+
+  @ValidateNested()
+  @Type(() => BouquetImagesDto)
+  @IsOptional()
+  images?: BouquetImagesDto;
+
+  // Remplace les couleurs du bouquet ; [] les retire toutes, absent = inchangées
+  @IsArray()
+  @ArrayUnique({ message: 'Une couleur ne peut être choisie qu\'une fois' })
+  @IsUUID('4', { each: true, message: 'Chaque couleur doit être un identifiant valide' })
+  @IsOptional()
+  colorIds?: string[];
+
+  @IsBoolean()
+  @IsOptional()
+  sameDayDelivery?: boolean;
 
   @IsBoolean()
   @IsOptional()

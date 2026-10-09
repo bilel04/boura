@@ -11,7 +11,14 @@ import {
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
-import { BouquetsService, BOUQUET_SORT_OPTIONS, BouquetSortBy } from './bouquets.service';
+import {
+  BouquetsService,
+  BOUQUET_SORT_OPTIONS,
+  BouquetFilters,
+  BouquetSortBy,
+} from './bouquets.service';
+import { parsePriceRanges } from './effective-price';
+import { MAX_PAGE_SIZE, positiveInt } from './pagination';
 import { CreateBouquetDto } from './dto/create-bouquet.dto';
 import { UpdateBouquetDto } from './dto/update-bouquet.dto';
 import { AddCompositionDto } from './dto/add-composition.dto';
@@ -24,6 +31,35 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { Role } from '../users/entities/user.entity';
 import { ApiQuery } from '@nestjs/swagger/dist/decorators/api-query.decorator';
 import { ApiOperation } from '@nestjs/swagger/dist/decorators/api-operation.decorator';
+
+// Slugs de couleurs de la query string (`colors[]=rose`), sans doublons ni valeurs vides.
+// Un slug inconnu ne correspond à aucun bouquet, il n'est pas une erreur : la liste
+// des couleurs est gérée dans l'admin et peut changer sous un lien déjà partagé.
+function parseColorSlugs(raw?: string | string[]): string[] {
+  if (raw === undefined) return [];
+  return [...new Set([raw].flat().filter((slug) => slug.length > 0))];
+}
+
+// Filtres de la query string, lus de la même façon pour la liste et les facettes
+function parseFilters(
+  search?: string,
+  categories?: string | string[],
+  minPrice?: number,
+  maxPrice?: number,
+  priceRanges?: string | string[],
+  deliverableToday?: string,
+  colors?: string | string[],
+): BouquetFilters {
+  return {
+    search,
+    categories: categories ? [categories].flat() : undefined,
+    minPrice: minPrice ? Number(minPrice) : undefined,
+    maxPrice: maxPrice ? Number(maxPrice) : undefined,
+    priceRanges: parsePriceRanges(priceRanges),
+    deliverableToday: deliverableToday === 'true' ? true : undefined,
+    colors: parseColorSlugs(colors),
+  };
+}
 
 // ========================================
 // ROUTES PUBLIQUES (Frontend Client)
@@ -54,9 +90,32 @@ export class BouquetsPublicController {
   @ApiQuery({ name: 'minPrice', required: false, type: Number })
   @ApiQuery({ name: 'maxPrice', required: false, type: Number })
   @ApiQuery({
+    name: 'priceRanges',
+    required: false,
+    isArray: true,
+    type: String,
+    description: 'Tranches "min-max" combinées en OU, bornes incluses : "0-60", "100-"',
+  })
+  @ApiQuery({
+    name: 'deliverableToday',
+    required: false,
+    type: Boolean,
+    description: "`true` : bouquets livrables le jour même (aucun après l'heure limite).",
+  })
+  @ApiQuery({
+    name: 'colors',
+    required: false,
+    isArray: true,
+    type: String,
+    description:
+      "Slugs de couleurs (GET /colors) combinés en OU : un bouquet qui porte au moins l'une d'elles.",
+  })
+  @ApiQuery({
     name: 'sortBy',
     required: false,
-    enum: ['price_asc', 'price_desc', 'name_asc', 'name_desc', 'newest'],
+    enum: BOUQUET_SORT_OPTIONS,
+    description:
+      '`popular` : bouquets les plus commandés ; se comporte comme `newest` tant que les commandes sont trop peu nombreuses.',
   })
   async findAll(
     @Query('page') page: number = 1,
@@ -66,22 +125,46 @@ export class BouquetsPublicController {
     @Query('minPrice') minPrice?: number,
     @Query('maxPrice') maxPrice?: number,
     @Query('sortBy') sortBy?: string,
+    @Query('priceRanges') priceRanges?: string | string[],
+    @Query('deliverableToday') deliverableToday?: string,
+    @Query('colors') colors?: string | string[],
   ) {
     return this.bouquetsService.findAllPaginated({
-      page: Number(page),
-      limit: Number(limit),
-      search,
-      categories: Array.isArray(categories)
-        ? categories
-        : categories
-          ? [categories]
-          : undefined,
-      minPrice: minPrice ? Number(minPrice) : undefined,
-      maxPrice: maxPrice ? Number(maxPrice) : undefined,
+      page: positiveInt(page, 1),
+      limit: positiveInt(limit, 10, MAX_PAGE_SIZE),
+      ...parseFilters(search, categories, minPrice, maxPrice, priceRanges, deliverableToday, colors),
       sortBy: (BOUQUET_SORT_OPTIONS as readonly string[]).includes(sortBy ?? '')
         ? (sortBy as BouquetSortBy)
         : undefined,
     });
+  }
+
+  @Public()
+  @Get('facets')
+  @ApiOperation({
+    summary: 'Compteurs par catégorie et par tranche de prix, pour les filtres de la liste',
+    description:
+      'Mêmes filtres que GET /bouquets. Le compteur d\'un groupe ignore le filtre de ce groupe et applique les autres.',
+  })
+  @ApiQuery({ name: 'search', required: false, type: String })
+  @ApiQuery({ name: 'categories', required: false, isArray: true, type: String })
+  @ApiQuery({ name: 'minPrice', required: false, type: Number })
+  @ApiQuery({ name: 'maxPrice', required: false, type: Number })
+  @ApiQuery({ name: 'priceRanges', required: false, isArray: true, type: String })
+  @ApiQuery({ name: 'deliverableToday', required: false, type: Boolean })
+  @ApiQuery({ name: 'colors', required: false, isArray: true, type: String })
+  async getFacets(
+    @Query('search') search?: string,
+    @Query('categories') categories?: string[],
+    @Query('minPrice') minPrice?: number,
+    @Query('maxPrice') maxPrice?: number,
+    @Query('priceRanges') priceRanges?: string | string[],
+    @Query('deliverableToday') deliverableToday?: string,
+    @Query('colors') colors?: string | string[],
+  ) {
+    return this.bouquetsService.getFacets(
+      parseFilters(search, categories, minPrice, maxPrice, priceRanges, deliverableToday, colors),
+    );
   }
 
   @Public()
@@ -139,8 +222,8 @@ export class BouquetsAdminController {
     @Query('order') order?: 'ASC' | 'DESC',
   ) {
     return this.bouquetsService.findAllAdmin({
-      page: Number(page),
-      limit: Number(limit),
+      page: positiveInt(page, 1),
+      limit: positiveInt(limit, 10, MAX_PAGE_SIZE),
       search,
       status,
       categoryId,
@@ -159,7 +242,11 @@ export class BouquetsAdminController {
     @Query('page') page: number = 1,
     @Query('limit') limit: number = 10,
   ) {
-    return this.bouquetsService.searchAdmin(q, Number(page), Number(limit));
+    return this.bouquetsService.searchAdmin(
+      q,
+      positiveInt(page, 1),
+      positiveInt(limit, 10, MAX_PAGE_SIZE),
+    );
   }
 
   @Get(':id')

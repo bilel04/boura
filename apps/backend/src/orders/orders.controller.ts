@@ -32,6 +32,7 @@ import { ApplyDiscountDto } from './dto/apply-discount.dto';
 import { ConfirmDraftWithItemsDto } from './dto/confirm-draft-with-items.dto';
 import { CreateWalkInOrderDto } from './dto/create-walk-in-order.dto';
 import { DailyPaymentsSummaryDto } from './dto/daily-payment.dto';
+import { OrderingEnabledGuard } from '../common/ordering-enabled.guard';
 
 // ========================================
 // ROUTES PUBLIQUES (Frontend Client)
@@ -41,6 +42,7 @@ export class OrdersPublicController {
   constructor(private readonly ordersService: OrdersService) {}
 
   @Public()
+  @UseGuards(OrderingEnabledGuard)
   @Post()
   @HttpCode(HttpStatus.CREATED)
   async create(@Body() createOrderDto: CreateOrderDto): Promise<Order> {

@@ -1,80 +1,54 @@
-'use client';
+"use client";
 
-import Link from 'next/link';
-import { useCategories } from '@/hooks/use-categories';
+import { Flower2 } from "lucide-react";
+import Image from "next/image";
+import Link from "next/link";
+import { useCategories } from "@/hooks/use-categories";
 
-// Mapping émojis par catégorie (optionnel)
-const categoryEmojis: Record<string, string> = {
-  'mariage': '🌹',
-  'anniversaire': '🎂',
-  'saint-valentin': '💝',
-  'fete-des-meres': '👩',
-  'deuil': '🕊️',
-  'entreprise': '🏢',
-};
-
+// The occasions of the catalogue, as a row of round photos.
 export function QuickCategories() {
   const { data: categories, isLoading } = useCategories();
 
   if (isLoading) {
     return (
-      <div className="bg-gray-50 py-4 border-b border-gray-200">
-        <div className="container mx-auto px-4">
-          <div className="flex gap-3 overflow-x-auto">
-            {[1, 2, 3, 4, 5, 6].map((i) => (
-              <div
-                key={i}
-                className="h-9 w-32 bg-gray-200 rounded-full animate-pulse flex-shrink-0"
-              />
-            ))}
-          </div>
-        </div>
+      <div className="flex gap-4 overflow-x-auto no-scrollbar pt-10 md:gap-8">
+        {[1, 2, 3, 4, 5].map((i) => (
+          <div key={i} className="size-26 shrink-0 animate-pulse rounded-full bg-soft" />
+        ))}
       </div>
     );
   }
 
-  if (!categories || categories.length === 0) {
+  const active = categories
+    ?.filter((category) => category.isActive)
+    .sort((a, b) => a.displayOrder - b.displayOrder);
+
+  if (!active || active.length === 0) {
     return null;
   }
 
   return (
-    <div className="bg-gray-50 py-4 border-b border-gray-200">
-      <div className="container mx-auto px-4">
-        {/* Scroll horizontal avec masquage scrollbar */}
-        <div
-          className="flex gap-3 overflow-x-auto scrollbar-hide"
-          style={{
-            WebkitOverflowScrolling: 'touch',
-            scrollbarWidth: 'none',
-            msOverflowStyle: 'none',
-          }}
+    <nav
+      aria-label="Occasions"
+      className="flex gap-4 overflow-x-auto no-scrollbar pt-10 pb-2 md:gap-8"
+    >
+      {active.map((category, index) => (
+        <Link
+          key={category.id}
+          href={`/bouquets?category=${category.slug}`}
+          style={{ animationDelay: `${index * 80}ms` }}
+          className="group flex w-29 shrink-0 animate-fade-in-scale flex-col items-center gap-2.5 text-center text-[15px] font-medium text-foreground transition-colors hover:text-brand-dark motion-reduce:animate-none"
         >
-          {categories
-            .filter((cat) => cat.isActive)
-            .sort((a, b) => a.displayOrder - b.displayOrder)
-            .map((category) => {
-              const emoji = categoryEmojis[category.slug] || '🌸';
-              
-              return (
-                <Link
-                  key={category.id}
-                  href={`/bouquets?category=${category.slug}`}
-                  className="inline-flex items-center gap-2 px-4 py-2 bg-white border-2 border-gray-200 rounded-full text-gray-900 font-semibold text-sm whitespace-nowrap transition-all duration-200 hover:border-[#277475] hover:bg-[#277475] hover:text-white flex-shrink-0"
-                >
-                  <span className="text-base">{emoji}</span>
-                  <span>{category.name}</span>
-                </Link>
-              );
-            })}
-        </div>
-      </div>
-
-      {/* CSS pour masquer scrollbar */}
-      <style jsx>{`
-        .scrollbar-hide::-webkit-scrollbar {
-          display: none;
-        }
-      `}</style>
-    </div>
+          <span className="relative flex size-26 items-center justify-center overflow-hidden rounded-full bg-soft text-brand-dark transition-transform duration-300 group-hover:scale-105 motion-reduce:transition-none">
+            {category.imageUrl ? (
+              <Image src={category.imageUrl} alt="" fill sizes="104px" className="object-cover" />
+            ) : (
+              <Flower2 aria-hidden className="size-8" />
+            )}
+          </span>
+          {category.name}
+        </Link>
+      ))}
+    </nav>
   );
 }

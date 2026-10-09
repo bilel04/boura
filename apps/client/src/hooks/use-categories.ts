@@ -13,10 +13,21 @@ export interface Category {
   updatedAt: string;
 }
 
-export function useCategories() {
+/** Catégorie telle que la renvoie la liste `/categories` (pas `/categories/:slug`). */
+export interface CategoryListItem extends Category {
+  /** Nombre de bouquets disponibles. */
+  bouquetCount: number;
+  /** Plus petit prix parmi ces bouquets, `null` si aucun prix n'est connu. */
+  minPrice: number | null;
+}
+
+// `fresh` : relire la liste à chaque arrivée sur la page, même si l'en-tête l'a
+// déjà mise en cache. Les compteurs suivent alors l'état réel des bouquets.
+export function useCategories({ fresh = false }: { fresh?: boolean } = {}) {
   return useQuery({
     queryKey: ["categories"],
-    queryFn: () => get<Category[]>("/categories"),
+    queryFn: () => get<CategoryListItem[]>("/categories"),
+    ...(fresh && { refetchOnMount: "always" as const }),
   });
 }
 

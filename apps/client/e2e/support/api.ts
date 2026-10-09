@@ -1,0 +1,258 @@
+import type { Page, Route } from "@playwright/test";
+import type { CategoryListItem } from "../../src/hooks/use-categories";
+import type { DeliveryZone } from "../../src/hooks/use-delivery-zones";
+import {
+  DeliveryType,
+  OrderStatus,
+  PaymentStatus,
+  type Bouquet,
+  type BouquetFacets,
+  type CreateOrderDTO,
+  type Order,
+} from "../../src/lib/api/types";
+import { MOCK_API_URL } from "./env";
+
+// Served by the app itself, so next/image needs no remote host.
+const IMAGE = "/web-app-manifest-512x512.png";
+const DATE = "2026-01-15T10:00:00.000Z";
+
+function bouquet(
+  n: number,
+  name: string,
+  price: number,
+  isFeatured: boolean,
+  categoryId: string,
+): Bouquet {
+  return {
+    id: `b${n}`,
+    name,
+    slug: name.toLowerCase().replace(/[^a-z]+/g, "-"),
+    description: `Description du bouquet ${name}.`,
+    images: { main: IMAGE },
+    isFeatured,
+    status: "available",
+    isAvailable: true,
+    categoryId,
+    compositions: [],
+    price,
+    effectivePrice: price,
+    createdAt: DATE,
+  };
+}
+
+export const BOUQUETS: Bouquet[] = [
+  bouquet(1, "Rosee du Matin", 89, true, "c1"),
+  // Promotion : prix d'origine barré et étiquette libre. Pas de « Nouveau » : il
+  // dépend de la date du jour et rendrait les captures instables.
+  { ...bouquet(2, "Champetre", 65, true, "c1"), compareAtPrice: 85, badge: "Vase offert" },
+  // Annoncé pour une livraison le jour même ; l'API en juge à chaque requête (heure limite).
+  { ...bouquet(3, "Tendresse", 75, true, "c1"), deliverableToday: true },
+  bouquet(4, "Eclat Royal", 120, false, "c2"),
+];
+
+// The count and starting price come from BOUQUETS, as the backend derives them.
+function category(n: number, name: string, slug: string): CategoryListItem {
+  const prices = BOUQUETS.filter((b) => b.categoryId === `c${n}`).map((b) => b.effectivePrice!);
+  return {
+    id: `c${n}`,
+    name,
+    slug,
+    description: `Bouquets pour ${name.toLowerCase()}.`,
+    imageUrl: IMAGE,
+    displayOrder: n,
+    isActive: true,
+    createdAt: DATE,
+    updatedAt: DATE,
+    bouquetCount: prices.length,
+    minPrice: prices.length > 0 ? Math.min(...prices) : null,
+  };
+}
+
+export const CATEGORIES: CategoryListItem[] = [
+  category(1, "Mariage", "mariage"),
+  category(2, "Anniversaire", "anniversaire"),
+  // No available bouquet: the card shows no count line.
+  category(3, "Fête des Mères", "fete-des-meres"),
+];
+
+// The bands the backend serves; the counts are derived from BOUQUETS, unfiltered.
+const PRICE_BANDS = [
+  { range: "0-59.99", label: "Moins de 60 DT", min: 0, max: 59.99 },
+  { range: "60-99.99", label: "60 – 100 DT", min: 60, max: 99.99 },
+  { range: "100-", label: "Plus de 100 DT", min: 100, max: Infinity },
+];
+
+// Colours the shop owner entered, by bouquet id (the list does not return them).
+// The first bouquet carries two: it counts in both.
+const COLORS = [
+  { id: "k1", name: "Rose", slug: "rose", hex: "#F48FB1" },
+  { id: "k2", name: "Blanc", slug: "blanc", hex: "#FFFFFF" },
+];
+const BOUQUET_COLORS: Record<string, string[]> = {
+  [BOUQUETS[0].id]: ["rose", "blanc"],
+  [BOUQUETS[2].id]: ["rose"],
+};
+export const hasColor = (b: Bouquet, slugs: string[]) =>
+  slugs.some((slug) => BOUQUET_COLORS[b.id]?.includes(slug));
+
+export const FACETS: BouquetFacets = {
+  categories: ["c1", "c2"].map((id) => ({
+    id,
+    count: BOUQUETS.filter((b) => b.categoryId === id).length,
+  })),
+  priceRanges: PRICE_BANDS.map(({ range, label, min, max }) => ({
+    range,
+    label,
+    count: BOUQUETS.filter((b) => b.effectivePrice! >= min && b.effectivePrice! <= max).length,
+  })),
+  deliverableToday: BOUQUETS.filter((b) => b.deliverableToday).length,
+  colors: COLORS.map((color) => ({
+    ...color,
+    count: BOUQUETS.filter((b) => hasColor(b, [color.slug])).length,
+  })),
+  // Too few orders to rank on: the page keeps "Plus récents" first.
+  popularEnabled: false,
+};
+
+export const ZONES: DeliveryZone[] = [
+  { id: "z1", name: "Houmt Souk", price: 7, description: "Centre", isActive: true },
+  { id: "z2", name: "Midoun", price: 10, description: "Est de l'île", isActive: true },
+];
+
+export const ORDER_NUMBER = "BOU-20260115-001";
+export const ORDER_TOKEN = "e2e-token";
+
+function order(dto: CreateOrderDTO): Order {
+  const totalAmount = dto.items.reduce((sum, i) => sum + i.quantity * i.unitPrice, 0);
+  const deliveryPrice = ZONES.find((z) => z.name === dto.deliveryZone)?.price ?? 0;
+  return {
+    ...dto,
+    id: "o1",
+    orderNumber: ORDER_NUMBER,
+    verificationToken: ORDER_TOKEN,
+    status: OrderStatus.PENDING,
+    paymentStatus: PaymentStatus.PENDING,
+    totalAmount,
+    deliveryPrice,
+    finalAmount: totalAmount + deliveryPrice,
+    createdAt: DATE,
+    updatedAt: DATE,
+  };
+}
+
+export const SAMPLE_ORDER = order({
+  customerName: "Mohamed Ben Ahmed",
+  customerEmail: "client@example.com",
+  customerPhone: "23 345 678",
+  deliveryType: DeliveryType.LIVRAISON,
+  deliveryAddress: "12 rue des Jasmins",
+  deliveryZone: "Houmt Souk",
+  deliveryDate: "2026-02-14",
+  deliveryTime: "09:00-12:00",
+  items: [
+    {
+      productType: "BOUQUET",
+      bouquetId: "b1",
+      bouquetName: BOUQUETS[0].name,
+      bouquetImage: IMAGE,
+      quantity: 2,
+      unitPrice: 89,
+    },
+  ],
+});
+
+export interface MockApi {
+  /** Bodies of the orders the page submitted. */
+  createdOrders: CreateOrderDTO[];
+  /** Calls the mock had no answer for; a test should end with none. */
+  unhandled: string[];
+  /** What GET /shop-info answers; a test may change it before loading a page. */
+  shopInfo: Record<string, string>;
+}
+
+export async function mockApi(page: Page): Promise<MockApi> {
+  const api: MockApi = {
+    createdOrders: [],
+    unhandled: [],
+    shopInfo: {
+      phone: "+216 27 273 760",
+      email: "contact@boura.tn",
+      address: "Midoun Center, Midoun\nDjerba, Tunisie",
+      hours: "Lundi - Samedi : 9h - 18h\nDimanche : 10h - 18h",
+      instagram: "https://www.instagram.com/boura_by_cha",
+      facebook: "https://www.facebook.com/EntretienJardinVentePlanteDecor",
+    },
+  };
+  let lastOrder = SAMPLE_ORDER;
+
+  await page.route(`${MOCK_API_URL}/**`, async (route: Route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname.replace(/^\/api/, "");
+    const key = `${request.method()} ${path}`;
+    const json = (body: unknown, status = 200) => route.fulfill({ status, json: body });
+
+    if (key === "GET /bouquets/featured") return json(BOUQUETS.filter((b) => b.isFeatured));
+    if (key === "GET /bouquets/facets") return json(FACETS);
+    if (key === "GET /bouquets") {
+      const query = new URL(request.url()).searchParams;
+      const deliverableOnly = query.get("deliverableToday") === "true";
+      const colors = query.getAll("colors[]");
+      const data = BOUQUETS.filter(
+        (b) =>
+          (!deliverableOnly || b.deliverableToday) && (colors.length === 0 || hasColor(b, colors)),
+      );
+      return json({
+        data,
+        pagination: { page: 1, limit: data.length, total: data.length, totalPages: 1, hasMore: false },
+      });
+    }
+    if (path.startsWith("/bouquets/slug/") && request.method() === "GET") {
+      const found = BOUQUETS.find((b) => b.slug === path.split("/").pop());
+      // The page of one bouquet also carries its category and colours; the list does not
+      const detail = found && {
+        ...found,
+        category: CATEGORIES.find((c) => c.id === found.categoryId),
+        colors: COLORS.filter((color) => hasColor(found, [color.slug])),
+      };
+      return detail
+        ? json(detail)
+        : json({ statusCode: 404, message: "Bouquet introuvable", error: "Not Found" }, 404);
+    }
+    if (key === "GET /categories") return json(CATEGORIES);
+    if (key === "GET /delivery-zones") return json(ZONES);
+    if (key === "GET /shop-info") return json(api.shopInfo);
+    if (key === "GET /settings") return json({ newBadgeDays: 30 });
+    if (key === "POST /orders") {
+      const dto = request.postDataJSON() as CreateOrderDTO;
+      api.createdOrders.push(dto);
+      lastOrder = order(dto);
+      return json(lastOrder, 201);
+    }
+    if (key === `GET /orders/number/${ORDER_NUMBER}` || key === "GET /orders/verify") return json(lastOrder);
+    if (key === "POST /email") return json({ success: true, message: "Message envoyé" });
+
+    api.unhandled.push(key);
+    return json({ statusCode: 404, message: `Mock API: ${key}`, error: "Not Found" }, 404);
+  });
+
+  // The home hero is hot-linked from Unsplash, and the image optimizer stalls
+  // some first requests on a cold server: answer both with a local file.
+  for (const pattern of ["https://images.unsplash.com/**", "**/_next/image?**"]) {
+    await page.route(pattern, (route) => route.fulfill({ path: "public/web-app-manifest-512x512.png" }));
+  }
+
+  return api;
+}
+
+/** Marks cookie consent as already given, so the banner stays out of the way. */
+export async function dismissCookieBanner(page: Page) {
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      "cookie-consent",
+      JSON.stringify({
+        state: { hasConsented: true, preferences: { necessary: true, analytics: false, marketing: false } },
+        version: 0,
+      }),
+    );
+  });
+}

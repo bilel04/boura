@@ -1,4 +1,6 @@
-export type BouquetStatus = 'available' | 'on_order' | 'out_of_stock';
+import type { ColorSwatch } from '@/types/color';
+
+export type BouquetStatus ='available' | 'on_order' | 'out_of_stock';
 
 export const PAGE_SIZE_BOUQUET = 10;
 
@@ -24,11 +26,17 @@ export interface Bouquet {
   name: string;
   description: string;
   price?: number;
+  // Prix d'origine (barré) et étiquette libre
+  compareAtPrice?: number | null;
+  badge?: string | null;
   calculatedPrice: number;
   status: BouquetStatus;
+  // Interrupteur « Livrable le jour même » ; le client ne voit le badge qu'avant l'heure limite
+  sameDayDelivery: boolean;
   isFeatured: boolean;
   category: BouquetCategory;
   categoryId: string;
+  colors?: ColorSwatch[];
   compositions: BouquetComposition[];
   images?: {
     main?: string;

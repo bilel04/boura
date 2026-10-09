@@ -34,8 +34,19 @@ export interface Bouquet {
   status: BouquetStatus;
   isAvailable: boolean;
   categoryId: string;
+  // Chargés par la fiche (GET /bouquets/slug/:slug), pas par la liste
+  category?: { id: string; name: string; slug: string };
+  colors?: { id: string; name: string; slug: string; hex: string }[];
   compositions: BouquetComposition[];
   price?: number;
+  // Prix saisi, sinon somme des compositions. Calculé par l'API.
+  effectivePrice?: number;
+  // Prix d'origine à barrer et étiquette libre (« Vase offert »), réglés dans l'admin
+  compareAtPrice?: number | string | null;
+  badge?: string | null;
+  // Vrai tant que le bouquet est annoncé pour une livraison le jour même. L'API le
+  // calcule à chaque requête (heure limite comprise) : le client n'en garde aucune copie.
+  deliverableToday?: boolean;
   createdAt: string;
   updatedAt?: string;
 }
@@ -48,7 +59,50 @@ export interface GetBouquetsParams {
   categories?: string[];
   minPrice?: number;
   maxPrice?: number;
-  sortBy?: "price_asc" | "price_desc" | "name_asc" | "name_desc" | "newest";
+  // Tranches "min-max" combinées en OU, bornes incluses : "60-99.99", "100-"
+  priceRanges?: string[];
+  // Uniquement les bouquets livrables le jour même ; absent = pas de filtre
+  deliverableToday?: boolean;
+  // Slugs de couleur combinés en OU ; un bouquet à deux couleurs suffit d'en avoir une
+  colors?: string[];
+  sortBy?:
+    | "price_asc"
+    | "price_desc"
+    | "name_asc"
+    | "name_desc"
+    | "newest"
+    // Les plus commandés ; l'API le traite comme "newest" tant que les commandes sont trop peu nombreuses
+    | "popular";
+}
+
+// Filtres communs à la liste et aux facettes
+export type GetBouquetFacetsParams = Pick<
+  GetBouquetsParams,
+  "search" | "categories" | "minPrice" | "maxPrice" | "priceRanges" | "deliverableToday" | "colors"
+>;
+
+// Couleur telle que le gérant la saisit : le nom, l'hexa et l'ordre viennent de l'API
+export interface ColorFacet {
+  id: string;
+  name: string;
+  slug: string;
+  hex: string;
+  count: number;
+}
+
+// Compteurs à côté de chaque filtre. Une catégorie absente de `categories` compte 0.
+export interface BouquetFacets {
+  categories: { id: string; count: number }[];
+  // Les tranches viennent de l'API, avec leur libellé : `range` s'envoie tel quel
+  // dans `priceRanges`.
+  priceRanges: { range: string; label: string; count: number }[];
+  // Bouquets livrables le jour même pour les autres filtres ; 0 après l'heure limite
+  deliverableToday: number;
+  // Couleurs actives portées par au moins un bouquet retenu, dans l'ordre d'affichage ;
+  // vide tant qu'aucun bouquet n'a de couleur. Un bouquet à deux couleurs compte dans chacune.
+  colors: ColorFacet[];
+  // Vrai quand assez de commandes ont été passées pour que le tri "popular" ait un sens
+  popularEnabled: boolean;
 }
 
 export interface PaginatedResponse<T> {
@@ -72,6 +126,11 @@ export interface BouquetCardProps {
   isFeatured: boolean;
   isAvailable: boolean;
   slug: string;
+  // Prix d'origine barré, quand il dépasse `price`
+  compareAtPrice?: number;
+  badge?: string;
+  isNew?: boolean;
+  deliverableToday?: boolean;
 }
 
 export interface CheckoutFormData {

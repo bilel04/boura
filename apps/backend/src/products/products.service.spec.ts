@@ -1,11 +1,11 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { getRepositoryToken } from '@nestjs/typeorm';
+import { DataSource } from 'typeorm';
 
 import { ProductsService } from './products.service';
 import { Product } from './entities/product.entity';
 import { StockMovement } from './entities/stock-movements/stock-movements.entity';
-import { RedisService } from '../redis/redis.service';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -64,10 +64,8 @@ const mockStockMovementsRepo = {
   find: jest.fn(),
 };
 
-const mockRedisService = {
-  get: jest.fn().mockResolvedValue(null),
-  set: jest.fn().mockResolvedValue(undefined),
-  del: jest.fn().mockResolvedValue(undefined),
+const mockDataSource = {
+  query: jest.fn(),
 };
 
 // ── Suite ─────────────────────────────────────────────────────────────────────
@@ -83,7 +81,7 @@ describe('ProductsService', () => {
         ProductsService,
         { provide: getRepositoryToken(Product), useValue: mockProductsRepo },
         { provide: getRepositoryToken(StockMovement), useValue: mockStockMovementsRepo },
-        { provide: RedisService, useValue: mockRedisService },
+        { provide: DataSource, useValue: mockDataSource },
       ],
     }).compile();
 
@@ -93,29 +91,16 @@ describe('ProductsService', () => {
   // ── findOne() ─────────────────────────────────────────────────────────────
 
   describe('findOne()', () => {
-    it('retourne le produit depuis le cache si disponible', async () => {
-      const cached = makeProduct();
-      mockRedisService.get.mockResolvedValue(cached);
-
-      const result = await service.findOne('prod-uuid');
-
-      expect(result).toEqual(cached);
-      expect(mockProductsRepo.findOne).not.toHaveBeenCalled();
-    });
-
-    it('interroge la DB et met en cache si cache miss', async () => {
-      mockRedisService.get.mockResolvedValue(null);
+    it('lit le produit en base', async () => {
       const product = makeProduct();
       mockProductsRepo.findOne.mockResolvedValue(product);
 
       const result = await service.findOne('prod-uuid');
 
       expect(result).toEqual(product);
-      expect(mockRedisService.set).toHaveBeenCalledWith('product:prod-uuid', product, 600);
     });
 
     it('lève NotFoundException si le produit est introuvable', async () => {
-      mockRedisService.get.mockResolvedValue(null);
       mockProductsRepo.findOne.mockResolvedValue(null);
 
       await expect(service.findOne('bad-uuid')).rejects.toThrow(NotFoundException);
@@ -125,18 +110,7 @@ describe('ProductsService', () => {
   // ── findAll() ─────────────────────────────────────────────────────────────
 
   describe('findAll()', () => {
-    it('retourne le résultat depuis le cache si disponible', async () => {
-      const cached = { data: [makeProduct()], total: 1, page: 1, limit: 5, totalPages: 1 };
-      mockRedisService.get.mockResolvedValue(cached);
-
-      const result = await service.findAll({ page: 1, limit: 5 });
-
-      expect(result).toEqual(cached);
-      expect(mockProductsRepo.createQueryBuilder).not.toHaveBeenCalled();
-    });
-
-    it('construit la query et met en cache sur cache miss', async () => {
-      mockRedisService.get.mockResolvedValue(null);
+    it('construit la query et renvoie la page', async () => {
       const products = [makeProduct()];
       const qb = makeQb({ getManyAndCount: jest.fn().mockResolvedValue([products, 1]) });
       mockProductsRepo.createQueryBuilder.mockReturnValue(qb);
@@ -145,15 +119,9 @@ describe('ProductsService', () => {
 
       expect(result.data).toEqual(products);
       expect(result.total).toBe(1);
-      expect(mockRedisService.set).toHaveBeenCalledWith(
-        expect.stringContaining('products:list:'),
-        expect.objectContaining({ data: products }),
-        300,
-      );
     });
 
     it('applique le filtre search sur name et description', async () => {
-      mockRedisService.get.mockResolvedValue(null);
       const qb = makeQb();
       mockProductsRepo.createQueryBuilder.mockReturnValue(qb);
 
@@ -166,7 +134,6 @@ describe('ProductsService', () => {
     });
 
     it('applique les filtres minPrice et maxPrice', async () => {
-      mockRedisService.get.mockResolvedValue(null);
       const qb = makeQb();
       mockProductsRepo.createQueryBuilder.mockReturnValue(qb);
 
@@ -183,7 +150,6 @@ describe('ProductsService', () => {
     });
 
     it('calcule correctement totalPages', async () => {
-      mockRedisService.get.mockResolvedValue(null);
       const qb = makeQb({ getManyAndCount: jest.fn().mockResolvedValue([[], 23]) });
       mockProductsRepo.createQueryBuilder.mockReturnValue(qb);
 
@@ -225,25 +191,12 @@ describe('ProductsService', () => {
 
       expect(mockStockMovementsRepo.save).not.toHaveBeenCalled();
     });
-
-    it('invalide les clés cache admin, low_stock et stats', async () => {
-      const product = makeProduct();
-      mockProductsRepo.create.mockReturnValue(product);
-      mockProductsRepo.save.mockResolvedValue(product);
-
-      await service.create(dto);
-
-      expect(mockRedisService.del).toHaveBeenCalledWith('products:admin');
-      expect(mockRedisService.del).toHaveBeenCalledWith('products:low_stock');
-      expect(mockRedisService.del).toHaveBeenCalledWith('products:stats');
-    });
   });
 
   // ── update() ──────────────────────────────────────────────────────────────
 
   describe('update()', () => {
-    it('met à jour le produit et invalide le cache individuel', async () => {
-      mockRedisService.get.mockResolvedValue(null);
+    it('met à jour le produit', async () => {
       const product = makeProduct();
       mockProductsRepo.findOne.mockResolvedValue(product);
       mockProductsRepo.update.mockResolvedValue(undefined);
@@ -251,11 +204,9 @@ describe('ProductsService', () => {
       await service.update('prod-uuid', { name: 'Nouveau nom' });
 
       expect(mockProductsRepo.update).toHaveBeenCalledWith('prod-uuid', { name: 'Nouveau nom' });
-      expect(mockRedisService.del).toHaveBeenCalledWith('product:prod-uuid');
     });
 
     it('lève NotFoundException si le produit est introuvable', async () => {
-      mockRedisService.get.mockResolvedValue(null);
       mockProductsRepo.findOne.mockResolvedValue(null);
 
       await expect(service.update('bad-uuid', { name: 'x' })).rejects.toThrow(NotFoundException);
@@ -267,7 +218,6 @@ describe('ProductsService', () => {
 
   describe('remove()', () => {
     it('effectue un soft delete (isAvailable = false) sans supprimer la ligne', async () => {
-      mockRedisService.get.mockResolvedValue(null);
       mockProductsRepo.findOne.mockResolvedValue(makeProduct());
       mockProductsRepo.update.mockResolvedValue(undefined);
 
@@ -277,21 +227,9 @@ describe('ProductsService', () => {
     });
 
     it('lève NotFoundException si le produit est introuvable', async () => {
-      mockRedisService.get.mockResolvedValue(null);
       mockProductsRepo.findOne.mockResolvedValue(null);
 
       await expect(service.remove('bad-uuid')).rejects.toThrow(NotFoundException);
-    });
-
-    it('invalide les clés cache après soft delete', async () => {
-      mockRedisService.get.mockResolvedValue(null);
-      mockProductsRepo.findOne.mockResolvedValue(makeProduct());
-      mockProductsRepo.update.mockResolvedValue(undefined);
-
-      await service.remove('prod-uuid');
-
-      expect(mockRedisService.del).toHaveBeenCalledWith('product:prod-uuid');
-      expect(mockRedisService.del).toHaveBeenCalledWith('products:admin');
     });
   });
 
@@ -301,8 +239,9 @@ describe('ProductsService', () => {
     const ADMIN_ID = 'admin-uuid';
 
     beforeEach(() => {
-      mockRedisService.get.mockResolvedValue(null);
       mockProductsRepo.findOne.mockResolvedValue(makeProduct({ stockQuantity: 100 }));
+      // Stock au-dessus du seuil : la remise en vente des bouquets est vérifiée, sans bouquet éligible
+      mockDataSource.query.mockResolvedValue([]);
 
       const mockTxManager = {
         update: jest.fn().mockResolvedValue(undefined),
@@ -375,42 +314,63 @@ describe('ProductsService', () => {
         createdById: ADMIN_ID,
       });
     });
+
+    describe('remise en vente des bouquets', () => {
+      it('remet en vente les bouquets éligibles quand le stock repasse au seuil', async () => {
+        mockProductsRepo.findOne.mockResolvedValue(
+          makeProduct({ stockQuantity: 2, stockAlertThreshold: 10 }),
+        );
+        mockDataSource.query
+          .mockResolvedValueOnce([{ id: 'bouquet-1' }, { id: 'bouquet-2' }])
+          .mockResolvedValueOnce(undefined);
+
+        await service.updateStock('prod-uuid', { quantity: 20, operation: 'ADD' }, ADMIN_ID);
+
+        expect(mockDataSource.query).toHaveBeenCalledTimes(2);
+        expect(mockDataSource.query.mock.calls[0][1]).toEqual(['prod-uuid']);
+        expect(mockDataSource.query.mock.calls[1][0]).toContain(
+          "UPDATE bouquets SET status = 'available'",
+        );
+        expect(mockDataSource.query.mock.calls[1][1]).toEqual([['bouquet-1', 'bouquet-2']]);
+      });
+
+      it("ne modifie aucun bouquet quand aucun n'est éligible", async () => {
+        mockDataSource.query.mockResolvedValueOnce([]);
+
+        await service.updateStock('prod-uuid', { quantity: 20, operation: 'ADD' }, ADMIN_ID);
+
+        expect(mockDataSource.query).toHaveBeenCalledTimes(1);
+      });
+
+      it('ne cherche pas de bouquet quand le stock reste sous le seuil', async () => {
+        mockProductsRepo.findOne.mockResolvedValue(
+          makeProduct({ stockQuantity: 8, stockAlertThreshold: 10 }),
+        );
+
+        await service.updateStock('prod-uuid', { quantity: 5, operation: 'SET' }, ADMIN_ID);
+
+        expect(mockDataSource.query).not.toHaveBeenCalled();
+      });
+    });
   });
 
   // ── getStats() ────────────────────────────────────────────────────────────
 
   describe('getStats()', () => {
-    it('retourne le résultat depuis le cache si disponible', async () => {
-      const cached = { totalItems: 10, lowStockCount: 2, totalValue: 500 };
-      mockRedisService.get.mockResolvedValue(cached);
+    it('calcule les stats', async () => {
+      mockDataSource.query.mockResolvedValue([
+        { total_items: '20', low_stock_count: '3', total_value: '1500.00' },
+      ]);
 
       const result = await service.getStats();
 
-      expect(result).toEqual(cached);
-      expect(mockProductsRepo.count).not.toHaveBeenCalled();
-    });
-
-    it('calcule les stats et les met en cache sur cache miss', async () => {
-      mockRedisService.get.mockResolvedValue(null);
-      const qb = makeQb({
-        getCount: jest.fn().mockResolvedValue(3),
-        getRawOne: jest.fn().mockResolvedValue({ totalValue: '1500.00' }),
-      });
-      mockProductsRepo.count.mockResolvedValue(20);
-      mockProductsRepo.createQueryBuilder.mockReturnValue(qb);
-
-      const result = await service.getStats();
-
-      expect(result.totalItems).toBe(20);
-      expect(result.totalValue).toBe(1500);
-      expect(mockRedisService.set).toHaveBeenCalledWith('products:stats', expect.any(Object), 120);
+      expect(result).toEqual({ totalItems: 20, lowStockCount: 3, totalValue: 1500 });
     });
 
     it('retourne 0 si la query valeur totale retourne null', async () => {
-      mockRedisService.get.mockResolvedValue(null);
-      const qb = makeQb({ getRawOne: jest.fn().mockResolvedValue(null) });
-      mockProductsRepo.count.mockResolvedValue(0);
-      mockProductsRepo.createQueryBuilder.mockReturnValue(qb);
+      mockDataSource.query.mockResolvedValue([
+        { total_items: '0', low_stock_count: '0', total_value: null },
+      ]);
 
       const result = await service.getStats();
 

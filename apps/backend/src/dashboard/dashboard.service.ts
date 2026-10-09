@@ -1,15 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { PaymentStatus } from 'src/orders/enums/payment-status.enum';
 import { DataSource } from 'typeorm';
-import { RedisService } from '../redis/redis.service';
 import {
   DashboardStatsDto,
   RecentOrderDto,
   WeeklySaleDto,
 } from './dto/dashboard-stats.dto';
 
-const CACHE_KEY = 'dashboard:stats';
-const CACHE_TTL = 30;
 const WEEKLY_DAYS = 7;
 const RECENT_ORDERS_LIMIT = 5;
 
@@ -17,13 +14,9 @@ const RECENT_ORDERS_LIMIT = 5;
 export class DashboardService {
   constructor(
     private readonly dataSource: DataSource,
-    private readonly redisService: RedisService,
   ) {}
 
   async getStats(): Promise<DashboardStatsDto> {
-    const cached = await this.redisService.get(CACHE_KEY);
-    if (cached) return cached as DashboardStatsDto;
-
     // 4 lectures en parallele — aucun calcul dans le service
     const [snapshot, weeklySales, recentOrders] = await Promise.all([
       this.readDashboardStats(),
@@ -49,7 +42,6 @@ export class DashboardService {
       recentOrders,
     };
 
-    await this.redisService.set(CACHE_KEY, stats, CACHE_TTL);
     return stats;
   }
 

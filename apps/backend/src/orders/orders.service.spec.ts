@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { ConfigService } from '@nestjs/config';
 import { DataSource } from 'typeorm';
 
 import { OrdersService } from './orders.service';
@@ -9,7 +10,7 @@ import { Order, OrderStatus, DeliveryType } from './entities/order.entity';
 import { PaymentStatus } from './enums/payment-status.enum';
 import { OrderPayment } from './entities/order-payment.entity';
 import { DeliveryZonesService } from '../delivery-zones/delivery-zones.service';
-import { RedisService } from '../redis/redis.service';
+import { EmailService } from '../email/email.service';
 import {
   ORDER_CANCELLED_EVENT,
   OrderCancelledEvent,
@@ -91,14 +92,16 @@ const mockDataSource = {
   transaction: jest.fn(),
 };
 
-const mockRedisService = {
-  get: jest.fn().mockResolvedValue(null),
-  set: jest.fn().mockResolvedValue(undefined),
-  del: jest.fn().mockResolvedValue(undefined),
-};
-
 const mockEventEmitter = {
   emit: jest.fn(),
+};
+
+const mockEmailService = {
+  sendOrderConfirmation: jest.fn(),
+};
+
+const mockConfigService = {
+  get: jest.fn(),
 };
 
 // ── Suite ─────────────────────────────────────────────────────────────────────
@@ -116,8 +119,9 @@ describe('OrdersService', () => {
         { provide: getRepositoryToken(OrderPayment), useValue: mockOrderPaymentsRepo },
         { provide: DeliveryZonesService, useValue: mockDeliveryZonesService },
         { provide: DataSource, useValue: mockDataSource },
-        { provide: RedisService, useValue: mockRedisService },
         { provide: EventEmitter2, useValue: mockEventEmitter },
+        { provide: EmailService, useValue: mockEmailService },
+        { provide: ConfigService, useValue: mockConfigService },
       ],
     }).compile();
 
@@ -263,15 +267,6 @@ describe('OrdersService', () => {
       );
     });
 
-    it('invalide le cache orders:stats après chaque transition', async () => {
-      mockOrdersRepo.findOne.mockResolvedValue(makeOrder({ status: OrderStatus.PENDING }));
-      mockOrdersRepo.update.mockResolvedValue(undefined);
-
-      await service.updateStatus('order-uuid', { status: OrderStatus.CONFIRMED });
-
-      expect(mockRedisService.del).toHaveBeenCalledWith('orders:stats');
-    });
-
     it('lève NotFoundException si la commande est introuvable', async () => {
       mockOrdersRepo.findOne.mockResolvedValue(null);
 
@@ -360,19 +355,7 @@ describe('OrdersService', () => {
   // ── getStats() ─────────────────────────────────────────────────────────────
 
   describe('getStats()', () => {
-    it('retourne les stats depuis le cache si disponible', async () => {
-      const cached = { today: { count: 3, revenue: 450 }, pending: 2, preparing: 1, ready: 0 };
-      mockRedisService.get.mockResolvedValue(cached);
-
-      const result = await service.getStats();
-
-      expect(result).toEqual(cached);
-      expect(mockOrdersRepo.count).not.toHaveBeenCalled();
-    });
-
-    it('calcule les stats et les met en cache (TTL = 60s) sur cache miss', async () => {
-      mockRedisService.get.mockResolvedValue(null);
-
+    it('calcule les stats', async () => {
       const qb = makeQb({ getRawOne: jest.fn().mockResolvedValue({ total: '350.50' }) });
       mockOrdersRepo.createQueryBuilder.mockReturnValue(qb);
       mockOrdersRepo.count
@@ -388,12 +371,9 @@ describe('OrdersService', () => {
       expect(result.pending).toBe(3);
       expect(result.preparing).toBe(1);
       expect(result.ready).toBe(2);
-
-      expect(mockRedisService.set).toHaveBeenCalledWith('orders:stats', result, 60);
     });
 
     it('retourne revenue = 0 si la raw query retourne null', async () => {
-      mockRedisService.get.mockResolvedValue(null);
       const qb = makeQb({ getRawOne: jest.fn().mockResolvedValue(null) });
       mockOrdersRepo.createQueryBuilder.mockReturnValue(qb);
       mockOrdersRepo.count.mockResolvedValue(0);

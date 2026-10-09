@@ -1,11 +1,12 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { Brackets, In, Repository, SelectQueryBuilder } from 'typeorm';
 import { Category } from '../categories/entities/category.entity';
 import { Product } from '../products/entities/product.entity';
 import { AddCompositionDto } from './dto/add-composition.dto';
@@ -13,7 +14,26 @@ import { CreateBouquetDto } from './dto/create-bouquet.dto';
 import { UpdateBouquetDto } from './dto/update-bouquet.dto';
 import { BouquetComposition } from './entities/bouquet-composition.entity';
 import { Bouquet, BouquetStatus } from './entities/bouquet.entity';
-import { RedisService } from 'src/redis/redis.service';
+import {
+  effectivePriceSql,
+  parsePriceRanges,
+  PriceRange,
+  priceRangeCondition,
+} from './effective-price';
+import { PRICE_BANDS } from './price-bands';
+import { Color } from '../colors/entities/color.entity';
+import { isBeforeSameDayCutoff } from './same-day';
+import { SettingsService } from '../settings/settings.service';
+import { SettingKey } from '../settings/settings.definitions';
+import {
+  POPULARITY_ORDERS_COUNT_SQL,
+  POPULARITY_SINCE_PARAM,
+  popularitySince,
+  popularitySql,
+} from './popularity';
+
+const EFFECTIVE_PRICE_ALIAS = 'effective_price';
+const POPULARITY_ALIAS = 'popularity';
 
 export const BOUQUET_SORT_OPTIONS = [
   'price_asc',
@@ -21,6 +41,7 @@ export const BOUQUET_SORT_OPTIONS = [
   'name_asc',
   'name_desc',
   'newest',
+  'popular',
 ] as const;
 
 export type BouquetSortBy = (typeof BOUQUET_SORT_OPTIONS)[number];
@@ -39,14 +60,36 @@ export interface SearchAdminResult {
   pagination: { page: number; limit: number; total: number; hasMore: boolean };
 }
 
-interface FindAllParams {
-  page: number;
-  limit: number;
+// Filtres de la liste publique, communs à la liste et aux facettes
+export interface BouquetFilters {
   search?: string;
   categories?: string[];
   minPrice?: number;
   maxPrice?: number;
+  priceRanges?: PriceRange[];
+  deliverableToday?: boolean;
+  // Slugs de couleurs : un bouquet passe s'il porte au moins l'une d'elles
+  colors?: string[];
+}
+
+interface FindAllParams extends BouquetFilters {
+  page: number;
+  limit: number;
   sortBy?: BouquetSortBy;
+}
+
+type FacetGroup = 'categories' | 'price' | 'deliverable' | 'colors';
+
+export interface BouquetFacets {
+  categories: { id: string; count: number }[];
+  priceRanges: { range: string; label: string; count: number }[];
+  // Couleurs actives portées par au moins un bouquet, avec leur code hexadécimal.
+  // Un bouquet à deux couleurs compte dans chacune : la somme dépasse le total.
+  colors: { id: string; name: string; slug: string; hex: string; count: number }[];
+  // Bouquets livrables le jour même ; 0 après l'heure limite
+  deliverableToday: number;
+  // Faux tant que les commandes sont trop peu nombreuses : `popular` trie alors comme `newest`
+  popularEnabled: boolean;
 }
 
 interface FindAllAdminParams {
@@ -72,7 +115,9 @@ export class BouquetsService {
     private readonly productsRepository: Repository<Product>,
     @InjectRepository(Category)
     private readonly categoriesRepository: Repository<Category>,
-    private readonly redisService: RedisService,
+    private readonly settingsService: SettingsService,
+    @InjectRepository(Color)
+    private readonly colorsRepository: Repository<Color>,
   ) {}
 
   async findAllAdmin(params: FindAllAdminParams) {
@@ -90,7 +135,8 @@ export class BouquetsService {
       .createQueryBuilder('bouquet')
       .leftJoinAndSelect('bouquet.category', 'category')
       .leftJoinAndSelect('bouquet.compositions', 'compositions')
-      .leftJoinAndSelect('compositions.product', 'product');
+      .leftJoinAndSelect('compositions.product', 'product')
+      .leftJoinAndSelect('bouquet.colors', 'colors');
 
     if (search) {
       query.andWhere(
@@ -121,6 +167,7 @@ export class BouquetsService {
     query.skip(skip).take(limit);
 
     const [data, total] = await query.getManyAndCount();
+    await this.applySameDayCutoff(data);
 
     return {
       data,
@@ -132,61 +179,41 @@ export class BouquetsService {
   }
 
   async findAllPaginated(params: FindAllParams) {
-    const {
-      page = 1,
-      limit = 12,
-      search,
-      categories,
-      minPrice,
-      maxPrice,
-      sortBy = 'newest',
-    } = params;
+    const { page = 1, limit = 12 } = params;
+    let { sortBy = 'newest' } = params;
 
-    const cacheKey = `bouquets:${JSON.stringify(params)}`;
+    const settings = await this.settingsService.getAll();
 
-    const cached = await this.redisService.get(cacheKey);
-
-    if (cached) {
-      return cached;
+    // Repli (D5) : trop peu de commandes pour que « populaire » ait un sens
+    if (sortBy === 'popular' && !(await this.isPopularityEnabled(settings))) {
+      sortBy = 'newest';
     }
 
-    // Query builder
-    const query = this.bouquetsRepository
-      .createQueryBuilder('bouquet')
-      .where('bouquet.status = :status', { status: BouquetStatus.AVAILABLE });
-
-    // Filtre recherche
-    if (search) {
-      query.andWhere(
-        '(bouquet.name ILIKE :search OR bouquet.description ILIKE :search)',
-        { search: `%${search}%` },
-      );
-    }
-
-    // Filtre catégories
-    if (categories && categories.length > 0) {
-      query.andWhere('bouquet.category IN (:...categories)', { categories });
-    }
-
-    // Filtre prix
-    if (minPrice !== undefined && maxPrice !== undefined) {
-      query.andWhere('bouquet.price BETWEEN :minPrice AND :maxPrice', {
-        minPrice,
-        maxPrice,
-      });
-    } else if (minPrice !== undefined) {
-      query.andWhere('bouquet.price >= :minPrice', { minPrice });
-    } else if (maxPrice !== undefined) {
-      query.andWhere('bouquet.price <= :maxPrice', { maxPrice });
-    }
+    const cutoffHour = settings.sameDayCutoffHour;
+    const query = this.filteredQuery(params, cutoffHour).addSelect(
+      effectivePriceSql('bouquet'),
+      EFFECTIVE_PRICE_ALIAS,
+    );
 
     // Tri
     switch (sortBy) {
+      case 'popular':
+        // Ex æquo, dont les bouquets jamais commandés, départagés du plus récent au plus ancien
+        query
+          .addSelect(popularitySql('bouquet'), POPULARITY_ALIAS)
+          .setParameter(
+            POPULARITY_SINCE_PARAM,
+            popularitySince(settings.popularityWindowDays),
+          )
+          .orderBy(POPULARITY_ALIAS, 'DESC')
+          .addOrderBy('bouquet.created_at', 'DESC')
+          .addOrderBy('bouquet.id', 'ASC');
+        break;
       case 'price_asc':
-        query.orderBy('bouquet.price', 'ASC');
+        query.orderBy(EFFECTIVE_PRICE_ALIAS, 'ASC', 'NULLS LAST').addOrderBy('bouquet.id', 'ASC');
         break;
       case 'price_desc':
-        query.orderBy('bouquet.price', 'DESC');
+        query.orderBy(EFFECTIVE_PRICE_ALIAS, 'DESC', 'NULLS LAST').addOrderBy('bouquet.id', 'ASC');
         break;
       case 'name_asc':
         query.orderBy('bouquet.name', 'ASC');
@@ -205,25 +232,21 @@ export class BouquetsService {
     query.skip(skip).take(limit);
 
     // Exécuter
-    const [data, total] = await query.getManyAndCount();
+    const [{ entities, raw }, total] = await Promise.all([
+      query.getRawAndEntities<Record<string, string | null>>(),
+      query.getCount(),
+    ]);
+
+    // Sans jointure, une ligne brute correspond à une entité, dans le même ordre.
+    // Prix inconnu (NULL) : effectivePrice reste absent de la réponse.
+    const data = entities.map((bouquet, index) => {
+      const price = raw[index]?.[EFFECTIVE_PRICE_ALIAS];
+      bouquet.sameDayCutoffHour = cutoffHour;
+      bouquet.sqlEffectivePrice = price === null || price === undefined ? undefined : Number(price);
+      return bouquet;
+    });
 
     const totalPages = Math.ceil(total / limit);
-
-    // 3. Set cache (5 minutes)
-    await this.redisService.set(
-      cacheKey,
-      {
-        data,
-        pagination: {
-          page,
-          limit,
-          total,
-          totalPages,
-          hasMore: page < totalPages,
-        },
-      },
-      300,
-    );
 
     return {
       data,
@@ -237,12 +260,225 @@ export class BouquetsService {
     };
   }
 
+  /**
+   * Bouquets disponibles qui passent les filtres. `omit` écarte le filtre d'un
+   * groupe : c'est la règle des facettes, le compteur d'un groupe ignore son
+   * propre filtre et applique tous les autres.
+   */
+  private filteredQuery(filters: BouquetFilters, cutoffHour: number, omit?: FacetGroup) {
+    const { search, categories, minPrice, maxPrice, priceRanges, deliverableToday, colors } =
+      filters;
+
+    const query = this.bouquetsRepository
+      .createQueryBuilder('bouquet')
+      .where('bouquet.status = :status', { status: BouquetStatus.AVAILABLE });
+
+    if (search) {
+      query.andWhere(
+        '(bouquet.name ILIKE :search OR bouquet.description ILIKE :search)',
+        { search: `%${search}%` },
+      );
+    }
+
+    if (omit !== 'categories' && categories && categories.length > 0) {
+      query.andWhere('bouquet.category IN (:...categories)', { categories });
+    }
+
+    // Au moins une des couleurs (OU entre couleurs). Un slug inconnu ne correspond à rien.
+    if (omit !== 'colors' && colors && colors.length > 0) {
+      query.andWhere(
+        `EXISTS (
+          SELECT 1 FROM bouquet_colors bc
+          JOIN colors c ON c.id = bc.color_id
+          WHERE bc.bouquet_id = bouquet.id AND c.slug IN (:...colors)
+        )`,
+        { colors },
+      );
+    }
+
+    if (omit !== 'price') {
+      // Filtre prix, sur le prix effectif (prix saisi ou somme des compositions)
+      const priceSql = effectivePriceSql('bouquet');
+
+      if (minPrice !== undefined) {
+        query.andWhere(`${priceSql} >= :minPrice`, { minPrice });
+      }
+      if (maxPrice !== undefined) {
+        query.andWhere(`${priceSql} <= :maxPrice`, { maxPrice });
+      }
+
+      // Tranches cochées ensemble : un bouquet passe s'il est dans l'une d'elles
+      if (priceRanges && priceRanges.length > 0) {
+        query.andWhere(
+          new Brackets((qb) => {
+            priceRanges.forEach((range, index) => {
+              const { sql, values } = priceRangeCondition(priceSql, range, `range${index}`);
+              qb.orWhere(sql, values);
+            });
+          }),
+        );
+      }
+    }
+
+    if (omit !== 'deliverable' && deliverableToday) {
+      this.restrictToDeliverableToday(query, cutoffHour);
+    }
+
+    return query;
+  }
+
+  /**
+   * Renseigne l'heure limite du jour réglée dans l'admin sur les bouquets renvoyés,
+   * pour que `Bouquet.deliverableToday` (accesseur synchrone) l'utilise.
+   */
+  private async applySameDayCutoff(bouquets: Bouquet[]): Promise<void> {
+    const cutoffHour = await this.settingsService.get('sameDayCutoffHour');
+    for (const bouquet of bouquets) bouquet.sameDayCutoffHour = cutoffHour;
+  }
+
+  // Même règle que `Bouquet.deliverableToday` ; le statut `available` est déjà exigé
+  private restrictToDeliverableToday(query: SelectQueryBuilder<Bouquet>, cutoffHour: number): void {
+    query.andWhere('bouquet.sameDayDelivery = true');
+    if (!isBeforeSameDayCutoff(cutoffHour)) query.andWhere('1 = 0');
+  }
+
+  /**
+   * Le tri par popularité n'est proposé qu'à partir du réglage `popularityMinOrders`
+   * commandes comptées (décision D5). Le seuil porte sur toute la boutique, pas
+   * sur la sélection de filtres en cours.
+   */
+  async isPopularityEnabled(
+    settings?: Pick<Record<SettingKey, number>, 'popularityWindowDays' | 'popularityMinOrders'>,
+  ): Promise<boolean> {
+    const { popularityWindowDays, popularityMinOrders } =
+      settings ?? (await this.settingsService.getAll());
+    const rows: { count: string }[] = await this.bouquetsRepository.query(
+      POPULARITY_ORDERS_COUNT_SQL,
+      [popularitySince(popularityWindowDays)],
+    );
+    return Number(rows[0]?.count ?? 0) >= popularityMinOrders;
+  }
+
+  // Public: compteurs à côté de chaque filtre, pour la même combinaison de filtres
+  async getFacets(filters: BouquetFilters): Promise<BouquetFacets> {
+    const priceSql = effectivePriceSql('bouquet');
+    const settings = await this.settingsService.getAll();
+    const cutoffHour = settings.sameDayCutoffHour;
+
+    const categoryQuery = this.filteredQuery(filters, cutoffHour, 'categories')
+      .select('bouquet.category_id', 'id')
+      .addSelect('COUNT(*)', 'count')
+      .groupBy('bouquet.category_id');
+
+    // Une seule ligne : un COUNT ... FILTER par tranche
+    const bandQuery = this.filteredQuery(filters, cutoffHour, 'price');
+    PRICE_BANDS.forEach((band, index) => {
+      const [range] = parsePriceRanges(band.range);
+      const { sql, values } = priceRangeCondition(priceSql, range, `band${index}`);
+      const count = `COUNT(*) FILTER (WHERE ${sql})`;
+
+      if (index === 0) bandQuery.select(count, `band${index}`);
+      else bandQuery.addSelect(count, `band${index}`);
+      bandQuery.setParameters(values);
+    });
+
+    const deliverableQuery = this.filteredQuery(filters, cutoffHour, 'deliverable');
+    this.restrictToDeliverableToday(deliverableQuery, cutoffHour);
+
+    const [categoryRows, bandRow, deliverableToday, popularEnabled, colorRows] = await Promise.all([
+      categoryQuery.getRawMany<{ id: string; count: string }>(),
+      bandQuery.getRawOne<Record<string, string>>(),
+      deliverableQuery.getCount(),
+      this.isPopularityEnabled(settings),
+      this.countColors(filters, cutoffHour),
+    ]);
+
+    return {
+      categories: categoryRows.map((row) => ({ id: row.id, count: Number(row.count) })),
+      priceRanges: PRICE_BANDS.map((band, index) => ({
+        range: band.range,
+        label: band.label,
+        count: Number(bandRow?.[`band${index}`] ?? 0),
+      })),
+      colors: colorRows,
+      deliverableToday,
+      popularEnabled,
+    };
+  }
+
+  /**
+   * Bouquets par couleur, sans le filtre couleur mais avec tous les autres : la
+   * requête des bouquets retenus est englobée, puis jointe aux couleurs actives.
+   * Dans l'ordre d'affichage des couleurs ; une couleur sans bouquet est absente.
+   */
+  private async countColors(
+    filters: BouquetFilters,
+    cutoffHour: number,
+  ): Promise<BouquetFacets['colors']> {
+    const inner = this.filteredQuery(filters, cutoffHour, 'colors').select(
+      'bouquet.id',
+      'bouquet_id',
+    );
+    const [sql, parameters] = inner.getQueryAndParameters();
+
+    const rows: { id: string; name: string; slug: string; hex: string; count: string }[] =
+      await this.bouquetsRepository.query(
+        `SELECT c.id, c.name, c.slug, c.hex, COUNT(*) AS count
+         FROM (${sql}) AS filtered
+         JOIN bouquet_colors bc ON bc.bouquet_id = filtered.bouquet_id
+         JOIN colors c ON c.id = bc.color_id
+         WHERE c.is_active = true
+         GROUP BY c.id, c.name, c.slug, c.hex, c.display_order
+         ORDER BY c.display_order ASC, c.name ASC`,
+        parameters,
+      );
+
+    return rows.map((row) => ({ ...row, count: Number(row.count) }));
+  }
+
+  // Remplace les couleurs du bouquet en n'écrivant que la différence
+  private async replaceColors(bouquetId: string, current: Color[], next: Color[]): Promise<void> {
+    const currentIds = new Set(current.map((color) => color.id));
+    const nextIds = new Set(next.map((color) => color.id));
+
+    const toAdd = [...nextIds].filter((id) => !currentIds.has(id));
+    const toRemove = [...currentIds].filter((id) => !nextIds.has(id));
+    if (toAdd.length === 0 && toRemove.length === 0) return;
+
+    await this.bouquetsRepository
+      .createQueryBuilder()
+      .relation(Bouquet, 'colors')
+      .of(bouquetId)
+      .addAndRemove(toAdd, toRemove);
+  }
+
+  /**
+   * Couleurs à lier à un bouquet, d'après leurs identifiants. Une couleur inconnue
+   * ou désactivée est refusée : elle ne serait plus proposée aux visiteurs.
+   */
+  private async resolveColors(colorIds: string[]): Promise<Color[]> {
+    if (colorIds.length === 0) return [];
+
+    const colors = await this.colorsRepository.find({ where: { id: In(colorIds) } });
+    const found = new Map(colors.map((color) => [color.id, color]));
+
+    const missing = colorIds.filter((id) => !found.has(id));
+    if (missing.length > 0) {
+      throw new NotFoundException(`Couleur introuvable : ${missing.join(', ')}`);
+    }
+
+    const inactive = colors.filter((color) => !color.isActive);
+    if (inactive.length > 0) {
+      throw new BadRequestException(
+        `Couleur désactivée : ${inactive.map((color) => color.name).join(', ')}`,
+      );
+    }
+
+    return colorIds.map((id) => found.get(id)!);
+  }
+
   // Public: Liste bouquets actifs (optionnel: filter par catégorie)
   async findAllPublic(categorySlug?: string): Promise<Bouquet[]> {
-    const cacheKey = `bouquets:public:${categorySlug ?? 'all'}`;
-    const cached: Bouquet[] | null = await this.redisService.get(cacheKey);
-    if (cached) return cached;
-
     const queryBuilder = this.bouquetsRepository
       .createQueryBuilder('bouquet')
       .leftJoinAndSelect('bouquet.category', 'category')
@@ -261,34 +497,25 @@ export class BouquetsService {
       .addOrderBy('bouquet.created_at', 'DESC')
       .getMany();
 
-    await this.redisService.set(cacheKey, result, 300); // 5 min
+    await this.applySameDayCutoff(result);
     return result;
   }
 
   // Public: Bouquets featured
   async findFeatured(): Promise<Bouquet[]> {
-    const cacheKey = 'bouquets:featured';
-
-    const cached: Bouquet[] | null = await this.redisService.get(cacheKey);
-    if (cached) return cached;
-
     const featuredBouquets = await this.bouquetsRepository.find({
       where: { isFeatured: true, status: BouquetStatus.AVAILABLE },
       relations: ['category', 'compositions', 'compositions.product'],
       order: { createdAt: 'DESC' },
       take: 6, // Max 6 featured
     });
-    await this.redisService.set(cacheKey, featuredBouquets, 600); // 10 min
 
+    await this.applySameDayCutoff(featuredBouquets);
     return featuredBouquets;
   }
 
   // Admin: Recherche bouquets pour autocomplete (avec calculatedPrice)
   async searchAdmin(q: string, page: number, limit: number) {
-    const cacheKey = `bouquets:search:${q}:${page}:${limit}`;
-    const cached = await this.redisService.get<SearchAdminResult>(cacheKey);
-    if (cached) return cached;
-
     // Factories partagées — évite de dupliquer les conditions WHERE
     const buildBase = () =>
       this.bouquetsRepository
@@ -303,25 +530,17 @@ export class BouquetsService {
         .select('bouquet.id', 'id')
         .addSelect('bouquet.name', 'name')
         .addSelect('bouquet.images', 'images')
-        .addSelect(
-          `COALESCE(bouquet.price, (
-            SELECT SUM(p.price * bc.quantity)
-            FROM bouquet_compositions bc
-            JOIN products p ON p.id = bc.product_id
-            WHERE bc.bouquet_id = bouquet.id
-          ))`,
-          'calculatedPrice',
-        )
+        .addSelect(effectivePriceSql('bouquet'), 'calculatedPrice')
         .orderBy('bouquet.name', 'ASC')
         .skip((page - 1) * limit)
         .take(limit)
-        .getRawMany<{ id: string; name: string; images: BouquetImages; calculatedPrice: string }>(),
+        .getRawMany<{ id: string; name: string; images: BouquetImages; calculatedPrice: string | null }>(),
     ]);
 
     const data = raw.map((r) => ({
       id: r.id,
       name: r.name,
-      calculatedPrice: Number.parseFloat(r.calculatedPrice) || 0,
+      calculatedPrice: Number.parseFloat(r.calculatedPrice ?? '0') || 0,
       thumbnail: r.images?.thumbnail ?? r.images?.main ?? null,
     }));
 
@@ -335,52 +554,64 @@ export class BouquetsService {
       },
     };
 
-    await this.redisService.set(cacheKey, result, 30); // 30s — autocomplete
     return result;
   }
 
   async findOne(id: string): Promise<Bouquet> {
-    const cacheKey = `bouquet:${id}`;
-
-    const cached: Bouquet | null = await this.redisService.get(cacheKey);
-    if (cached) return cached;
-
     const bouquet = await this.bouquetsRepository.findOne({
       where: { id },
-      relations: ['category', 'compositions', 'compositions.product'],
+      relations: ['category', 'compositions', 'compositions.product', 'colors'],
     });
 
     if (!bouquet) {
       throw new NotFoundException(`Bouquet avec ID ${id} introuvable`);
     }
 
-    await this.redisService.set(cacheKey, bouquet, 600); // 10 min
-
+    await this.applySameDayCutoff([bouquet]);
     return bouquet;
   }
 
   async findBySlug(slug: string): Promise<Bouquet> {
-    const cacheKey = `bouquet:slug:${slug}`;
-
-    const cached: Bouquet | null = await this.redisService.get(cacheKey);
-    if (cached) return cached;
-
     const bouquet = await this.bouquetsRepository.findOne({
       where: { slug },
-      relations: ['category', 'compositions', 'compositions.product'],
+      relations: ['category', 'compositions', 'compositions.product', 'colors'],
     });
 
     if (!bouquet) {
       throw new NotFoundException(`Bouquet avec slug "${slug}" introuvable`);
     }
 
-    await this.redisService.set(cacheKey, bouquet, 600);
-
+    await this.applySameDayCutoff([bouquet]);
     return bouquet;
   }
 
+  /**
+   * Le prix d'origine n'a de sens qu'au-dessus d'un prix saisi : avec un prix
+   * calculé depuis les compositions, l'écart n'aurait pas de base stable.
+   */
+  private assertPromotion(
+    price: number | null | undefined,
+    compareAtPrice: number | null | undefined,
+  ): void {
+    if (compareAtPrice === null || compareAtPrice === undefined) return;
+
+    if (price === null || price === undefined) {
+      throw new BadRequestException(
+        "Le prix d'origine suppose un prix saisi : renseignez le prix du bouquet",
+      );
+    }
+    if (Number(compareAtPrice) <= Number(price)) {
+      throw new BadRequestException(
+        "Le prix d'origine doit être strictement supérieur au prix du bouquet",
+      );
+    }
+  }
+
   async create(createBouquetDto: CreateBouquetDto): Promise<Bouquet> {
-    const { categoryId, compositions, ...bouquetData } = createBouquetDto;
+    const { categoryId, compositions, colorIds, ...bouquetData } = createBouquetDto;
+
+    this.assertPromotion(bouquetData.price, bouquetData.compareAtPrice);
+    const colors = await this.resolveColors(colorIds ?? []);
 
     // Vérifier que la catégorie existe
     const category = await this.categoriesRepository.findOne({
@@ -397,6 +628,7 @@ export class BouquetsService {
     const bouquet = this.bouquetsRepository.create({
       ...bouquetData,
       categoryId,
+      colors,
     });
 
     const savedBouquet = await this.bouquetsRepository.save(bouquet);
@@ -434,7 +666,19 @@ export class BouquetsService {
     id: string,
     updateBouquetDto: UpdateBouquetDto,
   ): Promise<Bouquet> {
-    await this.findOne(id); // Vérifier existence
+    const existing = await this.findOne(id); // Vérifier existence
+
+    // Contrôlé sur le résultat final : retirer le prix d'un bouquet qui porte
+    // un prix d'origine est refusé tout autant que saisir un prix d'origine trop bas.
+    this.assertPromotion(
+      // `in` ne convient pas : une instance du DTO porte tous ses champs à undefined.
+      updateBouquetDto.price !== undefined
+        ? updateBouquetDto.price
+        : existing.price,
+      updateBouquetDto.compareAtPrice !== undefined
+        ? updateBouquetDto.compareAtPrice
+        : existing.compareAtPrice,
+    );
 
     // Si categoryId change, vérifier qu'elle existe
     if (updateBouquetDto.categoryId) {
@@ -449,13 +693,16 @@ export class BouquetsService {
       }
     }
 
-    await this.bouquetsRepository.update(id, updateBouquetDto);
+    // Les couleurs passent par la table de liaison : vérifiées avant toute écriture
+    const { colorIds, ...fields } = updateBouquetDto;
+    const colors = colorIds === undefined ? undefined : await this.resolveColors(colorIds);
 
-    await Promise.all([
-      this.redisService.del(`bouquet:${id}`),
-      this.redisService.del('bouquets:featured'),
-      this.redisService.del('bouquets:public:all'),
-    ]);
+    // TypeORM refuse un UPDATE sans valeur : rien à écrire si seules les couleurs changent
+    if (Object.values(fields).some((value) => value !== undefined)) {
+      await this.bouquetsRepository.update(id, fields);
+    }
+
+    if (colors) await this.replaceColors(id, existing.colors ?? [], colors);
 
     return this.findOne(id);
   }
@@ -465,12 +712,6 @@ export class BouquetsService {
 
     await this.bouquetsRepository.update(id, { isFeatured: false, status: BouquetStatus.OUT_OF_STOCK });
     this.logger.log(`Bouquet désactivé: "${bouquet.name}" (ID: ${id})`);
-
-    await Promise.all([
-      this.redisService.del(`bouquet:${id}`),
-      this.redisService.del('bouquets:featured'),
-      this.redisService.del('bouquets:public:all'),
-    ]);
 
     return {
       message: `Bouquet "${bouquet.name}" désactivé avec succès`,
@@ -511,12 +752,6 @@ export class BouquetsService {
 
     const saved = await this.compositionsRepository.save(composition);
 
-    await Promise.all([
-      this.redisService.del(`bouquet:${bouquetId}`),
-      this.redisService.del('bouquets:featured'),
-      this.redisService.del('bouquets:public:all'),
-    ]);
-
     return saved;
   }
 
@@ -538,12 +773,6 @@ export class BouquetsService {
     }
 
     await this.compositionsRepository.remove(composition);
-
-    await Promise.all([
-      this.redisService.del(`bouquet:${bouquetId}`),
-      this.redisService.del('bouquets:featured'),
-      this.redisService.del('bouquets:public:all'),
-    ]);
 
     return {
       message: `Produit "${composition.product.name}" retiré du bouquet`,

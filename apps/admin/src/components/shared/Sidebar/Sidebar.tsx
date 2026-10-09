@@ -8,19 +8,23 @@ import {
   ScrollText,
   Flower2,
   Tag,
+  Palette,
   Package,
+  Settings,
   type LucideIcon,
   LogOut,
   X,
 } from "lucide-react";
 import { useSidebar } from "./SidebarContext";
 
-const NAV_ITEMS: { href: string; icon: LucideIcon; label: string }[] = [
+const NAV_ITEMS: { href: string; icon: LucideIcon; label: string; adminOnly?: boolean }[] = [
   { href: "/dashboard", icon: LayoutDashboard, label: "Tableau de bord" },
   { href: "/orders", icon: ScrollText, label: "Commandes" },
   { href: "/bouquets", icon: Flower2, label: "Bouquets" },
   { href: "/categories", icon: Tag, label: "Catégories" },
+  { href: "/colors", icon: Palette, label: "Couleurs" },
   { href: "/inventory", icon: Package, label: "Produits" },
+  { href: "/settings", icon: Settings, label: "Réglages", adminOnly: true },
 ];
 
 export function Sidebar() {
@@ -92,7 +96,7 @@ export function Sidebar() {
 
         {/* Nav */}
         <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
-          {NAV_ITEMS.map((item) => {
+          {NAV_ITEMS.filter((item) => !item.adminOnly || session?.user?.role === "ADMIN").map((item) => {
             const isActive =
               pathname === item.href || pathname.startsWith(item.href + "/");
 

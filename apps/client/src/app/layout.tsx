@@ -1,4 +1,4 @@
-import { Playfair_Display, Inter } from "next/font/google";
+import { Playfair_Display, Jost } from "next/font/google";
 import "./globals.css";
 import { QueryProvider } from "@/lib/providers/query-provider";
 import { Header } from "@/components/layout/header";
@@ -7,6 +7,8 @@ import { CartProvider } from "@/contexts/cart";
 import { ToastProvider } from "@/contexts/toast";
 import { ErrorBoundary } from "@/components/errors/error-boundary";
 import { Metadata, Viewport } from "next";
+import { CookieConsentManager } from "@/components/cookies/cookie-consent-manager";
+import { ORDERING_ENABLED } from "@/lib/features";
 
 const playfair = Playfair_Display({
   subsets: ["latin"],
@@ -14,11 +16,19 @@ const playfair = Playfair_Display({
   display: "swap",
 });
 
-const inter = Inter({
+const jost = Jost({
   subsets: ["latin"],
-  variable: "--font-inter",
+  variable: "--font-jost",
   display: "swap",
 });
+
+const DESCRIPTION = ORDERING_ENABLED
+  ? "Commandez vos bouquets de fleurs fraîches en ligne. Boura livre partout en Tunisie avec soin. Roses, pivoines, lys et compositions artisanales pour toutes occasions."
+  : "Découvrez les bouquets de fleurs fraîches de Boura, composés à la main à Djerba. Roses, pivoines, lys et compositions artisanales pour toutes occasions. Commande par téléphone ou WhatsApp.";
+
+const SHORT_DESCRIPTION = ORDERING_ENABLED
+  ? "Commandez vos bouquets de fleurs fraîches en ligne avec livraison rapide partout en Tunisie."
+  : "Bouquets de fleurs fraîches composés à la main à Djerba. Commande par téléphone ou WhatsApp.";
 
 // Metadata globale pour toute l'application
 export const metadata: Metadata = {
@@ -31,8 +41,7 @@ export const metadata: Metadata = {
   },
 
   // Description
-  description:
-    "Commandez vos bouquets de fleurs fraîches en ligne. Boura livre partout en Tunisie avec soin. Roses, pivoines, lys et compositions artisanales pour toutes occasions.",
+  description: DESCRIPTION,
 
   // Keywords
   keywords: [
@@ -104,8 +113,7 @@ export const metadata: Metadata = {
     url: "https://boura.tn",
     siteName: "Boura",
     title: "Boura - Fleuriste en Ligne Tunisie",
-    description:
-      "Commandez vos bouquets de fleurs fraîches en ligne avec livraison rapide partout en Tunisie.",
+    description: SHORT_DESCRIPTION,
     images: [
       {
         url: "/og-image.jpg",
@@ -122,8 +130,7 @@ export const metadata: Metadata = {
     site: "@boura",
     creator: "@boura",
     title: "Boura - Fleuriste en Ligne Tunisie",
-    description:
-      "Commandez vos bouquets de fleurs fraîches en ligne avec livraison rapide partout en Tunisie.",
+    description: SHORT_DESCRIPTION,
     images: ["/og-image.jpg"],
   },
 
@@ -143,7 +150,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#277475",
+  themeColor: "#1d5c5a",
   width: "device-width",
   initialScale: 1,
   maximumScale: 5,
@@ -155,7 +162,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="fr" className={`${playfair.variable} ${inter.variable}`}>
+    <html lang="fr" className={`${playfair.variable} ${jost.variable}`}>
       <head>
         {/* Google Analytics - À décommenter après création du compte */}
         {/* 
@@ -173,10 +180,10 @@ export default function RootLayout({
         </Script>
         */}
       </head>
-      <body className="font-body antialiased">
+      <body className="antialiased">
         <a
           href="#main-content"
-          className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[100] focus:bg-[#277475] focus:text-white focus:px-4 focus:py-2 focus:rounded-lg focus:font-semibold"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[100] focus:bg-brand focus:text-white focus:px-4 focus:py-2 focus:rounded-full focus:font-semibold"
         >
           Aller au contenu principal
         </a>
@@ -187,6 +194,7 @@ export default function RootLayout({
                 <Header />
                 <main id="main-content" className="pt-0">{children}</main>
                 <Footer />
+                <CookieConsentManager />
               </ToastProvider>
             </CartProvider>
           </QueryProvider>

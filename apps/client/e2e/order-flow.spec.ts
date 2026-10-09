@@ -1,0 +1,87 @@
+import type { Page } from "@playwright/test";
+import { BOUQUETS, ORDER_NUMBER, ZONES } from "./support/api";
+import { ORDERING_OPEN } from "./support/env";
+import { expect, test } from "./support/test";
+
+// The witness for the whole period the ordering flow is hidden: it must keep
+// passing in the open mode until the flow is reopened for real.
+test.describe("ordering flow", () => {
+  test.skip(!ORDERING_OPEN, "ordering is closed in this run");
+
+  const bouquet = BOUQUETS[0];
+  const zone = ZONES[0];
+
+  async function pickDeliveryDate(page: Page, isoDate: string) {
+    // Flatpickr owns the field: going through its API is what a click on a
+    // calendar day does, without depending on which month is displayed.
+    await page.getByPlaceholder("Choisir une date").evaluate((input, date) => {
+      (input as HTMLInputElement & { _flatpickr: { setDate(d: string, fire: boolean, format: string): void } })
+        ._flatpickr.setDate(date, true, "Y-m-d");
+    }, isoDate);
+  }
+
+  test("from a product card to the confirmation page", async ({ page, api }) => {
+    const deliveryDate = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+    await page.goto("/bouquets");
+    const card = page.getByRole("link", { name: bouquet.name });
+    await card.hover();
+    await card.getByRole("button").first().click();
+
+    const cartLink = page.getByRole("banner").getByRole("link", { name: "Panier" });
+    await expect(cartLink).toContainText("1");
+    await cartLink.click();
+
+    await expect(page).toHaveURL(/\/panier$/);
+    await expect(page.getByText(bouquet.name).first()).toBeVisible();
+    await page.getByRole("button", { name: "Passer la commande" }).click();
+
+    await expect(page).toHaveURL(/\/checkout$/);
+    await page.locator('input[name="firstName"]').fill("Mohamed");
+    await page.locator('input[name="lastName"]').fill("Ben Ahmed");
+    await page.locator('input[name="email"]').fill("client@example.com");
+    await page.locator('input[name="phone"]').fill("23 345 678");
+    await page.getByRole("button", { name: "Suivant" }).click();
+
+    await page.locator('[name="address"]').fill("12 rue des Jasmins");
+    await page.locator('select[name="deliveryZone"]').selectOption(zone.name);
+    await pickDeliveryDate(page, deliveryDate);
+    await page.locator('select[name="deliveryTime"]').selectOption("09:00-12:00");
+    await page.getByRole("button", { name: "Suivant" }).click();
+
+    await expect(page.locator('input[name="paymentMethod"]')).toBeChecked();
+    await page.getByRole("button", { name: "Suivant" }).click();
+
+    await page.getByRole("button", { name: "Confirmer la commande" }).click();
+
+    await expect(page).toHaveURL(new RegExp(`/order-confirmation/${ORDER_NUMBER}\\?token=`));
+    await expect(page.getByRole("heading", { level: 1, name: "Merci pour votre commande !" })).toBeVisible();
+
+    expect(api.createdOrders).toHaveLength(1);
+    expect(api.createdOrders[0]).toMatchObject({
+      customerName: "Mohamed Ben Ahmed",
+      customerEmail: "client@example.com",
+      customerPhone: "23 345 678",
+      deliveryType: "LIVRAISON",
+      deliveryAddress: "12 rue des Jasmins",
+      deliveryZone: zone.name,
+      deliveryDate,
+      deliveryTime: "09:00-12:00",
+      items: [{ productType: "BOUQUET", bouquetId: bouquet.id, bouquetName: bouquet.name, quantity: 1, unitPrice: bouquet.price }],
+    });
+
+    // The cart is emptied once the order is placed.
+    await expect(page.getByRole("banner").getByRole("link", { name: "Panier" })).toContainText("0");
+  });
+
+  test("order tracking finds an order by number and e-mail", async ({ page }) => {
+    await page.goto("/order-verify");
+
+    await page.getByRole("main").locator('input[type="text"]').first().fill(ORDER_NUMBER);
+    await page.getByRole("main").locator('input[type="email"]').fill("client@example.com");
+    await page.getByRole("main").locator('button[type="submit"]').click();
+
+    await expect(page).toHaveURL(new RegExp(`/order-confirmation/${ORDER_NUMBER}\\?token=`));
+    await expect(page.getByText(ORDER_NUMBER).first()).toBeVisible();
+  });
+});

@@ -3,17 +3,22 @@ import {
   PrimaryGeneratedColumn,
   Column,
   ManyToOne,
+  ManyToMany,
   OneToMany,
+  JoinTable,
   JoinColumn,
   CreateDateColumn,
   UpdateDateColumn,
   BeforeInsert,
   BeforeUpdate,
+  Index,
 } from 'typeorm';
-import { Expose } from 'class-transformer';
+import { Exclude, Expose } from 'class-transformer';
 import { Category } from '../../categories/entities/category.entity';
 import { BouquetComposition } from './bouquet-composition.entity';
 import { slugify } from '../../common/utils/slugify';
+import { DEFAULT_SAME_DAY_CUTOFF_HOUR, isBeforeSameDayCutoff } from '../same-day';
+import { Color } from '../../colors/entities/color.entity';
 
 export enum BouquetStatus {
   AVAILABLE = 'available',
@@ -30,6 +35,7 @@ export class Bouquet {
   @JoinColumn({ name: 'category_id' })
   category!: Category;
 
+  @Index('IDX_bouquets_category_id')
   @Column({ name: 'category_id' })
   categoryId!: string;
 
@@ -45,9 +51,38 @@ export class Bouquet {
   @Column({ type: 'decimal', precision: 10, scale: 2, nullable: true })
   price?: number; // Null = calculé automatiquement
 
+  // Prix d'origine, affiché barré. Strictement supérieur à `price`, et seulement
+  // quand `price` est saisi (voir assertPromotion dans bouquets.service.ts).
+  @Column({
+    type: 'decimal',
+    precision: 10,
+    scale: 2,
+    nullable: true,
+    name: 'compare_at_price',
+  })
+  compareAtPrice?: number | null;
+
+  // Libellé libre (« Vase offert »). Null = aucun badge.
+  @Column({ type: 'varchar', length: 30, nullable: true })
+  badge?: string | null;
+
+  // Réglé dans l'admin ; ne suffit pas à lui seul (voir deliverableToday)
+  @Column({ default: false, name: 'same_day_delivery' })
+  sameDayDelivery!: boolean;
+
+  // Un bouquet peut porter plusieurs couleurs (table `bouquet_colors`). Chargées à la demande.
+  @ManyToMany(() => Color)
+  @JoinTable({
+    name: 'bouquet_colors',
+    joinColumn: { name: 'bouquet_id', referencedColumnName: 'id' },
+    inverseJoinColumn: { name: 'color_id', referencedColumnName: 'id' },
+  })
+  colors?: Color[];
+
   @Column({ default: false, name: 'is_featured' })
   isFeatured!: boolean;
 
+  @Index('IDX_bouquets_status')
   @Column({
     type: 'enum',
     enum: BouquetStatus,
@@ -88,19 +123,56 @@ export class Bouquet {
     return this.status === BouquetStatus.AVAILABLE;
   }
 
-  // Helper: Prix calculé ou manuel
+  /**
+   * Livrable le jour même : interrupteur actif, bouquet disponible, heure limite
+   * non dépassée. Évalué à chaque lecture, sans cache : aucun bouquet ne reste
+   * annoncé après l'heure limite. Même règle que le filtre `deliverableToday`.
+   * L'heure limite vient de `sameDayCutoffHour`, que `BouquetsService` renseigne
+   * avant de renvoyer les bouquets ; à défaut, l'heure par défaut s'applique.
+   */
+  @Expose()
+  get deliverableToday(): boolean {
+    return (
+      this.sameDayDelivery === true &&
+      this.status === BouquetStatus.AVAILABLE &&
+      isBeforeSameDayCutoff(this.sameDayCutoffHour ?? DEFAULT_SAME_DAY_CUTOFF_HOUR)
+    );
+  }
+
+  // Heure limite du jour réglée dans l'admin, renseignée par BouquetsService (jamais en base)
+  @Exclude()
+  sameDayCutoffHour?: number;
+
+  // Rempli par les requêtes de liste, qui calculent le prix en SQL sans charger
+  // les compositions (voir effective-price.ts)
+  @Exclude()
+  sqlEffectivePrice?: number;
+
+  /**
+   * Prix affiché au client : le prix saisi, sinon la somme des compositions.
+   * Absent quand ni le prix SQL ni les compositions ne sont disponibles.
+   */
+  @Expose()
+  get effectivePrice(): number | undefined {
+    if (this.sqlEffectivePrice !== undefined) return this.sqlEffectivePrice;
+    const hasPrice = this.price !== null && this.price !== undefined;
+    if (!hasPrice && this.compositions === undefined) return undefined;
+    return this.calculated_price;
+  }
+
+  // Prix saisi, sinon somme des compositions, sinon 0. Même règle que
+  // effectivePriceSql ; les colonnes decimal arrivent en chaînes, d'où Number().
   get calculated_price(): number {
     if (this.price !== null && this.price !== undefined) {
-      return this.price;
+      return Number(this.price);
     }
 
-    // Calculer depuis compositions
     if (!this.compositions || this.compositions.length === 0) {
       return 0;
     }
 
     return this.compositions.reduce((total, comp) => {
-      return total + (comp.product?.price || 0) * comp.quantity;
+      return total + Number(comp.product?.price ?? 0) * comp.quantity;
     }, 0);
   }
 }

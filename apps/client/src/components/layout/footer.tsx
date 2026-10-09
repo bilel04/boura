@@ -1,158 +1,123 @@
-import { Facebook, Instagram, Mail, Phone, Pin } from "lucide-react";
+"use client";
+
+import { Facebook, Instagram, Mail, MapPin, Phone } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-export function Footer() {
-  return (
-    <footer
-      className="text-white py-12 px-6"
-      style={{
-        background: "linear-gradient(135deg, #277475, #1d4f2f)",
-      }}
-    >
-      <div className="container mx-auto">
-        {/* Footer Content Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mb-8">
-          {/* Section 1: About */}
-          <div>
-            <h3
-              className="text-xl font-bold mb-4"
-              style={{
-                fontFamily: "Playfair Display, serif",
-                color: "#d4af37", // Or
-              }}
-            >
-              <Image src="/logo.svg" alt="FleurArt" width={180} height={54} />
-            </h3>
-            <p className="text-white/85 text-sm leading-relaxed mb-4">
-              L&rsquo;art floral à portée de main. Livraison de bouquets frais
-              partout en Tunisie.
-            </p>
-            {/* Social Links */}
-            <div className="flex gap-3">
-              <a
-                href="https://www.instagram.com/boura_by_cha"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-11 h-11 rounded-full bg-white/15 hover:bg-[#d4af37] flex items-center justify-center transition-all duration-300 hover:-translate-y-1"
-                aria-label="Instagram"
-              >
-                <Instagram className="text-white" size={20} />
-              </a>
+import { ManageCookiesButton } from "@/components/cookies/manage-cookies-button";
+import { Container } from "@/components/ui/container";
+import { ORDERING_ENABLED } from "@/lib/features";
+import { useShopInfo } from "@/hooks/use-shop-info";
+import { phoneHref } from "@/lib/site";
 
+const LINK = "transition-colors hover:text-white";
+const HEADING = "mb-2 font-heading text-lg text-gold-light";
+const SOCIAL =
+  "flex size-10 items-center justify-center rounded-full bg-white/12 text-white transition-colors hover:bg-white/25";
+
+export function Footer() {
+  const shop = useShopInfo();
+  return (
+    <footer className="mt-16 bg-brand-gradient text-white/85">
+      <Container className="flex flex-col gap-10 pt-14 pb-7">
+        <div className="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
+          <div className="flex flex-col gap-4">
+            <Image src="/logo.svg" alt="Boura" width={180} height={54} className="brightness-0 invert" />
+            <p className="max-w-[300px] leading-relaxed">
+              L&rsquo;art floral à portée de main. Livraison de bouquets frais
+              à Djerba.
+            </p>
+            <div className="flex gap-2.5">
               <a
-                href="https://www.facebook.com/EntretienJardinVentePlanteDecor"
+                href={shop.instagram}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-11 h-11 rounded-full bg-white/15 hover:bg-[#d4af37] flex items-center justify-center transition-all duration-300 hover:-translate-y-1"
-                aria-label="Facebook"
+                aria-label="Instagram"
+                className={SOCIAL}
               >
-                <Facebook className="text-white" size={20} />
+                <Instagram aria-hidden size={17} />
+              </a>
+              <a
+                href={shop.facebook}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Facebook"
+                className={SOCIAL}
+              >
+                <Facebook aria-hidden size={17} />
               </a>
             </div>
           </div>
 
-          {/* Section 2: Navigation */}
-          <div>
-            <h3 className="text-lg font-bold mb-4" style={{ color: "#d4af37" }}>
-              Navigation
-            </h3>
-            <ul className="space-y-2">
-              <li>
-                <Link
-                  href="/bouquets"
-                  className="text-white/85 hover:text-white text-sm transition-colors"
-                >
-                  Nos Bouquets
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/categories"
-                  className="text-white/85 hover:text-white text-sm transition-colors"
-                >
-                  Catégories
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/about"
-                  className="text-white/85 hover:text-white text-sm transition-colors"
-                >
-                  À Propos
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/contact"
-                  className="text-white/85 hover:text-white text-sm transition-colors"
-                >
-                  Contact
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/order-verify"
-                  className="text-white/85 hover:text-white text-sm transition-colors"
-                >
-                  Suivre ma commande
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/cgv"
-                  className="text-white/85 hover:text-white text-sm transition-colors"
-                >
-                  CGV
-                </Link>
-              </li>
-            </ul>
+          <div className="flex flex-col gap-2.5 text-[15px]">
+            <h2 className={HEADING}>Boutique</h2>
+            <Link href="/bouquets" className={LINK}>
+              Tous les bouquets
+            </Link>
+            <Link href="/categories" className={LINK}>
+              Occasions
+            </Link>
           </div>
 
-          {/* Section 3: Contact */}
-          <div>
-            <h3 className="text-lg font-bold mb-4" style={{ color: "#d4af37" }}>
+          <div className="flex flex-col gap-2.5 text-[15px]">
+            <h2 className={HEADING}>Aide</h2>
+            {ORDERING_ENABLED ? (
+              <Link href="/order-verify" className={LINK}>
+                Suivre ma commande
+              </Link>
+            ) : (
+              <Link href="/commande-en-ligne" className={LINK}>
+                Commander
+              </Link>
+            )}
+            <Link href="/livraison" className={LINK}>
+              Livraison
+            </Link>
+            <Link href="/contact" className={LINK}>
               Contact
-            </h3>
-            <ul className="space-y-2 text-sm">
-              <li className="flex items-start gap-2 text-white/85">
-                <span>
-                  <Mail className="text-white" size={16} />
-                </span>
-                <a
-                  href="mailto:contact@boura.tn"
-                  className="hover:text-white transition-colors"
-                >
-                  contact@boura.tn
-                </a>
-              </li>
-              <li className="flex items-start gap-2 text-white/85">
-                <span>
-                  <Phone className="text-white" size={16} />
-                </span>
-                <a
-                  href="tel:+21627273760"
-                  className="hover:text-white transition-colors"
-                >
-                  +216 27 273 760
-                </a>
-              </li>
-              <li className="flex items-start gap-2 text-white/85">
-                <span>
-                  <Pin className="text-white" size={16} />
-                </span>
-                <span>Tunisie</span>
-              </li>
-            </ul>
+            </Link>
+          </div>
+
+          <div className="flex flex-col gap-2.5 text-[15px]">
+            <h2 className={HEADING}>Contact</h2>
+            <a href={`mailto:${shop.email}`} className={`flex items-center gap-2.5 ${LINK}`}>
+              <Mail aria-hidden size={16} />
+              {shop.email}
+            </a>
+            <a href={phoneHref(shop.phone)} className={`flex items-center gap-2.5 ${LINK}`}>
+              <Phone aria-hidden size={16} />
+              {shop.phone}
+            </a>
+            <span className="flex items-center gap-2.5">
+              <MapPin aria-hidden size={16} />
+              Djerba, Tunisie
+            </span>
+            {ORDERING_ENABLED && (
+              <>
+                <span className="mt-2 text-[13px] text-white/70">Moyens de paiement</span>
+                <div className="flex flex-wrap gap-2 text-xs font-medium">
+                  <span className="rounded-md bg-white/12 px-2.5 py-1.5">Paiement à la livraison</span>
+                  <span className="rounded-md bg-white/12 px-2.5 py-1.5">Virement bancaire</span>
+                </div>
+              </>
+            )}
           </div>
         </div>
 
-        {/* Footer Bottom */}
-        <div className="pt-6 border-t border-white/20 text-center">
-          <p className="text-white/70 text-sm">
-            &copy; {new Date().getFullYear()} Boura. Fait avec 💚 en Tunisie
-          </p>
+        <div className="flex flex-wrap justify-between gap-4 border-t border-white/20 pt-5 text-[13px] text-white/70">
+          <span>&copy; {new Date().getFullYear()} Boura. Fait avec amour à Djerba</span>
+          <span className="flex flex-wrap gap-x-6 gap-y-2">
+            {ORDERING_ENABLED && (
+              <Link href="/cgv" className={LINK}>
+                CGV
+              </Link>
+            )}
+            <Link href="/politique-de-confidentialite" className={LINK}>
+              Politique de confidentialité
+            </Link>
+            <ManageCookiesButton className={LINK} />
+          </span>
         </div>
-      </div>
+      </Container>
     </footer>
   );
 }
