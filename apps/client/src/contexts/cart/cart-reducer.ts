@@ -86,6 +86,13 @@ export function cartReducer(state: CartState, action: CartAction): CartState {
       };
     }
 
+    case 'UPDATE_PRICES': {
+      const items = state.items.map(item => ({
+        ...item, price: action.payload[item.bouquetId] ?? item.price,
+      }));
+      return { ...state, items, total: calculateTotal(items) };
+    }
+
     case 'CLEAR_CART': {
       return initialCartState;
     }

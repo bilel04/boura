@@ -1,0 +1,103 @@
+import { randomUUID } from 'node:crypto';
+import { join } from 'node:path';
+import { ConfigService } from '@nestjs/config';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { Test } from '@nestjs/testing';
+import { getRepositoryToken } from '@nestjs/typeorm';
+import { DataSource } from 'typeorm';
+import { DeliveryZonesService } from '../delivery-zones/delivery-zones.service';
+import { EmailService } from '../email/email.service';
+import { Product } from '../products/entities/product.entity';
+import { StockMovement } from '../products/entities/stock-movements/stock-movements.entity';
+import { OrderPayment } from './entities/order-payment.entity';
+import { OrderItem, ProductType } from './entities/order-item.entity';
+import { DeliveryType, Order, OrderStatus } from './entities/order.entity';
+import { OrdersService } from './orders.service';
+
+const url = process.env.BOURA_TEST_DATABASE_URL;
+const postgres = url ? describe : describe.skip;
+
+postgres('Confirmation sur PostgreSQL', () => {
+  const schema = 'test_orders_' + randomUUID().replace(/-/g, '');
+  let db: DataSource;
+  let service: OrdersService;
+
+  beforeAll(async () => {
+    db = new DataSource({
+      type: 'postgres', url, schema,
+      extra: { options: `-c search_path=${schema},public` },
+      entities: [join(__dirname, '../**/*.entity.ts')],
+    });
+    await db.initialize();
+    await db.query(`CREATE SCHEMA "${schema}"`);
+    await db.synchronize();
+    const module = await Test.createTestingModule({
+      providers: [
+        OrdersService,
+        { provide: DataSource, useValue: db },
+        { provide: getRepositoryToken(Order), useValue: db.getRepository(Order) },
+        { provide: getRepositoryToken(OrderPayment), useValue: db.getRepository(OrderPayment) },
+        { provide: EventEmitter2, useValue: new EventEmitter2() },
+        { provide: ConfigService, useValue: new ConfigService() },
+        { provide: EmailService, useValue: {} },
+        { provide: DeliveryZonesService, useValue: {} },
+      ],
+    }).compile();
+    service = module.get(OrdersService);
+  }, 30000);
+
+  afterAll(async () => {
+    if (db?.isInitialized) {
+      try { await db.query(`DROP SCHEMA "${schema}" CASCADE`); }
+      finally { await db.destroy(); }
+    }
+  });
+
+  async function pendingSale(stockQuantity: number) {
+    const product = await db.manager.save(Product, {
+      name: 'Rose', description: '', price: 5, stockQuantity, stockAlertThreshold: 0,
+    });
+    const order = await db.manager.save(db.manager.create(Order, {
+      customerName: 'Client', customerEmail: 'client@example.test', customerPhone: '20000000',
+      deliveryDate: new Date(), deliveryType: DeliveryType.MAGASIN,
+      deliveryZone: '', deliveryPrice: 0, totalAmount: 10, finalAmount: 10,
+    }));
+    await db.manager.save(OrderItem, {
+      orderId: order.id, bouquetName: 'Composition', productType: ProductType.CUSTOM,
+      quantity: 2, unitPrice: 5, subtotal: 10,
+      customComposition: [{ productId: product.id, productName: product.name, quantity: 1, unitPrice: 5 }],
+    });
+    return { order, product };
+  }
+
+  it('refuse un ancien prix avant la création de la commande', async () => {
+    const { product } = await pendingSale(5);
+    const before = await db.manager.count(Order);
+    await expect(service.create({
+      customerName: 'Client', customerEmail: 'client@example.test', customerPhone: '20000000',
+      deliveryType: DeliveryType.MAGASIN, deliveryDate: '2026-12-05',
+      items: [{
+        productType: ProductType.CUSTOM, bouquetName: 'Composition', quantity: 1, unitPrice: 4,
+        customComposition: [{ productId: product.id, productName: product.name, quantity: 1, unitPrice: 4 }],
+      }],
+    })).rejects.toThrow('Le prix a changé');
+    expect(await db.manager.count(Order)).toBe(before);
+  });
+
+  it('deux confirmations concurrentes ne débitent le stock qu’une fois', async () => {
+    const { order, product } = await pendingSale(5);
+    const confirm = () => service.updateStatus(order.id, { status: OrderStatus.CONFIRMED });
+    const outcomes = await Promise.allSettled([confirm(), confirm()]);
+    expect(outcomes.filter(result => result.status === 'fulfilled')).toHaveLength(1);
+    expect(await db.manager.findOneByOrFail(Product, { id: product.id })).toMatchObject({ stockQuantity: 3 });
+    expect(await db.manager.countBy(StockMovement, { productId: product.id })).toBe(1);
+  });
+
+  it('une pénurie conserve le statut, le stock et le journal', async () => {
+    const { order, product } = await pendingSale(1);
+    await expect(service.updateStatus(order.id, { status: OrderStatus.CONFIRMED })).rejects.toThrow('Stock insuffisant');
+    expect(await db.manager.findOneByOrFail(Order, { id: order.id })).toMatchObject({ status: OrderStatus.PENDING });
+    expect(await db.manager.findOneByOrFail(Product, { id: product.id })).toMatchObject({ stockQuantity: 1 });
+    expect(await db.manager.countBy(StockMovement, { productId: product.id })).toBe(0);
+  });
+});

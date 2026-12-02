@@ -1,3 +1,4 @@
+import { grossOrderAmount } from '../orders/order-amount';
 import {
   BadRequestException,
   Injectable,
@@ -114,7 +115,7 @@ export class OrderPaymentsService {
 
       const newFinalAmount = Math.max(
         0,
-        order.totalAmount - order.discountAmount - sumDiscounts,
+        grossOrderAmount(order) - order.discountAmount - sumDiscounts,
       );
 
       await manager.update(Order, orderId, {

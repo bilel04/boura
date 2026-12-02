@@ -244,6 +244,7 @@ describe('ProductsService', () => {
       mockDataSource.query.mockResolvedValue([]);
 
       const mockTxManager = {
+        findOne: mockProductsRepo.findOne,
         update: jest.fn().mockResolvedValue(undefined),
         save: jest.fn().mockResolvedValue({}),
       };
@@ -256,7 +257,7 @@ describe('ProductsService', () => {
       await service.updateStock('prod-uuid', { quantity: 50, operation: 'SET' }, ADMIN_ID);
 
       const txCb = mockProductsRepo.manager.transaction.mock.calls[0][0];
-      const mockManager = { update: jest.fn(), save: jest.fn() };
+      const mockManager = { findOne: mockProductsRepo.findOne, update: jest.fn(), save: jest.fn() };
       await txCb(mockManager);
 
       expect(mockManager.update).toHaveBeenCalledWith(
@@ -270,7 +271,7 @@ describe('ProductsService', () => {
       await service.updateStock('prod-uuid', { quantity: 20, operation: 'ADD' }, ADMIN_ID);
 
       const txCb = mockProductsRepo.manager.transaction.mock.calls[0][0];
-      const mockManager = { update: jest.fn(), save: jest.fn() };
+      const mockManager = { findOne: mockProductsRepo.findOne, update: jest.fn(), save: jest.fn() };
       await txCb(mockManager);
 
       expect(mockManager.update).toHaveBeenCalledWith(Product, 'prod-uuid', { stockQuantity: 120 });
@@ -280,7 +281,7 @@ describe('ProductsService', () => {
       await service.updateStock('prod-uuid', { quantity: 30, operation: 'SUBTRACT' }, ADMIN_ID);
 
       const txCb = mockProductsRepo.manager.transaction.mock.calls[0][0];
-      const mockManager = { update: jest.fn(), save: jest.fn() };
+      const mockManager = { findOne: mockProductsRepo.findOne, update: jest.fn(), save: jest.fn() };
       await txCb(mockManager);
 
       expect(mockManager.update).toHaveBeenCalledWith(Product, 'prod-uuid', { stockQuantity: 70 });
@@ -297,6 +298,7 @@ describe('ProductsService', () => {
     it('le mouvement de stock est enregistré avec movementType correct', async () => {
       const movements: any[] = [];
       const mockTxManager = {
+        findOne: mockProductsRepo.findOne,
         update: jest.fn(),
         save: jest.fn().mockImplementation((_, data) => movements.push(data)),
       };

@@ -9,7 +9,7 @@ import {
   PaymentMethod,
   PaymentType,
 } from '../orders/entities/order-payment.entity';
-import { Order, OrderStatus } from '../orders/entities/order.entity';
+import { Order, OrderSource, OrderStatus } from '../orders/entities/order.entity';
 import { PaymentStatus } from '../orders/enums/payment-status.enum';
 import { CreateDepositDto, CreateOrderPaymentDto } from './dto/order-payments.dto';
 
@@ -259,6 +259,12 @@ describe('OrderPaymentsService', () => {
         OrderPayment,
         expect.objectContaining({ paymentType: PaymentType.PAYMENT }),
       );
+    });
+
+    it('conserve les frais de livraison sur une vente web', async () => {
+      setupOrder({ orderSource: OrderSource.APP, createdBy: null, totalAmount: 100, deliveryPrice: 10, finalAmount: 110 });
+      await service.recordPayment(ORDER_ID, dto);
+      expect(mockManager.update).toHaveBeenCalledWith(Order, ORDER_ID, expect.objectContaining({ finalAmount: 110 }));
     });
 
     it('met à jour paidAmount et finalAmount depuis les agrégats DB', async () => {

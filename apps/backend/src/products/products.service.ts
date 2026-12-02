@@ -183,38 +183,41 @@ export class ProductsService {
     updateStockDto: UpdateStockDto,
     createdById: string,
   ): Promise<Product> {
-    const product = await this.findOne(id);
     const { quantity, operation, reason } = updateStockDto;
+    const { product, newStock } = await this.productsRepository.manager.transaction(async (manager) => {
+      const product = await manager.findOne(Product, {
+        where: { id }, lock: { mode: 'pessimistic_write' },
+      });
+      if (!product) throw new NotFoundException(`Produit ${id} introuvable`);
 
-    let newStock: number;
-    let movementType: MovementType;
+      let newStock: number;
+      let movementType: MovementType;
 
-    switch (operation) {
-      case 'SET':
-        newStock = quantity;
-        movementType = 'ADJUSTMENT';
-        break;
+      switch (operation) {
+        case 'SET':
+          newStock = quantity;
+          movementType = 'ADJUSTMENT';
+          break;
 
-      case 'ADD':
-        newStock = product.stockQuantity + quantity;
-        movementType = 'IN';
-        break;
+        case 'ADD':
+          newStock = product.stockQuantity + quantity;
+          movementType = 'IN';
+          break;
 
-      case 'SUBTRACT':
-        newStock = product.stockQuantity - quantity;
-        if (newStock < 0) {
-          throw new BadRequestException(
-            `Stock insuffisant. Stock actuel: ${product.stockQuantity}, demandé: ${quantity}`,
-          );
-        }
-        movementType = 'OUT';
-        break;
+        case 'SUBTRACT':
+          newStock = product.stockQuantity - quantity;
+          if (newStock < 0) {
+            throw new BadRequestException(
+              `Stock insuffisant. Stock actuel: ${product.stockQuantity}, demandé: ${quantity}`,
+            );
+          }
+          movementType = 'OUT';
+          break;
 
-      default:
-        throw new BadRequestException('Opération invalide');
-    }
+        default:
+          throw new BadRequestException('Opération invalide');
+      }
 
-    await this.productsRepository.manager.transaction(async (manager) => {
       await manager.update(Product, id, { stockQuantity: newStock });
 
       await manager.save(StockMovement, {
@@ -226,6 +229,7 @@ export class ProductsService {
         reason,
         createdById,
       });
+      return { product, newStock };
     });
 
     this.logger.log(

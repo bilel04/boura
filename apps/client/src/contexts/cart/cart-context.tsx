@@ -78,6 +78,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     addItem,
     removeItem,
     updateQuantity,
+    updatePrices: prices => dispatch({ type: 'UPDATE_PRICES', payload: prices }),
     clearCart,
     isInCart,
     getItemQuantity,
