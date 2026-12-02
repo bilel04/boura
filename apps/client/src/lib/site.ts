@@ -4,6 +4,7 @@
  * de départ avant la réponse et de repli si l'API est indisponible.
  */
 export const SITE = {
+  openingAnnouncement: "Boura 2 ouvre fin décembre.",
   email: "contact@boura.tn",
   phone: "+216 27 273 760",
   address: "Midoun Center, Midoun\nDjerba, Tunisie",
@@ -13,6 +14,7 @@ export const SITE = {
 } as const;
 
 export interface ShopInfo {
+  openingAnnouncement?: string;
   phone: string;
   email: string;
   address: string;

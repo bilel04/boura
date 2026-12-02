@@ -3,6 +3,7 @@
  * `settings` sous la clé `shop.<champ>` ; sans ligne, la valeur par défaut vaut.
  */
 export const SHOP_INFO_DEFAULTS = {
+  openingAnnouncement: 'Boura 2 ouvre fin décembre.',
   phone: '+216 27 273 760',
   email: 'contact@boura.tn',
   address: 'Midoun Center, Midoun\nDjerba, Tunisie',

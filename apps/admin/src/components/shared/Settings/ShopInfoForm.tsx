@@ -27,6 +27,7 @@ const FIELDS: FieldConfig[] = [
     type: "tel",
     placeholder: "27 273 760",
   },
+  { key: "openingAnnouncement", label: "Annonce Boura 2", help: "Texte public de la page Boura 2. Ajoutez la date, l’adresse et les horaires dès leur confirmation.", multiline: true },
   { key: "email", label: "E-mail", type: "email" },
   {
     key: "address",
