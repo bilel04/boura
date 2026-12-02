@@ -23,6 +23,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { CheckoutStep, CreateOrderDTO } from "@/lib/api/types";
 import { DeliveryType } from "@/lib/api/types";
+import { bouquetsService } from "@/lib/api/bouquets-service";
 import { ApiError } from "@/lib/api/client";
 import Flatpickr from "react-flatpickr";
 import { French } from "flatpickr/dist/l10n/fr.js";
@@ -41,7 +42,7 @@ const steps = [
 
 export default function CheckoutPage() {
   const router = useRouter();
-  const { state: cartState, clearCart } = useCart();
+  const { state: cartState, clearCart, updatePrices } = useCart();
   const [currentStep, setCurrentStep] = useState<CheckoutStep>(1);
   const [isVisible, setIsVisible] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -207,7 +208,22 @@ export default function CheckoutPage() {
       );
     } catch (error) {
       if (error instanceof ApiError) {
-        setSubmitError(error.message);
+        if (error.statusCode === 409) {
+          try {
+            const prices = await Promise.all(cartState.items.map(async item => {
+              const bouquet = await bouquetsService.getBouquetBySlug(item.slug);
+              const price = bouquet.effectivePrice ?? bouquet.price;
+              if (price == null) throw new Error("Prix indisponible");
+              return [item.bouquetId, Number(price)] as const;
+            }));
+            updatePrices(Object.fromEntries(prices));
+            setSubmitError("Les prix du panier ont été actualisés. Vérifiez le total puis confirmez à nouveau.");
+          } catch {
+            setSubmitError("Impossible d’actualiser les prix. Vérifiez votre panier avant de réessayer.");
+          }
+        } else {
+          setSubmitError(error.message);
+        }
       } else {
         setSubmitError("Une erreur inattendue est survenue. Veuillez réessayer.");
       }
