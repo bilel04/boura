@@ -78,8 +78,8 @@ export function useCreateBouquet() {
   const queryClient = useQueryClient();
   return useMutation<Bouquet, Error, CreateBouquetDto>({
     mutationFn: (dto) => bouquetService.create(dto),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: bouquetKeys.lists() });
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: bouquetKeys.all });
     },
   });
 }
@@ -90,7 +90,7 @@ export function useUpdateBouquet(id: string) {
     mutationFn: (dto) => bouquetService.update(id, dto),
     onSuccess: (updated) => {
       queryClient.setQueryData(bouquetKeys.detail(id), updated);
-      queryClient.invalidateQueries({ queryKey: bouquetKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: bouquetKeys.all });
     },
   });
 }
@@ -99,10 +99,10 @@ export function useActivateBouquet() {
   const queryClient = useQueryClient();
   return useMutation<Bouquet, Error, string>({
     mutationFn: (id) =>
-      bouquetService.update(id, { isFeatured: true, status: "available" }),
+      bouquetService.update(id, { status: "available" }),
     onSuccess: (updated) => {
       queryClient.setQueryData(bouquetKeys.detail(updated.id), updated);
-      queryClient.invalidateQueries({ queryKey: bouquetKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: bouquetKeys.all });
     },
   });
 }
@@ -113,7 +113,7 @@ export function useDeleteBouquet() {
     mutationFn: (id) => bouquetService.remove(id),
     onSuccess: (_res, id) => {
       queryClient.removeQueries({ queryKey: bouquetKeys.detail(id) });
-      queryClient.invalidateQueries({ queryKey: bouquetKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: bouquetKeys.all });
     },
   });
 }

@@ -159,9 +159,13 @@ export class BouquetsService {
       created_at: 'bouquet.createdAt',
     };
 
-    query
-      .orderBy(sortMap[sortBy] ?? 'bouquet.createdAt', order)
-      .addOrderBy('bouquet.id', 'ASC'); // tie-breaker
+    if (sortBy === 'price') {
+      query.addSelect(effectivePriceSql('bouquet'), EFFECTIVE_PRICE_ALIAS)
+        .orderBy(EFFECTIVE_PRICE_ALIAS, order, 'NULLS LAST');
+    } else {
+      query.orderBy(sortMap[sortBy] ?? 'bouquet.createdAt', order);
+    }
+    query.addOrderBy('bouquet.id', 'ASC');
 
     const skip = (page - 1) * limit;
     query.skip(skip).take(limit);
@@ -624,42 +628,38 @@ export class BouquetsService {
       );
     }
 
-    // Créer bouquet
-    const bouquet = this.bouquetsRepository.create({
-      ...bouquetData,
-      categoryId,
-      colors,
-    });
-
-    const savedBouquet = await this.bouquetsRepository.save(bouquet);
-
-    // Ajouter compositions si fournies — batch INSERT (1 requête)
-    if (compositions && compositions.length > 0) {
-      const productIds = compositions.map((c) => c.productId);
-      const products = await this.productsRepository.find({
-        where: { id: In(productIds) },
-        select: ['id'],
-      });
-      const foundIds = new Set(products.map((p) => p.id));
-      for (const comp of compositions) {
-        if (!foundIds.has(comp.productId)) {
-          throw new NotFoundException(`Produit avec ID ${comp.productId} introuvable`);
-        }
-      }
-      await this.compositionsRepository.insert(
-        compositions.map((comp) =>
-          this.compositionsRepository.create({
-            bouquetId: savedBouquet.id,
-            productId: comp.productId,
-            quantity: comp.quantity,
-          }),
-        ),
-      );
+    const lines = compositions ?? [];
+    const productIds = lines.map(line => line.productId);
+    if (new Set(productIds).size !== productIds.length) {
+      throw new BadRequestException('Un produit ne peut apparaître qu’une fois dans la composition');
     }
 
-    const result = await this.findOne(savedBouquet.id);
-    this.logger.log(`Bouquet créé: "${result.name}" (ID: ${result.id})`);
-    return result;
+    const id = await this.bouquetsRepository.manager.transaction(async manager => {
+      if (productIds.length > 0) {
+        const products = await manager.find(Product, {
+          where: { id: In(productIds) },
+          select: ['id'],
+        });
+        const found = new Set(products.map(product => product.id));
+        const missing = productIds.find(productId => !found.has(productId));
+        if (missing) {
+          throw new NotFoundException(`Produit avec ID ${missing} introuvable`);
+        }
+      }
+
+      const bouquet = manager.create(Bouquet, { ...bouquetData, categoryId, colors });
+      const saved = await manager.save(bouquet);
+      if (lines.length > 0) {
+        await manager.insert(BouquetComposition, lines.map(line => ({
+          bouquetId: saved.id,
+          productId: line.productId,
+          quantity: line.quantity,
+        })));
+      }
+      return saved.id;
+    });
+
+    return this.findOne(id);
   }
 
   async update(

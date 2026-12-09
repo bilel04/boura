@@ -1,5 +1,6 @@
 import { cn } from "@/lib/utils";
-import { BouquetStatus, BOUQUET_STATUS_CONFIG } from "@/types/bouquet";
+import { BOUQUET_STATUS_CONFIG } from "@/types/bouquet";
+import type { BouquetStatus } from "@/types/bouquet";
 
 interface BouquetStatusBadgeProps {
   readonly status: BouquetStatus;

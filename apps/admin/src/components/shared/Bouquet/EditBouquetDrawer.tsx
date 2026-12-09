@@ -1,14 +1,14 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Flower2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   Drawer,
   DrawerContent,
   DrawerHeader,
+  DrawerDescription,
   DrawerTitle,
   DrawerFooter,
   DrawerClose,
@@ -54,8 +54,12 @@ function toFormValues(bouquet: Bouquet): CreateBouquetInput {
   };
 }
 
-export function EditBouquetDrawer({ bouquet, onClose }: EditBouquetDrawerProps) {
+export function EditBouquetDrawer({
+  bouquet,
+  onClose,
+}: EditBouquetDrawerProps) {
   const open = Boolean(bouquet);
+  const locked = useRef(false);
   const mutation = useUpdateBouquet(bouquet?.id ?? "");
 
   const form = useForm<CreateBouquetInput, unknown, CreateBouquetDto>({
@@ -67,7 +71,8 @@ export function EditBouquetDrawer({ bouquet, onClose }: EditBouquetDrawerProps) 
   }, [bouquet, form]);
 
   function handleSubmit(dto: CreateBouquetDto) {
-    if (!bouquet) return;
+    if (!bouquet || locked.current) return;
+    locked.current = true;
     // Les compositions passent par leurs endpoints dédiés
     const { compositions: _compositions, ...fields } = dto;
     mutation.mutate(
@@ -78,6 +83,9 @@ export function EditBouquetDrawer({ bouquet, onClose }: EditBouquetDrawerProps) 
         compareAtPrice: fields.compareAtPrice ?? null,
       },
       {
+        onSettled: () => {
+          locked.current = false;
+        },
         onSuccess: (updated) => {
           toast.success(`"${updated.name}" mis à jour avec succès`);
           mutation.reset();
@@ -88,7 +96,7 @@ export function EditBouquetDrawer({ bouquet, onClose }: EditBouquetDrawerProps) 
   }
 
   function handleClose() {
-    if (mutation.isPending) return;
+    if (locked.current) return;
     mutation.reset();
     onClose();
   }
@@ -106,26 +114,13 @@ export function EditBouquetDrawer({ bouquet, onClose }: EditBouquetDrawerProps) 
         if (!v) handleClose();
       }}
     >
-      <DrawerContent>
+      <DrawerContent className="bg-herbier-canvas">
         <div className="mx-auto w-full max-w-md">
           <DrawerHeader className="text-left pb-2">
-            <div
-              className="flex items-center gap-3 mb-1"
-              style={{ animation: "fade-in-up 0.3s ease both" }}
-            >
-              <div className="rounded-full bg-[#eaf1ec] p-2">
-                <Flower2
-                  className="h-5 w-5 text-[#277475]"
-                  style={{ animation: "scale-in 0.3s ease both" }}
-                />
-              </div>
-              <div>
-                <DrawerTitle className="text-[#277475]">
-                  Modifier le bouquet
-                </DrawerTitle>
-                <p className="text-xs text-gray-400 mt-0.5">{bouquet?.name}</p>
-              </div>
-            </div>
+            <DrawerTitle className="text-2xl text-primary">
+              Modifier le bouquet
+            </DrawerTitle>
+            <DrawerDescription>{bouquet?.name}</DrawerDescription>
           </DrawerHeader>
 
           <div
@@ -143,14 +138,16 @@ export function EditBouquetDrawer({ bouquet, onClose }: EditBouquetDrawerProps) 
                 <BouquetInfoFields form={form} />
 
                 {errorMessage && (
-                  <p className="text-xs text-red-500">{errorMessage}</p>
+                  <p role="alert" className="text-sm text-destructive">
+                    {errorMessage}
+                  </p>
                 )}
 
                 <DrawerFooter className="px-0 pt-2">
                   <Button
                     type="submit"
                     disabled={mutation.isPending}
-                    className="bg-[#277475] hover:bg-[#234d32] text-white w-full"
+                    className="min-h-11 w-full rounded-full"
                   >
                     {mutation.isPending ? "Enregistrement..." : "Enregistrer"}
                   </Button>
@@ -160,7 +157,7 @@ export function EditBouquetDrawer({ bouquet, onClose }: EditBouquetDrawerProps) 
                       variant="outline"
                       onClick={handleClose}
                       disabled={mutation.isPending}
-                      className="w-full mb-6"
+                      className="mb-6 min-h-11 w-full rounded-full"
                     >
                       Annuler
                     </Button>

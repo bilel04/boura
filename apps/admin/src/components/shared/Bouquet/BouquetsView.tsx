@@ -1,14 +1,13 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { useDebounce } from "@/hooks/useDebounce";
 import {
   useActivateBouquet,
@@ -16,40 +15,32 @@ import {
   useDeleteBouquet,
 } from "@/queries/bouquets";
 import {
+  BOUQUET_STATUS_CONFIG,
   DEFAULT_BOUQUET_FILTERS,
-  type Bouquet,
-  type BouquetFilters,
-  type BouquetStatus,
 } from "@/types/bouquet";
-import { Filter, Plus, Search, SlidersHorizontal, X } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { useState } from "react";
+import type { Bouquet, BouquetFilters, BouquetStatus } from "@/types/bouquet";
+import { Plus, Search } from "lucide-react";
+import dynamic from "next/dynamic";
+import { useRef, useState } from "react";
+import { toast } from "sonner";
 import { BouquetsSkeleton } from "./BouquetsSkeleton";
 import { BouquetsTable } from "./BouquetsTable";
 import { EditBouquetDrawer } from "./EditBouquetDrawer";
-import dynamic from "next/dynamic";
 
 const CreateBouquetFlow = dynamic(
-  () => import("./CreateBouquetFlow").then((mod) => mod.CreateBouquetFlow ),
-  {
-    ssr: false,
-  },
+  () =>
+    import("./CreateBouquetFlow").then((module) => module.CreateBouquetFlow),
+  { ssr: false },
 );
 
-const STATUS_OPTIONS: { value: BouquetStatus | "all"; label: string }[] = [
-  { value: "all", label: "Statut : Tous" },
-  { value: "available", label: "Disponible" },
-  { value: "on_order", label: "Sur commande" },
-  { value: "out_of_stock", label: "Rupture" },
-];
-
-const SORT_OPTIONS = [
-  { value: "created_at:DESC", label: "Plus récent" },
-  { value: "created_at:ASC", label: "Plus ancien" },
-  { value: "price:ASC", label: "Prix croissant" },
-  { value: "price:DESC", label: "Prix décroissant" },
-  { value: "name:ASC", label: "Nom A→Z" },
-  { value: "name:DESC", label: "Nom Z→A" },
+const statuses = ["available", "out_of_stock", "on_order"] as const;
+const sorts = [
+  ["created_at:DESC", "Plus récent"],
+  ["created_at:ASC", "Plus ancien"],
+  ["price:ASC", "Prix croissant"],
+  ["price:DESC", "Prix décroissant"],
+  ["name:ASC", "Nom A à Z"],
+  ["name:DESC", "Nom Z à A"],
 ];
 
 export function BouquetsView() {
@@ -57,171 +48,265 @@ export function BouquetsView() {
     DEFAULT_BOUQUET_FILTERS,
   );
   const [page, setPage] = useState(1);
-  const [activatingId, setActivatingId] = useState<string | null>(null);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [showFilters, setShowFilters] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [edit, setEdit] = useState<Bouquet | null>(null);
+  const [target, setTarget] = useState<Bouquet | null>(null);
+  const [actionError, setActionError] = useState("");
+  const locked = useRef(false);
+  const search = useDebounce(filters.search.trim(), 350);
+  const query = useBouquets({ ...filters, search }, page);
+  const activate = useActivateBouquet();
+  const remove = useDeleteBouquet();
+  const changing = activate.isPending || remove.isPending;
+  const isActivation = target?.status === "out_of_stock";
+  const title = isActivation
+    ? "Rendre le bouquet disponible"
+    : "Mettre le bouquet en rupture";
+  const hasFilters = Boolean(
+    filters.search ||
+    filters.status ||
+    filters.sortBy !== DEFAULT_BOUQUET_FILTERS.sortBy ||
+    filters.order !== DEFAULT_BOUQUET_FILTERS.order,
+  );
 
-  const debouncedSearch = useDebounce(filters.search, 350);
-  const queryFilters = { ...filters, search: debouncedSearch };
-
-  const { data, isLoading } = useBouquets(queryFilters, page);
-  const activateMutation = useActivateBouquet();
-  const deleteMutation = useDeleteBouquet();
-   const [createOpen, setCreateOpen] = useState(false);
-  const [editBouquet, setEditBouquet] = useState<Bouquet | null>(null);
-
-  function handleActivate(bouquet: Bouquet) {
-    setActivatingId(bouquet.id);
-    activateMutation.mutate(bouquet.id, {
-      onSettled: () => setActivatingId(null),
-    });
-  }
-
-  function handleDelete(bouquet: Bouquet) {
-    setDeletingId(bouquet.id);
-    deleteMutation.mutate(bouquet.id, {
-      onSettled: () => setDeletingId(null),
-    });
-  }
-
-  function handleFilters(patch: Partial<BouquetFilters>) {
-    setFilters((f) => ({ ...f, ...patch }));
+  function changeFilters(patch: Partial<BouquetFilters>) {
+    setFilters((current) => ({ ...current, ...patch }));
     setPage(1);
   }
 
-  const bouquets = data?.data ?? [];
-  const total = data?.total ?? 0;
-  const totalPages = data?.totalPages ?? 1;
+  function closeConfirmation() {
+    if (!locked.current) {
+      setTarget(null);
+      setActionError("");
+    }
+  }
+
+  async function confirmAvailability() {
+    if (!target || locked.current) return;
+    locked.current = true;
+    setActionError("");
+    try {
+      if (isActivation) {
+        await activate.mutateAsync(target.id);
+      } else {
+        await remove.mutateAsync(target.id);
+      }
+      toast.success(
+        isActivation ? "Bouquet disponible" : "Bouquet mis en rupture",
+      );
+      setTarget(null);
+      if (filters.status) setPage(1);
+    } catch (err) {
+      setActionError(
+        err instanceof Error
+          ? err.message
+          : "La disponibilité n’a pas pu être modifiée.",
+      );
+    } finally {
+      locked.current = false;
+    }
+  }
 
   return (
-    <>
-      <div className="flex flex-col gap-6">
-        {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
-          <div>
-            <h1 className="text-3xl font-bold text-gray-900">
-              Gestion des Bouquets
-            </h1>
-            <p className="mt-1 text-sm text-gray-500">
-              Gérez votre catalogue floral et suivez vos stocks en temps réel.
-            </p>
-          </div>
-        </div>
-        <div>
-          <Button className="bg-[var(--primary-container)] hover:bg-[var(--primary)] text-white gap-2 md:w-auto" onClick={() => setCreateOpen(true)}>
-            <Plus className="h-4 w-4" />
-            Nouveau bouquet
-          </Button>
-        </div>
-
-        {/* Search */}
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+    <div className="space-y-5">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="font-heading text-3xl text-primary">Bouquets</h1>
+        <Button
+          className="min-h-11 rounded-full"
+          onClick={() => setCreateOpen(true)}
+        >
+          <Plus aria-hidden className="size-4" /> Nouveau bouquet
+        </Button>
+      </header>
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative min-w-0 flex-1 sm:max-w-sm">
+          <Search
+            aria-hidden
+            className="pointer-events-none absolute left-3 top-3.5 size-4 text-muted-foreground"
+          />
           <Input
-            placeholder="Rechercher par nom ou SKU..."
+            aria-label="Rechercher un bouquet"
+            placeholder="Rechercher un bouquet…"
             value={filters.search}
-            onChange={(e) => handleFilters({ search: e.target.value })}
-            className="pl-9 h-10 text-sm w-full"
+            onChange={(event) => changeFilters({ search: event.target.value })}
+            className="min-h-11 border-herbier-field pl-9"
           />
         </div>
-
-        {/* Filters bar */}
-        <div className="flex flex-wrap items-center gap-3">
-          {/* Status */}
-          <Select
-            value={filters.status ?? "all"}
-            onValueChange={(v) =>
-              handleFilters({
-                status: v === "all" ? undefined : (v as BouquetStatus),
-              })
-            }
-          >
-            <SelectTrigger className="h-9 gap-1.5 text-sm border-gray-200 w-auto">
-              <Filter className="h-3.5 w-3.5 text-gray-400" />
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {STATUS_OPTIONS.map((opt) => (
-                <SelectItem key={opt.value} value={opt.value}>
-                  {opt.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-
-          {/* Sort */}
-          <Select
-            value={`${filters.sortBy}:${filters.order}`}
-            onValueChange={(v) => {
-              const idx = v.lastIndexOf(":");
-              handleFilters({
-                sortBy: v.slice(0, idx) as BouquetFilters["sortBy"],
-                order: v.slice(idx + 1) as "ASC" | "DESC",
-              });
-            }}
-          >
-            <SelectTrigger className="h-9 gap-1.5 text-sm border-gray-200 w-auto">
-              <SlidersHorizontal className="h-3.5 w-3.5 text-gray-400" />
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {SORT_OPTIONS.map((opt) => (
-                <SelectItem key={opt.value} value={opt.value}>
-                  {opt.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-
-          {/* Reset */}
-          {(filters.status || filters.search) && (
-            <Button
-              variant="outline"
-              onClick={() => {
-                setFilters(DEFAULT_BOUQUET_FILTERS);
-                setPage(1);
-              }}
-              className="flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm text-gray-600 hover:text-gray-600 transition-colors"
-            >
-              <X className="h-3.5 w-3.5" />
-              Réinitialiser
-              <Badge
-                variant="destructive"
-                className="h-4 min-w-4 px-1 text-[10px] rounded-full"
+        <Button
+          type="button"
+          variant="outline"
+          aria-expanded={showFilters}
+          className="min-h-11 rounded-full sm:hidden"
+          onClick={() => setShowFilters((value) => !value)}
+        >
+          Filtres
+        </Button>
+      </div>
+      <div
+        className={
+          showFilters
+            ? "flex flex-wrap items-center gap-2"
+            : "hidden flex-wrap items-center gap-2 sm:flex"
+        }
+      >
+        <div
+          role="group"
+          aria-label="Disponibilité des bouquets"
+          className="flex flex-wrap gap-2"
+        >
+          {([undefined, ...statuses] as (BouquetStatus | undefined)[]).map(
+            (status) => (
+              <Button
+                type="button"
+                key={status ?? "all"}
+                variant={filters.status === status ? "default" : "outline"}
+                className="min-h-11 rounded-full"
+                aria-pressed={filters.status === status}
+                onClick={() => changeFilters({ status })}
               >
-                {(filters.status ? 1 : 0) + (filters.search ? 1 : 0)}
-              </Badge>
-            </Button>
+                {status ? BOUQUET_STATUS_CONFIG[status].label : "Tous"}
+              </Button>
+            ),
           )}
         </div>
-
-        {/* Table */}
-        {isLoading ? (
-          <BouquetsSkeleton />
-        ) : (
-          <BouquetsTable
-            bouquets={bouquets}
-            total={total}
-            page={page}
-            totalPages={totalPages}
-            onPageChange={setPage}
-            onActivate={handleActivate}
-            activatingId={activatingId}
-            onEdit={setEditBouquet}
-            onDelete={handleDelete}
-            deletingId={deletingId}
-          />
+        <label className="flex min-h-11 items-center gap-2 text-sm">
+          Tri
+          <select
+            value={`${filters.sortBy}:${filters.order}`}
+            className="min-h-11 rounded-lg border border-herbier-field bg-background px-2"
+            onChange={(event) => {
+              const [sortBy, order] = event.target.value.split(":") as [
+                BouquetFilters["sortBy"],
+                BouquetFilters["order"],
+              ];
+              changeFilters({ sortBy, order });
+            }}
+          >
+            {sorts.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        {hasFilters && (
+          <Button
+            type="button"
+            variant="ghost"
+            className="min-h-11 rounded-full"
+            onClick={() => changeFilters(DEFAULT_BOUQUET_FILTERS)}
+          >
+            Réinitialiser
+          </Button>
         )}
       </div>
 
-      <CreateBouquetFlow
-        open={createOpen}
-        onClose={() => setCreateOpen(false)}
-      />
+      {query.isPending ? (
+        <BouquetsSkeleton />
+      ) : query.isError ? (
+        <div className="rounded-xl border bg-card p-8 text-center">
+          <p role="alert">Impossible de charger les bouquets.</p>
+          <Button
+            type="button"
+            variant="outline"
+            className="mt-3 min-h-11 rounded-full"
+            onClick={() => query.refetch()}
+          >
+            Réessayer
+          </Button>
+        </div>
+      ) : query.data.data.length === 0 ? (
+        <div className="rounded-xl border bg-card p-8 text-center">
+          <h2 className="font-heading text-xl">
+            {hasFilters ? "Aucun résultat" : "Aucun bouquet"}
+          </h2>
+          <Button
+            type="button"
+            variant="outline"
+            className="mt-3 min-h-11 rounded-full"
+            onClick={() =>
+              page > 1
+                ? setPage(1)
+                : hasFilters
+                  ? changeFilters(DEFAULT_BOUQUET_FILTERS)
+                  : setCreateOpen(true)
+            }
+          >
+            {page > 1
+              ? "Revenir à la première page"
+              : hasFilters
+                ? "Réinitialiser les filtres"
+                : "Créer un bouquet"}
+          </Button>
+        </div>
+      ) : (
+        <BouquetsTable
+          bouquets={query.data.data}
+          total={query.data.total}
+          page={query.data.page}
+          totalPages={query.data.totalPages}
+          onPageChange={setPage}
+          onEdit={setEdit}
+          onAvailabilityChange={setTarget}
+        />
+      )}
 
-      <EditBouquetDrawer
-        bouquet={editBouquet}
-        onClose={() => setEditBouquet(null)}
-      />
-    </>
+      {createOpen && (
+        <CreateBouquetFlow open onClose={() => setCreateOpen(false)} />
+      )}
+      {edit && (
+        <EditBouquetDrawer bouquet={edit} onClose={() => setEdit(null)} />
+      )}
+      {target && (
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (!open) closeConfirmation();
+          }}
+        >
+          <DialogContent
+            showCloseButton={false}
+            className="bg-herbier-canvas p-5 sm:max-w-md"
+          >
+            <DialogTitle className="text-xl text-primary">{title}</DialogTitle>
+            <DialogDescription>
+              {isActivation
+                ? `« ${target.name} » sera de nouveau proposé à la commande.`
+                : `« ${target.name} » sera affiché en rupture et retiré de la mise en avant.`}
+            </DialogDescription>
+            {actionError && (
+              <p role="alert" className="text-destructive">
+                {actionError}
+              </p>
+            )}
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11 rounded-full"
+                disabled={changing}
+                onClick={closeConfirmation}
+              >
+                Annuler
+              </Button>
+              <Button
+                type="button"
+                variant={isActivation ? "default" : "destructive"}
+                className="min-h-11 rounded-full"
+                disabled={changing}
+                onClick={confirmAvailability}
+              >
+                {changing
+                  ? "Enregistrement…"
+                  : isActivation
+                    ? "Rendre disponible"
+                    : "Mettre en rupture"}
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
+    </div>
   );
 }
