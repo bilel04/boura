@@ -30,11 +30,19 @@ try {
   let rejectDeposit = false;
   let preorder = { ...order, id: "preorder", status: "DRAFT", deliveryPrice: 10, depositAmount: 20, paidAmount: 20 };
   const confirmations = [];
+  const walkInRequests = [];
   const bouquet = { id: "55cbf609-23f7-47b7-87a5-f4dbb953cc70", name: "Lys royal", calculatedPrice: 75, thumbnail: null };
   await page.route("**/fixture-api/**", route => {
     const url = new URL(route.request().url());
     let data = [];
-    if (url.pathname.endsWith("/admin/bouquets/search")) {
+    if (url.pathname.endsWith("/admin/orders/walk-in") && route.request().method() === "POST") {
+      walkInRequests.push(route.request().postDataJSON());
+      return new Promise(resolve => setTimeout(resolve, 250)).then(() => route.fulfill({
+        json: { ...order, id: "walk-in", orderSource: "MAGASIN", paymentStatus: "PARTIAL" },
+      }));
+    } else if (url.pathname.endsWith("/admin/orders/walk-in")) {
+      data = order;
+    } else if (url.pathname.endsWith("/admin/bouquets/search")) {
       data = { data: [bouquet], pagination: { page: 1, hasMore: false } };
     } else if (url.pathname.endsWith("/admin/orders/preorder/confirm-with-items")) {
       const confirmation = route.request().postDataJSON();
@@ -160,6 +168,48 @@ try {
     paymentAmount: 30,
     paymentStatus: "PARTIAL",
     discountAmount: 16,
+  });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(origin + "/orders");
+  await page.getByRole("button", { name: "Créer une commande sur place" }).click();
+  const cashier = page.getByRole("dialog", { name: "Commande sur place" });
+  await expect(cashier.getByLabel("Origine de la commande")).toHaveValue("MAGASIN");
+  await cashier.getByLabel("Nom du client").fill("Cliente comptoir");
+  await cashier.getByRole("textbox", { name: "Téléphone", exact: true }).fill("20334455");
+  const next = cashier.getByRole("button", { name: "Continuer" });
+  await next.click();
+  await expect(cashier.getByLabel("Mode de remise")).toHaveValue("MAGASIN");
+  await cashier.getByLabel("Mode de remise").selectOption("LIVRAISON");
+  await cashier.getByLabel("Zone de livraison").selectOption("Houmt Souk");
+  await cashier.getByRole("button", { name: "Demain" }).click();
+  const date = await cashier.getByLabel("Date prévue").inputValue();
+  await next.click();
+  await cashier.getByRole("textbox", { name: "Rechercher un bouquet" }).fill("lys");
+  await cashier.getByRole("button", { name: /Lys royal.*75,000/ }).click();
+  await next.click();
+  await cashier.getByLabel("Statut du paiement").selectOption("PARTIAL");
+  await cashier.getByLabel("Moyen de paiement").selectOption("CARD");
+  await cashier.getByLabel("Montant reçu (TND)").fill("30");
+  await cashier.getByLabel("Unité").selectOption("%");
+  await cashier.getByLabel("Remise (facultatif)").fill("10");
+  await expect(cashier.locator("aside")).toContainText("42,000 TND");
+  await cashier.getByRole("button", { name: "Retour", exact: true }).click();
+  await expect(cashier.locator("aside")).toContainText("1 × Lys royal");
+  await next.click();
+  await expect(cashier.getByLabel("Moyen de paiement")).toHaveValue("CARD");
+  await expect(cashier.getByLabel("Montant reçu (TND)")).toHaveValue("30");
+  expect(walkInRequests).toHaveLength(0);
+  await page.screenshot({ path: "pilot-captures/vente-sur-place-mobile.png", fullPage: true });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.screenshot({ path: "pilot-captures/vente-sur-place-bureau.png", fullPage: true });
+  await cashier.getByRole("button", { name: "Créer la commande" }).dblclick();
+  await page.waitForURL("**/orders/walk-in");
+  expect(walkInRequests).toHaveLength(1);
+  expect(walkInRequests[0]).toMatchObject({
+    orderSource: "MAGASIN", deliveryType: "LIVRAISON", deliveryZone: "Houmt Souk", deliveryDate: date,
+    items: [{ bouquetId: bouquet.id, quantity: 1, unitPrice: 75 }],
+    paymentStatus: "PARTIAL", paymentAmount: 30, paymentMethod: "CARD", discountAmount: 8,
   });
 } finally {
   await browser.close();

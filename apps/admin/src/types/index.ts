@@ -202,6 +202,11 @@ export interface ConfirmDraftWithItemsDto {
   paymentNotes?: string;
 }
 
+export interface CreateWalkInOrderDto
+  extends Omit<CreateDraftOrderDto, "items">, ConfirmDraftWithItemsDto {
+  paymentMethod?: PaymentMethod;
+}
+
 export interface CreateDraftOrderDto {
   customerName: string;
   customerEmail?: string;

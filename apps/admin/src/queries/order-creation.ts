@@ -4,6 +4,7 @@ import type {
   CreateDraftOrderDto,
   CreateDepositDto,
   CreateOrderPaymentDto,
+  CreateWalkInOrderDto,
   UpdateOrderStatusDto,
   Order,
 } from "@/types";
@@ -67,9 +68,9 @@ export function useRecordPayment() {
 
 export function useCreateWalkInOrder() {
   const queryClient = useQueryClient();
-  return useMutation<Order, Error, any>({
+  return useMutation<Order, Error, CreateWalkInOrderDto>({
     mutationFn: (dto) => ordersService.createWalkIn(dto),
-    onSuccess: () => {
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: [...orderKeys.all, "list"] });
     },
   });

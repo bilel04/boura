@@ -1,981 +1,638 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  DELIVERY_TYPES,
+  ORDER_SOURCES,
+  PAYMENT_METHODS,
+  PAYMENT_STATUSES,
+} from "@/lib/enums";
+import type { PaymentMethod, PaymentStatus } from "@/lib/enums";
+import { ApiError } from "@/lib/api/axios";
 import { formatDate, formatPrice } from "@/lib/format";
 import { useDeliveryZones } from "@/queries/delivery-zones";
 import { useCreateWalkInOrder } from "@/queries/order-creation";
-import {
-  walkInItemsSchema,
-  walkInOrderSchema,
-  walkInPaymentSchema,
-  type WalkInItemsFormValues,
-  type WalkInOrderFormValues,
-  type WalkInPaymentFormValues,
+import { walkInItemsSchema, walkInOrderSchema } from "@/schemas/order.schema";
+import type {
+  WalkInItemsFormValues,
+  WalkInOrderFormValues,
 } from "@/schemas/order.schema";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { French } from "flatpickr/dist/l10n/fr.js";
-import {
-  CheckCircle,
-  ChevronLeft,
-  ChevronRight,
-  Facebook,
-  Instagram,
-  Loader2,
-  MapPin,
-  Phone,
-  ShoppingBag,
-  Store,
-  Truck,
-  User,
-  X,
-} from "lucide-react";
+import { addDays } from "date-fns";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
-import Flatpickr from "react-flatpickr";
-import type {
-  Control,
-  FieldErrors,
-  UseFormRegister,
-  UseFormSetValue,
-  UseFormWatch,
-} from "react-hook-form";
-import { useForm, useWatch } from "react-hook-form";
+import { useRef, useState } from "react";
+import type { FormEvent, ReactNode } from "react";
+import { useForm } from "react-hook-form";
 import { toast } from "sonner";
+import { PAYMENT_METHOD_LABELS } from "./order-payments.helpers";
 import { Step3Items } from "./Step3Items";
-import { useExtraKeyframes } from "@/hooks/useExtraKeyframes";
-import { ORDER_SOURCES } from "@/lib/enums";
 
-// ─── Types ────────────────────────────────────────────────────────────────────
+const steps = ["Client et origine", "Livraison", "Articles", "Paiement"];
+const sourceLabels = {
+  PHONE: "Téléphone",
+  MAGASIN: "En magasin",
+  FACEBOOK: "Facebook",
+  INSTAGRAM: "Instagram",
+};
+const deliveryLabels = {
+  LIVRAISON: "Livraison",
+  MAGASIN: "Retrait en magasin",
+};
+const statusLabels = { PENDING: "Non payé", PARTIAL: "Partiel", PAID: "Payé" };
+const inputClass =
+  "min-h-11 w-full rounded-lg border border-herbier-field bg-background px-3 py-2";
 
-interface CreateWalkInOrderModalProps {
+function Field({
+  label,
+  error,
+  children,
+}: {
+  label: string;
+  error?: string;
+  children: ReactNode;
+}) {
+  return (
+    <label className="grid gap-1.5 font-medium">
+      {label}
+      {children}
+      {error && (
+        <span role="alert" className="text-destructive">
+          {error}
+        </span>
+      )}
+    </label>
+  );
+}
+
+interface ModalProps {
   readonly open: boolean;
   readonly onClose: () => void;
 }
 
-type Step = 1 | 2 | 3 | 4;
-type Direction = "forward" | "backward";
-
-// ─── Field — stagger wrapper ──────────────────────────────────────────────────
-
-function Field({
-  children,
-  index,
-}: {
-  readonly children: React.ReactNode;
-  readonly index: number;
-}) {
-  return (
-    <div
-      style={{
-        animation: "fade-in-up 0.4s ease-out both",
-        animationDelay: `${index * 0.06}s`,
-      }}
-    >
-      {children}
-    </div>
-  );
+export function CreateWalkInOrderModal({ open, onClose }: ModalProps) {
+  return open ? <WalkInOrder onClose={onClose} /> : null;
 }
 
-// ─── StepWrapper — slide directionnel ────────────────────────────────────────
-// On force le remount via `key` dans le parent pour déclencher l'animation CSS.
-
-function StepWrapper({
-  children,
-  direction,
-}: {
-  readonly children: React.ReactNode;
-  readonly direction: Direction;
-}) {
-  return (
-    <div
-      style={{
-        animation: `${
-          direction === "forward" ? "step-enter-forward" : "step-enter-backward"
-        } 0.26s cubic-bezier(0.22, 1, 0.36, 1) both`,
-      }}
-    >
-      {children}
-    </div>
-  );
-}
-
-// ─── Error message ────────────────────────────────────────────────────────────
-
-function ErrorMsg({ msg }: { readonly msg: string }) {
-  return (
-    <p
-      className="text-error text-xs mt-1"
-      style={{ animation: "error-pop 0.2s ease-out both" }}
-    >
-      {msg}
-    </p>
-  );
-}
-
-// ─── Stepper ──────────────────────────────────────────────────────────────────
-
-const STEPS = ["Client", "Livraison", "Articles", "Paiement"] as const;
-
-function Stepper({ current }: { readonly current: Step }) {
-  return (
-    <div className="flex items-center mb-6">
-      {STEPS.map((label, i) => {
-        const step = (i + 1) as Step;
-        const done = step < current;
-        const active = step === current;
-        return (
-          <div key={step} className="flex items-center flex-1 last:flex-none">
-            <div className="flex flex-col items-center gap-1">
-              <div
-                className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-semibold transition-all duration-300 ${
-                  done
-                    ? "bg-primary text-on-primary"
-                    : active
-                      ? "bg-primary-container text-on-primary-container ring-2 ring-primary scale-110"
-                      : "bg-surface-container text-on-surface-variant"
-                }`}
-                style={
-                  done
-                    ? { animation: "scale-in 0.3s ease-out both" }
-                    : undefined
-                }
-              >
-                {done ? <CheckCircle className="w-4 h-4" /> : step}
-              </div>
-              <span
-                className={`text-xs whitespace-nowrap transition-colors duration-200 ${
-                  active
-                    ? "text-primary font-medium"
-                    : "text-on-surface-variant"
-                }`}
-              >
-                {label}
-              </span>
-            </div>
-            {step < STEPS.length && (
-              <div
-                className="h-px flex-1 mx-2 mb-5"
-                style={{
-                  backgroundColor: done
-                    ? "var(--color-primary)"
-                    : "var(--color-outline-variant)",
-                  transition: "background-color 0.4s ease",
-                }}
-              />
-            )}
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-// ─── Step 1 : Client ──────────────────────────────────────────────────────────
-
-interface Step1Props {
-  readonly register: UseFormRegister<WalkInOrderFormValues>;
-  readonly errors: FieldErrors<WalkInOrderFormValues>;
-  readonly onNext: () => void;
-}
-
-function Step1Client({ register, errors, onNext }: Step1Props) {
-  return (
-    <div className="space-y-5">
-      <Field index={0}>
-        <h3 className="text-sm font-semibold text-on-surface flex items-center gap-2">
-          <User className="w-4 h-4" />
-          Informations client
-        </h3>
-      </Field>
-
-      <Field index={1}>
-        <label className="text-xs text-on-surface-variant mb-1 block">
-          Nom complet *
-        </label>
-        <input
-          {...register("customerName")}
-          placeholder="Ahmed Ben Ali"
-          className="input-field w-full"
-        />
-        {errors.customerName && <ErrorMsg msg={errors.customerName.message!} />}
-      </Field>
-
-      <Field index={2}>
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="text-xs text-on-surface-variant mb-1 block">
-              Téléphone *
-            </label>
-            <input
-              {...register("customerPhone")}
-              placeholder="23345678"
-              className="input-field w-full"
-            />
-            {errors.customerPhone && (
-              <ErrorMsg msg={errors.customerPhone.message!} />
-            )}
-          </div>
-          <div>
-            <label className="text-xs text-on-surface-variant mb-1 block">
-              Email <span className="text-on-surface-variant">(optionnel)</span>
-            </label>
-            <input
-              {...register("customerEmail")}
-              type="email"
-              placeholder="client@email.com"
-              className="input-field w-full"
-            />
-            {errors.customerEmail && (
-              <ErrorMsg msg={errors.customerEmail.message!} />
-            )}
-          </div>
-        </div>
-      </Field>
-
-      <Field index={3}>
-        <NavButtons onNext={onNext} />
-      </Field>
-    </div>
-  );
-}
-
-// ─── Step 2 : Livraison + Source + Notes ──────────────────────────────────────
-
-interface Step2Props {
-  readonly register: UseFormRegister<WalkInOrderFormValues>;
-  readonly errors: FieldErrors<WalkInOrderFormValues>;
-  readonly watch: UseFormWatch<WalkInOrderFormValues>;
-  readonly setValue: UseFormSetValue<WalkInOrderFormValues>;
-  readonly onBack: () => void;
-  readonly onNext: () => void;
-}
-
-function Step2Delivery({
-  register,
-  errors,
-  watch,
-  setValue,
-  onBack,
-  onNext,
-}: Step2Props) {
-  const deliveryType = watch("deliveryType");
-  const orderSource = watch("orderSource");
-  const [zoneVisible, setZoneVisible] = useState(deliveryType === "LIVRAISON");
-  const { data: zones, isLoading: zonesLoading } = useDeliveryZones();
-
-  useEffect(() => {
-    if (deliveryType === "LIVRAISON") {
-      setZoneVisible(true);
-    } else {
-      setValue("deliveryZone", "", { shouldValidate: false });
-      setValue("deliveryAddress", "", { shouldValidate: false });
-      // Petit délai pour que la zone disparaisse proprement
-      const t = setTimeout(() => setZoneVisible(false), 200);
-      return () => clearTimeout(t);
-    }
-  }, [deliveryType, setValue]);
-
-  return (
-    <div className="space-y-5">
-      <Field index={0}>
-        <h3 className="text-sm font-semibold text-on-surface flex items-center gap-2">
-          <MapPin className="w-4 h-4" />
-          Livraison
-        </h3>
-      </Field>
-
-      <Field index={1}>
-        <div className="grid grid-cols-2 gap-2">
-          {(["LIVRAISON", "MAGASIN"] as const).map((type) => (
-            <label
-              key={type}
-              className={`flex items-center gap-2 p-3 rounded-lg border cursor-pointer transition-colors ${
-                deliveryType === type
-                  ? "border-primary bg-primary/5"
-                  : "border-outline-variant hover:bg-surface-container"
-              }`}
-            >
-              <input
-                type="radio"
-                value={type}
-                {...register("deliveryType")}
-                className="sr-only"
-              />
-              {type === "LIVRAISON" ? (
-                <Truck className="w-4 h-4 text-primary" />
-              ) : (
-                <Store className="w-4 h-4 text-primary" />
-              )}
-              <span className="text-sm">
-                {type === "LIVRAISON" ? "Livraison" : "Retrait magasin"}
-              </span>
-            </label>
-          ))}
-        </div>
-      </Field>
-
-      <Field index={2}>
-        <label className="text-xs text-on-surface-variant mb-1 block">
-          Date *
-        </label>
-        <Flatpickr
-          options={{ locale: French, dateFormat: "d/m/Y", minDate: "today" }}
-          onChange={(dates) => {
-            if (dates[0])
-              setValue("deliveryDate", formatDate(dates[0], "dd/MM/yyyy"));
-          }}
-          className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#277475] focus:border-transparent transition-all duration-300"
-          placeholder="Choisir une date"
-        />
-        {errors.deliveryDate && (
-          <p
-            className="mt-1 text-xs text-red-600"
-            style={{ animation: "error-pop 0.2s ease-out both" }}
-          >
-            {errors.deliveryDate.message}
-          </p>
-        )}
-      </Field>
-
-      {/* Zone — conditional expand/collapse */}
-      {zoneVisible && (
-        <div
-          style={{
-            animation: `zone-expand 0.22s ease-out both`,
-            overflow: "hidden",
-          }}
-        >
-          <label className="text-xs text-on-surface-variant mb-1 block">
-            Zone de livraison *
-          </label>
-          <select
-            {...register("deliveryZone")}
-            disabled={zonesLoading}
-            className="input-field w-full"
-            onChange={(e) => {
-              register("deliveryZone").onChange(e); // ← garder le comportement RHF
-              const selectedZone = zones?.find(
-                (z: { id: string; name: string; price: number }) =>
-                  z.name === e.target.value,
-              );
-              setValue("deliveryPrice", selectedZone?.price ?? 0);
-            }}
-          >
-            <option value="">
-              {zonesLoading ? "Chargement..." : "Sélectionner une zone"}
-            </option>
-            {zones?.map((zone: { id: string; name: string; price: number }) => (
-              <option key={zone.id} value={zone.name}>
-                {zone.name}
-                {zone.price > 0
-                  ? ` — ${formatPrice(zone.price)}`
-                  : " — Gratuit"}
-              </option>
-            ))}
-          </select>
-          {errors.deliveryZone && (
-            <p
-              className="mt-1 text-xs text-red-600"
-              style={{ animation: "error-pop 0.2s ease-out both" }}
-            >
-              {errors.deliveryZone.message}
-            </p>
-          )}
-        </div>
-      )}
-
-      <Field index={3}>
-        <label className="text-xs text-on-surface-variant mb-1 block">
-          Notes livraison{" "}
-          <span className="text-on-surface-variant">(optionnel)</span>
-        </label>
-        <input
-          {...register("deliveryNotes")}
-          placeholder="Ex: Appeler avant de livrer"
-          className="input-field w-full"
-        />
-      </Field>
-
-      <Field index={4}>
-        <h3 className="text-sm font-semibold text-on-surface flex items-center gap-2 mb-2">
-          <Phone className="w-4 h-4" />
-          Origine de la commande
-        </h3>
-        <div className="grid grid-cols-2 gap-2">
-          {ORDER_SOURCES.map((src) => (
-            <label
-              key={src}
-              className={`flex items-center gap-2 p-3 rounded-lg border cursor-pointer transition-colors ${
-                orderSource === src
-                  ? "border-primary bg-primary/5"
-                  : "border-outline-variant hover:bg-surface-container"
-              }`}
-            >
-              <input
-                type="radio"
-                value={src}
-                {...register("orderSource")}
-                className="sr-only"
-              />
-              {src === ORDER_SOURCES[0] && (
-                <Phone className="w-4 h-4 text-primary" />
-              )}
-              {src === ORDER_SOURCES[1] && (
-                <Store className="w-4 h-4 text-primary" />
-              )}
-              {src === ORDER_SOURCES[2] && (
-                <Facebook className="w-4 h-4 text-primary" />
-              )}
-              {src === ORDER_SOURCES[3] && (
-                <Instagram className="w-4 h-4 text-primary" />
-              )}
-              <span className="text-sm">
-                {src === ORDER_SOURCES[0] && "Téléphone"}
-                {src === ORDER_SOURCES[1] && "En boutique"}
-                {src === ORDER_SOURCES[2] && "Facebook"}
-                {src === ORDER_SOURCES[3] && "Instagram"}
-              </span>
-            </label>
-          ))}
-        </div>
-        {errors.orderSource && <ErrorMsg msg={errors.orderSource.message!} />}
-      </Field>
-
-      <Field index={5}>
-        <label className="text-xs text-on-surface-variant mb-1 block">
-          Notes internes{" "}
-          <span className="text-on-surface-variant">(optionnel)</span>
-        </label>
-        <textarea
-          {...register("notes")}
-          rows={2}
-          placeholder="Ex: Client a demandé un emballage cadeau"
-          className="input-field w-full resize-none"
-        />
-      </Field>
-
-      <Field index={6}>
-        <NavButtons onBack={onBack} onNext={onNext} />
-      </Field>
-    </div>
-  );
-}
-
-// ─── Step 4 : Paiement ────────────────────────────────────────────────────────
-
-interface Step4Props {
-  readonly control: Control<WalkInPaymentFormValues>;
-  readonly register: UseFormRegister<WalkInPaymentFormValues>;
-  readonly errors: FieldErrors<WalkInPaymentFormValues>;
-  readonly computedTotal: number;
-  readonly deliveryPrice: number;
-  readonly onBack: () => void;
-  readonly onSubmit: () => void;
-  readonly isPending: boolean;
-}
-
-const PAYMENT_STATUSES = [
-  { value: "PAID", label: "Payé" },
-  { value: "PARTIAL", label: "Partiel" },
-  { value: "PENDING", label: "Non payé" },
-] as const;
-
-function Step4Payment({
-  control,
-  register,
-  errors,
-  computedTotal,
-  deliveryPrice,
-  onBack,
-  onSubmit,
-  isPending,
-}: Step4Props) {
-  const paymentStatus = useWatch({ control, name: "paymentStatus" });
-  const paidAmount = useWatch({ control, name: "paidAmount" }) || 0;
-  const discount = useWatch({ control, name: "discount" }) || 0;
-  const finalTotal = Math.max(
-    0,
-    computedTotal + Number(deliveryPrice) - discount,
-  );
-
-  // Animate total on change
-  const [totalKey, setTotalKey] = useState(0);
-  const prevTotal = useRef(finalTotal);
-  useEffect(() => {
-    if (finalTotal !== prevTotal.current) {
-      prevTotal.current = finalTotal;
-      setTotalKey((k) => k + 1);
-    }
-  }, [finalTotal]);
-
-  return (
-    <div className="space-y-5">
-      <Field index={0}>
-        <h3 className="text-sm font-semibold text-on-surface flex items-center gap-2">
-          <ShoppingBag className="w-4 h-4" />
-          Paiement
-        </h3>
-      </Field>
-
-      <Field index={1}>
-        <div className="p-3 bg-surface-container rounded-lg space-y-1.5 text-sm">
-          <div className="flex justify-between text-on-surface-variant">
-            <span>Sous-total</span>
-            <span>{formatPrice(computedTotal)}</span>
-          </div>
-          {discount > 0 && (
-            <div
-              className="flex justify-between text-error"
-              style={{ animation: "fade-in-up 0.2s ease-out both" }}
-            >
-              <span>Remise</span>
-              <span>- {formatPrice(discount)}</span>
-            </div>
-          )}
-          {deliveryPrice > 0 && (
-            <div
-              className="flex justify-between text-on-surface-variant"
-              style={{ animation: "fade-in-up 0.2s ease-out both" }}
-            >
-              <span>Livraison</span>
-              <span>{formatPrice(deliveryPrice)}</span>
-            </div>
-          )}
-          <div className="flex justify-between font-semibold text-on-surface border-t border-outline-variant pt-1.5">
-            <span>Total à payer</span>
-            <span
-              key={totalKey}
-              className="text-primary"
-              style={{ animation: "scale-in 0.22s ease-out both" }}
-            >
-              {formatPrice(finalTotal)}
-            </span>
-          </div>
-        </div>
-      </Field>
-
-      <Field index={2}>
-        <label className="text-xs text-on-surface-variant mb-1 block">
-          Remise (TND){" "}
-          <span className="text-on-surface-variant">(optionnel)</span>
-        </label>
-        <input
-          type="number"
-          min={0}
-          step="0.01"
-          placeholder="0.00"
-          {...register("discount", { valueAsNumber: true })}
-          className="input-field w-full"
-        />
-        {errors.discount && <ErrorMsg msg={errors.discount.message!} />}
-      </Field>
-
-      <Field index={3}>
-        <label className="text-xs text-on-surface-variant mb-2 block">
-          Statut du paiement *
-        </label>
-        <div className="grid grid-cols-3 gap-2">
-          {PAYMENT_STATUSES.map(({ value, label }) => (
-            <label
-              key={value}
-              className={`flex items-center justify-center gap-2 p-3 rounded-lg border cursor-pointer transition-colors ${
-                paymentStatus === value
-                  ? "border-primary bg-primary/5"
-                  : "border-outline-variant hover:bg-surface-container"
-              }`}
-            >
-              <input
-                type="radio"
-                value={value}
-                {...register("paymentStatus")}
-                className="sr-only"
-              />
-              <span className="text-sm">{label}</span>
-            </label>
-          ))}
-        </div>
-        {errors.paymentStatus && (
-          <ErrorMsg msg={errors.paymentStatus.message!} />
-        )}
-      </Field>
-
-      {paymentStatus && paymentStatus !== "PENDING" && (
-        <Field index={4}>
-          <label className="text-xs text-on-surface-variant mb-1 block">
-            Montant payé (TND) <span className="text-error">*</span>
-          </label>
-          <input
-            type="number"
-            min={0}
-            step="0.01"
-            placeholder="0.00"
-            {...register("paidAmount", { valueAsNumber: true })}
-            className="input-field w-full"
-          />
-          {errors.paidAmount && <ErrorMsg msg={errors.paidAmount.message!} />}
-        </Field>
-      )}
-
-      <Field index={5}>
-        <label className="text-xs text-on-surface-variant mb-1 block">
-          Notes paiement{" "}
-          <span className="text-on-surface-variant">(optionnel)</span>
-        </label>
-        <input
-          {...register("paymentNotes")}
-          placeholder="Ex: Rendu monnaie 5 TND"
-          className="input-field w-full"
-        />
-      </Field>
-
-      <Field index={6}>
-        <NavButtons
-          onBack={onBack}
-          onSubmit={onSubmit}
-          isLastStep
-          isPending={isPending}
-          submitLabel="Confirmer la commande"
-        />
-      </Field>
-    </div>
-  );
-}
-
-// ─── Nav Buttons ──────────────────────────────────────────────────────────────
-
-interface NavButtonsProps {
-  readonly onBack?: () => void;
-  readonly onNext?: () => void;
-  readonly onSubmit?: () => void;
-  readonly isLastStep?: boolean;
-  readonly isPending?: boolean;
-  readonly submitLabel?: string;
-}
-
-function NavButtons({
-  onBack,
-  onNext,
-  onSubmit,
-  isLastStep = false,
-  isPending = false,
-  submitLabel = "Suivant",
-}: NavButtonsProps) {
-  return (
-    <div className="flex items-center gap-3 pt-4 border-t border-outline-variant">
-      {onBack && (
-        <button
-          type="button"
-          onClick={onBack}
-          className="btn-secondary flex items-center gap-1.5 px-4 cursor-pointer"
-        >
-          <ChevronLeft className="w-4 h-4" />
-          Retour
-        </button>
-      )}
-      <div className="flex-1" />
-      <button
-        type="button"
-        onClick={isLastStep ? onSubmit : onNext}
-        disabled={isPending}
-        className="btn-primary px-6 flex items-center gap-1.5 cursor-pointer"
-      >
-        {isPending ? (
-          <>
-            <Loader2 className="w-4 h-4 animate-spin" />
-            Traitement...
-          </>
-        ) : (
-          <>
-            {submitLabel}
-            {!isLastStep && <ChevronRight className="w-4 h-4" />}
-          </>
-        )}
-      </button>
-    </div>
-  );
-}
-
-// ─── Main Modal ───────────────────────────────────────────────────────────────
-
-export function CreateWalkInOrderModal({
-  open,
-  onClose,
-}: CreateWalkInOrderModalProps) {
-  useExtraKeyframes();
-
+function WalkInOrder({ onClose }: Pick<ModalProps, "onClose">) {
   const router = useRouter();
-  const [step, setStep] = useState<Step>(1);
-  const [direction, setDirection] = useState<Direction>("forward");
-  const [stepKey, setStepKey] = useState(0);
-  const [isClosing, setIsClosing] = useState(false);
-  const [serverError, setServerError] = useState<string | null>(null);
-
-  const { mutateAsync: createWalkInAsync, isPending } = useCreateWalkInOrder();
-
-  // ── Forms ─────────────────────────────────────────────────────────────────
-
+  const [step, setStep] = useState(0);
+  const [paymentStatus, setPaymentStatus] = useState<PaymentStatus>("PENDING");
+  const [method, setMethod] = useState<PaymentMethod>("CASH");
+  const [partialPayment, setPartialPayment] = useState("");
+  const [discount, setDiscount] = useState("");
+  const [discountUnit, setDiscountUnit] = useState("TND");
+  const [paymentNotes, setPaymentNotes] = useState("");
+  const [error, setError] = useState("");
+  const [verifySale, setVerifySale] = useState(false);
+  const submitting = useRef(false);
+  const { mutateAsync, isPending } = useCreateWalkInOrder();
+  const zones = useDeliveryZones();
+  const today = formatDate(new Date(), "yyyy-MM-dd");
   const orderForm = useForm<WalkInOrderFormValues>({
     resolver: zodResolver(walkInOrderSchema),
-    mode: "onSubmit",
-    reValidateMode: "onChange",
     defaultValues: {
-      deliveryType: "LIVRAISON",
-      orderSource: "PHONE",
       customerName: "",
       customerPhone: "",
       customerEmail: "",
-      deliveryDate: "",
-      deliveryTime: "",
+      orderSource: "MAGASIN",
+      deliveryType: "MAGASIN",
+      deliveryDate: today,
       deliveryZone: "",
-      deliveryAddress: "",
       deliveryNotes: "",
       notes: "",
     },
   });
-
   const itemsForm = useForm<WalkInItemsFormValues>({
     resolver: zodResolver(walkInItemsSchema),
-    mode: "onSubmit",
-    reValidateMode: "onChange",
     defaultValues: { items: [] },
   });
 
-  const paymentForm = useForm<WalkInPaymentFormValues>({
-    resolver: zodResolver(walkInPaymentSchema),
-    mode: "onSubmit",
-    reValidateMode: "onChange",
-    defaultValues: {
-      paymentStatus: undefined,
-      discount: 0,
-      paidAmount: 0,
-      paymentNotes: "",
-    },
-  });
-
-  const orderStepFields: Record<1 | 2, (keyof WalkInOrderFormValues)[]> = {
-    1: ["customerName", "customerPhone"],
-    2: ["deliveryType", "deliveryDate", "orderSource", "deliveryZone"],
-  };
-
-  // ── Navigation ────────────────────────────────────────────────────────────
-
-  async function goNext() {
-    if (step === 1 || step === 2) {
-      const isValid = await orderForm.trigger(orderStepFields[step]);
-      if (!isValid) return;
-    }
-    if (step === 3) {
-      const isValid = await itemsForm.trigger();
-      if (!isValid) return;
-    }
-    setDirection("forward");
-    setStepKey((k) => k + 1);
-    setStep((prev) => (prev + 1) as Step);
-  }
-
-  function goBack() {
-    setDirection("backward");
-    setStepKey((k) => k + 1);
-    setStep((s) => (s - 1) as Step);
-    setServerError(null);
-  }
-
-  const items = useWatch({ control: itemsForm.control, name: "items" });
-  const deliveryPrice =
-    useWatch({ control: orderForm.control, name: "deliveryPrice" }) ?? 0;
-
-  const computedTotal = items.reduce(
-    (sum, item) => sum + item.unitPrice * item.quantity,
+  const order = orderForm.watch();
+  const items = itemsForm.watch("items");
+  const errors = orderForm.formState.errors;
+  const isDelivery = order.deliveryType === "LIVRAISON";
+  const zone = isDelivery
+    ? zones.data?.find((zone) => zone.name === order.deliveryZone)
+    : undefined;
+  // Les montants de la caisse sont persistés avec deux décimales.
+  const subtotal = items.reduce(
+    (sum, item) => sum + Math.round(item.quantity * item.unitPrice * 100),
     0,
   );
+  const delivery = Math.round(Number(zone?.price ?? 0) * 100);
+  const gross = subtotal + delivery;
+  const discountAmount =
+    discountUnit === "%"
+      ? Math.round((gross * Number(discount)) / 100)
+      : Math.round(Number(discount) * 100);
+  const total = Math.max(0, gross - discountAmount);
+  const received =
+    paymentStatus === "PAID"
+      ? total
+      : paymentStatus === "PARTIAL"
+        ? Math.round(Number(partialPayment) * 100)
+        : 0;
+  const remaining = Math.max(0, total - received);
+  const savedStatus = total === 0 ? "PAID" : paymentStatus;
 
-  // ── Animated close ────────────────────────────────────────────────────────
-
-  function triggerClose() {
-    setIsClosing(true);
-    setTimeout(() => {
-      setIsClosing(false);
-      handleClose();
-    }, 160);
+  function close() {
+    if (!submitting.current) onClose();
   }
 
-  // ── Submit ────────────────────────────────────────────────────────────────
+  function back() {
+    setError("");
+    setStep(step - 1);
+  }
 
-  async function handleSubmit() {
-    const isPaymentValid = await paymentForm.trigger();
-    if (!isPaymentValid) return;
+  async function advance() {
+    setError("");
+    const valid =
+      step === 2
+        ? await itemsForm.trigger()
+        : await orderForm.trigger(
+            step === 0
+              ? [
+                  "customerName",
+                  "customerPhone",
+                  "customerEmail",
+                  "orderSource",
+                ]
+              : ["deliveryType", "deliveryZone", "deliveryDate"],
+            { shouldFocus: true },
+          );
+    if (!valid) return;
+    if (step === 1 && isDelivery && !zone) {
+      setError("Sélectionnez une zone de livraison disponible.");
+      return;
+    }
+    setStep(step + 1);
+  }
 
-    const orderValues = orderForm.getValues();
-    const itemsValues = itemsForm.getValues();
-    const paymentValues = paymentForm.getValues();
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (submitting.current || verifySale) return;
+    setError("");
+    if (step < 3) {
+      await advance();
+      return;
+    }
+    if (isDelivery && !zone) {
+      setError("Vérifiez la zone de livraison à l’étape Livraison.");
+      return;
+    }
+    if (discountAmount > gross) {
+      setError("La remise ne peut pas dépasser le montant de la commande.");
+      return;
+    }
+    if (paymentStatus === "PARTIAL" && (received <= 0 || received >= total)) {
+      setError("Saisissez un montant supérieur à zéro et inférieur au total.");
+      return;
+    }
 
-    const [day, month, year] = orderValues.deliveryDate.split("/");
-
+    submitting.current = true;
     try {
-      const order = await createWalkInAsync({
-        // order info
-        customerName: orderValues.customerName,
-        customerEmail: orderValues.customerEmail || undefined,
-        customerPhone: orderValues.customerPhone,
-        deliveryType: orderValues.deliveryType,
-        deliveryDate: `${year}-${month}-${day}`,
-        deliveryTime: orderValues.deliveryTime || undefined,
-        deliveryZone: orderValues.deliveryZone || undefined,
-        deliveryNotes: orderValues.deliveryNotes || undefined,
-        orderSource: orderValues.orderSource,
-        notes: orderValues.notes || undefined,
-        // items
-        items: itemsValues.items.map(({ thumbnail, ...item }) => ({
-          productType: item.productType,
-          bouquetId:
-            item.productType === "BOUQUET" ? item.bouquetId : undefined,
-          bouquetName: item.bouquetName,
-          customComposition:
-            item.productType === "CUSTOM" ? item.customComposition : undefined,
-          saveBouquet: item.saveBouquet ?? undefined,
-          quantity: item.quantity,
-          unitPrice: item.unitPrice,
+      const sale = await mutateAsync({
+        customerName: order.customerName,
+        customerPhone: order.customerPhone,
+        customerEmail: order.customerEmail || undefined,
+        orderSource: order.orderSource,
+        deliveryType: order.deliveryType,
+        deliveryDate: order.deliveryDate,
+        deliveryZone: zone?.name,
+        deliveryNotes: isDelivery
+          ? order.deliveryNotes || undefined
+          : undefined,
+        notes: order.notes || undefined,
+        items: items.map(({ thumbnail, ...item }) => ({
+          ...item,
+          bouquetImage: thumbnail,
         })),
-        paymentAmount: paymentValues.paidAmount,
-        discountAmount: paymentValues.discount || undefined,
-        paymentNotes: paymentValues.paymentNotes || undefined,
-        paymentStatus: paymentValues.paymentStatus,
+        discountAmount: discountAmount / 100,
+        paymentAmount: received / 100,
+        paymentStatus: savedStatus,
+        paymentMethod: received > 0 ? method : undefined,
+        paymentNotes:
+          received > 0 ? paymentNotes.trim() || undefined : undefined,
       });
-
-      toast.success(`Commande ${order.orderNumber} confirmée`);
-      handleClose();
-      router.push(`/orders/${order.id}`);
+      toast.success(`Commande ${sale.orderNumber} créée`);
+      onClose();
+      router.push(`/orders/${sale.id}`);
     } catch (err) {
-      setServerError(
-        err instanceof Error ? err.message : "Une erreur est survenue",
+      const uncertain =
+        !(err instanceof ApiError) ||
+        err.statusCode === 0 ||
+        err.statusCode >= 500;
+      setVerifySale(uncertain);
+      setError(
+        uncertain
+          ? "L’enregistrement n’a pas pu être confirmé. Vérifiez la liste des commandes avant de ressaisir cette vente."
+          : err.message,
       );
+    } finally {
+      submitting.current = false;
     }
   }
 
-  // ── Close & reset ─────────────────────────────────────────────────────────
-
-  function handleClose() {
-    orderForm.reset();
-    itemsForm.reset();
-    paymentForm.reset();
-    setStep(1);
-    setStepKey(0);
-    setDirection("forward");
-    setServerError(null);
-    onClose();
-  }
-
-  const titles: Record<Step, string> = {
-    1: "Informations client",
-    2: "Livraison & origine",
-    3: "Articles de la commande",
-    4: "Récapitulatif & paiement",
-  };
-
-  if (!open && !isClosing) return null;
-
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      onMouseDown={(e) => e.stopPropagation()}
-      style={{
-        background: "rgba(0,0,0,0.45)",
-        animation: isClosing
-          ? "fade-in 0.16s ease-in reverse both"
-          : "fade-in 0.2s ease-out both",
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) close();
       }}
     >
-      <div
-        className="bg-surface-container-lowest border border-outline-variant rounded-xl w-full max-w-lg max-h-[90vh] flex flex-col shadow-lg"
-        style={{
-          animation: isClosing
-            ? "fade-in-scale 0.14s ease-in reverse both"
-            : "fade-in-scale 0.24s cubic-bezier(0.22, 1, 0.36, 1) both",
-        }}
+      <DialogContent
+        showCloseButton={false}
+        className="max-h-[92dvh] overflow-y-auto bg-herbier-canvas p-5 sm:max-w-4xl sm:p-7"
       >
-        {/* Header */}
-        <div
-          className="flex items-center justify-between px-6 py-4 border-b border-outline-variant shrink-0"
-          style={{ animation: "fade-in-up 0.3s ease-out 0.08s both" }}
-        >
-          <div className="flex items-center gap-3">
-            <ShoppingBag className="w-4 h-4 text-primary" />
-            <div>
-              <h2 className="text-sm font-semibold text-on-surface">
-                Commande sur place
-              </h2>
-              <p className="text-xs text-on-surface-variant">{titles[step]}</p>
-            </div>
+        <header className="flex items-start justify-between gap-2">
+          <div>
+            <DialogTitle className="text-2xl text-primary">
+              Commande sur place
+            </DialogTitle>
+            <DialogDescription>
+              Étape {step + 1} sur 4 · {steps[step]}
+            </DialogDescription>
           </div>
-          <button
-            onClick={triggerClose}
-            className="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container transition-colors cursor-pointer"
+          <Button
+            type="button"
+            variant="ghost"
+            className="min-h-11 rounded-full"
+            onClick={close}
+            disabled={isPending}
           >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        {/* Body */}
-        <div className="flex-1 overflow-y-auto px-6 py-5">
-          <div style={{ animation: "fade-in-up 0.3s ease-out 0.14s both" }}>
-            <Stepper current={step} />
-          </div>
-
-          {/* Step wrapper — re-keyed pour déclencher le slide à chaque changement */}
-          <StepWrapper key={stepKey} direction={direction}>
-            {step === 1 && (
-              <Step1Client
-                register={orderForm.register}
-                errors={orderForm.formState.errors}
-                onNext={goNext}
-              />
-            )}
-
-            {step === 2 && (
-              <Step2Delivery
-                register={orderForm.register}
-                errors={orderForm.formState.errors}
-                watch={orderForm.watch}
-                setValue={orderForm.setValue}
-                onBack={goBack}
-                onNext={goNext}
-              />
-            )}
-
-            {step === 3 && (
-              <Step3Items
-                watch={itemsForm.watch}
-                setValue={itemsForm.setValue}
-                errors={itemsForm.formState.errors}
-                onBack={goBack}
-                onNext={goNext}
-              />
-            )}
-
-            {step === 4 && (
-              <>
-                <Step4Payment
-                  control={paymentForm.control}
-                  register={paymentForm.register}
-                  errors={paymentForm.formState.errors}
-                  computedTotal={computedTotal}
-                  deliveryPrice={deliveryPrice}
-                  onBack={goBack}
-                  onSubmit={handleSubmit}
-                  isPending={isPending}
-                />
-                {serverError && (
-                  <p
-                    className="text-error text-xs text-center mt-3"
-                    style={{ animation: "error-pop 0.2s ease-out both" }}
-                  >
-                    {serverError}
-                  </p>
+            Fermer
+          </Button>
+        </header>
+        <ol className="hidden grid-cols-4 gap-2 text-sm sm:grid">
+          {steps.map((label, index) => (
+            <li
+              key={label}
+              aria-current={index === step ? "step" : undefined}
+              className={`border-t-2 pt-2 ${index <= step ? "border-primary font-medium text-primary" : "border-border text-muted-foreground"}`}
+            >
+              {index + 1}. {label}
+            </li>
+          ))}
+        </ol>
+        <div className="grid min-w-0 gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,16rem)]">
+          {step === 2 ? (
+            <Step3Items
+              watch={itemsForm.watch}
+              setValue={itemsForm.setValue}
+              errors={itemsForm.formState.errors}
+              onBack={back}
+              onNext={advance}
+              nextLabel="Continuer"
+            />
+          ) : (
+            <form onSubmit={submit} className="min-w-0 space-y-4">
+              <fieldset
+                disabled={isPending || verifySale}
+                className="grid gap-4"
+              >
+                <legend className="sr-only">{steps[step]}</legend>
+                {step === 0 && (
+                  <>
+                    <Field
+                      label="Nom du client"
+                      error={errors.customerName?.message}
+                    >
+                      <input
+                        className={inputClass}
+                        autoComplete="name"
+                        {...orderForm.register("customerName")}
+                      />
+                    </Field>
+                    <Field
+                      label="Téléphone"
+                      error={errors.customerPhone?.message}
+                    >
+                      <input
+                        className={inputClass}
+                        type="tel"
+                        autoComplete="tel"
+                        {...orderForm.register("customerPhone")}
+                      />
+                    </Field>
+                    <Field
+                      label="E-mail (facultatif)"
+                      error={errors.customerEmail?.message}
+                    >
+                      <input
+                        className={inputClass}
+                        type="email"
+                        autoComplete="email"
+                        {...orderForm.register("customerEmail")}
+                      />
+                    </Field>
+                    <Field label="Origine de la commande">
+                      <select
+                        className={inputClass}
+                        {...orderForm.register("orderSource")}
+                      >
+                        {ORDER_SOURCES.map((source) => (
+                          <option key={source} value={source}>
+                            {sourceLabels[source]}
+                          </option>
+                        ))}
+                      </select>
+                    </Field>
+                  </>
                 )}
+                {step === 1 && (
+                  <>
+                    <Field label="Mode de remise">
+                      <select
+                        className={inputClass}
+                        {...orderForm.register("deliveryType")}
+                      >
+                        {DELIVERY_TYPES.map((type) => (
+                          <option key={type} value={type}>
+                            {deliveryLabels[type]}
+                          </option>
+                        ))}
+                      </select>
+                    </Field>
+                    {isDelivery && (
+                      <>
+                        <Field
+                          label="Zone de livraison"
+                          error={errors.deliveryZone?.message}
+                        >
+                          <select
+                            className={inputClass}
+                            {...orderForm.register("deliveryZone")}
+                          >
+                            <option value="">
+                              {zones.isPending
+                                ? "Chargement des zones…"
+                                : "Sélectionner une zone"}
+                            </option>
+                            {zones.data?.map((zone) => (
+                              <option key={zone.id} value={zone.name}>
+                                {zone.name} · {formatPrice(zone.price)}
+                              </option>
+                            ))}
+                          </select>
+                        </Field>
+                        {zones.isError && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            className="min-h-11"
+                            onClick={() => zones.refetch()}
+                          >
+                            Recharger les zones
+                          </Button>
+                        )}
+                        <Field label="Notes de livraison (facultatif)">
+                          <input
+                            className={inputClass}
+                            {...orderForm.register("deliveryNotes")}
+                          />
+                        </Field>
+                      </>
+                    )}
+                    <Field
+                      label="Date prévue"
+                      error={errors.deliveryDate?.message}
+                    >
+                      <input
+                        className={inputClass}
+                        type="date"
+                        required
+                        min={today}
+                        {...orderForm.register("deliveryDate")}
+                      />
+                    </Field>
+                    <div className="flex gap-2">
+                      {["Aujourd’hui", "Demain"].map((label, index) => (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          className="min-h-11 rounded-full"
+                          key={label}
+                          onClick={() =>
+                            orderForm.setValue(
+                              "deliveryDate",
+                              formatDate(
+                                addDays(new Date(), index),
+                                "yyyy-MM-dd",
+                              ),
+                              { shouldValidate: true },
+                            )
+                          }
+                        >
+                          {label}
+                        </Button>
+                      ))}
+                    </div>
+                    <Field label="Notes internes (facultatif)">
+                      <textarea
+                        className={inputClass}
+                        {...orderForm.register("notes")}
+                      />
+                    </Field>
+                  </>
+                )}
+                {step === 3 && (
+                  <>
+                    <Field label="Statut du paiement">
+                      <select
+                        className={inputClass}
+                        value={paymentStatus}
+                        onChange={(event) =>
+                          setPaymentStatus(event.target.value as PaymentStatus)
+                        }
+                      >
+                        {PAYMENT_STATUSES.map((status) => (
+                          <option key={status} value={status}>
+                            {statusLabels[status]}
+                          </option>
+                        ))}
+                      </select>
+                    </Field>
+                    {paymentStatus === "PARTIAL" && (
+                      <Field label="Montant reçu (TND)">
+                        <input
+                          className={inputClass}
+                          type="number"
+                          required
+                          min="0.01"
+                          step="0.01"
+                          value={partialPayment}
+                          onChange={(event) =>
+                            setPartialPayment(event.target.value)
+                          }
+                        />
+                      </Field>
+                    )}
+                    {paymentStatus !== "PENDING" && (
+                      <>
+                        <Field label="Moyen de paiement">
+                          <select
+                            className={inputClass}
+                            value={method}
+                            onChange={(event) =>
+                              setMethod(event.target.value as PaymentMethod)
+                            }
+                          >
+                            {PAYMENT_METHODS.map((method) => (
+                              <option key={method} value={method}>
+                                {PAYMENT_METHOD_LABELS[method]}
+                              </option>
+                            ))}
+                          </select>
+                        </Field>
+                        <Field label="Notes de paiement (facultatif)">
+                          <input
+                            className={inputClass}
+                            value={paymentNotes}
+                            onChange={(event) =>
+                              setPaymentNotes(event.target.value)
+                            }
+                          />
+                        </Field>
+                      </>
+                    )}
+                    <div className="grid grid-cols-[minmax(0,1fr)_6rem] gap-2">
+                      <Field label="Remise (facultatif)">
+                        <input
+                          className={inputClass}
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          max={discountUnit === "%" ? 100 : undefined}
+                          value={discount}
+                          onChange={(event) => setDiscount(event.target.value)}
+                        />
+                      </Field>
+                      <Field label="Unité">
+                        <select
+                          className={inputClass}
+                          value={discountUnit}
+                          onChange={(event) => {
+                            setDiscountUnit(event.target.value);
+                            setDiscount("");
+                          }}
+                        >
+                          <option value="TND">TND</option>
+                          <option value="%">%</option>
+                        </select>
+                      </Field>
+                    </div>
+                  </>
+                )}
+              </fieldset>
+              {error && (
+                <p role="alert" className="text-destructive">
+                  {error}
+                </p>
+              )}
+              <div className="flex flex-wrap justify-end gap-2 border-t pt-4">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="min-h-11 rounded-full"
+                  disabled={isPending}
+                  onClick={step === 0 || verifySale ? close : back}
+                >
+                  {verifySale
+                    ? "Revenir aux commandes"
+                    : step === 0
+                      ? "Annuler"
+                      : "Retour"}
+                </Button>
+                {!verifySale && (
+                  <Button
+                    type="submit"
+                    className="min-h-11 rounded-full"
+                    disabled={isPending}
+                  >
+                    {isPending
+                      ? "Création en cours…"
+                      : step === 3
+                        ? "Créer la commande"
+                        : "Continuer"}
+                  </Button>
+                )}
+              </div>
+            </form>
+          )}
+          <aside className="h-fit min-w-0 space-y-3 rounded-xl border bg-card p-4">
+            <h3 className="font-heading text-lg text-primary">Récapitulatif</h3>
+            {order.customerName && (
+              <p className="break-words">
+                {order.customerName} · {order.customerPhone}
+              </p>
+            )}
+            <p className="text-muted-foreground">
+              {deliveryLabels[order.deliveryType]}
+              {zone && ` · ${zone.name}`}
+            </p>
+            {items.length > 0 && (
+              <>
+                <ul className="space-y-1">
+                  {items.map((item, index) => (
+                    <li
+                      key={item.bouquetId ?? index}
+                      className="flex justify-between gap-2"
+                    >
+                      <span className="min-w-0 break-words">
+                        {item.quantity} × {item.bouquetName}
+                      </span>
+                      <span className="shrink-0">
+                        {formatPrice(
+                          Math.round(item.unitPrice * item.quantity * 100) /
+                            100,
+                        )}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                <dl className="space-y-1 border-t pt-3 tabular-nums">
+                  <div className="flex justify-between gap-2">
+                    <dt>Sous-total</dt>
+                    <dd>{formatPrice(subtotal / 100)}</dd>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <dt>Livraison</dt>
+                    <dd>{formatPrice(delivery / 100)}</dd>
+                  </div>
+                  {discountAmount > 0 && (
+                    <div className="flex justify-between gap-2">
+                      <dt>Remise</dt>
+                      <dd>−{formatPrice(discountAmount / 100)}</dd>
+                    </div>
+                  )}
+                  <div className="flex justify-between gap-2 font-semibold">
+                    <dt>Total</dt>
+                    <dd>{formatPrice(total / 100)}</dd>
+                  </div>
+                  {step === 3 && (
+                    <>
+                      <div className="flex justify-between gap-2">
+                        <dt>À encaisser</dt>
+                        <dd>{formatPrice(received / 100)}</dd>
+                      </div>
+                      <div className="flex justify-between gap-2 font-semibold text-primary">
+                        <dt>Reste à payer</dt>
+                        <dd>{formatPrice(remaining / 100)}</dd>
+                      </div>
+                    </>
+                  )}
+                </dl>
               </>
             )}
-          </StepWrapper>
+          </aside>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
