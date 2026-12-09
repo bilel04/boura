@@ -19,11 +19,15 @@ import { cn } from "@/lib/utils";
 import {
   countActiveFilters,
   DEFAULT_FILTERS,
+  INVENTORY_UNITS,
+} from "@/types/inventory";
+import type {
   InventoryFilters,
   SortOption,
   SortOrder,
+  UnitType,
 } from "@/types/inventory";
-import { AlertTriangle, ChevronDown, SlidersHorizontal, X } from "lucide-react";
+import { ChevronDown, SlidersHorizontal, X } from "lucide-react";
 import { useState } from "react";
 
 interface InventoryFiltersBarProps {
@@ -45,7 +49,8 @@ export function InventoryFiltersBar({
   const [localMin, setLocalMin] = useState(filters.minPrice?.toString() ?? "");
   const [localMax, setLocalMax] = useState(filters.maxPrice?.toString() ?? "");
 
-  const activeCount = countActiveFilters(filters);
+  const activeCount =
+    countActiveFilters(filters) + Number(Boolean(filters.search));
 
   function set(patch: Partial<InventoryFilters>) {
     onChange({ ...filters, ...patch });
@@ -97,7 +102,10 @@ export function InventoryFiltersBar({
             set({ sortBy, order });
           }}
         >
-          <SelectTrigger className="h-9 gap-1.5 text-sm border-gray-200 w-auto">
+          <SelectTrigger
+            aria-label="Tri des produits"
+            className="min-h-11 gap-1.5 text-sm border-herbier-field w-auto"
+          >
             <SlidersHorizontal className="h-3.5 w-3.5 text-gray-400" />
             <SelectValue />
           </SelectTrigger>
@@ -125,19 +133,18 @@ export function InventoryFiltersBar({
           })
         }
         className={cn(
-          "flex items-center gap-2 h-9 px-3 rounded-lg border text-sm font-medium transition-all",
-          filters.available === true &&
-            "bg-[#eaf1ec] border-[#277475] text-[#277475]",
+          "flex items-center gap-2 min-h-11 px-3 rounded-lg border text-sm font-medium transition-all",
+          filters.available === true && "bg-accent border-primary text-primary",
           filters.available === false &&
             "bg-gray-100 border-gray-400 text-gray-600",
           filters.available === undefined &&
-            "bg-white border-gray-200 text-gray-600 hover:border-gray-300",
+            "bg-white border-herbier-field text-gray-600 hover:border-gray-300",
         )}
       >
         <span
           className={cn(
             "h-2 w-2 rounded-full",
-            filters.available === true && "bg-[#277475]",
+            filters.available === true && "bg-primary",
             filters.available === false && "bg-gray-400",
             filters.available === undefined && "bg-gray-300",
           )}
@@ -145,34 +152,63 @@ export function InventoryFiltersBar({
         {setAvailabilityValue(filters.available)}
       </Button>
 
-      {/* ── Stock faible ─────────────────────────────────────────────────── */}
-      <Button
-        onClick={() => set({ lowStock: filters.lowStock ? undefined : true })}
-        className={cn(
-          "flex items-center gap-2 h-9 px-3 rounded-lg border text-sm font-medium transition-all",
-          filters.lowStock
-            ? "bg-red-50 border-red-300 text-red-600"
-            : "bg-white border-gray-200 text-gray-600 hover:border-gray-300",
-        )}
+      <div
+        className="flex flex-wrap gap-2"
+        role="group"
+        aria-label="État du stock"
       >
-        <AlertTriangle
-          className={cn(
-            "h-3.5 w-3.5",
-            filters.lowStock ? "text-red-500" : "text-gray-400",
-          )}
-        />
-        Stock faible
-      </Button>
+        {(
+          [
+            { value: undefined, label: "Tous" },
+            { value: "low_stock", label: "Stock faible" },
+            { value: "out_of_stock", label: "Rupture" },
+          ] as const
+        ).map(({ value, label }) => (
+          <Button
+            type="button"
+            key={label}
+            variant={
+              filters.stockStatus === value && !filters.lowStock
+                ? "default"
+                : "outline"
+            }
+            aria-pressed={filters.stockStatus === value && !filters.lowStock}
+            className="min-h-11 rounded-full"
+            onClick={() => set({ stockStatus: value, lowStock: undefined })}
+          >
+            {label}
+          </Button>
+        ))}
+      </div>
+      <label className="flex min-h-11 items-center gap-2 text-sm">
+        Unité
+        <select
+          value={filters.unit ?? ""}
+          className="min-h-11 rounded-lg border border-herbier-field bg-background px-2"
+          onChange={(event) =>
+            set({
+              unit: (event.target.value || undefined) as UnitType | undefined,
+            })
+          }
+        >
+          <option value="">Toutes</option>
+          {Object.entries(INVENTORY_UNITS).map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </label>
 
       {/* ── Prix ─────────────────────────────────────────────────────────── */}
       <Popover open={priceOpen} onOpenChange={setPriceOpen}>
         <PopoverTrigger asChild>
           <button
             className={cn(
-              "flex items-center gap-2 h-9 px-3 rounded-lg border text-sm font-medium transition-all",
+              "flex items-center gap-2 min-h-11 px-3 rounded-lg border text-sm font-medium transition-all",
               hasPriceFilter
-                ? "bg-[#eaf1ec] border-[#277475] text-[#277475]"
-                : "bg-white border-gray-200 text-gray-600 hover:border-gray-300",
+                ? "bg-accent border-primary text-primary"
+                : "bg-white border-herbier-field text-gray-600 hover:border-gray-300",
             )}
           >
             Prix
@@ -212,7 +248,7 @@ export function InventoryFiltersBar({
             <Button
               size="sm"
               onClick={applyPrice}
-              className="flex-1 bg-[#277475] hover:bg-[#234d32] text-white h-8"
+              className="flex-1 bg-primary hover:bg-primary/90 text-white h-8"
             >
               Appliquer
             </Button>
@@ -234,11 +270,11 @@ export function InventoryFiltersBar({
       {activeCount > 0 && (
         <Button
           onClick={resetAll}
-          className="flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm text-gray-600 hover:text-gray-600 transition-colors"
+          className="flex items-center gap-1.5 min-h-11 px-3 rounded-lg text-sm text-gray-600 hover:text-gray-600 transition-colors"
           variant="outline"
         >
           <X className="h-3.5 w-3.5" />
-          Réinitialiser
+          Réinitialiser les filtres
           <Badge
             variant="destructive"
             className="h-4 min-w-4 px-1 text-[10px] rounded-full"

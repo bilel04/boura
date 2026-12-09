@@ -16,7 +16,7 @@ export type UpdateStockDto = z.infer<typeof updateStockSchema>;
 
 // ─── Aligned with NestJS CreateProductDto ────────────────────────────────────
 
-export const createInventoryItemSchema = z.object({
+const inventoryItemSchema = z.object({
   name: z.string().min(2, "Le nom doit contenir au moins 2 caractères"),
   description: z
     .string()
@@ -44,10 +44,14 @@ export const createInventoryItemSchema = z.object({
   isAvailable: z.boolean().default(true),
 });
 
+export const createInventoryItemSchema = inventoryItemSchema.refine(values => values.stockQuantity <= values.maxStock, {
+  path: ["maxStock"], message: "Le stock maximum est inférieur au stock initial",
+});
+
 export type CreateInventoryItemDto = z.infer<typeof createInventoryItemSchema>;
 export type CreateInventoryItemInput = z.input<typeof createInventoryItemSchema>;
 
-export const updateInventoryItemSchema = createInventoryItemSchema.partial();
+export const updateInventoryItemSchema = inventoryItemSchema.partial();
 export type UpdateInventoryItemDto = z.infer<typeof updateInventoryItemSchema>;
 
 // ─── Form schema for UpdateStockDialog ───────────────────────────────────────

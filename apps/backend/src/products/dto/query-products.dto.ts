@@ -6,6 +6,8 @@ import {
   IsBoolean,
   IsIn,
 } from 'class-validator';
+import { UNIT } from './create-product.dto';
+import type { UnitType } from './create-product.dto';
 import { Transform } from 'class-transformer';
 
 export class QueryProductsDto {
@@ -45,6 +47,14 @@ export class QueryProductsDto {
   @IsBoolean()
   @Transform(({ value }) => value === 'true' || value === true)
   lowStock?: boolean; // Stock <= alert_threshold
+
+  @IsOptional()
+  @IsIn(['low_stock', 'out_of_stock'])
+  stockStatus?: 'low_stock' | 'out_of_stock';
+
+  @IsOptional()
+  @IsIn(UNIT)
+  unit?: UnitType;
 
   @IsOptional()
   @IsIn(['name', 'price', 'stock_quantity', 'created_at'], {

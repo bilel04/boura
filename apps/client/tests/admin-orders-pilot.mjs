@@ -26,6 +26,9 @@ const browser = await chromium.launch();
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   const drafts = [];
+  let product = { id: "rose", name: "Rose rouge", description: "Tige 50 cm", unit: "TIGE", stockQuantity: 18, maxStock: 200, stockAlertThreshold: 30, price: 2.5, isAvailable: true };
+  const movements = [];
+  const restocks = [];
   let currentOrder = { ...order, deliveryPrice: 10 };
   const orderPayments = [{
     id: "existing-deposit", amount: 80, discountAmount: 0, paymentMethod: "CASH",
@@ -41,6 +44,22 @@ try {
   await page.route("**/fixture-api/**", route => {
     const url = new URL(route.request().url());
     let data = [];
+    if (url.pathname.endsWith("/admin/products/stats")) {
+      return route.fulfill({ json: { totalItems: 1, totalValue: product.stockQuantity * product.price, lowStockCount: product.stockQuantity <= product.stockAlertThreshold ? 1 : 0 } });
+    }
+    if (url.pathname.endsWith("/admin/products")) {
+      const data = url.searchParams.get("stockStatus") === "out_of_stock" ? [] : [product];
+      return route.fulfill({ json: { data, total: data.length, totalPages: 1, page: 1, limit: 5 } });
+    }
+    if (url.pathname.endsWith("/admin/products/rose/stock")) {
+      const payload = route.request().postDataJSON();
+      restocks.push(payload);
+      const previousQuantity = product.stockQuantity;
+      product = { ...product, stockQuantity: previousQuantity + payload.quantity };
+      movements.push({ id: "movement", movementType: "IN", previousQuantity, newQuantity: product.stockQuantity, createdAt: "2026-12-09T12:00:00Z" });
+      return new Promise(resolve => setTimeout(resolve, 200)).then(() => route.fulfill({ json: product }));
+    }
+    if (url.pathname.endsWith("/admin/products/rose/movements")) return route.fulfill({ json: movements });
     if (url.pathname.endsWith("/admin/orders/pilot/discount")) {
       const discount = route.request().postDataJSON();
       currentOrder = { ...currentOrder, ...discount, finalAmount: 185 - discount.discountAmount };
@@ -259,6 +278,31 @@ try {
   await expect(paymentPanel).toContainText("Paiement · Carte");
   expect(paymentRequests).toHaveLength(1);
   expect(paymentRequests[0]).toMatchObject({ amount: 30, paymentMethod: "CARD", paymentStatus: "PARTIAL" });
+
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto(origin + "/inventory");
+  await expect(page.getByRole("table")).toContainText("Stock faible · 18 / 200");
+  await page.screenshot({ path: "pilot-captures/produits-bureau.png", fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "Filtres", exact: true }).click();
+  await page.getByRole("button", { name: "Rupture", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Aucun résultat" })).toBeVisible();
+  await page.getByRole("button", { name: "Réinitialiser les filtres", exact: true }).last().click();
+  await page.getByRole("button", { name: "Réapprovisionner Rose rouge" }).click();
+  const stockDialog = page.getByRole("dialog", { name: "Réapprovisionner le stock" });
+  await stockDialog.getByLabel("Quantité à ajouter").fill("183");
+  await expect(stockDialog.getByRole("alert")).toContainText("serait dépassé");
+  await stockDialog.getByLabel("Quantité à ajouter").fill("100");
+  await expect(stockDialog).toContainText("118 / 200");
+  await page.screenshot({ path: "pilot-captures/reapprovisionnement-mobile.png" });
+  await stockDialog.getByRole("button", { name: "Ajouter au stock" }).dblclick();
+  await expect(stockDialog).toBeHidden();
+  await expect(page.getByRole("list", { name: "Produits en stock" })).toContainText("En stock · 118 / 200");
+  await page.getByRole("button", { name: "Voir les mouvements de Rose rouge" }).click();
+  const history = page.getByRole("dialog", { name: "Mouvements de stock" });
+  await expect(history).toContainText("18 → 118");
+  await expect(history).toContainText("+100");
+  expect(restocks).toEqual([{ operation: "ADD", quantity: 100 }]);
 } finally {
   await browser.close();
   authApi.close();

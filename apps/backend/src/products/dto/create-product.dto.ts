@@ -2,6 +2,7 @@ import {
   IsArray,
   IsBoolean,
   IsIn,
+  IsInt,
   IsNumber,
   IsOptional,
   IsString,
@@ -26,16 +27,16 @@ export class CreateProductDto {
   @Min(0, { message: 'Le prix doit être positif' })
   price!: number;
 
-  @IsNumber()
-  @Min(0, { message: 'La valeur de stock maximale doit être positif' })
+  @IsInt()
+  @Min(1, { message: 'Le stock maximum doit être positif' })
   maxStock!: number;
 
-  @IsNumber()
+  @IsInt()
   @Min(0, { message: 'La quantité en stock doit être positive' })
   @IsOptional()
   stockQuantity?: number = 0;
 
-  @IsNumber()
+  @IsInt()
   @Min(1, { message: "Le seuil d'alerte doit être au moins 1" })
   @IsOptional()
   stockAlertThreshold?: number = 10;

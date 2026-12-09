@@ -1,208 +1,219 @@
 "use client";
 
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import {
-  Drawer,
-  DrawerContent,
-  DrawerHeader,
-  DrawerTitle,
-  DrawerFooter,
-  DrawerClose,
-} from "@/components/ui/drawer";
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { updateStockFormSchema, type UpdateStockFormDto } from "@/schemas/inventory.schema";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { ApiError } from "@/lib/api/axios";
 import { useUpdateStock } from "@/queries/inventory";
-import { InventoryItem } from "@/types/inventory";
-import { PackagePlus, RefreshCw } from "lucide-react";
+import type { InventoryItem } from "@/types/inventory";
+import { useRef, useState } from "react";
+import type { FormEvent } from "react";
+import { toast } from "sonner";
+import { StockBar } from "./StockBar";
 
-interface UpdateStockDrawerProps {
-  item: InventoryItem | null;
-  mode: "update" | "restock";
-  open: boolean;
-  onClose: () => void;
-}
+const inputClass =
+  "min-h-11 w-full rounded-lg border border-herbier-field bg-background px-3 py-2";
 
 export function UpdateStockDrawer({
   item,
   mode,
-  open,
   onClose,
-}: UpdateStockDrawerProps) {
-  const mutation = useUpdateStock(item?.id ?? "", mode);
+}: {
+  item: InventoryItem;
+  mode: "update" | "restock";
+  onClose: () => void;
+}) {
+  const restock = mode === "restock";
+  const [quantity, setQuantity] = useState(
+    restock ? "" : String(item.stockQuantity),
+  );
+  const [maximum, setMaximum] = useState(
+    item.maxStock == null ? "" : String(item.maxStock),
+  );
+  const [threshold, setThreshold] = useState(String(item.stockAlertThreshold));
+  const [price, setPrice] = useState(String(item.price));
+  const [error, setError] = useState("");
+  const [uncertain, setUncertain] = useState(false);
+  const locked = useRef(false);
+  const mutation = useUpdateStock(item.id);
+  const maxStock = restock
+    ? item.maxStock
+    : maximum === ""
+      ? null
+      : Number(maximum);
+  const newQuantity = Number(quantity) + (restock ? item.stockQuantity : 0);
+  const exceedsMax = maxStock != null && newQuantity > maxStock;
+  const title = restock
+    ? "Réapprovisionner le stock"
+    : "Mettre à jour le stock";
 
-  const form = useForm<UpdateStockFormDto>({
-    resolver: zodResolver(updateStockFormSchema),
-    values: { stockQuantity: item?.stockQuantity ?? 0 },
-  });
-
-  function handleSubmit(dto: UpdateStockFormDto) {
-    mutation.mutate(dto, {
-      onSuccess: () => {
-        form.reset();
-        onClose();
-      },
-    });
+  function close() {
+    if (!locked.current) onClose();
   }
 
-  const isRestock = mode === "restock";
-
-  const errorMessage = mutation.isError
-    ? mutation.error instanceof Error
-      ? mutation.error.message
-      : "Une erreur est survenue."
-    : null;
-
-  if (!item) return null;
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (locked.current || exceedsMax || uncertain) return;
+    setError("");
+    locked.current = true;
+    try {
+      const updated = await mutation.mutateAsync(
+        restock
+          ? { operation: "ADD", quantity: Number(quantity) }
+          : {
+              operation: "SET",
+              quantity: Number(quantity),
+              expectedQuantity: item.stockQuantity,
+              maxStock,
+              stockAlertThreshold: Number(threshold),
+              price: Number(price),
+            },
+      );
+      toast.success(
+        `Stock mis à jour · ${updated.name} · ${updated.stockQuantity}`,
+      );
+      onClose();
+    } catch (err) {
+      if (
+        err instanceof ApiError &&
+        err.statusCode > 0 &&
+        err.statusCode < 500
+      ) {
+        setError(err.message);
+      } else {
+        setUncertain(true);
+        setError(
+          "Vérifiez le stock et les mouvements avant de saisir une nouvelle opération.",
+        );
+      }
+    } finally {
+      locked.current = false;
+    }
+  }
 
   return (
-    <Drawer open={open} onOpenChange={(v) => !v && onClose()}>
-      <DrawerContent>
-        <div className="mx-auto w-full max-w-sm">
-          <DrawerHeader className="text-left pb-2">
-            {/* Icon + title */}
-            <div className="flex items-center gap-3 mb-1">
-              <div
-                className={`rounded-full p-2 ${
-                  isRestock ? "bg-red-100" : "bg-[#eaf1ec]"
-                }`}
-              >
-                {isRestock ? (
-                  <PackagePlus
-                    className="h-5 w-5 text-red-600"
-                    style={{ animation: "scale-in 0.3s ease both" }}
-                  />
-                ) : (
-                  <RefreshCw
-                    className="h-5 w-5 text-[#277475]"
-                    style={{ animation: "scale-in 0.3s ease both" }}
-                  />
-                )}
-              </div>
-              <DrawerTitle
-                className={isRestock ? "text-red-600" : "text-[#277475]"}
-              >
-                {isRestock
-                  ? "Réapprovisionner le stock"
-                  : "Mettre à jour le stock"}
-              </DrawerTitle>
-            </div>
-
-            {/* Product info */}
-            <div
-              className="rounded-lg bg-gray-50 border border-gray-100 px-4 py-3 space-y-1"
-              style={{ animation: "fade-in-up 0.3s ease both", animationDelay: "0.05s" }}
-            >
-              <p className="text-sm font-semibold text-gray-900">{item.name}</p>
-              <p className="text-xs text-gray-400">{item.description}</p>
-              <div className="flex items-center gap-3 pt-0.5">
-                <span className="text-xs text-gray-500">
-                  Stock actuel :{" "}
-                  <span
-                    className={`font-semibold ${
-                      isRestock ? "text-red-500" : "text-gray-800"
-                    }`}
-                  >
-                    {item.stockQuantity} unités
-                  </span>
-                </span>
-                <span className="text-gray-300">·</span>
-                <span className="text-xs text-gray-500">
-                  Seuil :{" "}
-                  <span className="font-semibold text-gray-800">
-                    {item.stockAlertThreshold} unités
-                  </span>
-                </span>
-              </div>
-            </div>
-          </DrawerHeader>
-
-          <div
-            className="px-4 pb-2"
-            style={{ animation: "fade-in-up 0.3s ease both", animationDelay: "0.1s" }}
-          >
-            <Form {...form}>
-              <form
-                onSubmit={form.handleSubmit(handleSubmit)}
-                className="space-y-4"
-              >
-                <FormField
-                  control={form.control}
-                  name="stockQuantity"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>
-                        {isRestock
-                          ? "Nouvelle quantité après réapprovisionnement"
-                          : "Nouvelle quantité"}
-                      </FormLabel>
-                      <FormControl>
-                        <Input
-                          type="number"
-                          min={0}
-                          placeholder={
-                            isRestock
-                              ? `Min. recommandé : ${item.stockAlertThreshold + 1}`
-                              : "Ex : 200"
-                          }
-                          {...field}
-                          onChange={(e) => {
-                            const val = e.target.value;
-                            field.onChange(val === "" ? "" : parseInt(val, 10));
-                          }}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                {errorMessage && (
-                  <p className="text-xs text-red-500">{errorMessage}</p>
-                )}
-
-                <DrawerFooter className="px-0 pt-2">
-                  <Button
-                    type="submit"
-                    disabled={mutation.isPending}
-                    className={
-                      isRestock
-                        ? "bg-red-600 hover:bg-red-700 text-white w-full"
-                        : "bg-[#277475] hover:bg-[#234d32] text-white w-full"
-                    }
-                  >
-                    {mutation.isPending
-                      ? "Enregistrement..."
-                      : isRestock
-                      ? "Réapprovisionner"
-                      : "Mettre à jour"}
-                  </Button>
-                  <DrawerClose asChild>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={onClose}
-                      disabled={mutation.isPending}
-                      className="w-full"
-                    >
-                      Annuler
-                    </Button>
-                  </DrawerClose>
-                </DrawerFooter>
-              </form>
-            </Form>
-          </div>
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) close();
+      }}
+    >
+      <DialogContent
+        showCloseButton={false}
+        className="max-h-[92dvh] overflow-y-auto bg-herbier-canvas p-5 sm:max-w-md"
+      >
+        <div className="space-y-2">
+          <DialogTitle className="text-2xl text-primary">{title}</DialogTitle>
+          <DialogDescription>
+            {item.name} · {item.stockQuantity} en stock
+          </DialogDescription>
         </div>
-      </DrawerContent>
-    </Drawer>
+        <form onSubmit={submit} className="grid gap-4">
+          <fieldset
+            className="grid gap-3"
+            disabled={mutation.isPending || uncertain}
+          >
+            <legend className="sr-only">{title}</legend>
+            <label className="grid gap-1.5 font-medium">
+              {restock ? "Quantité à ajouter" : "Nouveau stock"}
+              <input
+                required
+                type="number"
+                className={inputClass}
+                min={restock ? 1 : 0}
+                step={1}
+                value={quantity}
+                onChange={(event) => setQuantity(event.target.value)}
+              />
+            </label>
+            {!restock && (
+              <>
+                <label className="grid gap-1.5 font-medium">
+                  Prix unitaire (TND)
+                  <input
+                    required
+                    type="number"
+                    className={inputClass}
+                    min={0}
+                    step="0.01"
+                    value={price}
+                    onChange={(event) => setPrice(event.target.value)}
+                  />
+                </label>
+                <label className="grid gap-1.5 font-medium">
+                  Stock maximum (facultatif)
+                  <input
+                    type="number"
+                    className={inputClass}
+                    min={1}
+                    step={1}
+                    value={maximum}
+                    onChange={(event) => setMaximum(event.target.value)}
+                  />
+                </label>
+                <label className="grid gap-1.5 font-medium">
+                  Seuil d’alerte
+                  <input
+                    required
+                    type="number"
+                    className={inputClass}
+                    min={1}
+                    step={1}
+                    value={threshold}
+                    onChange={(event) => setThreshold(event.target.value)}
+                  />
+                </label>
+              </>
+            )}
+          </fieldset>
+          <div className="space-y-1 rounded-lg border bg-card p-3">
+            <p className="text-sm font-medium">Nouveau stock</p>
+            <StockBar
+              item={{
+                ...item,
+                stockQuantity: newQuantity,
+                maxStock,
+                stockAlertThreshold: Number(threshold),
+              }}
+            />
+          </div>
+          {(exceedsMax || error) && (
+            <p role="alert" className="text-destructive">
+              {exceedsMax
+                ? `Le stock maximum (${maxStock}) serait dépassé.`
+                : error}
+            </p>
+          )}
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11 rounded-full"
+              disabled={mutation.isPending}
+              onClick={close}
+            >
+              {uncertain ? "Retour aux produits" : "Annuler"}
+            </Button>
+            {!uncertain && (
+              <Button
+                type="submit"
+                className="min-h-11 rounded-full"
+                disabled={exceedsMax || mutation.isPending}
+              >
+                {mutation.isPending
+                  ? "Enregistrement…"
+                  : restock
+                    ? "Ajouter au stock"
+                    : "Enregistrer"}
+              </Button>
+            )}
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }

@@ -4,7 +4,7 @@ import type {
     CreateInventoryItemDto,
     UpdateInventoryItemDto
 } from "@/schemas/inventory.schema";
-import { InventoryItem, InventoryStats, PaginatedInventory } from "@/types/inventory";
+import type { InventoryItem, InventoryStats, PaginatedInventory, StockMovement, UnitType, InventoryFilters } from "@/types/inventory";
 
 // ─── Request / Response types (aligned with NestJS backend) ─────────────────
 
@@ -16,6 +16,8 @@ export interface QueryProductsParams {
   maxPrice?: number;
   available?: boolean;
   lowStock?: boolean;
+  stockStatus?: InventoryFilters["stockStatus"];
+  unit?: UnitType;
   sortBy?: string;
   order?: "ASC" | "DESC";
 }
@@ -23,6 +25,10 @@ export interface QueryProductsParams {
 export interface UpdateStockPayload {
   quantity: number;
   operation: "SET" | "ADD" | "SUBTRACT";
+  maxStock?: number | null;
+  stockAlertThreshold?: number;
+  expectedQuantity?: number;
+  price?: number;
 }
 
 // ─── Base path ───────────────────────────────────────────────────────────────
@@ -71,6 +77,11 @@ export const inventoryService = {
   /**
    * GET /admin/products/:id
    */
+  async getMovements(id: string): Promise<StockMovement[]> {
+    const { data } = await api.get<StockMovement[]>(`${BASE}/${id}/movements`);
+    return data;
+  },
+
   async getById(id: string): Promise<InventoryItem> {
     const { data } = await api.get<InventoryItem>(`${BASE}/${id}`);
     return data;
