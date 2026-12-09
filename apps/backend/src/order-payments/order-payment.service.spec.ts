@@ -154,6 +154,13 @@ describe('OrderPaymentsService', () => {
       );
     });
 
+    it('enregistre le moyen de paiement choisi pour un acompte', async () => {
+      await service.recordDeposit(ORDER_ID, { ...dto, paymentMethod: PaymentMethod.CARD });
+      expect(mockManager.create).toHaveBeenCalledWith(
+        OrderPayment, expect.objectContaining({ paymentMethod: PaymentMethod.CARD }),
+      );
+    });
+
     it('recalcule paidAmount depuis les agrégats DB et met à jour la commande', async () => {
       mockQb.getRawOne.mockResolvedValue({ total: '150.00' });
 
@@ -281,7 +288,7 @@ describe('OrderPaymentsService', () => {
       expect(mockManager.update).toHaveBeenCalledWith(Order, ORDER_ID, {
         paidAmount: 90,
         finalAmount: 190,
-        paymentStatus: PaymentStatus.PAID,
+        paymentStatus: PaymentStatus.PARTIAL,
       });
     });
 
@@ -305,7 +312,7 @@ describe('OrderPaymentsService', () => {
       await expect(service.recordPayment(ORDER_ID, dto)).rejects.toThrow(BadRequestException);
     });
 
-    it('lève BadRequestException si le montant net dépasse le solde restant', async () => {
+    it('lève BadRequestException si le montant imputé dépasse le solde restant', async () => {
       setupOrder({ finalAmount: 200, paidAmount: 150 }); // solde restant = 50
 
       await expect(
@@ -319,7 +326,7 @@ describe('OrderPaymentsService', () => {
       expect(mockManager.save).not.toHaveBeenCalled();
     });
 
-    it('accepte un paiement exactement égal au solde restant (tolérance 0.01)', async () => {
+    it('accepte un paiement exactement égal au solde restant sans tolérance', async () => {
       // finalAmount = 200, paidAmount = 150 → solde = 50
       setupOrder({ finalAmount: 200, paidAmount: 150 });
       mockQb.getRawOne
@@ -329,6 +336,12 @@ describe('OrderPaymentsService', () => {
       await expect(
         service.recordPayment(ORDER_ID, { ...dto, amount: 50, discountAmount: 0 }),
       ).resolves.not.toThrow();
+    });
+
+    it('refuse un centime de trop, même avec une remise', async () => {
+      setupOrder({ finalAmount: 200, paidAmount: 150 });
+      await expect(service.recordPayment(ORDER_ID, { ...dto, amount: 50.01, discountAmount: 10 })).rejects.toThrow(BadRequestException);
+      expect(mockManager.save).not.toHaveBeenCalled();
     });
 
     it('retourne le paiement créé', async () => {

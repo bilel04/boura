@@ -26,6 +26,12 @@ const browser = await chromium.launch();
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   const drafts = [];
+  let currentOrder = { ...order, deliveryPrice: 10 };
+  const orderPayments = [{
+    id: "existing-deposit", amount: 80, discountAmount: 0, paymentMethod: "CASH",
+    paymentType: "DEPOSIT", paymentStatus: "PARTIAL", paidAt: "2026-12-09T10:00:00Z",
+  }];
+  const paymentRequests = [];
   const deposits = [];
   let rejectDeposit = false;
   let preorder = { ...order, id: "preorder", status: "DRAFT", deliveryPrice: 10, depositAmount: 20, paidAmount: 20 };
@@ -35,7 +41,21 @@ try {
   await page.route("**/fixture-api/**", route => {
     const url = new URL(route.request().url());
     let data = [];
-    if (url.pathname.endsWith("/admin/orders/walk-in") && route.request().method() === "POST") {
+    if (url.pathname.endsWith("/admin/orders/pilot/discount")) {
+      const discount = route.request().postDataJSON();
+      currentOrder = { ...currentOrder, ...discount, finalAmount: 185 - discount.discountAmount };
+      data = currentOrder;
+    } else if (url.pathname.endsWith("/admin/orders/pilot/payments")) {
+      if (route.request().method() === "POST") {
+        const payment = route.request().postDataJSON();
+        paymentRequests.push(payment);
+        currentOrder = { ...currentOrder, paidAmount: currentOrder.paidAmount + payment.amount - payment.discountAmount };
+        const entry = { ...payment, id: "card-payment", paidAt: "2026-12-09T12:00:00Z", paymentType: "PAYMENT" };
+        orderPayments.push(entry);
+        return new Promise(resolve => setTimeout(resolve, 250)).then(() => route.fulfill({ json: entry }));
+      }
+      data = orderPayments;
+    } else if (url.pathname.endsWith("/admin/orders/walk-in") && route.request().method() === "POST") {
       walkInRequests.push(route.request().postDataJSON());
       return new Promise(resolve => setTimeout(resolve, 250)).then(() => route.fulfill({
         json: { ...order, id: "walk-in", orderSource: "MAGASIN", paymentStatus: "PARTIAL" },
@@ -67,7 +87,7 @@ try {
       const orders = url.searchParams.has("search") ? [] : [order];
       data = { data: orders, total: orders.length, page: 1, limit: 10 };
     } else if (url.pathname.endsWith("/admin/orders/pilot")) {
-      data = order;
+      data = currentOrder;
     }
     return route.fulfill({ json: data });
   });
@@ -211,6 +231,34 @@ try {
     items: [{ bouquetId: bouquet.id, quantity: 1, unitPrice: 75 }],
     paymentStatus: "PARTIAL", paymentAmount: 30, paymentMethod: "CARD", discountAmount: 8,
   });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(origin + "/orders/pilot");
+  const paymentPanel = page.getByRole("region", { name: "Paiements de la commande" });
+  await paymentPanel.getByRole("button", { name: "Appliquer une remise" }).click();
+  const discountDialog = page.getByRole("dialog", { name: "Appliquer une remise" });
+  await discountDialog.getByLabel("Unité").selectOption("%");
+  await discountDialog.getByLabel("Valeur de la remise").fill("100");
+  await expect(discountDialog.getByRole("alert")).toContainText("La remise dépasse le reste à payer");
+  await discountDialog.getByLabel("Valeur de la remise").fill("10");
+  await expect(discountDialog.locator("dl")).toContainText("17,500 TND");
+  await expect(discountDialog.locator("dl")).toContainText("87,500 TND");
+  await page.screenshot({ path: "pilot-captures/remise-mobile.png" });
+  await discountDialog.getByRole("button", { name: "Appliquer la remise" }).click();
+  await expect(paymentPanel).toContainText("87,500 TND");
+
+  await paymentPanel.getByRole("button", { name: "Enregistrer un paiement" }).click();
+  const paymentDialog = page.getByRole("dialog", { name: "Enregistrer un paiement" });
+  await paymentDialog.getByLabel("Montant reçu (TND)").fill("30");
+  await paymentDialog.getByLabel("Moyen de paiement").selectOption("CARD");
+  await expect(paymentDialog.getByText(/Nouveau solde/)).toContainText("57,500 TND");
+  await paymentDialog.getByRole("button", { name: "Enregistrer un paiement" }).dblclick();
+  await expect(paymentDialog).toBeHidden();
+  await expect(paymentPanel).toContainText("57,500 TND");
+  await paymentPanel.getByText("Historique des paiements (2)").click();
+  await expect(paymentPanel).toContainText("Paiement · Carte");
+  expect(paymentRequests).toHaveLength(1);
+  expect(paymentRequests[0]).toMatchObject({ amount: 30, paymentMethod: "CARD", paymentStatus: "PARTIAL" });
 } finally {
   await browser.close();
   authApi.close();

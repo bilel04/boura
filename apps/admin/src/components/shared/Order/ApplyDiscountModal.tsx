@@ -1,284 +1,192 @@
 "use client";
 
-import { useEffect } from "react";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
-import { toast } from "sonner";
-import { Loader2, Tag } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
-  DialogHeader,
+  DialogDescription,
   DialogTitle,
-  DialogFooter,
 } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
 import { formatPrice } from "@/lib/format";
-import type { Order } from "@/types";
 import { useApplyDiscount } from "@/queries/payments";
-
-// ─── Schema ───────────────────────────────────────────────────────────────────
-
-const discountSchema = z.object({
-  discountType: z.enum(["AMOUNT", "PERCENT"]),
-  discountValue: z
-    .number({ error: "Valeur requise" })
-    .min(0.01, "La valeur doit être supérieure à 0"),
-  discountNotes: z.string().optional(),
-});
-
-type DiscountFormValues = z.infer<typeof discountSchema>;
-
-// ─── Component ────────────────────────────────────────────────────────────────
-
-interface ApplyDiscountModalProps {
-  order: Order;
-  open: boolean;
-  onClose: () => void;
-}
+import type { Order } from "@/types";
+import { useRef, useState } from "react";
+import type { FormEvent } from "react";
+import { toast } from "sonner";
 
 export function ApplyDiscountModal({
   order,
   open,
   onClose,
-}: ApplyDiscountModalProps) {
-  const { mutate, isPending } = useApplyDiscount(order.id);
+}: {
+  order: Order;
+  open: boolean;
+  onClose: () => void;
+}) {
+  const [unit, setUnit] = useState("TND");
+  const [value, setValue] = useState(
+    String(Number(order.discountAmount) || ""),
+  );
+  const [notes, setNotes] = useState(order.discountNotes ?? "");
+  const [error, setError] = useState("");
+  const locked = useRef(false);
+  const { mutateAsync, isPending } = useApplyDiscount(order.id);
 
-  const {
-    register,
-    handleSubmit,
-    watch,
-    setValue,
-    reset,
-    formState: { errors },
-  } = useForm<DiscountFormValues>({
-    resolver: zodResolver(discountSchema),
-    defaultValues: {
-      discountType: "AMOUNT",
-      discountValue: 0,
-      discountNotes: "",
-    },
-  });
+  // Les commandes du site stockent les articles seuls dans totalAmount.
+  const webOrder = order.orderSource === "APP" && !order.createdBy;
+  const items = Math.max(
+    0,
+    Math.round(
+      (Number(order.totalAmount) -
+        (webOrder ? 0 : Number(order.deliveryPrice ?? 0))) *
+        100,
+    ),
+  );
+  const base = Math.round(
+    (Number(order.finalAmount) + Number(order.discountAmount)) * 100,
+  );
+  const paid = Math.round(Number(order.paidAmount) * 100);
+  const discount =
+    unit === "%"
+      ? Math.round((items * Number(value)) / 100)
+      : Math.round(Number(value) * 100);
+  const exceedsBalance = discount > Math.max(0, base - paid);
+  const exceedsItems = discount > items;
+  const finalAmount = Math.max(0, base - discount);
+  const inputClass =
+    "min-h-11 w-full rounded-lg border border-herbier-field bg-background px-3 py-2";
 
-  const discountType = watch("discountType");
-  const discountValue = watch("discountValue") ?? 0;
+  function close() {
+    if (!locked.current) onClose();
+  }
 
-  // Calcul en temps réel du montant remisé et du final_amount
-  const payableBase = order.totalAmount + (order?.deliveryPrice ?? 0);
-
-  const discountAmount =
-    discountType === "PERCENT"
-      ? Math.round((payableBase * discountValue) / 100) / 100
-      : discountValue;
-
-  const newFinalAmount = Math.max(0, payableBase - discountAmount);
-
-  // Pré-remplir si une remise existe déjà
-  useEffect(() => {
-    if (open && order.discountAmount > 0) {
-      setValue("discountType", "AMOUNT");
-      setValue("discountValue", order.discountAmount);
-      setValue("discountNotes", order.discountNotes ?? "");
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (locked.current || exceedsBalance || exceedsItems) return;
+    locked.current = true;
+    setError("");
+    try {
+      await mutateAsync({
+        discountAmount: discount / 100,
+        discountNotes: notes.trim() || undefined,
+      });
+      toast.success("Remise appliquée");
+      onClose();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "La remise n’a pas pu être appliquée.",
+      );
+    } finally {
+      locked.current = false;
     }
-  }, [open, order, setValue]);
-
-  function onSubmit(values: DiscountFormValues) {
-    // On envoie toujours le montant en TND — le % est converti ici
-    mutate(
-      {
-        discountAmount: discountAmount,
-        discountNotes: values.discountNotes || undefined,
-      },
-      {
-        onSuccess: () => {
-          toast.success("Remise appliquée");
-          reset();
-          onClose();
-        },
-        onError: () => {
-          toast.error("Erreur lors de l'application de la remise");
-        },
-      },
-    );
   }
-
-  function handleClose() {
-    reset();
-    onClose();
-  }
-
-  // Guard — remise impossible sur commande annulée ou livrée
-  const isDisabled =
-    order.status === "CANCELLED" ||
-    order.status === "DELIVERED" ||
-    order.paymentStatus === "PAID";
 
   return (
-    <Dialog open={open} onOpenChange={(v) => !v && handleClose()}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Tag className="h-4 w-4" />
+    <Dialog
+      open={open}
+      onOpenChange={(open) => {
+        if (!open) close();
+      }}
+    >
+      <DialogContent
+        showCloseButton={false}
+        className="max-h-[92dvh] overflow-y-auto bg-herbier-canvas p-5 sm:max-w-md"
+      >
+        <div className="space-y-2">
+          <DialogTitle className="text-2xl text-primary">
             Appliquer une remise
           </DialogTitle>
-        </DialogHeader>
-
-        {isDisabled ? (
-          <p className="text-sm text-muted-foreground py-4">
-            Impossible d&apos;appliquer une remise sur une commande{" "}
-            {order.paymentStatus === "PAID"
-              ? "payée"
-              : order.status === "CANCELLED"
-                ? "annulée"
-                : "livrée"}
-            .
-          </p>
-        ) : (
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-5 py-2">
-            {/* Type de remise */}
-            <div className="space-y-1.5">
-              <Label>Type de remise</Label>
-              <div className="grid grid-cols-2 gap-2">
-                {(
-                  [
-                    { value: "AMOUNT", label: "Montant (TND)", icon: "TND" },
-                    { value: "PERCENT", label: "Pourcentage (%)", icon: "%" },
-                  ] as const
-                ).map((opt) => (
-                  <label
-                    key={opt.value}
-                    className={`flex items-center gap-2 px-3 py-2.5 rounded-lg border cursor-pointer transition-colors ${
-                      discountType === opt.value
-                        ? "border-primary bg-primary/5"
-                        : "border-border hover:border-border/80"
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      value={opt.value}
-                      {...register("discountType")}
-                      className="sr-only"
-                    />
-                    <span
-                      className={`text-xs font-bold w-6 h-6 rounded flex items-center justify-center ${
-                        discountType === opt.value
-                          ? "bg-primary text-primary-foreground"
-                          : "bg-muted text-muted-foreground"
-                      }`}
-                    >
-                      {opt.icon}
-                    </span>
-                    <span
-                      className={`text-sm font-medium ${
-                        discountType === opt.value
-                          ? "text-primary"
-                          : "text-foreground"
-                      }`}
-                    >
-                      {opt.label}
-                    </span>
-                  </label>
-                ))}
-              </div>
-            </div>
-
-            {/* Valeur */}
-            <div className="space-y-1.5">
-              <Label htmlFor="discountValue">
-                {discountType === "PERCENT"
-                  ? "Pourcentage (%)"
-                  : "Montant de la remise (TND)"}{" "}
-                *
-              </Label>
-              <div className="relative">
+          <DialogDescription>Commande {order.orderNumber}</DialogDescription>
+        </div>
+        <form onSubmit={submit} className="grid gap-4">
+          <fieldset disabled={isPending} className="grid gap-3">
+            <legend className="sr-only">Remise sur les articles</legend>
+            <div className="grid grid-cols-[minmax(0,1fr)_6rem] gap-2">
+              <label className="grid gap-1.5 font-medium">
+                Valeur de la remise
                 <input
-                  id="discountValue"
+                  className={inputClass}
+                  required
                   type="number"
-                  min={0}
-                  max={discountType === "PERCENT" ? 100 : payableBase}
-                  step={discountType === "PERCENT" ? 1 : 0.01}
-                  placeholder={discountType === "PERCENT" ? "10" : "0.00"}
-                  {...register("discountValue", { valueAsNumber: true })}
-                  className="input-field w-full pr-12"
+                  min={Number(order.discountAmount) > 0 ? 0 : 0.01}
+                  max={unit === "%" ? 100 : undefined}
+                  step="0.01"
+                  value={value}
+                  onChange={(event) => {
+                    setValue(event.target.value);
+                    setError("");
+                  }}
                 />
-                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground font-medium">
-                  {discountType === "PERCENT" ? "%" : "TND"}
-                </span>
-              </div>
-              {errors.discountValue && (
-                <p className="text-xs text-destructive">
-                  {errors.discountValue.message}
-                </p>
-              )}
+              </label>
+              <label className="grid gap-1.5 font-medium">
+                Unité
+                <select
+                  className={inputClass}
+                  value={unit}
+                  onChange={(event) => {
+                    setUnit(event.target.value);
+                    setValue("");
+                    setError("");
+                  }}
+                >
+                  <option value="TND">TND</option>
+                  <option value="%">%</option>
+                </select>
+              </label>
             </div>
-
-            {/* Aperçu en temps réel */}
-            {discountValue > 0 && (
-              <div className="rounded-lg bg-muted/50 divide-y border">
-                <div className="flex justify-between items-center px-4 py-2.5">
-                  <span className="text-xs text-muted-foreground">
-                    Total original
-                  </span>
-                  <span className="text-xs font-medium">
-                    {formatPrice(payableBase)}
-                  </span>
-                </div>
-                <div className="flex justify-between items-center px-4 py-2.5">
-                  <span className="text-xs text-muted-foreground">
-                    Remise appliquée
-                    {discountType === "PERCENT" && (
-                      <span className="ml-1 text-green-600 font-medium">
-                        ({discountValue}%)
-                      </span>
-                    )}
-                  </span>
-                  <span className="text-xs font-medium text-green-600">
-                    -{formatPrice(discountAmount)}
-                  </span>
-                </div>
-                <div className="flex justify-between items-center px-4 py-2.5 bg-background rounded-b-lg">
-                  <span className="text-sm font-semibold">
-                    Nouveau total à payer
-                  </span>
-                  <span className="text-base font-bold text-primary">
-                    {formatPrice(newFinalAmount)}
-                  </span>
-                </div>
-              </div>
-            )}
-
-            {/* Notes */}
-            <div className="space-y-1.5">
-              <Label htmlFor="discountNotes">
-                Raison de la remise{" "}
-                <span className="text-muted-foreground">(optionnel)</span>
-              </Label>
+            <label className="grid gap-1.5 font-medium">
+              Motif (facultatif)
               <input
-                id="discountNotes"
-                {...register("discountNotes")}
-                placeholder="Ex: Client fidèle, Promo fête des mères..."
-                className="input-field w-full"
+                className={inputClass}
+                value={notes}
+                onChange={(event) => setNotes(event.target.value)}
               />
+            </label>
+          </fieldset>
+          <dl className="space-y-2 rounded-lg border bg-card p-3 tabular-nums">
+            <div className="flex justify-between gap-2">
+              <dt>Remise sur les articles</dt>
+              <dd>−{formatPrice(discount / 100)}</dd>
             </div>
-
-            <DialogFooter className="pt-2">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={handleClose}
-                disabled={isPending}
-              >
-                Annuler
-              </Button>
-              <Button type="submit" disabled={isPending || discountValue <= 0}>
-                {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Appliquer la remise
-              </Button>
-            </DialogFooter>
-          </form>
-        )}
+            <div className="flex justify-between gap-2">
+              <dt>Nouveau total</dt>
+              <dd>{formatPrice(finalAmount / 100)}</dd>
+            </div>
+            <div className="flex justify-between gap-2 font-semibold text-primary">
+              <dt>Nouveau reste à payer</dt>
+              <dd>{formatPrice(Math.max(0, finalAmount - paid) / 100)}</dd>
+            </div>
+          </dl>
+          {(exceedsBalance || exceedsItems || error) && (
+            <p role="alert" className="text-destructive">
+              {exceedsBalance
+                ? "La remise dépasse le reste à payer."
+                : exceedsItems
+                  ? "La remise dépasse le montant des articles."
+                  : error}
+            </p>
+          )}
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11 rounded-full"
+              onClick={close}
+              disabled={isPending}
+            >
+              Fermer
+            </Button>
+            <Button
+              type="submit"
+              className="min-h-11 rounded-full"
+              disabled={isPending || exceedsBalance || exceedsItems}
+            >
+              {isPending ? "Application…" : "Appliquer la remise"}
+            </Button>
+          </div>
+        </form>
       </DialogContent>
     </Dialog>
   );

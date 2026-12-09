@@ -4,671 +4,397 @@ import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
-  DialogFooter,
-  DialogHeader,
+  DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
-import { Skeleton } from "@/components/ui/skeleton";
-import { formatPrice } from "@/lib/format";
+import { ApiError } from "@/lib/api/axios";
+import { PAYMENT_METHODS } from "@/lib/enums";
+import type { PaymentMethod } from "@/lib/enums";
+import { formatDate, formatPrice } from "@/lib/format";
 import {
   useOrderPayments,
   useRecordDeposit,
   useRecordPayment,
 } from "@/queries/payments";
 import type { Order, OrderPayment } from "@/types";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { format } from "date-fns";
-import { fr } from "date-fns/locale";
-import {
-  Banknote,
-  CheckCircle,
-  CreditCard,
-  Loader2,
-  Plus,
-  Tag,
-} from "lucide-react";
-import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { useRef, useState } from "react";
+import type { FormEvent } from "react";
 import { toast } from "sonner";
-import {
-  depositSchema,
-  PAYMENT_METHOD_ICONS,
-  PAYMENT_METHOD_LABELS,
-  paymentSchema,
-  type DepositFormValues,
-  type PaymentFormValues,
-} from "./order-payments.helpers";
-
-import { PAYMENT_METHODS, PAYMENT_STATUSES, PAYMENT_TYPES } from "@/lib/enums";
 import { ApplyDiscountModal } from "./ApplyDiscountModal";
+import { PAYMENT_METHOD_LABELS } from "./order-payments.helpers";
+import { PaymentStatusBadge } from "./PaymentStatusBadget";
 
-// ─── Record Deposit Modal (DRAFT only) ───────────────────────────────────────
+type PaymentKind = "payment" | "deposit";
+const field =
+  "min-h-11 w-full rounded-lg border border-herbier-field bg-background px-3 py-2";
 
-interface RecordDepositModalProps {
-  readonly order: Order;
-  readonly open: boolean;
-  readonly onClose: () => void;
-}
-
-function RecordDepositModal({ order, open, onClose }: RecordDepositModalProps) {
-  const { mutate, isPending } = useRecordDeposit(order.id);
-
-  const {
-    register,
-    handleSubmit,
-    reset,
-    formState: { errors },
-  } = useForm<DepositFormValues>({
-    resolver: zodResolver(depositSchema),
-    defaultValues: { amount: 0, notes: "" },
-  });
-
-  function onSubmit(values: DepositFormValues) {
-    mutate(values, {
-      onSuccess: () => {
-        toast.success("Acompte enregistré");
-        reset();
-        onClose();
-      },
-      onError: () => {
-        toast.error("Erreur lors de l'enregistrement");
-      },
-    });
-  }
-
-  function handleClose() {
-    reset();
-    onClose();
-  }
-
-  return (
-    <Dialog open={open} onOpenChange={(v) => !v && handleClose()}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>Enregistrer un acompte</DialogTitle>
-        </DialogHeader>
-
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 py-2">
-          <p className="text-sm text-muted-foreground">
-            Acompte sur commande provisoire —{" "}
-            <span className="font-medium text-foreground">
-              {order.orderNumber}
-            </span>
-          </p>
-
-          {/* Montant */}
-          <div className="space-y-1.5">
-            <Label htmlFor="deposit-amount">Montant (TND) *</Label>
-            <input
-              id="deposit-amount"
-              type="number"
-              min={0}
-              step="0.01"
-              placeholder="0.00"
-              {...register("amount", { valueAsNumber: true })}
-              className="input-field w-full"
-            />
-            {errors.amount && (
-              <p className="text-xs text-destructive">
-                {errors.amount.message}
-              </p>
-            )}
-          </div>
-
-          {/* Notes */}
-          <div className="space-y-1.5">
-            <Label htmlFor="deposit-notes">
-              Notes <span className="text-muted-foreground">(optionnel)</span>
-            </Label>
-            <input
-              id="deposit-notes"
-              {...register("notes")}
-              placeholder="Ex: Acompte reçu en espèces"
-              className="input-field w-full"
-            />
-          </div>
-
-          <DialogFooter className="pt-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={handleClose}
-              disabled={isPending}
-            >
-              Annuler
-            </Button>
-            <Button type="submit" disabled={isPending}>
-              {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Enregistrer
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-// ─── Record Payment Modal ─────────────────────────────────────────────────────
-
-interface RecordPaymentModalProps {
-  readonly order: Order;
-  readonly open: boolean;
-  readonly onClose: () => void;
-}
-
-function RecordPaymentModal({ order, open, onClose }: RecordPaymentModalProps) {
-  const { mutate, isPending } = useRecordPayment(order.id);
-  const remaining = order.finalAmount - order.paidAmount;
-
-  const {
-    register,
-    handleSubmit,
-    watch,
-    reset,
-    formState: { errors },
-  } = useForm<PaymentFormValues>({
-    resolver: zodResolver(paymentSchema),
-    defaultValues: {
-      amount: Math.max(remaining, 0),
-      discountAmount: 0,
-      paymentMethod: PAYMENT_METHODS[0],
-      paymentStatus: PAYMENT_STATUSES[0],
-    },
-  });
-
-  const amount = watch("amount") ?? 0;
-  const discountAmount = watch("discountAmount") ?? 0;
-  const paymentStatus = watch("paymentStatus");
-  const effectiveAmount = Math.max(0, amount - discountAmount);
-
-  function onSubmit(values: PaymentFormValues) {
-    mutate(values, {
-      onSuccess: () => {
-        toast.success("Paiement enregistré");
-        reset();
-        onClose();
-      },
-      onError: () => {
-        toast.error("Erreur lors de l'enregistrement");
-      },
-    });
-  }
-
-  function handleClose() {
-    reset();
-    onClose();
-  }
-
-  return (
-    <Dialog open={open} onOpenChange={(v) => !v && handleClose()}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>Enregistrer un paiement</DialogTitle>
-        </DialogHeader>
-
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 py-2">
-          {/* Montant */}
-          <div className="space-y-1.5">
-            <Label htmlFor="amount">Montant reçu (TND) *</Label>
-            <input
-              id="amount"
-              type="number"
-              min={0}
-              step="0.01"
-              placeholder="0.00"
-              {...register("amount", { valueAsNumber: true })}
-              className="input-field w-full"
-            />
-            {errors.amount && (
-              <p className="text-xs text-destructive">
-                {errors.amount.message}
-              </p>
-            )}
-          </div>
-
-          {/* Remise sur ce paiement */}
-          <div className="space-y-1.5">
-            <Label htmlFor="discountAmount">
-              Remise sur ce paiement (TND){" "}
-              <span className="text-muted-foreground">(optionnel)</span>
-            </Label>
-            <input
-              id="discountAmount"
-              type="number"
-              min={0}
-              step="0.01"
-              placeholder="0.00"
-              {...register("discountAmount", { valueAsNumber: true })}
-              className="input-field w-full"
-            />
-            {discountAmount > 0 && (
-              <p className="text-xs text-muted-foreground">
-                Montant effectif :{" "}
-                <span className="font-medium text-foreground">
-                  {formatPrice(effectiveAmount)}
-                </span>
-              </p>
-            )}
-          </div>
-
-          {/* Méthode */}
-          <div className="space-y-1.5">
-            <Label>Méthode de paiement *</Label>
-            <div className="grid grid-cols-2 gap-2">
-              {PAYMENT_METHODS.map((method) => (
-                <label
-                  key={method}
-                  className={`flex items-center gap-2 px-3 py-2.5 rounded-lg border cursor-pointer transition-colors ${
-                    watch("paymentMethod") === method
-                      ? "border-primary bg-primary/5 text-primary"
-                      : "border-border text-muted-foreground hover:border-border/80"
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    value={method}
-                    {...register("paymentMethod")}
-                    className="sr-only"
-                  />
-                  {PAYMENT_METHOD_ICONS[method]}
-                  <span className="text-sm font-medium">
-                    {PAYMENT_METHOD_LABELS[method]}
-                  </span>
-                </label>
-              ))}
-            </div>
-          </div>
-
-          {/* Statut */}
-          <div className="space-y-1.5">
-            <Label>Statut du règlement *</Label>
-            <div className="grid grid-cols-2 gap-2">
-              {(
-                [
-                  {
-                    value: PAYMENT_STATUSES[0],
-                    label: "Soldé",
-                    sub: "Commande réglée",
-                  },
-                  {
-                    value: PAYMENT_STATUSES[1],
-                    label: "Partiel",
-                    sub: "Reste à payer",
-                  },
-                ] as const
-              ).map((opt) => (
-                <label
-                  key={opt.value}
-                  className={`flex flex-col gap-0.5 px-3 py-2.5 rounded-lg border cursor-pointer transition-colors ${
-                    paymentStatus === opt.value
-                      ? "border-primary bg-primary/5"
-                      : "border-border hover:border-border/80"
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    value={opt.value}
-                    {...register("paymentStatus")}
-                    className="sr-only"
-                  />
-                  <span
-                    className={`text-sm font-semibold ${
-                      paymentStatus === opt.value
-                        ? "text-primary"
-                        : "text-foreground"
-                    }`}
-                  >
-                    {opt.label}
-                  </span>
-                  <span className="text-xs text-muted-foreground">
-                    {opt.sub}
-                  </span>
-                </label>
-              ))}
-            </div>
-          </div>
-
-          {/* Notes */}
-          <div className="space-y-1.5">
-            <Label htmlFor="notes">
-              Notes <span className="text-muted-foreground">(optionnel)</span>
-            </Label>
-            <input
-              id="notes"
-              {...register("notes")}
-              placeholder="Ex: Paiement reçu en espèces"
-              className="input-field w-full"
-            />
-          </div>
-
-          <DialogFooter className="pt-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={handleClose}
-              disabled={isPending}
-            >
-              Annuler
-            </Button>
-            <Button type="submit" disabled={isPending}>
-              {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Enregistrer
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-// ─── Payment Row ──────────────────────────────────────────────────────────────
-
-function PaymentRow({ payment }: { readonly payment: OrderPayment }) {
-  return (
-    <div className="flex items-start justify-between py-3 px-4">
-      <div className="flex min-w-0 items-start gap-3">
-        <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
-          {PAYMENT_METHOD_ICONS[payment.paymentMethod]}
-        </div>
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="text-sm font-medium">
-              {PAYMENT_METHOD_LABELS[payment.paymentMethod]}
-            </span>
-            <span
-              className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
-                payment.paymentStatus === PAYMENT_STATUSES[0]
-                  ? "bg-green-100 text-green-700"
-                  : "bg-amber-100 text-amber-700"
-              }`}
-            >
-              {payment.paymentStatus === PAYMENT_STATUSES[0]
-                ? "Soldé"
-                : "Partiel"}
-            </span>
-            {payment.paymentType === PAYMENT_TYPES[0] && (
-              <span className="inline-flex items-center rounded-full bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-700">
-                Acompte
-              </span>
-            )}
-          </div>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            {format(new Date(payment.paidAt), "d MMM yyyy à HH:mm", {
-              locale: fr,
-            })}
-          </p>
-          {payment.notes && (
-            <p className="text-xs italic text-muted-foreground mt-0.5">
-              {payment.notes}
-            </p>
-          )}
-          {payment.discountAmount > 0 && (
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Remise : -{formatPrice(payment.discountAmount)}
-            </p>
-          )}
-        </div>
-      </div>
-      <span className="text-sm font-semibold shrink-0">
-        {formatPrice(payment.amount)}
-      </span>
-    </div>
-  );
-}
-
-// ─── Financial Summary ────────────────────────────────────────────────────────
-
-function DraftFinancialSummary({ order }: { readonly order: Order }) {
-  const restProvisoire = Math.max(0, order.totalAmount - order.depositAmount);
-
-  return (
-    <div className="rounded-xl border bg-card divide-y">
-      {/* Badge provisoire */}
-      <div className="flex items-center justify-between px-4 py-3">
-        <span className="text-sm text-muted-foreground">Devis provisoire</span>
-        <span className="inline-flex items-center rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-medium text-blue-700">
-          Brouillon
-        </span>
-      </div>
-
-      {/* Montant provisoire */}
-      <div className="flex justify-between items-center px-4 py-3 bg-muted/30">
-        <span className="text-sm font-semibold">Montant provisoire</span>
-        <span className="text-base font-bold">
-          {order.totalAmount > 0 ? formatPrice(order.totalAmount) : "—"}
-        </span>
-      </div>
-
-      {/* Acompte versé */}
-      <div className="flex justify-between items-center px-4 py-3">
-        <span className="text-sm text-muted-foreground">Acompte versé</span>
-        <span className="text-sm font-medium text-blue-600">
-          {order.depositAmount > 0 ? formatPrice(order.depositAmount) : "—"}
-        </span>
-      </div>
-
-      {/* Reste */}
-      <div className="flex justify-between items-center px-4 py-3 rounded-b-xl bg-muted/20">
-        <span className="text-sm text-muted-foreground">Reste à confirmer</span>
-        <span className="text-sm font-semibold text-muted-foreground">
-          {order.totalAmount > 0 ? formatPrice(restProvisoire) : "—"}
-        </span>
-      </div>
-    </div>
-  );
-}
-
-function FinancialSummary({
+function RecordPaymentDialog({
   order,
-  onApplyDiscount,
+  kind,
+  onClose,
 }: {
-  readonly order: Order;
-  readonly onApplyDiscount: () => void;
+  order: Order;
+  kind: PaymentKind;
+  onClose: () => void;
 }) {
-  if (order.status === "DRAFT") {
-    return <DraftFinancialSummary order={order} />;
+  const deposit = kind === "deposit";
+  const remaining = Math.max(
+    0,
+    Math.round((Number(order.finalAmount) - Number(order.paidAmount)) * 100),
+  );
+  const [amount, setAmount] = useState(
+    deposit ? "" : (remaining / 100).toFixed(2),
+  );
+  const [discount, setDiscount] = useState("");
+  const [method, setMethod] = useState<PaymentMethod>("CASH");
+  const [notes, setNotes] = useState("");
+  const [error, setError] = useState("");
+  const [verifyEntry, setVerifyEntry] = useState(false);
+  const locked = useRef(false);
+  const recordPayment = useRecordPayment(order.id);
+  const recordDeposit = useRecordDeposit(order.id);
+  const pending = recordPayment.isPending || recordDeposit.isPending;
+
+  const receivedCents = Math.round(Number(amount) * 100);
+  const discountCents = Math.round(Number(discount) * 100);
+  const settlementCents = receivedCents + discountCents;
+  const title = deposit ? "Enregistrer un acompte" : "Enregistrer un paiement";
+
+  function close() {
+    if (!locked.current) onClose();
   }
-  const remaining = Math.max(0, order.finalAmount - order.paidAmount);
-  const hasDiscount = order.discountAmount > 0;
-  const canDiscount =
-    !["CANCELLED", "DELIVERED"].includes(order.status) &&
-    !["PAID"].includes(order.paymentStatus);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (locked.current || verifyEntry) return;
+    if (!deposit && settlementCents > remaining) {
+      setError(
+        `Le paiement et la remise dépassent le solde de ${formatPrice(remaining / 100)}.`,
+      );
+      return;
+    }
+    setError("");
+    locked.current = true;
+    const payment = { paymentMethod: method, notes: notes.trim() || undefined };
+    try {
+      if (deposit) {
+        await recordDeposit.mutateAsync({
+          ...payment,
+          amount: receivedCents / 100,
+        });
+      } else {
+        await recordPayment.mutateAsync({
+          ...payment,
+          amount: settlementCents / 100,
+          discountAmount: discountCents / 100,
+          paymentStatus: settlementCents === remaining ? "PAID" : "PARTIAL",
+        });
+      }
+      toast.success(deposit ? "Acompte enregistré" : "Paiement enregistré");
+      onClose();
+    } catch (err) {
+      if (
+        err instanceof ApiError &&
+        err.statusCode > 0 &&
+        err.statusCode < 500
+      ) {
+        setError(err.message);
+      } else {
+        setVerifyEntry(true);
+        setError(
+          "Vérifiez l’historique des paiements avant de ressaisir cet encaissement.",
+        );
+      }
+    } finally {
+      locked.current = false;
+    }
+  }
 
   return (
-    <div className="rounded-xl border bg-card divide-y">
-      {/* Total original */}
-      <div className="flex justify-between items-center px-4 py-3">
-        <span className="text-sm text-muted-foreground">Total commande</span>
-        <div className="flex items-center gap-3">
-          <span className="text-sm font-medium">
-            {formatPrice(order.totalAmount)}
-          </span>
-          {canDiscount && (
-            <button
-              onClick={onApplyDiscount}
-              className="flex items-center gap-1 text-xs text-muted-foreground hover:text-primary transition-colors"
-              title="Appliquer une remise"
-            >
-              <Tag className="h-3.5 w-3.5" />
-              {hasDiscount ? "Modifier" : "Remise"}
-            </button>
-          )}
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) close();
+      }}
+    >
+      <DialogContent
+        showCloseButton={false}
+        className="max-h-[92dvh] overflow-y-auto bg-herbier-canvas p-5 sm:max-w-md"
+      >
+        <div className="space-y-2">
+          <DialogTitle className="text-2xl text-primary">{title}</DialogTitle>
+          <DialogDescription>
+            {deposit
+              ? `Précommande ${order.orderNumber}`
+              : `Reste à payer · ${formatPrice(remaining / 100)}`}
+          </DialogDescription>
         </div>
-      </div>
-
-      {/* Remise commande */}
-      {hasDiscount && (
-        <div className="flex justify-between items-center px-4 py-3">
-          <div>
-            <span className="text-sm text-muted-foreground">
-              Remise commande
-            </span>
-            {order.discountNotes && (
-              <p className="text-xs text-muted-foreground italic mt-0.5">
-                {order.discountNotes}
-              </p>
+        <form onSubmit={submit} className="grid gap-4">
+          <fieldset disabled={pending || verifyEntry} className="grid gap-3">
+            <legend className="sr-only">Encaissement</legend>
+            <label className="grid gap-1.5 font-medium">
+              Montant reçu (TND)
+              <input
+                className={field}
+                type="number"
+                required
+                min="0.01"
+                step="0.01"
+                value={amount}
+                onChange={(event) => setAmount(event.target.value)}
+              />
+            </label>
+            <label className="grid gap-1.5 font-medium">
+              Moyen de paiement
+              <select
+                className={field}
+                value={method}
+                onChange={(event) =>
+                  setMethod(event.target.value as PaymentMethod)
+                }
+              >
+                {PAYMENT_METHODS.map((method) => (
+                  <option key={method} value={method}>
+                    {PAYMENT_METHOD_LABELS[method]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {!deposit && (
+              <details>
+                <summary className="flex min-h-11 cursor-pointer items-center text-primary underline">
+                  Remise sur cet encaissement
+                </summary>
+                <label className="grid gap-1.5 font-medium">
+                  Remise (TND)
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    className={field}
+                    value={discount}
+                    onChange={(event) => setDiscount(event.target.value)}
+                  />
+                </label>
+              </details>
+            )}
+            <label className="grid gap-1.5 font-medium">
+              Note (facultatif)
+              <input
+                className={field}
+                value={notes}
+                onChange={(event) => setNotes(event.target.value)}
+              />
+            </label>
+          </fieldset>
+          {!deposit && (
+            <p className="rounded-lg border bg-card p-3 font-medium">
+              Nouveau solde ·{" "}
+              {formatPrice(Math.max(0, remaining - settlementCents) / 100)}
+            </p>
+          )}
+          {error && (
+            <p role="alert" className="text-destructive">
+              {error}
+            </p>
+          )}
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11 rounded-full"
+              disabled={pending}
+              onClick={close}
+            >
+              {verifyEntry ? "Voir l’historique" : "Fermer"}
+            </Button>
+            {!verifyEntry && (
+              <Button
+                type="submit"
+                className="min-h-11 rounded-full"
+                disabled={pending}
+              >
+                {pending ? "Enregistrement…" : title}
+              </Button>
             )}
           </div>
-          <span className="text-sm font-medium text-green-600">
-            -{formatPrice(order.discountAmount)}
-          </span>
-        </div>
-      )}
-
-      {/* Montant final */}
-      <div className="flex justify-between items-center px-4 py-3 bg-muted/30">
-        <span className="text-sm font-semibold">À payer</span>
-        <span className="text-base font-bold">
-          {formatPrice(order.finalAmount)}
-        </span>
-      </div>
-
-      {/* Payé */}
-      <div className="flex justify-between items-center px-4 py-3">
-        <span className="text-sm text-muted-foreground">Déjà payé</span>
-        <span className="text-sm font-medium text-green-600">
-          {formatPrice(order.paidAmount)}
-        </span>
-      </div>
-
-      {/* Reste */}
-      <div
-        className={`flex justify-between items-center px-4 py-3 rounded-b-xl ${
-          remaining === 0 ? "bg-green-50" : "bg-amber-50"
-        }`}
-      >
-        <span
-          className={`text-sm font-semibold ${
-            remaining === 0 ? "text-green-700" : "text-amber-700"
-          }`}
-        >
-          {remaining === 0 ? "Commande soldée" : "Reste à payer"}
-        </span>
-        <span
-          className={`text-base font-bold ${
-            remaining === 0 ? "text-green-700" : "text-amber-700"
-          }`}
-        >
-          {remaining === 0 ? "✓" : formatPrice(remaining)}
-        </span>
-      </div>
-    </div>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
 
-// ─── Main Component ───────────────────────────────────────────────────────────
-
-interface OrderPaymentsPanelProps {
-  readonly order: Order;
-}
-
-export function OrderPaymentsPanel({ order }: OrderPaymentsPanelProps) {
-  const [modalOpen, setModalOpen] = useState(false);
-  const { data: payments, isLoading } = useOrderPayments(order.id);
-  const [discountOpen, setDiscountOpen] = useState(false);
-
-  const isDraft = order.status === "DRAFT";
-  const remaining = Math.max(0, order.finalAmount - order.paidAmount);
-  const isSolde =
-    order.paymentStatus === "PAID" ||
-    (order.finalAmount > 0 && remaining === 0);
-  const canRecord = order.status !== "CANCELLED" && (isDraft || !isSolde);
-
+function PaymentRow({ payment }: { payment: OrderPayment }) {
+  const net = Number(payment.amount) - Number(payment.discountAmount ?? 0);
   return (
-    <div className="space-y-4">
-      {/* Récapitulatif financier */}
-      <FinancialSummary
-        order={order}
-        onApplyDiscount={() => setDiscountOpen(true)}
-      />
-
-      {/* Historique paiements / acomptes */}
-      <div className="rounded-xl border bg-card">
-        <div className="flex items-center justify-between border-b px-4 py-3">
-          <div className="flex items-center gap-2">
-            <CreditCard className="h-4 w-4 text-muted-foreground" />
-            <h2 className="font-semibold text-sm">
-              {isDraft ? "Acomptes" : "Paiements"}
-            </h2>
-            {payments && payments.length > 0 && (
-              <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium">
-                {payments.length}
-              </span>
-            )}
-          </div>
-
-          {canRecord && (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => setModalOpen(true)}
-              className="h-8 gap-1.5 text-xs"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              {isDraft ? "Acompte" : "Enregistrer"}
-            </Button>
-          )}
-          {!canRecord && order.paymentStatus === "PAID" && (
-            <div className="flex items-center gap-1.5 text-sm font-medium text-green-600">
-              <CheckCircle className="h-4 w-4" />
-              Commande payée
-            </div>
-          )}
-        </div>
-
-        {/* Liste */}
-        {isLoading && (
-          <div className="divide-y">
-            {Array.from({ length: 2 }).map((_, i) => (
-              <div key={i} className="flex items-center gap-3 px-4 py-3">
-                <Skeleton className="h-7 w-7 rounded-full" />
-                <div className="flex-1 space-y-1.5">
-                  <Skeleton className="h-4 w-32" />
-                  <Skeleton className="h-3 w-24" />
-                </div>
-                <Skeleton className="h-4 w-16" />
-              </div>
-            ))}
-          </div>
+    <li className="flex items-start justify-between gap-3 py-3">
+      <div className="min-w-0">
+        <p className="font-medium">
+          {payment.paymentType === "DEPOSIT" ? "Acompte" : "Paiement"} ·{" "}
+          {PAYMENT_METHOD_LABELS[payment.paymentMethod]}
+        </p>
+        <p className="text-xs text-muted-foreground">
+          {formatDate(payment.paidAt, "d MMM yyyy · HH:mm")}
+        </p>
+        {payment.notes && (
+          <p className="break-words text-sm text-muted-foreground">
+            {payment.notes}
+          </p>
         )}
-        {!isLoading && payments && payments.length > 0 && (
-          <div className="divide-y">
-            {payments.map((payment) => (
-              <PaymentRow key={payment.id} payment={payment} />
-            ))}
-          </div>
-        )}
-        {!isLoading && (!payments || payments.length === 0) && (
-          <div className="flex flex-col items-center justify-center py-8 text-center text-muted-foreground">
-            <Banknote className="h-8 w-8 mb-2 opacity-30" />
-            <p className="text-sm">
-              {isDraft
-                ? "Aucun acompte enregistré"
-                : "Aucun paiement enregistré"}
-            </p>
-          </div>
+        {Number(payment.discountAmount) > 0 && (
+          <p className="text-xs text-muted-foreground">
+            Remise · {formatPrice(payment.discountAmount)}
+          </p>
         )}
       </div>
+      <span className="shrink-0 font-medium tabular-nums">
+        {formatPrice(net)}
+      </span>
+    </li>
+  );
+}
 
-      {isDraft ? (
-        <RecordDepositModal
+export function OrderPaymentsPanel({ order }: { order: Order }) {
+  const [action, setAction] = useState<PaymentKind | "discount" | null>(null);
+  const payments = useOrderPayments(order.id);
+  const isDraft = order.status === "DRAFT";
+  const cancelled = order.status === "CANCELLED";
+  const remaining = Math.max(
+    0,
+    Number(order.finalAmount) - Number(order.paidAmount),
+  );
+  const canPay = !cancelled && !isDraft && remaining > 0;
+  const canDiscount =
+    canPay && order.status !== "DELIVERED" && order.paymentStatus !== "PAID";
+  let status = order.paymentStatus;
+  if (!isDraft && !cancelled && remaining === 0) status = "PAID";
+  if (!isDraft && !cancelled && remaining > 0 && status === "PAID") {
+    status = Number(order.paidAmount) > 0 ? "PARTIAL" : "PENDING";
+  }
+
+  return (
+    <section
+      aria-label="Paiements de la commande"
+      className="mb-6 space-y-4 rounded-2xl border bg-card p-4 sm:p-5"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <h2 className="font-heading text-xl text-primary">Paiements</h2>
+          <PaymentStatusBadge status={status} size="sm" />
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {isDraft && (
+            <Button
+              className="min-h-11 rounded-full"
+              onClick={() => setAction("deposit")}
+            >
+              Enregistrer un acompte
+            </Button>
+          )}
+          {canPay && (
+            <Button
+              className="min-h-11 rounded-full"
+              onClick={() => setAction("payment")}
+            >
+              Enregistrer un paiement
+            </Button>
+          )}
+          {canDiscount && (
+            <Button
+              variant="outline"
+              className="min-h-11 rounded-full"
+              onClick={() => setAction("discount")}
+            >
+              {Number(order.discountAmount) > 0
+                ? "Modifier la remise"
+                : "Appliquer une remise"}
+            </Button>
+          )}
+        </div>
+      </div>
+      <dl className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
+        <div>
+          <dt>{isDraft ? "Montant provisoire" : "Total à régler"}</dt>
+          <dd className="font-semibold tabular-nums">
+            {formatPrice(order.finalAmount)}
+          </dd>
+        </div>
+        <div>
+          <dt>Acompte reçu</dt>
+          <dd className="font-semibold tabular-nums">
+            {formatPrice(order.depositAmount)}
+          </dd>
+        </div>
+        <div>
+          <dt>Total encaissé</dt>
+          <dd className="font-semibold tabular-nums">
+            {formatPrice(order.paidAmount)}
+          </dd>
+        </div>
+        <div>
+          <dt>{isDraft ? "Reste à confirmer" : "Reste à payer"}</dt>
+          <dd className="font-semibold text-primary tabular-nums">
+            {isDraft ? "À confirmer" : formatPrice(remaining)}
+          </dd>
+        </div>
+      </dl>
+      {Number(order.discountAmount) > 0 && (
+        <p className="text-sm text-muted-foreground">
+          Remise commande · {formatPrice(order.discountAmount)}
+          {order.discountNotes && ` · ${order.discountNotes}`}
+        </p>
+      )}
+      {payments.isPending && (
+        <p role="status" className="text-sm text-muted-foreground">
+          Chargement des paiements…
+        </p>
+      )}
+      {payments.isError && (
+        <div className="flex flex-wrap items-center gap-2">
+          <p role="alert" className="text-sm text-destructive">
+            L’historique des paiements est indisponible.
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11 rounded-full"
+            onClick={() => payments.refetch()}
+          >
+            Réessayer
+          </Button>
+        </div>
+      )}
+      {payments.isSuccess &&
+        (payments.data.length > 0 ? (
+          <details className="border-t">
+            <summary className="min-h-11 cursor-pointer py-3 text-sm font-medium">
+              Historique des paiements ({payments.data.length})
+            </summary>
+            <ul className="divide-y">
+              {payments.data.map((payment) => (
+                <PaymentRow key={payment.id} payment={payment} />
+              ))}
+            </ul>
+          </details>
+        ) : (
+          <p className="border-t pt-3 text-sm text-muted-foreground">
+            {isDraft ? "Aucun acompte enregistré" : "Aucun paiement enregistré"}
+          </p>
+        ))}
+      {action === "discount" && (
+        <ApplyDiscountModal
           order={order}
-          open={modalOpen}
-          onClose={() => setModalOpen(false)}
-        />
-      ) : (
-        <RecordPaymentModal
-          order={order}
-          open={modalOpen}
-          onClose={() => setModalOpen(false)}
+          open
+          onClose={() => setAction(null)}
         />
       )}
-      <ApplyDiscountModal
-        order={order}
-        open={discountOpen}
-        onClose={() => setDiscountOpen(false)}
-      />
-    </div>
+      {(action === "deposit" || action === "payment") && (
+        <RecordPaymentDialog
+          order={order}
+          kind={action}
+          onClose={() => setAction(null)}
+        />
+      )}
+    </section>
   );
 }
