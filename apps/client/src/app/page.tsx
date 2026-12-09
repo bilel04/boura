@@ -63,8 +63,8 @@ const STEPS = ORDERING_ENABLED
         text: "Un bouquet parmi notre collection, selon l'occasion.",
       },
       {
-        title: "Je contacte Boura",
-        text: "Par téléphone, WhatsApp ou message : nous convenons ensemble de la date de livraison.",
+        title: "J’appelle Boura",
+        text: "J’appelle la boutique avec le nom du bouquet pour convenir du retrait ou de la livraison.",
       },
       {
         title: "Boura s'occupe du reste",
@@ -176,6 +176,11 @@ export default function HomePage() {
         </div>
 
         <QuickCategories />
+        {!ORDERING_ENABLED && (
+          <Link href="/commande-en-ligne#boura-2" className="mt-4 inline-flex items-center gap-2 font-semibold text-brand-dark">
+            Découvrir Boura 2 <ArrowRight aria-hidden className="size-4" />
+          </Link>
+        )}
       </Container>
 
       <Section className="flex flex-col gap-7">

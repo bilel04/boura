@@ -404,9 +404,9 @@ export class OrdersService {
       order.deliveryType = dto.deliveryType;
       order.deliveryAddress = dto.deliveryAddress ?? '';
       order.deliveryDate = new Date(dto.deliveryDate);
-      order.deliveryTime = dto.deliveryTime ?? '';
+      order.deliveryTime = dto.deliveryTime || undefined;
       order.deliveryNotes = dto.deliveryNotes ?? '';
-      order.deliveryZone = dto.deliveryZone;
+      order.deliveryZone = dto.deliveryZone ?? '';
       order.deliveryPrice = deliveryPrice;
       order.totalAmount = totalAmount + deliveryPrice;
       order.finalAmount = totalAmount + deliveryPrice;
@@ -761,9 +761,9 @@ export class OrdersService {
         deliveryType: dto.deliveryType,
         deliveryAddress: dto.deliveryAddress ?? '',
         deliveryDate: new Date(dto.deliveryDate),
-        deliveryTime: dto.deliveryTime ?? '',
+        deliveryTime: dto.deliveryTime || undefined,
         deliveryNotes: dto.deliveryNotes ?? '',
-        deliveryZone: dto.deliveryZone,
+        deliveryZone: dto.deliveryZone ?? '',
         deliveryPrice,
         totalAmount,
         finalAmount,

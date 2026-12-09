@@ -36,6 +36,7 @@ jobs:
       - run: pnpm --filter @boura/client exec tsc --noEmit
       - run: pnpm --filter @boura/admin exec tsc --noEmit
       - run: pnpm --filter @boura/client exec playwright install --with-deps chromium
+      - run: pnpm --filter @boura/client test:smoke:closed
       - name: Vérifier et capturer le pilote commandes
         env:
           NEXTAUTH_URL: http://localhost:3002
