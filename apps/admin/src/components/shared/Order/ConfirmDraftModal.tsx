@@ -1,30 +1,21 @@
 "use client";
 
-import { useExtraKeyframes } from "@/hooks/useExtraKeyframes";
-import { formatPrice } from "@/lib/format";
-import { useConfirmDraftWithItems } from "@/queries/order-creation";
+import { Button } from "@/components/ui/button";
 import {
-  walkInItemsSchema,
-  walkInPaymentSchema,
-  type WalkInItemsFormValues,
-  type WalkInPaymentFormValues,
-} from "@/schemas/order.schema";
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { formatDate, formatPrice } from "@/lib/format";
+import { useConfirmDraftWithItems } from "@/queries/order-creation";
+import { walkInItemsSchema, type WalkInItemsFormValues } from "@/schemas/order.schema";
 import type { Order } from "@/types";
 import { zodResolver } from "@hookform/resolvers/zod";
-import {
-  CheckCircle,
-  ChevronLeft,
-  Loader2,
-  Package,
-  ShoppingBag,
-  X
-} from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import { useForm, useWatch } from "react-hook-form";
+import { useRef, useState, type FormEvent } from "react";
+import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { Step3Items } from "./Step3Items";
-
-// ─── Types ────────────────────────────────────────────────────────────────────
 
 interface ConfirmDraftModalProps {
   readonly open: boolean;
@@ -32,516 +23,200 @@ interface ConfirmDraftModalProps {
   readonly order: Order;
 }
 
-type Step = 1 | 2;
-type Direction = "forward" | "backward";
+const inputClass = "min-h-11 w-full rounded-lg border border-herbier-field bg-background px-3 py-2";
 
-// ─── Small helpers (mirrors CreateWalkInOrderModal) ───────────────────────────
-
-function Field({
-  children,
-  index,
-}: {
-  readonly children: React.ReactNode;
-  readonly index: number;
-}) {
-  return (
-    <div
-      style={{
-        animation: "fade-in-up 0.4s ease-out both",
-        animationDelay: `${index * 0.06}s`,
-      }}
-    >
-      {children}
-    </div>
-  );
+export function ConfirmDraftModal({ open, onClose, order }: ConfirmDraftModalProps) {
+  return open ? <Confirmation key={order.id} order={order} onClose={onClose} /> : null;
 }
 
-function StepWrapper({
-  children,
-  direction,
-}: {
-  readonly children: React.ReactNode;
-  readonly direction: Direction;
-}) {
-  return (
-    <div
-      style={{
-        animation: `${
-          direction === "forward" ? "step-enter-forward" : "step-enter-backward"
-        } 0.26s cubic-bezier(0.22, 1, 0.36, 1) both`,
-      }}
-    >
-      {children}
-    </div>
-  );
-}
-
-function ErrorMsg({ msg }: { readonly msg: string }) {
-  return (
-    <p
-      className="text-error text-xs mt-1"
-      style={{ animation: "error-pop 0.2s ease-out both" }}
-    >
-      {msg}
-    </p>
-  );
-}
-
-// ─── Stepper (2 steps) ────────────────────────────────────────────────────────
-
-const STEPS = ["Articles", "Paiement"] as const;
-
-function Stepper({ current }: { readonly current: Step }) {
-  return (
-    <div className="flex items-center mb-6">
-      {STEPS.map((label, i) => {
-        const step = (i + 1) as Step;
-        const done = step < current;
-        const active = step === current;
-        return (
-          <div key={step} className="flex items-center flex-1 last:flex-none">
-            <div className="flex flex-col items-center gap-1">
-              <div
-                className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-semibold transition-all duration-300 ${
-                  done
-                    ? "bg-primary text-on-primary"
-                    : active
-                      ? "bg-primary-container text-on-primary-container ring-2 ring-primary scale-110"
-                      : "bg-surface-container text-on-surface-variant"
-                }`}
-                style={
-                  done
-                    ? { animation: "scale-in 0.3s ease-out both" }
-                    : undefined
-                }
-              >
-                {done ? <CheckCircle className="w-4 h-4" /> : step}
-              </div>
-              <span
-                className={`text-xs whitespace-nowrap transition-colors duration-200 ${
-                  active ? "text-primary font-medium" : "text-on-surface-variant"
-                }`}
-              >
-                {label}
-              </span>
-            </div>
-            {step < STEPS.length && (
-              <div
-                className="h-px flex-1 mx-2 mb-5"
-                style={{
-                  backgroundColor: done
-                    ? "var(--color-primary)"
-                    : "var(--color-outline-variant)",
-                  transition: "background-color 0.4s ease",
-                }}
-              />
-            )}
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-// ─── Step 2 : Paiement ────────────────────────────────────────────────────────
-
-const PAYMENT_STATUSES = [
-  { value: "PAID", label: "Payé" },
-  { value: "PARTIAL", label: "Partiel" },
-  { value: "PENDING", label: "Non payé" },
-] as const;
-
-interface Step2PaymentProps {
-  readonly control: ReturnType<typeof useForm<WalkInPaymentFormValues>>["control"];
-  readonly register: ReturnType<typeof useForm<WalkInPaymentFormValues>>["register"];
-  readonly errors: ReturnType<typeof useForm<WalkInPaymentFormValues>>["formState"]["errors"];
-  readonly computedTotal: number;
-  readonly deliveryPrice: number;
-  readonly onBack: () => void;
-  readonly onSubmit: () => void;
-  readonly isPending: boolean;
-}
-
-function Step2Payment({
-  control,
-  register,
-  errors,
-  computedTotal,
-  deliveryPrice,
-  onBack,
-  onSubmit,
-  isPending,
-}: Step2PaymentProps) {
-  const paymentStatus = useWatch({ control, name: "paymentStatus" });
-  const discount = useWatch({ control, name: "discount" }) || 0;
-  const finalTotal = Math.max(0, computedTotal + Number(deliveryPrice) - discount);
-
-  const [totalKey, setTotalKey] = useState(0);
-  const prevTotal = useRef(finalTotal);
-  useEffect(() => {
-    if (finalTotal !== prevTotal.current) {
-      prevTotal.current = finalTotal;
-      setTotalKey((k) => k + 1);
-    }
-  }, [finalTotal]);
-
-  return (
-    <div className="space-y-5">
-      <Field index={0}>
-        <h3 className="text-sm font-semibold text-on-surface flex items-center gap-2">
-          <ShoppingBag className="w-4 h-4" />
-          Paiement
-        </h3>
-      </Field>
-
-      <Field index={1}>
-        <div className="p-3 bg-surface-container rounded-lg space-y-1.5 text-sm">
-          <div className="flex justify-between text-on-surface-variant">
-            <span>Sous-total</span>
-            <span>{formatPrice(computedTotal)}</span>
-          </div>
-          {discount > 0 && (
-            <div
-              className="flex justify-between text-error"
-              style={{ animation: "fade-in-up 0.2s ease-out both" }}
-            >
-              <span>Remise</span>
-              <span>- {formatPrice(discount)}</span>
-            </div>
-          )}
-          {deliveryPrice > 0 && (
-            <div className="flex justify-between text-on-surface-variant">
-              <span>Livraison</span>
-              <span>{formatPrice(deliveryPrice)}</span>
-            </div>
-          )}
-          <div className="flex justify-between font-semibold text-on-surface border-t border-outline-variant pt-1.5">
-            <span>Total à payer</span>
-            <span
-              key={totalKey}
-              className="text-primary"
-              style={{ animation: "scale-in 0.22s ease-out both" }}
-            >
-              {formatPrice(finalTotal)}
-            </span>
-          </div>
-        </div>
-      </Field>
-
-      <Field index={2}>
-        <label className="text-xs text-on-surface-variant mb-1 block">
-          Remise (TND){" "}
-          <span className="text-on-surface-variant">(optionnel)</span>
-        </label>
-        <input
-          type="number"
-          min={0}
-          step="0.01"
-          placeholder="0.00"
-          {...register("discount", { valueAsNumber: true })}
-          className="input-field w-full"
-        />
-        {errors.discount && <ErrorMsg msg={errors.discount.message ?? "Ce champ est requis"} />}
-      </Field>
-
-      <Field index={3}>
-        <label className="text-xs text-on-surface-variant mb-2 block">
-          Statut du paiement *
-        </label>
-        <div className="grid grid-cols-3 gap-2">
-          {PAYMENT_STATUSES.map(({ value, label }) => (
-            <label
-              key={value}
-              className={`flex items-center justify-center gap-2 p-3 rounded-lg border cursor-pointer transition-colors ${
-                paymentStatus === value
-                  ? "border-primary bg-primary/5"
-                  : "border-outline-variant hover:bg-surface-container"
-              }`}
-            >
-              <input
-                type="radio"
-                value={value}
-                {...register("paymentStatus")}
-                className="sr-only"
-              />
-              <span className="text-sm">{label}</span>
-            </label>
-          ))}
-        </div>
-        {errors.paymentStatus && (
-          <ErrorMsg msg={errors.paymentStatus.message ?? "Ce champ est requis"} />
-        )}
-      </Field>
-
-      {paymentStatus && paymentStatus !== "PENDING" && (
-        <Field index={4}>
-          <label className="text-xs text-on-surface-variant mb-1 block">
-            Montant payé (TND) <span className="text-error">*</span>
-          </label>
-          <input
-            type="number"
-            min={0}
-            step="0.01"
-            placeholder="0.00"
-            {...register("paidAmount", { valueAsNumber: true })}
-            className="input-field w-full"
-          />
-          {errors.paidAmount && <ErrorMsg msg={errors.paidAmount.message ?? "Ce champ est requis"} />}
-        </Field>
-      )}
-
-      <Field index={5}>
-        <label className="text-xs text-on-surface-variant mb-1 block">
-          Notes paiement{" "}
-          <span className="text-on-surface-variant">(optionnel)</span>
-        </label>
-        <input
-          {...register("paymentNotes")}
-          placeholder="Ex: Rendu monnaie 5 TND"
-          className="input-field w-full"
-        />
-      </Field>
-
-      <Field index={6}>
-        <div className="flex items-center gap-3 pt-4 border-t border-outline-variant">
-          <button
-            type="button"
-            onClick={onBack}
-            className="btn-secondary flex items-center gap-1.5 px-4 cursor-pointer"
-          >
-            <ChevronLeft className="w-4 h-4" />
-            Retour
-          </button>
-          <div className="flex-1" />
-          <button
-            type="button"
-            onClick={onSubmit}
-            disabled={isPending}
-            className="btn-primary px-6 flex items-center gap-1.5 cursor-pointer"
-          >
-            {isPending ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin" />
-                Traitement...
-              </>
-            ) : (
-              "Confirmer"
-            )}
-          </button>
-        </div>
-      </Field>
-    </div>
-  );
-}
-
-// ─── Main Modal ───────────────────────────────────────────────────────────────
-
-export function ConfirmDraftModal({
-  open,
-  onClose,
-  order,
-}: ConfirmDraftModalProps) {
-  useExtraKeyframes();
-
-  const [step, setStep] = useState<Step>(1);
-  const [direction, setDirection] = useState<Direction>("forward");
-  const [stepKey, setStepKey] = useState(0);
-  const [isClosing, setIsClosing] = useState(false);
-  const [serverError, setServerError] = useState<string | null>(null);
-
-  const { mutateAsync: confirmAsync, isPending } = useConfirmDraftWithItems(
-    order.id,
-  );
-
-  const itemsForm = useForm<WalkInItemsFormValues>({
+function Confirmation({ onClose, order }: Omit<ConfirmDraftModalProps, "open">) {
+  const [step, setStep] = useState(1);
+  const [paymentMode, setPaymentMode] = useState("none");
+  const [discountMode, setDiscountMode] = useState("amount");
+  const [discount, setDiscount] = useState(String(Number(order.discountAmount) || ""));
+  const [partialAmount, setPartialAmount] = useState("");
+  const [notes, setNotes] = useState("");
+  const [error, setError] = useState("");
+  const locked = useRef(false);
+  const { mutateAsync, isPending } = useConfirmDraftWithItems(order.id);
+  const form = useForm<WalkInItemsFormValues>({
     resolver: zodResolver(walkInItemsSchema),
-    mode: "onSubmit",
-    reValidateMode: "onChange",
-    defaultValues: { items: [] },
-  });
-
-  const paymentForm = useForm<WalkInPaymentFormValues>({
-    resolver: zodResolver(walkInPaymentSchema),
-    mode: "onSubmit",
-    reValidateMode: "onChange",
     defaultValues: {
-      paymentStatus: undefined,
-      discount: 0,
-      paidAmount: 0,
-      paymentNotes: "",
+      items: (order.items ?? []).map(item => ({
+        productType: item.productType,
+        bouquetId: item.bouquetId,
+        bouquetName: item.bouquetName,
+        thumbnail: item.bouquetImage,
+        quantity: item.quantity,
+        unitPrice: Number(item.unitPrice),
+        customComposition: item.customComposition?.map(product => ({
+          ...product,
+          unitPrice: Number(product.unitPrice),
+        })),
+      })),
     },
   });
 
-  const items = useWatch({ control: itemsForm.control, name: "items" });
-  const computedTotal = items.reduce(
-    (sum, item) => sum + item.unitPrice * item.quantity,
-    0,
-  );
-  const deliveryPrice = Number(order.deliveryPrice) ? Number(order.deliveryPrice) : 0;
+  const items = form.watch("items");
+  // Calculs en centimes, conformément à la précision des colonnes de paiement.
+  const subtotal = items.reduce((sum, item) => sum + Math.round(item.unitPrice * item.quantity * 100), 0);
+  const delivery = Math.round(Number(order.deliveryPrice ?? 0) * 100);
+  const previouslyPaid = Math.round(Number(order.paidAmount ?? 0) * 100);
+  const beforeDiscount = subtotal + delivery;
+  const discountAmount = discountMode === "percent"
+    ? Math.round(beforeDiscount * Number(discount) / 100)
+    : Math.round(Number(discount) * 100);
+  const total = Math.max(0, beforeDiscount - discountAmount);
+  const balance = Math.max(0, total - previouslyPaid);
+  const payment = paymentMode === "full" ? balance
+    : paymentMode === "partial" ? Math.round(Number(partialAmount) * 100) : 0;
+  const remaining = Math.max(0, balance - payment);
 
-  // ── Navigation ──────────────────────────────────────────────────────────────
-
-  async function goNext() {
-    const isValid = await itemsForm.trigger();
-    if (!isValid) return;
-    setDirection("forward");
-    setStepKey((k) => k + 1);
-    setStep(2);
+  function close() {
+    if (!locked.current) onClose();
   }
 
-  function goBack() {
-    setDirection("backward");
-    setStepKey((k) => k + 1);
-    setStep(1);
-    setServerError(null);
+  async function next() {
+    if (await form.trigger()) setStep(2);
   }
 
-  // ── Submit ──────────────────────────────────────────────────────────────────
+  async function confirm(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (locked.current) return;
+    setError("");
+    if (discountAmount > beforeDiscount) {
+      setError("La remise ne peut pas dépasser le montant de la commande.");
+      return;
+    }
+    if (paymentMode === "partial" && (payment <= 0 || payment >= balance)) {
+      setError("Saisissez un encaissement supérieur à zéro et inférieur au solde.");
+      return;
+    }
 
-  async function handleSubmit() {
-    const isValid = await paymentForm.trigger();
-    if (!isValid) return;
-
-    const itemsValues = itemsForm.getValues();
-    const paymentValues = paymentForm.getValues();
-
+    locked.current = true;
     try {
-      await confirmAsync({
-        items: itemsValues.items.map(({ thumbnail, ...item }) => ({
-          productType: item.productType,
-          bouquetId: item.productType === "BOUQUET" ? item.bouquetId : undefined,
-          bouquetName: item.bouquetName,
-          customComposition:
-            item.productType === "CUSTOM" ? item.customComposition : undefined,
-          saveBouquet: item.saveBouquet ?? undefined,
-          quantity: item.quantity,
-          unitPrice: item.unitPrice,
-        })),
-        paymentAmount: paymentValues.paidAmount,
-        paymentStatus: paymentValues.paymentStatus,
-        discountAmount: paymentValues.discount || undefined,
-        paymentNotes: paymentValues.paymentNotes || undefined,
+      await mutateAsync({
+        items: items.map(({ thumbnail, ...item }) => ({ ...item, bouquetImage: thumbnail })),
+        paymentAmount: payment / 100,
+        paymentStatus: remaining === 0 ? "PAID" : previouslyPaid + payment > 0 ? "PARTIAL" : "PENDING",
+        discountAmount: discountAmount / 100,
+        paymentNotes: payment > 0 ? notes.trim() || undefined : undefined,
       });
-
-      toast.success("Commande confirmée avec succès");
-      handleClose();
+      toast.success("Commande confirmée");
+      onClose();
     } catch (err) {
-      setServerError(
-        err instanceof Error ? err.message : "Une erreur est survenue",
-      );
+      setError(err instanceof Error ? err.message : "La commande n’a pas pu être confirmée.");
+    } finally {
+      locked.current = false;
     }
   }
 
-  // ── Animated close ──────────────────────────────────────────────────────────
-
-  function triggerClose() {
-    setIsClosing(true);
-    setTimeout(() => {
-      setIsClosing(false);
-      handleClose();
-    }, 160);
-  }
-
-  function handleClose() {
-    itemsForm.reset();
-    paymentForm.reset();
-    setStep(1);
-    setStepKey(0);
-    setDirection("forward");
-    setServerError(null);
-    onClose();
-  }
-
-  const titles: Record<Step, string> = {
-    1: "Articles de la commande",
-    2: "Récapitulatif & paiement",
-  };
-
-  if (!open && !isClosing) return null;
-
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      onMouseDown={(e) => e.stopPropagation()}
-      style={{
-        background: "rgba(0,0,0,0.45)",
-        animation: isClosing
-          ? "fade-in 0.16s ease-in reverse both"
-          : "fade-in 0.2s ease-out both",
-      }}
-    >
-      <div
-        className="bg-surface-container-lowest border border-outline-variant rounded-xl w-full max-w-lg max-h-[90vh] flex flex-col shadow-lg"
-        style={{
-          animation: isClosing
-            ? "fade-in-scale 0.14s ease-in reverse both"
-            : "fade-in-scale 0.24s cubic-bezier(0.22, 1, 0.36, 1) both",
-        }}
-      >
-        {/* Header */}
-        <div
-          className="flex items-center justify-between px-6 py-4 border-b border-outline-variant shrink-0"
-          style={{ animation: "fade-in-up 0.3s ease-out 0.08s both" }}
-        >
-          <div className="flex items-center gap-3">
-            <Package className="w-4 h-4 text-primary" />
-            <div>
-              <h2 className="text-sm font-semibold text-on-surface">
-                Choisir un bouquet
-              </h2>
-              <p className="text-xs text-on-surface-variant">{titles[step]}</p>
-            </div>
+    <Dialog open onOpenChange={open => { if (!open) close(); }}>
+      <DialogContent showCloseButton={false} className="max-h-[92dvh] overflow-y-auto bg-herbier-canvas p-5 sm:max-w-4xl sm:p-7">
+        <header className="flex items-start justify-between gap-3">
+          <div>
+            <DialogTitle className="text-2xl text-primary">Confirmer la précommande</DialogTitle>
+            <DialogDescription>Étape {step} sur 2 · {step === 1 ? "Choix des articles" : "Paiement"}</DialogDescription>
           </div>
-          <button
-            onClick={triggerClose}
-            className="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container transition-colors cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        {/* Body */}
-        <div className="flex-1 overflow-y-auto px-6 py-5">
-          <div style={{ animation: "fade-in-up 0.3s ease-out 0.14s both" }}>
-            <Stepper current={step} />
-          </div>
-
-          <StepWrapper key={stepKey} direction={direction}>
-            {step === 1 && (
-              <Step3Items
-                watch={itemsForm.watch}
-                setValue={itemsForm.setValue}
-                errors={itemsForm.formState.errors}
-                onBack={triggerClose}
-                onNext={goNext}
-              />
-            )}
-
-            {step === 2 && (
-              <>
-                <Step2Payment
-                  control={paymentForm.control}
-                  register={paymentForm.register}
-                  errors={paymentForm.formState.errors}
-                  computedTotal={computedTotal}
-                  deliveryPrice={deliveryPrice}
-                  onBack={goBack}
-                  onSubmit={handleSubmit}
-                  isPending={isPending}
-                />
-                {serverError && (
-                  <p
-                    className="text-error text-xs text-center mt-3"
-                    style={{ animation: "error-pop 0.2s ease-out both" }}
-                  >
-                    {serverError}
-                  </p>
+          <Button type="button" variant="ghost" className="min-h-11 rounded-full" onClick={close} disabled={isPending}>Fermer</Button>
+        </header>
+        <ol className="grid grid-cols-2 gap-2 text-sm">
+          {["Choix des articles", "Paiement"].map((label, index) => (
+            <li key={label} aria-current={step === index + 1 ? "step" : undefined}
+              className={`border-t-2 pt-2 ${step >= index + 1 ? "border-primary font-medium text-primary" : "border-border text-muted-foreground"}`}>
+              {index + 1}. {label}
+            </li>
+          ))}
+        </ol>
+        <div className="grid min-w-0 gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,16rem)]">
+          {step === 1 ? (
+            <Step3Items
+              watch={form.watch}
+              setValue={form.setValue}
+              errors={form.formState.errors}
+              onBack={close}
+              onNext={next}
+              backLabel="Annuler"
+              nextLabel="Continuer"
+            />
+          ) : (
+            <form onSubmit={confirm} className="min-w-0 space-y-4">
+              <fieldset disabled={isPending} className="grid gap-4">
+                <legend className="sr-only">Paiement</legend>
+                <label className="grid gap-1.5 font-medium">
+                  Encaissement en espèces
+                  <select value={paymentMode} onChange={event => setPaymentMode(event.target.value)} className={inputClass}>
+                    <option value="none">Aucun nouvel encaissement</option>
+                    <option value="partial">Encaisser une partie du solde</option>
+                    <option value="full">Encaisser le solde</option>
+                  </select>
+                </label>
+                {paymentMode === "partial" && (
+                  <label className="grid gap-1.5 font-medium">
+                    Montant encaissé (TND)
+                    <input type="number" min="0.01" step="0.01" required value={partialAmount}
+                      onChange={event => setPartialAmount(event.target.value)} className={inputClass} />
+                  </label>
                 )}
-              </>
-            )}
-          </StepWrapper>
+                <div className="grid grid-cols-[minmax(0,1fr)_6rem] gap-2">
+                  <label className="grid gap-1.5 font-medium">
+                    Remise (facultatif)
+                    <input type="number" min="0" max={discountMode === "percent" ? 100 : undefined}
+                      step="0.01" value={discount} onChange={event => setDiscount(event.target.value)} className={inputClass} />
+                  </label>
+                  <label className="grid gap-1.5 font-medium">
+                    Unité
+                    <select value={discountMode} onChange={event => {
+                      setDiscountMode(event.target.value);
+                      setDiscount("");
+                    }} className={inputClass}>
+                      <option value="amount">TND</option>
+                      <option value="percent">%</option>
+                    </select>
+                  </label>
+                </div>
+                {payment > 0 && (
+                  <label className="grid gap-1.5 font-medium">
+                    Note d’encaissement (facultatif)
+                    <input value={notes} onChange={event => setNotes(event.target.value)} className={inputClass} />
+                  </label>
+                )}
+              </fieldset>
+              {error && <p role="alert" className="text-destructive">{error}</p>}
+              <div className="flex flex-wrap justify-end gap-2 border-t pt-4">
+                <Button type="button" variant="outline" className="min-h-11 rounded-full" disabled={isPending}
+                  onClick={() => { setError(""); setStep(1); }}>Retour</Button>
+                <Button type="submit" className="min-h-11 rounded-full" disabled={isPending}>
+                  {isPending ? "Confirmation en cours…" : "Confirmer la commande"}
+                </Button>
+              </div>
+            </form>
+          )}
+          <aside className="h-fit min-w-0 space-y-3 rounded-xl border bg-card p-4">
+            <h3 className="font-heading text-lg text-primary">Précommande {order.orderNumber}</h3>
+            <p className="break-words">{order.customerName}</p>
+            <p className="text-muted-foreground">{order.deliveryType === "MAGASIN" ? "Retrait" : "Livraison"} · {formatDate(order.deliveryDate.slice(0, 10) + "T12:00:00")}</p>
+            <ul className="space-y-1">
+              {items.map((item, index) => (
+                <li key={item.bouquetId ?? index} className="flex justify-between gap-2">
+                  <span className="min-w-0 break-words">{item.quantity} × {item.bouquetName}</span>
+                  <span className="shrink-0">{formatPrice(item.unitPrice * item.quantity)}</span>
+                </li>
+              ))}
+            </ul>
+            <dl className="space-y-1 border-t pt-3 tabular-nums">
+              <div className="flex justify-between gap-2"><dt>Sous-total</dt><dd>{formatPrice(subtotal / 100)}</dd></div>
+              <div className="flex justify-between gap-2"><dt>Livraison</dt><dd>{formatPrice(delivery / 100)}</dd></div>
+              {discountAmount > 0 && <div className="flex justify-between gap-2"><dt>Remise</dt><dd>−{formatPrice(discountAmount / 100)}</dd></div>}
+              <div className="flex justify-between gap-2 font-semibold"><dt>Nouveau total</dt><dd>{formatPrice(total / 100)}</dd></div>
+              <div className="flex justify-between gap-2"><dt>Déjà encaissé</dt><dd>{formatPrice(previouslyPaid / 100)}</dd></div>
+              {step === 2 && payment > 0 && <div className="flex justify-between gap-2"><dt>À encaisser</dt><dd>{formatPrice(payment / 100)}</dd></div>}
+              <div className="flex justify-between gap-2 font-semibold text-primary"><dt>Reste à payer</dt><dd>{formatPrice((step === 2 ? remaining : balance) / 100)}</dd></div>
+            </dl>
+          </aside>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

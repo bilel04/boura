@@ -69,7 +69,7 @@ postgres('Confirmation sur PostgreSQL', () => {
     );
     const category = await db.manager.save(db.manager.create(Category, { name: 'Fleurs de saison' }));
     const rose = await db.manager.save(Product, {
-      name: 'Rose rose', description: '', price: 5, stockQuantity: 12, stockAlertThreshold: 0,
+      name: 'Rose rose', description: '', price: 5, stockQuantity: 18, stockAlertThreshold: 0,
     });
     const bouquet = await catalog.create({
       categoryId: category.id, name: 'Rose de décembre', description: 'Trois roses de saison',
@@ -86,19 +86,38 @@ postgres('Confirmation sur PostgreSQL', () => {
       customerName: 'Client test', customerPhone: '20000000', deliveryDate: '2026-12-15',
       deliveryType: DeliveryType.MAGASIN, orderSource: OrderSource.PHONE,
     }, randomUUID());
+    // Un acompte avait déjà été comptabilisé pendant la réservation.
+    await db.manager.update(Order, draft.id, { paidAmount: 20, depositAmount: 20, paymentStatus: PaymentStatus.PARTIAL });
     const confirmation = {
       items: [{ productType: ProductType.BOUQUET, bouquetId: match.id, bouquetName: match.name,
         quantity: 2, unitPrice: match.calculatedPrice }],
-      paymentAmount: 50, paymentStatus: PaymentStatus.PAID,
+      paymentAmount: 30, paymentStatus: PaymentStatus.PAID,
     };
+    await expect(service.confirmDraftWithItems(draft.id, {
+      ...confirmation, paymentAmount: 31,
+    })).rejects.toThrow('dépasse le solde');
     const sale = await service.confirmDraftWithItems(draft.id, confirmation);
     expect(sale.orderSource).toBe(OrderSource.PHONE);
     expect(sale.status).toBe(OrderStatus.CONFIRMED);
     expect(Number(sale.finalAmount)).toBe(50);
     expect(Number(sale.paidAmount)).toBe(50);
     await expect(service.confirmDraftWithItems(draft.id, confirmation)).rejects.toThrow();
-    expect(await db.manager.findOneByOrFail(Product, { id: rose.id })).toMatchObject({ stockQuantity: 6 });
+    const [payment] = await db.manager.findBy(OrderPayment, { orderId: draft.id });
+    expect(Number(payment.amount)).toBe(30);
+    expect(await db.manager.findOneByOrFail(Product, { id: rose.id })).toMatchObject({ stockQuantity: 12 });
     expect(await db.manager.countBy(StockMovement, { productId: rose.id })).toBe(1);
+
+    const secondDraft = await service.createDraft({
+      customerName: 'Autre client', customerPhone: '20000001', deliveryDate: '2026-12-15',
+      deliveryType: DeliveryType.MAGASIN, orderSource: OrderSource.PHONE,
+    }, randomUUID());
+    await db.manager.update(Order, secondDraft.id, { paidAmount: 20, depositAmount: 20 });
+    const secondSale = await service.confirmDraftWithItems(secondDraft.id, {
+      ...confirmation, paymentAmount: 0, paymentStatus: PaymentStatus.PENDING,
+    });
+    expect(secondSale.paymentStatus).toBe(PaymentStatus.PARTIAL);
+    expect(Number(secondSale.paidAmount)).toBe(20);
+    expect(await db.manager.countBy(OrderPayment, { orderId: secondDraft.id })).toBe(0);
   });
 
   async function pendingSale(stockQuantity: number) {

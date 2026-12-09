@@ -28,10 +28,25 @@ try {
   const drafts = [];
   const deposits = [];
   let rejectDeposit = false;
+  let preorder = { ...order, id: "preorder", status: "DRAFT", deliveryPrice: 10, depositAmount: 20, paidAmount: 20 };
+  const confirmations = [];
+  const bouquet = { id: "55cbf609-23f7-47b7-87a5-f4dbb953cc70", name: "Lys royal", calculatedPrice: 75, thumbnail: null };
   await page.route("**/fixture-api/**", route => {
     const url = new URL(route.request().url());
     let data = [];
-    if (url.pathname.endsWith("/admin/orders/draft")) {
+    if (url.pathname.endsWith("/admin/bouquets/search")) {
+      data = { data: [bouquet], pagination: { page: 1, hasMore: false } };
+    } else if (url.pathname.endsWith("/admin/orders/preorder/confirm-with-items")) {
+      const confirmation = route.request().postDataJSON();
+      confirmations.push(confirmation);
+      if (confirmations.length === 1) {
+        return route.fulfill({ status: 409, json: { message: "Stock insuffisant" } });
+      }
+      preorder = { ...preorder, status: "CONFIRMED", paidAmount: 50, finalAmount: 144, items: confirmation.items };
+      return new Promise(resolve => setTimeout(resolve, 250)).then(() => route.fulfill({ json: preorder }));
+    } else if (url.pathname.endsWith("/admin/orders/preorder")) {
+      data = preorder;
+    } else if (url.pathname.endsWith("/admin/orders/draft")) {
       drafts.push(route.request().postDataJSON());
       data = order;
     } else if (url.pathname.endsWith("/payments/deposit")) {
@@ -111,6 +126,41 @@ try {
     if (delivery) expect(drafts.at(-1).deliveryZone).toBe("Houmt Souk");
   }
   expect(deposits.map(payment => payment.amount)).toEqual([50.120, 50.120]);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(origin + "/orders/preorder");
+  await page.getByRole("button", { name: "Choisir les articles et confirmer" }).click();
+  const confirmationDialog = page.getByRole("dialog", { name: "Confirmer la précommande" });
+  await confirmationDialog.getByRole("button", { name: "Continuer" }).click();
+  await expect(confirmationDialog.getByText("Ajoutez au moins un article")).toBeVisible();
+  await confirmationDialog.getByRole("textbox", { name: "Rechercher un bouquet" }).fill("lys");
+  await confirmationDialog.getByRole("button", { name: /Lys royal.*75,000/ }).click();
+  await confirmationDialog.getByRole("button", { name: "Augmenter la quantité de Lys royal" }).click();
+  await confirmationDialog.getByRole("button", { name: "Continuer" }).click();
+  await confirmationDialog.getByLabel("Unité").selectOption("percent");
+  await confirmationDialog.getByLabel("Remise (facultatif)").fill("10");
+  await confirmationDialog.getByLabel("Encaissement en espèces").selectOption("partial");
+  await confirmationDialog.getByLabel("Montant encaissé (TND)").fill("30");
+  await expect(confirmationDialog.locator("aside")).toContainText("94,000 TND");
+  await confirmationDialog.getByRole("button", { name: "Retour", exact: true }).click();
+  await expect(confirmationDialog.locator("aside")).toContainText("2 × Lys royal");
+  await confirmationDialog.getByRole("button", { name: "Continuer" }).click();
+  await expect(confirmationDialog.getByLabel("Montant encaissé (TND)")).toHaveValue("30");
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.screenshot({ path: "pilot-captures/confirmation-precommande.png" });
+  const confirm = confirmationDialog.getByRole("button", { name: "Confirmer la commande" });
+  await confirm.click();
+  await expect(confirmationDialog.getByRole("alert")).toContainText("Stock insuffisant");
+  await confirm.dblclick();
+  await expect(confirmationDialog).toBeHidden();
+  await expect(page.getByRole("button", { name: "Choisir les articles et confirmer" })).toBeHidden();
+  expect(confirmations).toHaveLength(2);
+  expect(confirmations[1]).toMatchObject({
+    items: [{ bouquetId: bouquet.id, quantity: 2, unitPrice: 75 }],
+    paymentAmount: 30,
+    paymentStatus: "PARTIAL",
+    discountAmount: 16,
+  });
 } finally {
   await browser.close();
   authApi.close();
