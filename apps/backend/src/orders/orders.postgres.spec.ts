@@ -17,7 +17,7 @@ import { DeliveryZonesService } from '../delivery-zones/delivery-zones.service';
 import { EmailService } from '../email/email.service';
 import { Product } from '../products/entities/product.entity';
 import { StockMovement } from '../products/entities/stock-movements/stock-movements.entity';
-import { OrderPayment } from './entities/order-payment.entity';
+import { OrderPayment, PaymentMethod } from './entities/order-payment.entity';
 import { OrderItem, ProductType } from './entities/order-item.entity';
 import { DeliveryType, Order, OrderSource, OrderStatus } from './entities/order.entity';
 import { OrdersService } from './orders.service';
@@ -136,6 +136,49 @@ postgres('Confirmation sur PostgreSQL', () => {
     });
     return { order, product };
   }
+
+  it('enregistre une vente, un paiement carte partiel et le débit de stock dans la même transaction', async () => {
+    const { product } = await pendingSale(3);
+    const dto = {
+      customerName: 'Client comptoir',
+      customerPhone: '20000000',
+      deliveryType: DeliveryType.MAGASIN,
+      deliveryDate: '2026-12-15',
+      orderSource: OrderSource.MAGASIN,
+      items: [{
+        productType: ProductType.CUSTOM,
+        bouquetName: 'Composition',
+        quantity: 2,
+        unitPrice: 15,
+        customComposition: [
+          { productId: product.id, productName: product.name, quantity: 1, unitPrice: 5 },
+        ],
+      }],
+      discountAmount: 5,
+      paymentAmount: 10,
+      paymentStatus: PaymentStatus.PARTIAL,
+      paymentMethod: PaymentMethod.CARD,
+    };
+    const adminId = randomUUID();
+    const before = await db.manager.count(Order);
+    await expect(service.createWalkIn({ ...dto, paymentStatus: PaymentStatus.PAID }, adminId))
+      .rejects.toThrow('ne correspond pas au statut du paiement');
+    expect(await db.manager.count(Order)).toBe(before);
+
+    const order = await service.createWalkIn(dto, adminId);
+    expect(order.status).toBe(OrderStatus.CONFIRMED);
+    expect(Number(order.finalAmount)).toBe(25);
+    expect(Number(order.paidAmount)).toBe(10);
+    const payment = await db.manager.findOneByOrFail(OrderPayment, { orderId: order.id });
+    expect(payment).toMatchObject({ paymentMethod: PaymentMethod.CARD, paymentStatus: PaymentStatus.PARTIAL });
+    expect(Number(payment.amount)).toBe(10);
+    expect(await db.manager.findOneByOrFail(Product, { id: product.id })).toMatchObject({ stockQuantity: 1 });
+
+    await expect(service.createWalkIn(dto, adminId)).rejects.toThrow('Stock insuffisant');
+    expect(await db.manager.count(Order)).toBe(before + 1);
+    expect(await db.manager.countBy(OrderPayment, { orderId: order.id })).toBe(1);
+    expect(await db.manager.countBy(StockMovement, { productId: product.id })).toBe(1);
+  });
 
   it('refuse un ancien prix avant la création de la commande', async () => {
     const { product } = await pendingSale(5);

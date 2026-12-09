@@ -731,6 +731,10 @@ export class OrdersService {
     dto: CreateWalkInOrderDto,
     adminId: string,
   ): Promise<Order> {
+    if (!dto.items?.length) {
+      throw new BadRequestException('Ajoutez au moins un article');
+    }
+    const items = dto.items;
     return this.dataSource.transaction(async (manager) => {
       // ─── 1. Prix de livraison ──────────────────────────────────────────────
       let deliveryPrice = 0;
@@ -744,15 +748,28 @@ export class OrdersService {
       }
 
       // ─── 2. Créer la commande directement CONFIRMED ────────────────────────
-      const discountAmount = dto.discountAmount ?? 0;
-      const itemsSubtotal =
-        dto.items?.reduce(
-          (sum, item) => sum + item.quantity * item.unitPrice,
-          0,
-        ) ?? 0;
-      // totalAmount = articles + livraison (montant brut avant remise) — cohérent avec createDraft
-      const totalAmount = itemsSubtotal + deliveryPrice;
-      const finalAmount = Math.max(0, totalAmount - discountAmount);
+      const itemsCents = items.reduce(
+        (sum, item) => sum + Math.round(item.quantity * item.unitPrice * 100),
+        0,
+      );
+      const grossCents = itemsCents + Math.round(deliveryPrice * 100);
+      const discountCents = Math.round((dto.discountAmount ?? 0) * 100);
+      if (discountCents > grossCents) {
+        throw new BadRequestException('La remise dépasse le montant de la commande');
+      }
+      const finalCents = grossCents - discountCents;
+      const receivedCents = Math.round(dto.paymentAmount * 100);
+      if (receivedCents > finalCents) {
+        throw new BadRequestException('Le montant encaissé dépasse le total de la commande');
+      }
+      const paymentStatus = receivedCents === finalCents
+        ? PaymentStatus.PAID
+        : receivedCents > 0 ? PaymentStatus.PARTIAL : PaymentStatus.PENDING;
+      if (finalCents > 0 && dto.paymentStatus !== paymentStatus) {
+        throw new BadRequestException('Le montant encaissé ne correspond pas au statut du paiement');
+      }
+
+      const totalAmount = grossCents / 100;
 
       const order = manager.create(Order, {
         customerName: dto.customerName,
@@ -766,13 +783,13 @@ export class OrdersService {
         deliveryZone: dto.deliveryZone ?? '',
         deliveryPrice,
         totalAmount,
-        finalAmount,
-        discountAmount,
+        finalAmount: finalCents / 100,
+        discountAmount: discountCents / 100,
         depositAmount: 0,
-        paidAmount: dto.paymentAmount,
+        paidAmount: receivedCents / 100,
         notes: dto.notes ?? '',
         status: OrderStatus.CONFIRMED,
-        paymentStatus: dto.paymentStatus,
+        paymentStatus,
         orderSource: dto.orderSource,
         createdBy: adminId,
       });
@@ -781,7 +798,7 @@ export class OrdersService {
 
       // ─── 3. Items — batch INSERT (1 requête) ──────────────────────────────
       const walkInItems: OrderItem[] = [];
-      for (const itemDto of dto.items ?? []) {
+      for (const itemDto of items) {
         let productType = itemDto.productType ?? ProductType.BOUQUET;
         let bouquetId = itemDto.bouquetId;
         let bouquetName = itemDto.bouquetName;
@@ -825,21 +842,21 @@ export class OrdersService {
       await this.deductStockForOrder(savedOrder, manager);
 
       // ─── 5. Paiement ───────────────────────────────────────────────────────
-      if (dto.paymentStatus !== PaymentStatus.PENDING) {
+      if (receivedCents > 0) {
         // Le type est déterminé côté serveur selon le statut : PAID → PAYMENT, sinon DEPOSIT
         const paymentType =
-          dto.paymentStatus === PaymentStatus.PAID
+          paymentStatus === PaymentStatus.PAID
             ? PaymentType.PAYMENT
             : PaymentType.DEPOSIT;
 
         await manager.save(
           manager.create(OrderPayment, {
             orderId: savedOrder.id,
-            amount: dto.paymentAmount,
+            amount: receivedCents / 100,
             discountAmount: 0, // La remise de commande est déjà déduite du total.
-            paymentMethod: PaymentMethod.CASH,
+            paymentMethod: dto.paymentMethod ?? PaymentMethod.CASH,
             paymentType,
-            paymentStatus: dto.paymentStatus,
+            paymentStatus,
             notes: dto.paymentNotes,
           }),
         );

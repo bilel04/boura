@@ -5,6 +5,7 @@ import type {
   ConfirmDraftWithItemsDto,
   CreateDraftOrderDto,
   CreateOrderPaymentDto,
+  CreateWalkInOrderDto,
   DailyPaymentsSummary,
   DashboardStats,
   DeliveryZone,
@@ -99,7 +100,7 @@ export const ordersService = {
   },
 
   // Créer une commande normal
-  createWalkIn: async (dto: any): Promise<Order> => {
+  createWalkIn: async (dto: CreateWalkInOrderDto): Promise<Order> => {
     const { data } = await api.post<Order>(ENDPOINTS.ORDER_WALK_IN, dto);
     return data;
   },
