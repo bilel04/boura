@@ -34,3 +34,20 @@ jobs:
       - run: pnpm --filter @boura/backend build
       - run: pnpm --filter @boura/backend test --runInBand
       - run: pnpm --filter @boura/client exec tsc --noEmit
+      - run: pnpm --filter @boura/admin exec tsc --noEmit
+      - run: pnpm --filter @boura/client exec playwright install --with-deps chromium
+      - name: Vérifier et capturer le pilote commandes
+        env:
+          NEXTAUTH_URL: http://localhost:3002
+          NEXTAUTH_SECRET: local-ci-fixture-only
+          API_URL: http://127.0.0.1:3998/api
+          NEXT_PUBLIC_API_URL: http://localhost:3002/fixture-api
+        run: |
+          pnpm --filter @boura/admin dev > "$RUNNER_TEMP/boura-admin.log" 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          curl --fail --retry 30 --retry-delay 2 --retry-connrefused http://localhost:3002/login -o /dev/null
+          node apps/client/tests/admin-orders-pilot.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pilote-commandes-herbier
+          path: pilot-captures

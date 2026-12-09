@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Menu, Settings } from "lucide-react";
 import { NotificationBell } from "../Notification/NotificationBell";
@@ -11,6 +12,8 @@ interface HeaderProps {
 }
 
 export function Header({ title, subtitle }: HeaderProps) {
+  const pathname = usePathname();
+  const orders = pathname === "/orders" || pathname.startsWith("/orders/");
   const { toggle } = useSidebar();
   const today = new Date().toLocaleDateString("fr-FR", {
     weekday: "long",
@@ -29,7 +32,7 @@ export function Header({ title, subtitle }: HeaderProps) {
           {/* Burger — mobile uniquement */}
           <button
             onClick={toggle}
-            className="lg:hidden p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container transition-colors"
+            className="lg:hidden min-h-11 min-w-11 inline-grid place-items-center rounded-lg text-on-surface-variant hover:bg-surface-container transition-colors"
             aria-label="Ouvrir le menu"
           >
             <Menu className="w-5 h-5" />
@@ -37,9 +40,9 @@ export function Header({ title, subtitle }: HeaderProps) {
 
           <div>
             <h1 className="text-lg sm:text-xl font-bold text-on-surface font-headline">
-              {title}
+              {orders ? "Espace commandes" : title}
             </h1>
-            {subtitle && (
+            {!orders && subtitle && (
               <p className="text-xs sm:text-sm text-on-surface-variant mt-0.5">{subtitle}</p>
             )}
           </div>

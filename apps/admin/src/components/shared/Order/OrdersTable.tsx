@@ -34,6 +34,7 @@ import {
   Search,
   SlidersHorizontal
 } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useState } from "react";
 import { CreateDraftOrderModal } from "./CreateDraftOrderModal";
@@ -121,7 +122,7 @@ export function OrdersTable() {
     limit: LIMIT,
   };
 
-  const { data, isLoading, isError } = useAllOrders(filters);
+  const { data, isLoading, isError, refetch } = useAllOrders(filters);
   const totalPages = data ? Math.ceil(data.total / LIMIT) : 1;
 
   const handleSearchChange = useCallback(
@@ -141,38 +142,52 @@ export function OrdersTable() {
 
   const [currentOrderOpen, setCurrentOrderOpen] = useState(false);
 
+  const [showFilters, setShowFilters] = useState(false);
+  const filtered = Boolean(search || statusFilter !== "all" || paymentStatusFilter !== "all" || deliveryDatePreset);
+  const resetFilters = () => {
+    setSearch("");
+    setStatusFilter("all");
+    setPaymentStatusFilter("all");
+    setDeliveryDatePreset(null);
+    setPage(1);
+  };
+
   return (
     <div className="space-y-4 w-full">
-      <div>
+      <div className="flex flex-wrap gap-3">
         <Button
-          variant="infoSoft"
+          variant="outline"
           onClick={() => setDraftOpen(true)}
-          className="mr-4"
+          className="min-h-11 rounded-full"
         >
           <Calendar className="h-4 w-4" />
           Créer une réservation
         </Button>
-        <Button variant="purpleSoft" onClick={() => setCurrentOrderOpen(true)}>
+        <Button className="min-h-11 rounded-full" onClick={() => setCurrentOrderOpen(true)}>
           <Calendar className="h-4 w-4" />
           Créer une commande sur place
         </Button>
       </div>
+      <Button variant="outline" className="min-h-11 rounded-full lg:hidden" aria-expanded={showFilters} aria-controls="order-filters" onClick={() => setShowFilters(open => !open)}>
+        <SlidersHorizontal aria-hidden className="size-4" /> Filtres{filtered && " actifs"}
+      </Button>
       {/* Filters */}
-      <div className="space-y-2">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+      <div id="order-filters" className={`space-y-3 rounded-2xl border bg-card p-4 lg:block ${showFilters ? "block" : "hidden"}`}>
+        <div className="flex flex-col gap-3 xl:flex-row xl:items-center">
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               placeholder="Rechercher par référence ou client..."
               value={search}
               onChange={handleSearchChange}
-              className="pl-9"
+              aria-label="Rechercher une commande"
+              className="min-h-11 border-herbier-field pl-9"
             />
           </div>
           <div className="flex items-center gap-2">
             <SlidersHorizontal className="h-4 w-4 shrink-0 text-muted-foreground" />
             <Select value={statusFilter} onValueChange={handleStatusChange}>
-              <SelectTrigger className="w-full sm:w-44">
+              <SelectTrigger aria-label="Statut de commande" className="min-h-11 min-w-0 flex-1 border-herbier-field sm:w-44">
                 <SelectValue placeholder="Tous les statuts" />
               </SelectTrigger>
               <SelectContent>
@@ -193,7 +208,7 @@ export function OrdersTable() {
                 setPage(1);
               }}
             >
-              <SelectTrigger className="w-full sm:w-44">
+              <SelectTrigger aria-label="Statut de paiement" className="min-h-11 min-w-0 flex-1 border-herbier-field sm:w-44">
                 <SelectValue placeholder="Tous les paiements" />
               </SelectTrigger>
               <SelectContent>
@@ -217,7 +232,8 @@ export function OrdersTable() {
               key={preset.id}
               variant={deliveryDatePreset === preset.id ? "default" : "outline"}
               size="sm"
-              className="h-7 text-xs"
+              aria-pressed={deliveryDatePreset === preset.id}
+              className="min-h-11 rounded-full text-sm"
               onClick={() => {
                 setDeliveryDatePreset(
                   deliveryDatePreset === preset.id ? null : preset.id,
@@ -240,11 +256,11 @@ export function OrdersTable() {
       />
 
       {/* Table */}
-      <div className="rounded-xl border bg-card overflow-hidden">
+      <div className="rounded-2xl border bg-card overflow-hidden">
         {/* Mobile cards */}
         <div
           key={`mobile-${page}-${isLoading}`}
-          className="divide-y sm:hidden animate-fade-in-scale"
+          className="divide-y lg:hidden animate-fade-in-scale"
         >
           {isLoading &&
             Array.from({ length: 5 }).map((_, i) => (
@@ -254,67 +270,58 @@ export function OrdersTable() {
                 <Skeleton className="h-5 w-20" />
               </div>
             ))}
-          {!isLoading && data?.data?.length === 0 && <EmptyState />}
+
           {!isLoading &&
             data?.data?.map((order) => (
-              <div
+              <Link
+                href={`/orders/${order.id}`}
                 key={order.id}
-                className="p-4 space-y-2 cursor-pointer hover:bg-muted/50 transition-colors"
-                onClick={() => router.push(`/orders/${order.id}`)}
+                className="block space-y-2 p-4 hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-inset"
               >
-                <div className="flex items-center justify-between">
-                  <span className="font-medium text-sm">
-                    #{order.orderNumber}
-                  </span>
+                <div className="flex items-baseline justify-between gap-3">
+                  <strong>{order.customerName}</strong>
+                  <strong className="shrink-0 tabular-nums">{formatPrice(order.finalAmount)}</strong>
+                </div>
+                <p className="text-sm text-muted-foreground">{order.orderNumber} · {order.customerPhone}</p>
+                <p className="text-sm">Livraison ou retrait le {format(new Date(order.deliveryDate), "d MMM yyyy", { locale: fr })}</p>
+                <div className="flex flex-wrap gap-2">
                   <OrderStatusBadge status={order.status} size="sm" />
+                  <PaymentStatusBadge status={order.paymentStatus} size="sm" />
                 </div>
-                <p className="text-sm text-muted-foreground">
-                  {order.customerName}
-                </p>
-                <div className="flex items-center justify-between text-xs text-muted-foreground">
-                  <span>
-                    {format(new Date(order.createdAt), "d MMM yyyy", {
-                      locale: fr,
-                    })}
-                  </span>
-                  <span className="font-medium text-foreground">
-                    {formatPrice(order.totalAmount)}
-                  </span>
-                </div>
-              </div>
+              </Link>
             ))}
         </div>
 
         {/* Desktop table */}
-        <div className="hidden sm:block overflow-x-auto">
+        <div className="hidden lg:block overflow-x-auto">
           <Table>
             <TableHeader>
-              <TableRow className="bg-gray-50 hover:bg-gray-50">
-                <TableHead className="text-xs font-semibold uppercase tracking-widest text-gray-500">
+              <TableRow className="bg-secondary hover:bg-secondary">
+                <TableHead className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">
                   #
                 </TableHead>
-                <TableHead className="text-xs font-semibold uppercase tracking-widest text-gray-500">
+                <TableHead className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">
                   Référence
                 </TableHead>
-                <TableHead className="text-xs font-semibold uppercase tracking-widest text-gray-500">
+                <TableHead className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">
                   Client
                 </TableHead>
-                <TableHead className="text-xs font-semibold uppercase tracking-widest text-gray-500">
+                <TableHead className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">
                   Contact
                 </TableHead>
-                <TableHead className="text-xs font-semibold uppercase tracking-widest text-gray-500">
+                <TableHead className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">
                   Date de création
                 </TableHead>
-                <TableHead className="text-xs font-semibold uppercase tracking-widest text-gray-500">
+                <TableHead className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">
                   Date de livraison
                 </TableHead>
-                <TableHead className="text-xs font-semibold uppercase tracking-widest text-gray-500">
-                  Statut de la commande
+                <TableHead className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">
+                  Commande
                 </TableHead>
-                <TableHead className="text-xs font-semibold uppercase tracking-widest text-gray-500">
-                  Statut de payment
+                <TableHead className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">
+                  Paiement
                 </TableHead>
-                <TableHead className="text-xs font-semibold uppercase tracking-widest text-gray-500 text-right">Total</TableHead>
+                <TableHead className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant text-right">Total</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody
@@ -324,30 +331,13 @@ export function OrdersTable() {
               {isLoading &&
                 Array.from({ length: 8 }).map((_, i) => (
                   <TableRow key={i}>
-                    {Array.from({ length: 7 }).map((_, j) => (
+                    {Array.from({ length: 9 }).map((_, j) => (
                       <TableCell key={j}>
                         <Skeleton className="h-4 w-full" />
                       </TableCell>
                     ))}
                   </TableRow>
                 ))}
-              {!isLoading && data?.data?.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={9}>
-                    <EmptyState />
-                  </TableCell>
-                </TableRow>
-              )}
-              {isError && (
-                <TableRow>
-                  <TableCell
-                    colSpan={7}
-                    className="text-center text-sm text-destructive py-8"
-                  >
-                    Erreur lors du chargement des commandes.
-                  </TableCell>
-                </TableRow>
-              )}
               {!isLoading &&
                 data?.data?.map((order, index) => (
                   <TableRow
@@ -355,9 +345,9 @@ export function OrdersTable() {
                     className="cursor-pointer hover:bg-muted/50"
                     onClick={() => router.push(`/orders/${order.id}`)}
                   >
-                    <TableCell className="font-medium">{index + 1}</TableCell>
+                    <TableCell className="font-medium">{(page - 1) * LIMIT + index + 1}</TableCell>
                     <TableCell className="font-medium">
-                      #{order.orderNumber}
+                      <Link className="inline-flex min-h-11 items-center text-primary underline-offset-4 hover:underline" href={`/orders/${order.id}`} onClick={event => event.stopPropagation()}>{order.orderNumber}</Link>
                     </TableCell>
                     <TableCell>
                       <p className="text-sm font-medium">
@@ -392,7 +382,7 @@ export function OrdersTable() {
                       />
                     </TableCell>
                     <TableCell className="text-right font-medium">
-                      {formatPrice(order.totalAmount)}
+                      {formatPrice(order.finalAmount)}
                     </TableCell>
                   </TableRow>
                 ))}
@@ -400,6 +390,13 @@ export function OrdersTable() {
           </Table>
         </div>
       </div>
+
+      {isError ? (
+        <div role="alert" className="rounded-2xl border bg-card p-6 text-center">
+          <p>Impossible de charger les commandes.</p>
+          <Button variant="outline" className="mt-3 min-h-11 rounded-full" onClick={() => void refetch()}>Réessayer</Button>
+        </div>
+      ) : !isLoading && data?.data.length === 0 && <EmptyState filtered={filtered} onReset={resetFilters} />}
 
       {/* Pagination */}
       {data && data.total > LIMIT && (
@@ -411,6 +408,8 @@ export function OrdersTable() {
             <Button
               variant="outline"
               size="icon"
+              aria-label="Page précédente"
+              className="min-h-11 min-w-11"
               disabled={page <= 1}
               onClick={() => setPage((p) => p - 1)}
             >
@@ -422,6 +421,8 @@ export function OrdersTable() {
             <Button
               variant="outline"
               size="icon"
+              aria-label="Page suivante"
+              className="min-h-11 min-w-11"
               disabled={page >= totalPages}
               onClick={() => setPage((p) => p + 1)}
             >
@@ -434,14 +435,15 @@ export function OrdersTable() {
   );
 }
 
-function EmptyState() {
+function EmptyState({ filtered, onReset }: { filtered: boolean; onReset: () => void }) {
   return (
     <div className="flex flex-col items-center justify-center py-12 text-center">
       <Inbox className="h-10 w-10 text-muted-foreground mb-3" />
-      <p className="text-sm font-medium">Aucune commande trouvée</p>
+      <p className="text-sm font-medium">{filtered ? "Aucun résultat" : "Aucune commande pour le moment"}</p>
       <p className="text-xs text-muted-foreground mt-1">
-        Modifiez vos filtres pour voir plus de résultats.
+        {filtered ? "Aucune commande ne correspond à ces filtres." : "Les commandes enregistrées apparaîtront ici."}
       </p>
+      {filtered && <Button variant="outline" className="mt-3 min-h-11 rounded-full" onClick={onReset}>Réinitialiser les filtres</Button>}
     </div>
   );
 }
