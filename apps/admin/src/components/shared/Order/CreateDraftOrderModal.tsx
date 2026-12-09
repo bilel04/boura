@@ -159,7 +159,7 @@ function Reservation({ onClose }: Pick<ModalProps, "onClose">) {
               {step === 2 && <>
                 <label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={withDeposit} onChange={e => setWithDeposit(e.target.checked)} />Enregistrer un acompte en espèces</label>
                 {withDeposit && <>
-                  <Field label="Montant (TND)"><input type="number" required min="0.010" step="0.001" className={input} value={amount} onChange={e => setAmount(e.target.value)} /></Field>
+                  <Field label="Montant (TND)"><input type="number" required min="0.010" step="0.010" className={input} value={amount} onChange={e => setAmount(e.target.value)} /></Field>
                   <Field label="Note d’encaissement (facultatif)"><input className={input} value={paymentNotes} onChange={e => setPaymentNotes(e.target.value)} /></Field>
                 </>}
               </>}

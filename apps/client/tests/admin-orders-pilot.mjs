@@ -38,6 +38,8 @@ try {
       deposits.push(route.request().postDataJSON());
       if (rejectDeposit) return route.fulfill({ status: 409, json: { message: "Encaissement à vérifier" } });
       data = { id: "payment" };
+    } else if (url.pathname.endsWith("/delivery-zones")) {
+      data = [{ id: "zone", name: "Houmt Souk", price: 5 }];
     } else if (url.pathname.endsWith("/admin/orders")) {
       const orders = url.searchParams.has("search") ? [] : [order];
       data = { data: orders, total: orders.length, page: 1, limit: 10 };
@@ -77,7 +79,12 @@ try {
     await dialog.getByLabel("Nom complet").fill(order.customerName);
     await dialog.getByLabel("Téléphone", { exact: true }).fill(order.customerPhone);
     await dialog.getByRole("button", { name: "Continuer" }).click();
-    await dialog.getByLabel("Mode de remise").selectOption("MAGASIN");
+    const delivery = scenario === "avec acompte";
+    if (delivery) {
+      await dialog.getByLabel("Zone de livraison").selectOption("Houmt Souk");
+    } else {
+      await dialog.getByLabel("Mode de remise").selectOption("MAGASIN");
+    }
     await dialog.getByRole("button", { name: "Demain" }).click();
     await dialog.getByRole("button", { name: "Continuer" }).click();
     await dialog.getByRole("button", { name: "Retour" }).click();
@@ -85,8 +92,8 @@ try {
     await dialog.getByRole("button", { name: "Continuer" }).click();
     if (scenario !== "sans acompte") {
       await dialog.getByRole("checkbox").check();
-      await dialog.getByLabel("Montant (TND)").fill("50.125");
-      await expect(dialog.locator("aside")).toContainText("50,125 TND");
+      await dialog.getByLabel("Montant (TND)").fill("50.120");
+      await expect(dialog.locator("aside")).toContainText("50,120 TND");
     }
     if (scenario === "avec acompte") {
       await page.screenshot({ path: "pilot-captures/reservation-acompte.png" });
@@ -100,9 +107,10 @@ try {
     }
     await page.waitForURL("**/orders/pilot");
     expect(drafts.length).toBe(before + 1);
-    expect(drafts.at(-1)).toMatchObject({ customerPhone: order.customerPhone, deliveryType: "MAGASIN", orderSource: "PHONE" });
+    expect(drafts.at(-1)).toMatchObject({ customerPhone: order.customerPhone, deliveryType: delivery ? "LIVRAISON" : "MAGASIN", orderSource: "PHONE" });
+    if (delivery) expect(drafts.at(-1).deliveryZone).toBe("Houmt Souk");
   }
-  expect(deposits.map(payment => payment.amount)).toEqual([50.125, 50.125]);
+  expect(deposits.map(payment => payment.amount)).toEqual([50.120, 50.120]);
 } finally {
   await browser.close();
   authApi.close();
