@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type {
+  ConfirmDraftWithItemsDto,
   CreateDraftOrderDto,
   CreateDepositDto,
   CreateOrderPaymentDto,
@@ -7,11 +8,8 @@ import type {
   Order,
 } from "@/types";
 import { orderPaymentsService, ordersService } from "@/services/orders";
-
-const orderKeys = {
-  all: ["orders"] as const,
-  list: () => [...orderKeys.all, "list"] as const,
-};
+import { orderKeys } from "./orders";
+import { paymentKeys } from "./payments";
 
 // ─── Flux 1 : DRAFT ───────────────────────────────────────────────────────────
 
@@ -20,7 +18,7 @@ export function useCreateDraftOrder() {
   return useMutation<Order, Error, CreateDraftOrderDto>({
     mutationFn: ordersService.createDraft,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: orderKeys.list() });
+      queryClient.invalidateQueries({ queryKey: [...orderKeys.all, "list"] });
     },
   });
 }
@@ -44,7 +42,7 @@ export function useCreateOrder() {
     // On réutilise l'endpoint orders standard (non-draft)
     mutationFn: (dto) => ordersService.createDraft(dto),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: orderKeys.list() });
+      queryClient.invalidateQueries({ queryKey: [...orderKeys.all, "list"] });
     },
   });
 }
@@ -72,18 +70,19 @@ export function useCreateWalkInOrder() {
   return useMutation<Order, Error, any>({
     mutationFn: (dto) => ordersService.createWalkIn(dto),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: orderKeys.list() });
+      queryClient.invalidateQueries({ queryKey: [...orderKeys.all, "list"] });
     },
   });
 }
 
 export function useConfirmDraftWithItems(orderId: string) {
   const queryClient = useQueryClient();
-  return useMutation<Order, Error, any>({
+  return useMutation<Order, Error, ConfirmDraftWithItemsDto>({
     mutationFn: (dto) => ordersService.confirmDraftWithItems(orderId, dto),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: orderKeys.list() });
-      queryClient.invalidateQueries({ queryKey: ["orders", "detail", orderId] });
+      queryClient.invalidateQueries({ queryKey: [...orderKeys.all, "list"] });
+      queryClient.invalidateQueries({ queryKey: orderKeys.detail(orderId) });
+      queryClient.invalidateQueries({ queryKey: paymentKeys.byOrder(orderId) });
     },
   });
 }

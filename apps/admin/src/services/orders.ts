@@ -2,6 +2,7 @@ import { api } from "@/lib/api/axios";
 import type {
   ApplyDiscountDto,
   CreateDepositDto,
+  ConfirmDraftWithItemsDto,
   CreateDraftOrderDto,
   CreateOrderPaymentDto,
   DailyPaymentsSummary,
@@ -103,7 +104,7 @@ export const ordersService = {
     return data;
   },
 
-  confirmDraftWithItems: async (orderId: string, dto: any): Promise<Order> => {
+  confirmDraftWithItems: async (orderId: string, dto: ConfirmDraftWithItemsDto): Promise<Order> => {
     const { data } = await api.post<Order>(
       ENDPOINTS.CONFIRM_WITH_ITEMS(orderId),
       dto,

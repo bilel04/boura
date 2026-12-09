@@ -131,7 +131,7 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
             className="w-full sm:w-auto hover:bg-primary-container transition-colors"
           >
             <Package className="mr-2 h-4 w-4" />
-            Choisir un bouquet
+            Choisir les articles et confirmer
           </Button>
         ) : (
           canChangeStatus && (

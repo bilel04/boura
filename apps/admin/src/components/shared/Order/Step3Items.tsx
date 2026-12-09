@@ -54,7 +54,7 @@ function BouquetAutocomplete({
   const containerRef = useRef<HTMLDivElement>(null);
   const observerRef = useRef<HTMLDivElement>(null);
 
-  const { data, isLoading, isFetchingNextPage, fetchNextPage, hasNextPage } =
+  const { data, isLoading, isError, refetch, isFetchingNextPage, fetchNextPage, hasNextPage } =
     useBouquetSearch(debouncedQ);
 
   const allResults =
@@ -109,8 +109,9 @@ function BouquetAutocomplete({
             setIsOpen(true);
           }}
           onFocus={() => setIsOpen(true)}
-          placeholder="Rechercher un bouquet..."
-          className="w-full h-10 rounded-md border border-border bg-background pl-11 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+          aria-label="Rechercher un bouquet"
+          placeholder="Rechercher un bouquet…"
+          className="w-full min-h-11 rounded-lg border border-herbier-field bg-background pl-11 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
         />
         {inputValue && (
           <button
@@ -119,7 +120,8 @@ function BouquetAutocomplete({
               setInputValue("");
               setIsOpen(false);
             }}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-on-surface"
+            aria-label="Effacer la recherche"
+            className="absolute right-0 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center text-muted-foreground hover:text-foreground"
           >
             <X className="w-4 h-4" />
           </button>
@@ -133,7 +135,7 @@ function BouquetAutocomplete({
       )}
 
       {showDropdown && (
-        <div className="absolute z-50 top-full mt-1 left-0 right-0 bg-surface-container-lowest border border-outline-variant rounded-lg shadow-lg max-h-56 overflow-y-auto">
+        <div className="mt-2 max-h-56 overflow-y-auto rounded-lg border bg-card">
           {isLoading && (
             <div className="flex items-center justify-center gap-2 py-4 text-xs text-on-surface-variant">
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -141,7 +143,14 @@ function BouquetAutocomplete({
             </div>
           )}
 
-          {!isLoading && filtered.length === 0 && (
+          {isError && (
+            <div className="p-2 text-sm">
+              <p role="alert">La recherche a échoué.</p>
+              <button type="button" className="min-h-11 text-primary underline" onClick={() => refetch()}>Relancer la recherche</button>
+            </div>
+          )}
+
+          {!isLoading && !isError && filtered.length === 0 && (
             <div className="py-4 text-center text-xs text-on-surface-variant">
               Aucun résultat pour « {debouncedQ} »
             </div>
@@ -255,13 +264,14 @@ function SelectedItemRow({
           <button
             type="button"
             onClick={() => onRemove(index)}
-            className="shrink-0 text-on-surface-variant hover:text-error transition-colors cursor-pointer"
+            aria-label={`Retirer ${item.bouquetName}`}
+            className="flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:text-destructive"
           >
             <X className="w-3.5 h-3.5" />
           </button>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-1.5">
             <Check className="w-3 h-3 text-primary" />
             <span className="text-xs font-semibold text-primary">
@@ -272,8 +282,10 @@ function SelectedItemRow({
           <div className="flex items-center gap-1.5 ml-auto">
             <button
               type="button"
-              onClick={() => onQuantityChange(index, Math.max(1, item.quantity - 1))}
-              className="w-6 h-6 rounded border border-outline-variant flex items-center justify-center hover:bg-surface-container transition-colors cursor-pointer text-on-surface-variant text-sm leading-none"
+              aria-label={`Diminuer la quantité de ${item.bouquetName}`}
+              disabled={item.quantity <= 1}
+              onClick={() => onQuantityChange(index, item.quantity - 1)}
+              className="size-11 rounded-full border border-outline-variant flex items-center justify-center hover:bg-surface-container transition-colors cursor-pointer text-on-surface-variant text-sm leading-none"
             >
               −
             </button>
@@ -282,8 +294,9 @@ function SelectedItemRow({
             </span>
             <button
               type="button"
+              aria-label={`Augmenter la quantité de ${item.bouquetName}`}
               onClick={() => onQuantityChange(index, item.quantity + 1)}
-              className="w-6 h-6 rounded border border-outline-variant flex items-center justify-center hover:bg-surface-container transition-colors cursor-pointer text-on-surface-variant text-sm leading-none"
+              className="size-11 rounded-full border border-outline-variant flex items-center justify-center hover:bg-surface-container transition-colors cursor-pointer text-on-surface-variant text-sm leading-none"
             >
               +
             </button>
@@ -313,6 +326,8 @@ interface Step3ItemsProps {
   readonly errors: FieldErrors<WalkInItemsFormValues>;
   readonly onBack: () => void;
   readonly onNext: () => void;
+  readonly backLabel?: string;
+  readonly nextLabel?: string;
 }
 
 export function Step3Items({
@@ -321,6 +336,8 @@ export function Step3Items({
   errors,
   onBack,
   onNext,
+  backLabel = "Retour",
+  nextLabel = "Suivant",
 }: Step3ItemsProps) {
   const [mode, setMode] = useState<ItemMode>("BOUQUET");
   const items = watch("items");
@@ -368,7 +385,7 @@ export function Step3Items({
   );
 
   return (
-    <div className="space-y-4">
+    <div className="min-w-0 space-y-4">
       <div className="space-y-3">
         <h3 className="text-sm font-semibold text-on-surface flex items-center gap-2">
           <Package className="w-4 h-4" />
@@ -381,8 +398,9 @@ export function Step3Items({
             <button
               key={m}
               type="button"
+              aria-pressed={mode === m}
               onClick={() => setMode(m)}
-              className={`flex items-center justify-center gap-2 p-2.5 rounded-lg border text-sm font-medium transition-colors cursor-pointer ${
+              className={`flex min-h-11 items-center justify-center gap-2 p-2.5 rounded-full border text-sm font-medium transition-colors cursor-pointer ${
                 mode === m
                   ? "border-primary bg-primary/5 text-primary"
                   : "border-outline-variant text-on-surface-variant hover:bg-surface-container"
@@ -393,7 +411,7 @@ export function Step3Items({
               ) : (
                 <Layers className="w-4 h-4" />
               )}
-              {m === "BOUQUET" ? "Bouquet prédéfini" : "Composition libre"}
+              {m === "BOUQUET" ? "Chercher un bouquet" : "Composition personnalisée"}
             </button>
           ))}
         </div>
@@ -458,18 +476,18 @@ export function Step3Items({
         <button
           type="button"
           onClick={onBack}
-          className="btn-secondary flex items-center gap-1.5 px-4 cursor-pointer"
+          className="btn-secondary flex min-h-11 items-center gap-1.5 rounded-full px-4 cursor-pointer"
         >
           <ChevronLeft className="w-4 h-4" />
-          Retour
+          {backLabel}
         </button>
         <div className="flex-1" />
         <button
           type="button"
           onClick={onNext}
-          className="btn-primary px-6 flex items-center gap-1.5 cursor-pointer"
+          className="btn-primary flex min-h-11 items-center gap-1.5 rounded-full px-6 cursor-pointer"
         >
-          Suivant
+          {nextLabel}
           <ChevronRight className="w-4 h-4" />
         </button>
       </div>

@@ -192,6 +192,16 @@ export interface DeliveryZone {
   isActive?: boolean;
 }
 
+export interface ConfirmDraftWithItemsDto {
+  items: (Pick<OrderItem, "productType" | "bouquetId" | "bouquetName" | "bouquetImage" | "customComposition" | "quantity" | "unitPrice"> & {
+    saveBouquet?: { name: string; categoryId: string; description?: string; price?: number };
+  })[];
+  paymentAmount: number;
+  paymentStatus: "PAID" | "PARTIAL" | "PENDING";
+  discountAmount?: number;
+  paymentNotes?: string;
+}
+
 export interface CreateDraftOrderDto {
   customerName: string;
   customerEmail?: string;

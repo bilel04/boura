@@ -924,21 +924,36 @@ export class OrdersService {
         await manager.insert(OrderItem, draftItems);
       }
 
-      const itemsSubtotal = dto.items.reduce(
-        (sum, item) => sum + item.quantity * item.unitPrice,
+      const itemsSubtotalCents = dto.items.reduce(
+        (sum, item) => sum + Math.round(item.quantity * item.unitPrice * 100),
         0,
       );
       const discountAmount = dto.discountAmount ?? Number(draft.discountAmount);
-      const totalAmount = itemsSubtotal + Number(draft.deliveryPrice);
-      const finalAmount = Math.max(0, totalAmount - discountAmount);
+      const totalCents = itemsSubtotalCents + Math.round(Number(draft.deliveryPrice) * 100);
+      const totalAmount = totalCents / 100;
+      const finalCents = Math.max(0, totalCents - Math.round(discountAmount * 100));
+      const previousCents = Math.round(Number(draft.paidAmount) * 100);
+      const paymentCents = Math.round(dto.paymentAmount * 100);
+      if (paymentCents > Math.max(0, finalCents - previousCents)) {
+        throw new BadRequestException(
+          'Le montant encaissé dépasse le solde de la commande',
+        );
+      }
+      const paidCents = previousCents + paymentCents;
+      let paymentStatus = PaymentStatus.PENDING;
+      if (paidCents >= finalCents) {
+        paymentStatus = PaymentStatus.PAID;
+      } else if (paidCents > 0) {
+        paymentStatus = PaymentStatus.PARTIAL;
+      }
 
       await manager.update(Order, draft.id, {
         status: OrderStatus.CONFIRMED,
         totalAmount,
-        finalAmount,
+        finalAmount: finalCents / 100,
         discountAmount,
-        paidAmount: Number(draft.paidAmount) + dto.paymentAmount,
-        paymentStatus: dto.paymentStatus,
+        paidAmount: paidCents / 100,
+        paymentStatus,
       });
 
       // update in-memory fields for downstream use (deductStockForOrder needs id + orderNumber)
@@ -947,20 +962,20 @@ export class OrdersService {
 
       await this.deductStockForOrder(draft, manager);
 
-      if (dto.paymentStatus !== PaymentStatus.PENDING) {
+      if (paymentCents > 0) {
         const paymentType =
-          dto.paymentStatus === PaymentStatus.PAID
+          paymentStatus === PaymentStatus.PAID
             ? PaymentType.PAYMENT
             : PaymentType.DEPOSIT;
 
         await manager.save(
           manager.create(OrderPayment, {
             orderId: draft.id,
-            amount: dto.paymentAmount,
+            amount: paymentCents / 100,
             discountAmount: 0, // La remise de commande est déjà déduite du total.
             paymentMethod: PaymentMethod.CASH,
             paymentType,
-            paymentStatus: dto.paymentStatus,
+            paymentStatus,
             notes: dto.paymentNotes,
           }),
         );
