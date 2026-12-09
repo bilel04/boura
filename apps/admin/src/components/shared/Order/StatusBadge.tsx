@@ -1,6 +1,17 @@
+import { FilePenLine, Clock, CircleCheck, Flower2, PackageCheck, Truck, CircleX } from "lucide-react";
 import { ORDER_STATUS_CONFIG } from "@/lib/order-status.config";
 import { cn } from "@/lib/utils";
-import { OrderStatus } from "@/types";
+import type { OrderStatus } from "@/types";
+
+const statusIcons = {
+  DRAFT: FilePenLine,
+  PENDING: Clock,
+  CONFIRMED: CircleCheck,
+  PREPARING: Flower2,
+  READY: PackageCheck,
+  DELIVERED: Truck,
+  CANCELLED: CircleX,
+};
 
 interface OrderStatusBadgeProps {
   readonly status: OrderStatus;
@@ -13,6 +24,7 @@ export function OrderStatusBadge({
 }: OrderStatusBadgeProps) {
   const config = ORDER_STATUS_CONFIG[status];
 
+  const Icon = statusIcons[status];
   return (
     <span
       className={cn(
@@ -22,7 +34,7 @@ export function OrderStatusBadge({
         size === "sm" ? "px-2 py-0.5 text-xs" : "px-3 py-1 text-sm",
       )}
     >
-      <span className={cn("rounded-full", config.dotColor, "h-1.5 w-1.5")} />
+      <Icon aria-hidden className="size-3.5 shrink-0" />
       {config.label}
     </span>
   );
