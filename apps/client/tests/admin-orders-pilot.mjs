@@ -26,6 +26,13 @@ const browser = await chromium.launch();
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   const drafts = [];
+  const category = { id: "2c09c5b1-e244-4aa5-a284-73e048666f13", name: "Anniversaire", slug: "anniversaire", isActive: true };
+  const componentId = "091d26d7-e7b9-4690-a3a1-8415c4af9c78";
+  let catalog = [{
+    id: "winter", name: "Jasmin d’hiver", description: "Bouquet de fleurs de saison", effectivePrice: 75, compareAtPrice: 95,
+    category, categoryId: category.id, sameDayDelivery: true, status: "available", compositions: [],
+  }];
+  const bouquetWrites = [];
   let product = { id: "rose", name: "Rose rouge", description: "Tige 50 cm", unit: "TIGE", stockQuantity: 18, maxStock: 200, stockAlertThreshold: 30, price: 2.5, isAvailable: true };
   const movements = [];
   const restocks = [];
@@ -44,11 +51,29 @@ try {
   await page.route("**/fixture-api/**", route => {
     const url = new URL(route.request().url());
     let data = [];
+    if (url.pathname.endsWith("/admin/categories")) return route.fulfill({ json: [category] });
+    if (url.pathname.endsWith("/admin/bouquets/winter") && route.request().method() === "DELETE") {
+      catalog = catalog.map(item => item.id === "winter" ? { ...item, status: "out_of_stock" } : item);
+      return route.fulfill({ json: { message: "Bouquet mis en rupture" } });
+    }
+    if (url.pathname.endsWith("/admin/bouquets")) {
+      if (route.request().method() === "POST") {
+        const body = route.request().postDataJSON();
+        bouquetWrites.push(body);
+        const created = { ...body, id: "created", category, effectivePrice: body.price,
+          compositions: body.compositions.map((line, index) => ({ ...line, id: String(index), product: { name: "Rose rouge", price: 2.5 } })) };
+        catalog.push(created);
+        return new Promise(resolve => setTimeout(resolve, 220)).then(() => route.fulfill({ json: created }));
+      }
+      const search = url.searchParams.get("search");
+      const items = search ? catalog.filter(item => item.name.toLowerCase().includes(search.toLowerCase())) : catalog;
+      return route.fulfill({ json: { data: items, total: items.length, totalPages: 1, page: 1, limit: 10 } });
+    }
     if (url.pathname.endsWith("/admin/products/stats")) {
       return route.fulfill({ json: { totalItems: 1, totalValue: product.stockQuantity * product.price, lowStockCount: product.stockQuantity <= product.stockAlertThreshold ? 1 : 0 } });
     }
     if (url.pathname.endsWith("/admin/products")) {
-      const data = url.searchParams.get("stockStatus") === "out_of_stock" ? [] : [product];
+      const data = url.searchParams.get("stockStatus") === "out_of_stock" ? [] : [{ ...product, id: url.searchParams.has("search") ? componentId : product.id }];
       return route.fulfill({ json: { data, total: data.length, totalPages: 1, page: 1, limit: 5 } });
     }
     if (url.pathname.endsWith("/admin/products/rose/stock")) {
@@ -303,6 +328,53 @@ try {
   await expect(history).toContainText("18 → 118");
   await expect(history).toContainText("+100");
   expect(restocks).toEqual([{ operation: "ADD", quantity: 100 }]);
+
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto(origin + "/bouquets");
+  const catalogTable = page.getByRole("table");
+  await expect(catalogTable).toContainText("75,000 TND");
+  await expect(catalogTable).toContainText("95,000 TND");
+  await page.screenshot({ path: "pilot-captures/bouquets-bureau.png", fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  const cards = page.getByRole("list", { name: "Catalogue des bouquets" });
+  await expect(cards).toContainText("Jasmin d’hiver");
+  await page.getByRole("textbox", { name: "Rechercher un bouquet" }).fill("tulipe");
+  await expect(page.getByRole("heading", { name: "Aucun résultat" })).toBeVisible();
+  await page.getByRole("button", { name: "Réinitialiser les filtres" }).click();
+  await cards.getByRole("button", { name: "Mettre en rupture · Jasmin d’hiver" }).click();
+  const disable = page.getByRole("dialog", { name: "Mettre le bouquet en rupture" });
+  await expect(cards).toContainText("Disponible");
+  await disable.getByRole("button", { name: "Mettre en rupture" }).click();
+  await expect(cards).toContainText("Rupture");
+
+  await page.getByRole("button", { name: "Nouveau bouquet" }).click();
+  const create = page.getByRole("dialog", { name: "Nouveau bouquet" });
+  await create.getByLabel("Nom du bouquet").fill("Bouquet de recette");
+  await create.getByLabel("Description", { exact: true }).fill("Bouquet composé pour la recette");
+  await create.getByRole("combobox", { name: "Catégorie" }).click();
+  await page.getByRole("option", { name: "Anniversaire" }).click();
+  await create.getByLabel("Prix (TND)", { exact: true }).fill("50");
+  const comparePrice = create.getByLabel(/Prix d.origine barré/);
+  await comparePrice.fill("40");
+  await create.getByRole("button", { name: "Continuer" }).click();
+  await expect(create.getByText("Le prix d'origine doit être supérieur au prix")).toBeVisible();
+  await comparePrice.fill("65");
+  await create.getByRole("button", { name: "Continuer" }).click();
+  expect(bouquetWrites).toHaveLength(0);
+  await create.getByRole("textbox", { name: "Rechercher un produit" }).fill("rose");
+  await create.getByRole("button", { name: "Ajouter Rose rouge" }).click();
+  await create.getByRole("spinbutton", { name: "Quantité de Rose rouge" }).fill("3");
+  await expect(create).toContainText("Coût des produits · 7,500 TND");
+  await create.getByRole("button", { name: "Retour", exact: true }).click();
+  await expect(create.getByLabel("Nom du bouquet")).toHaveValue("Bouquet de recette");
+  await create.getByRole("button", { name: "Continuer" }).click();
+  await expect(create.getByRole("spinbutton", { name: "Quantité de Rose rouge" })).toHaveValue("3");
+  await page.screenshot({ path: "pilot-captures/bouquet-composition-mobile.png" });
+  await create.getByRole("button", { name: "Créer le bouquet" }).dblclick();
+  await expect(create).toBeHidden();
+  await expect(cards).toContainText("Bouquet de recette");
+  expect(bouquetWrites).toHaveLength(1);
+  expect(bouquetWrites[0]).toMatchObject({ price: 50, compareAtPrice: 65, compositions: [{ productId: componentId, quantity: 3 }] });
 } finally {
   await browser.close();
   authApi.close();

@@ -5,6 +5,7 @@ import {
   IsBoolean,
   IsEnum,
   IsNumber,
+  IsInt,
   IsOptional,
   IsString,
   IsUrl,
@@ -35,7 +36,7 @@ export class CompositionItemDto {
   @IsUUID('4', { message: 'Product ID doit être un UUID valide' })
   productId!: string;
 
-  @IsNumber()
+  @IsInt()
   @Min(1, { message: 'La quantité doit être au moins 1' })
   quantity!: number;
 }
@@ -54,13 +55,13 @@ export class CreateBouquetDto {
   })
   description!: string;
 
-  @IsNumber()
+  @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0, { message: 'Le prix doit être positif' })
   @IsOptional()
   price?: number;
 
   // null retire le prix d'origine
-  @IsNumber()
+  @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0, { message: "Le prix d'origine doit être positif" })
   @IsOptional()
   compareAtPrice?: number | null;

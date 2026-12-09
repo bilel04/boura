@@ -45,7 +45,8 @@ export function BouquetInfoFields({ form }: BouquetInfoFieldsProps) {
   let colorsMessage: string | null = null;
   if (colorsLoading) colorsMessage = "Chargement…";
   else if (colors.length === 0)
-    colorsMessage = "Aucune couleur disponible. Créez-en dans la page Couleurs.";
+    colorsMessage =
+      "Aucune couleur disponible. Créez-en dans la page Couleurs.";
 
   return (
     <>
@@ -84,7 +85,11 @@ export function BouquetInfoFields({ form }: BouquetInfoFieldsProps) {
           <FormItem>
             <FormLabel>Nom du bouquet</FormLabel>
             <FormControl>
-              <Input placeholder="Ex : Éclat Printanier" {...field} />
+              <Input
+                className="min-h-11 border-herbier-field"
+                placeholder="Ex : Éclat Printanier"
+                {...field}
+              />
             </FormControl>
             <FormMessage />
           </FormItem>
@@ -101,7 +106,7 @@ export function BouquetInfoFields({ form }: BouquetInfoFieldsProps) {
             <FormControl>
               <Textarea
                 placeholder="Ex : Un bouquet printanier aux couleurs douces..."
-                className="resize-none"
+                className="resize-none border-herbier-field"
                 rows={3}
                 {...field}
               />
@@ -124,7 +129,7 @@ export function BouquetInfoFields({ form }: BouquetInfoFieldsProps) {
               disabled={categoriesLoading}
             >
               <FormControl>
-                <SelectTrigger className="w-full">
+                <SelectTrigger className="min-h-11 w-full border-herbier-field">
                   <SelectValue placeholder="Choisir..." />
                 </SelectTrigger>
               </FormControl>
@@ -169,10 +174,10 @@ export function BouquetInfoFields({ form }: BouquetInfoFieldsProps) {
                         type="button"
                         onClick={() => toggle(color.id)}
                         aria-pressed={isSelected}
-                        className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
+                        className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-medium transition-colors ${
                           isSelected
-                            ? "border-[#277475] bg-teal-50 text-[#277475]"
-                            : "border-gray-200 text-gray-600 hover:border-gray-300"
+                            ? "border-primary bg-accent text-primary"
+                            : "border-herbier-field text-foreground hover:bg-muted"
                         }`}
                       >
                         <span
@@ -205,7 +210,7 @@ export function BouquetInfoFields({ form }: BouquetInfoFieldsProps) {
                 min={0}
                 step={0.01}
                 placeholder="Calculé auto"
-                className="w-full"
+                className="min-h-11 w-full border-herbier-field"
                 {...field}
                 value={field.value ?? ""}
                 onChange={(e) => {
@@ -217,7 +222,7 @@ export function BouquetInfoFields({ form }: BouquetInfoFieldsProps) {
               />
             </FormControl>
             <FormMessage />
-            <p className="text-[10px] text-gray-400">
+            <p className="text-xs text-muted-foreground">
               Laisser vide = calculé depuis la composition
             </p>
           </FormItem>
@@ -237,7 +242,7 @@ export function BouquetInfoFields({ form }: BouquetInfoFieldsProps) {
                 min={0}
                 step={0.01}
                 placeholder="Aucune promotion"
-                className="w-full"
+                className="min-h-11 w-full border-herbier-field"
                 {...field}
                 value={field.value ?? ""}
                 onChange={(e) => {
@@ -249,9 +254,9 @@ export function BouquetInfoFields({ form }: BouquetInfoFieldsProps) {
               />
             </FormControl>
             <FormMessage />
-            <p className="text-[10px] text-gray-400">
-              Doit dépasser le prix ci-dessus. Le montant de la
-              réduction s&apos;affiche tout seul chez le client.
+            <p className="text-xs text-muted-foreground">
+              Doit dépasser le prix ci-dessus. Le montant de la réduction
+              s&apos;affiche tout seul chez le client.
             </p>
           </FormItem>
         )}
@@ -268,7 +273,7 @@ export function BouquetInfoFields({ form }: BouquetInfoFieldsProps) {
               <Input
                 maxLength={30}
                 placeholder="Ex : Vase offert"
-                className="w-full"
+                className="min-h-11 w-full border-herbier-field"
                 {...field}
                 value={field.value ?? ""}
               />
@@ -285,12 +290,9 @@ export function BouquetInfoFields({ form }: BouquetInfoFieldsProps) {
         render={({ field }) => (
           <FormItem>
             <FormLabel>Statut</FormLabel>
-            <Select
-              onValueChange={field.onChange}
-              value={field.value}
-            >
+            <Select onValueChange={field.onChange} value={field.value}>
               <FormControl>
-                <SelectTrigger className="w-full">
+                <SelectTrigger className="min-h-11 w-full border-herbier-field">
                   <SelectValue />
                 </SelectTrigger>
               </FormControl>
@@ -321,13 +323,13 @@ export function BouquetInfoFields({ form }: BouquetInfoFieldsProps) {
                   onCheckedChange={field.onChange}
                 />
               </FormControl>
-              <span className="text-xs text-gray-500">
+              <span className="text-sm text-muted-foreground">
                 {field.value ? "Activée" : "Désactivée"}
               </span>
             </div>
-            <p className="text-[10px] text-gray-400">
-              Annoncé au client tant que le bouquet est disponible et
-              avant l&apos;heure limite de commande du jour.
+            <p className="text-xs text-muted-foreground">
+              Annoncé au client tant que le bouquet est disponible et avant
+              l&apos;heure limite de commande du jour.
             </p>
           </FormItem>
         )}
@@ -339,7 +341,7 @@ export function BouquetInfoFields({ form }: BouquetInfoFieldsProps) {
         name="isFeatured"
         render={({ field }) => (
           <FormItem>
-            <FormLabel>Mise en avant (Afficher au client ?)</FormLabel>
+            <FormLabel>Mise en avant sur la vitrine</FormLabel>
             <div className="flex items-center gap-2 h-10">
               <FormControl>
                 <Switch
@@ -347,7 +349,7 @@ export function BouquetInfoFields({ form }: BouquetInfoFieldsProps) {
                   onCheckedChange={field.onChange}
                 />
               </FormControl>
-              <span className="text-xs text-gray-500">
+              <span className="text-sm text-muted-foreground">
                 {field.value ? "Activée" : "Désactivée"}
               </span>
             </div>

@@ -78,7 +78,24 @@ postgres('Confirmation sur PostgreSQL', () => {
       price: 25, compareAtPrice: 30, status: BouquetStatus.AVAILABLE,
       compositions: [{ productId: rose.id, quantity: 3 }],
     });
+    const computed = await catalog.create({
+      categoryId: category.id, name: 'Rose au prix calculé', description: 'Deux roses de saison',
+      compositions: [{ productId: rose.id, quantity: 2 }],
+    });
     const detail = await catalog.findBySlug(bouquet.slug!);
+    const page = await catalog.findAllAdmin({ sortBy: 'price', order: 'ASC', page: 1, limit: 1, categoryId: category.id });
+    expect(page.total).toBe(2);
+    expect(page.data[0].id).toBe(computed.id);
+    expect(page.data[0].effectivePrice).toBe(10);
+    const adminPromotion = await catalog.findOne(bouquet.id);
+    expect(adminPromotion.effectivePrice).toBe(detail.effectivePrice);
+
+    const missingComponent = {
+      categoryId: category.id, name: 'Bouquet à refuser', description: 'Produit absent du catalogue',
+      price: 15, compositions: [{ productId: randomUUID(), quantity: 1 }],
+    };
+    await expect(catalog.create(missingComponent)).rejects.toThrow('introuvable');
+    expect(await db.manager.countBy(Bouquet, { name: missingComponent.name })).toBe(0);
     const { data: [match] } = await catalog.searchAdmin(detail.name, 1, 10);
     expect(Number(detail.compareAtPrice)).toBe(30);
     expect(detail.effectivePrice).toBe(25);

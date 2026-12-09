@@ -29,7 +29,8 @@ export interface Bouquet {
   // Prix d'origine (barré) et étiquette libre
   compareAtPrice?: number | null;
   badge?: string | null;
-  calculatedPrice: number;
+  effectivePrice?: number;
+  calculatedPrice?: number;
   status: BouquetStatus;
   // Interrupteur « Livrable le jour même » ; le client ne voit le badge qu'avant l'heure limite
   sameDayDelivery: boolean;
