@@ -25,10 +25,20 @@ await new Promise(resolve => authApi.listen(3998, "127.0.0.1", resolve));
 const browser = await chromium.launch();
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  const drafts = [];
+  const deposits = [];
+  let rejectDeposit = false;
   await page.route("**/fixture-api/**", route => {
     const url = new URL(route.request().url());
     let data = [];
-    if (url.pathname.endsWith("/admin/orders")) {
+    if (url.pathname.endsWith("/admin/orders/draft")) {
+      drafts.push(route.request().postDataJSON());
+      data = order;
+    } else if (url.pathname.endsWith("/payments/deposit")) {
+      deposits.push(route.request().postDataJSON());
+      if (rejectDeposit) return route.fulfill({ status: 409, json: { message: "Encaissement à vérifier" } });
+      data = { id: "payment" };
+    } else if (url.pathname.endsWith("/admin/orders")) {
       const orders = url.searchParams.has("search") ? [] : [order];
       data = { data: orders, total: orders.length, page: 1, limit: 10 };
     } else if (url.pathname.endsWith("/admin/orders/pilot")) {
@@ -59,6 +69,40 @@ try {
   await expect(summary).toContainText("105,000 TND");
   await page.setViewportSize({ width: 820, height: 1180 });
   await page.screenshot({ path: "pilot-captures/detail-acompte-tablette.png", fullPage: true });
+
+  for (const scenario of ["sans acompte", "avec acompte", "échec acompte"]) {
+    await page.goto(origin + "/orders");
+    await page.getByRole("button", { name: "Créer une réservation" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Nom complet").fill(order.customerName);
+    await dialog.getByLabel("Téléphone", { exact: true }).fill(order.customerPhone);
+    await dialog.getByRole("button", { name: "Continuer" }).click();
+    await dialog.getByLabel("Mode de remise").selectOption("MAGASIN");
+    await dialog.getByRole("button", { name: "Demain" }).click();
+    await dialog.getByRole("button", { name: "Continuer" }).click();
+    await dialog.getByRole("button", { name: "Retour" }).click();
+    await expect(dialog.getByLabel("Date prévue")).not.toHaveValue("");
+    await dialog.getByRole("button", { name: "Continuer" }).click();
+    if (scenario !== "sans acompte") {
+      await dialog.getByRole("checkbox").check();
+      await dialog.getByLabel("Montant (TND)").fill("50.125");
+      await expect(dialog.locator("aside")).toContainText("50,125 TND");
+    }
+    if (scenario === "avec acompte") {
+      await page.screenshot({ path: "pilot-captures/reservation-acompte.png" });
+    }
+    rejectDeposit = scenario === "échec acompte";
+    const before = drafts.length;
+    await dialog.getByRole("button", { name: "Créer la réservation" }).click();
+    if (rejectDeposit) {
+      await expect(dialog.getByRole("alert")).toContainText("Réservation créée");
+      await dialog.getByRole("button", { name: "Ouvrir la fiche" }).click();
+    }
+    await page.waitForURL("**/orders/pilot");
+    expect(drafts.length).toBe(before + 1);
+    expect(drafts.at(-1)).toMatchObject({ customerPhone: order.customerPhone, deliveryType: "MAGASIN", orderSource: "PHONE" });
+  }
+  expect(deposits.map(payment => payment.amount)).toEqual([50.125, 50.125]);
 } finally {
   await browser.close();
   authApi.close();

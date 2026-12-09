@@ -25,13 +25,10 @@ export function useCreateDraftOrder() {
   });
 }
 
-export function useRecordDeposit(orderId: string) {
-  return useMutation<
-    Awaited<ReturnType<typeof orderPaymentsService.recordDeposit>>,
-    Error,
-    CreateDepositDto
-  >({
-    mutationFn: (dto) => orderPaymentsService.recordDeposit(orderId, dto),
+export function useReservationDeposit() {
+  return useMutation({
+    mutationFn: ({ orderId, dto }: { orderId: string; dto: CreateDepositDto }) =>
+      orderPaymentsService.recordDeposit(orderId, dto),
   });
 }
 
