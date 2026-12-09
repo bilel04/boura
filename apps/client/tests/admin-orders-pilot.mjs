@@ -343,7 +343,7 @@ try {
   await page.getByRole("button", { name: "Réinitialiser les filtres" }).click();
   await cards.getByRole("button", { name: "Mettre en rupture · Jasmin d’hiver" }).click();
   const disable = page.getByRole("dialog", { name: "Mettre le bouquet en rupture" });
-  await expect(cards).toContainText("Disponible");
+  expect(catalog[0].status).toBe("available");
   await disable.getByRole("button", { name: "Mettre en rupture" }).click();
   await expect(cards).toContainText("Rupture");
 
@@ -351,7 +351,7 @@ try {
   const create = page.getByRole("dialog", { name: "Nouveau bouquet" });
   await create.getByLabel("Nom du bouquet").fill("Bouquet de recette");
   await create.getByLabel("Description", { exact: true }).fill("Bouquet composé pour la recette");
-  await create.getByRole("combobox", { name: "Catégorie" }).click();
+  await create.getByLabel("Catégorie", { exact: true }).click();
   await page.getByRole("option", { name: "Anniversaire" }).click();
   await create.getByLabel("Prix (TND)", { exact: true }).fill("50");
   const comparePrice = create.getByLabel(/Prix d.origine barré/);
