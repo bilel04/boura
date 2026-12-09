@@ -1,178 +1,274 @@
 "use client";
 
-import { useState } from "react";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
-import { formatPrice } from "@/lib/format";
-import { InventoryItem } from "@/types/inventory";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { formatDate, formatPrice } from "@/lib/format";
+import { useStockMovements } from "@/queries/inventory";
+import { inventoryUnitLabel } from "@/types/inventory";
+import type { InventoryItem } from "@/types/inventory";
+import { useState } from "react";
 import { StockBar } from "./StockBar";
-import dynamic from "next/dynamic";
+import { UpdateStockDrawer } from "./UpdateStockDrawer";
 
-const UpdateStockDrawer = dynamic(
-  () => import("./UpdateStockDrawer").then((mod) => mod.UpdateStockDrawer),
-  {
-    ssr: false,
-  },
-);
-interface InventoryTableProps {
-  items: InventoryItem[];
-}
+type Action = "update" | "restock" | "history";
+const movementLabels = {
+  IN: "Entrée",
+  OUT: "Sortie",
+  ADJUSTMENT: "Ajustement",
+};
 
-interface DrawerState {
-  item: InventoryItem | null;
-  mode: "update" | "restock";
-}
-
-function isLowOrOut(item: InventoryItem): boolean {
+function StockHistory({
+  item,
+  onClose,
+}: {
+  item: InventoryItem;
+  onClose: () => void;
+}) {
+  const movements = useStockMovements(item.id);
   return (
-    item.stockQuantity === 0 || item.stockQuantity <= item.stockAlertThreshold
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <DialogContent
+        showCloseButton={false}
+        className="max-h-[92dvh] overflow-auto bg-herbier-canvas p-5 sm:max-w-lg"
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div className="space-y-2">
+            <DialogTitle className="text-2xl text-primary">
+              Mouvements de stock
+            </DialogTitle>
+            <DialogDescription>
+              {item.name} · {item.stockQuantity} en stock
+            </DialogDescription>
+          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            className="min-h-11 rounded-full"
+            onClick={onClose}
+          >
+            Fermer
+          </Button>
+        </div>
+        {movements.isPending && <p role="status">Chargement des mouvements…</p>}
+        {movements.isError && (
+          <div>
+            <p role="alert" className="text-destructive">
+              Impossible de charger les mouvements.
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              className="mt-2 min-h-11"
+              onClick={() => movements.refetch()}
+            >
+              Réessayer
+            </Button>
+          </div>
+        )}
+        {movements.isSuccess &&
+          (movements.data.length === 0 ? (
+            <p>Aucun mouvement enregistré.</p>
+          ) : (
+            <ul className="divide-y rounded-xl border bg-card px-4">
+              {movements.data.map((movement) => {
+                const difference =
+                  movement.newQuantity - movement.previousQuantity;
+                return (
+                  <li
+                    key={movement.id}
+                    className="flex justify-between gap-3 py-3"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-medium">
+                        {movementLabels[movement.movementType]}
+                      </p>
+                      <p className="text-muted-foreground">
+                        {formatDate(movement.createdAt, "d MMM yyyy · HH:mm")}
+                      </p>
+                      {movement.reason && (
+                        <p className="break-words text-muted-foreground">
+                          {movement.reason}
+                        </p>
+                      )}
+                    </div>
+                    <div className="shrink-0 text-right tabular-nums">
+                      <p className="font-semibold">
+                        {difference > 0 ? "+" : ""}
+                        {difference}
+                      </p>
+                      <p>
+                        {movement.previousQuantity} → {movement.newQuantity}
+                      </p>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          ))}
+      </DialogContent>
+    </Dialog>
   );
 }
 
-export function InventoryTable({ items }: InventoryTableProps) {
-  const [dialog, setDialog] = useState<DrawerState>({
-    item: null,
-    mode: "update",
-  });
-
-  function openUpdate(item: InventoryItem) {
-    setDialog({ item, mode: "update" });
-  }
-
-  function openRestock(item: InventoryItem) {
-    setDialog({ item, mode: "restock" });
-  }
-
-  function closeDialog() {
-    setDialog({ item: null, mode: "update" });
-  }
-
-  if (items.length === 0) {
-    return (
-      <div
-        className="rounded-xl border bg-white py-16 text-center text-sm text-gray-400"
-        style={{ animation: "fade-in-scale 0.3s ease both" }}
+function ProductActions({
+  item,
+  onAction,
+}: {
+  item: InventoryItem;
+  onAction: (action: Action) => void;
+}) {
+  return (
+    <div className="flex flex-wrap gap-2 lg:justify-end">
+      <Button
+        type="button"
+        className="min-h-11 rounded-full"
+        onClick={() => onAction("restock")}
+        aria-label={`Réapprovisionner ${item.name}`}
       >
-        Aucun article trouvé
-      </div>
-    );
-  }
+        Réapprovisionner
+      </Button>
+      <Button
+        type="button"
+        variant="outline"
+        className="min-h-11 rounded-full"
+        onClick={() => onAction("update")}
+        aria-label={`Modifier le stock de ${item.name}`}
+      >
+        Modifier
+      </Button>
+      <Button
+        type="button"
+        variant="ghost"
+        className="min-h-11 rounded-full"
+        onClick={() => onAction("history")}
+        aria-label={`Voir les mouvements de ${item.name}`}
+      >
+        Mouvements
+      </Button>
+    </div>
+  );
+}
+
+function ProductName({ item }: { item: InventoryItem }) {
+  return (
+    <div className="min-w-0">
+      <p className="break-words font-semibold">{item.name}</p>
+      <p className="break-words text-sm text-muted-foreground">
+        {[item.description, inventoryUnitLabel(item.unit)]
+          .filter(Boolean)
+          .join(" · ")}
+      </p>
+      {!item.isAvailable && (
+        <p className="text-sm text-muted-foreground">
+          Indisponible en composition
+        </p>
+      )}
+    </div>
+  );
+}
+
+export function InventoryTable({ items }: { items: InventoryItem[] }) {
+  const [dialog, setDialog] = useState<{
+    item: InventoryItem;
+    action: Action;
+  } | null>(null);
+  const item =
+    dialog?.action === "history"
+      ? (items.find((item) => item.id === dialog.item.id) ?? dialog.item)
+      : dialog?.item;
+  const close = () => setDialog(null);
 
   return (
     <>
-      <div
-        className="rounded-xl border bg-white overflow-hidden"
-        style={{ animation: "fade-in-scale 0.25s ease both" }}
+      <ul
+        className="grid gap-3 sm:grid-cols-2 lg:hidden"
+        aria-label="Produits en stock"
       >
-        <Table>
-          <TableHeader>
-            <TableRow className="bg-gray-50 hover:bg-gray-50">
-              <TableHead className="text-xs font-semibold uppercase tracking-widest text-gray-500 w-[2%]">
-                #
-              </TableHead>
-              <TableHead className="text-xs font-semibold uppercase tracking-widest text-gray-500 w-[21%]">
-                Détails produit
-              </TableHead>
-              <TableHead className="text-xs font-semibold uppercase tracking-widest text-gray-500 w-[21%]">
-                État du stock
-              </TableHead>
-              <TableHead className="text-xs font-semibold uppercase tracking-widest text-gray-500 w-[14%]">
-                Prix unitaire
-              </TableHead>
-              <TableHead className="text-xs font-semibold uppercase tracking-widest text-gray-500 w-[16%]">
-                Valeur du stock
-              </TableHead>
-              <TableHead className="text-xs font-semibold uppercase tracking-widest text-gray-500 w-[12%] text-right">
-                Actions
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-
-          <TableBody>
-            {items.map((item, index) => (
-              <TableRow
-                key={item.id}
-                className="hover:bg-gray-50/60 transition-colors"
-                style={{
-                  animation: "fade-in-up 0.35s ease both",
-                  animationDelay: `${Math.min(index * 40, 400)}ms`,
-                }}
-              >
-                <TableCell>
-                  <p className="font-semibold text-gray-900 text-sm">
-                     {index + 1}
-                  </p>
-                </TableCell>
-
-                {/* Détails produit */}
-                <TableCell>
-                  <p className="font-semibold text-gray-900 text-sm">
-                    {item.name}
-                  </p>
-                  <p className="text-xs text-gray-400 mt-0.5">
-                    {item.description}
-                  </p>
-                </TableCell>
-
-                {/* État du stock */}
-                <TableCell>
+        {items.map((item) => (
+          <li
+            key={item.id}
+            className="min-w-0 space-y-3 rounded-xl border bg-card p-4"
+          >
+            <div className="flex justify-between gap-3">
+              <ProductName item={item} />
+              <p className="shrink-0 font-semibold tabular-nums">
+                {formatPrice(item.price * item.stockQuantity)}
+              </p>
+            </div>
+            <StockBar item={item} />
+            <p className="text-sm text-muted-foreground">
+              {formatPrice(item.price)} l’unité
+            </p>
+            <ProductActions
+              item={item}
+              onAction={(action) => setDialog({ item, action })}
+            />
+          </li>
+        ))}
+      </ul>
+      <div className="hidden overflow-x-auto rounded-xl border bg-card lg:block">
+        <table className="w-full text-left text-sm">
+          <thead className="border-b bg-muted">
+            <tr>
+              {[
+                "Produit",
+                "État du stock",
+                "Prix unitaire",
+                "Valeur",
+                "Actions",
+              ].map((label) => (
+                <th
+                  scope="col"
+                  key={label}
+                  className="p-4 font-medium last:text-right"
+                >
+                  {label}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y">
+            {items.map((item) => (
+              <tr key={item.id}>
+                <td className="p-4">
+                  <ProductName item={item} />
+                </td>
+                <td className="p-4">
                   <StockBar item={item} />
-                </TableCell>
-
-                {/* Prix unitaire */}
-                <TableCell>
-                  <span className="text-sm font-medium text-gray-800">
-                    {formatPrice(item.price)}
-                  </span>
-                </TableCell>
-
-                {/* Valeur totale du stock */}
-                <TableCell>
-                  <span className="text-sm font-medium text-gray-800">
-                    {formatPrice(item.price * item.stockQuantity)}
-                  </span>
-                </TableCell>
-
-                {/* Actions */}
-                <TableCell className="text-right">
-                  {isLowOrOut(item) ? (
-                    <Button
-                      size="sm"
-                      onClick={() => openRestock(item)}
-                      className="bg-red-600 hover:bg-red-700 text-white text-xs font-bold uppercase tracking-wide"
-                    >
-                      Réapprovisionner
-                    </Button>
-                  ) : (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => openUpdate(item)}
-                      className="text-xs font-semibold uppercase tracking-wide border-gray-300 hover:border-[#277475] hover:text-[#277475]"
-                    >
-                      Mettre à jour
-                    </Button>
-                  )}
-                </TableCell>
-              </TableRow>
+                </td>
+                <td className="whitespace-nowrap p-4 tabular-nums">
+                  {formatPrice(item.price)}
+                </td>
+                <td className="whitespace-nowrap p-4 tabular-nums">
+                  {formatPrice(item.price * item.stockQuantity)}
+                </td>
+                <td className="p-4">
+                  <ProductActions
+                    item={item}
+                    onAction={(action) => setDialog({ item, action })}
+                  />
+                </td>
+              </tr>
             ))}
-          </TableBody>
-        </Table>
+          </tbody>
+        </table>
       </div>
-
-      <UpdateStockDrawer
-        item={dialog.item}
-        mode={dialog.mode}
-        open={dialog.item !== null}
-        onClose={closeDialog}
-      />
+      {item && dialog?.action === "history" && (
+        <StockHistory item={item} onClose={close} />
+      )}
+      {item && dialog && dialog.action !== "history" && (
+        <UpdateStockDrawer item={item} mode={dialog.action} onClose={close} />
+      )}
     </>
   );
 }

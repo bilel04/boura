@@ -1,11 +1,14 @@
 "use client";
 
+import { useRef } from "react";
+import { toast } from "sonner";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   Drawer,
   DrawerContent,
   DrawerHeader,
+  DrawerDescription,
   DrawerTitle,
   DrawerFooter,
   DrawerClose,
@@ -29,12 +32,11 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { PackagePlus } from "lucide-react";
 
-import {
+import { createInventoryItemSchema } from "@/schemas/inventory.schema";
+import type {
   CreateInventoryItemDto,
   CreateInventoryItemInput,
-  createInventoryItemSchema,
 } from "@/schemas/inventory.schema";
 import { useCreateProduct } from "@/queries/inventory";
 
@@ -67,15 +69,26 @@ export function CreateInventoryDrawer({
   onClose,
 }: CreateInventoryDrawerProps) {
   const mutation = useCreateProduct();
+  const locked = useRef(false);
 
-  const form = useForm<CreateInventoryItemInput, any, CreateInventoryItemDto>({
+  const form = useForm<
+    CreateInventoryItemInput,
+    unknown,
+    CreateInventoryItemDto
+  >({
     resolver: zodResolver(createInventoryItemSchema),
     defaultValues: DEFAULT_VALUES,
   });
 
   function handleSubmit(dto: CreateInventoryItemDto) {
+    if (locked.current) return;
+    locked.current = true;
     mutation.mutate(dto, {
+      onSettled: () => {
+        locked.current = false;
+      },
       onSuccess: () => {
+        toast.success(`Produit créé · ${dto.name}`);
         form.reset(DEFAULT_VALUES);
         onClose();
       },
@@ -83,6 +96,7 @@ export function CreateInventoryDrawer({
   }
 
   function handleClose() {
+    if (locked.current) return;
     form.reset(DEFAULT_VALUES);
     mutation.reset();
     onClose();
@@ -96,20 +110,15 @@ export function CreateInventoryDrawer({
 
   return (
     <Drawer open={open} onOpenChange={(v) => !v && handleClose()}>
-      <DrawerContent>
+      <DrawerContent className="bg-herbier-canvas">
         <div className="mx-auto w-full max-w-md">
           <DrawerHeader className="text-left pb-2">
-            <div className="flex items-center gap-3 mb-1">
-              <div className="rounded-full bg-[#eaf1ec] p-2">
-                <PackagePlus
-                  className="h-5 w-5 text-[#277475]"
-                  style={{ animation: "scale-in 0.3s ease both" }}
-                />
-              </div>
-              <DrawerTitle className="text-[#277475]">
-                Nouveau produit
-              </DrawerTitle>
-            </div>
+            <DrawerTitle className="text-2xl text-primary">
+              Nouveau produit
+            </DrawerTitle>
+            <DrawerDescription>
+              Renseignez l’unité, le prix et le stock initial.
+            </DrawerDescription>
           </DrawerHeader>
 
           <div
@@ -132,7 +141,11 @@ export function CreateInventoryDrawer({
                     <FormItem>
                       <FormLabel>Nom du produit</FormLabel>
                       <FormControl>
-                        <Input placeholder="Ex : Rose Rouge Naomi" {...field} />
+                        <Input
+                          className="min-h-11 border-herbier-field"
+                          placeholder="Ex : Rose rouge"
+                          {...field}
+                        />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -149,7 +162,7 @@ export function CreateInventoryDrawer({
                       <FormControl>
                         <Textarea
                           placeholder="Ex : Tige longue 60cm, import Hollande"
-                          className="resize-none"
+                          className="resize-none border-herbier-field"
                           rows={3}
                           {...field}
                         />
@@ -169,6 +182,7 @@ export function CreateInventoryDrawer({
                         <FormLabel>Prix unitaire (TND)</FormLabel>
                         <FormControl>
                           <Input
+                            className="min-h-11 border-herbier-field"
                             type="number"
                             min={0}
                             step={0.01}
@@ -196,7 +210,7 @@ export function CreateInventoryDrawer({
                           defaultValue={field.value}
                         >
                           <FormControl>
-                            <SelectTrigger>
+                            <SelectTrigger className="min-h-11 border-herbier-field">
                               <SelectValue placeholder="Unité" />
                             </SelectTrigger>
                           </FormControl>
@@ -224,15 +238,14 @@ export function CreateInventoryDrawer({
                         <FormLabel>Stock initial</FormLabel>
                         <FormControl>
                           <Input
+                            className="min-h-11 border-herbier-field"
                             type="number"
                             min={0}
                             placeholder="0"
                             {...field}
                             onChange={(e) => {
                               const val = e.target.value;
-                              field.onChange(
-                                val === "" ? 0 : parseInt(val, 10),
-                              );
+                              field.onChange(val === "" ? 0 : Number(val));
                             }}
                           />
                         </FormControl>
@@ -249,15 +262,14 @@ export function CreateInventoryDrawer({
                         <FormLabel>Seuil d&apos;alerte</FormLabel>
                         <FormControl>
                           <Input
+                            className="min-h-11 border-herbier-field"
                             type="number"
                             min={1}
                             placeholder="10"
                             {...field}
                             onChange={(e) => {
                               const val = e.target.value;
-                              field.onChange(
-                                val === "" ? 0 : parseInt(val, 10),
-                              );
+                              field.onChange(val === "" ? 0 : Number(val));
                             }}
                           />
                         </FormControl>
@@ -275,11 +287,8 @@ export function CreateInventoryDrawer({
                     <FormItem className="flex items-center justify-between rounded-lg border p-3">
                       <div>
                         <FormLabel className="text-sm font-medium">
-                          Disponible à la vente
+                          Disponible dans les compositions
                         </FormLabel>
-                        <p className="text-xs text-muted-foreground mt-0.5">
-                          Le produit sera visible dans la création des bouquets ?
-                        </p>
                       </div>
                       <FormControl>
                         <Switch
@@ -296,16 +305,17 @@ export function CreateInventoryDrawer({
                   name="maxStock"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Max stock</FormLabel>
+                      <FormLabel>Stock maximum</FormLabel>
                       <FormControl>
                         <Input
+                          className="min-h-11 border-herbier-field"
                           type="number"
                           min={0}
                           placeholder="100"
                           {...field}
                           onChange={(e) => {
                             const val = e.target.value;
-                            field.onChange(val === "" ? 0 : parseInt(val, 10));
+                            field.onChange(val === "" ? 0 : Number(val));
                           }}
                         />
                       </FormControl>
@@ -316,14 +326,16 @@ export function CreateInventoryDrawer({
 
                 {/* Mutation error */}
                 {errorMessage && (
-                  <p className="text-xs text-red-500">{errorMessage}</p>
+                  <p role="alert" className="text-sm text-destructive">
+                    {errorMessage}
+                  </p>
                 )}
 
                 <DrawerFooter className="px-0 pt-2">
                   <Button
                     type="submit"
                     disabled={mutation.isPending}
-                    className="bg-[var(--primary-container)] hover:bg-[var(--primary)] text-white w-full"
+                    className="min-h-11 w-full rounded-full"
                   >
                     {mutation.isPending ? "Création..." : "Créer le produit"}
                   </Button>
@@ -332,7 +344,7 @@ export function CreateInventoryDrawer({
                       type="button"
                       variant="outline"
                       disabled={mutation.isPending}
-                      className="w-full"
+                      className="min-h-11 w-full rounded-full"
                     >
                       Annuler
                     </Button>

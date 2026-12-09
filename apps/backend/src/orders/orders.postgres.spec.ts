@@ -15,6 +15,8 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { DeliveryZonesService } from '../delivery-zones/delivery-zones.service';
 import { EmailService } from '../email/email.service';
+import { ProductsService } from '../products/products.service';
+import { User } from '../users/entities/user.entity';
 import { Product } from '../products/entities/product.entity';
 import { StockMovement } from '../products/entities/stock-movements/stock-movements.entity';
 import { OrderPayment, PaymentMethod } from './entities/order-payment.entity';
@@ -178,6 +180,27 @@ postgres('Confirmation sur PostgreSQL', () => {
     expect(await db.manager.count(Order)).toBe(before + 1);
     expect(await db.manager.countBy(OrderPayment, { orderId: order.id })).toBe(1);
     expect(await db.manager.countBy(StockMovement, { productId: product.id })).toBe(1);
+  });
+
+  it('rapproche la quantité et le journal des réapprovisionnements concurrents', async () => {
+    const products = new ProductsService(db.getRepository(Product), db.getRepository(StockMovement), db);
+    const admin = await db.manager.save(User, {
+      email: 'stock@example.test', name: 'Gestion du stock', passwordHash: 'test',
+    });
+    const product = await products.create({
+      name: 'Pivoine', price: 2.5, stockQuantity: 2, maxStock: 10,
+      stockAlertThreshold: 4, isAvailable: true,
+    });
+    expect(product.maxStock).toBe(10);
+    const result = await Promise.allSettled([
+      products.updateStock(product.id, { quantity: 5, operation: 'ADD' }, admin.id),
+      products.updateStock(product.id, { quantity: 5, operation: 'ADD' }, admin.id),
+    ]);
+    expect(result.filter(entry => entry.status === 'fulfilled')).toHaveLength(1);
+    expect((await products.findOne(product.id)).stockQuantity).toBe(7);
+    const movements = await products.findStockMovements(product.id);
+    expect(movements).toHaveLength(2);
+    expect(movements[0]).toMatchObject({ movementType: 'IN', previousQuantity: 2, newQuantity: 7, quantity: 5 });
   });
 
   it('refuse un ancien prix avant la création de la commande', async () => {

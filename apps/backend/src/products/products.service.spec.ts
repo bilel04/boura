@@ -162,17 +162,22 @@ describe('ProductsService', () => {
   // ── create() ──────────────────────────────────────────────────────────────
 
   describe('create()', () => {
-    const dto = { name: 'Rose', price: 5, stockQuantity: 50, unit: 'piece' } as any;
+    const dto = { name: 'Rose', price: 5, stockQuantity: 50, maxStock: 100, unit: 'PIECE' as const, isAvailable: true };
+    const save = jest.fn();
+    beforeEach(() => {
+      save.mockReset().mockImplementation((entity, entry) =>
+        Promise.resolve(entity === StockMovement ? entry : entity),
+      );
+      mockProductsRepo.manager.transaction.mockImplementation(
+        cb => cb({ create: (_entity: typeof Product, values: unknown) => values, save }),
+      );
+    });
 
     it('crée le produit et enregistre un mouvement de stock IN', async () => {
-      const product = makeProduct({ stockQuantity: 50 });
-      mockProductsRepo.create.mockReturnValue(product);
-      mockProductsRepo.save.mockResolvedValue(product);
-      mockStockMovementsRepo.save.mockResolvedValue({});
-
       await service.create(dto);
 
-      expect(mockStockMovementsRepo.save).toHaveBeenCalledWith(
+      expect(save).toHaveBeenCalledWith(
+        StockMovement,
         expect.objectContaining({
           movementType: 'IN',
           quantity: 50,
@@ -183,13 +188,8 @@ describe('ProductsService', () => {
     });
 
     it('ne crée pas de mouvement de stock si stockQuantity = 0', async () => {
-      const product = makeProduct({ stockQuantity: 0 });
-      mockProductsRepo.create.mockReturnValue(product);
-      mockProductsRepo.save.mockResolvedValue(product);
-
       await service.create({ ...dto, stockQuantity: 0 });
-
-      expect(mockStockMovementsRepo.save).not.toHaveBeenCalled();
+      expect(save).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -315,6 +315,17 @@ describe('ProductsService', () => {
         newQuantity: 120,
         createdById: ADMIN_ID,
       });
+    });
+
+    it('vérifie le maximum à partir du stock verrouillé avant de journaliser', async () => {
+      mockProductsRepo.findOne.mockResolvedValue(makeProduct({ stockQuantity: 100, maxStock: 110 }));
+      await expect(service.updateStock('prod-uuid', { quantity: 20, operation: 'ADD' }, ADMIN_ID))
+        .rejects.toThrow('Le stock maximum');
+    });
+
+    it('refuse un ajustement saisi avant un réapprovisionnement concurrent', async () => {
+      await expect(service.updateStock('prod-uuid', { quantity: 40, operation: 'SET', expectedQuantity: 90 }, ADMIN_ID))
+        .rejects.toThrow('Le stock a changé');
     });
 
     describe('remise en vente des bouquets', () => {
