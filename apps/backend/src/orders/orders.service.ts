@@ -1,4 +1,3 @@
-import { grossOrderAmount } from './order-amount';
 import {
   BadRequestException,
   Injectable,
@@ -332,45 +331,39 @@ export class OrdersService {
   }
 
   async applyDiscount(id: string, dto: ApplyDiscountDto): Promise<Order> {
-    const order = await this.findOne(id);
+    return this.dataSource.transaction(async (manager) => {
+      const order = await manager.findOne(Order, {
+        where: { id }, loadEagerRelations: false, lock: { mode: 'pessimistic_write' },
+      });
+      if (!order) throw new NotFoundException(`Commande ${id} introuvable`);
+      if (
+        order.status === OrderStatus.DRAFT ||
+        order.status === OrderStatus.CANCELLED ||
+        order.status === OrderStatus.DELIVERED ||
+        order.paymentStatus === PaymentStatus.PAID
+      ) {
+        throw new BadRequestException('La remise est indisponible pour cette commande');
+      }
 
-    if (
-      order.status === OrderStatus.CANCELLED ||
-      order.status === OrderStatus.DELIVERED ||
-      order.paymentStatus === PaymentStatus.PAID
-    ) {
-      let reason: string;
-      if (order.status === OrderStatus.CANCELLED) reason = 'annulée';
-      else if (order.status === OrderStatus.DELIVERED) reason = 'livrée';
-      else reason = 'déjà payée';
-      throw new BadRequestException(
-        `Impossible d'appliquer une remise sur une commande ${reason}`,
-      );
-    }
+      // Le total final courant intègre déjà les éventuelles remises sur paiements.
+      const baseCents = Math.round((Number(order.finalAmount) + Number(order.discountAmount)) * 100);
+      const paidCents = Math.round(Number(order.paidAmount) * 100);
+      const discountCents = Math.round(dto.discountAmount * 100);
+      if (discountCents > Math.max(0, baseCents - paidCents)) {
+        throw new BadRequestException('La remise dépasse le reste à payer');
+      }
 
-    const maxDiscount = grossOrderAmount(order);
-    if (dto.discountAmount > maxDiscount) {
-      throw new BadRequestException(
-        `La remise (${dto.discountAmount} TND) ne peut pas dépasser le montant total (${maxDiscount} TND)`,
-      );
-    }
+      const finalCents = baseCents - discountCents;
+      const paymentStatus = finalCents === paidCents ? PaymentStatus.PAID : order.paymentStatus;
+      await manager.update(Order, id, {
+        discountAmount: discountCents / 100,
+        discountNotes: dto.discountNotes ?? '',
+        finalAmount: finalCents / 100,
+        paymentStatus,
+      });
 
-    const newFinalAmount = Math.max(
-      0,
-      maxDiscount - dto.discountAmount,
-    );
-
-    await this.ordersRepository.update(id, {
-      discountAmount: dto.discountAmount,
-      discountNotes: dto.discountNotes,
-      finalAmount: newFinalAmount,
+      return manager.findOneOrFail(Order, { where: { id }, relations: ['items'] });
     });
-
-    this.logger.log(
-      `Remise appliquée — commande ${order.orderNumber} — remise: ${dto.discountAmount} TND — final: ${newFinalAmount} TND`,
-    );
-
-    return this.findOne(id);
   }
 
   async createDraft(dto: CreateDraftOrderDto, adminId: string): Promise<Order> {
@@ -1080,7 +1073,7 @@ export class OrdersService {
 
       // Somme des montants encaissés sur cette commande
       const paidAmount = orderPayments.reduce(
-        (sum, p) => sum + Number(p.amount),
+        (sum, p) => sum + Number(p.amount) - Number(p.discountAmount ?? 0),
         0,
       );
 
@@ -1108,7 +1101,7 @@ export class OrdersService {
         // Historique complet des paiements de la commande
         paymentHistory: orderPayments.map((p) => ({
           id: p.id,
-          amount: Number(p.amount),
+          amount: Number(p.amount) - Number(p.discountAmount ?? 0),
           paymentMethod: p.paymentMethod,
           paymentType: p.paymentType,
           paymentStatus: p.paymentStatus,

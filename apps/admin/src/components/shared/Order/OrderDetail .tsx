@@ -146,13 +146,7 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
         )}
       </div>
 
-      {Number(order.depositAmount) > 0 && (
-        <dl className="mb-6 grid gap-4 rounded-2xl border bg-card p-5 sm:grid-cols-3">
-          <div><dt>Acompte reçu</dt><dd className="font-semibold tabular-nums">{formatPrice(order.depositAmount)}</dd></div>
-          <div><dt>Total encaissé</dt><dd className="font-semibold tabular-nums">{formatPrice(order.paidAmount)}</dd></div>
-          <div><dt>Reste à payer</dt><dd className="font-semibold text-primary tabular-nums">{order.status === "DRAFT" ? "À confirmer" : formatPrice(Math.max(0, order.finalAmount - order.paidAmount))}</dd></div>
-        </dl>
-      )}
+      <OrderPaymentsPanel order={order} />
       <div className="grid gap-6 lg:grid-cols-3">
         {/* Colonne gauche — articles + livraison */}
         <div className="space-y-6 lg:col-span-2">
@@ -261,11 +255,6 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
               )}
             </div>
           </div>
-
-          {/* Paiements — intégré dans la colonne gauche sur mobile */}
-          <div className="lg:hidden">
-            <OrderPaymentsPanel order={order} />
-          </div>
         </div>
 
         {/* Colonne droite — client + timeline + paiements */}
@@ -306,11 +295,6 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
             <div className="px-4 py-4">
               <OrderStatusTimeline order={order} />
             </div>
-          </div>
-
-          {/* Paiements — colonne droite sur desktop */}
-          <div className="hidden lg:block">
-            <OrderPaymentsPanel order={order} />
           </div>
         </div>
       </div>

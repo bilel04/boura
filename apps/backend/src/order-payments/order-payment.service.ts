@@ -73,17 +73,20 @@ export class OrderPaymentsService {
         );
       }
 
-      // Validation : le paiement net ne doit pas dépasser le solde restant
-      const remaining =
-        Number.parseFloat(order.finalAmount?.toString() ?? '0') -
-        Number.parseFloat(order.paidAmount?.toString() ?? '0');
-      const netPayment = dto.amount - (dto.discountAmount ?? 0);
-
-      if (netPayment > remaining + 0.01) {
+      const remainingCents = Math.max(
+        0,
+        Math.round((Number(order.finalAmount) - Number(order.paidAmount)) * 100),
+      );
+      const settlementCents = Math.round(dto.amount * 100);
+      const discountCents = Math.round((dto.discountAmount ?? 0) * 100);
+      if (settlementCents <= discountCents || settlementCents > remainingCents) {
         throw new BadRequestException(
-          `Le montant net du paiement (${netPayment} TND) dépasse le solde restant (${remaining.toFixed(2)} TND)`,
+          'Le paiement doit être positif et le paiement avec remise ne peut pas dépasser le solde.',
         );
       }
+      const paymentStatus = settlementCents === remainingCents
+        ? PaymentStatus.PAID
+        : PaymentStatus.PARTIAL;
 
       // 1. Créer le paiement — type toujours PAYMENT sur cet endpoint
       const payment = manager.create(OrderPayment, {
@@ -92,7 +95,7 @@ export class OrderPaymentsService {
         discountAmount: dto.discountAmount ?? 0,
         paymentMethod: dto.paymentMethod,
         paymentType: PaymentType.PAYMENT,
-        paymentStatus: dto.paymentStatus,
+        paymentStatus,
         notes: dto.notes,
       });
 
@@ -121,11 +124,11 @@ export class OrderPaymentsService {
       await manager.update(Order, orderId, {
         paidAmount: newPaidAmount,
         finalAmount: newFinalAmount,
-        paymentStatus: dto.paymentStatus,
+        paymentStatus,
       });
 
       this.logger.log(
-        `Paiement enregistré — commande ${order.orderNumber} — montant: ${dto.amount} TND — remise: ${dto.discountAmount ?? 0} TND — final_amount: ${newFinalAmount} TND — statut: ${dto.paymentStatus}`,
+        `Paiement enregistré — commande ${order.orderNumber} — montant: ${dto.amount} TND — remise: ${dto.discountAmount ?? 0} TND — final_amount: ${newFinalAmount} TND — statut: ${paymentStatus}`,
       );
 
       return payment;
@@ -133,7 +136,7 @@ export class OrderPaymentsService {
   }
 
   // ─── Enregistrer un acompte sur commande DRAFT ───────────────────────────────
-  // Toujours en CASH — action distincte du paiement normal
+  // Action distincte du paiement normal. Espèces par défaut pour les anciens clients.
 
   async recordDeposit(
     orderId: string,
@@ -162,7 +165,7 @@ export class OrderPaymentsService {
         orderId,
         amount: dto.amount,
         discountAmount: 0,
-        paymentMethod: PaymentMethod.CASH,
+        paymentMethod: dto.paymentMethod ?? PaymentMethod.CASH,
         paymentType: PaymentType.DEPOSIT,
         paymentStatus: PaymentStatus.PARTIAL,
         notes: dto.notes,
@@ -186,7 +189,7 @@ export class OrderPaymentsService {
       });
 
       this.logger.log(
-        `Acompte enregistré — commande ${order.orderNumber} — montant: ${dto.amount} TND (CASH)`,
+        `Acompte enregistré — commande ${order.orderNumber} — montant: ${dto.amount} TND (${payment.paymentMethod})`,
       );
 
       return payment;

@@ -110,6 +110,7 @@ export interface CreateOrderPaymentDto {
 
 export interface CreateDepositDto {
   amount: number;
+  paymentMethod?: PaymentMethod;
   notes?: string;
 }
 

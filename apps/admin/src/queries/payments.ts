@@ -1,7 +1,7 @@
 import { orderPaymentsService, ordersService } from "@/services/orders";
 import type { ApplyDiscountDto, CreateDepositDto, CreateOrderPaymentDto, Order, OrderPayment } from "@/types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { orderKeys } from "./orders";
+import { dashboardKeys, orderKeys } from "./orders";
 
 export const paymentKeys = {
   all: ["payments"] as const,
@@ -20,9 +20,10 @@ export function useRecordPayment(orderId: string) {
   const queryClient = useQueryClient();
   return useMutation<OrderPayment, Error, CreateOrderPaymentDto>({
     mutationFn: (dto) => orderPaymentsService.recordPayment(orderId, dto),
-    onSuccess: () => {
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: paymentKeys.byOrder(orderId) });
-      queryClient.invalidateQueries({ queryKey: orderKeys.detail(orderId) });
+      queryClient.invalidateQueries({ queryKey: orderKeys.all });
+      queryClient.invalidateQueries({ queryKey: [...dashboardKeys.all, "daily-payments"] });
     },
   });
 }
@@ -31,9 +32,10 @@ export function useRecordDeposit(orderId: string) {
   const queryClient = useQueryClient();
   return useMutation<OrderPayment, Error, CreateDepositDto>({
     mutationFn: (dto) => orderPaymentsService.recordDeposit(orderId, dto),
-    onSuccess: () => {
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: paymentKeys.byOrder(orderId) });
-      queryClient.invalidateQueries({ queryKey: orderKeys.detail(orderId) });
+      queryClient.invalidateQueries({ queryKey: orderKeys.all });
+      queryClient.invalidateQueries({ queryKey: [...dashboardKeys.all, "daily-payments"] });
     },
   });
 }
@@ -42,8 +44,9 @@ export function useApplyDiscount(orderId: string) {
   const queryClient = useQueryClient();
   return useMutation<Order, Error, ApplyDiscountDto>({
     mutationFn: (dto) => ordersService.applyDiscount(orderId, dto),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: orderKeys.detail(orderId) });
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: orderKeys.all });
+      queryClient.invalidateQueries({ queryKey: [...dashboardKeys.all, "daily-payments"] });
     },
   });
 }
