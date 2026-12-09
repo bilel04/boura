@@ -98,7 +98,7 @@ postgres('Confirmation sur PostgreSQL', () => {
     await expect(categoryService.update(category.id, { isActive: false })).rejects.toThrow('2 bouquets');
     expect((await categoryService.findOne(category.id)).isActive).toBe(true);
 
-    const inactive = await db.manager.save(Category, { name: 'Archivée', isActive: false });
+    const inactive = await categoryService.create({ name: 'Archivée', isActive: false });
     await expect(catalog.create({
       categoryId: inactive.id, name: 'Bouquet hors catalogue', description: 'Catégorie indisponible',
       price: 20,
