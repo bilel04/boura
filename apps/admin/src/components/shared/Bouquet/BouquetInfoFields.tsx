@@ -135,8 +135,8 @@ export function BouquetInfoFields({ form }: BouquetInfoFieldsProps) {
               </FormControl>
               <SelectContent>
                 {categories.map((cat) => (
-                  <SelectItem key={cat.id} value={cat.id}>
-                    {cat.name}
+                  <SelectItem key={cat.id} value={cat.id} disabled={!cat.isActive && field.value !== cat.id}>
+                    {cat.name}{!cat.isActive ? " (inactive)" : ""}
                   </SelectItem>
                 ))}
               </SelectContent>

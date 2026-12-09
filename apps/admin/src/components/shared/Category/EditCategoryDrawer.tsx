@@ -1,14 +1,14 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Tag } from "lucide-react";
 import { toast } from "sonner";
 import {
   Drawer,
   DrawerContent,
   DrawerHeader,
+  DrawerDescription,
   DrawerTitle,
   DrawerFooter,
   DrawerClose,
@@ -38,9 +38,13 @@ interface EditCategoryDrawerProps {
   readonly onClose: () => void;
 }
 
-export function EditCategoryDrawer({ category, onClose }: EditCategoryDrawerProps) {
+export function EditCategoryDrawer({
+  category,
+  onClose,
+}: EditCategoryDrawerProps) {
   const open = Boolean(category);
   const mutation = useUpdateCategory();
+  const locked = useRef(false);
 
   const form = useForm<UpdateCategoryInput, unknown, UpdateCategoryDto>({
     resolver: zodResolver(updateCategorySchema),
@@ -59,13 +63,17 @@ export function EditCategoryDrawer({ category, onClose }: EditCategoryDrawerProp
   }, [category, form]);
 
   function handleSubmit(dto: UpdateCategoryDto) {
-    if (!category) return;
+    if (!category || locked.current) return;
+    locked.current = true;
     mutation.mutate(
       { id: category.id, dto },
       {
+        onSettled: () => {
+          locked.current = false;
+        },
         onSuccess: (updated) => {
           toast.success(`"${updated.name}" mise à jour avec succès`);
-          mutation.reset();
+          locked.current = false;
           onClose();
         },
       },
@@ -73,47 +81,39 @@ export function EditCategoryDrawer({ category, onClose }: EditCategoryDrawerProp
   }
 
   function handleClose() {
-    if (mutation.isPending) return;
+    if (locked.current) return;
     mutation.reset();
     onClose();
   }
 
-  const errorMessage =
-    mutation.isError
-      ? mutation.error instanceof Error
-        ? mutation.error.message
-        : "Une erreur est survenue."
-      : null;
+  const errorMessage = mutation.isError
+    ? mutation.error instanceof Error
+      ? mutation.error.message
+      : "Une erreur est survenue."
+    : null;
 
   return (
-    <Drawer open={open} onOpenChange={(v) => { if (!v) handleClose(); }}>
-      <DrawerContent>
+    <Drawer
+      open={open}
+      onOpenChange={(v) => {
+        if (!v) handleClose();
+      }}
+    >
+      <DrawerContent className="bg-herbier-canvas">
         <div className="mx-auto w-full max-w-md">
           <DrawerHeader className="text-left pb-2">
-            <div
-              className="flex items-center gap-3 mb-1"
-              style={{ animation: "fade-in-up 0.3s ease both" }}
-            >
-              <div className="rounded-full bg-teal-50 p-2">
-                <Tag
-                  className="h-5 w-5 text-[#277475]"
-                  style={{ animation: "scale-in 0.3s ease both" }}
-                />
-              </div>
-              <div>
-                <DrawerTitle className="text-[#277475]">
-                  Modifier la catégorie
-                </DrawerTitle>
-                <p className="text-xs text-gray-400 mt-0.5">
-                  {category?.name}
-                </p>
-              </div>
-            </div>
+            <DrawerTitle className="text-2xl text-primary">
+              Modifier la catégorie
+            </DrawerTitle>
+            <DrawerDescription>{category?.name}</DrawerDescription>
           </DrawerHeader>
 
           <div
             className="px-4 pb-2 overflow-y-auto max-h-[72vh]"
-            style={{ animation: "fade-in-up 0.3s ease both", animationDelay: "0.1s" }}
+            style={{
+              animation: "fade-in-up 0.3s ease both",
+              animationDelay: "0.1s",
+            }}
           >
             <Form {...form}>
               <form
@@ -147,7 +147,11 @@ export function EditCategoryDrawer({ category, onClose }: EditCategoryDrawerProp
                     <FormItem>
                       <FormLabel>Nom</FormLabel>
                       <FormControl>
-                        <Input placeholder="Ex : Roses" {...field} />
+                        <Input
+                          className="min-h-11 border-herbier-field"
+                          placeholder="Ex : Roses"
+                          {...field}
+                        />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -162,7 +166,11 @@ export function EditCategoryDrawer({ category, onClose }: EditCategoryDrawerProp
                     <FormItem>
                       <FormLabel>Slug (URL)</FormLabel>
                       <FormControl>
-                        <Input placeholder="ex: roses" {...field} />
+                        <Input
+                          className="min-h-11 border-herbier-field"
+                          placeholder="ex: roses"
+                          {...field}
+                        />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -179,7 +187,7 @@ export function EditCategoryDrawer({ category, onClose }: EditCategoryDrawerProp
                       <FormControl>
                         <Textarea
                           placeholder="Ex : Bouquets à base de roses fraîches..."
-                          className="resize-none"
+                          className="resize-none border-herbier-field"
                           rows={3}
                           {...field}
                         />
@@ -190,14 +198,16 @@ export function EditCategoryDrawer({ category, onClose }: EditCategoryDrawerProp
                 />
 
                 {errorMessage && (
-                  <p className="text-xs text-red-500">{errorMessage}</p>
+                  <p role="alert" className="text-sm text-destructive">
+                    {errorMessage}
+                  </p>
                 )}
 
                 <DrawerFooter className="px-0 pt-2">
                   <Button
                     type="submit"
                     disabled={mutation.isPending}
-                    className="bg-[#277475] hover:bg-[#1f5e5f] text-white w-full"
+                    className="min-h-11 w-full rounded-full"
                   >
                     {mutation.isPending ? "Enregistrement..." : "Enregistrer"}
                   </Button>
@@ -207,7 +217,7 @@ export function EditCategoryDrawer({ category, onClose }: EditCategoryDrawerProp
                       variant="outline"
                       onClick={handleClose}
                       disabled={mutation.isPending}
-                      className="w-full mb-6"
+                      className="mb-6 min-h-11 w-full rounded-full"
                     >
                       Annuler
                     </Button>

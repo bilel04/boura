@@ -2,6 +2,7 @@ import { z } from "zod";
 
 // Le slug est généré par l'API et ne change plus : il sert aux liens de filtre.
 export const colorSchema = z.object({
+  isActive: z.boolean().optional(),
   name: z
     .string()
     .trim()

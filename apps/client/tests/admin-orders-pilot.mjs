@@ -26,7 +26,11 @@ const browser = await chromium.launch();
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   const drafts = [];
-  const category = { id: "2c09c5b1-e244-4aa5-a284-73e048666f13", name: "Anniversaire", slug: "anniversaire", isActive: true };
+  const category = { id: "2c09c5b1-e244-4aa5-a284-73e048666f13", name: "Anniversaire", slug: "anniversaire", isActive: true, bouquetCount: 2 };
+  const colors = [{ id: "rose-color", name: "Rose", slug: "rose", hex: "#E9A9B8", displayOrder: 3, isActive: true, bouquetCount: 2 }];
+  let categoryDeletes = 0;
+  let colorDeletes = 0;
+  const colorWrites = [];
   const componentId = "091d26d7-e7b9-4690-a3a1-8415c4af9c78";
   let catalog = [{
     id: "winter", name: "Jasmin d’hiver", description: "Bouquet de fleurs de saison", effectivePrice: 75, compareAtPrice: 95,
@@ -52,6 +56,30 @@ try {
     const url = new URL(route.request().url());
     let data = [];
     if (url.pathname.endsWith("/admin/categories")) return route.fulfill({ json: [category] });
+    if (url.pathname.endsWith("/admin/categories/" + category.id + "/deactivate-check")) return route.fulfill({
+      json: { canDeactivate: false, bouquetCount: 2, message: "Impossible de désactiver cette catégorie : 2 bouquets sont liés à cette catégorie." },
+    });
+    if (url.pathname.endsWith("/admin/categories/" + category.id + "/bouquets")) return route.fulfill({
+      json: [{ id: "winter", name: "Jasmin d’hiver", status: "out_of_stock", price: 75 }],
+    });
+    if (url.pathname.endsWith("/admin/categories/" + category.id) && route.request().method() === "DELETE") {
+      categoryDeletes++;
+      return route.fulfill({ status: 409, json: { message: "Catégorie utilisée" } });
+    }
+    if (url.pathname.endsWith("/admin/colors/rose-color") && route.request().method() === "DELETE") {
+      colorDeletes++;
+      return route.fulfill({ status: 409, json: { message: "Impossible de désactiver Rose : 2 bouquets la portent." } });
+    }
+    if (url.pathname.endsWith("/admin/colors")) {
+      if (route.request().method() === "POST") {
+        const body = route.request().postDataJSON();
+        colorWrites.push(body);
+        const saved = { ...body, id: "mauve", slug: "mauve", displayOrder: 4, bouquetCount: 0 };
+        colors.push(saved);
+        return route.fulfill({ json: saved });
+      }
+      return route.fulfill({ json: colors });
+    }
     if (url.pathname.endsWith("/admin/bouquets/winter") && route.request().method() === "DELETE") {
       catalog = catalog.map(item => item.id === "winter" ? { ...item, status: "out_of_stock" } : item);
       return route.fulfill({ json: { message: "Bouquet mis en rupture" } });
@@ -375,6 +403,45 @@ try {
   await expect(cards).toContainText("Bouquet de recette");
   expect(bouquetWrites).toHaveLength(1);
   expect(bouquetWrites[0]).toMatchObject({ price: 50, compareAtPrice: 65, compositions: [{ productId: componentId, quantity: 3 }] });
+
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto(origin + "/categories");
+  const categories = page.getByRole("list", { name: "Catégories du catalogue" });
+  await expect(categories).toContainText("Anniversaire");
+  await page.getByRole("button", { name: "Liste", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Liste", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.screenshot({ path: "pilot-captures/categories-bureau.png", fullPage: true });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await categories.getByRole("button", { name: "Désactiver Anniversaire" }).click();
+  const categoryRefusal = page.getByRole("alertdialog", { name: "Désactivation impossible" });
+  await expect(categoryRefusal).toContainText("2 bouquets");
+  expect(categoryDeletes).toBe(0);
+  await categoryRefusal.getByRole("button", { name: "Voir les bouquets" }).click();
+  const linkedBouquets = page.getByRole("dialog", { name: "Bouquets · Anniversaire" });
+  await expect(linkedBouquets).toContainText("75,000 TND");
+  await page.screenshot({ path: "pilot-captures/categorie-bouquets-mobile.png" });
+
+  await page.goto(origin + "/colors");
+  const colorsList = page.getByRole("list", { name: "Couleurs du catalogue" });
+  await expect(colorsList).toContainText("#E9A9B8");
+  await colorsList.getByRole("button", { name: "Désactiver Rose" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Désactiver", exact: true }).click();
+  const colorRefusal = page.getByRole("alertdialog", { name: "Désactivation impossible" });
+  await expect(colorRefusal).toContainText("2 bouquets la portent");
+  expect(colorDeletes).toBe(1);
+  await page.screenshot({ path: "pilot-captures/couleur-refus-mobile.png" });
+  await colorRefusal.getByRole("button", { name: "Compris" }).click();
+
+  await page.getByRole("button", { name: "Nouvelle couleur" }).click();
+  const colorDrawer = page.getByRole("dialog", { name: "Nouvelle couleur" });
+  await colorDrawer.getByLabel("Nom", { exact: true }).fill("Mauve");
+  await colorDrawer.getByLabel("Code couleur", { exact: true }).fill("#8C6D8F");
+  await colorDrawer.getByLabel("Couleur active", { exact: true }).uncheck();
+  await colorDrawer.getByRole("button", { name: "Créer la couleur" }).click();
+  await expect(colorDrawer).toBeHidden();
+  await expect(colorsList.getByRole("listitem").filter({ hasText: "Mauve" })).toContainText("Inactif");
+  expect(colorWrites).toEqual([{ name: "Mauve", hex: "#8C6D8F", isActive: false }]);
 } finally {
   await browser.close();
   authApi.close();

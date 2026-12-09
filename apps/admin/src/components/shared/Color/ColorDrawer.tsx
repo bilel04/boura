@@ -1,14 +1,14 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Palette } from "lucide-react";
 import { toast } from "sonner";
 import {
   Drawer,
   DrawerContent,
   DrawerHeader,
+  DrawerDescription,
   DrawerTitle,
   DrawerFooter,
   DrawerClose,
@@ -36,6 +36,7 @@ const DEFAULT_VALUES: ColorInput = {
   name: "",
   hex: "#277475",
   displayOrder: undefined,
+  isActive: true,
 };
 
 const HEX_PATTERN = /^#[0-9a-fA-F]{6}$/;
@@ -51,6 +52,7 @@ export function ColorDrawer({ open, color, onClose }: ColorDrawerProps) {
   const createMutation = useCreateColor();
   const updateMutation = useUpdateColor();
   const mutation = color ? updateMutation : createMutation;
+  const locked = useRef(false);
 
   const form = useForm<ColorInput, unknown, ColorDto>({
     resolver: zodResolver(colorSchema),
@@ -67,7 +69,13 @@ export function ColorDrawer({ open, color, onClose }: ColorDrawerProps) {
   }, [open, color, form]);
 
   function handleSubmit(dto: ColorDto) {
+    if (locked.current) return;
+    locked.current = true;
+    const onSettled = () => {
+      locked.current = false;
+    };
     const onSuccess = (saved: Color) => {
+      locked.current = false;
       toast.success(
         color
           ? `"${saved.name}" mise à jour avec succès`
@@ -76,16 +84,15 @@ export function ColorDrawer({ open, color, onClose }: ColorDrawerProps) {
       handleClose(true);
     };
     if (color) {
-      updateMutation.mutate({ id: color.id, dto }, { onSuccess });
+      updateMutation.mutate({ id: color.id, dto }, { onSuccess, onSettled });
     } else {
-      createMutation.mutate(dto, { onSuccess });
+      createMutation.mutate(dto, { onSuccess, onSettled });
     }
   }
 
   function handleClose(force = false) {
-    if (mutation.isPending && !force) return;
-    createMutation.reset();
-    updateMutation.reset();
+    if (locked.current && !force) return;
+
     onClose();
   }
 
@@ -103,28 +110,15 @@ export function ColorDrawer({ open, color, onClose }: ColorDrawerProps) {
         if (!v) handleClose();
       }}
     >
-      <DrawerContent>
+      <DrawerContent className="bg-herbier-canvas">
         <div className="mx-auto w-full max-w-md">
           <DrawerHeader className="text-left pb-2">
-            <div
-              className="flex items-center gap-3 mb-1"
-              style={{ animation: "fade-in-up 0.3s ease both" }}
-            >
-              <div className="rounded-full bg-teal-50 p-2">
-                <Palette
-                  className="h-5 w-5 text-[#277475]"
-                  style={{ animation: "scale-in 0.3s ease both" }}
-                />
-              </div>
-              <div>
-                <DrawerTitle className="text-[#277475]">
-                  {color ? "Modifier la couleur" : "Nouvelle couleur"}
-                </DrawerTitle>
-                {color && (
-                  <p className="text-xs text-gray-400 mt-0.5">{color.name}</p>
-                )}
-              </div>
-            </div>
+            <DrawerTitle className="text-2xl text-primary">
+              {color ? "Modifier la couleur" : "Nouvelle couleur"}
+            </DrawerTitle>
+            <DrawerDescription>
+              {color?.name ?? "Renseignez le nom et le code de la couleur."}
+            </DrawerDescription>
           </DrawerHeader>
 
           <div
@@ -146,7 +140,11 @@ export function ColorDrawer({ open, color, onClose }: ColorDrawerProps) {
                     <FormItem>
                       <FormLabel>Nom</FormLabel>
                       <FormControl>
-                        <Input placeholder="Ex : Rose poudré" {...field} />
+                        <Input
+                          className="min-h-11 border-herbier-field"
+                          placeholder="Ex : Rose poudré"
+                          {...field}
+                        />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -167,13 +165,13 @@ export function ColorDrawer({ open, color, onClose }: ColorDrawerProps) {
                           onChange={(e) =>
                             field.onChange(e.target.value.toUpperCase())
                           }
-                          className="h-10 w-12 cursor-pointer rounded-md border border-gray-200 bg-white p-1"
+                          className="min-h-11 w-12 cursor-pointer rounded-md border border-gray-200 bg-white p-1"
                         />
                         <FormControl>
                           <Input
                             placeholder="#C62828"
                             maxLength={7}
-                            className="font-mono uppercase"
+                            className="min-h-11 border-herbier-field font-mono uppercase"
                             {...field}
                           />
                         </FormControl>
@@ -196,6 +194,7 @@ export function ColorDrawer({ open, color, onClose }: ColorDrawerProps) {
                       <FormLabel>Ordre d&apos;affichage</FormLabel>
                       <FormControl>
                         <Input
+                          className="min-h-11 border-herbier-field"
                           type="number"
                           min={0}
                           step={1}
@@ -218,17 +217,41 @@ export function ColorDrawer({ open, color, onClose }: ColorDrawerProps) {
                   )}
                 />
 
+                {!color && (
+                  <FormField
+                    control={form.control}
+                    name="isActive"
+                    render={({ field }) => (
+                      <label className="flex min-h-11 items-center gap-2 text-sm font-medium">
+                        <input
+                          type="checkbox"
+                          checked={field.value ?? true}
+                          onChange={(event) =>
+                            field.onChange(event.target.checked)
+                          }
+                        />
+                        Couleur active
+                      </label>
+                    )}
+                  />
+                )}
                 {errorMessage && (
-                  <p className="text-xs text-red-500">{errorMessage}</p>
+                  <p role="alert" className="text-sm text-destructive">
+                    {errorMessage}
+                  </p>
                 )}
 
                 <DrawerFooter className="px-0 pt-2">
                   <Button
                     type="submit"
                     disabled={mutation.isPending}
-                    className="bg-[#277475] hover:bg-[#1f5e5f] text-white w-full"
+                    className="min-h-11 w-full rounded-full"
                   >
-                    {mutation.isPending ? "Enregistrement..." : "Enregistrer"}
+                    {mutation.isPending
+                      ? "Enregistrement…"
+                      : color
+                        ? "Enregistrer"
+                        : "Créer la couleur"}
                   </Button>
                   <DrawerClose asChild>
                     <Button
@@ -236,7 +259,7 @@ export function ColorDrawer({ open, color, onClose }: ColorDrawerProps) {
                       variant="outline"
                       onClick={() => handleClose()}
                       disabled={mutation.isPending}
-                      className="w-full mb-6"
+                      className="mb-6 min-h-11 w-full rounded-full"
                     >
                       Annuler
                     </Button>

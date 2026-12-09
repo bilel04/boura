@@ -133,18 +133,29 @@ export class CategoriesService {
   async findBouquetsByCategory(id: string): Promise<BouquetSummaryDto[]> {
     await this.findOne(id);
 
-    const bouquets = await this.bouquetsRepository.find({
-      where: { categoryId: id },
-      select: ['id', 'name', 'status', 'price', 'images'],
-      order: { name: 'ASC' },
-    });
+    const bouquets = await this.bouquetsRepository.createQueryBuilder('bouquet')
+      .select('bouquet.id', 'id')
+      .addSelect('bouquet.name', 'name')
+      .addSelect('bouquet.status', 'status')
+      .addSelect('bouquet.images', 'images')
+      .addSelect(effectivePriceSql('bouquet'), 'price')
+      .where('bouquet.categoryId = :id', { id })
+      .orderBy('bouquet.name', 'ASC')
+      .addOrderBy('bouquet.id', 'ASC')
+      .getRawMany<{
+        id: string;
+        name: string;
+        status: BouquetStatus;
+        images: Bouquet['images'];
+        price: string | null;
+      }>();
 
-    return bouquets.map((b) => ({
-      id: b.id,
-      name: b.name,
-      status: b.status,
-      price: b.price !== undefined && b.price !== null ? Number(b.price) : undefined,
-      thumbnailUrl: b.images?.thumbnail ?? b.images?.main,
+    return bouquets.map(bouquet => ({
+      id: bouquet.id,
+      name: bouquet.name,
+      status: bouquet.status,
+      price: bouquet.price == null ? undefined : Number(bouquet.price),
+      thumbnailUrl: bouquet.images?.thumbnail ?? bouquet.images?.main,
     }));
   }
 
@@ -239,6 +250,7 @@ export class CategoriesService {
       }
     }
 
+    if (updateCategoryDto.isActive === false) await this.assertNotUsed(category);
     await this.categoriesRepository.update(id, updateCategoryDto);
 
     return this.findOne(id);
@@ -247,8 +259,19 @@ export class CategoriesService {
   async remove(id: string): Promise<{ message: string }> {
     const category = await this.findOne(id);
 
+    await this.assertNotUsed(category);
+
+    await this.categoriesRepository.update(id, { isActive: false });
+    this.logger.log(`Catégorie désactivée: "${category.name}" (ID: ${id})`);
+
+    return {
+      message: `Catégorie "${category.name}" désactivée avec succès`,
+    };
+  }
+
+  private async assertNotUsed(category: Category): Promise<void> {
     const bouquetCount = await this.bouquetsRepository.count({
-      where: { categoryId: id },
+      where: { categoryId: category.id },
     });
 
     if (bouquetCount > 0) {
@@ -257,12 +280,6 @@ export class CategoriesService {
       );
     }
 
-    await this.categoriesRepository.update(id, { isActive: false });
-    this.logger.log(`Catégorie désactivée: "${category.name}" (ID: ${id})`);
-
-    return {
-      message: `Catégorie "${category.name}" désactivée avec succès`,
-    };
   }
 
   async isSlugAvailable(slug: string, excludeId?: string): Promise<boolean> {

@@ -1,13 +1,14 @@
 "use client";
 
+import { useRef } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Tag } from "lucide-react";
 import { toast } from "sonner";
 import {
   Drawer,
   DrawerContent,
   DrawerHeader,
+  DrawerDescription,
   DrawerTitle,
   DrawerFooter,
   DrawerClose,
@@ -41,6 +42,7 @@ const DEFAULT_VALUES: CreateCategoryInput = {
   slug: "",
   description: "",
   imageUrl: "",
+  isActive: true,
 };
 
 function slugPreview(name: string): string {
@@ -55,8 +57,12 @@ function slugPreview(name: string): string {
     .replace(/^-|-$/g, "");
 }
 
-export function CreateCategoryDrawer({ open, onClose }: CreateCategoryDrawerProps) {
+export function CreateCategoryDrawer({
+  open,
+  onClose,
+}: CreateCategoryDrawerProps) {
   const mutation = useCreateCategory();
+  const locked = useRef(false);
 
   const form = useForm<CreateCategoryInput, unknown, CreateCategoryDto>({
     resolver: zodResolver(createCategorySchema),
@@ -67,59 +73,58 @@ export function CreateCategoryDrawer({ open, onClose }: CreateCategoryDrawerProp
   const slugValue = form.watch("slug");
 
   function handleSubmit(dto: CreateCategoryDto) {
+    if (locked.current) return;
+    locked.current = true;
     mutation.mutate(dto, {
+      onSettled: () => {
+        locked.current = false;
+      },
       onSuccess: (category) => {
         toast.success(`"${category.name}" créée avec succès`);
         form.reset(DEFAULT_VALUES);
-        mutation.reset();
+        locked.current = false;
         onClose();
       },
     });
   }
 
   function handleClose() {
-    if (mutation.isPending) return;
+    if (locked.current) return;
     form.reset(DEFAULT_VALUES);
     mutation.reset();
     onClose();
   }
 
-  const errorMessage =
-    mutation.isError
-      ? mutation.error instanceof Error
-        ? mutation.error.message
-        : "Une erreur est survenue."
-      : null;
+  const errorMessage = mutation.isError
+    ? mutation.error instanceof Error
+      ? mutation.error.message
+      : "Une erreur est survenue."
+    : null;
 
   return (
-    <Drawer open={open} onOpenChange={(v) => { if (!v) handleClose(); }}>
-      <DrawerContent>
+    <Drawer
+      open={open}
+      onOpenChange={(v) => {
+        if (!v) handleClose();
+      }}
+    >
+      <DrawerContent className="bg-herbier-canvas">
         <div className="mx-auto w-full max-w-md">
           <DrawerHeader className="text-left pb-2">
-            <div
-              className="flex items-center gap-3 mb-1"
-              style={{ animation: "fade-in-up 0.3s ease both" }}
-            >
-              <div className="rounded-full bg-teal-50 p-2">
-                <Tag
-                  className="h-5 w-5 text-[#277475]"
-                  style={{ animation: "scale-in 0.3s ease both" }}
-                />
-              </div>
-              <div>
-                <DrawerTitle className="text-[#277475]">
-                  Nouvelle catégorie
-                </DrawerTitle>
-                <p className="text-xs text-gray-400 mt-0.5">
-                  Visible sur le catalogue après activation
-                </p>
-              </div>
-            </div>
+            <DrawerTitle className="text-2xl text-primary">
+              Nouvelle catégorie
+            </DrawerTitle>
+            <DrawerDescription>
+              Renseignez le nom de la catégorie.
+            </DrawerDescription>
           </DrawerHeader>
 
           <div
             className="px-4 pb-2 overflow-y-auto max-h-[72vh]"
-            style={{ animation: "fade-in-up 0.3s ease both", animationDelay: "0.1s" }}
+            style={{
+              animation: "fade-in-up 0.3s ease both",
+              animationDelay: "0.1s",
+            }}
           >
             <Form {...form}>
               <form
@@ -153,7 +158,11 @@ export function CreateCategoryDrawer({ open, onClose }: CreateCategoryDrawerProp
                     <FormItem>
                       <FormLabel>Nom</FormLabel>
                       <FormControl>
-                        <Input placeholder="Ex : Roses" {...field} />
+                        <Input
+                          className="min-h-11 border-herbier-field"
+                          placeholder="Ex : Roses"
+                          {...field}
+                        />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -168,14 +177,14 @@ export function CreateCategoryDrawer({ open, onClose }: CreateCategoryDrawerProp
                     <FormItem>
                       <FormLabel>Slug (URL)</FormLabel>
                       <FormControl>
-                        <Input
-                          placeholder="ex: roses (optionnel)"
-                          {...field}
-                        />
+                        <Input placeholder="ex: roses (optionnel)" {...field} />
                       </FormControl>
                       {!slugValue && nameValue && (
                         <p className="text-[10px] text-gray-400">
-                          Généré automatiquement → <span className="font-mono">{slugPreview(nameValue)}</span>
+                          Généré automatiquement →{" "}
+                          <span className="font-mono">
+                            {slugPreview(nameValue)}
+                          </span>
                         </p>
                       )}
                       <FormMessage />
@@ -193,7 +202,7 @@ export function CreateCategoryDrawer({ open, onClose }: CreateCategoryDrawerProp
                       <FormControl>
                         <Textarea
                           placeholder="Ex : Bouquets à base de roses fraîches..."
-                          className="resize-none"
+                          className="resize-none border-herbier-field"
                           rows={3}
                           {...field}
                         />
@@ -203,15 +212,34 @@ export function CreateCategoryDrawer({ open, onClose }: CreateCategoryDrawerProp
                   )}
                 />
 
+                <FormField
+                  control={form.control}
+                  name="isActive"
+                  render={({ field }) => (
+                    <label className="flex min-h-11 items-center gap-2 text-sm font-medium">
+                      <input
+                        type="checkbox"
+                        checked={field.value ?? true}
+                        onChange={(event) =>
+                          field.onChange(event.target.checked)
+                        }
+                      />
+                      Catégorie active
+                    </label>
+                  )}
+                />
+
                 {errorMessage && (
-                  <p className="text-xs text-red-500">{errorMessage}</p>
+                  <p role="alert" className="text-sm text-destructive">
+                    {errorMessage}
+                  </p>
                 )}
 
                 <DrawerFooter className="px-0 pt-2">
                   <Button
                     type="submit"
                     disabled={mutation.isPending}
-                    className="bg-[#277475] hover:bg-[#1f5e5f] text-white w-full"
+                    className="min-h-11 w-full rounded-full"
                   >
                     {mutation.isPending ? "Création..." : "Créer la catégorie"}
                   </Button>
@@ -221,7 +249,7 @@ export function CreateCategoryDrawer({ open, onClose }: CreateCategoryDrawerProp
                       variant="outline"
                       onClick={handleClose}
                       disabled={mutation.isPending}
-                      className="w-full mb-6"
+                      className="mb-6 min-h-11 w-full rounded-full"
                     >
                       Annuler
                     </Button>
