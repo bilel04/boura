@@ -206,7 +206,7 @@ function RecordPaymentDialog({
               disabled={pending}
               onClick={close}
             >
-              {verifyEntry ? "Voir l’historique" : "Fermer"}
+              {verifyEntry ? "Retour à la fiche" : "Fermer"}
             </Button>
             {!verifyEntry && (
               <Button

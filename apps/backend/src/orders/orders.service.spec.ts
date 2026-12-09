@@ -295,6 +295,7 @@ describe('OrdersService', () => {
       await service.applyDiscount('order-uuid', { discountAmount: 30 });
 
       expect(mockOrdersRepo.update).toHaveBeenCalledWith(
+        Order,
         'order-uuid',
         expect.objectContaining({ discountAmount: 30, finalAmount: 180 }),
       );
@@ -308,6 +309,7 @@ describe('OrdersService', () => {
       await service.applyDiscount('order-uuid', { discountAmount: 50 });
 
       expect(mockOrdersRepo.update).toHaveBeenCalledWith(
+        Order,
         'order-uuid',
         expect.objectContaining({ finalAmount: 0 }),
       );
@@ -332,6 +334,7 @@ describe('OrdersService', () => {
       expect(mockOrdersRepo.update).not.toHaveBeenCalled();
       await service.applyDiscount('order-uuid', { discountAmount: 25 });
       expect(mockOrdersRepo.update).toHaveBeenCalledWith(
+        Order,
         'order-uuid', expect.objectContaining({ finalAmount: 70, paymentStatus: PaymentStatus.PAID }),
       );
     });
