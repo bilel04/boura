@@ -1,4 +1,4 @@
-export type ShopInfoKey = "phone" | "email" | "address" | "hours" | "instagram" | "facebook";
+export type ShopInfoKey = "openingAnnouncement" | "phone" | "email" | "address" | "hours" | "instagram" | "facebook";
 
 export type ShopInfo = Record<ShopInfoKey, string>;
 

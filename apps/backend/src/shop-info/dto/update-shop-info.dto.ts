@@ -9,6 +9,11 @@ const FACEBOOK_URL = /^https:\/\/((www|m)\.)?(facebook\.com|fb\.com)\/\S+$/i;
 
 /** Chaque champ est optionnel ; `null` rétablit la valeur par défaut. */
 export class UpdateShopInfoDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  openingAnnouncement?: string | null;
+
   // Ramené à `+216 27 273 760` avant validation ; une saisie non reconnue reste telle quelle et échoue
   @IsOptional()
   @Transform(({ value }: { value: unknown }) =>

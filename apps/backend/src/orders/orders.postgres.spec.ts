@@ -1,3 +1,11 @@
+import { BouquetsService } from '../bouquets/bouquets.service';
+import { Bouquet, BouquetStatus } from '../bouquets/entities/bouquet.entity';
+import { BouquetComposition } from '../bouquets/entities/bouquet-composition.entity';
+import { Category } from '../categories/entities/category.entity';
+import { Color } from '../colors/entities/color.entity';
+import { Setting } from '../settings/entities/setting.entity';
+import { SettingsService } from '../settings/settings.service';
+import { PaymentStatus } from './enums/payment-status.enum';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { ConfigService } from '@nestjs/config';
@@ -11,7 +19,7 @@ import { Product } from '../products/entities/product.entity';
 import { StockMovement } from '../products/entities/stock-movements/stock-movements.entity';
 import { OrderPayment } from './entities/order-payment.entity';
 import { OrderItem, ProductType } from './entities/order-item.entity';
-import { DeliveryType, Order, OrderStatus } from './entities/order.entity';
+import { DeliveryType, Order, OrderSource, OrderStatus } from './entities/order.entity';
 import { OrdersService } from './orders.service';
 
 const url = process.env.BOURA_TEST_DATABASE_URL;
@@ -51,6 +59,46 @@ postgres('Confirmation sur PostgreSQL', () => {
       try { await db.query(`DROP SCHEMA "${schema}" CASCADE`); }
       finally { await db.destroy(); }
     }
+  });
+
+  it('a phone pickup sells the promoted bouquet at its displayed price and debits its composition once', async () => {
+    const catalog = new BouquetsService(
+      db.getRepository(Bouquet), db.getRepository(BouquetComposition),
+      db.getRepository(Product), db.getRepository(Category),
+      new SettingsService(db.getRepository(Setting)), db.getRepository(Color),
+    );
+    const category = await db.manager.save(db.manager.create(Category, { name: 'Fleurs de saison' }));
+    const rose = await db.manager.save(Product, {
+      name: 'Rose rose', description: '', price: 5, stockQuantity: 12, stockAlertThreshold: 0,
+    });
+    const bouquet = await catalog.create({
+      categoryId: category.id, name: 'Rose de décembre', description: 'Trois roses de saison',
+      price: 25, compareAtPrice: 30, status: BouquetStatus.AVAILABLE,
+      compositions: [{ productId: rose.id, quantity: 3 }],
+    });
+    const detail = await catalog.findBySlug(bouquet.slug!);
+    const { data: [match] } = await catalog.searchAdmin(detail.name, 1, 10);
+    expect(Number(detail.compareAtPrice)).toBe(30);
+    expect(detail.effectivePrice).toBe(25);
+    expect(match).toMatchObject({ id: bouquet.id, calculatedPrice: detail.effectivePrice });
+
+    const draft = await service.createDraft({
+      customerName: 'Client test', customerPhone: '20000000', deliveryDate: '2026-12-15',
+      deliveryType: DeliveryType.MAGASIN, orderSource: OrderSource.PHONE,
+    }, randomUUID());
+    const confirmation = {
+      items: [{ productType: ProductType.BOUQUET, bouquetId: match.id, bouquetName: match.name,
+        quantity: 2, unitPrice: match.calculatedPrice }],
+      paymentAmount: 50, paymentStatus: PaymentStatus.PAID,
+    };
+    const sale = await service.confirmDraftWithItems(draft.id, confirmation);
+    expect(sale.orderSource).toBe(OrderSource.PHONE);
+    expect(sale.status).toBe(OrderStatus.CONFIRMED);
+    expect(Number(sale.finalAmount)).toBe(50);
+    expect(Number(sale.paidAmount)).toBe(50);
+    await expect(service.confirmDraftWithItems(draft.id, confirmation)).rejects.toThrow();
+    expect(await db.manager.findOneByOrFail(Product, { id: rose.id })).toMatchObject({ stockQuantity: 6 });
+    expect(await db.manager.countBy(StockMovement, { productId: rose.id })).toBe(1);
   });
 
   async function pendingSale(stockQuantity: number) {
