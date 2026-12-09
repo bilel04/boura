@@ -176,7 +176,7 @@ try {
   const cashier = page.getByRole("dialog", { name: "Commande sur place" });
   await expect(cashier.getByLabel("Origine de la commande")).toHaveValue("MAGASIN");
   await cashier.getByLabel("Nom du client").fill("Cliente comptoir");
-  await cashier.getByLabel("Téléphone").fill("20334455");
+  await cashier.getByRole("textbox", { name: "Téléphone", exact: true }).fill("20334455");
   const next = cashier.getByRole("button", { name: "Continuer" });
   await next.click();
   await expect(cashier.getByLabel("Mode de remise")).toHaveValue("MAGASIN");
