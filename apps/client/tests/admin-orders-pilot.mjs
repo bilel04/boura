@@ -118,11 +118,11 @@ try {
   let paymentJournalLoads = 0;
   const stats = {
     today: { date: "2026-12-09", count: 14, orderDelta: 3, revenue: 125.5, delta: 20 },
-    pending: 5, toDeliverToday: 8, lowStockCount: 3, preparing: 2, ready: 1,
+    pending: 5, toDeliverToday: 8, lowStockCount: 1, preparing: 2, ready: 1,
     recentOrders: [order],
     weeklySales: Array.from({ length: 7 }, (_, index) => ({
       date: "2026-12-0" + (index + 3), day: ["jeu.", "ven.", "sam.", "dim.", "lun.", "mar.", "mer."][index],
-      orders: index === 6 ? 2 : 0, revenue: index === 6 ? 125.5 : 0,
+      orders: index === 6 ? 2 : 0, revenue: [80, 120, 0, 63.25, 90.5, 150, 125.5][index],
     })),
   };
   const journal = {
@@ -258,6 +258,11 @@ try {
       const items = search
         ? [{ ...product, id: componentId }, uncappedProduct].filter(candidate => candidate.name.toLowerCase().includes(search.toLowerCase()))
         : [product, uncappedProduct];
+      if (url.searchParams.get("lowStock") === "true") {
+        expect(url.searchParams.get("available")).toBe("true");
+        const alerts = items.filter(candidate => candidate.isAvailable && candidate.stockQuantity <= candidate.stockAlertThreshold);
+        return route.fulfill({ json: { data: alerts, total: alerts.length, totalPages: 1, page: 1, limit: 5 } });
+      }
       const data = url.searchParams.get("stockStatus") === "out_of_stock" ? [] : items;
       return route.fulfill({ json: { data, total: data.length, totalPages: 1, page: 1, limit: 5 } });
     }
@@ -326,16 +331,28 @@ try {
   await page.locator("button[type=submit]").click();
   await page.waitForURL("**/dashboard");
   await expect(page.getByRole("heading", { name: "Tableau de bord" })).toBeVisible();
+  const revenueKpi = page.locator("dl > div").filter({ hasText: "Revenus du jour" });
+  await expect(revenueKpi).toHaveCSS("background-color", "rgb(247, 220, 227)");
   const pendingKpi = page.locator("dl > div").filter({ hasText: "En attente" });
   await expect(pendingKpi).toContainText("5");
   await expect(page.getByText("3 de plus qu’hier", { exact: true })).toBeVisible();
+  const weeklySales = page.getByRole("region", { name: "Ventes de la semaine" });
+  await expect(weeklySales).toContainText("629,250 TND");
+  const days = weeklySales.getByRole("list", { name: "Encaissements sur sept jours" }).getByRole("listitem");
+  await expect(days).toHaveCount(7);
+  await expect(days.last()).toHaveAttribute("aria-current", "date");
+  await expect(days.last()).toContainText("125,500 TND");
   await expect(page.getByRole("table").getByText(order.customerName)).toBeVisible();
   await mkdir("pilot-captures", { recursive: true });
   await capture(page, "tableau-de-bord-bureau.png", true);
   expect(paymentJournalLoads).toBe(0);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole("list", { name: "Commandes récentes sur mobile" })).toContainText(order.customerName);
-  await page.getByRole("button", { name: "Voir le détail des revenus" }).click();
+  const revenueButton = page.getByRole("button", { name: "Voir le détail des revenus" });
+  await expectWithinViewport(revenueButton);
+  await capture(page, "tableau-de-bord-mobile.png", true);
+  await revenueButton.focus();
+  await page.keyboard.press("Enter");
   const revenue = page.getByRole("dialog", { name: "Revenus du jour" });
   await expect(revenue.getByRole("list", { name: "Encaissements du jour" }).getByRole("listitem")).toHaveCount(2);
   await expect(revenue.locator("dl")).toContainText("125,500 TND");
@@ -343,7 +360,14 @@ try {
   await expect(revenue).toContainText("Acompte · Espèces");
   expect(paymentJournalLoads).toBe(1);
   await capture(page, "revenus-mobile.png");
-  await revenue.getByRole("button", { name: "Fermer" }).click();
+  await page.keyboard.press("Escape");
+  await expect(revenue).toBeHidden();
+  await expect(revenueButton).toBeFocused();
+  await page.getByRole("link", { name: "À réapprovisionner" }).tap();
+  await expect(page).toHaveURL(/\/inventory\?lowStock=true$/);
+  const productsAtRisk = page.getByRole("list", { name: "Produits en stock" });
+  await expect(productsAtRisk).toContainText("Rose rouge");
+  await expect(productsAtRisk.getByText("Eucalyptus", { exact: true })).toHaveCount(0);
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(origin + "/orders");
   await expect(page.getByRole("table").getByText(order.customerName)).toBeVisible();
