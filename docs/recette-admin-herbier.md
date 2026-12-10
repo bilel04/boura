@@ -43,9 +43,9 @@ Utiliser une base de test avec 12 roses et un bouquet de trois roses, vendu 25,0
 | Tableau de bord et stock | Le tableau de bord regroupe ses indicateurs, met en avant les revenus et ouvre l’inventaire filtré depuis l’alerte de stock. Les produits dont le maximum est renseigné affichent une jauge sur ordinateur et mobile. Le statut reste indiqué par le texte et une icône. |
 | Commandes | La confirmation dispose de sa propre page avec deux étapes et un récapitulatif. Une commande qui a quitté le statut de précommande renvoie vers sa fiche. |
 | Réglages | Sur ordinateur, les sections se suivent et les champs du catalogue et des coordonnées se répartissent sur trois colonnes. L’action d’enregistrement est près du titre sur ordinateur et reste à portée de main pendant le défilement sur mobile. |
+| Notifications | Le panneau reste en haut à droite sur ordinateur. Sur mobile, le détail s’ouvre en bas de l’écran. Revenir à la liste rend le focus à la notification consultée. |
 
 Sur les couleurs du thème clair, le contraste vert profond sur rose poudré atteint 6,76:1. La bordure mauve sur fond ivoire atteint 3,86:1. Ces mesures portent sur ces paires de couleurs.
-| Notifications | Le panneau reste en haut à droite sur ordinateur. Sur mobile, le détail s’ouvre en bas de l’écran. Revenir à la liste rend le focus à la notification consultée. |
 
 ## Validation en boutique
 
