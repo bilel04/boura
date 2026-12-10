@@ -1,0 +1,159 @@
+"use client";
+
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { ApiError } from "@/lib/api/axios";
+import { STATUS_TRANSITIONS } from "@/lib/order-status.config";
+import { useUpdateOrderStatus } from "@/queries/orders";
+import type { Order, OrderStatus } from "@/types";
+import { ArrowRight, Package } from "lucide-react";
+import Link from "next/link";
+import { useRef, useState } from "react";
+import { toast } from "sonner";
+
+const actionLabel: Partial<Record<OrderStatus, string>> = {
+  CONFIRMED: "Confirmer la commande",
+  PREPARING: "Passer en préparation",
+  READY: "Marquer prête à livrer",
+  DELIVERED: "Marquer comme livrée",
+};
+
+export function OrderStatusActions({ order }: { readonly order: Order }) {
+  const mutation = useUpdateOrderStatus(order.id);
+  const [confirmCancel, setConfirmCancel] = useState(false);
+  const [error, setError] = useState("");
+  const locked = useRef(false);
+  const cancelTrigger = useRef<HTMLButtonElement>(null);
+  const available = STATUS_TRANSITIONS[order.status];
+  const next = available.find((status) => status !== "CANCELLED");
+
+  if (available.length === 0) return null;
+
+  function closeCancellation() {
+    if (locked.current) return;
+    setConfirmCancel(false);
+    setError("");
+  }
+
+  async function changeStatus(status: OrderStatus) {
+    if (locked.current || !available.includes(status)) return;
+    locked.current = true;
+    setError("");
+    try {
+      await mutation.mutateAsync({ status });
+      setConfirmCancel(false);
+      toast.success(
+        status === "CANCELLED"
+          ? "Commande annulée"
+          : "Statut de la commande mis à jour",
+      );
+    } catch (cause) {
+      setError(
+        cause instanceof ApiError &&
+          cause.statusCode >= 400 &&
+          cause.statusCode < 500
+          ? cause.message
+          : "Le changement n’a pas pu être confirmé. Actualisez la fiche avant de réessayer.",
+      );
+    } finally {
+      locked.current = false;
+    }
+  }
+
+  return (
+    <>
+      <div className="mt-3 grid gap-2 border-t pt-3 sm:flex sm:flex-wrap sm:justify-end">
+        {available.includes("CANCELLED") && (
+          <Button
+            ref={cancelTrigger}
+            type="button"
+            variant="outline"
+            className="order-last min-h-11 rounded-full border-destructive text-destructive sm:order-none"
+            onClick={() => {
+              setError("");
+              setConfirmCancel(true);
+            }}
+            disabled={mutation.isPending}
+          >
+            Annuler la commande
+          </Button>
+        )}
+        {order.status === "DRAFT" ? (
+          <Button asChild className="min-h-11 rounded-full">
+            <Link href={`/orders/${encodeURIComponent(order.id)}/confirm`}>
+              <Package aria-hidden className="size-4" /> Choisir les articles et
+              confirmer
+            </Link>
+          </Button>
+        ) : (
+          next && (
+            <Button
+              type="button"
+              className="min-h-11 rounded-full"
+              disabled={mutation.isPending}
+              onClick={() => void changeStatus(next)}
+            >
+              {actionLabel[next]} <ArrowRight aria-hidden className="size-4" />
+            </Button>
+          )
+        )}
+      </div>
+      {!confirmCancel && error && (
+        <p role="alert" className="mt-2 text-sm text-destructive">
+          {error}
+        </p>
+      )}
+      {confirmCancel && (
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (!open) closeCancellation();
+          }}
+        >
+          <DialogContent
+            restoreFocusTo={cancelTrigger}
+            showCloseButton={false}
+            className="bg-herbier-canvas p-5 sm:max-w-md"
+          >
+            <DialogTitle className="font-heading text-xl text-primary">
+              Annuler la commande
+            </DialogTitle>
+            <DialogDescription>
+              Confirmez l’annulation de la commande {order.orderNumber}.
+            </DialogDescription>
+            {error && (
+              <p role="alert" className="text-sm text-destructive">
+                {error}
+              </p>
+            )}
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11 rounded-full"
+                onClick={closeCancellation}
+                disabled={mutation.isPending}
+              >
+                Conserver la commande
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                className="min-h-11 rounded-full"
+                disabled={mutation.isPending}
+                onClick={() => void changeStatus("CANCELLED")}
+              >
+                {mutation.isPending ? "Annulation…" : "Confirmer l’annulation"}
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
+    </>
+  );
+}
