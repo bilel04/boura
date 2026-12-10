@@ -89,10 +89,26 @@ export class NotificationsService {
 
   // ─── Requêtes ─────────────────────────────────────────────────────────────
 
+  async inbox(adminId: string) {
+    const notifications = await this.notificationsRepository
+      .createQueryBuilder('n')
+      .where('(n.expires_at IS NULL OR n.expires_at > CURRENT_TIMESTAMP)')
+      .orderBy('n.created_at', 'DESC')
+      .addOrderBy('n.id', 'DESC')
+      .take(50)
+      .getMany();
+
+    return notifications.map(({ readBy, ...notification }) => ({
+      ...notification,
+      isRead: readBy?.includes(adminId) ?? false,
+    }));
+  }
+
   async findUnreadForAdmin(adminId: string): Promise<Notification[]> {
     return this.notificationsRepository
       .createQueryBuilder('n')
       .where('NOT (:adminId = ANY(n.read_by))', { adminId })
+      .andWhere('(n.expires_at IS NULL OR n.expires_at > CURRENT_TIMESTAMP)')
       .orderBy('n.created_at', 'DESC')
       .getMany();
   }
@@ -103,7 +119,8 @@ export class NotificationsService {
       `UPDATE notifications
        SET read_by = array_append(read_by, $1::uuid)
        WHERE id = $2
-         AND NOT ($1::uuid = ANY(read_by))`,
+         AND NOT ($1::uuid = ANY(read_by))
+         AND (expires_at IS NULL OR expires_at > CURRENT_TIMESTAMP)`,
       [adminId, id],
     );
   }
@@ -112,7 +129,8 @@ export class NotificationsService {
     await this.notificationsRepository.query(
       `UPDATE notifications
        SET read_by = array_append(read_by, $1::uuid)
-       WHERE NOT ($1::uuid = ANY(read_by))`,
+       WHERE NOT ($1::uuid = ANY(read_by))
+         AND (expires_at IS NULL OR expires_at > CURRENT_TIMESTAMP)`,
       [adminId],
     );
   }
@@ -121,6 +139,7 @@ export class NotificationsService {
     return this.notificationsRepository
       .createQueryBuilder('n')
       .where('NOT (:adminId = ANY(n.read_by))', { adminId })
+      .andWhere('(n.expires_at IS NULL OR n.expires_at > CURRENT_TIMESTAMP)')
       .getCount();
   }
 }

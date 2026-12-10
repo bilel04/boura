@@ -8,6 +8,7 @@ import type { InventoryFilters } from "@/types/inventory";
 import { countActiveFilters, DEFAULT_FILTERS } from "@/types/inventory";
 import { ChevronDown, Plus, Search } from "lucide-react";
 import dynamic from "next/dynamic";
+import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { InventoryFiltersBar } from "./InventoryFiltersBar";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -23,7 +24,15 @@ const CreateInventoryDrawer = dynamic(
 );
 
 export function InventoryView() {
-  const [filters, setFilters] = useState<InventoryFilters>(DEFAULT_FILTERS);
+  const search = useSearchParams().get("search")?.trim() ?? "";
+  return <InventoryContent key={search} initialSearch={search} />;
+}
+
+function InventoryContent({ initialSearch }: { initialSearch: string }) {
+  const [filters, setFilters] = useState<InventoryFilters>({
+    ...DEFAULT_FILTERS,
+    search: initialSearch,
+  });
   const [createOpen, setCreateOpen] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
   const products = useInventoryItems(filters);

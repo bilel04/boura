@@ -39,6 +39,8 @@ function makeQb(overrides: Partial<Record<string, jest.Mock>> = {}) {
     where: jest.fn().mockReturnThis(),
     andWhere: jest.fn().mockReturnThis(),
     orderBy: jest.fn().mockReturnThis(),
+    addOrderBy: jest.fn().mockReturnThis(),
+    take: jest.fn().mockReturnThis(),
     getMany: jest.fn().mockResolvedValue([]),
     getCount: jest.fn().mockResolvedValue(0),
     ...overrides,
@@ -256,6 +258,25 @@ describe('NotificationsService', () => {
       const params: unknown[] = mockNotificationsRepo.query.mock.calls[0][1];
       expect(params).toHaveLength(1);
       expect(params[0]).toBe('admin-uuid');
+    });
+  });
+
+  describe('inbox()', () => {
+    it('présente le statut pour le compte courant et masque les identifiants de lecture', async () => {
+      const read = makeNotification({ id: 'read', readBy: ['admin-uuid'] });
+      const unread = makeNotification({ id: 'unread', readBy: ['other-admin'] });
+      const qb = makeQb({ getMany: jest.fn().mockResolvedValue([read, unread]) });
+      mockNotificationsRepo.createQueryBuilder.mockReturnValue(qb);
+
+      const result = await service.inbox('admin-uuid');
+
+      expect(result.map(({ id, isRead }) => ({ id, isRead }))).toEqual([
+        { id: 'read', isRead: true },
+        { id: 'unread', isRead: false },
+      ]);
+      expect(result[0]).not.toHaveProperty('readBy');
+      expect(qb.where).toHaveBeenCalledWith(expect.stringContaining('expires_at'));
+      expect(qb.take).toHaveBeenCalledWith(50);
     });
   });
 

@@ -1,4 +1,8 @@
-export type NotificationType = "NEW_ORDER" | "ORDER_CANCELLED" | "LOW_STOCK" | "DRAFT_ORDER_CONFIRMED";
+export type NotificationType =
+  | "NEW_ORDER"
+  | "ORDER_CANCELLED"
+  | "LOW_STOCK"
+  | "DRAFT_ORDER_CONFIRMED";
 
 export interface NewOrderPayload {
   orderId: string;
@@ -44,3 +48,7 @@ export interface Notification {
   createdAt: string;
   expiresAt: string | null;
 }
+
+export type InboxNotification = Omit<Notification, "readBy"> & {
+  isRead: boolean;
+};

@@ -42,14 +42,15 @@ function AppShell({ children }: { readonly children: React.ReactNode }) {
 }
 
 function NotificationsLayer() {
-  const { status } = useSession();
-  if (status !== "authenticated") return null;
-  return <NotificationsLayerInner />;
+  const { data } = useSession();
+  const admin = data?.user;
+  if (!admin || admin.role !== "ADMIN" || admin.mustChangePassword) return null;
+  return <NotificationsLayerInner key={admin.id} adminId={admin.id} />;
 }
 
-function NotificationsLayerInner() {
-  useNotifications();
-  return <NotificationToastContainer />;
+function NotificationsLayerInner({ adminId }: { adminId: string }) {
+  useNotifications(adminId);
+  return <NotificationToastContainer adminId={adminId} />;
 }
 
 interface ProvidersProps {

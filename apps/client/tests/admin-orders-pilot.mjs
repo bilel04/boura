@@ -52,6 +52,15 @@ const browser = await chromium.launch();
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   const drafts = [];
+  let inboxLoads = 0;
+  let inboxUnavailable = true;
+  let rejectMark = true;
+  const createdAt = "2026-12-10T09:30:00Z";
+  let notifications = [
+    { id: "stock-notice", type: "LOW_STOCK", payload: { productId: "rose", productName: "Rose rouge", currentStock: 18, threshold: 30 }, isRead: false, createdAt, expiresAt: null },
+    { id: "order-notice", type: "NEW_ORDER", payload: { orderId: order.id, orderNumber: order.orderNumber, customerName: order.customerName, totalAmount: 185, itemCount: 1, deliveryZone: null }, isRead: false, createdAt, expiresAt: null },
+    { id: "read-notice", type: "ORDER_CANCELLED", payload: { orderId: order.id, orderNumber: order.orderNumber, customerName: order.customerName, totalAmount: 185 }, isRead: true, createdAt, expiresAt: null },
+  ];
   let paymentJournalLoads = 0;
   const stats = {
     today: { date: "2026-12-09", count: 14, orderDelta: 3, revenue: 125.5, delta: 20 },
@@ -98,6 +107,23 @@ try {
   await page.route("**/fixture-api/**", route => {
     const url = new URL(route.request().url());
     let data = [];
+    if (url.pathname.endsWith("/admin/notifications/count")) {
+      return route.fulfill({ json: notifications.filter(item => !item.isRead).length });
+    }
+    if (url.pathname.endsWith("/admin/notifications/inbox")) {
+      inboxLoads++;
+      if (inboxUnavailable) return route.fulfill({ status: 503, json: { message: "Service indisponible" } });
+      return route.fulfill({ json: notifications });
+    }
+    if (url.pathname.endsWith("/admin/notifications/stock-notice/read")) {
+      if (rejectMark) return route.fulfill({ status: 503, json: { message: "Service indisponible" } });
+      notifications = notifications.map(item => item.id === "stock-notice" ? { ...item, isRead: true } : item);
+      return route.fulfill({ json: {} });
+    }
+    if (url.pathname.endsWith("/admin/notifications/read-all")) {
+      notifications = notifications.map(item => ({ ...item, isRead: true }));
+      return route.fulfill({ json: {} });
+    }
     if (url.pathname.endsWith("/admin/dashboard/stats")) return route.fulfill({ json: stats });
     if (url.pathname.endsWith("/admin/orders/daily-payments")) {
       paymentJournalLoads++;
@@ -515,6 +541,7 @@ try {
   const authPage = await browser.newPage({ viewport: { width: 390, height: 844 } });
   await authPage.route("**/fixture-api/**", route => {
     const pathname = new URL(route.request().url()).pathname;
+    if (pathname.endsWith("/admin/notifications/count")) return route.fulfill({ json: 0 });
     if (!pathname.endsWith("/auth/change-password")) {
       return route.fulfill({ json: pathname.endsWith("/dashboard/stats") ? stats : [] });
     }
@@ -573,6 +600,41 @@ try {
   expect(passwordWrites).toBe(2);
   expect(sessionChecks).toBe(1);
   await authPage.close();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(origin + "/dashboard");
+  const bell = page.getByRole("button", { name: /^Notifications/ });
+  await expect(bell).toHaveAccessibleName(/2 non lues/);
+  expect(inboxLoads).toBe(0);
+  await bell.click();
+  const notificationPane = page.getByRole("dialog");
+  await expect(notificationPane.getByRole("alert")).toContainText("Impossible de charger");
+  inboxUnavailable = false;
+  await notificationPane.getByRole("button", { name: "Réessayer" }).click();
+  const inbox = notificationPane.getByRole("list", { name: "Notifications récentes" });
+  await expect(inbox.getByRole("listitem")).toHaveCount(3);
+  await page.screenshot({ path: "pilot-captures/notifications-mobile.png" });
+  const stockNotice = inbox.getByRole("button", { name: /^Stock faible/ });
+  await stockNotice.click();
+  await expect(notificationPane.getByRole("alert")).toContainText("Impossible de marquer");
+  expect(notifications.find(item => item.id === "stock-notice").isRead).toBe(false);
+  rejectMark = false;
+  await notificationPane.getByRole("button", { name: "Réessayer" }).click();
+  await expect(notificationPane.getByRole("button", { name: "Revenir aux notifications" })).toBeEnabled();
+  await page.screenshot({ path: "pilot-captures/notification-stock-mobile.png" });
+  await notificationPane.getByRole("button", { name: "Revenir aux notifications" }).click();
+  await expect(stockNotice.getByText("Lu", { exact: true })).toBeVisible();
+  await notificationPane.getByRole("button", { name: "Tout marquer comme lu" }).click();
+  await expect(inbox.getByText("Non lu", { exact: true })).toHaveCount(0);
+  await expect(inbox.getByRole("listitem")).toHaveCount(3);
+  await page.keyboard.press("Escape");
+  await expect(notificationPane).toBeHidden();
+  await expect(bell).toHaveAccessibleName("Notifications");
+  await bell.click();
+  await stockNotice.click();
+  await notificationPane.getByRole("link", { name: "Voir le produit" }).click();
+  await expect(page).toHaveURL(/\/inventory\?search=Rose%20rouge$/);
+  await expect(page.getByPlaceholder("Rechercher un produit…")).toHaveValue("Rose rouge");
 } finally {
   await browser.close();
   authApi.close();
