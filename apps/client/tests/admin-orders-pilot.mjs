@@ -84,6 +84,7 @@ const browser = await chromium.launch();
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, hasTouch: true });
   const drafts = [];
+  const orderFilterRequests = [];
   let inboxLoads = 0;
   let inboxUnavailable = true;
   let rejectMark = true;
@@ -318,7 +319,9 @@ try {
     } else if (url.pathname.endsWith("/delivery-zones")) {
       data = [{ id: "zone", name: "Houmt Souk", price: 5 }];
     } else if (url.pathname.endsWith("/admin/orders")) {
-      const orders = url.searchParams.has("search") ? [] : [order];
+      const applied = ["status", "paymentStatus", "deliveryDateFrom", "deliveryDateTo"].some(key => url.searchParams.has(key));
+      if (applied) orderFilterRequests.push(Object.fromEntries(url.searchParams));
+      const orders = applied || url.searchParams.has("search") ? [] : [order];
       data = { data: orders, total: orders.length, page: 1, limit: 10 };
     } else if (url.pathname.endsWith("/admin/orders/pilot")) {
       data = currentOrder;
@@ -393,8 +396,52 @@ try {
   await expect(navigation).toBeHidden();
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth === window.innerWidth)).toBe(true);
   await capture(page, "liste-mobile.png", true);
-  await page.getByRole("button", { name: "Filtres", exact: true }).click();
-  await page.getByRole("textbox", { name: "Rechercher une commande" }).fill("absente");
+  const findOrder = page.getByRole("textbox", { name: "Rechercher une commande" });
+  await expect(findOrder).toBeVisible();
+  const filtersButton = page.getByRole("button", { name: /^Filtres/ });
+  await filtersButton.focus();
+  await page.keyboard.press("Enter");
+  const orderFilters = page.getByRole("dialog", { name: "Filtres" });
+  await expect(orderFilters).toBeVisible();
+  await expect.poll(() => orderFilters.evaluate(dialog =>
+    Math.abs(dialog.getBoundingClientRect().bottom - window.innerHeight) <= 1
+  )).toBe(true);
+  await orderFilters.getByRole("button", { name: "Demain", exact: true }).tap();
+  await page.keyboard.press("Escape");
+  await expect(orderFilters).toBeHidden();
+  await expect(filtersButton).toBeFocused();
+  expect(orderFilterRequests).toHaveLength(0);
+
+  const dateBeforeFilters = await page.evaluate(() => Date.now());
+  await page.clock.setFixedTime(new Date("2026-12-12T23:30:00Z"));
+  await filtersButton.tap();
+  await expect(orderFilters.getByRole("button", { name: "Toutes", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await orderFilters.getByRole("combobox", { name: "Statut de commande" }).click();
+  await page.getByRole("option", { name: "En attente", exact: true }).click();
+  await orderFilters.getByRole("button", { name: "Ce week-end", exact: true }).tap();
+  await expect(orderFilters.getByRole("button", { name: "Ce week-end", exact: true })).toHaveAttribute("aria-pressed", "true");
+  expect(orderFilterRequests).toHaveLength(0);
+  await capture(page, "filtres-commandes-mobile.png");
+  await orderFilters.getByRole("button", { name: "Voir les résultats" }).tap();
+  await expect(orderFilters).toBeHidden();
+  await expect(filtersButton).toHaveAccessibleName("Filtres · 2 actifs");
+  await expect(page.getByText("Aucun résultat", { exact: true })).toBeVisible();
+  expect(orderFilterRequests.at(-1)).toMatchObject({
+    status: "PENDING",
+    deliveryDateFrom: "2026-12-12",
+    deliveryDateTo: "2026-12-13",
+  });
+  const appliedRequests = orderFilterRequests.length;
+  await filtersButton.tap();
+  await orderFilters.getByRole("button", { name: "Réinitialiser", exact: true }).tap();
+  await expect(orderFilters.getByRole("button", { name: "Toutes", exact: true })).toHaveAttribute("aria-pressed", "true");
+  expect(orderFilterRequests).toHaveLength(appliedRequests);
+  await orderFilters.getByRole("button", { name: "Voir les résultats" }).tap();
+  await expect(card).toBeVisible();
+  await expect(filtersButton).toHaveAccessibleName("Filtres");
+  await page.clock.setFixedTime(new Date(dateBeforeFilters));
+
+  await findOrder.fill("absente");
   await expect(page.getByText("Aucun résultat", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Réinitialiser les filtres" }).click();
   await card.click();
