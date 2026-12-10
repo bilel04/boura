@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
@@ -28,33 +29,35 @@ export function PasswordField({
     .join(" ");
 
   return (
-    <div className="grid gap-2">
+    <div className="grid gap-1">
       <label className="text-sm font-medium" htmlFor={id}>
         {label}
       </label>
-      <div className="relative">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
         <Input
           id={id}
           type={visible ? "text" : "password"}
           autoComplete={autoComplete}
           aria-invalid={Boolean(error)}
           aria-describedby={describedBy || undefined}
-          className="min-h-11 border-herbier-field pr-12"
+          className="min-h-11 border-herbier-field bg-card"
           {...registration}
         />
-        <button
+        <Button
           type="button"
+          variant="outline"
+          size="icon"
           aria-label={`${visible ? "Masquer" : "Afficher"} · ${label}`}
           aria-controls={id}
           onClick={() => setVisible((current) => !current)}
-          className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-md text-muted-foreground hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="size-11 rounded-lg bg-card text-primary"
         >
           {visible ? (
             <EyeOff aria-hidden className="size-4" />
           ) : (
             <Eye aria-hidden className="size-4" />
           )}
-        </button>
+        </Button>
       </div>
       {hint && (
         <p id={`${id}-hint`} className="text-xs text-muted-foreground">

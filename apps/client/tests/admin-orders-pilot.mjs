@@ -836,7 +836,24 @@ try {
   });
   await authPage.goto(origin + "/orders");
   await authPage.waitForURL("**/login");
+  const brand = authPage.getByRole("img", { name: "Boura by Cha", exact: true });
+  const authHeading = authPage.getByRole("heading", { level: 1 });
   const login = authPage.getByRole("button", { name: "Se connecter" });
+  await authPage.setViewportSize({ width: 1280, height: 800 });
+  await expect.poll(async () => {
+    const logo = await brand.boundingBox();
+    const form = await authHeading.boundingBox();
+    return logo && form && logo.x + logo.width < form.x && form.x > 620;
+  }).toBe(true);
+  await capture(authPage, "connexion-bureau.png");
+  await authPage.setViewportSize({ width: 320, height: 680 });
+  await expectWithinViewport(login);
+  await expect.poll(async () => {
+    const logo = await brand.boundingBox();
+    const form = await authHeading.boundingBox();
+    return logo && form && logo.y + logo.height < form.y;
+  }).toBe(true);
+  await authPage.setViewportSize({ width: 390, height: 844 });
   await login.click();
   await expect(authPage.getByText("Le mot de passe est requis")).toBeVisible();
   const email = authPage.getByLabel("E-mail", { exact: true });
@@ -850,7 +867,13 @@ try {
   await expect(authPage.getByRole("main").getByRole("alert")).toContainText("E-mail ou mot de passe incorrect");
   await password.fill("rate-limited");
   await login.click();
-  await expect(authPage.getByRole("main").getByRole("alert")).toContainText("Trop de tentatives de connexion");
+  const loginAlert = authPage.getByRole("main").getByRole("alert");
+  await expect(loginAlert).toContainText("Trop de tentatives de connexion");
+  await expect.poll(async () => {
+    const alert = await loginAlert.boundingBox();
+    const input = await email.boundingBox();
+    return alert && input && alert.y + alert.height < input.y;
+  }).toBe(true);
   await expect(login).toBeEnabled();
   await capture(authPage, "connexion-mobile.png");
   await password.fill("Temporary-123!");
@@ -868,12 +891,16 @@ try {
   await save.click();
   await expect(authPage.getByText("Les deux mots de passe ne correspondent pas.")).toBeVisible();
   expect(passwordWrites).toBe(0);
+  await expect(passwordConfirmation).toHaveAttribute("aria-invalid", "true");
+  await capture(authPage, "mot-de-passe-mobile.png");
+  await authPage.setViewportSize({ width: 1280, height: 800 });
+  await capture(authPage, "mot-de-passe-bureau.png");
+  await authPage.setViewportSize({ width: 390, height: 844 });
   await passwordConfirmation.fill("Updated-password-123!");
   await save.click();
   await expect(authPage.getByRole("main").getByRole("alert")).toContainText("Mot de passe actuel incorrect");
   await expect(authPage).toHaveURL(/change-password$/);
   await current.fill("Temporary-123!");
-  await capture(authPage, "mot-de-passe-mobile.png");
   await save.click();
   await authPage.waitForURL("**/dashboard");
   expect(passwordWrites).toBe(2);

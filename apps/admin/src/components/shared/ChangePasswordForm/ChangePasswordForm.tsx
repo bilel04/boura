@@ -6,6 +6,7 @@ import { changePasswordSchema } from "@/schemas/auth.schema";
 import type { ChangePasswordInput } from "@/schemas/auth.schema";
 import { changePassword } from "@/services/account";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { LoaderCircle, TriangleAlert } from "lucide-react";
 import { signOut, useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
@@ -73,7 +74,7 @@ export function ChangePasswordForm() {
   return (
     <>
       <header className="space-y-1">
-        <h1 className="font-heading text-3xl text-primary">
+        <h1 className="font-heading text-2xl text-primary lg:text-4xl">
           Nouveau mot de passe
         </h1>
         <p className="text-sm text-muted-foreground">
@@ -109,8 +110,17 @@ export function ChangePasswordForm() {
           </Button>
         </div>
       ) : (
-        <form onSubmit={handleSubmit(submit)} noValidate className="grid gap-4">
-          <fieldset disabled={isSubmitting} className="grid gap-4">
+        <form onSubmit={handleSubmit(submit)} noValidate className="grid gap-3">
+          {error && (
+            <p
+              role="alert"
+              className="flex items-start gap-2 rounded-lg bg-error-container p-3 text-sm text-on-error-container"
+            >
+              <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+              {error}
+            </p>
+          )}
+          <fieldset disabled={isSubmitting} className="grid gap-3">
             <legend className="sr-only">Changement de mot de passe</legend>
             <PasswordField
               id="currentPassword"
@@ -135,19 +145,17 @@ export function ChangePasswordForm() {
               error={errors.confirmPassword?.message}
             />
           </fieldset>
-          {error && (
-            <p
-              role="alert"
-              className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
-            >
-              {error}
-            </p>
-          )}
           <Button
             type="submit"
             disabled={isSubmitting}
             className="min-h-11 rounded-full"
           >
+            {isSubmitting && (
+              <LoaderCircle
+                aria-hidden
+                className="size-4 motion-safe:animate-spin"
+              />
+            )}
             {isSubmitting
               ? "Enregistrement en cours…"
               : "Enregistrer et continuer"}

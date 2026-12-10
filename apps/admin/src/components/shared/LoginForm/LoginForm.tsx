@@ -5,13 +5,14 @@ import { Input } from "@/components/ui/input";
 import { LOGIN_ERRORS, loginSchema } from "@/schemas/auth.schema";
 import type { LoginDto } from "@/schemas/auth.schema";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { LoaderCircle, LockKeyhole, TriangleAlert } from "lucide-react";
 import { getSession, signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { PasswordField } from "../PasswordField";
 
-function loginError(code?: string) {
+function loginError(code: string) {
   switch (code) {
     case LOGIN_ERRORS.rateLimited:
       return "Trop de tentatives de connexion. Réessayez plus tard ou contactez un administrateur.";
@@ -24,7 +25,7 @@ function loginError(code?: string) {
 
 export function LoginForm() {
   const router = useRouter();
-  const [error, setError] = useState("");
+  const [error, setError] = useState<string | null>(null);
   const submitting = useRef(false);
   const {
     register,
@@ -38,43 +39,57 @@ export function LoginForm() {
   async function submit(values: LoginDto) {
     if (submitting.current) return;
     submitting.current = true;
-    setError("");
+    setError(null);
     try {
       const result = await signIn("credentials", {
         ...values,
         redirect: false,
       });
       if (!result?.ok || result.error) {
-        setError(loginError(result?.error ?? LOGIN_ERRORS.unavailable));
+        setError(result?.error ?? LOGIN_ERRORS.unavailable);
         return;
       }
       const session = await getSession();
       if (!session?.user) {
-        setError(loginError(LOGIN_ERRORS.unavailable));
+        setError(LOGIN_ERRORS.unavailable);
         return;
       }
       router.replace(
         session.user.mustChangePassword ? "/change-password" : "/dashboard",
       );
     } catch {
-      setError(loginError(LOGIN_ERRORS.unavailable));
+      setError(LOGIN_ERRORS.unavailable);
     } finally {
       submitting.current = false;
     }
   }
 
+  const ErrorIcon =
+    error === LOGIN_ERRORS.rateLimited ? LockKeyhole : TriangleAlert;
+
   return (
     <>
       <header className="space-y-1">
-        <h1 className="font-heading text-3xl text-primary">Connexion</h1>
-        <p className="text-sm text-muted-foreground">
+        <h1 className="font-heading text-2xl text-primary lg:text-4xl">
+          Connexion
+        </h1>
+        <p className="hidden text-sm text-muted-foreground lg:block">
           Administration de la boutique
         </p>
       </header>
-      <form onSubmit={handleSubmit(submit)} noValidate className="grid gap-4">
-        <fieldset disabled={isSubmitting} className="grid gap-4">
+      <form onSubmit={handleSubmit(submit)} noValidate className="grid gap-3">
+        {error !== null && (
+          <p
+            role="alert"
+            className="flex items-start gap-2 rounded-lg bg-error-container p-3 text-sm text-on-error-container"
+          >
+            <ErrorIcon aria-hidden className="mt-0.5 size-4 shrink-0" />
+            {loginError(error)}
+          </p>
+        )}
+        <fieldset disabled={isSubmitting} className="grid gap-3">
           <legend className="sr-only">Identifiants</legend>
-          <div className="grid gap-2">
+          <div className="grid gap-1">
             <label className="text-sm font-medium" htmlFor="email">
               E-mail
             </label>
@@ -84,7 +99,7 @@ export function LoginForm() {
               autoComplete="username"
               aria-invalid={Boolean(errors.email)}
               aria-describedby={errors.email ? "email-error" : undefined}
-              className="min-h-11 border-herbier-field"
+              className="min-h-11 border-herbier-field bg-card"
               {...register("email")}
             />
             {errors.email && (
@@ -105,19 +120,17 @@ export function LoginForm() {
             error={errors.password?.message}
           />
         </fieldset>
-        {error && (
-          <p
-            role="alert"
-            className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
-          >
-            {error}
-          </p>
-        )}
         <Button
           type="submit"
           disabled={isSubmitting}
           className="min-h-11 rounded-full"
         >
+          {isSubmitting && (
+            <LoaderCircle
+              aria-hidden
+              className="size-4 motion-safe:animate-spin"
+            />
+          )}
           {isSubmitting ? "Connexion en cours…" : "Se connecter"}
         </Button>
       </form>
