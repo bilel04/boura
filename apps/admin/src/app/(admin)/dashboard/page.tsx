@@ -192,14 +192,11 @@ export default function DashboardPage() {
 
   return (
     <main className="min-w-0 space-y-5 bg-herbier-canvas p-4 sm:p-6">
-      <header>
-        <h1 className="font-heading text-3xl text-primary">Tableau de bord</h1>
-        {stats?.today.date && (
-          <p className="text-sm text-muted-foreground">
-            {formatDate(stats.today.date + "T12:00:00", "EEEE d MMMM yyyy")}
-          </p>
-        )}
-      </header>
+      {stats?.today.date && (
+        <p className="text-sm text-muted-foreground md:hidden">
+          {formatDate(stats.today.date + "T12:00:00", "EEEE d MMMM yyyy")}
+        </p>
+      )}
       {query.isPending ? (
         <div
           className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5"
