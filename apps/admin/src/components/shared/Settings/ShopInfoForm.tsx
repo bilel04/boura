@@ -85,7 +85,7 @@ export function ShopInfoFields({
           Affichées sur la vitrine. Un champ vide rétablit sa valeur par défaut.
         </p>
       </div>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {FIELDS.map(({ key, label, help, multiline, type }) => {
           const id = `shop-${key}`;
           const error =
@@ -103,12 +103,12 @@ export function ShopInfoFields({
               [help && `${id}-help`, error && `${id}-error`]
                 .filter(Boolean)
                 .join(" ") || undefined,
-            className: "min-h-11 border-herbier-field",
+            className: "min-h-11 scroll-mb-28 border-herbier-field",
           };
           return (
             <div
               key={key}
-              className={`space-y-1.5 ${key === "openingAnnouncement" ? "sm:col-span-2" : ""}`}
+              className={`space-y-1.5 ${key === "openingAnnouncement" ? "sm:col-span-full" : ""}`}
             >
               <Label htmlFor={id}>{label}</Label>
               {multiline ? (

@@ -42,7 +42,7 @@ Utiliser une base de test avec 12 roses et un bouquet de trois roses, vendu 25,0
 | Navigation et titres | La pastille active reprend le rose Herbier. Le menu mobile fermé sort de la navigation clavier. Les pages de gestion gardent leur titre propre. |
 | Tableau de bord et stock | Le tableau de bord regroupe ses indicateurs, met en avant les revenus et ouvre l’inventaire filtré depuis l’alerte de stock. Les produits dont le maximum est renseigné affichent une jauge sur ordinateur et mobile. Le statut reste indiqué par le texte et une icône. |
 | Commandes | La confirmation s’ouvre dans une fenêtre sur la fiche. La maquette la présente comme une page dédiée. |
-| Réglages | Les cartes Catalogue et Livraison sont côte à côte sur grand écran. L’action d’enregistrement est en bas du formulaire. |
+| Réglages | Sur ordinateur, les sections se suivent et les champs du catalogue et des coordonnées se répartissent sur trois colonnes. L’action d’enregistrement est près du titre sur ordinateur et reste à portée de main pendant le défilement sur mobile. |
 
 Sur les couleurs du thème clair, le contraste vert profond sur rose poudré atteint 6,76:1. La bordure mauve sur fond ivoire atteint 3,86:1. Ces mesures portent sur ces paires de couleurs.
 
