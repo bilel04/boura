@@ -140,10 +140,10 @@ try {
   const stats = {
     today: { date: "2026-12-09", count: 14, orderDelta: 3, revenue: 125.5, delta: 20 },
     pending: 5, toDeliverToday: 8, lowStockCount: 1, preparing: 2, ready: 1,
-    recentOrders: [order],
+    recentOrders: listOrders.slice(0, 5),
     weeklySales: Array.from({ length: 7 }, (_, index) => ({
       date: "2026-12-0" + (index + 3), day: ["jeu.", "ven.", "sam.", "dim.", "lun.", "mar.", "mer."][index],
-      orders: index === 6 ? 2 : 0, revenue: [80, 120, 0, 63.25, 90.5, 150, 125.5][index],
+      orders: index === 6 ? 2 : 0, revenue: [80.001, 120, 0, 63.25, 90.5, 150, 125.5][index],
     })),
   };
   const journal = {
@@ -360,17 +360,25 @@ try {
   await expect(pendingKpi).toContainText("5");
   await expect(page.getByText("3 de plus qu’hier", { exact: true })).toBeVisible();
   const weeklySales = page.getByRole("region", { name: "Ventes de la semaine" });
-  await expect(weeklySales).toContainText("629,250 TND");
+  await expect(weeklySales).toContainText("629,251 TND");
+  const chartLabel = weeklySales.getByText("80,001", { exact: true });
+  await expect(chartLabel).toBeVisible();
   const days = weeklySales.getByRole("list", { name: "Encaissements sur sept jours" }).getByRole("listitem");
   await expect(days).toHaveCount(7);
   await expect(days.last()).toHaveAttribute("aria-current", "date");
   await expect(days.last()).toContainText("125,500 TND");
-  await expect(page.getByRole("table").getByText(order.customerName)).toBeVisible();
+  const recent = page.getByRole("region", { name: "Commandes récentes" });
+  await expect(recent.getByRole("table").getByRole("row")).toHaveCount(6);
+  await expect(recent.getByRole("link", { name: `Ouvrir la commande ${order.orderNumber}` })).toHaveAttribute("href", `/orders/${order.id}`);
   await mkdir("pilot-captures", { recursive: true });
+  await page.setViewportSize({ width: 1280, height: 1000 });
   await capture(page, "tableau-de-bord-bureau.png", true);
   expect(paymentJournalLoads).toBe(0);
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.getByRole("list", { name: "Commandes récentes sur mobile" })).toContainText(order.customerName);
+  await expect(chartLabel).toBeHidden();
+  const mobileRecent = page.getByRole("list", { name: "Commandes récentes sur mobile" });
+  await expect(mobileRecent.getByRole("listitem")).toHaveCount(5);
+  await expect(mobileRecent.getByRole("link").filter({ hasText: order.customerName })).toHaveAttribute("href", `/orders/${order.id}`);
   const revenueButton = page.getByRole("button", { name: "Voir le détail des revenus" });
   await expectWithinViewport(revenueButton);
   await capture(page, "tableau-de-bord-mobile.png", true);
