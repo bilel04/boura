@@ -21,7 +21,7 @@ interface Props {
   page: number;
   totalPages: number;
   onPageChange: (page: number) => void;
-  onEdit: (bouquet: Bouquet) => void;
+  onEdit: (bouquet: Bouquet, trigger: HTMLButtonElement) => void;
   onAvailabilityChange: (bouquet: Bouquet) => void;
 }
 
@@ -130,7 +130,7 @@ function Actions({
         className="size-11 rounded-lg text-primary"
         aria-label={`Modifier ${bouquet.name}`}
         title="Modifier le bouquet"
-        onClick={() => onEdit(bouquet)}
+        onClick={(event) => onEdit(bouquet, event.currentTarget)}
       >
         <Pencil aria-hidden className="size-4" />
       </Button>
