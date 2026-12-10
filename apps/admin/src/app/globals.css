@@ -377,3 +377,8 @@
          hover:bg-surface-container transition-all flex items-center justify-center
          gap-2 text-sm;
 }
+
+/* Keep feedback from the catalogue behind the edit panel and its actions. */
+body:has([data-bouquet-edit-panel]) [data-sonner-toaster] {
+  z-index: 49;
+}
