@@ -23,7 +23,9 @@ export function AdminHeader() {
   if (
     pathname === "/orders" ||
     pathname === "/inventory" ||
-    pathname === "/bouquets"
+    pathname === "/bouquets" ||
+    pathname === "/categories" ||
+    pathname === "/colors"
   )
     return null;
 

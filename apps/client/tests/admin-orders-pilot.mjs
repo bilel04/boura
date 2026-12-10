@@ -154,7 +154,20 @@ try {
     ] }],
   };
   const category = { id: "2c09c5b1-e244-4aa5-a284-73e048666f13", name: "Anniversaire", slug: "anniversaire", isActive: true, bouquetCount: 2 };
-  const colors = [{ id: "rose-color", name: "Rose", slug: "rose", hex: "#E9A9B8", displayOrder: 3, isActive: true, bouquetCount: 2 }];
+  const categorySamples = [
+    ["amour", "Amour", 11], ["mariage", "Mariage", 9], ["naissance", "Naissance", 6],
+    ["felicitations", "Félicitations", 5], ["deuil", "Deuil", 0],
+  ].map(([slug, name, bouquetCount]) => ({ id: slug, slug, name, bouquetCount, isActive: bouquetCount > 0 }));
+  const colors = [
+    ["rouge", "Rouge", "#B3243B", 18],
+    ["blanc", "Blanc", "#F7F5F0", 15],
+    ["rose", "Rose", "#E9A9B8", 2],
+    ["jaune", "Jaune", "#E8B92F", 7],
+    ["prune", "Prune", "#8C6D8F", 4],
+    ["orange", "Orange", "#D9742B", 0],
+  ].map(([slug, name, hex, bouquetCount], index) => ({
+    id: `${slug}-color`, name, slug, hex, displayOrder: index + 1, bouquetCount, isActive: bouquetCount > 0,
+  }));
   let categoryDeletes = 0;
   let colorDeletes = 0;
   const colorWrites = [];
@@ -258,7 +271,7 @@ try {
       if (url.searchParams.get("date") !== journal.date) return route.fulfill({ status: 400, json: { message: "Date incorrecte" } });
       return route.fulfill({ json: journal });
     }
-    if (url.pathname.endsWith("/admin/categories")) return route.fulfill({ json: [category] });
+    if (url.pathname.endsWith("/admin/categories")) return route.fulfill({ json: [category, ...categorySamples] });
     if (url.pathname.endsWith("/admin/categories/" + category.id + "/deactivate-check")) return route.fulfill({
       json: { canDeactivate: false, bouquetCount: 2, message: "Impossible de désactiver cette catégorie : 2 bouquets sont liés à cette catégorie." },
     });
@@ -887,15 +900,27 @@ try {
   expect(bouquetWrites).toHaveLength(1);
   expect(bouquetWrites[0]).toMatchObject({ price: 50, compareAtPrice: 65, compositions: [{ productId: componentId, quantity: 3 }] });
 
-  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.setViewportSize({ width: 1280, height: 860 });
   await page.goto(origin + "/categories");
   const categories = page.getByRole("list", { name: "Catégories du catalogue" });
+  const newCategory = page.getByRole("button", { name: "Nouvelle catégorie", exact: true });
+  await expect(categories.getByRole("listitem")).toHaveCount(6);
   await expect(categories).toContainText("Anniversaire");
+  await capture(page, "categories-grille-bureau.png");
   await page.getByRole("button", { name: "Liste", exact: true }).click();
   await expect(page.getByRole("button", { name: "Liste", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await capture(page, "categories-bureau.png", true);
+  const categoryTable = page.getByRole("table", { name: "Catégories du catalogue" });
+  await expect(categoryTable.getByRole("row")).toHaveCount(7);
+  await expect(categoryTable.getByRole("columnheader", { name: "Bouquets" })).toBeVisible();
+  await capture(page, "categories-bureau.png");
 
   await page.setViewportSize({ width: 390, height: 844 });
+  await expect(categories).toBeVisible();
+  await expect.poll(() => newCategory.evaluate(button => {
+    const { bottom } = button.getBoundingClientRect();
+    return bottom > window.innerHeight - 24 && bottom <= window.innerHeight;
+  })).toBe(true);
+  await capture(page, "categories-mobile.png");
   await categories.getByRole("button", { name: "Désactiver Anniversaire" }).click();
   const categoryRefusal = page.getByRole("alertdialog", { name: "Désactivation impossible" });
   await expect(categoryRefusal).toContainText("2 bouquets");
@@ -905,9 +930,30 @@ try {
   await expect(linkedBouquets).toContainText("75,000 TND");
   await capture(page, "categorie-bouquets-mobile.png");
 
+  await page.setViewportSize({ width: 1280, height: 860 });
   await page.goto(origin + "/colors");
+  const colorsTable = page.getByRole("table", { name: "Couleurs du catalogue" });
+  await expect(colorsTable.getByRole("row")).toHaveCount(7);
+  const orange = colorsTable.getByRole("row").filter({ hasText: "Orange" });
+  await expect(orange).toContainText("Inactif");
+  const colorSearch = page.getByRole("textbox", { name: "Rechercher une couleur" });
+  await colorSearch.fill("#E9A9B8");
+  await expect(colorsTable.getByRole("row")).toHaveCount(2);
+  await colorSearch.clear();
+  await expect(colorsTable.getByRole("row")).toHaveCount(7);
+  await capture(page, "couleurs-bureau.png");
+  await page.setViewportSize({ width: 320, height: 680 });
+  const newColor = page.getByRole("button", { name: "Nouvelle couleur", exact: true });
+  await expectWithinViewport(newColor);
+  await expect.poll(() => newColor.evaluate(button => {
+    const { bottom } = button.getBoundingClientRect();
+    return bottom > window.innerHeight - 24 && bottom <= window.innerHeight &&
+      document.documentElement.scrollWidth === window.innerWidth;
+  })).toBe(true);
+  await page.setViewportSize({ width: 390, height: 844 });
   const colorsList = page.getByRole("list", { name: "Couleurs du catalogue" });
   await expect(colorsList).toContainText("#E9A9B8");
+  await capture(page, "couleurs-mobile.png");
   await colorsList.getByRole("button", { name: "Désactiver Rose" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Désactiver", exact: true }).click();
   const colorRefusal = page.getByRole("alertdialog", { name: "Désactivation impossible" });
@@ -921,6 +967,7 @@ try {
   await colorDrawer.getByLabel("Nom", { exact: true }).fill("Mauve");
   await colorDrawer.getByLabel("Code couleur", { exact: true }).fill("#8C6D8F");
   await colorDrawer.getByLabel("Couleur active", { exact: true }).uncheck();
+  await capture(page, "couleur-tiroir-mobile.png");
   await colorDrawer.getByRole("button", { name: "Créer la couleur" }).click();
   await expect(colorDrawer).toBeHidden();
   await expect(colorsList.getByRole("listitem").filter({ hasText: "Mauve" })).toContainText("Inactif");
