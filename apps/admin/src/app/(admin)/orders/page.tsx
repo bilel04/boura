@@ -1,12 +1,14 @@
+import { Header } from "@/components/shared/Header/Header";
+import { OrderCreationActions } from "@/components/shared/Order/OrderCreationActions";
 import { OrdersTable } from "@/components/shared/Order/OrdersTable";
 
 export default function OrdersPage() {
   return (
-    <main className="min-h-full rounded-2xl bg-herbier-canvas py-6 px-4 sm:px-6">
-      <div className="mb-6">
-        <h1 className="font-heading text-2xl font-semibold text-primary sm:text-3xl">Commandes</h1>
-      </div>
-      <OrdersTable />
-    </main>
+    <>
+      <Header title="Commandes" actions={<OrderCreationActions />} />
+      <main className="min-w-0 bg-herbier-canvas px-4 pt-2 pb-[calc(5rem+env(safe-area-inset-bottom))] sm:px-6 lg:pb-6">
+        <OrdersTable />
+      </main>
+    </>
   );
 }

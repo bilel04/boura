@@ -42,6 +42,26 @@ const order = {
   paymentStatus: "PARTIAL", finalAmount: 185, totalAmount: 185, paidAmount: 80,
   depositAmount: 80, discountAmount: 0, deliveryPrice: 0, items: [],
 };
+const listOrders = [
+  order,
+  ...[
+    ["Amel Démo", "READY", "PAID", 95],
+    ["Sonia Démo", "PREPARING", "PAID", 240],
+    ["Salma Démo", "DRAFT", "PENDING", 320],
+    ["Karim Démo", "PENDING", "PENDING", 100],
+    ["Nour Démo", "DELIVERED", "PAID", 150],
+    ["Hedi Démo", "CANCELLED", "REFUNDED", 110],
+    ["Inès Démo", "CONFIRMED", "FAILED", 75],
+  ].map(([customerName, status, paymentStatus, finalAmount], index) => ({
+    ...order,
+    id: `visual-${index + 1}`,
+    orderNumber: `BR-TEST-${1283 - index}`,
+    customerName,
+    status,
+    paymentStatus,
+    finalAmount,
+  })),
+];
 let firstPasswordChanged = false;
 let passwordWrites = 0;
 let sessionChecks = 0;
@@ -321,7 +341,7 @@ try {
     } else if (url.pathname.endsWith("/admin/orders")) {
       const applied = ["status", "paymentStatus", "deliveryDateFrom", "deliveryDateTo"].some(key => url.searchParams.has(key));
       if (applied) orderFilterRequests.push(Object.fromEntries(url.searchParams));
-      const orders = applied || url.searchParams.has("search") ? [] : [order];
+      const orders = applied || url.searchParams.has("search") ? [] : listOrders;
       data = { data: orders, total: orders.length, page: 1, limit: 10 };
     } else if (url.pathname.endsWith("/admin/orders/pilot")) {
       data = currentOrder;
@@ -378,9 +398,21 @@ try {
   const navigation = page.getByRole("navigation", { name: "Navigation du backoffice" });
   await expect(navigation.getByRole("link", { name: "Commandes" })).toHaveAttribute("aria-current", "page");
   await mkdir("pilot-captures", { recursive: true });
-  await capture(page, "liste-bureau.png", true);
-  await checkDialogKeyboard(page, page.getByRole("button", { name: "Créer une réservation" }), "Nouvelle réservation");
-  await checkDialogKeyboard(page, page.getByRole("button", { name: "Créer une commande sur place" }), "Commande sur place");
+  const createActions = page.getByRole("group", { name: "Créer une commande" });
+  const reservation = createActions.getByRole("button", { name: /réservation/i });
+  const walkIn = createActions.getByRole("button", { name: /sur place/i });
+  await expect(page.getByRole("table").getByRole("row")).toHaveCount(listOrders.length + 1);
+  await expect(reservation).toHaveAccessibleName("Nouvelle réservation");
+  await expect(walkIn).toHaveAccessibleName("Commande sur place");
+  await expect.poll(async () => {
+    const heading = await page.getByRole("heading", { level: 1 }).boundingBox();
+    const actions = await createActions.boundingBox();
+    return heading && actions && actions.x > heading.x + heading.width &&
+      actions.y < heading.y + heading.height && actions.y + actions.height > heading.y;
+  }).toBe(true);
+  await capture(page, "liste-bureau.png");
+  await checkDialogKeyboard(page, reservation, "Nouvelle réservation");
+  await checkDialogKeyboard(page, walkIn, "Commande sur place");
   expect(drafts).toHaveLength(0);
   expect(walkInRequests).toHaveLength(0);
   await page.setViewportSize({ width: 390, height: 844 });
@@ -395,7 +427,28 @@ try {
   await expect(menu).toHaveAttribute("aria-expanded", "false");
   await expect(navigation).toBeHidden();
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth === window.innerWidth)).toBe(true);
-  await capture(page, "liste-mobile.png", true);
+  await expect(reservation).toHaveAccessibleName("Réservation");
+  await expect(walkIn).toHaveAccessibleName("Sur place");
+  const atViewportBottom = () => createActions.evaluate(element => {
+    const bounds = element.getBoundingClientRect();
+    return bounds.left === 0 && Math.abs(bounds.bottom - window.innerHeight) <= 1;
+  });
+  await expect.poll(atViewportBottom).toBe(true);
+  await capture(page, "liste-mobile.png");
+  const lastCard = page.getByRole("link").filter({ hasText: listOrders.at(-1).customerName });
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect.poll(atViewportBottom).toBe(true);
+  await expect.poll(async () => {
+    const last = await lastCard.boundingBox();
+    const actions = await createActions.boundingBox();
+    return last && actions && last.y > 0 && last.y + last.height < actions.y;
+  }).toBe(true);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.setViewportSize({ width: 320, height: 680 });
+  await expectWithinViewport(reservation);
+  await expectWithinViewport(walkIn);
+  await expect.poll(atViewportBottom).toBe(true);
+  await page.setViewportSize({ width: 390, height: 844 });
   const findOrder = page.getByRole("textbox", { name: "Rechercher une commande" });
   await expect(findOrder).toBeVisible();
   const filtersButton = page.getByRole("button", { name: /^Filtres/ });
@@ -453,7 +506,7 @@ try {
 
   for (const scenario of ["sans acompte", "avec acompte", "échec acompte"]) {
     await page.goto(origin + "/orders");
-    await page.getByRole("button", { name: "Créer une réservation" }).click();
+    await reservation.click();
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Nom complet").fill(order.customerName);
     await dialog.getByLabel("Téléphone", { exact: true }).fill(order.customerPhone);
@@ -556,7 +609,7 @@ try {
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(origin + "/orders");
-  await page.getByRole("button", { name: "Créer une commande sur place" }).click();
+  await walkIn.click();
   const cashier = page.getByRole("dialog", { name: "Commande sur place" });
   await expect(cashier.getByLabel("Origine de la commande")).toHaveValue("MAGASIN");
   await cashier.getByLabel("Nom du client").fill("Cliente comptoir");
