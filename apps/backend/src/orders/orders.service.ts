@@ -1026,8 +1026,8 @@ export class OrdersService {
     const payments = await this.orderPaymentsRepository
       .createQueryBuilder('payment')
       .innerJoinAndSelect('payment.order', 'order')
-      .where(`payment.paid_at >= ${utcStartOfShopDaySql(':date')}`, { date: dateStr })
-      .andWhere(`payment.paid_at < ${utcStartOfShopDaySql('CAST(:date AS date) + 1')}`)
+      .where(`payment.paid_at >= ${utcStartOfShopDaySql(':shopDate')}`, { shopDate: dateStr })
+      .andWhere(`payment.paid_at < ${utcStartOfShopDaySql('CAST(:shopDate AS date) + 1')}`)
       .andWhere('order.status != :cancelled', {
         cancelled: OrderStatus.CANCELLED,
       })
