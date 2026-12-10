@@ -166,6 +166,17 @@ try {
   const bouquetWrites = [];
   let product = { id: "rose", name: "Rose rouge", description: "Tige 50 cm", unit: "TIGE", stockQuantity: 18, maxStock: 200, stockAlertThreshold: 30, price: 2.5, isAvailable: true };
   const uncappedProduct = { ...product, id: "eucalyptus", name: "Eucalyptus", stockQuantity: 40, maxStock: null };
+  const stockSamples = [
+    ["kraft", "Papier kraft", "Emballage", 6, 150, 0.8],
+    ["rose-blanche", "Rose blanche", "Tige 50 cm", 140, 200, 2.5],
+    ["lys", "Lys oriental", "Tige fleurie", 45, 80, 5.5],
+    ["gerbera", "Gerbera", "Couleurs variées", 90, 150, 1.8],
+    ["vase", "Vase en verre", "Hauteur 25 cm", 22, 40, 12],
+    ["gypsophile", "Gypsophile", "Petites fleurs blanches", 30, 60, 4],
+  ].map(([id, name, description, stockQuantity, maxStock, price]) => ({
+    ...product, id, name, description, stockQuantity, maxStock, price,
+    stockAlertThreshold: id === "vase" ? 10 : product.stockAlertThreshold,
+  }));
   const movements = [];
   const restocks = [];
   let currentOrder = { ...order, deliveryPrice: 10 };
@@ -272,20 +283,25 @@ try {
       return route.fulfill({ json: { data: items, total: items.length, totalPages: 1, page: 1, limit: 10 } });
     }
     if (url.pathname.endsWith("/admin/products/stats")) {
-      return route.fulfill({ json: { totalItems: 2, totalValue: product.stockQuantity * product.price + uncappedProduct.stockQuantity * uncappedProduct.price, lowStockCount: product.stockQuantity <= product.stockAlertThreshold ? 1 : 0 } });
+      const items = [product, uncappedProduct, ...stockSamples];
+      return route.fulfill({ json: {
+        totalItems: items.length,
+        totalValue: items.reduce((value, item) => value + item.stockQuantity * item.price, 0),
+        lowStockCount: items.filter(item => item.stockQuantity <= item.stockAlertThreshold).length,
+      } });
     }
     if (url.pathname.endsWith("/admin/products")) {
       const search = url.searchParams.get("search");
       const items = search
-        ? [{ ...product, id: componentId }, uncappedProduct].filter(candidate => candidate.name.toLowerCase().includes(search.toLowerCase()))
-        : [product, uncappedProduct];
+        ? [{ ...product, id: componentId }, uncappedProduct, ...stockSamples].filter(candidate => candidate.name.toLowerCase().includes(search.toLowerCase()))
+        : [product, uncappedProduct, ...stockSamples];
       if (url.searchParams.get("lowStock") === "true") {
         expect(url.searchParams.get("available")).toBe("true");
         const alerts = items.filter(candidate => candidate.isAvailable && candidate.stockQuantity <= candidate.stockAlertThreshold);
         return route.fulfill({ json: { data: alerts, total: alerts.length, totalPages: 1, page: 1, limit: 5 } });
       }
       const data = url.searchParams.get("stockStatus") === "out_of_stock" ? [] : items;
-      return route.fulfill({ json: { data, total: data.length, totalPages: 1, page: 1, limit: 5 } });
+      return route.fulfill({ json: { data, total: data.length, totalPages: 1, page: 1, limit: 10 } });
     }
     if (url.pathname.endsWith("/admin/products/rose/stock")) {
       const payload = route.request().postDataJSON();
@@ -685,8 +701,18 @@ try {
   expect(paymentRequests).toHaveLength(1);
   expect(paymentRequests[0]).toMatchObject({ amount: 30, paymentMethod: "CARD", paymentStatus: "PARTIAL" });
 
-  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.setViewportSize({ width: 1280, height: 1000 });
   await page.goto(origin + "/inventory");
+  const newProduct = page.getByRole("button", { name: "Nouveau produit", exact: true });
+  const stockTitle = page.getByRole("heading", { name: "Produits", level: 1 });
+  await expect(stockTitle).toBeVisible();
+  await expect(page.getByText("Stock faible · 3 produits")).toBeVisible();
+  await expect.poll(async () => {
+    const title = await stockTitle.boundingBox();
+    const button = await newProduct.boundingBox();
+    return title && button && button.x > title.x + title.width &&
+      button.y < title.y + title.height && button.y + button.height > title.y;
+  }).toBe(true);
   const inventoryTable = page.getByRole("table");
   await expect(inventoryTable).toContainText("Stock faible · 18 / 200");
   const roseMeterName = "Niveau de stock · Rose rouge";
@@ -706,13 +732,30 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   const mobileStock = page.getByRole("list", { name: "Produits en stock" });
   await expect(mobileStock.getByRole("meter", { name: roseMeterName })).toBeVisible();
-  await capture(page, "produits-mobile.png", true);
+  await expect.poll(() => newProduct.evaluate(button => {
+    const bounds = button.getBoundingClientRect();
+    return bounds.bottom > window.innerHeight - 24 && bounds.bottom <= window.innerHeight &&
+      bounds.left >= 0 && bounds.right <= window.innerWidth;
+  })).toBe(true);
+  await capture(page, "produits-mobile.png");
+  await page.setViewportSize({ width: 320, height: 680 });
+  await expectWithinViewport(newProduct);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth === window.innerWidth)).toBe(true);
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("button", { name: "Filtres", exact: true }).click();
   await page.getByRole("button", { name: "Rupture", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Aucun résultat" })).toBeVisible();
   await page.getByRole("button", { name: "Réinitialiser les filtres", exact: true }).last().click();
-  await page.getByRole("button", { name: "Réapprovisionner Rose rouge" }).click();
+  const restockButton = page.getByRole("button", { name: "Réapprovisionner Rose rouge" });
+  await restockButton.click();
   const stockDialog = page.getByRole("dialog", { name: "Réapprovisionner le stock" });
+  await expect.poll(() => stockDialog.evaluate(drawer =>
+    Math.abs(drawer.getBoundingClientRect().bottom - window.innerHeight) <= 1
+  )).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(stockDialog).toBeHidden();
+  await expect(restockButton).toBeFocused();
+  await restockButton.click();
   await stockDialog.getByLabel("Quantité à ajouter").fill("183");
   await expect(stockDialog.getByRole("alert")).toContainText("serait dépassé");
   const previewMeter = stockDialog.getByRole("meter", { name: roseMeterName });
@@ -970,7 +1013,8 @@ try {
   await expect(page).toHaveURL(/\/inventory\?search=Rose%20rouge$/);
   await expect(page.getByPlaceholder("Rechercher un produit…")).toHaveValue("Rose rouge");
 
-  await page.getByRole("link", { name: "Ouvrir les réglages" }).click();
+  await menu.tap();
+  await navigation.getByRole("link", { name: "Réglages" }).tap();
   const settingsError = page.getByRole("heading", { name: "Chargement impossible" });
   await expect(settingsError).toBeVisible({ timeout: 15_000 });
   failShopLoad = false;
