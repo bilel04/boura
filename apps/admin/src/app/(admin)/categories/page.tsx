@@ -6,7 +6,7 @@ import { ErrorBoundary } from "react-error-boundary";
 
 export default function CategoriesPage() {
   return (
-    <main className="p-4 sm:p-8">
+    <main className="min-w-0 bg-herbier-canvas p-4 sm:p-6">
       <ErrorBoundary FallbackComponent={CategoriesFallback}>
         <Suspense fallback={<CategoriesSkeleton />}>
           <CategoriesView />

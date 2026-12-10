@@ -1,6 +1,7 @@
 import { BouquetsService } from '../bouquets/bouquets.service';
 import { Bouquet, BouquetStatus } from '../bouquets/entities/bouquet.entity';
 import { BouquetComposition } from '../bouquets/entities/bouquet-composition.entity';
+import { CategoriesService } from '../categories/categories.service';
 import { Category } from '../categories/entities/category.entity';
 import { Color } from '../colors/entities/color.entity';
 import { Setting } from '../settings/entities/setting.entity';
@@ -87,6 +88,22 @@ postgres('Confirmation sur PostgreSQL', () => {
     expect(page.total).toBe(2);
     expect(page.data[0].id).toBe(computed.id);
     expect(page.data[0].effectivePrice).toBe(10);
+    const categoryService = new CategoriesService(db.getRepository(Category), db.getRepository(Bouquet));
+    const linked = await categoryService.findBouquetsByCategory(category.id);
+    expect(linked).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: bouquet.id, price: 25 }),
+      expect.objectContaining({ id: computed.id, price: 10 }),
+    ]));
+    await expect(categoryService.remove(category.id)).rejects.toThrow('2 bouquets');
+    await expect(categoryService.update(category.id, { isActive: false })).rejects.toThrow('2 bouquets');
+    expect((await categoryService.findOne(category.id)).isActive).toBe(true);
+
+    const inactive = await categoryService.create({ name: 'Archivée', isActive: false });
+    await expect(catalog.create({
+      categoryId: inactive.id, name: 'Bouquet hors catalogue', description: 'Catégorie indisponible',
+      price: 20,
+    })).rejects.toThrow('catégorie active');
+
     const adminPromotion = await catalog.findOne(bouquet.id);
     expect(adminPromotion.effectivePrice).toBe(detail.effectivePrice);
 

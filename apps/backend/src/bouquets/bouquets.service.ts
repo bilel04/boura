@@ -628,6 +628,10 @@ export class BouquetsService {
       );
     }
 
+    if (category.isActive === false) {
+      throw new BadRequestException('Choisissez une catégorie active');
+    }
+
     const lines = compositions ?? [];
     const productIds = lines.map(line => line.productId);
     if (new Set(productIds).size !== productIds.length) {
@@ -681,7 +685,7 @@ export class BouquetsService {
     );
 
     // Si categoryId change, vérifier qu'elle existe
-    if (updateBouquetDto.categoryId) {
+    if (updateBouquetDto.categoryId && updateBouquetDto.categoryId !== existing.categoryId) {
       const category = await this.categoriesRepository.findOne({
         where: { id: updateBouquetDto.categoryId },
       });
@@ -690,6 +694,9 @@ export class BouquetsService {
         throw new NotFoundException(
           `Catégorie avec ID ${updateBouquetDto.categoryId} introuvable`,
         );
+      }
+      if (category.isActive === false) {
+        throw new BadRequestException('Choisissez une catégorie active');
       }
     }
 
