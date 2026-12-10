@@ -4,6 +4,28 @@ import { createServer } from "node:http";
 import { mkdir } from "node:fs/promises";
 
 const origin = "http://localhost:3002";
+
+async function expectWithinViewport(locator) {
+  await expect.poll(async () => locator.evaluate(element => {
+    const rect = element.getBoundingClientRect();
+    return rect.left >= 0 && rect.right <= window.innerWidth;
+  })).toBe(true);
+}
+
+async function checkDialogKeyboard(page, opener, name) {
+  await opener.focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator(":focus")).toHaveCount(1);
+  for (const key of ["Shift+Tab", "Tab"]) {
+    await page.keyboard.press(key);
+    await expect(dialog.locator(":focus")).toHaveCount(1);
+  }
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(opener).toBeFocused();
+}
 const order = {
   id: "pilot", orderNumber: "BR-TEST-1284", customerName: "Cliente Démo", customerPhone: "20000000",
   customerEmail: "client@example.test", orderSource: "PHONE", deliveryType: "MAGASIN",
@@ -51,7 +73,7 @@ const authApi = createServer(async (req, res) => {
 await new Promise(resolve => authApi.listen(3998, "127.0.0.1", resolve));
 const browser = await chromium.launch();
 try {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, hasTouch: true });
   const drafts = [];
   let inboxLoads = 0;
   let inboxUnavailable = true;
@@ -313,9 +335,15 @@ try {
   await expect(page.getByRole("table").getByText(order.customerName)).toBeVisible();
   await mkdir("pilot-captures", { recursive: true });
   await page.screenshot({ path: "pilot-captures/liste-bureau.png", fullPage: true });
+  await checkDialogKeyboard(page, page.getByRole("button", { name: "Créer une réservation" }), "Nouvelle réservation");
+  await checkDialogKeyboard(page, page.getByRole("button", { name: "Créer une commande sur place" }), "Commande sur place");
+  expect(drafts).toHaveLength(0);
+  expect(walkInRequests).toHaveLength(0);
   await page.setViewportSize({ width: 390, height: 844 });
   const card = page.getByRole("link").filter({ hasText: order.customerName });
   await expect(card).toContainText("185,000 TND");
+  await expectWithinViewport(card);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth === window.innerWidth)).toBe(true);
   await page.screenshot({ path: "pilot-captures/liste-mobile.png", fullPage: true });
   await page.getByRole("button", { name: "Filtres", exact: true }).click();
   await page.getByRole("textbox", { name: "Rechercher une commande" }).fill("absente");
@@ -368,11 +396,15 @@ try {
   }
   expect(deposits.map(payment => payment.amount)).toEqual([50.120, 50.120]);
 
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 820, height: 1180 });
   await page.goto(origin + "/orders/preorder");
-  await page.getByRole("button", { name: "Choisir les articles et confirmer" }).click();
+  const confirmationTrigger = page.getByRole("button", { name: "Choisir les articles et confirmer" });
+  await checkDialogKeyboard(page, confirmationTrigger, "Confirmer la précommande");
+  expect(confirmations).toHaveLength(0);
+  await confirmationTrigger.tap();
   const confirmationDialog = page.getByRole("dialog", { name: "Confirmer la précommande" });
-  await confirmationDialog.getByRole("button", { name: "Continuer" }).click();
+  await expectWithinViewport(confirmationDialog);
+  await confirmationDialog.getByRole("button", { name: "Continuer" }).tap();
   await expect(confirmationDialog.getByText("Ajoutez au moins un article")).toBeVisible();
   await confirmationDialog.getByRole("textbox", { name: "Rechercher un bouquet" }).fill("lys");
   await confirmationDialog.getByRole("button", { name: /Lys royal.*75,000/ }).click();
@@ -387,6 +419,7 @@ try {
   await expect(confirmationDialog.locator("aside")).toContainText("2 × Lys royal");
   await confirmationDialog.getByRole("button", { name: "Continuer" }).click();
   await expect(confirmationDialog.getByLabel("Montant encaissé (TND)")).toHaveValue("30");
+  await page.screenshot({ path: "pilot-captures/confirmation-precommande-tablette.png" });
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.screenshot({ path: "pilot-captures/confirmation-precommande.png" });
   const confirm = confirmationDialog.getByRole("button", { name: "Confirmer la commande" });

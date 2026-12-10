@@ -36,7 +36,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { CreateDraftOrderModal } from "./CreateDraftOrderModal";
 import { CreateWalkInOrderModal } from "./CreateWalkInOrderModal";
 import { PaymentStatusBadge } from "./PaymentStatusBadget";
@@ -139,6 +139,8 @@ export function OrdersTable() {
   };
 
   const [draftOpen, setDraftOpen] = useState(false);
+  const draftTrigger = useRef<HTMLButtonElement>(null);
+  const walkInTrigger = useRef<HTMLButtonElement>(null);
 
   const [currentOrderOpen, setCurrentOrderOpen] = useState(false);
 
@@ -157,13 +159,14 @@ export function OrdersTable() {
       <div className="flex flex-wrap gap-3">
         <Button
           variant="outline"
+          ref={draftTrigger}
           onClick={() => setDraftOpen(true)}
           className="min-h-11 rounded-full"
         >
           <Calendar className="h-4 w-4" />
           Créer une réservation
         </Button>
-        <Button className="min-h-11 rounded-full" onClick={() => setCurrentOrderOpen(true)}>
+        <Button ref={walkInTrigger} className="min-h-11 rounded-full" onClick={() => setCurrentOrderOpen(true)}>
           <Calendar className="h-4 w-4" />
           Créer une commande sur place
         </Button>
@@ -248,10 +251,12 @@ export function OrdersTable() {
       </div>
       <CreateDraftOrderModal
         open={draftOpen}
+        triggerRef={draftTrigger}
         onClose={() => setDraftOpen(false)}
       />
       <CreateWalkInOrderModal
         open={currentOrderOpen}
+        triggerRef={walkInTrigger}
         onClose={() => setCurrentOrderOpen(false)}
       />
 

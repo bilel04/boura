@@ -1,0 +1,40 @@
+# Recette de l’espace admin Boura
+
+La CI vérifie les contrôles d’accès HTTP, le scénario de caisse sur PostgreSQL et l’interface sur Chromium avec des réponses API de test. Les captures du job **Order regressions** sont dans l’archive `pilote-commandes-herbier`.
+
+## Parcours de référence
+
+Utiliser une base de test avec 12 roses et un bouquet de trois roses, vendu 25,000 TND au lieu de 30,000 TND. Tester avec un compte ADMIN et un compte FLEURISTE.
+
+| Étape | Résultat attendu |
+|---|---|
+| Vitrine en mode téléphone | Le bouquet affiche le prix actuel et le prix barré. Son lien de commande ouvre l’appel téléphonique. |
+| Réservation depuis l’admin | Créer un retrait sans heure, origine Téléphone, puis saisir 20,000 TND d’acompte. Le stock reste à 12 roses. |
+| Confirmation | Ajouter deux bouquets au tarif de 25,000 TND. Revenir à l’étape des articles et vérifier la quantité. Le total est de 50,000 TND et le solde de 30,000 TND. Une double confirmation doit produire une seule confirmation et une seule sortie de six roses. |
+| Encaissement | Encaisser 30,000 TND par carte depuis la fiche. La commande passe à Payé, le solde est nul et le stock reste à six roses. Le journal conserve l’acompte et le solde. Sur deux jours, chaque encaissement figure à la date de la boutique, heure de Tunis. |
+| Séparation des rôles | Rejouer l’accès direct à `/settings` en FLEURISTE. La page affiche « Accès réservé ». Les opérations admin du tableau ci-dessous répondent 403. |
+
+## Accès vérifiés par la CI
+
+| Opération | Sans session | FLEURISTE | ADMIN |
+|---|---|---|---|
+| Lire le tableau de bord, les commandes ou les notifications | 401 | 403 | 200 |
+| Créer la réservation, la confirmer, enregistrer l’acompte ou le solde | 401 | 403 | 201 |
+| Lire bouquets, catégories, couleurs et produits de l’admin | 401 | 403 | 200 |
+| Ajuster le stock | 401 | 403 | 200 |
+| Lire ou modifier les réglages, modifier les coordonnées publiques | 401 | 403 | 200 |
+| Consulter les coordonnées publiques de la vitrine | 200 | 200 | 200 |
+
+## Revue avec l’équipe
+
+| Écran | Maquettes | Captures CI |
+|---|---|---|
+| Dashboard et détail des revenus | LA-Tableau, LA-Revenus | `tableau-de-bord-bureau.png`, `revenus-mobile.png` |
+| Liste et détail d’une commande | LB-Liste, LB-Mobile-Liste, A-Detail-Mobile | `liste-bureau.png`, `liste-mobile.png`, `detail-acompte-tablette.png` |
+| Réservation et confirmation | LB-Resa-2, LB-Confirm-1, LB-Confirm-2 | `reservation-acompte.png`, `confirmation-precommande-tablette.png` |
+| Stock | LC-Produits, LC-Reappro | `produits-bureau.png`, `reapprovisionnement-mobile.png` |
+| Notifications et réglages | LD-Notif-Panneau, LD-Mobile-Reglages, LD-Reglages-Refus | `notifications-mobile.png`, `reglages-mobile.png`, `reglages-tablette.png`, `reglages-acces-refuse.png` |
+
+- Sur une tablette réelle, rejouer le parcours en portrait et en paysage. Vérifier la lecture des cartes, l’accès aux boutons avec le clavier virtuel affiché et le retour à l’étape précédente.
+- Sur ordinateur, ouvrir Réservation, Vente sur place et Confirmation au clavier. Vérifier le focus visible, la navigation à l’intérieur de la fenêtre et le retour au déclencheur avec Échap. Comparer les captures aux maquettes et vérifier le contraste des états de formulaire.
+- Mesurer du premier clic sur « Créer une réservation » à l’affichage de la fiche après l’acompte. Reporter la durée, l’appareil et les écarts observés. Comparer au relevé initial si l’équipe en dispose.
