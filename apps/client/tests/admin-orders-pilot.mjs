@@ -702,7 +702,7 @@ try {
   await shopEmail.fill("contact@example.test");
 
   await page.getByRole("button", { name: "Rétablir · Heure limite de commande" }).click();
-  await expect(page.getByLabel("Heure limite de commande")).toHaveValue("12");
+  await expect(page.getByLabel("Heure limite de commande", { exact: true })).toHaveValue("12");
   expect(settingsWrites).toHaveLength(0);
   await announcement.fill("Boura 2 ouvre bientôt à Houmt Souk.");
   await saveSettings.click();
@@ -718,6 +718,8 @@ try {
     { openingAnnouncement: "Boura 2 ouvre bientôt à Houmt Souk." },
   ]);
   await page.screenshot({ path: "pilot-captures/reglages-mobile.png", fullPage: true });
+  await page.setViewportSize({ width: 834, height: 1112 });
+  await page.screenshot({ path: "pilot-captures/reglages-tablette.png", fullPage: true });
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.screenshot({ path: "pilot-captures/reglages-bureau.png", fullPage: true });
   await calculationWindow.fill("60");
