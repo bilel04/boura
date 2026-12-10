@@ -1,107 +1,132 @@
 import { Injectable } from '@nestjs/common';
-import { PaymentStatus } from 'src/orders/enums/payment-status.enum';
-import { DataSource } from 'typeorm';
 import {
+  SHOP_TIME_ZONE,
+  shopDay,
+  utcStartOfShopDaySql,
+} from '../common/shop-day';
+import { DeliveryType, OrderStatus } from '../orders/entities/order.entity';
+import { DataSource } from 'typeorm';
+import type {
   DashboardStatsDto,
   RecentOrderDto,
   WeeklySaleDto,
 } from './dto/dashboard-stats.dto';
 
-const WEEKLY_DAYS = 7;
-const RECENT_ORDERS_LIMIT = 5;
+interface OrderCounts {
+  today: string;
+  yesterday: string;
+  pending: string;
+  preparing: string;
+  ready: string;
+  deliveries: string;
+  low_stock: string;
+}
+
+const dayName = new Intl.DateTimeFormat('fr-TN', {
+  weekday: 'short',
+  timeZone: SHOP_TIME_ZONE,
+});
 
 @Injectable()
 export class DashboardService {
-  constructor(
-    private readonly dataSource: DataSource,
-  ) {}
+  constructor(private readonly dataSource: DataSource) {}
 
-  async getStats(): Promise<DashboardStatsDto> {
-    // 4 lectures en parallele — aucun calcul dans le service
-    const [snapshot, weeklySales, recentOrders] = await Promise.all([
-      this.readDashboardStats(),
-      this.readWeeklySales(),
+  async getStats(now = new Date()): Promise<DashboardStatsDto> {
+    const date = shopDay(now);
+    const [counts, weeklySales, recentOrders] = await Promise.all([
+      this.readOrderCounts(date),
+      this.readWeeklySales(date),
       this.readRecentOrders(),
     ]);
+    const today = weeklySales.at(-1)?.revenue ?? 0;
+    const yesterday = weeklySales.at(-2)?.revenue ?? 0;
 
-    const stats: DashboardStatsDto = {
+    return {
       today: {
-        count: snapshot.today_orders,
-        revenue: snapshot.today_revenue,
-        delta: this.calcDelta(
-          snapshot.today_revenue,
-          snapshot.yesterday_revenue,
-        ),
+        date,
+        count: Number(counts.today),
+        orderDelta: Number(counts.today) - Number(counts.yesterday),
+        revenue: today,
+        delta:
+          yesterday === 0
+            ? null
+            : Math.round(((today - yesterday) / yesterday) * 100),
       },
-      toDeliverToday: snapshot.to_deliver_today,
-      pending: snapshot.pending_orders,
-      preparing: snapshot.preparing_orders,
-      ready: snapshot.ready_orders,
-      lowStockCount: snapshot.low_stock_products,
+      pending: Number(counts.pending),
+      preparing: Number(counts.preparing),
+      ready: Number(counts.ready),
+      toDeliverToday: Number(counts.deliveries),
+      lowStockCount: Number(counts.low_stock),
       weeklySales,
       recentOrders,
     };
-
-    return stats;
   }
 
-  // --- Vue dashboard_stats --------------------------------------------------
-
-  private async readDashboardStats(): Promise<{
-    total_orders: number;
-    pending_orders: number;
-    preparing_orders: number;
-    ready_orders: number;
-    today_orders: number;
-    today_revenue: number;
-    to_deliver_today: number;
-    yesterday_revenue: number;
-    low_stock_products: number;
-  }> {
-    const rows = await this.dataSource.query<Record<string, string>[]>(
-      'SELECT * FROM dashboard_stats',
+  private async readOrderCounts(date: string): Promise<OrderCounts> {
+    const [row] = await this.dataSource.query<OrderCounts[]>(
+      `
+      SELECT
+        COUNT(*) FILTER (WHERE created_at >= ${utcStartOfShopDaySql('$1')}
+                           AND created_at < ${utcStartOfShopDaySql('$1::date + 1')}
+                           AND status <> $2) AS today,
+        COUNT(*) FILTER (WHERE created_at >= ${utcStartOfShopDaySql('$1::date - 1')}
+                           AND created_at < ${utcStartOfShopDaySql('$1')}
+                           AND status <> $2) AS yesterday,
+        COUNT(*) FILTER (WHERE status = $3) AS pending,
+        COUNT(*) FILTER (WHERE status = $4) AS preparing,
+        COUNT(*) FILTER (WHERE status = $5) AS ready,
+        COUNT(*) FILTER (WHERE delivery_date = $1::date AND delivery_type = $6
+                           AND status IN ($4, $5, $7)) AS deliveries,
+        (SELECT COUNT(*) FROM products
+         WHERE is_available AND stock_quantity <= stock_alert_threshold) AS low_stock
+      FROM orders
+    `,
+      [
+        date,
+        OrderStatus.CANCELLED,
+        OrderStatus.PENDING,
+        OrderStatus.PREPARING,
+        OrderStatus.READY,
+        DeliveryType.LIVRAISON,
+        OrderStatus.CONFIRMED,
+      ],
     );
-    const r = rows[0];
-    return {
-      total_orders: Number.parseInt(r.total_orders, 10),
-      pending_orders: Number.parseInt(r.pending_orders, 10),
-      preparing_orders: Number.parseInt(r.preparing_orders, 10),
-      ready_orders: Number.parseInt(r.ready_orders, 10),
-      today_orders: Number.parseInt(r.today_orders, 10),
-      today_revenue: Number.parseFloat(r.today_revenue),
-      to_deliver_today: Number.parseInt(r.to_deliver_today, 10),
-      yesterday_revenue: Number.parseFloat(r.yesterday_revenue),
-      low_stock_products: Number.parseInt(r.low_stock_products, 10),
-    };
+    return row;
   }
 
-  // --- Vue weekly_sales ------------------------------------------------------
-
-  private async readWeeklySales(): Promise<WeeklySaleDto[]> {
+  private async readWeeklySales(date: string): Promise<WeeklySaleDto[]> {
     const rows = await this.dataSource.query<
-      { sale_date: string; order_count: string; revenue: string }[]
-    >('SELECT sale_date::TEXT, order_count, revenue FROM weekly_sales');
-
-    const byDate = new Map(
-      rows.map((r) => [new Date(r.sale_date).toISOString().split('T')[0], r]),
+      { date: string; orders: string; revenue: string }[]
+    >(
+      `
+      WITH receipts AS (
+        SELECT ((payment.paid_at AT TIME ZONE 'UTC') AT TIME ZONE '${SHOP_TIME_ZONE}')::date AS day,
+               COUNT(DISTINCT payment.order_id) AS orders,
+               SUM(payment.amount - COALESCE(payment.discount_amount, 0)) AS revenue
+        FROM order_payments payment
+        JOIN orders ON orders.id = payment.order_id
+        WHERE payment.paid_at >= ${utcStartOfShopDaySql('$1::date - 6')}
+          AND payment.paid_at < ${utcStartOfShopDaySql('$1::date + 1')}
+          AND orders.status <> $2
+        GROUP BY 1
+      )
+      SELECT ($1::date - 6 + days.day_offset)::text AS date,
+             COALESCE(receipts.orders, 0) AS orders,
+             COALESCE(receipts.revenue, 0) AS revenue
+      FROM generate_series(0, 6) AS days(day_offset)
+      LEFT JOIN receipts ON receipts.day = $1::date - 6 + days.day_offset
+      ORDER BY days.day_offset
+    `,
+      [date, OrderStatus.CANCELLED],
     );
 
-    // Garantit 7 entrees — jours sans commandes remplis a zero
-    return Array.from({ length: WEEKLY_DAYS }, (_, i) => {
-      const d = new Date();
-      d.setDate(d.getDate() - (WEEKLY_DAYS - 1 - i));
-      const isoDate = d.toISOString().split('T')[0];
-      const row = byDate.get(isoDate);
-      return {
-        date: isoDate,
-        day: d.toLocaleDateString('fr-FR', { weekday: 'short' }),
-        orders: row ? Number.parseInt(row.order_count, 10) : 0,
-        revenue: row ? Number.parseFloat(row.revenue) : 0,
-      };
-    });
+    return rows.map((row) => ({
+      date: row.date,
+      day: dayName.format(new Date(`${row.date}T12:00:00Z`)),
+      orders: Number(row.orders),
+      revenue: Number(row.revenue),
+    }));
   }
-
-  // --- Vue recent_orders -----------------------------------------------------
 
   private async readRecentOrders(): Promise<RecentOrderDto[]> {
     const rows = await this.dataSource.query<
@@ -111,34 +136,38 @@ export class DashboardService {
         customer_name: string;
         customer_email: string;
         customer_phone: string;
-        delivery_zone: string;
-        status: string;
-        payment_status: PaymentStatus;
+        delivery_zone?: string;
+        status: OrderStatus;
+        payment_status: RecentOrderDto['paymentStatus'];
         total_amount: string;
-        created_at: string;
+        final_amount: string;
+        created_at: Date;
         item_count: string;
       }[]
-    >(`SELECT * FROM recent_orders LIMIT ${RECENT_ORDERS_LIMIT}`);
+    >(`
+      SELECT o.id, o.order_number, o.customer_name, o.customer_email, o.customer_phone,
+             o.delivery_zone, o.status, o.payment_status, o.total_amount,
+             COALESCE(o.final_amount, o.total_amount) AS final_amount,
+             o.created_at AT TIME ZONE 'UTC' AS created_at,
+             (SELECT COUNT(*) FROM order_items i WHERE i.order_id = o.id) AS item_count
+      FROM orders o
+      ORDER BY o.created_at DESC, o.id DESC
+      LIMIT 5
+    `);
 
-    return rows.map((r) => ({
-      id: r.id,
-      orderNumber: r.order_number,
-      customerName: r.customer_name,
-      customerEmail: r.customer_email,
-      customerPhone: r.customer_phone,
-      deliveryZone: r.delivery_zone,
-      status: r.status,
-      paymentStatus: r.payment_status,
-      totalAmount: Number.parseFloat(r.total_amount),
-      itemCount: Number.parseInt(r.item_count, 10),
-      createdAt: new Date(r.created_at).toISOString(),
+    return rows.map((row) => ({
+      id: row.id,
+      orderNumber: row.order_number,
+      customerName: row.customer_name,
+      customerEmail: row.customer_email,
+      customerPhone: row.customer_phone,
+      deliveryZone: row.delivery_zone,
+      status: row.status,
+      paymentStatus: row.payment_status,
+      totalAmount: Number(row.total_amount),
+      finalAmount: Number(row.final_amount),
+      itemCount: Number(row.item_count),
+      createdAt: row.created_at.toISOString(),
     }));
-  }
-
-  // --- Helper ----------------------------------------------------------------
-
-  private calcDelta(current: number, previous: number): number | null {
-    if (previous === 0) return null;
-    return Math.round(((current - previous) / previous) * 100);
   }
 }

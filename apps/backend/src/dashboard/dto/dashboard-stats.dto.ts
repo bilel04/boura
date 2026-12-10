@@ -10,6 +10,11 @@ import { Type } from 'class-transformer';
 import { PaymentStatus } from 'src/orders/enums/payment-status.enum';
 
 export class DailyStatDto {
+  @IsString()
+  date!: string;
+
+  @IsNumber()
+  orderDelta!: number;
   @IsNumber()
   count!: number;
 
@@ -37,6 +42,12 @@ export class WeeklySaleDto {
 
 export class RecentOrderDto {
   @IsString()
+  id!: string;
+
+  @IsString()
+  createdAt!: string;
+
+  @IsString()
   orderNumber!: string; // order_number
 
   @IsString()
@@ -60,6 +71,9 @@ export class RecentOrderDto {
 
   @IsNumber()
   totalAmount!: number;
+
+  @IsNumber()
+  finalAmount!: number;
 
   @IsNumber()
   itemCount!: number;

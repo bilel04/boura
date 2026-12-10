@@ -18,9 +18,10 @@ import { DeliveryZonesService } from '../delivery-zones/delivery-zones.service';
 import { EmailService } from '../email/email.service';
 import { ProductsService } from '../products/products.service';
 import { User } from '../users/entities/user.entity';
+import { DashboardService } from '../dashboard/dashboard.service';
 import { Product } from '../products/entities/product.entity';
 import { StockMovement } from '../products/entities/stock-movements/stock-movements.entity';
-import { OrderPayment, PaymentMethod } from './entities/order-payment.entity';
+import { OrderPayment, PaymentMethod, PaymentType } from './entities/order-payment.entity';
 import { OrderItem, ProductType } from './entities/order-item.entity';
 import { DeliveryType, Order, OrderSource, OrderStatus } from './entities/order.entity';
 import { OrdersService } from './orders.service';
@@ -235,6 +236,48 @@ postgres('Confirmation sur PostgreSQL', () => {
     const movements = await products.findStockMovements(product.id);
     expect(movements).toHaveLength(2);
     expect(movements[0]).toMatchObject({ movementType: 'IN', previousQuantity: 2, newQuantity: 7, quantity: 5 });
+  });
+
+  it('rapproche le tableau de bord et le journal à minuit, heure de Tunis', async () => {
+    const fixture = {
+      customerName: 'Cliente de la caisse',
+      customerEmail: '',
+      deliveryZone: 'Houmt Souk',
+      deliveryPrice: 0,
+      customerPhone: '20000000',
+      deliveryType: DeliveryType.LIVRAISON,
+      deliveryDate: new Date('2026-12-18T00:00:00Z'),
+      totalAmount: 100,
+      finalAmount: 95,
+    };
+    const previousOrder = await db.manager.save(db.manager.create(Order, {
+      ...fixture, status: OrderStatus.PENDING, createdAt: new Date('2026-12-17T22:40:00Z'),
+    }));
+    const todaysOrder = await db.manager.save(db.manager.create(Order, {
+      ...fixture, status: OrderStatus.CONFIRMED, createdAt: new Date('2026-12-17T23:05:00Z'),
+    }));
+    const cancelled = await db.manager.save(db.manager.create(Order, {
+      ...fixture, status: OrderStatus.CANCELLED, createdAt: new Date('2026-12-17T23:10:00Z'),
+    }));
+    await db.manager.save(OrderPayment, [
+      { orderId: previousOrder.id, amount: 20, paidAt: new Date('2026-12-17T22:59:00Z') },
+      { orderId: todaysOrder.id, amount: 30, discountAmount: 5, paidAt: new Date('2026-12-17T23:00:00Z') },
+      { orderId: cancelled.id, amount: 70, paidAt: new Date('2026-12-17T23:15:00Z') },
+      { orderId: todaysOrder.id, amount: 40, paidAt: new Date('2026-12-18T23:00:00Z') },
+    ].map(receipt => ({
+      ...receipt, paymentStatus: PaymentStatus.PARTIAL, paymentType: PaymentType.PAYMENT,
+    })));
+
+    const snapshot = await new DashboardService(db).getStats(new Date('2026-12-17T23:30:00Z'));
+    const journal = await service.getDailyPayments('2026-12-18');
+    expect(snapshot.today).toMatchObject({ date: '2026-12-18', count: 1, orderDelta: 0, revenue: 25 });
+    expect(snapshot.toDeliverToday).toBe(1);
+    expect(snapshot.weeklySales).toHaveLength(7);
+    expect(snapshot.weeklySales.at(-2)?.revenue).toBe(20);
+    expect(journal.totalCollected).toBe(snapshot.today.revenue);
+    expect(journal.orders[0].paymentHistory).toHaveLength(1);
+    expect(journal.orders[0].paymentHistory[0].amount).toBe(25);
+    expect(snapshot.recentOrders.find(order => order.id === todaysOrder.id)?.finalAmount).toBe(95);
   });
 
   it('refuse un ancien prix avant la création de la commande', async () => {

@@ -1,3 +1,4 @@
+import { shopDay, utcStartOfShopDaySql } from '../common/shop-day';
 import {
   BadRequestException,
   Injectable,
@@ -1009,21 +1010,29 @@ export class OrdersService {
   }
 
   async getDailyPayments(date?: string): Promise<DailyPaymentsSummaryDto> {
-    const targetDate = date ? new Date(date) : new Date();
-    const dateStr = targetDate.toISOString().slice(0, 10); // YYYY-MM-DD
+    const dateStr = date ?? shopDay();
+    const parsed = new Date(`${dateStr}T00:00:00Z`);
+    if (
+      typeof dateStr !== 'string' ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(dateStr) ||
+      Number.isNaN(parsed.getTime()) ||
+      parsed.toISOString().slice(0, 10) !== dateStr
+    ) {
+      throw new BadRequestException('La date doit être au format AAAA-MM-JJ');
+    }
 
-    // ─── Récupérer tous les paiements du jour J ────────────────────────────
-    // Jointure avec order pour exclure les CANCELLED
-    // et filtrer par delivery_date de la commande liée
+    // Les encaissements sont rattachés au jour de la boutique, indépendamment de la livraison.
 
     const payments = await this.orderPaymentsRepository
       .createQueryBuilder('payment')
       .innerJoinAndSelect('payment.order', 'order')
-      .where('DATE(payment.paid_at) = :date', { date: dateStr })
+      .where(`payment.paid_at >= ${utcStartOfShopDaySql(':date')}`, { date: dateStr })
+      .andWhere(`payment.paid_at < ${utcStartOfShopDaySql(':date::date + 1')}`)
       .andWhere('order.status != :cancelled', {
         cancelled: OrderStatus.CANCELLED,
       })
       .orderBy('payment.paid_at', 'DESC')
+      .addOrderBy('payment.id', 'DESC')
       .getMany();
 
     // ─── Grouper les paiements par order_id ────────────────────────────────
