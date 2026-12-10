@@ -325,9 +325,6 @@ try {
   await expect(pendingKpi).toContainText("5");
   await expect(page.getByText("3 de plus qu’hier", { exact: true })).toBeVisible();
   await expect(page.getByRole("table").getByText(order.customerName)).toBeVisible();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Commandes");
-  const navigation = page.getByRole("navigation", { name: "Navigation du backoffice" });
-  await expect(navigation.getByRole("link", { name: "Commandes" })).toHaveAttribute("aria-current", "page");
   await mkdir("pilot-captures", { recursive: true });
   await capture(page, "tableau-de-bord-bureau.png", true);
   expect(paymentJournalLoads).toBe(0);
@@ -345,6 +342,9 @@ try {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(origin + "/orders");
   await expect(page.getByRole("table").getByText(order.customerName)).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Commandes");
+  const navigation = page.getByRole("navigation", { name: "Navigation du backoffice" });
+  await expect(navigation.getByRole("link", { name: "Commandes" })).toHaveAttribute("aria-current", "page");
   await mkdir("pilot-captures", { recursive: true });
   await capture(page, "liste-bureau.png", true);
   await checkDialogKeyboard(page, page.getByRole("button", { name: "Créer une réservation" }), "Nouvelle réservation");
