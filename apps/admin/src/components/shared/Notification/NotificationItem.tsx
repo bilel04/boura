@@ -12,10 +12,16 @@ export function NotificationItem({
   return (
     <button
       type="button"
+      data-notification-id={notification.id}
       onClick={onOpen}
-      className={`flex min-h-11 w-full gap-3 rounded-lg px-3 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${notification.isRead ? "hover:bg-muted" : "bg-accent/65 hover:bg-accent"}`}
+      className={`flex min-h-11 w-full gap-3 rounded-lg px-3 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${notification.isRead ? "hover:bg-muted" : "bg-[var(--secondary-container)] hover:bg-[var(--secondary-container)]/70"}`}
     >
-      <Icon aria-hidden className={`mt-0.5 size-4 shrink-0 ${color}`} />
+      <span
+        aria-hidden
+        className={`grid size-8 shrink-0 place-items-center rounded-full bg-card ${color}`}
+      >
+        <Icon className="size-4" />
+      </span>
       <span className="grid min-w-0 flex-1 gap-1">
         <span className="font-semibold">{title}</span>
         <span className="break-words text-sm text-muted-foreground">

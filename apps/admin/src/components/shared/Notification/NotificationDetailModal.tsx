@@ -34,11 +34,17 @@ export function NotificationDetail({
           </div>
         ))}
       </dl>
-      <Button asChild className="min-h-11 justify-self-start rounded-full">
-        <Link href={href} onNavigate={(event) => {
-          onNavigate();
-          if (confirmLeave?.(() => router.push(href))) event.preventDefault();
-        }}>
+      <Button
+        asChild
+        className="min-h-11 w-full rounded-full sm:w-auto sm:justify-self-start"
+      >
+        <Link
+          href={href}
+          onNavigate={(event) => {
+            onNavigate();
+            if (confirmLeave?.(() => router.push(href))) event.preventDefault();
+          }}
+        >
           {action}
         </Link>
       </Button>

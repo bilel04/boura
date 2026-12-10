@@ -786,7 +786,14 @@ try {
   await expect(inbox.getByRole("listitem")).toHaveCount(3);
   await capture(page, "notifications-mobile.png");
   const stockNotice = inbox.getByRole("button", { name: /^Stock faible/ });
-  await stockNotice.click();
+  await page.mouse.move(0, 0);
+  await expect(stockNotice).toHaveCSS("background-color", "rgb(247, 220, 227)");
+  await expect(stockNotice.locator("time")).toHaveText(/10:30$/);
+  await stockNotice.tap();
+  await expect(notificationPane.getByRole("heading", { name: "Stock faible" })).toBeFocused();
+  await expect.poll(() => notificationPane.evaluate(pane =>
+    Math.abs(pane.getBoundingClientRect().bottom - window.innerHeight) <= 1
+  )).toBe(true);
   await expect(notificationPane.getByRole("alert")).toContainText("Impossible de marquer");
   expect(notifications.find(item => item.id === "stock-notice").isRead).toBe(false);
   rejectMark = false;
@@ -794,6 +801,7 @@ try {
   await expect(notificationPane.getByRole("button", { name: "Revenir aux notifications" })).toBeEnabled();
   await capture(page, "notification-stock-mobile.png");
   await notificationPane.getByRole("button", { name: "Revenir aux notifications" }).click();
+  await expect(stockNotice).toBeFocused();
   await expect(stockNotice.getByText("Lu", { exact: true })).toBeVisible();
   await notificationPane.getByRole("button", { name: "Tout marquer comme lu" }).click();
   await expect(inbox.getByText("Non lu", { exact: true })).toHaveCount(0);
@@ -801,6 +809,18 @@ try {
   await page.keyboard.press("Escape");
   await expect(notificationPane).toBeHidden();
   await expect(bell).toHaveAccessibleName("Notifications");
+  await expect(bell).toBeFocused();
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await bell.click();
+  await expect(inbox.getByRole("listitem")).toHaveCount(3);
+  await expect.poll(() => notificationPane.evaluate(pane => {
+    const rect = pane.getBoundingClientRect();
+    return rect.top > 0 && rect.right > window.innerWidth * 0.75 && rect.bottom < window.innerHeight;
+  })).toBe(true);
+  await capture(page, "notifications-bureau.png");
+  await page.keyboard.press("Escape");
+  await expect(notificationPane).toBeHidden();
+  await page.setViewportSize({ width: 390, height: 844 });
   await bell.click();
   await stockNotice.click();
   await notificationPane.getByRole("link", { name: "Voir le produit" }).click();
