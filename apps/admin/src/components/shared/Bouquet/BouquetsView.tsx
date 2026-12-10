@@ -54,6 +54,7 @@ export function BouquetsView() {
   const [createOpen, setCreateOpen] = useState(false);
   const createTrigger = useRef<HTMLButtonElement>(null);
   const [edit, setEdit] = useState<Bouquet | null>(null);
+  const editTrigger = useRef<HTMLButtonElement>(null);
   const [target, setTarget] = useState<Bouquet | null>(null);
   const [actionError, setActionError] = useState("");
   const locked = useRef(false);
@@ -72,6 +73,11 @@ export function BouquetsView() {
     filters.sortBy !== DEFAULT_BOUQUET_FILTERS.sortBy ||
     filters.order !== DEFAULT_BOUQUET_FILTERS.order,
   );
+
+  function openEdit(bouquet: Bouquet, trigger: HTMLButtonElement) {
+    editTrigger.current = trigger;
+    setEdit(bouquet);
+  }
 
   function openCreate(event: MouseEvent<HTMLButtonElement>) {
     createTrigger.current = event.currentTarget;
@@ -284,7 +290,7 @@ export function BouquetsView() {
             page={query.data.page}
             totalPages={query.data.totalPages}
             onPageChange={setPage}
-            onEdit={setEdit}
+            onEdit={openEdit}
             onAvailabilityChange={setTarget}
           />
         )}
@@ -297,7 +303,12 @@ export function BouquetsView() {
           />
         )}
         {edit && (
-          <EditBouquetDrawer bouquet={edit} onClose={() => setEdit(null)} />
+          <EditBouquetDrawer
+            key={edit.id}
+            bouquet={edit}
+            triggerRef={editTrigger}
+            onClose={() => setEdit(null)}
+          />
         )}
         {target && (
           <Dialog

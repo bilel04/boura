@@ -166,8 +166,10 @@ try {
     ["prune", "Prune", "#785774", 4],
     ["orange", "Orange", "#D9742B", 0],
   ].map(([slug, name, hex, bouquetCount], index) => ({
-    id: `${slug}-color`, name, slug, hex, displayOrder: index + 1, bouquetCount, isActive: bouquetCount > 0,
+    id: `b92001b2-89b6-4126-b61b-${String(index + 1).padStart(12, "0")}`,
+    name, slug, hex, displayOrder: index + 1, bouquetCount, isActive: bouquetCount > 0,
   }));
+  const roseColor = colors.find(color => color.slug === "rose");
   let categoryDeletes = 0;
   let colorDeletes = 0;
   const colorWrites = [];
@@ -195,6 +197,7 @@ try {
     compositions: [{ quantity: 7, product: { name: productName, price: 2.5 } }],
   })));
   const bouquetWrites = [];
+  const bouquetEdits = [];
   let product = { id: "rose", name: "Rose rouge", description: "Tige 50 cm", unit: "TIGE", stockQuantity: 18, maxStock: 200, stockAlertThreshold: 30, price: 2.5, isAvailable: true };
   const uncappedProduct = { ...product, id: "eucalyptus", name: "Eucalyptus", stockQuantity: 40, maxStock: null };
   const stockSamples = [
@@ -282,7 +285,7 @@ try {
       categoryDeletes++;
       return route.fulfill({ status: 409, json: { message: "Catégorie utilisée" } });
     }
-    if (url.pathname.endsWith("/admin/colors/rose-color") && route.request().method() === "DELETE") {
+    if (url.pathname.endsWith(`/admin/colors/${roseColor.id}`) && route.request().method() === "DELETE") {
       colorDeletes++;
       return route.fulfill({ status: 409, json: { message: "Impossible de désactiver Rose : 2 bouquets la portent." } });
     }
@@ -295,6 +298,20 @@ try {
         return route.fulfill({ json: saved });
       }
       return route.fulfill({ json: colors });
+    }
+    if (url.pathname === "/fixture-api/colors") {
+      return route.fulfill({ json: colors.filter(color => color.isActive) });
+    }
+    if (url.pathname.endsWith("/admin/bouquets/created") && route.request().method() === "PATCH") {
+      const fields = route.request().postDataJSON();
+      bouquetEdits.push(fields);
+      const existing = catalog.find(item => item.id === "created");
+      const updated = {
+        ...existing, ...fields, effectivePrice: fields.price ?? existing.effectivePrice,
+        colors: colors.filter(color => fields.colorIds.includes(color.id)),
+      };
+      catalog = catalog.map(item => item.id === updated.id ? updated : item);
+      return new Promise(resolve => setTimeout(resolve, 200)).then(() => route.fulfill({ json: updated }));
     }
     if (url.pathname.endsWith("/admin/bouquets/winter") && route.request().method() === "DELETE") {
       catalog = catalog.map(item => item.id === "winter" ? { ...item, status: "out_of_stock" } : item);
@@ -947,6 +964,62 @@ try {
   await expect(cards).toContainText("Bouquet de recette");
   expect(bouquetWrites).toHaveLength(1);
   expect(bouquetWrites[0]).toMatchObject({ price: 50, compareAtPrice: 65, compositions: [{ productId: componentId, quantity: 3 }] });
+
+  await page.setViewportSize({ width: 1280, height: 1100 });
+  const editButton = page.getByRole("table").getByRole("button", { name: "Modifier Bouquet de recette", exact: true });
+  await editButton.click();
+  const editBouquet = page.getByRole("dialog", { name: "Modifier « Bouquet de recette »" });
+  const editName = editBouquet.getByLabel("Nom du bouquet");
+  const editPrice = editBouquet.getByLabel("Prix (TND)", { exact: true });
+  const editComparePrice = editBouquet.getByLabel(/Prix d.origine barré/);
+  const saveBouquet = editBouquet.getByRole("button", { name: "Enregistrer", exact: true });
+  const editPanelBounds = () => editBouquet.evaluate(dialog => {
+    const rect = dialog.getBoundingClientRect();
+    return Math.abs(rect.top) <= 1 && Math.abs(rect.right - window.innerWidth) <= 1 &&
+      Math.abs(rect.bottom - window.innerHeight) <= 1 ? Math.round(rect.width) : 0;
+  });
+  await expect.poll(editPanelBounds).toBe(520);
+  await expect(editName).toHaveValue("Bouquet de recette");
+  await expect(editPrice).toHaveValue("50");
+  await expect(editComparePrice).toHaveValue("65");
+  await expect(editBouquet.getByRole("button", { name: "Rose", exact: true })).toBeVisible();
+  await capture(page, "bouquet-modification-bureau.png");
+  await page.keyboard.press("Escape");
+  await expect(editBouquet).toBeHidden();
+  await expect(editButton).toBeFocused();
+  expect(bouquetEdits).toHaveLength(0);
+
+  await page.setViewportSize({ width: 320, height: 680 });
+  await page.getByRole("list", { name: "Catalogue des bouquets" }).getByRole("button", { name: "Modifier Bouquet de recette", exact: true }).click();
+  await expect.poll(editPanelBounds).toBe(320);
+  const saveAtBottom = () => saveBouquet.evaluate(button => {
+    const rect = button.getBoundingClientRect();
+    return rect.left >= 0 && rect.right <= window.innerWidth &&
+      rect.bottom > window.innerHeight - 24 && rect.bottom <= window.innerHeight;
+  });
+  await expect.poll(saveAtBottom).toBe(true);
+  await editBouquet.getByText("Annoncé au client", { exact: false }).scrollIntoViewIfNeeded();
+  await expect.poll(saveAtBottom).toBe(true);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await editName.fill("Bouquet de recette modifié");
+  await editComparePrice.fill("40");
+  await saveBouquet.click();
+  await expect(editBouquet.getByText("Le prix d'origine doit être supérieur au prix")).toBeVisible();
+  expect(bouquetEdits).toHaveLength(0);
+  await capture(page, "bouquet-modification-mobile.png");
+  await editComparePrice.clear();
+  const roseOption = editBouquet.getByRole("button", { name: "Rose", exact: true });
+  await roseOption.click();
+  await expect(roseOption).toHaveAttribute("aria-pressed", "true");
+  await saveBouquet.dblclick();
+  await expect(editBouquet).toBeHidden();
+  const updatedBouquet = cards.getByRole("listitem").filter({ hasText: "Bouquet de recette modifié" });
+  await expect(updatedBouquet).toContainText("3 × Rose rouge");
+  await expect(updatedBouquet).toContainText("50,000 TND");
+  await expect(updatedBouquet.getByText("65,000 TND", { exact: true })).toHaveCount(0);
+  expect(bouquetEdits).toHaveLength(1);
+  expect(bouquetEdits[0]).toMatchObject({ name: "Bouquet de recette modifié", compareAtPrice: null, colorIds: [roseColor.id] });
+  expect(bouquetEdits[0]).not.toHaveProperty("compositions");
 
   await page.setViewportSize({ width: 1280, height: 860 });
   await page.goto(origin + "/categories");
