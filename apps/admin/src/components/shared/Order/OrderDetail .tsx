@@ -2,6 +2,8 @@
 
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ApiError } from "@/lib/api/axios";
+import { PaymentStatusBadge } from "./PaymentStatusBadget";
 import { formatPrice } from "@/lib/format";
 import { STATUS_TRANSITIONS } from "@/lib/order-status.config";
 import { useOrder } from "@/queries/orders";
@@ -20,7 +22,7 @@ import {
 } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { OrderPaymentsPanel } from "./OrderPaymentsPanel";
 import { OrderStatusTimeline } from "./OrderStatusTimeline";
 import { OrderStatusBadge } from "./StatusBadge";
@@ -47,12 +49,13 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
   const router = useRouter();
   const [modalOpen, setModalOpen] = useState(false);
   const [confirmModalOpen, setConfirmModalOpen] = useState(false);
-  const { data: order, isLoading, isError, error } = useOrder(orderId);
+  const confirmTrigger = useRef<HTMLButtonElement>(null);
+  const { data: order, isLoading, isError, error, refetch } = useOrder(orderId);
 
   if (isLoading) return <OrderDetailSkeleton />;
 
   if (isError || !order) {
-    const is404 = (error as any)?.response?.status === 404;
+    const is404 = error instanceof ApiError && error.statusCode === 404;
     return (
       <div
         className="flex flex-col items-center justify-center py-24 text-center gap-4"
@@ -75,9 +78,10 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
               : "Une erreur est survenue. Vérifiez votre connexion et réessayez."}
           </p>
         </div>
+        {!is404 && <Button onClick={() => void refetch()}>Réessayer</Button>}
         <Button
           variant="outline"
-          onClick={() => router.back()}
+          onClick={() => router.push("/orders")}
         >
           <ArrowLeft className="mr-2 h-4 w-4" />
           Retour
@@ -99,17 +103,19 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
           <Button
             variant="ghost"
             size="icon"
-            onClick={() => router.back()}
-            className="shrink-0"
+            onClick={() => router.push("/orders")}
+            aria-label="Retour aux commandes"
+            className="min-h-11 min-w-11 shrink-0"
           >
             <ArrowLeft className="h-4 w-4" />
           </Button>
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-xl font-bold sm:text-2xl">
+              <h1 className="font-heading text-2xl font-semibold text-primary sm:text-3xl">
                 Commande #{order.orderNumber}
               </h1>
               <OrderStatusBadge status={order.status} />
+              <PaymentStatusBadge status={order.paymentStatus} />
             </div>
             <p className="mt-0.5 text-sm text-muted-foreground">
               Passée le{" "}
@@ -122,11 +128,12 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
 
         {order.status === "DRAFT" ? (
           <Button
+            ref={confirmTrigger}
             onClick={() => setConfirmModalOpen(true)}
             className="w-full sm:w-auto hover:bg-primary-container transition-colors"
           >
             <Package className="mr-2 h-4 w-4" />
-            Choisir un bouquet
+            Choisir les articles et confirmer
           </Button>
         ) : (
           canChangeStatus && (
@@ -141,6 +148,7 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
         )}
       </div>
 
+      <OrderPaymentsPanel order={order} />
       <div className="grid gap-6 lg:grid-cols-3">
         {/* Colonne gauche — articles + livraison */}
         <div className="space-y-6 lg:col-span-2">
@@ -249,11 +257,6 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
               )}
             </div>
           </div>
-
-          {/* Paiements — intégré dans la colonne gauche sur mobile */}
-          <div className="lg:hidden">
-            <OrderPaymentsPanel order={order} />
-          </div>
         </div>
 
         {/* Colonne droite — client + timeline + paiements */}
@@ -295,11 +298,6 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
               <OrderStatusTimeline order={order} />
             </div>
           </div>
-
-          {/* Paiements — colonne droite sur desktop */}
-          <div className="hidden lg:block">
-            <OrderPaymentsPanel order={order} />
-          </div>
         </div>
       </div>
 
@@ -311,6 +309,7 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
       <ConfirmDraftModal
         order={order}
         open={confirmModalOpen}
+        triggerRef={confirmTrigger}
         onClose={() => setConfirmModalOpen(false)}
       />
     </>

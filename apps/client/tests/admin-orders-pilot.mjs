@@ -1,0 +1,811 @@
+// Browser acceptance of the admin pilot, using the workspace's existing Playwright installation.
+import { chromium, expect } from "@playwright/test";
+import { createServer } from "node:http";
+import { mkdir } from "node:fs/promises";
+
+const origin = "http://localhost:3002";
+
+function capture(page, name, fullPage = false) {
+  return page.screenshot({
+    path: "pilot-captures/" + name,
+    fullPage,
+    animations: "disabled",
+    style: "nextjs-portal { display: none !important; }",
+  });
+}
+
+async function expectWithinViewport(locator) {
+  await expect.poll(async () => locator.evaluate(element => {
+    const rect = element.getBoundingClientRect();
+    return rect.left >= 0 && rect.right <= window.innerWidth;
+  })).toBe(true);
+}
+
+async function checkDialogKeyboard(page, opener, name) {
+  await opener.focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator(":focus")).toHaveCount(1);
+  for (const key of ["Shift+Tab", "Tab"]) {
+    await page.keyboard.press(key);
+    await expect(dialog.locator(":focus")).toHaveCount(1);
+  }
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(opener).toBeFocused();
+}
+const order = {
+  id: "pilot", orderNumber: "BR-TEST-1284", customerName: "Cliente Démo", customerPhone: "20000000",
+  customerEmail: "client@example.test", orderSource: "PHONE", deliveryType: "MAGASIN",
+  deliveryDate: "2026-12-12", createdAt: "2026-12-09T10:00:00Z", status: "CONFIRMED",
+  paymentStatus: "PARTIAL", finalAmount: 185, totalAmount: 185, paidAmount: 80,
+  depositAmount: 80, discountAmount: 0, deliveryPrice: 0, items: [],
+};
+let firstPasswordChanged = false;
+let passwordWrites = 0;
+let sessionChecks = 0;
+const firstEmail = "premiere@example.test";
+const floristEmail = "fleuriste@example.test";
+const authApi = createServer(async (req, res) => {
+  function respond(status, json) {
+    res.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(json));
+  }
+
+  if (req.url === "/api/auth/me" && req.method === "GET" && req.headers.authorization === "Bearer first-access") {
+    sessionChecks++;
+    respond(200, { id: "first", mustChangePassword: !firstPasswordChanged });
+    return;
+  }
+  if (req.url !== "/api/auth/login" || req.method !== "POST") {
+    respond(404, { message: "Route inconnue" });
+    return;
+  }
+  let body = "";
+  for await (const chunk of req) body += chunk;
+  const { email, password } = JSON.parse(body);
+  if (password === "rate-limited") {
+    respond(429, { message: "Trop de requêtes" });
+    return;
+  }
+  if (password === "wrong-password") {
+    respond(401, { message: "Identifiants invalides" });
+    return;
+  }
+  const first = email === firstEmail;
+  respond(200, {
+    user: { id: first ? "first" : "test", email, name: "Équipe démo", role: email === floristEmail ? "FLEURISTE" : "ADMIN",
+      mustChangePassword: first && !firstPasswordChanged },
+    accessToken: first ? "first-access" : "test-access", refreshToken: "test-refresh",
+  });
+});
+await new Promise(resolve => authApi.listen(3998, "127.0.0.1", resolve));
+const browser = await chromium.launch();
+try {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, hasTouch: true });
+  const drafts = [];
+  let inboxLoads = 0;
+  let inboxUnavailable = true;
+  let rejectMark = true;
+  const createdAt = "2026-12-10T09:30:00Z";
+  let notifications = [
+    { id: "stock-notice", type: "LOW_STOCK", payload: { productId: "rose", productName: "Rose rouge", currentStock: 18, threshold: 30 }, isRead: false, createdAt, expiresAt: null },
+    { id: "order-notice", type: "NEW_ORDER", payload: { orderId: order.id, orderNumber: order.orderNumber, customerName: order.customerName, totalAmount: 185, itemCount: 1, deliveryZone: null }, isRead: false, createdAt, expiresAt: null },
+    { id: "read-notice", type: "ORDER_CANCELLED", payload: { orderId: order.id, orderNumber: order.orderNumber, customerName: order.customerName, totalAmount: 185 }, isRead: true, createdAt, expiresAt: null },
+  ];
+  let failShopLoad = true;
+  let failShopSave = true;
+  const settingsWrites = [];
+  const shopWrites = [];
+  const adminSettings = {
+    settings: [
+      { key: "newBadgeDays", group: "catalogue", value: 30, source: "default", fallbackValue: 30, min: 0, max: 365 },
+      { key: "popularityMinOrders", group: "catalogue", value: 5, source: "default", fallbackValue: 5, min: 0, max: 10000 },
+      { key: "popularityWindowDays", group: "catalogue", value: 90, source: "default", fallbackValue: 90, min: 1, max: 365 },
+      { key: "sameDayCutoffHour", group: "livraison", value: 14, source: "database", fallbackValue: 12, min: 0, max: 23 },
+    ],
+    popularity: { countedOrders: 10, windowDays: 90, minOrders: 5 },
+  };
+  let shopInfo = {
+    phone: "+216 20 000 000",
+    email: "contact@example.test",
+    address: "Midoun",
+    hours: "9h - 18h",
+    facebook: "https://facebook.com/demo",
+    instagram: "https://instagram.com/demo",
+    openingAnnouncement: "Boura 2 ouvre fin décembre.",
+  };
+  let paymentJournalLoads = 0;
+  const stats = {
+    today: { date: "2026-12-09", count: 14, orderDelta: 3, revenue: 125.5, delta: 20 },
+    pending: 5, toDeliverToday: 8, lowStockCount: 3, preparing: 2, ready: 1,
+    recentOrders: [order],
+    weeklySales: Array.from({ length: 7 }, (_, index) => ({
+      date: "2026-12-0" + (index + 3), day: ["jeu.", "ven.", "sam.", "dim.", "lun.", "mar.", "mer."][index],
+      orders: index === 6 ? 2 : 0, revenue: index === 6 ? 125.5 : 0,
+    })),
+  };
+  const journal = {
+    date: "2026-12-09", totalCollected: 125.5, fullyPaid: 0, partiallyPaid: 125.5, totalOrders: 1,
+    orders: [{ ...order, paymentLabel: "Partiellement payé", paymentHistory: [
+      { id: "deposit", amount: 80, paidAt: "2026-12-09T09:00:00Z", paymentType: "DEPOSIT", paymentMethod: "CASH" },
+      { id: "card", amount: 45.5, paidAt: "2026-12-09T10:00:00Z", paymentType: "PAYMENT", paymentMethod: "CARD" },
+    ] }],
+  };
+  const category = { id: "2c09c5b1-e244-4aa5-a284-73e048666f13", name: "Anniversaire", slug: "anniversaire", isActive: true, bouquetCount: 2 };
+  const colors = [{ id: "rose-color", name: "Rose", slug: "rose", hex: "#E9A9B8", displayOrder: 3, isActive: true, bouquetCount: 2 }];
+  let categoryDeletes = 0;
+  let colorDeletes = 0;
+  const colorWrites = [];
+  const componentId = "091d26d7-e7b9-4690-a3a1-8415c4af9c78";
+  let catalog = [{
+    id: "winter", name: "Jasmin d’hiver", description: "Bouquet de fleurs de saison", effectivePrice: 75, compareAtPrice: 95,
+    category, categoryId: category.id, sameDayDelivery: true, status: "available", compositions: [],
+  }];
+  const bouquetWrites = [];
+  let product = { id: "rose", name: "Rose rouge", description: "Tige 50 cm", unit: "TIGE", stockQuantity: 18, maxStock: 200, stockAlertThreshold: 30, price: 2.5, isAvailable: true };
+  const movements = [];
+  const restocks = [];
+  let currentOrder = { ...order, deliveryPrice: 10 };
+  const orderPayments = [{
+    id: "existing-deposit", amount: 80, discountAmount: 0, paymentMethod: "CASH",
+    paymentType: "DEPOSIT", paymentStatus: "PARTIAL", paidAt: "2026-12-09T10:00:00Z",
+  }];
+  const paymentRequests = [];
+  const deposits = [];
+  let rejectDeposit = false;
+  let preorder = { ...order, id: "preorder", status: "DRAFT", deliveryPrice: 10, depositAmount: 20, paidAmount: 20 };
+  const confirmations = [];
+  const walkInRequests = [];
+  const bouquet = { id: "55cbf609-23f7-47b7-87a5-f4dbb953cc70", name: "Lys royal", calculatedPrice: 75, thumbnail: null };
+  await page.route("**/fixture-api/**", route => {
+    const url = new URL(route.request().url());
+    let data = [];
+    if (url.pathname.endsWith("/admin/settings")) {
+      if (route.request().method() === "PATCH") {
+        const dto = route.request().postDataJSON();
+        settingsWrites.push(dto);
+        for (const setting of adminSettings.settings) {
+          if (!(setting.key in dto)) continue;
+          setting.value = dto[setting.key] ?? setting.fallbackValue;
+          setting.source = dto[setting.key] === null ? "default" : "database";
+        }
+      }
+      return route.fulfill({ json: adminSettings });
+    }
+    if (url.pathname.endsWith("/admin/shop-info")) {
+      if (route.request().method() === "PATCH") {
+        const dto = route.request().postDataJSON();
+        shopWrites.push(dto);
+        if (failShopSave) return route.fulfill({ status: 503, json: { message: "Service indisponible" } });
+        shopInfo = { ...shopInfo, ...dto };
+      } else if (failShopLoad) {
+        return route.fulfill({ status: 503, json: { message: "Service indisponible" } });
+      }
+      return route.fulfill({ json: shopInfo });
+    }
+    if (url.pathname.endsWith("/admin/notifications/count")) {
+      return route.fulfill({ json: notifications.filter(item => !item.isRead).length });
+    }
+    if (url.pathname.endsWith("/admin/notifications/inbox")) {
+      inboxLoads++;
+      if (inboxUnavailable) return route.fulfill({ status: 503, json: { message: "Service indisponible" } });
+      return route.fulfill({ json: notifications });
+    }
+    if (url.pathname.endsWith("/admin/notifications/stock-notice/read")) {
+      if (rejectMark) return route.fulfill({ status: 503, json: { message: "Service indisponible" } });
+      notifications = notifications.map(item => item.id === "stock-notice" ? { ...item, isRead: true } : item);
+      return route.fulfill({ json: {} });
+    }
+    if (url.pathname.endsWith("/admin/notifications/read-all")) {
+      notifications = notifications.map(item => ({ ...item, isRead: true }));
+      return route.fulfill({ json: {} });
+    }
+    if (url.pathname.endsWith("/admin/dashboard/stats")) return route.fulfill({ json: stats });
+    if (url.pathname.endsWith("/admin/orders/daily-payments")) {
+      paymentJournalLoads++;
+      if (url.searchParams.get("date") !== journal.date) return route.fulfill({ status: 400, json: { message: "Date incorrecte" } });
+      return route.fulfill({ json: journal });
+    }
+    if (url.pathname.endsWith("/admin/categories")) return route.fulfill({ json: [category] });
+    if (url.pathname.endsWith("/admin/categories/" + category.id + "/deactivate-check")) return route.fulfill({
+      json: { canDeactivate: false, bouquetCount: 2, message: "Impossible de désactiver cette catégorie : 2 bouquets sont liés à cette catégorie." },
+    });
+    if (url.pathname.endsWith("/admin/categories/" + category.id + "/bouquets")) return route.fulfill({
+      json: [{ id: "winter", name: "Jasmin d’hiver", status: "out_of_stock", price: 75 }],
+    });
+    if (url.pathname.endsWith("/admin/categories/" + category.id) && route.request().method() === "DELETE") {
+      categoryDeletes++;
+      return route.fulfill({ status: 409, json: { message: "Catégorie utilisée" } });
+    }
+    if (url.pathname.endsWith("/admin/colors/rose-color") && route.request().method() === "DELETE") {
+      colorDeletes++;
+      return route.fulfill({ status: 409, json: { message: "Impossible de désactiver Rose : 2 bouquets la portent." } });
+    }
+    if (url.pathname.endsWith("/admin/colors")) {
+      if (route.request().method() === "POST") {
+        const body = route.request().postDataJSON();
+        colorWrites.push(body);
+        const saved = { ...body, id: "mauve", slug: "mauve", displayOrder: 4, bouquetCount: 0 };
+        colors.push(saved);
+        return route.fulfill({ json: saved });
+      }
+      return route.fulfill({ json: colors });
+    }
+    if (url.pathname.endsWith("/admin/bouquets/winter") && route.request().method() === "DELETE") {
+      catalog = catalog.map(item => item.id === "winter" ? { ...item, status: "out_of_stock" } : item);
+      return route.fulfill({ json: { message: "Bouquet mis en rupture" } });
+    }
+    if (url.pathname.endsWith("/admin/bouquets")) {
+      if (route.request().method() === "POST") {
+        const body = route.request().postDataJSON();
+        bouquetWrites.push(body);
+        const created = { ...body, id: "created", category, effectivePrice: body.price,
+          compositions: body.compositions.map((line, index) => ({ ...line, id: String(index), product: { name: "Rose rouge", price: 2.5 } })) };
+        catalog.push(created);
+        return new Promise(resolve => setTimeout(resolve, 220)).then(() => route.fulfill({ json: created }));
+      }
+      const search = url.searchParams.get("search");
+      const items = search ? catalog.filter(item => item.name.toLowerCase().includes(search.toLowerCase())) : catalog;
+      return route.fulfill({ json: { data: items, total: items.length, totalPages: 1, page: 1, limit: 10 } });
+    }
+    if (url.pathname.endsWith("/admin/products/stats")) {
+      return route.fulfill({ json: { totalItems: 1, totalValue: product.stockQuantity * product.price, lowStockCount: product.stockQuantity <= product.stockAlertThreshold ? 1 : 0 } });
+    }
+    if (url.pathname.endsWith("/admin/products")) {
+      const data = url.searchParams.get("stockStatus") === "out_of_stock" ? [] : [{ ...product, id: url.searchParams.has("search") ? componentId : product.id }];
+      return route.fulfill({ json: { data, total: data.length, totalPages: 1, page: 1, limit: 5 } });
+    }
+    if (url.pathname.endsWith("/admin/products/rose/stock")) {
+      const payload = route.request().postDataJSON();
+      restocks.push(payload);
+      const previousQuantity = product.stockQuantity;
+      product = { ...product, stockQuantity: previousQuantity + payload.quantity };
+      movements.push({ id: "movement", movementType: "IN", previousQuantity, newQuantity: product.stockQuantity, createdAt: "2026-12-09T12:00:00Z" });
+      return new Promise(resolve => setTimeout(resolve, 200)).then(() => route.fulfill({ json: product }));
+    }
+    if (url.pathname.endsWith("/admin/products/rose/movements")) return route.fulfill({ json: movements });
+    if (url.pathname.endsWith("/admin/orders/pilot/discount")) {
+      const discount = route.request().postDataJSON();
+      currentOrder = { ...currentOrder, ...discount, finalAmount: 185 - discount.discountAmount };
+      data = currentOrder;
+    } else if (url.pathname.endsWith("/admin/orders/pilot/payments")) {
+      if (route.request().method() === "POST") {
+        const payment = route.request().postDataJSON();
+        paymentRequests.push(payment);
+        currentOrder = { ...currentOrder, paidAmount: currentOrder.paidAmount + payment.amount - payment.discountAmount };
+        const entry = { ...payment, id: "card-payment", paidAt: "2026-12-09T12:00:00Z", paymentType: "PAYMENT" };
+        orderPayments.push(entry);
+        return new Promise(resolve => setTimeout(resolve, 250)).then(() => route.fulfill({ json: entry }));
+      }
+      data = orderPayments;
+    } else if (url.pathname.endsWith("/admin/orders/walk-in") && route.request().method() === "POST") {
+      walkInRequests.push(route.request().postDataJSON());
+      return new Promise(resolve => setTimeout(resolve, 250)).then(() => route.fulfill({
+        json: { ...order, id: "walk-in", orderSource: "MAGASIN", paymentStatus: "PARTIAL" },
+      }));
+    } else if (url.pathname.endsWith("/admin/orders/walk-in")) {
+      data = order;
+    } else if (url.pathname.endsWith("/admin/bouquets/search")) {
+      data = { data: [bouquet], pagination: { page: 1, hasMore: false } };
+    } else if (url.pathname.endsWith("/admin/orders/preorder/confirm-with-items")) {
+      const confirmation = route.request().postDataJSON();
+      confirmations.push(confirmation);
+      if (confirmations.length === 1) {
+        return route.fulfill({ status: 409, json: { message: "Stock insuffisant" } });
+      }
+      preorder = { ...preorder, status: "CONFIRMED", paidAmount: 50, finalAmount: 144, items: confirmation.items };
+      return new Promise(resolve => setTimeout(resolve, 250)).then(() => route.fulfill({ json: preorder }));
+    } else if (url.pathname.endsWith("/admin/orders/preorder")) {
+      data = preorder;
+    } else if (url.pathname.endsWith("/admin/orders/draft")) {
+      drafts.push(route.request().postDataJSON());
+      data = order;
+    } else if (url.pathname.endsWith("/payments/deposit")) {
+      deposits.push(route.request().postDataJSON());
+      if (rejectDeposit) return route.fulfill({ status: 409, json: { message: "Encaissement à vérifier" } });
+      data = { id: "payment" };
+    } else if (url.pathname.endsWith("/delivery-zones")) {
+      data = [{ id: "zone", name: "Houmt Souk", price: 5 }];
+    } else if (url.pathname.endsWith("/admin/orders")) {
+      const orders = url.searchParams.has("search") ? [] : [order];
+      data = { data: orders, total: orders.length, page: 1, limit: 10 };
+    } else if (url.pathname.endsWith("/admin/orders/pilot")) {
+      data = currentOrder;
+    }
+    return route.fulfill({ json: data });
+  });
+  await page.goto(origin + "/login");
+  await page.locator("#email").fill("admin@example.test");
+  await page.locator("#password").fill("Demo-password-123!");
+  await page.locator("button[type=submit]").click();
+  await page.waitForURL("**/dashboard");
+  await expect(page.getByRole("heading", { name: "Tableau de bord" })).toBeVisible();
+  const pendingKpi = page.locator("dl > div").filter({ hasText: "En attente" });
+  await expect(pendingKpi).toContainText("5");
+  await expect(page.getByText("3 de plus qu’hier", { exact: true })).toBeVisible();
+  await expect(page.getByRole("table").getByText(order.customerName)).toBeVisible();
+  await mkdir("pilot-captures", { recursive: true });
+  await capture(page, "tableau-de-bord-bureau.png", true);
+  expect(paymentJournalLoads).toBe(0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole("list", { name: "Commandes récentes sur mobile" })).toContainText(order.customerName);
+  await page.getByRole("button", { name: "Voir le détail des revenus" }).click();
+  const revenue = page.getByRole("dialog", { name: "Revenus du jour" });
+  await expect(revenue.getByRole("list", { name: "Encaissements du jour" }).getByRole("listitem")).toHaveCount(2);
+  await expect(revenue.locator("dl")).toContainText("125,500 TND");
+  await expect(revenue).toContainText("Paiement · Carte");
+  await expect(revenue).toContainText("Acompte · Espèces");
+  expect(paymentJournalLoads).toBe(1);
+  await capture(page, "revenus-mobile.png");
+  await revenue.getByRole("button", { name: "Fermer" }).click();
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto(origin + "/orders");
+  await expect(page.getByRole("table").getByText(order.customerName)).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Commandes");
+  const navigation = page.getByRole("navigation", { name: "Navigation du backoffice" });
+  await expect(navigation.getByRole("link", { name: "Commandes" })).toHaveAttribute("aria-current", "page");
+  await mkdir("pilot-captures", { recursive: true });
+  await capture(page, "liste-bureau.png", true);
+  await checkDialogKeyboard(page, page.getByRole("button", { name: "Créer une réservation" }), "Nouvelle réservation");
+  await checkDialogKeyboard(page, page.getByRole("button", { name: "Créer une commande sur place" }), "Commande sur place");
+  expect(drafts).toHaveLength(0);
+  expect(walkInRequests).toHaveLength(0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const card = page.getByRole("link").filter({ hasText: order.customerName });
+  await expect(card).toContainText("185,000 TND");
+  await expectWithinViewport(card);
+  await expect(navigation).toBeHidden();
+  const menu = page.getByRole("button", { name: "Ouvrir le menu" });
+  await menu.tap();
+  await expect(navigation.getByRole("link", { name: "Commandes" })).toBeVisible();
+  await navigation.getByRole("link", { name: "Commandes" }).tap();
+  await expect(menu).toHaveAttribute("aria-expanded", "false");
+  await expect(navigation).toBeHidden();
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth === window.innerWidth)).toBe(true);
+  await capture(page, "liste-mobile.png", true);
+  await page.getByRole("button", { name: "Filtres", exact: true }).click();
+  await page.getByRole("textbox", { name: "Rechercher une commande" }).fill("absente");
+  await expect(page.getByText("Aucun résultat", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Réinitialiser les filtres" }).click();
+  await card.click();
+  const summary = page.locator("dl").filter({ hasText: "Acompte reçu" });
+  await expect(summary).toContainText("80,000 TND");
+  await expect(summary).toContainText("105,000 TND");
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await capture(page, "detail-acompte-tablette.png", true);
+
+  for (const scenario of ["sans acompte", "avec acompte", "échec acompte"]) {
+    await page.goto(origin + "/orders");
+    await page.getByRole("button", { name: "Créer une réservation" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Nom complet").fill(order.customerName);
+    await dialog.getByLabel("Téléphone", { exact: true }).fill(order.customerPhone);
+    await dialog.getByRole("button", { name: "Continuer" }).click();
+    const delivery = scenario === "avec acompte";
+    if (delivery) {
+      await dialog.getByLabel("Zone de livraison").selectOption("Houmt Souk");
+    } else {
+      await dialog.getByLabel("Mode de remise").selectOption("MAGASIN");
+    }
+    await dialog.getByRole("button", { name: "Demain" }).click();
+    await dialog.getByRole("button", { name: "Continuer" }).click();
+    await dialog.getByRole("button", { name: "Retour" }).click();
+    await expect(dialog.getByLabel("Date prévue")).not.toHaveValue("");
+    await dialog.getByRole("button", { name: "Continuer" }).click();
+    if (scenario !== "sans acompte") {
+      await dialog.getByRole("checkbox").check();
+      await dialog.getByLabel("Montant (TND)").fill("50.120");
+      await expect(dialog.locator("aside")).toContainText("50,120 TND");
+    }
+    if (scenario === "avec acompte") {
+      await capture(page, "reservation-acompte.png");
+    }
+    rejectDeposit = scenario === "échec acompte";
+    const before = drafts.length;
+    await dialog.getByRole("button", { name: "Créer la réservation" }).click();
+    if (rejectDeposit) {
+      await expect(dialog.getByRole("alert")).toContainText("Réservation créée");
+      await dialog.getByRole("button", { name: "Ouvrir la fiche" }).click();
+    }
+    await page.waitForURL("**/orders/pilot");
+    expect(drafts.length).toBe(before + 1);
+    expect(drafts.at(-1)).toMatchObject({ customerPhone: order.customerPhone, deliveryType: delivery ? "LIVRAISON" : "MAGASIN", orderSource: "PHONE" });
+    if (delivery) expect(drafts.at(-1).deliveryZone).toBe("Houmt Souk");
+  }
+  expect(deposits.map(payment => payment.amount)).toEqual([50.120, 50.120]);
+
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await page.goto(origin + "/orders/preorder");
+  const confirmationTrigger = page.getByRole("button", { name: "Choisir les articles et confirmer" });
+  await checkDialogKeyboard(page, confirmationTrigger, "Confirmer la précommande");
+  expect(confirmations).toHaveLength(0);
+  await confirmationTrigger.tap();
+  const confirmationDialog = page.getByRole("dialog", { name: "Confirmer la précommande" });
+  await expectWithinViewport(confirmationDialog);
+  await confirmationDialog.getByRole("button", { name: "Continuer" }).tap();
+  await expect(confirmationDialog.getByText("Ajoutez au moins un article")).toBeVisible();
+  await confirmationDialog.getByRole("textbox", { name: "Rechercher un bouquet" }).fill("lys");
+  await confirmationDialog.getByRole("button", { name: /Lys royal.*75,000/ }).click();
+  await confirmationDialog.getByRole("button", { name: "Augmenter la quantité de Lys royal" }).click();
+  await confirmationDialog.getByRole("button", { name: "Continuer" }).click();
+  await confirmationDialog.getByLabel("Unité").selectOption("percent");
+  await confirmationDialog.getByLabel("Remise (facultatif)").fill("10");
+  await confirmationDialog.getByLabel("Encaissement en espèces").selectOption("partial");
+  await confirmationDialog.getByLabel("Montant encaissé (TND)").fill("30");
+  await expect(confirmationDialog.locator("aside")).toContainText("94,000 TND");
+  await confirmationDialog.getByRole("button", { name: "Retour", exact: true }).click();
+  await expect(confirmationDialog.locator("aside")).toContainText("2 × Lys royal");
+  await confirmationDialog.getByRole("button", { name: "Continuer" }).click();
+  await expect(confirmationDialog.getByLabel("Montant encaissé (TND)")).toHaveValue("30");
+  await capture(page, "confirmation-precommande-tablette.png");
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await capture(page, "confirmation-precommande.png");
+  const confirm = confirmationDialog.getByRole("button", { name: "Confirmer la commande" });
+  await confirm.click();
+  await expect(confirmationDialog.getByRole("alert")).toContainText("Stock insuffisant");
+  await confirm.dblclick();
+  await expect(confirmationDialog).toBeHidden();
+  await expect(page.getByRole("button", { name: "Choisir les articles et confirmer" })).toBeHidden();
+  expect(confirmations).toHaveLength(2);
+  expect(confirmations[1]).toMatchObject({
+    items: [{ bouquetId: bouquet.id, quantity: 2, unitPrice: 75 }],
+    paymentAmount: 30,
+    paymentStatus: "PARTIAL",
+    discountAmount: 16,
+  });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(origin + "/orders");
+  await page.getByRole("button", { name: "Créer une commande sur place" }).click();
+  const cashier = page.getByRole("dialog", { name: "Commande sur place" });
+  await expect(cashier.getByLabel("Origine de la commande")).toHaveValue("MAGASIN");
+  await cashier.getByLabel("Nom du client").fill("Cliente comptoir");
+  await cashier.getByRole("textbox", { name: "Téléphone", exact: true }).fill("20334455");
+  const next = cashier.getByRole("button", { name: "Continuer" });
+  await next.click();
+  await expect(cashier.getByLabel("Mode de remise")).toHaveValue("MAGASIN");
+  await cashier.getByLabel("Mode de remise").selectOption("LIVRAISON");
+  await cashier.getByLabel("Zone de livraison").selectOption("Houmt Souk");
+  await cashier.getByRole("button", { name: "Demain" }).click();
+  const date = await cashier.getByLabel("Date prévue").inputValue();
+  await next.click();
+  await cashier.getByRole("textbox", { name: "Rechercher un bouquet" }).fill("lys");
+  await cashier.getByRole("button", { name: /Lys royal.*75,000/ }).click();
+  await next.click();
+  await cashier.getByLabel("Statut du paiement").selectOption("PARTIAL");
+  await cashier.getByLabel("Moyen de paiement").selectOption("CARD");
+  await cashier.getByLabel("Montant reçu (TND)").fill("30");
+  await cashier.getByLabel("Unité").selectOption("%");
+  await cashier.getByLabel("Remise (facultatif)").fill("10");
+  await expect(cashier.locator("aside")).toContainText("42,000 TND");
+  await cashier.getByRole("button", { name: "Retour", exact: true }).click();
+  await expect(cashier.locator("aside")).toContainText("1 × Lys royal");
+  await next.click();
+  await expect(cashier.getByLabel("Moyen de paiement")).toHaveValue("CARD");
+  await expect(cashier.getByLabel("Montant reçu (TND)")).toHaveValue("30");
+  expect(walkInRequests).toHaveLength(0);
+  await capture(page, "vente-sur-place-mobile.png", true);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await capture(page, "vente-sur-place-bureau.png", true);
+  await cashier.getByRole("button", { name: "Créer la commande" }).dblclick();
+  await page.waitForURL("**/orders/walk-in");
+  expect(walkInRequests).toHaveLength(1);
+  expect(walkInRequests[0]).toMatchObject({
+    orderSource: "MAGASIN", deliveryType: "LIVRAISON", deliveryZone: "Houmt Souk", deliveryDate: date,
+    items: [{ bouquetId: bouquet.id, quantity: 1, unitPrice: 75 }],
+    paymentStatus: "PARTIAL", paymentAmount: 30, paymentMethod: "CARD", discountAmount: 8,
+  });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(origin + "/orders/pilot");
+  const paymentPanel = page.getByRole("region", { name: "Paiements de la commande" });
+  await paymentPanel.getByRole("button", { name: "Appliquer une remise" }).click();
+  const discountDialog = page.getByRole("dialog", { name: "Appliquer une remise" });
+  await discountDialog.getByLabel("Unité").selectOption("%");
+  await discountDialog.getByLabel("Valeur de la remise").fill("100");
+  await expect(discountDialog.getByRole("alert")).toContainText("La remise dépasse le reste à payer");
+  await discountDialog.getByLabel("Valeur de la remise").fill("10");
+  await expect(discountDialog.locator("dl")).toContainText("17,500 TND");
+  await expect(discountDialog.locator("dl")).toContainText("87,500 TND");
+  await capture(page, "remise-mobile.png");
+  await discountDialog.getByRole("button", { name: "Appliquer la remise" }).click();
+  await expect(paymentPanel).toContainText("87,500 TND");
+
+  await paymentPanel.getByRole("button", { name: "Enregistrer un paiement" }).click();
+  const paymentDialog = page.getByRole("dialog", { name: "Enregistrer un paiement" });
+  await paymentDialog.getByLabel("Montant reçu (TND)").fill("30");
+  await paymentDialog.getByLabel("Moyen de paiement").selectOption("CARD");
+  await expect(paymentDialog.getByText(/Nouveau solde/)).toContainText("57,500 TND");
+  await paymentDialog.getByRole("button", { name: "Enregistrer un paiement" }).dblclick();
+  await expect(paymentDialog).toBeHidden();
+  await expect(paymentPanel).toContainText("57,500 TND");
+  await paymentPanel.getByText("Historique des paiements (2)").click();
+  await expect(paymentPanel).toContainText("Paiement · Carte");
+  expect(paymentRequests).toHaveLength(1);
+  expect(paymentRequests[0]).toMatchObject({ amount: 30, paymentMethod: "CARD", paymentStatus: "PARTIAL" });
+
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto(origin + "/inventory");
+  await expect(page.getByRole("table")).toContainText("Stock faible · 18 / 200");
+  await capture(page, "produits-bureau.png", true);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "Filtres", exact: true }).click();
+  await page.getByRole("button", { name: "Rupture", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Aucun résultat" })).toBeVisible();
+  await page.getByRole("button", { name: "Réinitialiser les filtres", exact: true }).last().click();
+  await page.getByRole("button", { name: "Réapprovisionner Rose rouge" }).click();
+  const stockDialog = page.getByRole("dialog", { name: "Réapprovisionner le stock" });
+  await stockDialog.getByLabel("Quantité à ajouter").fill("183");
+  await expect(stockDialog.getByRole("alert")).toContainText("serait dépassé");
+  await stockDialog.getByLabel("Quantité à ajouter").fill("100");
+  await expect(stockDialog).toContainText("118 / 200");
+  await capture(page, "reapprovisionnement-mobile.png");
+  await stockDialog.getByRole("button", { name: "Ajouter au stock" }).dblclick();
+  await expect(stockDialog).toBeHidden();
+  await expect(page.getByRole("list", { name: "Produits en stock" })).toContainText("En stock · 118 / 200");
+  await page.getByRole("button", { name: "Voir les mouvements de Rose rouge" }).click();
+  const history = page.getByRole("dialog", { name: "Mouvements de stock" });
+  await expect(history).toContainText("18 → 118");
+  await expect(history).toContainText("+100");
+  expect(restocks).toEqual([{ operation: "ADD", quantity: 100 }]);
+
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto(origin + "/bouquets");
+  const catalogTable = page.getByRole("table");
+  await expect(catalogTable).toContainText("75,000 TND");
+  await expect(catalogTable).toContainText("95,000 TND");
+  await capture(page, "bouquets-bureau.png", true);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const cards = page.getByRole("list", { name: "Catalogue des bouquets" });
+  await expect(cards).toContainText("Jasmin d’hiver");
+  await page.getByRole("textbox", { name: "Rechercher un bouquet" }).fill("tulipe");
+  await expect(page.getByRole("heading", { name: "Aucun résultat" })).toBeVisible();
+  await page.getByRole("button", { name: "Réinitialiser les filtres" }).click();
+  await cards.getByRole("button", { name: "Mettre en rupture · Jasmin d’hiver" }).click();
+  const disable = page.getByRole("dialog", { name: "Mettre le bouquet en rupture" });
+  expect(catalog[0].status).toBe("available");
+  await disable.getByRole("button", { name: "Mettre en rupture" }).click();
+  await expect(cards).toContainText("Rupture");
+
+  await page.getByRole("button", { name: "Nouveau bouquet" }).click();
+  const create = page.getByRole("dialog", { name: "Nouveau bouquet" });
+  await create.getByLabel("Nom du bouquet").fill("Bouquet de recette");
+  await create.getByLabel("Description", { exact: true }).fill("Bouquet composé pour la recette");
+  await create.getByLabel("Catégorie", { exact: true }).click();
+  await page.getByRole("option", { name: "Anniversaire" }).click();
+  await create.getByLabel("Prix (TND)", { exact: true }).fill("50");
+  const comparePrice = create.getByLabel(/Prix d.origine barré/);
+  await comparePrice.fill("40");
+  await create.getByRole("button", { name: "Continuer" }).click();
+  await expect(create.getByText("Le prix d'origine doit être supérieur au prix")).toBeVisible();
+  await comparePrice.fill("65");
+  await create.getByRole("button", { name: "Continuer" }).click();
+  expect(bouquetWrites).toHaveLength(0);
+  await create.getByRole("textbox", { name: "Rechercher un produit" }).fill("rose");
+  await create.getByRole("button", { name: "Ajouter Rose rouge" }).click();
+  await create.getByRole("spinbutton", { name: "Quantité de Rose rouge" }).fill("3");
+  await expect(create).toContainText("Coût des produits · 7,500 TND");
+  await create.getByRole("button", { name: "Retour", exact: true }).click();
+  await expect(create.getByLabel("Nom du bouquet")).toHaveValue("Bouquet de recette");
+  await create.getByRole("button", { name: "Continuer" }).click();
+  await expect(create.getByRole("spinbutton", { name: "Quantité de Rose rouge" })).toHaveValue("3");
+  await capture(page, "bouquet-composition-mobile.png");
+  await create.getByRole("button", { name: "Créer le bouquet" }).dblclick();
+  await expect(create).toBeHidden();
+  await expect(cards).toContainText("Bouquet de recette");
+  expect(bouquetWrites).toHaveLength(1);
+  expect(bouquetWrites[0]).toMatchObject({ price: 50, compareAtPrice: 65, compositions: [{ productId: componentId, quantity: 3 }] });
+
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto(origin + "/categories");
+  const categories = page.getByRole("list", { name: "Catégories du catalogue" });
+  await expect(categories).toContainText("Anniversaire");
+  await page.getByRole("button", { name: "Liste", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Liste", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await capture(page, "categories-bureau.png", true);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await categories.getByRole("button", { name: "Désactiver Anniversaire" }).click();
+  const categoryRefusal = page.getByRole("alertdialog", { name: "Désactivation impossible" });
+  await expect(categoryRefusal).toContainText("2 bouquets");
+  expect(categoryDeletes).toBe(0);
+  await categoryRefusal.getByRole("button", { name: "Voir les bouquets" }).click();
+  const linkedBouquets = page.getByRole("dialog", { name: "Bouquets · Anniversaire" });
+  await expect(linkedBouquets).toContainText("75,000 TND");
+  await capture(page, "categorie-bouquets-mobile.png");
+
+  await page.goto(origin + "/colors");
+  const colorsList = page.getByRole("list", { name: "Couleurs du catalogue" });
+  await expect(colorsList).toContainText("#E9A9B8");
+  await colorsList.getByRole("button", { name: "Désactiver Rose" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Désactiver", exact: true }).click();
+  const colorRefusal = page.getByRole("alertdialog", { name: "Désactivation impossible" });
+  await expect(colorRefusal).toContainText("2 bouquets la portent");
+  expect(colorDeletes).toBe(1);
+  await capture(page, "couleur-refus-mobile.png");
+  await colorRefusal.getByRole("button", { name: "Compris" }).click();
+
+  await page.getByRole("button", { name: "Nouvelle couleur" }).click();
+  const colorDrawer = page.getByRole("dialog", { name: "Nouvelle couleur" });
+  await colorDrawer.getByLabel("Nom", { exact: true }).fill("Mauve");
+  await colorDrawer.getByLabel("Code couleur", { exact: true }).fill("#8C6D8F");
+  await colorDrawer.getByLabel("Couleur active", { exact: true }).uncheck();
+  await colorDrawer.getByRole("button", { name: "Créer la couleur" }).click();
+  await expect(colorDrawer).toBeHidden();
+  await expect(colorsList.getByRole("listitem").filter({ hasText: "Mauve" })).toContainText("Inactif");
+  expect(colorWrites).toEqual([{ name: "Mauve", hex: "#8C6D8F", isActive: false }]);
+
+  const authPage = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await authPage.route("**/fixture-api/**", route => {
+    const pathname = new URL(route.request().url()).pathname;
+    if (pathname.endsWith("/admin/notifications/count")) return route.fulfill({ json: 0 });
+    if (!pathname.endsWith("/auth/change-password")) {
+      return route.fulfill({ json: pathname.endsWith("/dashboard/stats") ? stats : [] });
+    }
+    const body = route.request().postDataJSON();
+    passwordWrites++;
+    expect(route.request().headers().authorization).toBe("Bearer first-access");
+    if (body.currentPassword !== "Temporary-123!") {
+      return route.fulfill({ status: 400, json: { message: "Mot de passe actuel incorrect" } });
+    }
+    expect(body.newPassword).toBe("Updated-password-123!");
+    firstPasswordChanged = true;
+    return route.fulfill({ json: { message: "Mot de passe mis à jour" } });
+  });
+  await authPage.goto(origin + "/orders");
+  await authPage.waitForURL("**/login");
+  const login = authPage.getByRole("button", { name: "Se connecter" });
+  await login.click();
+  await expect(authPage.getByText("Le mot de passe est requis")).toBeVisible();
+  const email = authPage.getByLabel("E-mail", { exact: true });
+  const password = authPage.getByLabel("Mot de passe", { exact: true });
+  await email.fill(firstEmail);
+  await password.fill("wrong-password");
+  await authPage.getByRole("button", { name: "Afficher · Mot de passe", exact: true }).click();
+  await expect(password).toHaveAttribute("type", "text");
+  await authPage.getByRole("button", { name: "Masquer · Mot de passe", exact: true }).click();
+  await login.click();
+  await expect(authPage.getByRole("main").getByRole("alert")).toContainText("E-mail ou mot de passe incorrect");
+  await password.fill("rate-limited");
+  await login.click();
+  await expect(authPage.getByRole("main").getByRole("alert")).toContainText("Trop de tentatives de connexion");
+  await expect(login).toBeEnabled();
+  await capture(authPage, "connexion-mobile.png");
+  await password.fill("Temporary-123!");
+  await login.click();
+  await authPage.waitForURL("**/change-password");
+  await authPage.goto(origin + "/dashboard");
+  await authPage.waitForURL("**/change-password");
+  const current = authPage.getByLabel("Mot de passe actuel", { exact: true });
+  const nextPassword = authPage.getByLabel("Nouveau mot de passe", { exact: true });
+  const passwordConfirmation = authPage.getByLabel("Confirmer le nouveau mot de passe", { exact: true });
+  const save = authPage.getByRole("button", { name: "Enregistrer et continuer" });
+  await current.fill("incorrect");
+  await nextPassword.fill("Updated-password-123!");
+  await passwordConfirmation.fill("mismatch");
+  await save.click();
+  await expect(authPage.getByText("Les deux mots de passe ne correspondent pas.")).toBeVisible();
+  expect(passwordWrites).toBe(0);
+  await passwordConfirmation.fill("Updated-password-123!");
+  await save.click();
+  await expect(authPage.getByRole("main").getByRole("alert")).toContainText("Mot de passe actuel incorrect");
+  await expect(authPage).toHaveURL(/change-password$/);
+  await current.fill("Temporary-123!");
+  await capture(authPage, "mot-de-passe-mobile.png");
+  await save.click();
+  await authPage.waitForURL("**/dashboard");
+  expect(passwordWrites).toBe(2);
+  expect(sessionChecks).toBe(1);
+  await authPage.close();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(origin + "/dashboard");
+  const bell = page.getByRole("button", { name: /^Notifications/ });
+  await expect(bell).toHaveAccessibleName(/2 non lues/);
+  expect(inboxLoads).toBe(0);
+  await bell.click();
+  const notificationPane = page.getByRole("dialog");
+  await expect(notificationPane.getByRole("alert")).toContainText("Impossible de charger");
+  inboxUnavailable = false;
+  await notificationPane.getByRole("button", { name: "Réessayer" }).click();
+  const inbox = notificationPane.getByRole("list", { name: "Notifications récentes" });
+  await expect(inbox.getByRole("listitem")).toHaveCount(3);
+  await capture(page, "notifications-mobile.png");
+  const stockNotice = inbox.getByRole("button", { name: /^Stock faible/ });
+  await stockNotice.click();
+  await expect(notificationPane.getByRole("alert")).toContainText("Impossible de marquer");
+  expect(notifications.find(item => item.id === "stock-notice").isRead).toBe(false);
+  rejectMark = false;
+  await notificationPane.getByRole("button", { name: "Réessayer" }).click();
+  await expect(notificationPane.getByRole("button", { name: "Revenir aux notifications" })).toBeEnabled();
+  await capture(page, "notification-stock-mobile.png");
+  await notificationPane.getByRole("button", { name: "Revenir aux notifications" }).click();
+  await expect(stockNotice.getByText("Lu", { exact: true })).toBeVisible();
+  await notificationPane.getByRole("button", { name: "Tout marquer comme lu" }).click();
+  await expect(inbox.getByText("Non lu", { exact: true })).toHaveCount(0);
+  await expect(inbox.getByRole("listitem")).toHaveCount(3);
+  await page.keyboard.press("Escape");
+  await expect(notificationPane).toBeHidden();
+  await expect(bell).toHaveAccessibleName("Notifications");
+  await bell.click();
+  await stockNotice.click();
+  await notificationPane.getByRole("link", { name: "Voir le produit" }).click();
+  await expect(page).toHaveURL(/\/inventory\?search=Rose%20rouge$/);
+  await expect(page.getByPlaceholder("Rechercher un produit…")).toHaveValue("Rose rouge");
+
+  await page.getByRole("link", { name: "Ouvrir les réglages" }).click();
+  const settingsError = page.getByRole("heading", { name: "Chargement impossible" });
+  await expect(settingsError).toBeVisible({ timeout: 15_000 });
+  failShopLoad = false;
+  await page.getByRole("button", { name: "Réessayer", exact: true }).click();
+  const announcement = page.getByLabel("Annonce Boura 2");
+  const calculationWindow = page.getByLabel("Fenêtre de calcul (jours)");
+  const shopEmail = page.getByLabel("E-mail", { exact: true });
+  const saveSettings = page.getByRole("button", { name: "Enregistrer les réglages" });
+  await expect(announcement).toHaveValue("Boura 2 ouvre fin décembre.");
+  await expect(saveSettings).toBeDisabled();
+  await calculationWindow.fill("0");
+  await shopEmail.fill("incomplet");
+  await expect(calculationWindow).toHaveAttribute("aria-invalid", "true");
+  await expect(shopEmail).toHaveAttribute("aria-invalid", "true");
+  await expect(saveSettings).toBeDisabled();
+  await calculationWindow.fill("90");
+  await shopEmail.fill("contact@example.test");
+
+  await page.getByRole("button", { name: "Rétablir · Heure limite de commande" }).click();
+  await expect(page.getByLabel("Heure limite de commande", { exact: true })).toHaveValue("12");
+  expect(settingsWrites).toHaveLength(0);
+  await announcement.fill("Boura 2 ouvre bientôt à Houmt Souk.");
+  await saveSettings.click();
+  await expect(page.getByRole("alert").filter({ hasText: "Enregistrement partiel" })).toBeVisible();
+  await expect(announcement).toHaveValue("Boura 2 ouvre bientôt à Houmt Souk.");
+  expect(settingsWrites).toEqual([{ sameDayCutoffHour: null }]);
+  failShopSave = false;
+  await saveSettings.click();
+  await expect(page.getByText("Réglages enregistrés.", { exact: true })).toBeVisible();
+  expect(settingsWrites).toHaveLength(1);
+  expect(shopWrites).toEqual([
+    { openingAnnouncement: "Boura 2 ouvre bientôt à Houmt Souk." },
+    { openingAnnouncement: "Boura 2 ouvre bientôt à Houmt Souk." },
+  ]);
+  await capture(page, "reglages-mobile.png", true);
+  await page.setViewportSize({ width: 834, height: 1112 });
+  await capture(page, "reglages-tablette.png", true);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await capture(page, "reglages-bureau.png", true);
+  await calculationWindow.fill("60");
+  const goToDashboard = page.getByRole("link", { name: "Tableau de bord", exact: true });
+  await goToDashboard.click();
+  const leaveSettings = page.getByRole("alertdialog", { name: "Quitter sans enregistrer ?" });
+  await expect(leaveSettings).toBeVisible();
+  await leaveSettings.getByRole("button", { name: "Garder" }).click();
+  await expect(calculationWindow).toHaveValue("60");
+  await goToDashboard.click();
+  await leaveSettings.getByRole("button", { name: "Quitter" }).click();
+  await page.waitForURL("**/dashboard");
+
+  const florist = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  let floristSettingsRequests = 0;
+  await florist.route("**/fixture-api/**", route => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname.endsWith("/admin/settings") || pathname.endsWith("/admin/shop-info")) floristSettingsRequests++;
+    return route.fulfill({ json: pathname.endsWith("/dashboard/stats") ? stats : [] });
+  });
+  await florist.goto(origin + "/login");
+  await florist.getByLabel("E-mail", { exact: true }).fill(floristEmail);
+  await florist.getByLabel("Mot de passe", { exact: true }).fill("Password-123!");
+  await florist.getByRole("button", { name: "Se connecter" }).click();
+  await florist.waitForURL("**/dashboard");
+  await expect(florist.getByRole("link", { name: "Ouvrir les réglages" })).toHaveCount(0);
+  await expect(florist.getByRole("link", { name: "Réglages", exact: true })).toHaveCount(0);
+  await florist.goto(origin + "/settings");
+  await expect(florist.getByRole("heading", { name: "Accès réservé" })).toBeVisible();
+  await expect(florist.getByRole("link", { name: "Retour au tableau de bord" })).toBeVisible();
+  expect(floristSettingsRequests).toBe(0);
+  await capture(florist, "reglages-acces-refuse.png");
+  await florist.close();
+} finally {
+  await browser.close();
+  authApi.close();
+}

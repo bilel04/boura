@@ -6,6 +6,8 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
+  --color-herbier-canvas: #fbf9f7;
+  --color-herbier-field: #8a7a80;
   /* Base */
   --color-background: var(--background);
   --color-foreground: var(--foreground);

@@ -27,11 +27,11 @@ export interface InventoryItem {
   category: Exclude<InventoryCategory, "all">;
   stockQuantity: number;
   stockAlertThreshold: number;
-  maxStock: number;
+  maxStock?: number | null;
   price: number;
   isAvailable: boolean;
   status: StockStatus;
-  unit: UnitType;
+  unit: UnitType | "piece" | "stem" | "bunch";
   createdAt: string;
   updatedAt: string;
 }
@@ -59,6 +59,8 @@ export interface InventoryFilters {
   order: SortOrder;
   available?: boolean;
   lowStock?: boolean;
+  stockStatus?: "low_stock" | "out_of_stock";
+  unit?: UnitType;
   minPrice?: number;
   maxPrice?: number;
 }
@@ -78,6 +80,8 @@ export function hasActiveFilters(filters: InventoryFilters): boolean {
   return (
     filters.available !== undefined ||
     filters.lowStock === true ||
+    filters.stockStatus !== undefined ||
+    filters.unit !== undefined ||
     filters.minPrice !== undefined ||
     filters.maxPrice !== undefined
   );
@@ -87,7 +91,26 @@ export function hasActiveFilters(filters: InventoryFilters): boolean {
 export function countActiveFilters(filters: InventoryFilters): number {
   let count = 0;
   if (filters.available !== undefined) count++;
-  if (filters.lowStock === true) count++;
+  if (filters.stockStatus || filters.lowStock === true) count++;
+  if (filters.unit) count++;
   if (filters.minPrice !== undefined || filters.maxPrice !== undefined) count++;
   return count;
+}
+
+export const INVENTORY_UNITS = { TIGE: "Tige", BOUQUET: "Bouquet", PAPIER: "Papier", PIECE: "Pièce" } as const;
+
+export function inventoryUnitLabel(unit: InventoryItem["unit"]) {
+  if (unit === "piece") return INVENTORY_UNITS.PIECE;
+  if (unit === "stem") return INVENTORY_UNITS.TIGE;
+  if (unit === "bunch") return INVENTORY_UNITS.BOUQUET;
+  return INVENTORY_UNITS[unit] ?? unit;
+}
+
+export interface StockMovement {
+  id: string;
+  movementType: "IN" | "OUT" | "ADJUSTMENT";
+  previousQuantity: number;
+  newQuantity: number;
+  reason?: string;
+  createdAt: string;
 }

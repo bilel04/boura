@@ -33,13 +33,13 @@ export class UpdateBouquetDto {
   @IsOptional()
   description?: string;
 
-  @IsNumber()
+  @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0, { message: 'Le prix doit être positif' })
   @IsOptional()
   price?: number;
 
   // null retire le prix d'origine
-  @IsNumber()
+  @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0, { message: "Le prix d'origine doit être positif" })
   @IsOptional()
   compareAtPrice?: number | null;

@@ -25,6 +25,9 @@ export class Product {
   @Column({ type: 'int', default: 0, name: 'stock_quantity' })
   stockQuantity!: number;
 
+  @Column({ type: 'int', name: 'max_stock', nullable: true })
+  maxStock?: number | null;
+
   @Column({ type: 'int', default: 10, name: 'stock_alert_threshold' })
   stockAlertThreshold!: number;
 

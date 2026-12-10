@@ -42,6 +42,7 @@ export const categoryService = {
 
   async create(dto: {
     name: string;
+    isActive?: boolean;
     slug?: string;
     description?: string;
     imageUrl?: string;

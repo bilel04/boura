@@ -38,6 +38,7 @@ const mockBouquetsRepo = {
   save: jest.fn(),
   update: jest.fn(),
   createQueryBuilder: jest.fn(),
+  manager: { transaction: jest.fn() },
 };
 
 const mockCompositionsRepo = {
@@ -80,6 +81,10 @@ describe('BouquetsService', () => {
 
     service = module.get<BouquetsService>(BouquetsService);
 
+    mockBouquetsRepo.manager.transaction.mockImplementation(cb => cb({
+      create: (_entity: typeof Bouquet, data: object) => mockBouquetsRepo.create(data),
+      save: mockBouquetsRepo.save,
+    }));
     mockBouquetsRepo.findOne.mockResolvedValue(makeBouquet());
     mockBouquetsRepo.update.mockResolvedValue(undefined);
     mockColorsRepo.find.mockResolvedValue([]);

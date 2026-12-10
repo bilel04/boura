@@ -2,8 +2,10 @@ import { api } from "@/lib/api/axios";
 import type {
   ApplyDiscountDto,
   CreateDepositDto,
+  ConfirmDraftWithItemsDto,
   CreateDraftOrderDto,
   CreateOrderPaymentDto,
+  CreateWalkInOrderDto,
   DailyPaymentsSummary,
   DashboardStats,
   DeliveryZone,
@@ -98,12 +100,12 @@ export const ordersService = {
   },
 
   // Créer une commande normal
-  createWalkIn: async (dto: any): Promise<Order> => {
+  createWalkIn: async (dto: CreateWalkInOrderDto): Promise<Order> => {
     const { data } = await api.post<Order>(ENDPOINTS.ORDER_WALK_IN, dto);
     return data;
   },
 
-  confirmDraftWithItems: async (orderId: string, dto: any): Promise<Order> => {
+  confirmDraftWithItems: async (orderId: string, dto: ConfirmDraftWithItemsDto): Promise<Order> => {
     const { data } = await api.post<Order>(
       ENDPOINTS.CONFIRM_WITH_ITEMS(orderId),
       dto,

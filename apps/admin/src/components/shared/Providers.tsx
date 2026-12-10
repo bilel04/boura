@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import type { Session } from "next-auth";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "@/lib/query-client";
+import { SettingsNavigationProvider } from "./Settings/SettingsNavigation";
 import { Sidebar } from "./Sidebar/Sidebar";
 import { SidebarProvider } from "./Sidebar/SidebarContext";
 import { useNotifications } from "@/hooks/useNotifications";
@@ -42,14 +43,15 @@ function AppShell({ children }: { readonly children: React.ReactNode }) {
 }
 
 function NotificationsLayer() {
-  const { status } = useSession();
-  if (status !== "authenticated") return null;
-  return <NotificationsLayerInner />;
+  const { data } = useSession();
+  const admin = data?.user;
+  if (!admin || admin.role !== "ADMIN" || admin.mustChangePassword) return null;
+  return <NotificationsLayerInner key={admin.id} adminId={admin.id} />;
 }
 
-function NotificationsLayerInner() {
-  useNotifications();
-  return <NotificationToastContainer />;
+function NotificationsLayerInner({ adminId }: { adminId: string }) {
+  useNotifications(adminId);
+  return <NotificationToastContainer adminId={adminId} />;
 }
 
 interface ProvidersProps {
@@ -61,8 +63,10 @@ export function Providers({ children, session }: ProvidersProps) {
   return (
     <SessionProvider session={session} refetchOnWindowFocus={false}>
       <QueryClientProvider client={queryClient}>
-        <AppShell>{children}</AppShell>
-        <NotificationsLayer />
+        <SettingsNavigationProvider>
+          <AppShell>{children}</AppShell>
+          <NotificationsLayer />
+        </SettingsNavigationProvider>
       </QueryClientProvider>
     </SessionProvider>
   );

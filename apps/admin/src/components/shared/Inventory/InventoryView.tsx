@@ -4,15 +4,16 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatPrice } from "@/lib/format";
 import { useInventoryItems, useInventoryStats } from "@/queries/inventory";
-import { DEFAULT_FILTERS, InventoryFilters } from "@/types/inventory";
+import type { InventoryFilters } from "@/types/inventory";
+import { countActiveFilters, DEFAULT_FILTERS } from "@/types/inventory";
 import { ChevronDown, Plus, Search } from "lucide-react";
 import dynamic from "next/dynamic";
+import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { InventoryFiltersBar } from "./InventoryFiltersBar";
+import { Skeleton } from "@/components/ui/skeleton";
 import { InventorySkeleton } from "./InventorySkeleton";
 import { InventoryTable } from "./InventoryTable";
-import { LowStockAlert } from "./LowStockAlert";
-import { LowStockAlertSkeleton } from "./LowStockAlertSkeleton";
 
 const CreateInventoryDrawer = dynamic(
   () =>
@@ -23,139 +24,179 @@ const CreateInventoryDrawer = dynamic(
 );
 
 export function InventoryView() {
-  const [filters, setFilters] = useState<InventoryFilters>(DEFAULT_FILTERS);
+  const search = useSearchParams().get("search")?.trim() ?? "";
+  return <InventoryContent key={search} initialSearch={search} />;
+}
+
+function InventoryContent({ initialSearch }: { initialSearch: string }) {
+  const [filters, setFilters] = useState<InventoryFilters>({
+    ...DEFAULT_FILTERS,
+    search: initialSearch,
+  });
   const [createOpen, setCreateOpen] = useState(false);
-
-  const { data, isLoading, isFetchingNextPage, hasNextPage, fetchNextPage } =
-    useInventoryItems(filters);
-
-  const { data: stats, isLoading: isLoadingStats } = useInventoryStats();
-
+  const [showFilters, setShowFilters] = useState(false);
+  const products = useInventoryItems(filters);
+  const stats = useInventoryStats();
   const items = useMemo(
-    () => data?.pages.flatMap((page) => page.data) ?? [],
-    [data],
+    () => products.data?.pages.flatMap((page) => page.data) ?? [],
+    [products.data],
   );
-
-  const lastPage = data?.pages.at(-1);
-  const total = lastPage?.total ?? 0;
-  const totalPages = lastPage?.totalPages ?? 1;
-  const currentPage = lastPage?.page ?? 1;
-
-  function handleFiltersChange(next: InventoryFilters) {
-    setFilters(next);
-  }
+  const total = products.data?.pages[0]?.total ?? 0;
+  const hasFilters = Boolean(filters.search) || countActiveFilters(filters) > 0;
 
   return (
-    <>
-      <div className="flex flex-col gap-6">
-        {/* Page header */}
-        {/* TOP SECTION */}
-        <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
-          {/* LEFT */}
-          <div>
-            <h1 className="text-3xl font-bold text-gray-900">
-              Stock &amp; Actifs Botaniques
-            </h1>
-            <p className="mt-1 text-sm text-gray-500 max-w-xl">
-              Gérez vos tiges fraîches et emballages délicats avec une précision
-              de conservatoire.
+    <div className="space-y-5">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="font-heading text-3xl text-primary">Produits</h1>
+        <Button
+          onClick={() => setCreateOpen(true)}
+          className="min-h-11 rounded-full"
+        >
+          <Plus aria-hidden className="size-4" /> Nouveau produit
+        </Button>
+      </header>
+      {stats.isPending && <Skeleton className="h-24 rounded-xl" />}
+      {stats.isError && (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-card p-4">
+          <p role="alert">Les indicateurs de stock sont indisponibles.</p>
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11"
+            onClick={() => stats.refetch()}
+          >
+            Réessayer
+          </Button>
+        </div>
+      )}
+      {stats.data && (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="rounded-xl border bg-card p-4">
+            <p className="text-sm text-muted-foreground">
+              Valeur totale du stock disponible
+            </p>
+            <p className="font-heading text-2xl text-primary">
+              {formatPrice(stats.data.totalValue)}
             </p>
           </div>
-
-          {/* RIGHT */}
-          {stats && (
-            <div className="md:text-right">
-              <p className="text-xs font-semibold uppercase tracking-widest text-gray-400">
-                Valeur totale de stock disponible
+          {stats.data.lowStockCount > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card p-4">
+              <p className="font-medium">
+                {stats.data.lowStockCount} produit
+                {stats.data.lowStockCount > 1 ? "s" : ""} au seuil d’alerte ou
+                en rupture
               </p>
-              <p className="text-3xl font-bold text-[#277475]">
-                {formatPrice(stats.totalValue)}
-              </p>
+              <Button
+                variant="outline"
+                className="min-h-11 rounded-full"
+                onClick={() => {
+                  setFilters({
+                    ...DEFAULT_FILTERS,
+                    lowStock: true,
+                    available: true,
+                  });
+                  setShowFilters(true);
+                }}
+              >
+                Voir les alertes
+              </Button>
             </div>
           )}
         </div>
-
-        {/* BUTTON */}
-        <div>
+      )}
+      <div className="grid gap-3">
+        <div className="flex flex-wrap gap-2">
+          <div className="relative min-w-0 flex-1 sm:max-w-sm">
+            <Search
+              aria-hidden
+              className="pointer-events-none absolute left-3 top-3.5 size-4 text-muted-foreground"
+            />
+            <Input
+              aria-label="Rechercher un produit"
+              placeholder="Rechercher un produit…"
+              value={filters.search}
+              onChange={(event) =>
+                setFilters((current) => ({
+                  ...current,
+                  search: event.target.value,
+                }))
+              }
+              className="min-h-11 border-herbier-field pl-9"
+            />
+          </div>
           <Button
-            onClick={() => setCreateOpen(true)}
-            className="bg-[var(--primary-container)] hover:bg-[var(--primary)] text-white gap-2  md:w-auto"
+            type="button"
+            variant="outline"
+            aria-expanded={showFilters}
+            onClick={() => setShowFilters((visible) => !visible)}
+            className="min-h-11 rounded-full sm:hidden"
           >
-            <Plus className="h-4 w-4" />
-            Nouveau produit
+            Filtres
           </Button>
         </div>
-
-        {/* Low stock alert */}
-        {isLoadingStats ? (
-          <LowStockAlertSkeleton />
-        ) : (
-          <LowStockAlert
-            count={stats?.lowStockCount ?? 0}
-            onViewCritical={() =>
-              setFilters((f) => ({
-                ...f,
-                lowStock: true,
-                sortBy: "stock_level",
-                order: "ASC",
-              }))
-            }
-          />
-        )}
-
-        {/* Search bar */}
-        <div className="relative max-w-sm">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-          <Input
-            placeholder="Rechercher un article..."
-            value={filters.search}
-            onChange={(e) =>
-              setFilters((f) => ({ ...f, search: e.target.value }))
-            }
-            className="pl-9"
-          />
+        <div className={showFilters ? "block" : "hidden sm:block"}>
+          <InventoryFiltersBar filters={filters} onChange={setFilters} />
         </div>
-
-        {/* Filters */}
-        <InventoryFiltersBar filters={filters} onChange={handleFiltersChange} />
-
-        {/* Table */}
-        {isLoading ? (
-          <InventorySkeleton />
-        ) : (
-          <>
-            <InventoryTable items={items} />
-            {total > 0 && (
-              <p className="text-xs text-center text-gray-400">
-                {total} article{total > 1 ? "s" : ""} au total
-                {totalPages > 1 && ` — page ${currentPage} / ${totalPages}`}
-              </p>
-            )}
-          </>
-        )}
-
-        {/* Load more — déclenche la page suivante côté serveur */}
-        {hasNextPage && (
-          <div className="flex justify-center">
-            <Button
-              variant="ghost"
-              onClick={() => fetchNextPage()}
-              disabled={isFetchingNextPage}
-              className="gap-2 text-sm text-gray-600 hover:text-[#277475] disabled:opacity-50"
-            >
-              <ChevronDown className="h-4 w-4" />
-              {isFetchingNextPage
-                ? "Chargement..."
-                : "Charger plus d'articles botaniques"}
-            </Button>
-          </div>
-        )}
       </div>
-      {/* Drawer création */}
-      <CreateInventoryDrawer
-        open={createOpen}
-        onClose={() => setCreateOpen(false)}
-      />
-    </>
+      {products.isPending ? (
+        <InventorySkeleton />
+      ) : products.isError && items.length === 0 ? (
+        <div className="rounded-xl border bg-card p-6 text-center">
+          <p role="alert">Impossible de charger les produits.</p>
+          <Button
+            variant="outline"
+            className="mt-3 min-h-11 rounded-full"
+            onClick={() => products.refetch()}
+          >
+            Réessayer
+          </Button>
+        </div>
+      ) : items.length === 0 ? (
+        <div className="rounded-xl border bg-card p-8 text-center">
+          <h2 className="font-heading text-xl">
+            {hasFilters ? "Aucun résultat" : "Aucun produit"}
+          </h2>
+          <Button
+            variant="outline"
+            className="mt-3 min-h-11 rounded-full"
+            onClick={() =>
+              hasFilters ? setFilters(DEFAULT_FILTERS) : setCreateOpen(true)
+            }
+          >
+            {hasFilters ? "Réinitialiser les filtres" : "Nouveau produit"}
+          </Button>
+        </div>
+      ) : (
+        <>
+          <InventoryTable items={items} />
+          <p className="text-sm text-muted-foreground">
+            {total} produit{total > 1 ? "s" : ""}
+          </p>
+          {products.isFetchNextPageError && (
+            <p role="alert" className="text-destructive">
+              Impossible de charger la page suivante.
+            </p>
+          )}
+          {products.hasNextPage && (
+            <Button
+              variant="outline"
+              className="min-h-11 rounded-full"
+              disabled={products.isFetchingNextPage}
+              onClick={() => products.fetchNextPage()}
+            >
+              <ChevronDown aria-hidden className="size-4" />
+              {products.isFetchingNextPage
+                ? "Chargement…"
+                : products.isFetchNextPageError
+                  ? "Réessayer"
+                  : "Charger plus de produits"}
+            </Button>
+          )}
+        </>
+      )}
+      {createOpen && (
+        <CreateInventoryDrawer open onClose={() => setCreateOpen(false)} />
+      )}
+    </div>
   );
 }

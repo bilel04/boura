@@ -19,14 +19,14 @@ export class ConfirmDraftWithItemsDto {
   @Type(() => OrderItemDto)
   items!: OrderItemDto[];
 
-  @IsNumber()
+  @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   paymentAmount!: number;
 
   @IsEnum(PaymentStatus)
   paymentStatus!: PaymentStatus;
 
-  @IsNumber()
+  @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   @IsOptional()
   discountAmount?: number;

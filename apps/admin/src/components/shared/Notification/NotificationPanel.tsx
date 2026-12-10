@@ -1,98 +1,200 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { useMarkAllAsRead } from "@/queries/notifications";
-import { useNotificationsStore } from "@/stores/notif-store";
-import type { Notification } from "@/types/notification";
-import { CircleOff, X } from "lucide-react";
-import { useState } from "react";
-import { NotificationDetailModal } from "./NotificationDetailModal";
+import {
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  useMarkAllAsRead,
+  useMarkAsRead,
+  useNotificationInbox,
+} from "@/queries/notifications";
+import type { InboxNotification } from "@/types/notification";
+import { useEffect, useRef, useState } from "react";
+import { NotificationDetail } from "./NotificationDetailModal";
 import { NotificationItem } from "./NotificationItem";
+import { describeNotification } from "./notification-helpers";
 
-interface NotificationPanelProps {
+interface Props {
+  adminId: string;
   open: boolean;
+  unread: number;
   onClose: () => void;
 }
 
-export function NotificationPanel({ open, onClose }: NotificationPanelProps) {
-  const notifications = useNotificationsStore((s) => s.notifications);
-  const markAllAsReadStore = useNotificationsStore((s) => s.markAllAsRead);
-  const unreadCount = useNotificationsStore((s) => s.unreadCount());
-  const { mutate: markAllAsReadApi, isPending } = useMarkAllAsRead();
-  const [selectedNotif, setSelectedNotif] = useState<Notification | null>(null);
+export function NotificationPanel({ adminId, open, unread, onClose }: Props) {
+  const query = useNotificationInbox(adminId, open);
+  const markOne = useMarkAsRead(adminId);
+  const markAll = useMarkAllAsRead(adminId);
+  const [selected, setSelected] = useState<InboxNotification | null>(null);
+  const [error, setError] = useState("");
+  const heading = useRef<HTMLHeadingElement>(null);
+  const locked = useRef(false);
+  const pending = markOne.isPending || markAll.isPending;
+  const selectedItem =
+    selected &&
+    (query.data?.find((item) => item.id === selected.id) ?? selected);
 
-  function handleMarkAllAsRead() {
-    markAllAsReadStore();
-    markAllAsReadApi();
+  useEffect(() => {
+    if (selected) heading.current?.focus();
+  }, [selected]);
+
+  async function recordRead(item?: InboxNotification) {
+    if (locked.current) return;
+    locked.current = true;
+    setError("");
+    try {
+      if (item) {
+        await markOne.mutateAsync(item.id);
+      } else {
+        await markAll.mutateAsync();
+      }
+    } catch {
+      setError(
+        "Impossible de marquer les notifications comme lues. Réessayez.",
+      );
+    } finally {
+      locked.current = false;
+    }
   }
 
-  if (!open) return null;
+  function openItem(item: InboxNotification) {
+    setError("");
+    setSelected(item);
+    if (!item.isRead) void recordRead(item);
+  }
+
+  const showMarkAll = unread > 0 || query.data?.some((item) => !item.isRead);
 
   return (
-    <>
-      <div className="fixed inset-0 z-30" onClick={onClose} />
-
-      <div className="fixed sm:absolute top-16 sm:top-full left-2 right-2 sm:left-auto sm:right-0 sm:mt-2 sm:w-80 bg-surface-container-lowest border border-outline-variant rounded-xl shadow-lg z-40 flex flex-col overflow-hidden">
-        <div className="flex items-center justify-between px-4 py-3 border-b border-outline-variant">
-          <div className="flex items-center gap-2">
-            <h2 className="text-sm font-semibold text-on-surface">
-              Notifications
-            </h2>
-            {unreadCount > 0 && (
-              <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-red-500">
-                {unreadCount}
-              </span>
-            )}
-          </div>
-          <div className="flex items-center gap-2">
-            {unreadCount > 0 && (
+    <DialogContent
+      showCloseButton={false}
+      className="top-16 max-h-[calc(100dvh-5rem)] -translate-y-0 overflow-y-auto bg-herbier-canvas p-4 sm:right-5 sm:left-auto sm:max-w-md sm:translate-x-0"
+    >
+      <header className="flex flex-wrap items-start justify-between gap-2">
+        <div className="space-y-1">
+          <DialogTitle
+            ref={heading}
+            tabIndex={-1}
+            className="font-heading text-xl text-primary"
+          >
+            {selectedItem
+              ? describeNotification(selectedItem).title
+              : "Notifications"}
+          </DialogTitle>
+          <DialogDescription>
+            {selectedItem
+              ? "Détail de la notification"
+              : unread > 0
+                ? `${unread} non lue${unread === 1 ? "" : "s"}`
+                : "Activité récente du backoffice"}
+          </DialogDescription>
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-11 rounded-full"
+          onClick={onClose}
+        >
+          Fermer
+        </Button>
+      </header>
+      {error && (
+        <p
+          role="alert"
+          className="rounded-lg border p-3 text-sm text-destructive"
+        >
+          {error}
+        </p>
+      )}
+      {selectedItem ? (
+        <>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              className="min-h-11 rounded-full"
+              disabled={pending}
+              onClick={() => {
+                setSelected(null);
+                setError("");
+              }}
+            >
+              Revenir aux notifications
+            </Button>
+            {error && !selectedItem.isRead && (
               <Button
-                onClick={handleMarkAllAsRead}
-                disabled={isPending}
-                className="text-xs text-primary font-medium hover:underline underline-offset-4 disabled:opacity-50"
+                type="button"
                 variant="outline"
+                className="min-h-11 rounded-full"
+                disabled={pending}
+                onClick={() => recordRead(selectedItem)}
               >
-                Tout marquer lu
+                Réessayer
               </Button>
             )}
-            <Button
-              onClick={onClose}
-              className="p-1 text-outline hover:text-on-surface transition-colors"
-              variant="outline"
-            >
-              <X className="w-4 h-4" />
-            </Button>
           </div>
-        </div>
-
-        <div className="overflow-y-auto max-h-[60vh] sm:max-h-[400px]">
-          {notifications.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-12 text-on-surface-variant">
-              <CircleOff className="w-10 h-10 mb-2" />
-              <p className="text-sm">Aucune notification</p>
-            </div>
-          ) : (
-            notifications.map((notif) => (
-              <NotificationItem
-                key={notif.id}
-                notification={notif}
-                onOpen={setSelectedNotif}
-              />
-            ))
+          <NotificationDetail
+            notification={selectedItem}
+            onNavigate={onClose}
+          />
+        </>
+      ) : (
+        <>
+          {showMarkAll && (
+            <Button
+              type="button"
+              variant="ghost"
+              className="min-h-11 justify-self-start rounded-full"
+              disabled={pending}
+              onClick={() => recordRead()}
+            >
+              {markAll.isPending ? "Enregistrement…" : "Tout marquer comme lu"}
+            </Button>
           )}
-        </div>
-      </div>
-
-      {selectedNotif && (
-        <NotificationDetailModal
-          notification={selectedNotif}
-          onClose={() => setSelectedNotif(null)}
-          onNavigate={() => {
-            setSelectedNotif(null);
-            onClose();
-          }}
-        />
+          {query.isPending ? (
+            <div
+              className="grid gap-2"
+              role="status"
+              aria-label="Chargement des notifications"
+            >
+              {[0, 1, 2].map((row) => (
+                <Skeleton className="h-16 rounded-lg" key={row} />
+              ))}
+            </div>
+          ) : query.isError ? (
+            <div className="rounded-xl border bg-card p-4">
+              <p role="alert">Impossible de charger les notifications.</p>
+              <Button
+                type="button"
+                variant="outline"
+                className="mt-2 min-h-11 rounded-full"
+                onClick={() => query.refetch()}
+              >
+                Réessayer
+              </Button>
+            </div>
+          ) : query.data.length === 0 ? (
+            <p className="rounded-xl border bg-card p-5 text-sm text-muted-foreground">
+              Aucune notification récente.
+            </p>
+          ) : (
+            <ul aria-label="Notifications récentes" className="grid gap-2">
+              {query.data.map((item) => (
+                <li key={item.id}>
+                  <NotificationItem
+                    notification={item}
+                    onOpen={() => openItem(item)}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
       )}
-    </>
+    </DialogContent>
   );
 }

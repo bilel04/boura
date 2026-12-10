@@ -1,8 +1,10 @@
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 
+const tnd = new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 3, maximumFractionDigits: 3 });
+
 export function formatPrice(amount: number): string {
-  return `${Number(amount).toFixed(2).replace('.', ',')} TND`;
+  return `${tnd.format(Number(amount))} TND`;
 }
 
 export function formatDate(date: string | Date, formatStr = 'd MMMM yyyy'): string {

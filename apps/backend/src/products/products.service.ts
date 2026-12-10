@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   Logger,
   NotFoundException,
@@ -56,6 +57,8 @@ export class ProductsService {
       maxPrice,
       available,
       lowStock,
+      stockStatus,
+      unit,
       sortBy = 'created_at',
       order = 'DESC',
     } = query;
@@ -85,8 +88,15 @@ export class ProductsService {
       });
     }
 
-    // Filtre stock faible
-    if (lowStock) {
+    if (unit) {
+      const aliases = { TIGE: 'STEM', BOUQUET: 'BUNCH', PIECE: 'PIECE', PAPIER: 'PAPIER' };
+      queryBuilder.andWhere('UPPER(product.unit) IN (:...units)', { units: [...new Set([unit, aliases[unit]])] });
+    }
+    if (stockStatus === 'out_of_stock') {
+      queryBuilder.andWhere('product.stock_quantity = 0');
+    } else if (stockStatus === 'low_stock') {
+      queryBuilder.andWhere('product.stock_quantity > 0 AND product.stock_quantity <= product.stock_alert_threshold');
+    } else if (lowStock) {
       queryBuilder.andWhere(
         'product.stock_quantity <= product.stock_alert_threshold',
       );
@@ -136,22 +146,26 @@ export class ProductsService {
   }
 
   async create(createProductDto: CreateProductDto): Promise<Product> {
-    const product = this.productsRepository.create(createProductDto);
-    const saved = await this.productsRepository.save(product);
-    this.logger.log(`Produit créé: "${saved.name}" (ID: ${saved.id})`);
-
-    if (saved.stockQuantity > 0) {
-      await this.stockMovementsRepository.save({
-        productId: saved.id,
-        movementType: 'IN' as MovementType,
-        quantity: saved.stockQuantity,
-        previousQuantity: 0,
-        newQuantity: saved.stockQuantity,
-        reason: 'Stock initial à la création',
-      });
+    if ((createProductDto.stockQuantity ?? 0) > createProductDto.maxStock) {
+      throw new BadRequestException('Le stock initial dépasse le stock maximum');
     }
+    return this.productsRepository.manager.transaction(async manager => {
+      const product = manager.create(Product, { ...createProductDto, description: createProductDto.description ?? '' });
+      const saved = await manager.save(product);
 
-    return saved;
+      if (saved.stockQuantity > 0) {
+        await manager.save(StockMovement, {
+          productId: saved.id,
+          movementType: 'IN',
+          quantity: saved.stockQuantity,
+          previousQuantity: 0,
+          newQuantity: saved.stockQuantity,
+          reason: 'Stock initial à la création',
+        });
+      }
+
+      return saved;
+    });
   }
 
   async update(
@@ -183,56 +197,75 @@ export class ProductsService {
     updateStockDto: UpdateStockDto,
     createdById: string,
   ): Promise<Product> {
-    const product = await this.findOne(id);
-    const { quantity, operation, reason } = updateStockDto;
-
-    let newStock: number;
-    let movementType: MovementType;
-
-    switch (operation) {
-      case 'SET':
-        newStock = quantity;
-        movementType = 'ADJUSTMENT';
-        break;
-
-      case 'ADD':
-        newStock = product.stockQuantity + quantity;
-        movementType = 'IN';
-        break;
-
-      case 'SUBTRACT':
-        newStock = product.stockQuantity - quantity;
-        if (newStock < 0) {
-          throw new BadRequestException(
-            `Stock insuffisant. Stock actuel: ${product.stockQuantity}, demandé: ${quantity}`,
-          );
-        }
-        movementType = 'OUT';
-        break;
-
-      default:
-        throw new BadRequestException('Opération invalide');
-    }
-
-    await this.productsRepository.manager.transaction(async (manager) => {
-      await manager.update(Product, id, { stockQuantity: newStock });
-
-      await manager.save(StockMovement, {
-        productId: id,
-        movementType,
-        quantity,
-        previousQuantity: product.stockQuantity,
-        newQuantity: newStock,
-        reason,
-        createdById,
+    const { quantity, operation, reason, maxStock, stockAlertThreshold, price, expectedQuantity } = updateStockDto;
+    const { product, newStock } = await this.productsRepository.manager.transaction(async (manager) => {
+      const product = await manager.findOne(Product, {
+        where: { id }, lock: { mode: 'pessimistic_write' },
       });
+      if (!product) throw new NotFoundException(`Produit ${id} introuvable`);
+
+      if (operation === 'SET' && expectedQuantity != null && expectedQuantity !== product.stockQuantity) {
+        throw new ConflictException('Le stock a changé. Rouvrez le produit pour le mettre à jour.');
+      }
+      let newStock: number;
+      let movementType: MovementType;
+
+      switch (operation) {
+        case 'SET':
+          newStock = quantity;
+          movementType = 'ADJUSTMENT';
+          break;
+
+        case 'ADD':
+          newStock = product.stockQuantity + quantity;
+          movementType = 'IN';
+          break;
+
+        case 'SUBTRACT':
+          newStock = product.stockQuantity - quantity;
+          if (newStock < 0) {
+            throw new BadRequestException(
+              `Stock insuffisant. Stock actuel: ${product.stockQuantity}, demandé: ${quantity}`,
+            );
+          }
+          movementType = 'OUT';
+          break;
+
+        default:
+          throw new BadRequestException('Opération invalide');
+      }
+
+      const ceiling = maxStock === undefined ? product.maxStock : maxStock;
+      if (ceiling != null && newStock > ceiling && (operation !== 'SUBTRACT' || maxStock !== undefined)) {
+        throw new BadRequestException(`Le stock maximum (${ceiling}) serait dépassé`);
+      }
+
+      await manager.update(Product, id, {
+        stockQuantity: newStock,
+        ...(maxStock !== undefined && { maxStock }),
+        ...(stockAlertThreshold != null && { stockAlertThreshold }),
+        ...(price != null && { price }),
+      });
+
+      if (newStock !== product.stockQuantity) {
+        await manager.save(StockMovement, {
+          productId: id,
+          movementType,
+          quantity: Math.abs(newStock - product.stockQuantity),
+          previousQuantity: product.stockQuantity,
+          newQuantity: newStock,
+          reason,
+          createdById,
+        });
+      }
+      return { product, newStock };
     });
 
     this.logger.log(
       `Stock mis à jour: produit ${id} - ${operation} ${quantity} → stock: ${newStock}`,
     );
 
-    if (newStock >= product.stockAlertThreshold) {
+    if (newStock >= (stockAlertThreshold ?? product.stockAlertThreshold)) {
       await this.restoreBouquetsIfEligible(id);
     }
 
@@ -318,7 +351,7 @@ export class ProductsService {
     const result = await this.stockMovementsRepository.find({
       where: { productId },
       relations: ['createdBy'],
-      order: { createdAt: 'DESC' },
+      order: { createdAt: 'DESC', id: 'DESC' },
       take: 50,
     });
 

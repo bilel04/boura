@@ -1,9 +1,8 @@
-import {
-  CreateInventoryItemDto,
-  UpdateStockFormDto,
-} from "@/schemas/inventory.schema";
+import type { CreateInventoryItemDto } from "@/schemas/inventory.schema";
+import type { UpdateStockPayload } from "@/services/inventory";
 import { inventoryService } from "@/services/inventory";
-import {
+import { dashboardKeys } from "./orders";
+import type {
   InventoryFilters,
   PaginatedInventory,
   InventoryStats,
@@ -28,6 +27,7 @@ export const inventoryKeys = {
     [...inventoryKeys.lists(), filters] as const,
   lowStock: () => [...inventoryKeys.all, "low-stock"] as const,
   stats: () => [...inventoryKeys.all, "stats"] as const,
+  movements: (id: string) => [...inventoryKeys.all, "movements", id] as const,
   detail: (id: string) => [...inventoryKeys.all, "detail", id] as const,
 };
 
@@ -62,6 +62,7 @@ export function useCreateProduct() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: inventoryKeys.lists() });
       queryClient.invalidateQueries({ queryKey: inventoryKeys.stats() });
+      queryClient.invalidateQueries({ queryKey: dashboardKeys.stats() });
       queryClient.invalidateQueries({ queryKey: inventoryKeys.lowStock() });
     },
   });
@@ -81,6 +82,8 @@ export function useInventoryItems(filters?: Partial<InventoryFilters>) {
       };
 
       if (filters?.search) params.search = filters.search;
+      if (filters?.unit) params.unit = filters.unit;
+      if (filters?.stockStatus) params.stockStatus = filters.stockStatus;
 
       if (filters?.sortBy) {
         const sortMap: Record<string, string> = {
@@ -154,28 +157,26 @@ export function useInventoryItem(id: string) {
 
 // ─── Mutations ────────────────────────────────────────────────────────────────
 
-/**
- * Mise à jour du stock — PATCH /admin/products/:id/stock
- * mode "update" → operation SET
- * mode "restock" → operation SET (valeur absolue saisie par l'admin)
- */
-export function useUpdateStock(itemId: string, mode: "update" | "restock") {
+export function useStockMovements(itemId: string) {
+  return useQuery({
+    queryKey: inventoryKeys.movements(itemId),
+    queryFn: () => inventoryService.getMovements(itemId),
+  });
+}
+
+export function useUpdateStock(itemId: string) {
   const queryClient = useQueryClient();
 
-  return useMutation<InventoryItem, Error, UpdateStockFormDto>({
-    mutationFn: ({ stockQuantity }) =>
-      inventoryService.updateStock(itemId, {
-        quantity: stockQuantity,
-        operation: "SET",
-      }),
+  return useMutation<InventoryItem, Error, UpdateStockPayload>({
+    mutationFn: (payload) => inventoryService.updateStock(itemId, payload),
     onSuccess: (updatedItem) => {
-      // Mettre à jour le cache du détail directement
       queryClient.setQueryData(inventoryKeys.detail(itemId), updatedItem);
-
-      // Invalider les listes pour forcer le refetch
-      queryClient.invalidateQueries({ queryKey: inventoryKeys.lists() });
-      queryClient.invalidateQueries({ queryKey: inventoryKeys.lowStock() });
-      queryClient.invalidateQueries({ queryKey: inventoryKeys.stats() });
+    },
+    onSettled: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: inventoryKeys.all }),
+        queryClient.invalidateQueries({ queryKey: dashboardKeys.stats() }),
+      ]);
     },
   });
 }
@@ -194,6 +195,7 @@ export function useAddStock(itemId: string) {
       queryClient.invalidateQueries({ queryKey: inventoryKeys.lists() });
       queryClient.invalidateQueries({ queryKey: inventoryKeys.lowStock() });
       queryClient.invalidateQueries({ queryKey: inventoryKeys.stats() });
+      queryClient.invalidateQueries({ queryKey: dashboardKeys.stats() });
     },
   });
 }
@@ -210,6 +212,7 @@ export function useRemoveProduct() {
       queryClient.removeQueries({ queryKey: inventoryKeys.detail(id) });
       queryClient.invalidateQueries({ queryKey: inventoryKeys.lists() });
       queryClient.invalidateQueries({ queryKey: inventoryKeys.stats() });
+      queryClient.invalidateQueries({ queryKey: dashboardKeys.stats() });
     },
   });
 }

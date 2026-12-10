@@ -6,7 +6,7 @@ import { ConfigService } from '@nestjs/config';
 import { DataSource } from 'typeorm';
 
 import { OrdersService } from './orders.service';
-import { Order, OrderStatus, DeliveryType } from './entities/order.entity';
+import { Order, OrderStatus, OrderSource, DeliveryType } from './entities/order.entity';
 import { PaymentStatus } from './enums/payment-status.enum';
 import { OrderPayment } from './entities/order-payment.entity';
 import { DeliveryZonesService } from '../delivery-zones/delivery-zones.service';
@@ -32,6 +32,7 @@ function makeOrder(overrides: Partial<Order> = {}): Order {
     customerPhone: '23345678',
     deliveryType: DeliveryType.MAGASIN,
     deliveryDate: new Date('2025-06-01'),
+    orderSource: OrderSource.APP,
     deliveryPrice: 0,
     totalAmount: 200,
     finalAmount: 200,
@@ -179,13 +180,13 @@ describe('OrdersService', () => {
       [OrderStatus.READY, OrderStatus.PREPARING],
     ];
 
-    // Pour les transitions CONFIRMED, deductStockForOrder ouvre une transaction
-    // On la mocke pour qu'elle ne fasse rien
+    // Les tests PostgreSQL couvrent la déduction réelle et les verrous.
     beforeEach(() => {
       mockDataSource.transaction.mockImplementation(
         (cb: (m: Record<string, jest.Mock>) => Promise<unknown>) =>
           cb({
-            findOne: jest.fn().mockResolvedValue(makeOrder({ items: [] })),
+            findOne: mockOrdersRepo.findOne,
+            update: mockOrdersRepo.update,
             find: jest.fn().mockResolvedValue([]),
             query: jest.fn().mockResolvedValue(undefined),
             insert: jest.fn().mockResolvedValue(undefined),
@@ -279,6 +280,12 @@ describe('OrdersService', () => {
   // ── applyDiscount() ────────────────────────────────────────────────────────
 
   describe('applyDiscount()', () => {
+    beforeEach(() => {
+      mockDataSource.transaction.mockImplementation(
+        (cb: (manager: Record<string, jest.Mock>) => Promise<unknown>) =>
+          cb({ ...mockOrdersRepo, findOneOrFail: mockOrdersRepo.findOne }),
+      );
+    });
     it('applique la remise et recalcule finalAmount correctement', async () => {
       // totalAmount: 200, deliveryPrice: 10 → max discount = 210
       const order = makeOrder({ totalAmount: 200, deliveryPrice: 10, finalAmount: 210 });
@@ -288,26 +295,28 @@ describe('OrdersService', () => {
       await service.applyDiscount('order-uuid', { discountAmount: 30 });
 
       expect(mockOrdersRepo.update).toHaveBeenCalledWith(
+        Order,
         'order-uuid',
         expect.objectContaining({ discountAmount: 30, finalAmount: 180 }),
       );
     });
 
     it('finalAmount ne descend pas en dessous de 0', async () => {
-      const order = makeOrder({ totalAmount: 50, deliveryPrice: 0 });
+      const order = makeOrder({ totalAmount: 50, finalAmount: 50, deliveryPrice: 0 });
       mockOrdersRepo.findOne.mockResolvedValue(order);
       mockOrdersRepo.update.mockResolvedValue(undefined);
 
       await service.applyDiscount('order-uuid', { discountAmount: 50 });
 
       expect(mockOrdersRepo.update).toHaveBeenCalledWith(
+        Order,
         'order-uuid',
         expect.objectContaining({ finalAmount: 0 }),
       );
     });
 
     it('lève BadRequestException si la remise dépasse le montant total', async () => {
-      const order = makeOrder({ totalAmount: 100, deliveryPrice: 10 });
+      const order = makeOrder({ totalAmount: 100, deliveryPrice: 10, finalAmount: 110 });
       mockOrdersRepo.findOne.mockResolvedValue(order);
 
       await expect(
@@ -315,6 +324,19 @@ describe('OrdersService', () => {
       ).rejects.toThrow(BadRequestException);
 
       expect(mockOrdersRepo.update).not.toHaveBeenCalled();
+    });
+
+    it('ne descend pas sous l’encaissement et conserve les remises de paiement existantes', async () => {
+      mockOrdersRepo.findOne.mockResolvedValue(makeOrder({
+        totalAmount: 100, finalAmount: 85, paidAmount: 70, discountAmount: 10,
+      }));
+      await expect(service.applyDiscount('order-uuid', { discountAmount: 26 })).rejects.toThrow(BadRequestException);
+      expect(mockOrdersRepo.update).not.toHaveBeenCalled();
+      await service.applyDiscount('order-uuid', { discountAmount: 25 });
+      expect(mockOrdersRepo.update).toHaveBeenCalledWith(
+        Order,
+        'order-uuid', expect.objectContaining({ finalAmount: 70, paymentStatus: PaymentStatus.PAID }),
+      );
     });
 
     it('lève BadRequestException sur une commande CANCELLED', async () => {
@@ -353,6 +375,25 @@ describe('OrdersService', () => {
   });
 
   // ── getStats() ─────────────────────────────────────────────────────────────
+
+  describe('getDailyPayments()', () => {
+    it.each([[110, 110, 0], [0, 0, 0], [110, 90, 20]])(
+      'sépare le montant du jour du solde cumulé (%i, %i)',
+      async (finalAmount, paidAmount, remainingAmount) => {
+        const order = makeOrder({ finalAmount, paidAmount, totalAmount: 110 });
+        mockOrderPaymentsRepo.createQueryBuilder.mockReturnValue(makeQb({
+          getMany: jest.fn().mockResolvedValue([{
+            order, orderId: order.id, amount: 80, paidAt: new Date(),
+            paymentType: 'PAYMENT', paymentStatus: 'PAID', discountAmount: 5,
+          }]),
+        }));
+        const result = await service.getDailyPayments('2026-10-01');
+        expect(result.totalCollected).toBe(75);
+        expect(result.orders[0].paymentHistory[0].amount).toBe(75);
+        expect(result.orders[0]).toMatchObject({ finalAmount, remainingAmount });
+      },
+    );
+  });
 
   describe('getStats()', () => {
     it('calcule les stats', async () => {

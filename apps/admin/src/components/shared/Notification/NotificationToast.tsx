@@ -1,212 +1,95 @@
 "use client";
 
-import { useEffect } from "react";
-import Link from "next/link";
-import { useMarkAsRead } from "@/queries/notifications";
-import type {
-  Notification,
-  NewOrderPayload,
-  OrderCancelledPayload,
-  LowStockPayload,
-  DraftOrderConfirmedPayload,
-} from "@/types/notification";
-import { NotificationType } from "@/types/notification";
-import { useNotificationsStore } from "@/stores/notif-store";
-import {
-  Flower,
-  Forward,
-  PackageMinus,
-  X,
-  XCircle,
-  type LucideIcon,
-} from "lucide-react";
-import { formatPrice } from "@/lib/format";
 import { Button } from "@/components/ui/button";
+import { useMarkAsRead } from "@/queries/notifications";
+import { useNotificationsStore } from "@/stores/notif-store";
+import type { Notification } from "@/types/notification";
+import { X } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useSettingsNavigation } from "../Settings/SettingsNavigation";
+import { useEffect } from "react";
+import { toast } from "sonner";
+import { describeNotification } from "./notification-helpers";
 
-// ─── Meta par type ────────────────────────────────────────────────────────────
-
-const NOTIFICATION_META: Record<
-  NotificationType,
-  { label: string; Icon: LucideIcon; color: string }
-> = {
-  NEW_ORDER: {
-    label: "Nouvelle Commande",
-    Icon: Flower,
-    color: "text-primary",
-  },
-  LOW_STOCK: {
-    label: "Stock Faible",
-    Icon: PackageMinus,
-    color: "text-warning",
-  },
-  ORDER_CANCELLED: {
-    label: "Commande Annulée",
-    Icon: XCircle,
-    color: "text-error",
-  },
-  DRAFT_ORDER_CONFIRMED: {
-    label: "Pré-commande confirmée",
-    Icon: Flower,
-    color: "text-primary",
-  },
-};
-
-// ─── Type guards ──────────────────────────────────────────────────────────────
-
-function isNewOrder(
-  n: Notification,
-): n is Notification & { payload: NewOrderPayload } {
-  return n.type === "NEW_ORDER";
-}
-
-function isOrderCancelled(
-  n: Notification,
-): n is Notification & { payload: OrderCancelledPayload } {
-  return n.type === "ORDER_CANCELLED";
-}
-
-function isLowStock(
-  n: Notification,
-): n is Notification & { payload: LowStockPayload } {
-  return n.type === "LOW_STOCK";
-}
-
-export function isOrderDraftConfirmed(
-  n: Notification,
-): n is Notification & { payload: DraftOrderConfirmedPayload } {
-  return n.type === "DRAFT_ORDER_CONFIRMED";
-}
-
-// ─── Toast Item ───────────────────────────────────────────────────────────────
-
-interface ToastItemProps {
+function ToastItem({
+  notification,
+  adminId,
+}: {
   notification: Notification;
-}
-
-function ToastItem({ notification }: ToastItemProps) {
-  const removeToast = useNotificationsStore((s) => s.removeToast);
-  const markAsReadStore = useNotificationsStore((s) => s.markAsRead);
-  const { mutate: markAsReadApi } = useMarkAsRead();
+  adminId: string;
+}) {
+  const router = useRouter();
+  const confirmLeave = useSettingsNavigation();
+  const remove = useNotificationsStore((state) => state.removeToast);
+  const { mutate } = useMarkAsRead(adminId);
+  const { title, summary, Icon, color, href, action } =
+    describeNotification(notification);
 
   useEffect(() => {
-    const timer = setTimeout(() => removeToast(notification.id), 5000);
-    return () => clearTimeout(timer);
-  }, [notification.id, removeToast]);
-
-  function handleDismiss() {
-    removeToast(notification.id);
-    markAsReadStore(notification.id);
-    markAsReadApi(notification.id);
-  }
-
-  let body: React.ReactNode;
-  let actionHref: string;
-  let actionLabel: string;
-
-  if (isNewOrder(notification)) {
-    const p = notification.payload;
-    body = (
-      <>
-        <p className="text-sm font-medium text-on-surface">{p.customerName}</p>
-        <p className="text-xs text-on-surface-variant mt-0.5">
-          {formatPrice(p.totalAmount)} · {p.itemCount} article
-          {p.itemCount > 1 ? "s" : ""}
-          {p.deliveryZone ? ` · ${p.deliveryZone}` : ""}
-        </p>
-      </>
-    );
-    actionHref = `/orders/${p.orderId}`;
-    actionLabel = "Voir la commande";
-  } else if (isOrderCancelled(notification)) {
-    const p = notification.payload;
-    body = (
-      <>
-        <p className="text-sm font-medium text-on-surface">{p.customerName}</p>
-        <p className="text-xs text-on-surface-variant mt-0.5">
-          Commande #{p.orderNumber} · {formatPrice(p.totalAmount)}
-        </p>
-      </>
-    );
-    actionHref = `/orders/${p.orderId}`;
-    actionLabel = "Voir la commande";
-  } else if (isLowStock(notification)) {
-    const p = notification.payload;
-    body = (
-      <>
-        <p className="text-sm font-medium text-on-surface">{p.productName}</p>
-        <p className="text-xs text-on-surface-variant mt-0.5">
-          Stock: {p.currentStock} unité{p.currentStock !== 1 ? "s" : ""} ·
-          Seuil: {p.threshold}
-        </p>
-      </>
-    );
-    actionHref = `/products/${p.productId}`;
-    actionLabel = "Voir le produit";
-  } else if (isOrderDraftConfirmed(notification)) {
-    const p = notification.payload;
-    body = (
-      <>
-        <p className="text-sm font-medium text-on-surface">{p.customerName}</p>
-        <p className="text-xs text-on-surface-variant mt-0.5">
-          Commande #{p.orderNumber} · {formatPrice(p.totalAmount)}
-        </p>
-      </>
-    );
-    actionHref = `/orders/${p.orderId}`;
-    actionLabel = "Voir la commande";
-  } else {
-    return null;
-  }
-
-  const { label, Icon, color } = NOTIFICATION_META[notification.type];
+    const timeout = setTimeout(() => remove(notification.id), 5000);
+    return () => clearTimeout(timeout);
+  }, [notification.id, remove]);
 
   return (
-    <div className="bg-surface-container-lowest border border-outline-variant rounded-xl shadow-sm w-full overflow-hidden">
-      <div className="h-0.5 bg-primary-container animate-[shrink_5s_linear_forwards]" />
-
-      <div className="p-4">
-        <div className="flex items-start justify-between gap-3 mb-2">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0">
-              <Icon className={`w-5 h-5 ${color}`} />
-            </div>
-            <p className={`text-sm font-semibold ${color}`}>{label}</p>
-          </div>
-          <Button
-            onClick={handleDismiss}
-            className="text-outline hover:text-on-surface transition-colors flex-shrink-0"
-            variant="outline"
-          >
-            <X />
-          </Button>
+    <div className="grid gap-2 rounded-xl border bg-card p-3 shadow-md">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0" role="status">
+          <p className="flex items-center gap-2 font-semibold">
+            <Icon aria-hidden className={`size-4 shrink-0 ${color}`} /> {title}
+          </p>
+          <p className="break-words text-sm text-muted-foreground">{summary}</p>
         </div>
-
-        {body}
-
-        <Link
-          href={actionHref}
-          onClick={handleDismiss}
-          className="inline-flex items-center gap-1 mt-3 text-xs font-semibold text-primary hover:underline underline-offset-4"
+        <Button
+          type="button"
+          variant="ghost"
+          className="size-11 rounded-full"
+          aria-label="Fermer l’alerte"
+          onClick={() => remove(notification.id)}
         >
-          {actionLabel}
-          <Forward className="w-5 h-5" />
-        </Link>
+          <X aria-hidden className="size-4" />
+        </Button>
       </div>
+      <Button
+        asChild
+        variant="outline"
+        className="min-h-11 justify-self-start rounded-full"
+      >
+        <Link
+          href={href}
+          onNavigate={(event) => {
+            function openNotification() {
+              remove(notification.id);
+              mutate(notification.id, {
+                onError: () => toast.error("La notification n’a pas pu être marquée comme lue."),
+              });
+            }
+
+            if (confirmLeave?.(() => {
+              openNotification();
+              router.push(href);
+            })) event.preventDefault();
+            else openNotification();
+          }}
+        >
+          {action}
+        </Link>
+      </Button>
     </div>
   );
 }
 
-// ─── Container ────────────────────────────────────────────────────────────────
-
-export function NotificationToastContainer() {
-  const toasts = useNotificationsStore((s) => s.toasts);
-
-  if (toasts.length === 0) return null;
-
+export function NotificationToastContainer({ adminId }: { adminId: string }) {
+  const toasts = useNotificationsStore((state) => state.toasts);
+  if (!toasts.length) return null;
   return (
-    <div className="fixed top-2 right-2 sm:top-4 sm:right-4 z-50 flex flex-col gap-3 max-w-[calc(100vw-1rem)] w-80">
-      {toasts.map((notif) => (
-        <ToastItem key={notif.id} notification={notif} />
+    <div className="fixed bottom-4 right-3 z-40 grid w-80 max-w-[calc(100vw-1.5rem)] gap-2 sm:right-5">
+      {toasts.map((notification) => (
+        <ToastItem
+          key={notification.id}
+          notification={notification}
+          adminId={adminId}
+        />
       ))}
     </div>
   );

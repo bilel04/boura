@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { AlertTriangle, RefreshCw } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 interface SettingsErrorPageProps {
@@ -18,32 +18,20 @@ export default function SettingsErrorPage({
   }, [error]);
 
   return (
-    <main className="p-8">
-      <div className="flex flex-col items-center justify-center py-24 gap-4 text-center">
-        <div className="rounded-full bg-red-50 p-4">
-          <AlertTriangle className="h-8 w-8 text-red-500" />
-        </div>
-        <div>
-          <h2 className="text-lg font-semibold text-gray-900">
-            Impossible de charger les réglages
-          </h2>
-          <p className="mt-1 text-sm text-gray-500 max-w-sm">
-            Une erreur est survenue lors du chargement des données.
-            {error.digest && (
-              <span className="block mt-1 text-xs text-gray-400">
-                Référence : {error.digest}
-              </span>
-            )}
-          </p>
-        </div>
-        <Button
-          onClick={reset}
-          className="gap-2 bg-[#277475] hover:bg-[#234d32] text-white"
-        >
-          <RefreshCw className="h-4 w-4" />
+    <div className="bg-herbier-canvas p-4 sm:p-6">
+      <section className="mx-auto max-w-lg space-y-4 rounded-xl border bg-card p-6 text-center">
+        <AlertTriangle
+          aria-hidden
+          className="mx-auto size-6 text-destructive"
+        />
+        <h1 className="font-heading text-2xl text-primary">
+          Chargement impossible
+        </h1>
+        <p role="alert">Impossible de charger les réglages.</p>
+        <Button onClick={reset} className="min-h-11 rounded-full">
           Réessayer
         </Button>
-      </div>
-    </main>
+      </section>
+    </div>
   );
 }

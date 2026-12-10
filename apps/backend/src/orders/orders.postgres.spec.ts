@@ -1,0 +1,385 @@
+import { BouquetsService } from '../bouquets/bouquets.service';
+import { Bouquet, BouquetStatus } from '../bouquets/entities/bouquet.entity';
+import { BouquetComposition } from '../bouquets/entities/bouquet-composition.entity';
+import { CategoriesService } from '../categories/categories.service';
+import { Category } from '../categories/entities/category.entity';
+import { Color } from '../colors/entities/color.entity';
+import { Setting } from '../settings/entities/setting.entity';
+import { OrderPaymentsService } from '../order-payments/order-payment.service';
+import { SettingsService } from '../settings/settings.service';
+import { PaymentStatus } from './enums/payment-status.enum';
+import { randomUUID } from 'node:crypto';
+import { join } from 'node:path';
+import { ConfigService } from '@nestjs/config';
+import { JwtService } from '@nestjs/jwt';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { Test } from '@nestjs/testing';
+import { getRepositoryToken } from '@nestjs/typeorm';
+import { DataSource } from 'typeorm';
+import { DeliveryZonesService } from '../delivery-zones/delivery-zones.service';
+import { EmailService } from '../email/email.service';
+import { ProductsService } from '../products/products.service';
+import { User } from '../users/entities/user.entity';
+import { DashboardService } from '../dashboard/dashboard.service';
+import { Notification, NotificationType } from '../notifications/entities/notification.entity';
+import { NotificationsService } from '../notifications/notifications.service';
+import { NotificationsGateway } from '../notifications/notifications.gateway';
+import { Product } from '../products/entities/product.entity';
+import { StockMovement } from '../products/entities/stock-movements/stock-movements.entity';
+import { OrderPayment, PaymentMethod, PaymentType } from './entities/order-payment.entity';
+import { OrderItem, ProductType } from './entities/order-item.entity';
+import { DeliveryType, Order, OrderSource, OrderStatus } from './entities/order.entity';
+import { OrdersService } from './orders.service';
+
+const url = process.env.BOURA_TEST_DATABASE_URL;
+const postgres = url ? describe : describe.skip;
+
+postgres('Confirmation sur PostgreSQL', () => {
+  const schema = 'test_orders_' + randomUUID().replace(/-/g, '');
+  let db: DataSource;
+  let service: OrdersService;
+
+  beforeAll(async () => {
+    db = new DataSource({
+      type: 'postgres', url, schema,
+      extra: { options: `-c search_path=${schema},public` },
+      entities: [join(__dirname, '../**/*.entity.ts')],
+    });
+    await db.initialize();
+    await db.query(`CREATE SCHEMA "${schema}"`);
+    await db.synchronize();
+    const module = await Test.createTestingModule({
+      providers: [
+        OrdersService,
+        { provide: DataSource, useValue: db },
+        { provide: getRepositoryToken(Order), useValue: db.getRepository(Order) },
+        { provide: getRepositoryToken(OrderPayment), useValue: db.getRepository(OrderPayment) },
+        { provide: EventEmitter2, useValue: new EventEmitter2() },
+        { provide: ConfigService, useValue: new ConfigService() },
+        { provide: EmailService, useValue: {} },
+        { provide: DeliveryZonesService, useValue: {} },
+      ],
+    }).compile();
+    service = module.get(OrdersService);
+  }, 30000);
+
+  afterAll(async () => {
+    if (db?.isInitialized) {
+      try { await db.query(`DROP SCHEMA "${schema}" CASCADE`); }
+      finally { await db.destroy(); }
+    }
+  });
+
+  it('a phone pickup sells the promoted bouquet at its displayed price and debits its composition once', async () => {
+    const catalog = new BouquetsService(
+      db.getRepository(Bouquet), db.getRepository(BouquetComposition),
+      db.getRepository(Product), db.getRepository(Category),
+      new SettingsService(db.getRepository(Setting)), db.getRepository(Color),
+    );
+    const category = await db.manager.save(db.manager.create(Category, { name: 'Fleurs de saison' }));
+    const rose = await db.manager.save(Product, {
+      name: 'Rose rose', description: '', price: 5, stockQuantity: 12, stockAlertThreshold: 0,
+    });
+    const bouquet = await catalog.create({
+      categoryId: category.id, name: 'Rose de décembre', description: 'Trois roses de saison',
+      price: 25, compareAtPrice: 30, status: BouquetStatus.AVAILABLE,
+      compositions: [{ productId: rose.id, quantity: 3 }],
+    });
+    const computed = await catalog.create({
+      categoryId: category.id, name: 'Rose au prix calculé', description: 'Deux roses de saison',
+      compositions: [{ productId: rose.id, quantity: 2 }],
+    });
+    const detail = await catalog.findBySlug(bouquet.slug!);
+    const page = await catalog.findAllAdmin({ sortBy: 'price', order: 'ASC', page: 1, limit: 1, categoryId: category.id });
+    expect(page.total).toBe(2);
+    expect(page.data[0].id).toBe(computed.id);
+    expect(page.data[0].effectivePrice).toBe(10);
+    const categoryService = new CategoriesService(db.getRepository(Category), db.getRepository(Bouquet));
+    const linked = await categoryService.findBouquetsByCategory(category.id);
+    expect(linked).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: bouquet.id, price: 25 }),
+      expect.objectContaining({ id: computed.id, price: 10 }),
+    ]));
+    await expect(categoryService.remove(category.id)).rejects.toThrow('2 bouquets');
+    await expect(categoryService.update(category.id, { isActive: false })).rejects.toThrow('2 bouquets');
+    expect((await categoryService.findOne(category.id)).isActive).toBe(true);
+
+    const inactive = await categoryService.create({ name: 'Archivée', isActive: false });
+    await expect(catalog.create({
+      categoryId: inactive.id, name: 'Bouquet hors catalogue', description: 'Catégorie indisponible',
+      price: 20,
+    })).rejects.toThrow('catégorie active');
+
+    const adminPromotion = await catalog.findOne(bouquet.id);
+    expect(adminPromotion.effectivePrice).toBe(detail.effectivePrice);
+
+    const missingComponent = {
+      categoryId: category.id, name: 'Bouquet à refuser', description: 'Produit absent du catalogue',
+      price: 15, compositions: [{ productId: randomUUID(), quantity: 1 }],
+    };
+    await expect(catalog.create(missingComponent)).rejects.toThrow('introuvable');
+    expect(await db.manager.countBy(Bouquet, { name: missingComponent.name })).toBe(0);
+    const { data: [match] } = await catalog.searchAdmin(detail.name, 1, 10);
+    expect(Number(detail.compareAtPrice)).toBe(30);
+    expect(detail.effectivePrice).toBe(25);
+    expect(match).toMatchObject({ id: bouquet.id, calculatedPrice: detail.effectivePrice });
+
+    const draft = await service.createDraft({
+      customerName: 'Client test', customerPhone: '20000000', deliveryDate: '2026-12-15',
+      deliveryType: DeliveryType.MAGASIN, orderSource: OrderSource.PHONE,
+    }, randomUUID());
+    const payments = new OrderPaymentsService(
+      db.getRepository(OrderPayment),
+      db.getRepository(Order),
+      db,
+    );
+    const deposit = await payments.recordDeposit(draft.id, {
+      amount: 20, paymentMethod: PaymentMethod.CASH,
+    });
+    expect(deposit.paymentType).toBe(PaymentType.DEPOSIT);
+    const reserved = await db.manager.findOneByOrFail(Order, { id: draft.id });
+    expect(reserved.status).toBe(OrderStatus.DRAFT);
+    expect(Number(reserved.depositAmount)).toBe(20);
+    expect(Number(reserved.paidAmount)).toBe(20);
+    expect(await db.manager.findOneByOrFail(Product, { id: rose.id })).toMatchObject({ stockQuantity: 12 });
+    expect(await db.manager.countBy(StockMovement, { productId: rose.id })).toBe(0);
+
+    const confirmation = {
+      items: [{ productType: ProductType.BOUQUET, bouquetId: match.id, bouquetName: match.name,
+        quantity: 2, unitPrice: match.calculatedPrice }],
+      paymentAmount: 0, paymentStatus: PaymentStatus.PENDING,
+    };
+    await expect(service.confirmDraftWithItems(draft.id, {
+      ...confirmation, paymentAmount: 31,
+    })).rejects.toThrow('dépasse le solde');
+
+    const attempts = await Promise.allSettled([
+      service.confirmDraftWithItems(draft.id, confirmation),
+      service.confirmDraftWithItems(draft.id, confirmation),
+    ]);
+    expect(attempts.map(({ status }) => status).sort()).toEqual(['fulfilled', 'rejected']);
+    const sale = await db.manager.findOneByOrFail(Order, { id: draft.id });
+    expect(sale.orderSource).toBe(OrderSource.PHONE);
+    expect(sale.deliveryType).toBe(DeliveryType.MAGASIN);
+    expect(sale.status).toBe(OrderStatus.CONFIRMED);
+    expect(sale.paymentStatus).toBe(PaymentStatus.PARTIAL);
+    expect(Number(sale.finalAmount)).toBe(50);
+    expect(Number(sale.finalAmount) - Number(sale.paidAmount)).toBe(30);
+    expect(await db.manager.findOneByOrFail(Product, { id: rose.id })).toMatchObject({ stockQuantity: 6 });
+
+    const settle = { amount: 30, paymentMethod: PaymentMethod.CARD, paymentStatus: PaymentStatus.PAID };
+    const balance = await payments.recordPayment(draft.id, settle);
+    await expect(payments.recordPayment(draft.id, settle)).rejects.toThrow('dépasser le solde');
+    const paid = await db.manager.findOneByOrFail(Order, { id: draft.id });
+    expect(paid.paymentStatus).toBe(PaymentStatus.PAID);
+    expect(Number(paid.paidAmount)).toBe(50);
+    expect(await db.manager.findOneByOrFail(Product, { id: rose.id })).toMatchObject({ stockQuantity: 6 });
+    expect(await db.manager.findBy(StockMovement, { productId: rose.id })).toEqual([
+      expect.objectContaining({
+        movementType: 'OUT', quantity: 6, previousQuantity: 12, newQuantity: 6,
+        reason: `Commande ${sale.orderNumber} confirmée`,
+      }),
+    ]);
+
+    // Les reçus produits par les deux services sont placés de part et d'autre
+    // de minuit à Tunis pour vérifier la ventilation réelle du journal.
+    await db.manager.update(OrderPayment, deposit.id, { paidAt: new Date('2026-12-13T22:59:00Z') });
+    await db.manager.update(OrderPayment, balance.id, { paidAt: new Date('2026-12-13T23:00:00Z') });
+    const history = await payments.findByOrder(draft.id);
+    expect(history.map(({ amount, paymentType }) => [Number(amount), paymentType])).toEqual([
+      [20, PaymentType.DEPOSIT], [30, PaymentType.PAYMENT],
+    ]);
+    const journalDeposit = await service.getDailyPayments('2026-12-13');
+    const journalBalance = await service.getDailyPayments('2026-12-14');
+    expect(journalDeposit.totalCollected).toBe(20);
+    expect(journalDeposit.orders).toMatchObject([{ id: draft.id, paymentLabel: 'Acompte' }]);
+    expect(journalBalance.totalCollected).toBe(30);
+    expect(journalBalance.orders).toMatchObject([{ id: draft.id, paymentLabel: 'Payé', remainingAmount: 0 }]);
+
+    const secondDraft = await service.createDraft({
+      customerName: 'Autre client', customerPhone: '20000001', deliveryDate: '2026-12-15',
+      deliveryType: DeliveryType.MAGASIN, orderSource: OrderSource.PHONE,
+    }, randomUUID());
+    await payments.recordDeposit(secondDraft.id, { amount: 20 });
+    const secondSale = await service.confirmDraftWithItems(secondDraft.id, {
+      ...confirmation, paymentAmount: 0, paymentStatus: PaymentStatus.PENDING,
+    });
+    expect(secondSale.paymentStatus).toBe(PaymentStatus.PARTIAL);
+    expect(Number(secondSale.paidAmount)).toBe(20);
+    expect(await db.manager.countBy(OrderPayment, { orderId: secondDraft.id })).toBe(1);
+  });
+
+  async function pendingSale(stockQuantity: number) {
+    const product = await db.manager.save(Product, {
+      name: 'Rose', description: '', price: 5, stockQuantity, stockAlertThreshold: 0,
+    });
+    const order = await db.manager.save(db.manager.create(Order, {
+      customerName: 'Client', customerEmail: 'client@example.test', customerPhone: '20000000',
+      deliveryDate: new Date(), deliveryType: DeliveryType.MAGASIN,
+      deliveryZone: '', deliveryPrice: 0, totalAmount: 10, finalAmount: 10,
+    }));
+    await db.manager.save(OrderItem, {
+      orderId: order.id, bouquetName: 'Composition', productType: ProductType.CUSTOM,
+      quantity: 2, unitPrice: 5, subtotal: 10,
+      customComposition: [{ productId: product.id, productName: product.name, quantity: 1, unitPrice: 5 }],
+    });
+    return { order, product };
+  }
+
+  it('enregistre une vente, un paiement carte partiel et le débit de stock dans la même transaction', async () => {
+    const { product } = await pendingSale(3);
+    const dto = {
+      customerName: 'Client comptoir',
+      customerPhone: '20000000',
+      deliveryType: DeliveryType.MAGASIN,
+      deliveryDate: '2026-12-15',
+      orderSource: OrderSource.MAGASIN,
+      items: [{
+        productType: ProductType.CUSTOM,
+        bouquetName: 'Composition',
+        quantity: 2,
+        unitPrice: 15,
+        customComposition: [
+          { productId: product.id, productName: product.name, quantity: 1, unitPrice: 5 },
+        ],
+      }],
+      discountAmount: 5,
+      paymentAmount: 10,
+      paymentStatus: PaymentStatus.PARTIAL,
+      paymentMethod: PaymentMethod.CARD,
+    };
+    const adminId = randomUUID();
+    const before = await db.manager.count(Order);
+    await expect(service.createWalkIn({ ...dto, paymentStatus: PaymentStatus.PAID }, adminId))
+      .rejects.toThrow('ne correspond pas au statut du paiement');
+    expect(await db.manager.count(Order)).toBe(before);
+
+    const order = await service.createWalkIn(dto, adminId);
+    expect(order.status).toBe(OrderStatus.CONFIRMED);
+    expect(Number(order.finalAmount)).toBe(25);
+    expect(Number(order.paidAmount)).toBe(10);
+    const payment = await db.manager.findOneByOrFail(OrderPayment, { orderId: order.id });
+    expect(payment).toMatchObject({ paymentMethod: PaymentMethod.CARD, paymentStatus: PaymentStatus.PARTIAL });
+    expect(Number(payment.amount)).toBe(10);
+    expect(await db.manager.findOneByOrFail(Product, { id: product.id })).toMatchObject({ stockQuantity: 1 });
+
+    await expect(service.createWalkIn(dto, adminId)).rejects.toThrow('Stock insuffisant');
+    expect(await db.manager.count(Order)).toBe(before + 1);
+    expect(await db.manager.countBy(OrderPayment, { orderId: order.id })).toBe(1);
+    expect(await db.manager.countBy(StockMovement, { productId: product.id })).toBe(1);
+  });
+
+  it('rapproche la quantité et le journal des réapprovisionnements concurrents', async () => {
+    const products = new ProductsService(db.getRepository(Product), db.getRepository(StockMovement), db);
+    const admin = await db.manager.save(User, {
+      email: 'stock@example.test', name: 'Gestion du stock', passwordHash: 'test',
+    });
+    const product = await products.create({
+      name: 'Pivoine', price: 2.5, stockQuantity: 2, maxStock: 10,
+      stockAlertThreshold: 4, isAvailable: true,
+    });
+    expect(product.maxStock).toBe(10);
+    const result = await Promise.allSettled([
+      products.updateStock(product.id, { quantity: 5, operation: 'ADD' }, admin.id),
+      products.updateStock(product.id, { quantity: 5, operation: 'ADD' }, admin.id),
+    ]);
+    expect(result.filter(entry => entry.status === 'fulfilled')).toHaveLength(1);
+    expect((await products.findOne(product.id)).stockQuantity).toBe(7);
+    const movements = await products.findStockMovements(product.id);
+    expect(movements).toHaveLength(2);
+    expect(movements[0]).toMatchObject({ movementType: 'IN', previousQuantity: 2, newQuantity: 7, quantity: 5 });
+  });
+
+  it('rapproche le tableau de bord et le journal à minuit, heure de Tunis', async () => {
+    const fixture = {
+      customerName: 'Cliente de la caisse',
+      customerEmail: '',
+      deliveryZone: 'Houmt Souk',
+      deliveryPrice: 0,
+      customerPhone: '20000000',
+      deliveryType: DeliveryType.LIVRAISON,
+      deliveryDate: new Date('2026-12-18T00:00:00Z'),
+      totalAmount: 100,
+      finalAmount: 95,
+    };
+    const previousOrder = await db.manager.save(db.manager.create(Order, {
+      ...fixture, status: OrderStatus.PENDING, createdAt: new Date('2026-12-17T22:40:00Z'),
+    }));
+    const todaysOrder = await db.manager.save(db.manager.create(Order, {
+      ...fixture, status: OrderStatus.CONFIRMED, createdAt: new Date('2026-12-17T23:05:00Z'),
+    }));
+    const cancelled = await db.manager.save(db.manager.create(Order, {
+      ...fixture, status: OrderStatus.CANCELLED, createdAt: new Date('2026-12-17T23:10:00Z'),
+    }));
+    await db.manager.save(OrderPayment, [
+      { orderId: previousOrder.id, amount: 20, paidAt: new Date('2026-12-17T22:59:00Z') },
+      { orderId: todaysOrder.id, amount: 30, discountAmount: 5, paidAt: new Date('2026-12-17T23:00:00Z') },
+      { orderId: cancelled.id, amount: 70, paidAt: new Date('2026-12-17T23:15:00Z') },
+      { orderId: todaysOrder.id, amount: 40, paidAt: new Date('2026-12-18T23:00:00Z') },
+    ].map(receipt => ({
+      ...receipt, paymentStatus: PaymentStatus.PARTIAL, paymentType: PaymentType.PAYMENT,
+    })));
+
+    const snapshot = await new DashboardService(db).getStats(new Date('2026-12-17T23:30:00Z'));
+    const journal = await service.getDailyPayments('2026-12-18');
+    expect(snapshot.today).toMatchObject({ date: '2026-12-18', count: 1, orderDelta: 0, revenue: 25 });
+    expect(snapshot.toDeliverToday).toBe(1);
+    expect(snapshot.weeklySales).toHaveLength(7);
+    expect(snapshot.weeklySales.at(-2)?.revenue).toBe(20);
+    expect(journal.totalCollected).toBe(snapshot.today.revenue);
+    expect(journal.orders[0].paymentHistory).toHaveLength(1);
+    expect(journal.orders[0].paymentHistory[0].amount).toBe(25);
+    expect(snapshot.recentOrders.find(order => order.id === todaysOrder.id)?.finalAmount).toBe(95);
+  });
+
+  it('conserve les alertes lues non expirées et compte les non lues par compte', async () => {
+    const repository = db.getRepository(Notification);
+    const service = new NotificationsService(repository, new NotificationsGateway(new JwtService(), new ConfigService()));
+    const adminId = randomUUID();
+    const otherAdminId = randomUUID();
+    const payload = { productId: randomUUID(), productName: 'Pivoine', currentStock: 2, threshold: 5 };
+    const expired = await repository.save({
+      type: NotificationType.LOW_STOCK, payload, expiresAt: new Date(Date.now() - 86_400_000),
+    });
+    const active = await repository.save({
+      type: NotificationType.LOW_STOCK, payload, expiresAt: new Date(Date.now() + 86_400_000),
+    });
+    await service.markAsRead(active.id, adminId);
+    const inbox = await service.inbox(adminId);
+    expect(inbox).toContainEqual(expect.objectContaining({ id: active.id, isRead: true }));
+    expect(inbox).not.toContainEqual(expect.objectContaining({ id: expired.id }));
+    expect(await service.countUnread(adminId)).toBe(0);
+    expect(await service.countUnread(otherAdminId)).toBe(1);
+  });
+
+  it('refuse un ancien prix avant la création de la commande', async () => {
+    const { product } = await pendingSale(5);
+    const before = await db.manager.count(Order);
+    await expect(service.create({
+      customerName: 'Client', customerEmail: 'client@example.test', customerPhone: '20000000',
+      deliveryType: DeliveryType.MAGASIN, deliveryDate: '2026-12-05',
+      items: [{
+        productType: ProductType.CUSTOM, bouquetName: 'Composition', quantity: 1, unitPrice: 4,
+        customComposition: [{ productId: product.id, productName: product.name, quantity: 1, unitPrice: 4 }],
+      }],
+    })).rejects.toThrow('Le prix a changé');
+    expect(await db.manager.count(Order)).toBe(before);
+  });
+
+  it('deux confirmations concurrentes ne débitent le stock qu’une fois', async () => {
+    const { order, product } = await pendingSale(5);
+    const confirm = () => service.updateStatus(order.id, { status: OrderStatus.CONFIRMED });
+    const outcomes = await Promise.allSettled([confirm(), confirm()]);
+    expect(outcomes.filter(result => result.status === 'fulfilled')).toHaveLength(1);
+    expect(await db.manager.findOneByOrFail(Product, { id: product.id })).toMatchObject({ stockQuantity: 3 });
+    expect(await db.manager.countBy(StockMovement, { productId: product.id })).toBe(1);
+  });
+
+  it('une pénurie conserve le statut, le stock et le journal', async () => {
+    const { order, product } = await pendingSale(1);
+    await expect(service.updateStatus(order.id, { status: OrderStatus.CONFIRMED })).rejects.toThrow('Stock insuffisant');
+    expect(await db.manager.findOneByOrFail(Order, { id: order.id })).toMatchObject({ status: OrderStatus.PENDING });
+    expect(await db.manager.findOneByOrFail(Product, { id: product.id })).toMatchObject({ stockQuantity: 1 });
+    expect(await db.manager.countBy(StockMovement, { productId: product.id })).toBe(0);
+  });
+});

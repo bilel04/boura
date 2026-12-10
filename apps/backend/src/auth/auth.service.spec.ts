@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, UnauthorizedException } from '@nestjs/common';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
@@ -120,6 +120,18 @@ describe('AuthService', () => {
       jest.spyOn(bcrypt, 'compare').mockResolvedValue(true as never);
 
       await expect(service.login(validDto)).rejects.toThrow(UnauthorizedException);
+    });
+  });
+
+  describe('changePassword()', () => {
+    it('refuse un mot de passe actuel incorrect comme erreur de saisie', async () => {
+      mockUsersRepository.findOne.mockResolvedValue(makeUser());
+      jest.spyOn(bcrypt, 'compare').mockResolvedValue(false as never);
+
+      await expect(service.changePassword('user-uuid', {
+        currentPassword: 'incorrect', newPassword: 'nouveau-mot-de-passe',
+      })).rejects.toThrow(BadRequestException);
+      expect(mockUsersRepository.update).not.toHaveBeenCalled();
     });
   });
 

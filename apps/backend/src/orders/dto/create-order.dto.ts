@@ -1,3 +1,4 @@
+import { OmitType } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   ArrayMinSize,
@@ -7,6 +8,7 @@ import {
   IsEnum,
   IsNotEmpty,
   IsNumber,
+  IsInt,
   IsOptional,
   IsString,
   IsUUID,
@@ -42,7 +44,7 @@ export class CustomCompositionItemDto {
   @IsString()
   productName!: string;
 
-  @IsNumber()
+  @IsInt()
   @Min(1)
   quantity!: number;
 
@@ -75,7 +77,7 @@ export class OrderItemDto {
   @Type(() => CustomCompositionItemDto)
   customComposition?: CustomCompositionItemDto[];
 
-  @IsNumber()
+  @IsInt()
   @Min(1)
   quantity!: number;
 
@@ -88,6 +90,8 @@ export class OrderItemDto {
   @Type(() => SaveBouquetDto)
   saveBouquet?: SaveBouquetDto;
 }
+
+export class PublicOrderItemDto extends OmitType(OrderItemDto, ['saveBouquet'] as const) {}
 
 export class CreateOrderDto {
   @IsString()
@@ -124,10 +128,9 @@ export class CreateOrderDto {
   @IsNotEmpty({ message: 'La zone de livraison est requise' })
   deliveryZone?: string;
 
-  // Items optionnels — requis uniquement pour les commandes client (ArrayMinSize conditionnel)
   @IsArray()
-  @IsOptional()
+  @ArrayMinSize(1)
   @ValidateNested({ each: true })
-  @Type(() => OrderItemDto)
-  items?: OrderItemDto[];
+  @Type(() => PublicOrderItemDto)
+  items!: PublicOrderItemDto[];
 }

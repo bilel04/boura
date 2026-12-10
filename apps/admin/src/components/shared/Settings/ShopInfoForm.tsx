@@ -1,136 +1,135 @@
-"use client";
-
-import { useState } from "react";
-import { Loader2 } from "lucide-react";
-import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { useShopInfo, useUpdateShopInfo } from "@/queries/shop-info";
 import type { ShopInfo, ShopInfoKey } from "@/types/shop-info";
 
-interface FieldConfig {
+interface ShopField {
   key: ShopInfoKey;
   label: string;
   help?: string;
   multiline?: boolean;
-  type?: string;
-  placeholder?: string;
+  type?: "email" | "tel" | "url";
+  max: number;
 }
 
-const FIELDS: FieldConfig[] = [
+const FIELDS: ShopField[] = [
   {
     key: "phone",
     label: "Téléphone",
-    help: "Les 8 chiffres, sans indicatif ni + : le +216 est ajouté automatiquement. Affiché sur le site ; sert aussi au bouton WhatsApp.",
     type: "tel",
-    placeholder: "27 273 760",
+    max: 30,
+    help: "Numéro tunisien à 8 chiffres. Il est utilisé pour les commandes par téléphone.",
   },
-  { key: "email", label: "E-mail", type: "email" },
+  { key: "email", label: "E-mail", type: "email", max: 120 },
+  { key: "address", label: "Adresse", multiline: true, max: 200 },
+  { key: "hours", label: "Horaires", multiline: true, max: 200 },
+  { key: "facebook", label: "Facebook", type: "url", max: 200 },
+  { key: "instagram", label: "Instagram", type: "url", max: 200 },
   {
-    key: "address",
-    label: "Adresse",
-    help: "Une ligne par retour à la ligne.",
+    key: "openingAnnouncement",
+    label: "Annonce Boura 2",
     multiline: true,
+    max: 500,
+    help: "Texte affiché sur la page publique Boura 2.",
   },
-  {
-    key: "hours",
-    label: "Horaires",
-    help: "Une ligne par retour à la ligne, par exemple « Lundi - Samedi : 9h - 18h ».",
-    multiline: true,
-  },
-  { key: "instagram", label: "Lien Instagram", placeholder: "https://www.instagram.com/…" },
-  { key: "facebook", label: "Lien Facebook", placeholder: "https://www.facebook.com/…" },
 ];
 
-export function ShopInfoForm() {
-  const { data, isLoading, isError } = useShopInfo();
-  const mutation = useUpdateShopInfo();
-  const [draft, setDraft] = useState<Partial<ShopInfo>>({});
+type ShopDraft = Partial<ShopInfo>;
 
-  if (isLoading) return <div className="h-64 animate-pulse rounded-xl border bg-white" />;
-  if (isError || !data) {
-    return (
-      <p className="rounded-xl border bg-white p-6 text-sm text-red-600">
-        Impossible de charger les coordonnées.
-      </p>
-    );
+export function shopFieldError(key: ShopInfoKey, value: string) {
+  const raw = value.trim();
+  if (!raw) return;
+  const max = FIELDS.find((field) => field.key === key)?.max;
+  if (max && [...raw].length > max) return `Maximum ${max} caractères.`;
+  if (
+    key === "phone" &&
+    !/^(?:\+216|00216|216)?\d{8}$/.test(raw.replace(/[\s.-]/g, ""))
+  ) {
+    return "Saisissez un numéro tunisien à 8 chiffres.";
   }
-
-  const values = { ...data, ...draft };
-  const changed = FIELDS.filter(({ key }) => values[key] !== data[key]);
-  const apiError = mutation.isError ? mutation.error.message : null;
-
-  function handleSubmit(event: React.SyntheticEvent) {
-    event.preventDefault();
-    if (changed.length === 0) return;
-    const dto = Object.fromEntries(changed.map(({ key }) => [key, values[key].trim() || null]));
-    mutation.mutate(dto, {
-      onSuccess: () => {
-        setDraft({});
-        toast.success("Coordonnées enregistrées");
-      },
-    });
+  if (key === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(raw)) {
+    return "Adresse e-mail incomplète ou invalide.";
   }
+  if ((key === "address" || key === "hours") && [...raw].length < 3)
+    return "Saisissez au moins 3 caractères.";
+  if (
+    key === "instagram" &&
+    !/^https:\/\/((www|m)\.)?(instagram\.com|instagr\.am)\/\S+$/i.test(raw)
+  ) {
+    return "Saisissez un lien Instagram en https.";
+  }
+  if (
+    key === "facebook" &&
+    !/^https:\/\/((www|m)\.)?(facebook\.com|fb\.com)\/\S+$/i.test(raw)
+  ) {
+    return "Saisissez un lien Facebook en https.";
+  }
+}
 
+export function ShopInfoFields({
+  info,
+  draft,
+  onChange,
+}: {
+  info: ShopInfo;
+  draft: ShopDraft;
+  onChange: (key: ShopInfoKey, value: string) => void;
+}) {
   return (
-    <form onSubmit={handleSubmit} className="space-y-6 rounded-xl border bg-white p-6" noValidate>
-      <section className="space-y-6">
-        <div>
-          <h2 className="text-base font-semibold text-[#277475]">Coordonnées de la boutique</h2>
-          <p className="mt-1 text-xs text-gray-500">
-            Affichées sur la page Contact, le pied de page et les boutons de commande. Un champ
-            vide rétablit la valeur par défaut.
-          </p>
-        </div>
-
-        {FIELDS.map(({ key, label, help, multiline, type, placeholder }) => (
-          <div key={key} className="space-y-1.5">
-            <Label htmlFor={`shop-${key}`}>{label}</Label>
-            {help && <p className="text-xs text-gray-500">{help}</p>}
-            {multiline ? (
-              <Textarea
-                id={`shop-${key}`}
-                rows={3}
-                value={values[key]}
-                onChange={(e) => {
-                  mutation.reset();
-                  setDraft((d) => ({ ...d, [key]: e.target.value }));
-                }}
-              />
-            ) : (
-              <Input
-                id={`shop-${key}`}
-                type={type ?? "text"}
-                placeholder={placeholder}
-                value={values[key]}
-                onChange={(e) => {
-                  mutation.reset();
-                  setDraft((d) => ({ ...d, [key]: e.target.value }));
-                }}
-              />
-            )}
-          </div>
-        ))}
-      </section>
-
-      {apiError && (
-        <p role="alert" className="text-sm text-red-600">
-          {apiError}
+    <section className="space-y-4 rounded-xl border bg-card p-4 sm:p-6">
+      <div>
+        <h2 className="font-heading text-xl text-primary">
+          Coordonnées de la boutique
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          Affichées sur la vitrine. Un champ vide rétablit sa valeur par défaut.
         </p>
-      )}
-
-      <div className="flex justify-end">
-        <Button
-          type="submit"
-          disabled={mutation.isPending || changed.length === 0}
-          className="gap-2 bg-[#277475] text-white hover:bg-[#234d32]"
-        >
-          {mutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-          Enregistrer
-        </Button>
       </div>
-    </form>
+      <div className="grid gap-4 sm:grid-cols-2">
+        {FIELDS.map(({ key, label, help, multiline, type }) => {
+          const id = `shop-${key}`;
+          const error =
+            draft[key] !== undefined && draft[key] !== info[key]
+              ? shopFieldError(key, draft[key])
+              : undefined;
+          const props = {
+            id,
+            value: draft[key] ?? info[key],
+            onChange: (
+              event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
+            ) => onChange(key, event.target.value),
+            "aria-invalid": Boolean(error),
+            "aria-describedby":
+              [help && `${id}-help`, error && `${id}-error`]
+                .filter(Boolean)
+                .join(" ") || undefined,
+            className: "min-h-11 border-herbier-field",
+          };
+          return (
+            <div
+              key={key}
+              className={`space-y-1.5 ${key === "openingAnnouncement" ? "sm:col-span-2" : ""}`}
+            >
+              <Label htmlFor={id}>{label}</Label>
+              {multiline ? (
+                <Textarea rows={3} {...props} />
+              ) : (
+                <Input type={type ?? "text"} {...props} />
+              )}
+              {help && (
+                <p id={`${id}-help`} className="text-sm text-muted-foreground">
+                  {help}
+                </p>
+              )}
+              {error && (
+                <p id={`${id}-error`} className="text-sm text-destructive">
+                  {error}
+                </p>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </section>
   );
 }

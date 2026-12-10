@@ -42,6 +42,7 @@ test.describe("public pages", () => {
 
   test("catalogue lists every bouquet", async ({ page }) => {
     await page.goto("/bouquets");
+    await expect(page.getByText("Composés à la main, livrés avec soin à Djerba", { exact: true })).toBeVisible();
 
     for (const bouquet of BOUQUETS) {
       await expect(page.getByRole("heading", { name: bouquet.name })).toBeVisible();
@@ -438,7 +439,7 @@ test.describe("ordering open", () => {
     await page.goto(`/bouquets/${BOUQUETS[0].slug}`);
 
     await expect(page.getByRole("button", { name: "Ajouter au panier" })).toBeVisible();
-    await expect(page.getByText("Commande en ligne bientôt disponible")).toHaveCount(0);
+    await expect(page.getByText("Commander par téléphone")).toHaveCount(0);
   });
 
   test("the announcement page gives way to the catalogue", async ({ page }) => {
@@ -479,14 +480,10 @@ test.describe("ordering closed", () => {
     const bouquet = BOUQUETS[0];
     await page.goto(`/bouquets/${bouquet.slug}`);
 
-    await expect(page.getByText("Commande en ligne bientôt disponible")).toBeVisible();
+    await expect(page.getByText("Commander par téléphone")).toBeVisible();
     await expect(page.getByRole("button", { name: "Ajouter au panier" })).toHaveCount(0);
     await expect(page.getByRole("link", { name: /Appeler/ })).toHaveAttribute("href", "tel:+21627273760");
-    await expect(page.getByRole("link", { name: "WhatsApp" })).toHaveAttribute("href", /^https:\/\/wa\.me\/21627273760\?text=/);
-
-    await page.getByRole("link", { name: "Nous écrire" }).click();
-    await expect(page).toHaveURL(/\/contact\?bouquet=/);
-    await expect(page.locator('input[name="subject"]')).toHaveValue(`Commande : ${bouquet.name}`);
+    await expect(page.getByText(`Indiquez « ${bouquet.name} »`, { exact: false })).toBeVisible();
   });
 
   test("the contact page offers direct channels and sends a message", async ({ page }) => {
@@ -533,10 +530,13 @@ test.describe("ordering closed", () => {
     await expect(page.getByText("Ce bouquet est livrable aujourd'hui")).toHaveCount(0);
   });
 
-  test("the announcement page renders", async ({ page }) => {
-    await page.goto("/commande-en-ligne");
+  test("the homepage leads to the admin announcement", async ({ page, api }) => {
+    api.shopInfo.openingAnnouncement = "Boura 2 ouvre fin décembre.";
+    await page.goto("/");
+    await page.getByRole("link", { name: "Découvrir Boura 2" }).click();
+    await expect(page.getByText(api.shopInfo.openingAnnouncement)).toBeVisible();
 
-    await expect(page.getByRole("heading", { level: 1, name: "La commande en ligne arrive bientôt" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Commander un bouquet" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Découvrir nos bouquets" })).toBeVisible();
   });
 

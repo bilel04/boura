@@ -11,7 +11,7 @@ export const metadata = {
 
 export default function BouquetsPage() {
   return (
-    <main className="p-4 sm:p-8">
+    <main className="min-w-0 bg-herbier-canvas p-4 sm:p-6">
       <ErrorBoundary FallbackComponent={BouquetsFallback}>
         <Suspense fallback={<BouquetsSkeleton />}>
           <BouquetsView />

@@ -32,14 +32,15 @@ export function useDashboardStats() {
   return useQuery({
     queryKey: dashboardKeys.stats(),
     queryFn: dashboardService.getStats,
-    staleTime: 5 * 60 * 1000, // 5 minutes
+    staleTime: 30_000,
   });
 }
 
-export function useDailyPayments(date?: string) {
+export function useDailyPayments(date?: string, enabled = true) {
   return useQuery<DailyPaymentsSummary>({
     queryKey: dashboardKeys.dailyPayments(date),
     queryFn: () => dailyPaymentsService.getSummary(date),
+    enabled,
   });
 }
 
@@ -82,6 +83,7 @@ export function useUpdateOrderStatus(orderId: string) {
       queryClient.setQueryData(orderKeys.detail(orderId), updatedOrder);
       // Invalidate list to reflect new status
       queryClient.invalidateQueries({ queryKey: orderKeys.all });
+      queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
     },
   });
 }

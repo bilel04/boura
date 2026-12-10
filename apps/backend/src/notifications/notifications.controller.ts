@@ -19,7 +19,12 @@ import { NotificationsService } from './notifications.service';
 export class NotificationsController {
   constructor(private readonly notificationsService: NotificationsService) {}
 
-  // Notifs non lues — chargées au montage du panneau
+  @Get('inbox')
+  inbox(@CurrentUser() user: User) {
+    return this.notificationsService.inbox(user.id);
+  }
+
+  // Notifications non lues pour les consommateurs existants
   @Get()
   findUnread(@CurrentUser() user: User) {
     return this.notificationsService.findUnreadForAdmin(user?.id);

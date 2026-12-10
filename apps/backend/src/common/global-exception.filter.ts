@@ -6,6 +6,7 @@ import {
   HttpStatus,
   Logger,
 } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import { Response } from 'express';
 
 @Catch()
@@ -17,6 +18,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     const response = ctx.getResponse<Response>();
     const request = ctx.getRequest();
 
+    const requestId = randomUUID();
     let status = HttpStatus.INTERNAL_SERVER_ERROR;
     let message = 'Une erreur interne est survenue';
     let error = 'Internal Server Error';
@@ -37,8 +39,6 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     }
     // Si c'est une erreur native
     else if (exception instanceof Error) {
-      message = exception.message;
-      
       // Logger l'erreur complète en développement
       if (process.env.NODE_ENV === 'development') {
         this.logger.error(exception.stack);
@@ -50,16 +50,17 @@ export class GlobalExceptionFilter implements ExceptionFilter {
 
     // Logger l'erreur
     this.logger.error(
-      `${request.method} ${request.url} - Status: ${status} - Message: ${message}`,
+      `${request.method} ${request.path} - Status: ${status} - id: ${requestId}`,
     );
 
     // Réponse structurée
     const errorResponse = {
       statusCode: status,
       timestamp: new Date().toISOString(),
-      path: request.url,
+      path: request.path,
+      requestId,
       method: request.method,
-      message: Array.isArray(message) ? message : [message],
+      message: status >= 500 ? ['Une erreur interne est survenue'] : Array.isArray(message) ? message : [message],
       error,
       ...(details && process.env.NODE_ENV === 'development' && { details }),
     };

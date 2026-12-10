@@ -1,3 +1,4 @@
+import { BouraOpening } from "@/components/home/boura-opening";
 import { OrderingSoonNotice } from "@/components/commerce/ordering-soon-notice";
 import { ORDERING_ENABLED } from "@/lib/features";
 import { ArrowRight } from "lucide-react";
@@ -10,9 +11,9 @@ import { PageBanner } from "@/components/ui/page-header";
 import { PageShell } from "@/components/ui/page-shell";
 
 export const metadata: Metadata = {
-  title: "Commande en ligne bientôt disponible",
+  title: "Commander par téléphone et découvrir Boura 2",
   description:
-    "La commande en ligne arrive bientôt sur boura.tn. En attendant, commandez vos bouquets par téléphone, WhatsApp ou via notre formulaire de contact : livraison à Djerba, 7j/7.",
+    "Choisissez votre bouquet, appelez la boutique pour commander et découvrez les nouvelles de Boura 2.",
   alternates: { canonical: "/commande-en-ligne" },
 };
 
@@ -23,7 +24,7 @@ const STEPS = [
   },
   {
     title: "Contactez-nous",
-    text: "Appelez-nous, écrivez-nous sur WhatsApp ou par le formulaire. Nous confirmons avec vous le bouquet, le jour et l'adresse.",
+    text: "Appelez la boutique avec le nom du bouquet. Nous confirmons avec vous le bouquet, le jour et l'adresse.",
   },
   {
     title: "Recevez",
@@ -40,14 +41,12 @@ export default function CommandeEnLignePage() {
   return (
     <PageShell>
       <PageBanner
-        title="La commande en ligne arrive bientôt"
-        lead="Nous préparons la commande et le suivi en ligne. Nos bouquets, eux, sont déjà là."
+        title="Commander un bouquet"
+        lead="Choisissez votre bouquet dans la collection et commandez-le par téléphone."
       />
 
       <Container className="max-w-3xl py-12">
-        <p className="text-center text-lg text-muted-foreground">
-          En attendant, passer commande est simple : vous choisissez, nous nous occupons du reste.
-        </p>
+        <BouraOpening />
 
         <ol className="mt-8 grid gap-4 md:grid-cols-3">
           {STEPS.map((step, index) => (

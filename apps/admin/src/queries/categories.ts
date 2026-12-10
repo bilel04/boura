@@ -1,4 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { bouquetKeys } from "./bouquets";
 import { categoryService } from "@/services/categories";
 import type { Category, BouquetSummary, DeactivateCheck } from "@/types/category";
 import type { CreateCategoryDto, UpdateCategoryDto } from "@/schemas/category.schema";
@@ -52,6 +53,7 @@ export function useActivateCategory() {
     onSuccess: (updated) => {
       queryClient.setQueryData(categoryKeys.detail(updated.id), updated);
       queryClient.invalidateQueries({ queryKey: categoryKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: bouquetKeys.all });
     },
   });
 }
@@ -63,6 +65,7 @@ export function useDeactivateCategory() {
     onSuccess: (_res, id) => {
       queryClient.removeQueries({ queryKey: categoryKeys.detail(id) });
       queryClient.invalidateQueries({ queryKey: categoryKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: bouquetKeys.all });
     },
   });
 }
@@ -72,12 +75,14 @@ export function useCreateCategory() {
   return useMutation<Category, Error, CreateCategoryDto>({
     mutationFn: (dto) => categoryService.create({
       name: dto.name,
+      isActive: dto.isActive,
       slug: dto.slug || undefined,
       description: dto.description || undefined,
       imageUrl: dto.imageUrl || undefined,
     }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: categoryKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: bouquetKeys.all });
     },
   });
 }
@@ -88,12 +93,13 @@ export function useUpdateCategory() {
     mutationFn: ({ id, dto }) => categoryService.update(id, {
       name: dto.name,
       slug: dto.slug || undefined,
-      description: dto.description || undefined,
+      description: dto.description,
       imageUrl: dto.imageUrl || undefined,
     }),
     onSuccess: (updated) => {
       queryClient.setQueryData(categoryKeys.detail(updated.id), updated);
       queryClient.invalidateQueries({ queryKey: categoryKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: bouquetKeys.all });
     },
   });
 }

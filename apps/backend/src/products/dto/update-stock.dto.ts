@@ -1,4 +1,4 @@
-import { IsEnum, IsInt, IsOptional, IsString, Min } from 'class-validator';
+import { IsEnum, IsInt, IsNumber, IsOptional, IsString, Min } from 'class-validator';
 
 export type StockOperation = 'SET' | 'ADD' | 'SUBTRACT';
 
@@ -13,4 +13,24 @@ export class UpdateStockDto {
   @IsString()
   @IsOptional()
   reason?: string;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  maxStock?: number | null;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  stockAlertThreshold?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  expectedQuantity?: number;
+
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  price?: number;
 }

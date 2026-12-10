@@ -404,7 +404,7 @@ function BouquetsContent() {
             Nos Bouquets
           </h1>
           <p className="mt-2.5 text-[17px] text-muted-foreground">
-            Composés à la main, livrés avec soin partout en Tunisie
+            Composés à la main, livrés avec soin à Djerba
           </p>
         </div>
 

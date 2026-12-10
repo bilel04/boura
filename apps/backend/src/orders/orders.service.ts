@@ -1,6 +1,8 @@
+import { shopDay, utcStartOfShopDaySql } from '../common/shop-day';
 import {
   BadRequestException,
   Injectable,
+  ConflictException,
   Logger,
   NotFoundException,
 } from '@nestjs/common';
@@ -197,77 +199,60 @@ export class OrdersService {
         );
       }
 
-      // Recalcul du total depuis les items
-      const totalAmount =
-        createOrderDto.items?.reduce(
-          (sum, item) => sum + item.quantity * item.unitPrice,
-          0,
-        ) ?? 0;
-
-      if (createOrderDto.items) {
-        // 1. Batch load : tous les bouquets + produits custom en 2 requêtes parallèles
-        const bouquetItemIds = [
-          ...new Set(
-            createOrderDto.items
-              .filter((i) => i.productType === 'BOUQUET' && i.bouquetId)
-              .map((i) => i.bouquetId!),
-          ),
-        ];
-        const customProductIds = [
-          ...new Set(
-            createOrderDto.items
-              .filter((i) => i.productType !== 'BOUQUET' && i.customComposition?.length)
-              .flatMap((i) => i.customComposition!.map((c) => c.productId)),
-          ),
-        ];
-
-        const [bouquets, customProducts] = await Promise.all([
-          bouquetItemIds.length
-            ? manager.find(Bouquet, {
-                where: { id: In(bouquetItemIds) },
-                relations: ['compositions', 'compositions.product'],
-              })
-            : Promise.resolve([]),
-          customProductIds.length
-            ? manager.find(Product, { where: { id: In(customProductIds) } })
-            : Promise.resolve([]),
-        ]);
-
-        const bouquetMap = new Map<string, Bouquet>(bouquets.map((b) => [b.id, b]));
-        const customProductMap = new Map<string, Product>(customProducts.map((p) => [p.id, p]));
-
-        // 1b. Vérifier le stock en mémoire — 0 requête supplémentaire
-        for (const item of createOrderDto.items) {
-          if (item.productType === 'BOUQUET') {
-            const bouquet = bouquetMap.get(item.bouquetId!);
-            if (!bouquet) {
-              throw new NotFoundException(`Bouquet ${item.bouquetId} introuvable`);
-            }
-            for (const comp of bouquet.compositions) {
-              const requiredQty = comp.quantity * item.quantity;
-              if (comp.product.stockQuantity < requiredQty) {
-                throw new BadRequestException(
-                  `Stock insuffisant pour ${comp.product.name}. Disponible: ${comp.product.stockQuantity}, Requis: ${requiredQty}`,
-                );
-              }
-            }
-          } else {
-            if (item.customComposition && item.customComposition.length > 0) {
-              for (const comp of item.customComposition) {
-                const product = customProductMap.get(comp.productId);
-                if (!product) {
-                  throw new NotFoundException(`Produit ${comp.productId} introuvable`);
-                }
-                if (product.stockQuantity < comp.quantity) {
-                  throw new BadRequestException(
-                    `Stock insuffisant pour ${comp.productName}. Disponible: ${product.stockQuantity}, Requis: ${comp.quantity}`,
-                  );
-                }
-              }
-            }
-          }
+      const bouquetIds = createOrderDto.items.flatMap(item => item.bouquetId ? [item.bouquetId] : []);
+      const productIds = createOrderDto.items.flatMap(item =>
+        item.customComposition?.map(component => component.productId) ?? [],
+      );
+      const bouquets = bouquetIds.length ? await manager.find(Bouquet, {
+        where: { id: In(bouquetIds), status: BouquetStatus.AVAILABLE },
+        relations: ['compositions', 'compositions.product'],
+      }) : [];
+      const products = productIds.length ? await manager.find(Product, {
+        where: { id: In(productIds), isAvailable: true },
+      }) : [];
+      const bouquetMap = new Map(bouquets.map(bouquet => [bouquet.id, bouquet]));
+      const productMap = new Map(products.map(product => [product.id, product]));
+      const demand = new Map<string, number>();
+      const checkStock = (product: Product, quantity: number) => {
+        const required = (demand.get(product.id) ?? 0) + quantity;
+        if (required > product.stockQuantity) {
+          throw new BadRequestException(`Stock insuffisant pour ${product.name}`);
         }
-      }
+        demand.set(product.id, required);
+      };
+
+      const lines = createOrderDto.items.map(item => {
+        let price = 0;
+        let name = item.bouquetName;
+        let composition: CustomCompositionItemDto[] | undefined;
+        if (item.productType === ProductType.BOUQUET) {
+          const bouquet = bouquetMap.get(item.bouquetId!);
+          if (!bouquet || (bouquet.price == null && !bouquet.compositions.length)) {
+            throw new BadRequestException('Ce bouquet est indisponible');
+          }
+          price = bouquet.calculated_price;
+          name = bouquet.name;
+          for (const part of bouquet.compositions) checkStock(part.product, part.quantity * item.quantity);
+        } else {
+          composition = (item.customComposition ?? []).map(part => {
+            const product = productMap.get(part.productId);
+            if (!product) throw new BadRequestException('Un composant est indisponible');
+            checkStock(product, part.quantity * item.quantity);
+            price += Number(product.price) * part.quantity;
+            return { productId: product.id, productName: product.name, quantity: part.quantity, unitPrice: Number(product.price) };
+          });
+        }
+        const unitPrice = Number(price.toFixed(2));
+        if (unitPrice !== item.unitPrice) {
+          throw new ConflictException('Le prix a changé. Vérifiez le nouveau total avant de confirmer.');
+        }
+        return manager.create(OrderItem, {
+          productType: item.productType, bouquetId: item.productType === ProductType.BOUQUET ? item.bouquetId : undefined,
+          bouquetName: name, bouquetImage: item.bouquetImage, customComposition: composition,
+          quantity: item.quantity, unitPrice, subtotal: unitPrice * item.quantity,
+        });
+      });
+      const totalAmount = lines.reduce((sum, line) => sum + line.subtotal, 0);
 
       // 2. Créer la commande
       const order = manager.create(Order, {
@@ -291,49 +276,8 @@ export class OrdersService {
 
       const savedOrder = await manager.save(order);
 
-      // 3. Créer les order_items — batch INSERT (1 requête)
-      if (createOrderDto.items) {
-        const itemsToInsert: OrderItem[] = [];
-        for (const itemDto of createOrderDto.items) {
-          let productType = itemDto.productType ?? ProductType.BOUQUET;
-          let bouquetId = itemDto.bouquetId;
-          let bouquetName = itemDto.bouquetName;
-          let customComposition = itemDto.customComposition;
-
-          if (
-            itemDto.saveBouquet &&
-            itemDto.productType === ProductType.CUSTOM &&
-            itemDto.customComposition?.length
-          ) {
-            const newBouquet = await this.saveBouquetFromItem(
-              manager,
-              itemDto.saveBouquet,
-              itemDto.customComposition,
-            );
-            productType = ProductType.BOUQUET;
-            bouquetId = newBouquet.id;
-            bouquetName = newBouquet.name;
-            customComposition = undefined;
-          }
-
-          itemsToInsert.push(
-            manager.create(OrderItem, {
-              orderId: savedOrder.id,
-              productType,
-              bouquetId,
-              bouquetName,
-              bouquetImage: itemDto.bouquetImage,
-              customComposition,
-              quantity: itemDto.quantity,
-              unitPrice: itemDto.unitPrice,
-              subtotal: itemDto.quantity * itemDto.unitPrice,
-            }),
-          );
-        }
-        if (itemsToInsert.length > 0) {
-          await manager.insert(OrderItem, itemsToInsert);
-        }
-      }
+      for (const line of lines) line.orderId = savedOrder.id;
+      await manager.insert(OrderItem, lines);
       this.eventEmitter.emit(
         ORDER_CREATED_EVENT,
         new OrderCreatedEvent({
@@ -380,7 +324,7 @@ export class OrdersService {
       }).catch((err: unknown) => this.logger.error('Order confirmation email failed:', err));
 
       this.logger.log(
-        `Commande créée: ${finalOrder.orderNumber} - ${finalOrder.customerEmail} - ${finalOrder.totalAmount}€`,
+        `Commande créée: ${finalOrder.orderNumber} - ${finalOrder.totalAmount} TND`,
       );
 
       return finalOrder;
@@ -388,45 +332,39 @@ export class OrdersService {
   }
 
   async applyDiscount(id: string, dto: ApplyDiscountDto): Promise<Order> {
-    const order = await this.findOne(id);
+    return this.dataSource.transaction(async (manager) => {
+      const order = await manager.findOne(Order, {
+        where: { id }, loadEagerRelations: false, lock: { mode: 'pessimistic_write' },
+      });
+      if (!order) throw new NotFoundException(`Commande ${id} introuvable`);
+      if (
+        order.status === OrderStatus.DRAFT ||
+        order.status === OrderStatus.CANCELLED ||
+        order.status === OrderStatus.DELIVERED ||
+        order.paymentStatus === PaymentStatus.PAID
+      ) {
+        throw new BadRequestException('La remise est indisponible pour cette commande');
+      }
 
-    if (
-      order.status === OrderStatus.CANCELLED ||
-      order.status === OrderStatus.DELIVERED ||
-      order.paymentStatus === PaymentStatus.PAID
-    ) {
-      let reason: string;
-      if (order.status === OrderStatus.CANCELLED) reason = 'annulée';
-      else if (order.status === OrderStatus.DELIVERED) reason = 'livrée';
-      else reason = 'déjà payée';
-      throw new BadRequestException(
-        `Impossible d'appliquer une remise sur une commande ${reason}`,
-      );
-    }
+      // Le total final courant intègre déjà les éventuelles remises sur paiements.
+      const baseCents = Math.round((Number(order.finalAmount) + Number(order.discountAmount)) * 100);
+      const paidCents = Math.round(Number(order.paidAmount) * 100);
+      const discountCents = Math.round(dto.discountAmount * 100);
+      if (discountCents > Math.max(0, baseCents - paidCents)) {
+        throw new BadRequestException('La remise dépasse le reste à payer');
+      }
 
-    const maxDiscount = order.totalAmount + order.deliveryPrice;
-    if (dto.discountAmount > maxDiscount) {
-      throw new BadRequestException(
-        `La remise (${dto.discountAmount} TND) ne peut pas dépasser le montant total (${maxDiscount} TND)`,
-      );
-    }
+      const finalCents = baseCents - discountCents;
+      const paymentStatus = finalCents === paidCents ? PaymentStatus.PAID : order.paymentStatus;
+      await manager.update(Order, id, {
+        discountAmount: discountCents / 100,
+        discountNotes: dto.discountNotes ?? '',
+        finalAmount: finalCents / 100,
+        paymentStatus,
+      });
 
-    const newFinalAmount = Math.max(
-      0,
-      order.totalAmount + order.deliveryPrice - dto.discountAmount,
-    );
-
-    await this.ordersRepository.update(id, {
-      discountAmount: dto.discountAmount,
-      discountNotes: dto.discountNotes,
-      finalAmount: newFinalAmount,
+      return manager.findOneOrFail(Order, { where: { id }, relations: ['items'] });
     });
-
-    this.logger.log(
-      `Remise appliquée — commande ${order.orderNumber} — remise: ${dto.discountAmount} TND — final: ${newFinalAmount} TND`,
-    );
-
-    return this.findOne(id);
   }
 
   async createDraft(dto: CreateDraftOrderDto, adminId: string): Promise<Order> {
@@ -460,9 +398,9 @@ export class OrdersService {
       order.deliveryType = dto.deliveryType;
       order.deliveryAddress = dto.deliveryAddress ?? '';
       order.deliveryDate = new Date(dto.deliveryDate);
-      order.deliveryTime = dto.deliveryTime ?? '';
+      order.deliveryTime = dto.deliveryTime || undefined;
       order.deliveryNotes = dto.deliveryNotes ?? '';
-      order.deliveryZone = dto.deliveryZone;
+      order.deliveryZone = dto.deliveryZone ?? '';
       order.deliveryPrice = deliveryPrice;
       order.totalAmount = totalAmount + deliveryPrice;
       order.finalAmount = totalAmount + deliveryPrice;
@@ -498,32 +436,20 @@ export class OrdersService {
     id: string,
     updateStatusDto: UpdateStatusDto,
   ): Promise<Order> {
-    const order = await this.findOne(id);
     const newStatus = updateStatusDto.status;
-
-    // Vérifier transition autorisée
-    if (!this.ALLOWED_TRANSITIONS[order.status].includes(newStatus)) {
-      throw new BadRequestException(
-        `Transition de ${order.status} vers ${newStatus} non autorisée`,
-      );
-    }
-
-    await this.ordersRepository.update(id, { status: newStatus });
-    this.logger.log(
-      `Statut commande ${order.orderNumber} mis à jour: ${order.status} → ${newStatus}`,
-    );
-
-    // ─── CONFIRMED — déduction stock + event ────────────────────────────────
-    // Déclenché depuis DRAFT ou PENDING
-    // C'est le seul endroit où le stock est déduit pour les commandes admin
-
-    if (
-      newStatus === OrderStatus.CONFIRMED &&
-      (order.status === OrderStatus.DRAFT ||
-        order.status === OrderStatus.PENDING)
-    ) {
-      await this.deductStockForOrder(order);
-
+    const order = await this.dataSource.transaction(async manager => {
+      const current = await manager.findOne(Order, {
+        where: { id }, loadEagerRelations: false, lock: { mode: 'pessimistic_write' },
+      });
+      if (!current) throw new NotFoundException(`Commande ${id} introuvable`);
+      if (!this.ALLOWED_TRANSITIONS[current.status].includes(newStatus)) {
+        throw new BadRequestException(`Transition de ${current.status} vers ${newStatus} non autorisée`);
+      }
+      if (newStatus === OrderStatus.CONFIRMED) await this.deductStockForOrder(current, manager);
+      await manager.update(Order, id, { status: newStatus });
+      return current;
+    });
+    if (newStatus === OrderStatus.CONFIRMED) {
       this.eventEmitter.emit(
         DRAFT_ORDER_CONFIRMED_EVENT,
         new DraftOrderConfirmedEvent({
@@ -648,143 +574,140 @@ export class OrdersService {
 
   private async deductStockForOrder(
     order: Order,
-    existingManager?: EntityManager,
+    manager: EntityManager,
   ): Promise<void> {
     let affectedBouquetIds: string[] = [];
 
-    const execute = async (manager: EntityManager): Promise<void> => {
-      // ── 1. Charger la commande avec ses items ──────────────────────────────
-      const fullOrder = await manager.findOne(Order, {
-        where: { id: order.id },
-        relations: ['items'],
+    // ── 1. Charger la commande avec ses items ──────────────────────────────
+    const fullOrder = await manager.findOne(Order, {
+      where: { id: order.id },
+      relations: ['items'],
+    });
+
+    if (!fullOrder?.items?.length) return;
+
+    // ── 2. Batch load : tous les bouquets + compositions en 1 requête ──────
+    const bouquetIds = fullOrder.items
+      .filter((i) => i.productType === ProductType.BOUQUET && i.bouquetId)
+      .map((i) => i.bouquetId!);
+
+    const bouquetMap = new Map<string, Bouquet>();
+    if (bouquetIds.length) {
+      const bouquets = await manager.find(Bouquet, {
+        where: { id: In(bouquetIds) },
+        relations: ['compositions'],
       });
+      for (const b of bouquets) bouquetMap.set(b.id, b);
+    }
 
-      if (!fullOrder?.items?.length) return;
+    // ── 3. Calculer les déductions cumulées par produit (en mémoire) ───────
+    const deductions = new Map<string, number>();
 
-      // ── 2. Batch load : tous les bouquets + compositions en 1 requête ──────
-      const bouquetIds = fullOrder.items
-        .filter((i) => i.productType === ProductType.BOUQUET && i.bouquetId)
-        .map((i) => i.bouquetId!);
-
-      const bouquetMap = new Map<string, Bouquet>();
-      if (bouquetIds.length) {
-        const bouquets = await manager.find(Bouquet, {
-          where: { id: In(bouquetIds) },
-          relations: ['compositions'],
-        });
-        for (const b of bouquets) bouquetMap.set(b.id, b);
-      }
-
-      // ── 3. Calculer les déductions cumulées par produit (en mémoire) ───────
-      const deductions = new Map<string, number>();
-
-      for (const item of fullOrder.items) {
-        if (item.productType === ProductType.BOUQUET && item.bouquetId) {
-          const bouquet = bouquetMap.get(item.bouquetId);
-          if (!bouquet) continue;
-          for (const comp of bouquet.compositions) {
-            deductions.set(
-              comp.productId,
-              (deductions.get(comp.productId) ?? 0) +
-                comp.quantity * item.quantity,
-            );
-          }
-        } else if (
-          item.productType === ProductType.CUSTOM &&
-          item.customComposition?.length
-        ) {
-          for (const comp of item.customComposition) {
-            deductions.set(
-              comp.productId,
-              (deductions.get(comp.productId) ?? 0) + comp.quantity,
-            );
-          }
-        }
-      }
-
-      if (!deductions.size) return;
-
-      // ── 4. Batch load : tous les produits concernés en 1 requête ──────────
-      const productIds = [...deductions.keys()];
-      const products = await manager.find(Product, {
-        where: { id: In(productIds) },
-      });
-      const productMap = new Map<string, Product>(
-        products.map((p) => [p.id, p]),
-      );
-
-      // ── 5. Bulk UPDATE via unnest — 0 interpolation dans le SQL ──────────
-      const productIdArray = [...deductions.keys()];
-      const quantityArray = [...deductions.values()];
-
-      await manager.query(
-        `UPDATE products
-         SET stock_quantity = GREATEST(0, stock_quantity - d.qty)
-         FROM unnest($1::uuid[], $2::numeric[]) AS d(id, qty)
-         WHERE products.id = d.id`,
-        [productIdArray, quantityArray],
-      );
-
-      // ── 6. Bulk INSERT des mouvements de stock en 1 requête ────────────────
-      const movements = [...deductions.entries()].map(([productId, qty]) => {
-        const product = productMap.get(productId);
-        return manager.create(StockMovement, {
-          productId,
-          movementType: 'OUT' as MovementType,
-          quantity: qty,
-          previousQuantity: product?.stockQuantity ?? 0,
-          newQuantity: Math.max(0, (product?.stockQuantity ?? 0) - qty),
-          reason: `Commande ${order.orderNumber} confirmée`,
-        });
-      });
-
-      await manager.insert(StockMovement, movements);
-
-      // ── 7. Émettre LOW_STOCK en mémoire — 0 requête supplémentaire ─────────
-      const lowStockProductIds: string[] = [];
-      for (const product of products) {
-        const deducted = deductions.get(product.id) ?? 0;
-        const newQty = Math.max(0, product.stockQuantity - deducted);
-        if (newQty <= product.stockAlertThreshold) {
-          this.eventEmitter.emit(
-            LOW_STOCK_EVENT,
-            new LowStockEvent({
-              productId: product.id,
-              productName: product.name,
-              currentStock: newQty,
-              threshold: product.stockAlertThreshold,
-            }),
+    for (const item of fullOrder.items) {
+      if (item.productType === ProductType.BOUQUET && item.bouquetId) {
+        const bouquet = bouquetMap.get(item.bouquetId);
+        if (!bouquet) throw new BadRequestException('Bouquet manquant lors de la confirmation');
+        for (const comp of bouquet.compositions) {
+          deductions.set(
+            comp.productId,
+            (deductions.get(comp.productId) ?? 0) +
+              comp.quantity * item.quantity,
           );
         }
-        if (newQty < product.stockAlertThreshold) {
-          lowStockProductIds.push(product.id);
+      } else if (
+        item.productType === ProductType.CUSTOM &&
+        item.customComposition?.length
+      ) {
+        for (const comp of item.customComposition) {
+          deductions.set(
+            comp.productId,
+            (deductions.get(comp.productId) ?? 0) + comp.quantity * item.quantity,
+          );
         }
       }
+    }
 
-      // ── 8. Masquer les bouquets contenant un produit strictement sous seuil ─
-      if (lowStockProductIds.length > 0) {
-        const rows = await manager.query<{ bouquet_id: string }[]>(
-          `SELECT DISTINCT bouquet_id
-           FROM bouquet_compositions
-           WHERE product_id = ANY($1::uuid[])`,
-          [lowStockProductIds],
+    if (!deductions.size) return;
+
+    // ── 4. Batch load : tous les produits concernés en 1 requête ──────────
+    const productIds = [...deductions.keys()];
+    const products = await manager.find(Product, {
+      where: { id: In(productIds) },
+      order: { id: 'ASC' },
+      lock: { mode: 'pessimistic_write' },
+    });
+    if (products.length !== productIds.length || products.some(p => p.stockQuantity < deductions.get(p.id)!)) {
+      throw new BadRequestException('Stock insuffisant pour confirmer la commande');
+    }
+    const productMap = new Map<string, Product>(
+      products.map((p) => [p.id, p]),
+    );
+
+    // ── 5. Bulk UPDATE via unnest — 0 interpolation dans le SQL ──────────
+    const productIdArray = [...deductions.keys()];
+    const quantityArray = [...deductions.values()];
+
+    await manager.query(
+      `UPDATE products
+       SET stock_quantity = stock_quantity - d.qty
+       FROM unnest($1::uuid[], $2::numeric[]) AS d(id, qty)
+       WHERE products.id = d.id`,
+      [productIdArray, quantityArray],
+    );
+
+    // ── 6. Bulk INSERT des mouvements de stock en 1 requête ────────────────
+    const movements = [...deductions.entries()].map(([productId, qty]) => {
+      const product = productMap.get(productId);
+      return manager.create(StockMovement, {
+        productId,
+        movementType: 'OUT' as MovementType,
+        quantity: qty,
+        previousQuantity: product?.stockQuantity ?? 0,
+        newQuantity: Math.max(0, (product?.stockQuantity ?? 0) - qty),
+        reason: `Commande ${order.orderNumber} confirmée`,
+      });
+    });
+
+    await manager.insert(StockMovement, movements);
+
+    // ── 7. Émettre LOW_STOCK en mémoire — 0 requête supplémentaire ─────────
+    const lowStockProductIds: string[] = [];
+    for (const product of products) {
+      const deducted = deductions.get(product.id) ?? 0;
+      const newQty = Math.max(0, product.stockQuantity - deducted);
+      if (newQty <= product.stockAlertThreshold) {
+        this.eventEmitter.emit(
+          LOW_STOCK_EVENT,
+          new LowStockEvent({
+            productId: product.id,
+            productName: product.name,
+            currentStock: newQty,
+            threshold: product.stockAlertThreshold,
+          }),
         );
-        affectedBouquetIds = rows.map((r) => r.bouquet_id);
-        if (affectedBouquetIds.length > 0) {
-          await manager.query(
-            `UPDATE bouquets
-             SET is_featured = false, status = 'out_of_stock'
-             WHERE id = ANY($1::uuid[])`,
-            [affectedBouquetIds],
-          );
-        }
       }
-    };
+      if (newQty < product.stockAlertThreshold) {
+        lowStockProductIds.push(product.id);
+      }
+    }
 
-    if (existingManager) {
-      await execute(existingManager);
-    } else {
-      await this.dataSource.transaction(execute);
+    // ── 8. Masquer les bouquets contenant un produit strictement sous seuil ─
+    if (lowStockProductIds.length > 0) {
+      const rows = await manager.query<{ bouquet_id: string }[]>(
+        `SELECT DISTINCT bouquet_id
+         FROM bouquet_compositions
+         WHERE product_id = ANY($1::uuid[])`,
+        [lowStockProductIds],
+      );
+      affectedBouquetIds = rows.map((r) => r.bouquet_id);
+      if (affectedBouquetIds.length > 0) {
+        await manager.query(
+          `UPDATE bouquets
+           SET is_featured = false, status = 'out_of_stock'
+           WHERE id = ANY($1::uuid[])`,
+          [affectedBouquetIds],
+        );
+      }
     }
 
     if (affectedBouquetIds.length > 0) {
@@ -802,6 +725,10 @@ export class OrdersService {
     dto: CreateWalkInOrderDto,
     adminId: string,
   ): Promise<Order> {
+    if (!dto.items?.length) {
+      throw new BadRequestException('Ajoutez au moins un article');
+    }
+    const items = dto.items;
     return this.dataSource.transaction(async (manager) => {
       // ─── 1. Prix de livraison ──────────────────────────────────────────────
       let deliveryPrice = 0;
@@ -815,15 +742,28 @@ export class OrdersService {
       }
 
       // ─── 2. Créer la commande directement CONFIRMED ────────────────────────
-      const discountAmount = dto.discountAmount ?? 0;
-      const itemsSubtotal =
-        dto.items?.reduce(
-          (sum, item) => sum + item.quantity * item.unitPrice,
-          0,
-        ) ?? 0;
-      // totalAmount = articles + livraison (montant brut avant remise) — cohérent avec createDraft
-      const totalAmount = itemsSubtotal + deliveryPrice;
-      const finalAmount = Math.max(0, totalAmount - discountAmount);
+      const itemsCents = items.reduce(
+        (sum, item) => sum + Math.round(item.quantity * item.unitPrice * 100),
+        0,
+      );
+      const grossCents = itemsCents + Math.round(deliveryPrice * 100);
+      const discountCents = Math.round((dto.discountAmount ?? 0) * 100);
+      if (discountCents > grossCents) {
+        throw new BadRequestException('La remise dépasse le montant de la commande');
+      }
+      const finalCents = grossCents - discountCents;
+      const receivedCents = Math.round(dto.paymentAmount * 100);
+      if (receivedCents > finalCents) {
+        throw new BadRequestException('Le montant encaissé dépasse le total de la commande');
+      }
+      const paymentStatus = receivedCents === finalCents
+        ? PaymentStatus.PAID
+        : receivedCents > 0 ? PaymentStatus.PARTIAL : PaymentStatus.PENDING;
+      if (finalCents > 0 && dto.paymentStatus !== paymentStatus) {
+        throw new BadRequestException('Le montant encaissé ne correspond pas au statut du paiement');
+      }
+
+      const totalAmount = grossCents / 100;
 
       const order = manager.create(Order, {
         customerName: dto.customerName,
@@ -832,18 +772,18 @@ export class OrdersService {
         deliveryType: dto.deliveryType,
         deliveryAddress: dto.deliveryAddress ?? '',
         deliveryDate: new Date(dto.deliveryDate),
-        deliveryTime: dto.deliveryTime ?? '',
+        deliveryTime: dto.deliveryTime || undefined,
         deliveryNotes: dto.deliveryNotes ?? '',
-        deliveryZone: dto.deliveryZone,
+        deliveryZone: dto.deliveryZone ?? '',
         deliveryPrice,
         totalAmount,
-        finalAmount,
-        discountAmount,
+        finalAmount: finalCents / 100,
+        discountAmount: discountCents / 100,
         depositAmount: 0,
-        paidAmount: dto.paymentAmount,
+        paidAmount: receivedCents / 100,
         notes: dto.notes ?? '',
         status: OrderStatus.CONFIRMED,
-        paymentStatus: dto.paymentStatus,
+        paymentStatus,
         orderSource: dto.orderSource,
         createdBy: adminId,
       });
@@ -852,7 +792,7 @@ export class OrdersService {
 
       // ─── 3. Items — batch INSERT (1 requête) ──────────────────────────────
       const walkInItems: OrderItem[] = [];
-      for (const itemDto of dto.items ?? []) {
+      for (const itemDto of items) {
         let productType = itemDto.productType ?? ProductType.BOUQUET;
         let bouquetId = itemDto.bouquetId;
         let bouquetName = itemDto.bouquetName;
@@ -896,21 +836,21 @@ export class OrdersService {
       await this.deductStockForOrder(savedOrder, manager);
 
       // ─── 5. Paiement ───────────────────────────────────────────────────────
-      if (dto.paymentStatus !== PaymentStatus.PENDING) {
+      if (receivedCents > 0) {
         // Le type est déterminé côté serveur selon le statut : PAID → PAYMENT, sinon DEPOSIT
         const paymentType =
-          dto.paymentStatus === PaymentStatus.PAID
+          paymentStatus === PaymentStatus.PAID
             ? PaymentType.PAYMENT
             : PaymentType.DEPOSIT;
 
         await manager.save(
           manager.create(OrderPayment, {
             orderId: savedOrder.id,
-            amount: dto.paymentAmount,
-            discountAmount,
-            paymentMethod: PaymentMethod.CASH,
+            amount: receivedCents / 100,
+            discountAmount: 0, // La remise de commande est déjà déduite du total.
+            paymentMethod: dto.paymentMethod ?? PaymentMethod.CASH,
             paymentType,
-            paymentStatus: dto.paymentStatus,
+            paymentStatus,
             notes: dto.paymentNotes,
           }),
         );
@@ -940,7 +880,7 @@ export class OrdersService {
   ): Promise<Order> {
     return this.dataSource.transaction(async (manager) => {
       const draft = await manager.findOne(Order, {
-        where: { id: draftId },
+        where: { id: draftId }, loadEagerRelations: false, lock: { mode: 'pessimistic_write' },
       });
       if (!draft) throw new NotFoundException(`Commande ${draftId} introuvable`);
       if (draft.status !== OrderStatus.DRAFT) {
@@ -995,21 +935,36 @@ export class OrdersService {
         await manager.insert(OrderItem, draftItems);
       }
 
-      const itemsSubtotal = dto.items.reduce(
-        (sum, item) => sum + item.quantity * item.unitPrice,
+      const itemsSubtotalCents = dto.items.reduce(
+        (sum, item) => sum + Math.round(item.quantity * item.unitPrice * 100),
         0,
       );
       const discountAmount = dto.discountAmount ?? Number(draft.discountAmount);
-      const totalAmount = itemsSubtotal + Number(draft.deliveryPrice);
-      const finalAmount = Math.max(0, totalAmount - discountAmount);
+      const totalCents = itemsSubtotalCents + Math.round(Number(draft.deliveryPrice) * 100);
+      const totalAmount = totalCents / 100;
+      const finalCents = Math.max(0, totalCents - Math.round(discountAmount * 100));
+      const previousCents = Math.round(Number(draft.paidAmount) * 100);
+      const paymentCents = Math.round(dto.paymentAmount * 100);
+      if (paymentCents > Math.max(0, finalCents - previousCents)) {
+        throw new BadRequestException(
+          'Le montant encaissé dépasse le solde de la commande',
+        );
+      }
+      const paidCents = previousCents + paymentCents;
+      let paymentStatus = PaymentStatus.PENDING;
+      if (paidCents >= finalCents) {
+        paymentStatus = PaymentStatus.PAID;
+      } else if (paidCents > 0) {
+        paymentStatus = PaymentStatus.PARTIAL;
+      }
 
       await manager.update(Order, draft.id, {
         status: OrderStatus.CONFIRMED,
         totalAmount,
-        finalAmount,
+        finalAmount: finalCents / 100,
         discountAmount,
-        paidAmount: dto.paymentAmount,
-        paymentStatus: dto.paymentStatus,
+        paidAmount: paidCents / 100,
+        paymentStatus,
       });
 
       // update in-memory fields for downstream use (deductStockForOrder needs id + orderNumber)
@@ -1018,20 +973,20 @@ export class OrdersService {
 
       await this.deductStockForOrder(draft, manager);
 
-      if (dto.paymentStatus !== PaymentStatus.PENDING) {
+      if (paymentCents > 0) {
         const paymentType =
-          dto.paymentStatus === PaymentStatus.PAID
+          paymentStatus === PaymentStatus.PAID
             ? PaymentType.PAYMENT
             : PaymentType.DEPOSIT;
 
         await manager.save(
           manager.create(OrderPayment, {
             orderId: draft.id,
-            amount: dto.paymentAmount,
-            discountAmount,
+            amount: paymentCents / 100,
+            discountAmount: 0, // La remise de commande est déjà déduite du total.
             paymentMethod: PaymentMethod.CASH,
             paymentType,
-            paymentStatus: dto.paymentStatus,
+            paymentStatus,
             notes: dto.paymentNotes,
           }),
         );
@@ -1055,21 +1010,29 @@ export class OrdersService {
   }
 
   async getDailyPayments(date?: string): Promise<DailyPaymentsSummaryDto> {
-    const targetDate = date ? new Date(date) : new Date();
-    const dateStr = targetDate.toISOString().slice(0, 10); // YYYY-MM-DD
+    const dateStr = date ?? shopDay();
+    const parsed = new Date(`${dateStr}T00:00:00Z`);
+    if (
+      typeof dateStr !== 'string' ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(dateStr) ||
+      Number.isNaN(parsed.getTime()) ||
+      parsed.toISOString().slice(0, 10) !== dateStr
+    ) {
+      throw new BadRequestException('La date doit être au format AAAA-MM-JJ');
+    }
 
-    // ─── Récupérer tous les paiements du jour J ────────────────────────────
-    // Jointure avec order pour exclure les CANCELLED
-    // et filtrer par delivery_date de la commande liée
+    // Les encaissements sont rattachés au jour de la boutique, indépendamment de la livraison.
 
     const payments = await this.orderPaymentsRepository
       .createQueryBuilder('payment')
       .innerJoinAndSelect('payment.order', 'order')
-      .where('DATE(payment.paid_at) = :date', { date: dateStr })
+      .where(`payment.paid_at >= ${utcStartOfShopDaySql(':shopDate')}`, { shopDate: dateStr })
+      .andWhere(`payment.paid_at < ${utcStartOfShopDaySql('CAST(:shopDate AS date) + 1')}`)
       .andWhere('order.status != :cancelled', {
         cancelled: OrderStatus.CANCELLED,
       })
       .orderBy('payment.paid_at', 'DESC')
+      .addOrderBy('payment.id', 'DESC')
       .getMany();
 
     // ─── Grouper les paiements par order_id ────────────────────────────────
@@ -1118,14 +1081,15 @@ export class OrdersService {
       }
 
       // Somme des montants encaissés sur cette commande
-      const paidAmount = orderPayments.reduce(
-        (sum, p) => sum + Number(p.amount),
+      const paidCents = orderPayments.reduce(
+        (sum, payment) => sum + Math.round(Number(payment.amount) * 100)
+          - Math.round(Number(payment.discountAmount ?? 0) * 100),
         0,
       );
 
       const finalAmount =
-        Number(order.finalAmount) || Number(order.totalAmount);
-      const remainingAmount = Math.max(0, finalAmount - paidAmount);
+        Number(order.finalAmount ?? order.totalAmount);
+      const remainingAmount = Math.max(0, finalAmount - Number(order.paidAmount));
 
       mappedOrders.push({
         id: order.id,
@@ -1138,7 +1102,7 @@ export class OrdersService {
         paymentType: lastPayment.paymentType,
         totalAmount: Number(order.totalAmount),
         finalAmount,
-        paidAmount,
+        paidAmount: paidCents / 100,
         depositAmount: Number(order.depositAmount),
         remainingAmount,
         paymentLabel,
@@ -1147,7 +1111,7 @@ export class OrdersService {
         // Historique complet des paiements de la commande
         paymentHistory: orderPayments.map((p) => ({
           id: p.id,
-          amount: Number(p.amount),
+          amount: Number(p.amount) - Number(p.discountAmount ?? 0),
           paymentMethod: p.paymentMethod,
           paymentType: p.paymentType,
           paymentStatus: p.paymentStatus,
@@ -1161,18 +1125,18 @@ export class OrdersService {
 
     const fullyPaid = mappedOrders
       .filter((o) => o.paymentLabel === 'Payé')
-      .reduce((sum, o) => sum + o.paidAmount, 0);
+      .reduce((sum, o) => sum + Math.round(o.paidAmount * 100), 0);
 
     const partiallyPaid = mappedOrders
       .filter((o) => o.paymentLabel !== 'Payé')
-      .reduce((sum, o) => sum + o.paidAmount, 0);
+      .reduce((sum, o) => sum + Math.round(o.paidAmount * 100), 0);
 
     const result: DailyPaymentsSummaryDto = {
       date: dateStr,
       totalOrders: mappedOrders.length,
-      totalCollected: fullyPaid + partiallyPaid,
-      fullyPaid,
-      partiallyPaid,
+      totalCollected: (fullyPaid + partiallyPaid) / 100,
+      fullyPaid: fullyPaid / 100,
+      partiallyPaid: partiallyPaid / 100,
       orders: mappedOrders,
     };
 

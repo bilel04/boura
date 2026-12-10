@@ -110,6 +110,7 @@ export interface CreateOrderPaymentDto {
 
 export interface CreateDepositDto {
   amount: number;
+  paymentMethod?: PaymentMethod;
   notes?: string;
 }
 
@@ -192,6 +193,21 @@ export interface DeliveryZone {
   isActive?: boolean;
 }
 
+export interface ConfirmDraftWithItemsDto {
+  items: (Pick<OrderItem, "productType" | "bouquetId" | "bouquetName" | "bouquetImage" | "customComposition" | "quantity" | "unitPrice"> & {
+    saveBouquet?: { name: string; categoryId: string; description?: string; price?: number };
+  })[];
+  paymentAmount: number;
+  paymentStatus: "PAID" | "PARTIAL" | "PENDING";
+  discountAmount?: number;
+  paymentNotes?: string;
+}
+
+export interface CreateWalkInOrderDto
+  extends Omit<CreateDraftOrderDto, "items">, ConfirmDraftWithItemsDto {
+  paymentMethod?: PaymentMethod;
+}
+
 export interface CreateDraftOrderDto {
   customerName: string;
   customerEmail?: string;
@@ -212,9 +228,11 @@ export interface CreateDraftOrderDto {
 // ─── Dashboard KPIs ──────────────────────────────────────────────────────────
 
 export interface DailyStats {
+  date?: string;
   count: number;
+  orderDelta?: number;
   revenue: number;
-  delta: number; // % vs yesterday
+  delta: number | null; // % vs yesterday
 }
 
 export interface DashboardStats {
