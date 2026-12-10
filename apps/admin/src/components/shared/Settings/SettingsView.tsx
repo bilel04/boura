@@ -1,236 +1,232 @@
 "use client";
 
-import { useState } from "react";
-import { AlertTriangle, Loader2, RefreshCw, RotateCcw } from "lucide-react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useSettings, useUpdateSettings } from "@/queries/settings";
+import { useShopInfo, useUpdateShopInfo } from "@/queries/shop-info";
 import type {
   AdminSettings,
   Setting,
   SettingKey,
   SettingSource,
 } from "@/types/settings";
+import type { ShopInfo, ShopInfoKey } from "@/types/shop-info";
+import { AlertTriangle, CheckCircle2, Loader2 } from "lucide-react";
+import { useState } from "react";
+import type { FormEvent } from "react";
+import { useUnsavedSettings } from "./SettingsNavigation";
 import { SettingsSkeleton } from "./SettingsSkeleton";
+import { ShopInfoFields, shopFieldError } from "./ShopInfoForm";
 
-interface FieldConfig {
-  key: SettingKey;
-  label: string;
-  help: string;
-  unit: string;
-}
-
-const CATALOGUE_FIELDS: FieldConfig[] = [
+const GROUPS: {
+  title: string;
+  description: string;
+  fields: { key: SettingKey; label: string; help: string }[];
+}[] = [
   {
-    key: "popularityMinOrders",
-    label: "Seuil du tri par popularité",
-    help: "Nombre de commandes à partir duquel le tri « Popularité » est proposé aux clients. Sous ce seuil, le tri reposerait sur trop peu de commandes. 0 propose toujours le tri.",
-    unit: "commandes",
+    title: "Catalogue",
+    description: "Badge « Nouveau » et popularité",
+    fields: [
+      {
+        key: "newBadgeDays",
+        label: "Durée du badge « Nouveau » (jours)",
+        help: "Saisissez 0 pour désactiver le badge.",
+      },
+      {
+        key: "popularityMinOrders",
+        label: "Seuil de popularité (commandes)",
+        help: "Saisissez 0 pour toujours proposer le tri.",
+      },
+      {
+        key: "popularityWindowDays",
+        label: "Fenêtre de calcul (jours)",
+        help: "Seules les commandes de cette période entrent dans le calcul.",
+      },
+    ],
   },
   {
-    key: "popularityWindowDays",
-    label: "Fenêtre de comptage des commandes",
-    help: "Seules les commandes des derniers jours comptent, pour le seuil comme pour le classement.",
-    unit: "jours",
-  },
-  {
-    key: "newBadgeDays",
-    label: "Durée du badge « Nouveau »",
-    help: "Un bouquet porte le badge pendant ce nombre de jours après sa création. 0 désactive le badge.",
-    unit: "jours",
+    title: "Livraison",
+    description: "Commandes pour le jour même",
+    fields: [
+      {
+        key: "sameDayCutoffHour",
+        label: "Heure limite de commande",
+        help: "Heure entière de 0 à 23, heure de Tunis. Saisissez 0 pour désactiver la livraison du jour.",
+      },
+    ],
   },
 ];
 
-const LIVRAISON_FIELDS: FieldConfig[] = [
-  {
-    key: "sameDayCutoffHour",
-    label: "Heure limite de commande du jour",
-    help: "Passé cette heure (heure de Tunis), plus aucun bouquet n'est annoncé « Livrable aujourd'hui ». 0 ferme la livraison du jour.",
-    unit: "h (0 à 23)",
-  },
-];
-
-const GROUPS: { title: string; fields: FieldConfig[] }[] = [
-  { title: "Catalogue", fields: CATALOGUE_FIELDS },
-  { title: "Livraison", fields: LIVRAISON_FIELDS },
-];
-
-const ALL_FIELDS = GROUPS.flatMap((group) => group.fields);
-
+const FIELDS = GROUPS.flatMap(({ fields }) => fields);
 const SOURCE_LABELS: Record<SettingSource, string> = {
   database: "Valeur enregistrée",
   environment: "Valeur du serveur",
   default: "Valeur par défaut",
 };
 
-/** Saisies en cours ; un champ absent affiche la valeur enregistrée. */
-type Draft = Partial<Record<SettingKey, string>>;
+type SettingsDraft = Partial<Record<SettingKey, string | null>>;
 
-function without(draft: Draft, keys: SettingKey[]): Draft {
-  const next = { ...draft };
-  for (const key of keys) delete next[key];
-  return next;
-}
-
-/** Message d'erreur du champ, ou null s'il est valide. */
-function validate(raw: string, setting: Setting): string | null {
-  if (raw.trim() === "") return "Valeur requise";
-  const value = Number(raw);
-  if (!Number.isInteger(value)) return "Entier attendu";
-  if (value < setting.min) return `Minimum ${setting.min}`;
-  if (value > setting.max) return `Maximum ${setting.max}`;
-  return null;
-}
-
-function PopularityCount({
-  popularity,
-}: {
-  readonly popularity: AdminSettings["popularity"];
-}) {
-  const { countedOrders, windowDays, minOrders } = popularity;
-  const enabled = countedOrders >= minOrders;
-  return (
-    <p
-      className={`mt-2 rounded-md px-3 py-2 text-xs ${
-        enabled ? "bg-teal-50 text-[#277475]" : "bg-amber-50 text-amber-800"
-      }`}
-    >
-      <strong>
-        {countedOrders} commande{countedOrders > 1 ? "s" : ""}
-      </strong>{" "}
-      comptée{countedOrders > 1 ? "s" : ""} sur les {windowDays} derniers jours,
-      pour un seuil de {minOrders}.{" "}
-      {enabled
-        ? "Le tri par popularité est proposé aux clients."
-        : "Le tri par popularité n'est pas encore proposé aux clients."}
-    </p>
-  );
+function validateNumber(raw: string, setting: Setting) {
+  if (!raw.trim()) return "Saisissez une valeur.";
+  const number = Number(raw);
+  if (!Number.isInteger(number)) return "Saisissez un nombre entier.";
+  if (number < setting.min || number > setting.max)
+    return `Saisissez un nombre entre ${setting.min} et ${setting.max}.`;
 }
 
 export function SettingsView() {
-  const { data, isLoading, isError, error, refetch } = useSettings();
-  const mutation = useUpdateSettings();
-  const [draft, setDraft] = useState<Draft>({});
-  const [touched, setTouched] = useState(false);
+  const settings = useSettings();
+  const shop = useShopInfo();
 
-  if (isLoading) return <SettingsSkeleton />;
-
-  if (isError || !data) {
+  if (!settings.data || !shop.data) {
+    if (!settings.isError && !shop.isError) return <SettingsSkeleton />;
     return (
-      <div className="flex flex-col items-center justify-center py-24 gap-4 text-center">
-        <div className="rounded-full bg-red-50 p-4">
-          <AlertTriangle className="h-8 w-8 text-red-500" />
-        </div>
-        <div>
-          <h2 className="text-lg font-semibold text-gray-900">
-            Impossible de charger les réglages
-          </h2>
-          <p className="mt-1 text-sm text-gray-500 max-w-sm">
-            {error instanceof Error
-              ? error.message
-              : "Une erreur est survenue."}
-          </p>
-        </div>
+      <section className="mx-auto max-w-lg space-y-4 rounded-xl border bg-card p-6 text-center">
+        <AlertTriangle
+          aria-hidden
+          className="mx-auto size-6 text-destructive"
+        />
+        <h1 className="font-heading text-2xl text-primary">
+          Chargement impossible
+        </h1>
+        <p role="alert">Impossible de charger les réglages.</p>
         <Button
-          onClick={() => refetch()}
-          className="gap-2 bg-[#277475] hover:bg-[#234d32] text-white"
+          className="min-h-11 rounded-full"
+          onClick={() => {
+            if (!settings.data) void settings.refetch();
+            if (!shop.data) void shop.refetch();
+          }}
         >
-          <RefreshCw className="h-4 w-4" />
           Réessayer
         </Button>
-      </div>
+      </section>
     );
   }
+
+  return <SettingsForm settings={settings.data} shop={shop.data} />;
+}
+
+function SettingsForm({
+  settings,
+  shop,
+}: {
+  settings: AdminSettings;
+  shop: ShopInfo;
+}) {
+  const updateSettings = useUpdateSettings();
+  const updateShop = useUpdateShopInfo();
+  const [numberDraft, setNumberDraft] = useState<SettingsDraft>({});
+  const [shopDraft, setShopDraft] = useState<Partial<ShopInfo>>({});
+  const [feedback, setFeedback] = useState<{
+    saved: boolean;
+    message: string;
+  }>();
+  const [saving, setSaving] = useState(false);
 
   const byKey = Object.fromEntries(
-    data.settings.map((s) => [s.key, s]),
+    settings.settings.map((setting) => [setting.key, setting]),
   ) as Record<SettingKey, Setting>;
-  // Un refetch ou un « Rétablir » ne touche que les champs sans saisie en cours
-  const values = Object.fromEntries(
-    ALL_FIELDS.map(({ key }) => [key, draft[key] ?? String(byKey[key].value)]),
-  ) as Record<SettingKey, string>;
-  const errors = Object.fromEntries(
-    ALL_FIELDS.map(({ key }) => [key, validate(values[key], byKey[key])]),
-  ) as Record<SettingKey, string | null>;
-  const changed = ALL_FIELDS.filter(
-    ({ key }) => values[key] !== String(byKey[key].value),
+  const changedNumbers = FIELDS.map(({ key }) => key).filter(
+    (key) =>
+      numberDraft[key] !== undefined &&
+      (numberDraft[key] === null ||
+        numberDraft[key] !== String(byKey[key].value)),
   );
-  const hasErrors = Object.values(errors).some(Boolean);
-  const apiError = mutation.isError
-    ? mutation.error instanceof Error
-      ? mutation.error.message
-      : "Une erreur est survenue."
-    : null;
+  const changedShop = (Object.keys(shopDraft) as ShopInfoKey[]).filter(
+    (key) => shopDraft[key]?.trim() !== shop[key],
+  );
+  const numberErrors = Object.fromEntries(
+    changedNumbers.map((key) => [
+      key,
+      numberDraft[key] === null
+        ? undefined
+        : validateNumber(numberDraft[key] ?? "", byKey[key]),
+    ]),
+  );
+  const hasErrors =
+    Object.values(numberErrors).some(Boolean) ||
+    changedShop.some((key) => shopFieldError(key, shopDraft[key] ?? ""));
+  const dirty = changedNumbers.length > 0 || changedShop.length > 0;
+  useUnsavedSettings(dirty);
 
-  function handleChange(key: SettingKey, value: string) {
-    mutation.reset();
-    setDraft((current) => ({ ...current, [key]: value }));
+  function changeNumber(key: SettingKey, value: string | null) {
+    setFeedback(undefined);
+    setNumberDraft((draft) => ({ ...draft, [key]: value }));
   }
 
-  function handleSubmit(event: React.SyntheticEvent) {
+  async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setTouched(true);
-    if (hasErrors || changed.length === 0) return;
-    const saved = changed.map(({ key }) => key);
-    const dto = Object.fromEntries(
-      saved.map((key) => [key, Number(values[key])]),
-    );
-    mutation.mutate(dto, {
-      onSuccess: () => {
-        setDraft((current) => without(current, saved));
-        setTouched(false);
-        toast.success("Réglages enregistrés");
-      },
+    if (!dirty || saving || hasErrors) return;
+
+    setFeedback(undefined);
+    setSaving(true);
+    const [numbers, contacts] = await Promise.allSettled([
+      changedNumbers.length &&
+        updateSettings.mutateAsync(
+          Object.fromEntries(
+            changedNumbers.map((key) => [
+              key,
+              numberDraft[key] === null ? null : Number(numberDraft[key]),
+            ]),
+          ),
+        ),
+      changedShop.length &&
+        updateShop.mutateAsync(
+          Object.fromEntries(
+            changedShop.map((key) => [key, shopDraft[key]?.trim() || null]),
+          ),
+        ),
+    ]);
+    if (numbers.status === "fulfilled") setNumberDraft({});
+    if (contacts.status === "fulfilled") setShopDraft({});
+    setSaving(false);
+
+    if (numbers.status === "fulfilled" && contacts.status === "fulfilled") {
+      setFeedback({ saved: true, message: "Réglages enregistrés." });
+      return;
+    }
+    const failures = [
+      numbers.status === "rejected" && "Catalogue et livraison",
+      contacts.status === "rejected" && "Coordonnées de la boutique",
+    ].filter(Boolean);
+    const partial =
+      (numbers.status === "fulfilled" && changedNumbers.length > 0) ||
+      (contacts.status === "fulfilled" && changedShop.length > 0);
+    const details = [
+      numbers.status === "rejected" && updateError(numbers.reason),
+      contacts.status === "rejected" && updateError(contacts.reason),
+    ].filter(Boolean);
+    setFeedback({
+      saved: false,
+      message: `${partial ? "Enregistrement partiel. " : ""}Échec pour ${failures.join(" et ")}. ${details.join(" ")} Réessayez.`,
     });
   }
 
-  function handleReset(key: SettingKey) {
-    mutation.mutate(
-      { [key]: null },
-      {
-        onSuccess: () => {
-          setDraft((current) => without(current, [key]));
-          toast.success("Valeur rétablie");
-        },
-      },
-    );
-  }
+  const { countedOrders, minOrders, windowDays } = settings.popularity;
 
   return (
-    <div className="max-w-2xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-gray-900">Réglages</h1>
-        <p className="mt-1 text-sm text-gray-500">
-          Les changements s&apos;appliquent dès l&apos;actualisation du site,
-          sans redéploiement.
-        </p>
-      </div>
-
-      <form
-        onSubmit={handleSubmit}
-        className="rounded-xl border bg-white p-6 space-y-6"
-        noValidate
-      >
-        {GROUPS.map((group) => (
-          <section key={group.title} className="space-y-6">
-            <h2 className="text-base font-semibold text-[#277475]">
-              {group.title}
-            </h2>
-
-            {group.fields.map(({ key, label, help, unit }) => {
-              const setting = byKey[key];
-              const fieldError =
-                touched || values[key] !== String(setting.value)
-                  ? errors[key]
-                  : null;
-              const canReset = setting.source === "database";
-              return (
-                <div key={key} className="space-y-1.5">
-                  <Label htmlFor={key}>{label}</Label>
-                  <p className="text-xs text-gray-500">{help}</p>
-                  <div className="flex items-center gap-2">
+    <form className="mx-auto max-w-5xl space-y-4" onSubmit={save} noValidate>
+      <h1 className="font-heading text-3xl text-primary">Réglages</h1>
+      <fieldset disabled={saving} className="min-w-0 space-y-4">
+        <legend className="sr-only">Réglages de la boutique</legend>
+        <div className="grid gap-4 lg:grid-cols-2">
+          {GROUPS.map(({ title, description, fields }) => (
+            <section
+              className="space-y-4 rounded-xl border bg-card p-4 sm:p-6"
+              key={title}
+            >
+              <div>
+                <h2 className="font-heading text-xl text-primary">{title}</h2>
+                <p className="text-sm text-muted-foreground">{description}</p>
+              </div>
+              {fields.map(({ key, label, help }) => {
+                const setting = byKey[key];
+                const reset = numberDraft[key] === null;
+                const error = numberErrors[key];
+                return (
+                  <div key={key} className="space-y-1.5">
+                    <Label htmlFor={key}>{label}</Label>
                     <Input
                       id={key}
                       type="number"
@@ -238,64 +234,112 @@ export function SettingsView() {
                       min={setting.min}
                       max={setting.max}
                       step={1}
-                      value={values[key]}
-                      onChange={(e) => handleChange(key, e.target.value)}
-                      aria-invalid={Boolean(fieldError)}
-                      aria-describedby={fieldError ? `${key}-error` : undefined}
-                      className="w-28"
+                      value={
+                        numberDraft[key] ??
+                        String(reset ? setting.fallbackValue : setting.value)
+                      }
+                      onChange={(event) =>
+                        changeNumber(key, event.target.value)
+                      }
+                      aria-invalid={Boolean(error)}
+                      aria-describedby={`${key}-help${error ? ` ${key}-error` : ""}`}
+                      className="min-h-11 border-herbier-field sm:max-w-40"
                     />
-                    <span className="text-sm text-gray-500">{unit}</span>
-                  </div>
-                  {fieldError ? (
-                    <p id={`${key}-error`} className="text-xs text-red-600">
-                      {fieldError}
+                    <p
+                      id={`${key}-help`}
+                      className="text-sm text-muted-foreground"
+                    >
+                      {help}
                     </p>
-                  ) : (
-                    <p className="flex items-center gap-2 text-xs text-gray-400">
-                      {SOURCE_LABELS[setting.source]}
-                      {canReset && (
-                        <button
+                    {error && (
+                      <p
+                        className="text-sm text-destructive"
+                        id={`${key}-error`}
+                      >
+                        {error}
+                      </p>
+                    )}
+                    <div className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+                      <span>
+                        {reset
+                          ? "Valeur de repli à appliquer"
+                          : SOURCE_LABELS[setting.source]}
+                      </span>
+                      {setting.source === "database" && (
+                        <Button
                           type="button"
-                          onClick={() => handleReset(key)}
-                          disabled={mutation.isPending}
-                          className="inline-flex items-center gap-1 text-[#277475] hover:underline disabled:opacity-50"
+                          variant="outline"
+                          className="min-h-11 rounded-full"
+                          aria-label={
+                            reset
+                              ? `Annuler le rétablissement · ${label}`
+                              : `Rétablir · ${label}`
+                          }
+                          onClick={() => {
+                            if (reset) {
+                              setNumberDraft(({ [key]: _, ...draft }) => draft);
+                              setFeedback(undefined);
+                            } else changeNumber(key, null);
+                          }}
                         >
-                          <RotateCcw className="h-3 w-3" />
-                          Rétablir ({setting.fallbackValue} {unit})
-                        </button>
+                          {reset
+                            ? "Annuler le rétablissement"
+                            : `Rétablir (${setting.fallbackValue})`}
+                        </Button>
                       )}
-                    </p>
-                  )}
-                  {key === "popularityMinOrders" && (
-                    <PopularityCount popularity={data.popularity} />
-                  )}
-                </div>
-              );
-            })}
-          </section>
-        ))}
+                    </div>
+                  </div>
+                );
+              })}
+              {title === "Catalogue" && (
+                <p className="rounded-lg bg-accent p-3 text-sm text-accent-foreground">
+                  {countedOrders} commande{countedOrders !== 1 ? "s" : ""} sur{" "}
+                  {windowDays} jours pour un seuil de {minOrders}.{" "}
+                  {countedOrders >= minOrders
+                    ? "Tri par popularité actif."
+                    : "Tri par popularité inactif."}
+                </p>
+              )}
+            </section>
+          ))}
+        </div>
+        <ShopInfoFields
+          info={shop}
+          draft={shopDraft}
+          onChange={(key, value) => {
+            setFeedback(undefined);
+            setShopDraft((draft) => ({ ...draft, [key]: value }));
+          }}
+        />
+      </fieldset>
 
-        {apiError && (
-          <p role="alert" className="text-sm text-red-600">
-            {apiError}
+      <div className="sticky bottom-0 flex flex-wrap items-center justify-end gap-3 border-t bg-herbier-canvas py-3">
+        {feedback && (
+          <p
+            className={`mr-auto flex items-start gap-2 text-sm ${feedback.saved ? "text-primary" : "text-destructive"}`}
+            role={feedback.saved ? "status" : "alert"}
+          >
+            {feedback.saved ? (
+              <CheckCircle2 aria-hidden className="size-4 shrink-0" />
+            ) : (
+              <AlertTriangle aria-hidden className="size-4 shrink-0" />
+            )}
+            {feedback.message}
           </p>
         )}
-
-        <div className="flex justify-end">
-          <Button
-            type="submit"
-            disabled={
-              mutation.isPending ||
-              changed.length === 0 ||
-              (touched && hasErrors)
-            }
-            className="gap-2 bg-[#277475] hover:bg-[#234d32] text-white"
-          >
-            {mutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-            Enregistrer
-          </Button>
-        </div>
-      </form>
-    </div>
+        <Button
+          type="submit"
+          disabled={!dirty || saving || hasErrors}
+          className="min-h-11 rounded-full"
+        >
+          {saving && <Loader2 aria-hidden className="size-4 animate-spin" />}
+          {saving ? "Enregistrement…" : "Enregistrer les réglages"}
+        </Button>
+      </div>
+    </form>
   );
+}
+
+function updateError(reason: unknown) {
+  return reason instanceof Error ? reason.message : "";
 }

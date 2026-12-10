@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { signOut, useSession } from "next-auth/react";
 import {
   LayoutDashboard,
@@ -15,6 +15,7 @@ import {
   LogOut,
   X,
 } from "lucide-react";
+import { useSettingsNavigation } from "../Settings/SettingsNavigation";
 import { useSidebar } from "./SidebarContext";
 
 const NAV_ITEMS: { href: string; icon: LucideIcon; label: string; adminOnly?: boolean }[] = [
@@ -29,6 +30,9 @@ const NAV_ITEMS: { href: string; icon: LucideIcon; label: string; adminOnly?: bo
 
 export function Sidebar() {
   const pathname = usePathname();
+  const router = useRouter();
+  const confirmLeave = useSettingsNavigation();
+  const logout = () => signOut({ callbackUrl: `${process.env.NEXT_PUBLIC_APP_URL}/login` });
   const { data: session } = useSession();
   const { isOpen, close } = useSidebar();
 
@@ -105,6 +109,9 @@ export function Sidebar() {
                 key={item.href}
                 href={item.href}
                 onClick={close}
+                onNavigate={(event) => {
+                  if (!isActive && confirmLeave?.(() => router.push(item.href))) event.preventDefault();
+                }}
                 className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
                   isActive
                     ? "bg-primary-container text-on-primary-container"
@@ -133,7 +140,7 @@ export function Sidebar() {
               </p>
             </div>
             <button
-              onClick={() => signOut({ callbackUrl: `${process.env.NEXT_PUBLIC_APP_URL}/login` })}
+              onClick={() => { if (!confirmLeave?.(logout)) void logout(); }}
               className="text-outline hover:text-on-surface transition-colors flex-shrink-0"
               title="Déconnexion"
             >

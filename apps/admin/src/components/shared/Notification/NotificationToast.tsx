@@ -6,6 +6,8 @@ import { useNotificationsStore } from "@/stores/notif-store";
 import type { Notification } from "@/types/notification";
 import { X } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useSettingsNavigation } from "../Settings/SettingsNavigation";
 import { useEffect } from "react";
 import { toast } from "sonner";
 import { describeNotification } from "./notification-helpers";
@@ -17,6 +19,8 @@ function ToastItem({
   notification: Notification;
   adminId: string;
 }) {
+  const router = useRouter();
+  const confirmLeave = useSettingsNavigation();
   const remove = useNotificationsStore((state) => state.removeToast);
   const { mutate } = useMarkAsRead(adminId);
   const { title, summary, Icon, color, href, action } =
@@ -53,14 +57,19 @@ function ToastItem({
       >
         <Link
           href={href}
-          onClick={() => {
-            remove(notification.id);
-            mutate(notification.id, {
-              onError: () =>
-                toast.error(
-                  "La notification n’a pas pu être marquée comme lue.",
-                ),
-            });
+          onNavigate={(event) => {
+            function openNotification() {
+              remove(notification.id);
+              mutate(notification.id, {
+                onError: () => toast.error("La notification n’a pas pu être marquée comme lue."),
+              });
+            }
+
+            if (confirmLeave?.(() => {
+              openNotification();
+              router.push(href);
+            })) event.preventDefault();
+            else openNotification();
           }}
         >
           {action}
