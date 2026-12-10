@@ -29,7 +29,7 @@ Utiliser une base de test avec 12 roses et un bouquet de trois roses, vendu 25,0
 
 | Écran | Maquettes | Captures CI |
 |---|---|---|
-| Dashboard et détail des revenus | LA-Tableau, LA-Revenus | `tableau-de-bord-bureau.png`, `revenus-mobile.png` |
+| Dashboard et détail des revenus | LA-Tableau, LA-Revenus | `tableau-de-bord-bureau.png`, `tableau-de-bord-mobile.png`, `revenus-mobile.png` |
 | Liste et détail d’une commande | LB-Liste, LB-Mobile-Liste, A-Detail-Mobile | `liste-bureau.png`, `liste-mobile.png`, `detail-acompte-tablette.png` |
 | Réservation et confirmation | LB-Resa-2, LB-Confirm-1, LB-Confirm-2 | `reservation-acompte.png`, `confirmation-precommande-tablette.png` |
 | Stock | LC-Produits, LC-Reappro | `produits-bureau.png`, `produits-mobile.png`, `reapprovisionnement-mobile.png` |
@@ -40,7 +40,7 @@ Utiliser une base de test avec 12 roses et un bouquet de trois roses, vendu 25,0
 | Comparaison avec les maquettes | Résultat de la revue |
 |---|---|
 | Navigation et titres | La pastille active reprend le rose Herbier. Le menu mobile fermé sort de la navigation clavier. Les pages de gestion gardent leur titre propre. |
-| Tableau de bord et stock | Le tableau de bord affiche des cartes distinctes pour les indicateurs. Les produits dont le maximum est renseigné affichent une jauge sur ordinateur et mobile. Le statut reste indiqué par le texte et une icône. |
+| Tableau de bord et stock | Le tableau de bord regroupe ses indicateurs, met en avant les revenus et ouvre l’inventaire filtré depuis l’alerte de stock. Les produits dont le maximum est renseigné affichent une jauge sur ordinateur et mobile. Le statut reste indiqué par le texte et une icône. |
 | Commandes | La confirmation s’ouvre dans une fenêtre sur la fiche. La maquette la présente comme une page dédiée. |
 | Réglages | Les cartes Catalogue et Livraison sont côte à côte sur grand écran. L’action d’enregistrement est en bas du formulaire. |
 

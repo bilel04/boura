@@ -8,7 +8,8 @@ import { useDashboardStats } from "@/queries/orders";
 import type { DashboardStats, WeeklySale } from "@/types";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useState } from "react";
+import { ArrowDown, ArrowRight, ArrowUp, TriangleAlert } from "lucide-react";
+import { useRef, useState } from "react";
 
 const DailyPaymentsModal = dynamic(
   () =>
@@ -38,37 +39,50 @@ function WeeklySales({ days }: { days: WeeklySale[] }) {
       className="min-w-0 rounded-2xl border bg-card p-4 sm:p-5"
       aria-labelledby="weekly-sales"
     >
-      <h2 id="weekly-sales" className="font-heading text-xl text-primary">
-        Ventes de la semaine
-      </h2>
-      {first && last && (
-        <p className="mt-1 text-sm text-muted-foreground">
-          {formatDate(first.date + "T12:00:00", "d MMM")} –{" "}
-          {formatDate(last.date + "T12:00:00", "d MMM")} · {formatPrice(total)}{" "}
-          encaissés
-        </p>
-      )}
-      <ul className="mt-5 grid grid-cols-7 gap-1.5 sm:gap-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <h2 id="weekly-sales" className="font-heading text-xl text-primary">
+          Ventes de la semaine
+        </h2>
+        {first && last && (
+          <p className="text-sm text-muted-foreground">
+            {formatDate(first.date + "T12:00:00", "d MMM")} –{" "}
+            {formatDate(last.date + "T12:00:00", "d MMM")} ·{" "}
+            <strong className="text-primary">{formatPrice(total)}</strong>{" "}
+            encaissés
+          </p>
+        )}
+      </div>
+      <ul
+        aria-label="Encaissements sur sept jours"
+        className="mt-5 grid grid-cols-7 gap-1.5 sm:gap-4"
+      >
         {days.map((day) => (
           <li
             key={day.date}
+            aria-current={day.date === last?.date ? "date" : undefined}
             className="flex min-w-0 flex-col items-center gap-2"
           >
             <span className="sr-only">
-              {day.date} · {formatPrice(day.revenue)}
+              {formatDate(day.date + "T12:00:00", "EEEE d MMMM")} ·{" "}
+              {formatPrice(day.revenue)}
             </span>
             <div
-              className="flex h-24 w-full max-w-24 items-end rounded-t-lg border-b bg-muted/40 sm:h-32"
+              className="flex h-24 w-full max-w-24 items-end border-b sm:h-32"
               aria-hidden
             >
               <div
-                className="w-full rounded-t-md bg-primary"
+                className={`w-full rounded-t-xl ${day.date === last?.date ? "bg-primary" : "bg-primary/40"}`}
                 style={{
                   height: `${max > 0 ? Math.max(0, day.revenue / max) * 100 : 0}%`,
                 }}
               />
             </div>
-            <span className="text-xs text-muted-foreground">{day.day}</span>
+            <span
+              aria-hidden
+              className={`text-xs ${day.date === last?.date ? "font-semibold text-primary" : "text-muted-foreground"}`}
+            >
+              {day.day}
+            </span>
           </li>
         ))}
       </ul>
@@ -187,8 +201,10 @@ function RecentOrders({ orders }: { orders: DashboardStats["recentOrders"] }) {
 export default function DashboardPage() {
   const query = useDashboardStats();
   const [showRevenue, setShowRevenue] = useState(false);
+  const revenueTrigger = useRef<HTMLButtonElement>(null);
   const stats = query.data;
   const difference = stats?.today.orderDelta;
+  const TrendIcon = difference && difference > 0 ? ArrowUp : ArrowDown;
 
   return (
     <main className="min-w-0 space-y-5 bg-herbier-canvas p-4 sm:p-6">
@@ -223,8 +239,8 @@ export default function DashboardPage() {
       ) : (
         stats && (
           <>
-            <dl className="grid grid-cols-2 gap-3 xl:grid-cols-5">
-              <div className="col-span-2 rounded-xl border bg-card p-4 xl:order-2 xl:col-span-1">
+            <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border xl:grid-cols-5">
+              <div className="col-span-2 min-w-0 bg-secondary-fixed/65 p-4 xl:order-2 xl:col-span-1">
                 <dt className="text-sm text-muted-foreground">
                   Revenus du jour
                 </dt>
@@ -235,14 +251,16 @@ export default function DashboardPage() {
                   <Button
                     type="button"
                     variant="link"
-                    className="min-h-11 px-0"
+                    className="h-auto min-h-11 justify-start whitespace-normal px-0 text-left"
+                    ref={revenueTrigger}
                     onClick={() => setShowRevenue(true)}
                   >
-                    Voir le détail des revenus
+                    Voir le détail des revenus{" "}
+                    <ArrowRight aria-hidden className="size-4" />
                   </Button>
                 </dd>
               </div>
-              <div className="rounded-xl border bg-card p-4 xl:order-1">
+              <div className="min-w-0 bg-card p-4 xl:order-1">
                 <dt className="text-sm text-muted-foreground">
                   Commandes du jour
                 </dt>
@@ -250,14 +268,19 @@ export default function DashboardPage() {
                   {stats.today.count}
                 </dd>
                 {difference !== undefined && (
-                  <dd className="mt-2 text-sm text-muted-foreground">
+                  <dd
+                    className={`mt-2 flex items-center gap-1 text-sm ${difference > 0 ? "text-primary" : "text-muted-foreground"}`}
+                  >
+                    {difference !== 0 && (
+                      <TrendIcon aria-hidden className="size-4 shrink-0" />
+                    )}
                     {difference === 0
                       ? "Autant qu’hier"
                       : `${Math.abs(difference)} de ${difference > 0 ? "plus" : "moins"} qu’hier`}
                   </dd>
                 )}
               </div>
-              <div className="rounded-xl border bg-card p-4 xl:order-3">
+              <div className="min-w-0 bg-card p-4 xl:order-3">
                 <dt className="text-sm text-muted-foreground">En attente</dt>
                 <dd className="mt-1 font-heading text-2xl text-primary tabular-nums">
                   {stats.pending}
@@ -266,7 +289,7 @@ export default function DashboardPage() {
                   À confirmer
                 </dd>
               </div>
-              <div className="rounded-xl border bg-card p-4 xl:order-4">
+              <div className="min-w-0 bg-card p-4 xl:order-4">
                 <dt className="text-sm text-muted-foreground">
                   À livrer aujourd’hui
                 </dt>
@@ -274,19 +297,30 @@ export default function DashboardPage() {
                   {stats.toDeliverToday}
                 </dd>
               </div>
-              <div className="rounded-xl border bg-card p-4 xl:order-5">
+              <div className="min-w-0 bg-card p-4 xl:order-5">
                 <dt className="text-sm text-muted-foreground">Stock faible</dt>
-                <dd className="mt-1 font-heading text-2xl text-primary tabular-nums">
+                <dd
+                  className={`mt-1 font-heading text-2xl tabular-nums ${stats.lowStockCount > 0 ? "text-tertiary" : "text-primary"}`}
+                >
                   {stats.lowStockCount}
                 </dd>
                 <dd>
-                  <Button
-                    asChild
-                    variant="link"
-                    className="min-h-11 whitespace-normal px-0"
-                  >
-                    <Link href="/inventory">Voir les produits</Link>
-                  </Button>
+                  {stats.lowStockCount > 0 ? (
+                    <Button
+                      asChild
+                      variant="link"
+                      className="h-auto min-h-11 justify-start whitespace-normal px-0 text-left text-tertiary"
+                    >
+                      <Link href="/inventory?lowStock=true">
+                        <TriangleAlert aria-hidden className="size-4" /> À
+                        réapprovisionner
+                      </Link>
+                    </Button>
+                  ) : (
+                    <span className="mt-2 block text-sm text-muted-foreground">
+                      Aucune alerte
+                    </span>
+                  )}
                 </dd>
               </div>
             </dl>
@@ -296,6 +330,7 @@ export default function DashboardPage() {
               <DailyPaymentsModal
                 open
                 date={stats.today.date}
+                triggerRef={revenueTrigger}
                 onOpenChange={setShowRevenue}
               />
             )}

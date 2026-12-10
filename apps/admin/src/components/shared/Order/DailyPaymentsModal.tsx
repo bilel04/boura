@@ -12,6 +12,7 @@ import { formatDate, formatPrice } from "@/lib/format";
 import { useDailyPayments } from "@/queries/orders";
 import type { DailyPaymentsSummary } from "@/types";
 import Link from "next/link";
+import type { RefObject } from "react";
 import { PAYMENT_METHOD_LABELS } from "./order-payments.helpers";
 
 const receiptTime = new Intl.DateTimeFormat("fr-TN", {
@@ -115,10 +116,12 @@ function PaymentJournal({ data }: { data: DailyPaymentsSummary }) {
 export function DailyPaymentsModal({
   open,
   date,
+  triggerRef,
   onOpenChange,
 }: {
   open: boolean;
   date?: string;
+  triggerRef?: RefObject<HTMLButtonElement | null>;
   onOpenChange: (open: boolean) => void;
 }) {
   const query = useDailyPayments(date, open);
@@ -127,6 +130,7 @@ export function DailyPaymentsModal({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
+        restoreFocusTo={triggerRef}
         showCloseButton={false}
         className="max-h-[92dvh] overflow-y-auto bg-herbier-canvas p-5 sm:max-w-3xl"
       >

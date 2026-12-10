@@ -24,17 +24,32 @@ const CreateInventoryDrawer = dynamic(
 );
 
 export function InventoryView() {
-  const search = useSearchParams().get("search")?.trim() ?? "";
-  return <InventoryContent key={search} initialSearch={search} />;
+  const params = useSearchParams();
+  const search = params.get("search")?.trim() ?? "";
+  const lowStock = params.get("lowStock") === "true";
+  return (
+    <InventoryContent
+      key={JSON.stringify([search, lowStock])}
+      initialSearch={search}
+      initialLowStock={lowStock}
+    />
+  );
 }
 
-function InventoryContent({ initialSearch }: { initialSearch: string }) {
+function InventoryContent({
+  initialSearch,
+  initialLowStock,
+}: {
+  initialSearch: string;
+  initialLowStock: boolean;
+}) {
   const [filters, setFilters] = useState<InventoryFilters>({
     ...DEFAULT_FILTERS,
     search: initialSearch,
+    ...(initialLowStock && { lowStock: true, available: true }),
   });
   const [createOpen, setCreateOpen] = useState(false);
-  const [showFilters, setShowFilters] = useState(false);
+  const [showFilters, setShowFilters] = useState(initialLowStock);
   const products = useInventoryItems(filters);
   const stats = useInventoryStats();
   const items = useMemo(
