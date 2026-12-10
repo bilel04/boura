@@ -3,12 +3,12 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
@@ -20,10 +20,8 @@ import {
 } from "@/components/ui/table";
 import { useDebounce } from "@/hooks/useDebounce";
 import { formatPrice } from "@/lib/format";
-import { ORDER_STATUS_CONFIG } from "@/lib/order-status.config";
-import { PAYMENT_STATUS_CONFIG } from "@/lib/payment-status.config";
 import { useAllOrders } from "@/queries/orders";
-import type { OrderFilters, OrderStatus, PaymentStatus } from "@/types";
+import type { OrderFilters } from "@/types";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import {
@@ -32,7 +30,8 @@ import {
   ChevronRight,
   Inbox,
   Search,
-  SlidersHorizontal
+  SlidersHorizontal,
+  X,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -41,81 +40,36 @@ import { CreateDraftOrderModal } from "./CreateDraftOrderModal";
 import { CreateWalkInOrderModal } from "./CreateWalkInOrderModal";
 import { PaymentStatusBadge } from "./PaymentStatusBadget";
 import { OrderStatusBadge } from "./StatusBadge";
-
-type DeliveryDatePreset = "today" | "tomorrow" | "this-week" | "this-weekend";
-
-const DELIVERY_DATE_PRESETS: { id: DeliveryDatePreset; label: string }[] = [
-  { id: "today", label: "Aujourd'hui" },
-  { id: "tomorrow", label: "Demain" },
-  { id: "this-week", label: "Cette semaine" },
-  { id: "this-weekend", label: "Ce week-end" },
-];
-
-function getDeliveryDateRange(preset: DeliveryDatePreset): {
-  from: string;
-  to: string;
-} {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const fmt = (d: Date) => d.toISOString().split("T")[0];
-
-  switch (preset) {
-    case "today":
-      return { from: fmt(today), to: fmt(today) };
-    case "tomorrow": {
-      const t = new Date(today);
-      t.setDate(t.getDate() + 1);
-      return { from: fmt(t), to: fmt(t) };
-    }
-    case "this-week": {
-      const day = today.getDay();
-      const monday = new Date(today);
-      monday.setDate(today.getDate() - (day === 0 ? 6 : day - 1));
-      const sunday = new Date(monday);
-      sunday.setDate(monday.getDate() + 6);
-      return { from: fmt(monday), to: fmt(sunday) };
-    }
-    case "this-weekend": {
-      const day = today.getDay();
-      const saturday = new Date(today);
-      if (day === 6) {
-        // already Saturday
-      } else if (day === 0) {
-        saturday.setDate(today.getDate() - 1);
-      } else {
-        saturday.setDate(today.getDate() + (6 - day));
-      }
-      const sunday = new Date(saturday);
-      sunday.setDate(saturday.getDate() + (day === 0 ? 0 : 1));
-      return { from: fmt(saturday), to: fmt(sunday) };
-    }
-  }
-}
+import {
+  DEFAULT_ORDER_CRITERIA,
+  getDeliveryDateRange,
+  OrderDeliveryFields,
+  OrderStatusFields,
+  type OrderCriteria,
+} from "./OrderFilterFields";
 
 const LIMIT = 10;
 
 export function OrdersTable() {
   const router = useRouter();
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<OrderStatus | "all">("all");
-  const [paymentStatusFilter, setPaymentStatusFilter] = useState<
-    PaymentStatus | "all"
-  >("all");
-  const [deliveryDatePreset, setDeliveryDatePreset] =
-    useState<DeliveryDatePreset | null>(null);
+  const [criteria, setCriteria] = useState<OrderCriteria>(
+    DEFAULT_ORDER_CRITERIA,
+  );
+  const [draftFilters, setDraftFilters] = useState<OrderCriteria | null>(null);
   const [page, setPage] = useState(1);
 
   const debouncedSearch = useDebounce(search, 400);
 
-  const dateRange = deliveryDatePreset
-    ? getDeliveryDateRange(deliveryDatePreset)
+  const dateRange = criteria.delivery
+    ? getDeliveryDateRange(criteria.delivery)
     : null;
 
   const filters: OrderFilters = {
     search: debouncedSearch || undefined,
-    status: statusFilter === "all" ? undefined : statusFilter,
+    status: criteria.status === "all" ? undefined : criteria.status,
     paymentStatus:
-      paymentStatusFilter === "all" ? undefined : paymentStatusFilter,
+      criteria.paymentStatus === "all" ? undefined : criteria.paymentStatus,
     deliveryDateFrom: dateRange?.from,
     deliveryDateTo: dateRange?.to,
     page,
@@ -133,10 +87,10 @@ export function OrdersTable() {
     [],
   );
 
-  const handleStatusChange = (value: string) => {
-    setStatusFilter(value as OrderStatus | "all");
+  function applyCriteria(next: OrderCriteria) {
+    setCriteria(next);
     setPage(1);
-  };
+  }
 
   const [draftOpen, setDraftOpen] = useState(false);
   const draftTrigger = useRef<HTMLButtonElement>(null);
@@ -144,15 +98,16 @@ export function OrdersTable() {
 
   const [currentOrderOpen, setCurrentOrderOpen] = useState(false);
 
-  const [showFilters, setShowFilters] = useState(false);
-  const filtered = Boolean(search || statusFilter !== "all" || paymentStatusFilter !== "all" || deliveryDatePreset);
-  const resetFilters = () => {
+  const activeCriteriaCount =
+    Number(criteria.status !== "all") +
+    Number(criteria.paymentStatus !== "all") +
+    Number(criteria.delivery !== null);
+  const filtered = Boolean(search || activeCriteriaCount);
+
+  function resetFilters() {
     setSearch("");
-    setStatusFilter("all");
-    setPaymentStatusFilter("all");
-    setDeliveryDatePreset(null);
-    setPage(1);
-  };
+    applyCriteria(DEFAULT_ORDER_CRITERIA);
+  }
 
   return (
     <div className="space-y-4 w-full">
@@ -166,89 +121,129 @@ export function OrdersTable() {
           <Calendar className="h-4 w-4" />
           Créer une réservation
         </Button>
-        <Button ref={walkInTrigger} className="min-h-11 rounded-full" onClick={() => setCurrentOrderOpen(true)}>
+        <Button
+          ref={walkInTrigger}
+          className="min-h-11 rounded-full"
+          onClick={() => setCurrentOrderOpen(true)}
+        >
           <Calendar className="h-4 w-4" />
           Créer une commande sur place
         </Button>
       </div>
-      <Button variant="outline" className="min-h-11 rounded-full lg:hidden" aria-expanded={showFilters} aria-controls="order-filters" onClick={() => setShowFilters(open => !open)}>
-        <SlidersHorizontal aria-hidden className="size-4" /> Filtres{filtered && " actifs"}
-      </Button>
-      {/* Filters */}
-      <div id="order-filters" className={`space-y-3 rounded-2xl border bg-card p-4 lg:block ${showFilters ? "block" : "hidden"}`}>
-        <div className="flex flex-col gap-3 xl:flex-row xl:items-center">
-          <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              placeholder="Rechercher par référence ou client..."
-              value={search}
-              onChange={handleSearchChange}
-              aria-label="Rechercher une commande"
-              className="min-h-11 border-herbier-field pl-9"
+      <Dialog
+        open={draftFilters !== null}
+        onOpenChange={(open) => setDraftFilters(open ? criteria : null)}
+      >
+        <div className="space-y-3 lg:rounded-2xl lg:border lg:bg-card lg:p-4">
+          <div className="flex min-w-0 items-center gap-2 lg:gap-3">
+            <div className="relative min-w-0 flex-1">
+              <Search
+                aria-hidden
+                className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+              />
+              <Input
+                placeholder="Référence ou client…"
+                value={search}
+                onChange={handleSearchChange}
+                aria-label="Rechercher une commande"
+                className="min-h-11 border-herbier-field pl-9"
+              />
+            </div>
+            <div className="hidden min-w-0 lg:block lg:w-96">
+              <OrderStatusFields
+                compact
+                criteria={criteria}
+                onChange={applyCriteria}
+              />
+            </div>
+            <DialogTrigger asChild>
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11 shrink-0 rounded-full lg:hidden"
+                aria-label={
+                  activeCriteriaCount
+                    ? `Filtres · ${activeCriteriaCount} actif${activeCriteriaCount === 1 ? "" : "s"}`
+                    : "Filtres"
+                }
+              >
+                <SlidersHorizontal aria-hidden className="size-4" /> Filtres
+                {activeCriteriaCount > 0 && (
+                  <span
+                    aria-hidden
+                    className="rounded-full bg-primary px-1.5 text-xs text-primary-foreground"
+                  >
+                    {activeCriteriaCount}
+                  </span>
+                )}
+              </Button>
+            </DialogTrigger>
+          </div>
+          <div className="hidden lg:block">
+            <OrderDeliveryFields
+              compact
+              criteria={criteria}
+              onChange={applyCriteria}
             />
           </div>
-          <div className="flex items-center gap-2">
-            <SlidersHorizontal className="h-4 w-4 shrink-0 text-muted-foreground" />
-            <Select value={statusFilter} onValueChange={handleStatusChange}>
-              <SelectTrigger aria-label="Statut de commande" className="min-h-11 min-w-0 flex-1 border-herbier-field sm:w-44">
-                <SelectValue placeholder="Tous les statuts" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Tous les statuts</SelectItem>
-                {(Object.keys(ORDER_STATUS_CONFIG) as OrderStatus[]).map(
-                  (status) => (
-                    <SelectItem key={status} value={status}>
-                      {ORDER_STATUS_CONFIG[status].label}
-                    </SelectItem>
-                  ),
-                )}
-              </SelectContent>
-            </Select>
-            <Select
-              value={paymentStatusFilter}
-              onValueChange={(v) => {
-                setPaymentStatusFilter(v as PaymentStatus | "all");
-                setPage(1);
-              }}
-            >
-              <SelectTrigger aria-label="Statut de paiement" className="min-h-11 min-w-0 flex-1 border-herbier-field sm:w-44">
-                <SelectValue placeholder="Tous les paiements" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Tous les paiements</SelectItem>
-                {(Object.keys(PAYMENT_STATUS_CONFIG) as PaymentStatus[]).map(
-                  (ps) => (
-                    <SelectItem key={ps} value={ps}>
-                      {PAYMENT_STATUS_CONFIG[ps].label}
-                    </SelectItem>
-                  ),
-                )}
-              </SelectContent>
-            </Select>
-          </div>
         </div>
-        <div className="flex items-center gap-2 flex-wrap">
-          <Calendar className="h-4 w-4 shrink-0 text-muted-foreground" />
-          <span className="text-xs text-muted-foreground">Livraison :</span>
-          {DELIVERY_DATE_PRESETS.map((preset) => (
-            <Button
-              key={preset.id}
-              variant={deliveryDatePreset === preset.id ? "default" : "outline"}
-              size="sm"
-              aria-pressed={deliveryDatePreset === preset.id}
-              className="min-h-11 rounded-full text-sm"
-              onClick={() => {
-                setDeliveryDatePreset(
-                  deliveryDatePreset === preset.id ? null : preset.id,
-                );
-                setPage(1);
-              }}
-            >
-              {preset.label}
-            </Button>
-          ))}
-        </div>
-      </div>
+        {draftFilters && (
+          <DialogContent
+            showCloseButton={false}
+            className="top-auto right-0 bottom-0 left-0 flex max-h-[calc(100dvh-2rem)] max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-t-2xl rounded-b-none bg-herbier-canvas p-0 sm:right-auto sm:bottom-4 sm:left-1/2 sm:max-w-md sm:-translate-x-1/2 sm:rounded-xl"
+          >
+            <header className="flex shrink-0 items-start justify-between gap-3 border-b bg-card p-4">
+              <div className="space-y-1">
+                <DialogTitle className="font-heading text-xl text-primary">
+                  Filtres
+                </DialogTitle>
+                <DialogDescription>
+                  Affiner la liste des commandes
+                </DialogDescription>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                className="size-11 shrink-0 rounded-full"
+                aria-label="Fermer les filtres"
+                onClick={() => setDraftFilters(null)}
+              >
+                <X aria-hidden className="size-4" />
+              </Button>
+            </header>
+            <div className="min-h-0 space-y-4 overflow-y-auto overscroll-contain p-4">
+              <OrderStatusFields
+                criteria={draftFilters}
+                onChange={setDraftFilters}
+              />
+              <OrderDeliveryFields
+                criteria={draftFilters}
+                onChange={setDraftFilters}
+              />
+            </div>
+            <footer className="flex shrink-0 flex-wrap justify-end gap-2 border-t bg-card px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11 rounded-full"
+                onClick={() => setDraftFilters(DEFAULT_ORDER_CRITERIA)}
+              >
+                Réinitialiser
+              </Button>
+              <Button
+                type="button"
+                className="min-h-11 rounded-full"
+                onClick={() => {
+                  applyCriteria(draftFilters);
+                  setDraftFilters(null);
+                }}
+              >
+                Voir les résultats
+              </Button>
+            </footer>
+          </DialogContent>
+        )}
+      </Dialog>
       <CreateDraftOrderModal
         open={draftOpen}
         triggerRef={draftTrigger}

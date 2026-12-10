@@ -30,7 +30,7 @@ Utiliser une base de test avec 12 roses et un bouquet de trois roses, vendu 25,0
 | Écran | Maquettes | Captures CI |
 |---|---|---|
 | Dashboard et détail des revenus | LA-Tableau, LA-Revenus | `tableau-de-bord-bureau.png`, `tableau-de-bord-mobile.png`, `revenus-mobile.png` |
-| Liste et détail d’une commande | LB-Liste, LB-Mobile-Liste, A-Detail-Mobile | `liste-bureau.png`, `liste-mobile.png`, `detail-acompte-tablette.png` |
+| Liste et détail d’une commande | LB-Liste, LB-Mobile-Liste, A-Detail-Mobile | `liste-bureau.png`, `liste-mobile.png`, `filtres-commandes-mobile.png`, `detail-acompte-tablette.png` |
 | Réservation et confirmation | LB-Resa-2, LB-Confirm-1, LB-Confirm-2 | `reservation-acompte.png`, `confirmation-articles-bureau.png`, `confirmation-precommande-tablette.png` |
 | Stock | LC-Produits, LC-Reappro | `produits-bureau.png`, `produits-mobile.png`, `reapprovisionnement-mobile.png` |
 | Notifications et réglages | LD-Notif-Panneau, LD-Mobile-Reglages, LD-Reglages-Refus | `notifications-bureau.png`, `notifications-mobile.png`, `notification-stock-mobile.png`, `reglages-mobile.png`, `reglages-tablette.png`, `reglages-acces-refuse.png` |
@@ -41,7 +41,7 @@ Utiliser une base de test avec 12 roses et un bouquet de trois roses, vendu 25,0
 |---|---|
 | Navigation et titres | La pastille active reprend le rose Herbier. Le menu mobile fermé sort de la navigation clavier. Les pages de gestion gardent leur titre propre. |
 | Tableau de bord et stock | Le tableau de bord regroupe ses indicateurs, met en avant les revenus et ouvre l’inventaire filtré depuis l’alerte de stock. Les produits dont le maximum est renseigné affichent une jauge sur ordinateur et mobile. Le statut reste indiqué par le texte et une icône. |
-| Commandes | La confirmation dispose de sa propre page avec deux étapes et un récapitulatif. Une commande qui a quitté le statut de précommande renvoie vers sa fiche. |
+| Commandes | Sur mobile, la recherche reste visible et les filtres s’appliquent depuis un panneau dédié. La confirmation dispose de sa propre page avec deux étapes et un récapitulatif. Une commande qui a quitté le statut de précommande renvoie vers sa fiche. |
 | Réglages | Sur ordinateur, les sections se suivent et les champs du catalogue et des coordonnées se répartissent sur trois colonnes. L’action d’enregistrement est près du titre sur ordinateur et reste à portée de main pendant le défilement sur mobile. |
 | Notifications | Le panneau reste en haut à droite sur ordinateur. Sur mobile, le détail s’ouvre en bas de l’écran. Revenir à la liste rend le focus à la notification consultée. |
 
