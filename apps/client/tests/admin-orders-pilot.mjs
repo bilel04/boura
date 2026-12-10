@@ -554,15 +554,15 @@ try {
   await authPage.waitForURL("**/change-password");
   const current = authPage.getByLabel("Mot de passe actuel", { exact: true });
   const nextPassword = authPage.getByLabel("Nouveau mot de passe", { exact: true });
-  const confirm = authPage.getByLabel("Confirmer le nouveau mot de passe", { exact: true });
+  const passwordConfirmation = authPage.getByLabel("Confirmer le nouveau mot de passe", { exact: true });
   const save = authPage.getByRole("button", { name: "Enregistrer et continuer" });
   await current.fill("incorrect");
   await nextPassword.fill("Updated-password-123!");
-  await confirm.fill("mismatch");
+  await passwordConfirmation.fill("mismatch");
   await save.click();
   await expect(authPage.getByText("Les deux mots de passe ne correspondent pas.")).toBeVisible();
   expect(passwordWrites).toBe(0);
-  await confirm.fill("Updated-password-123!");
+  await passwordConfirmation.fill("Updated-password-123!");
   await save.click();
   await expect(authPage.getByRole("alert")).toContainText("Mot de passe actuel incorrect");
   await expect(authPage).toHaveURL(/change-password$/);
