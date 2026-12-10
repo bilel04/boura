@@ -15,6 +15,7 @@ let firstPasswordChanged = false;
 let passwordWrites = 0;
 let sessionChecks = 0;
 const firstEmail = "premiere@example.test";
+const floristEmail = "fleuriste@example.test";
 const authApi = createServer(async (req, res) => {
   function respond(status, json) {
     res.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(json));
@@ -42,7 +43,7 @@ const authApi = createServer(async (req, res) => {
   }
   const first = email === firstEmail;
   respond(200, {
-    user: { id: first ? "first" : "test", email, name: "Équipe démo", role: "ADMIN",
+    user: { id: first ? "first" : "test", email, name: "Équipe démo", role: email === floristEmail ? "FLEURISTE" : "ADMIN",
       mustChangePassword: first && !firstPasswordChanged },
     accessToken: first ? "first-access" : "test-access", refreshToken: "test-refresh",
   });
@@ -61,6 +62,28 @@ try {
     { id: "order-notice", type: "NEW_ORDER", payload: { orderId: order.id, orderNumber: order.orderNumber, customerName: order.customerName, totalAmount: 185, itemCount: 1, deliveryZone: null }, isRead: false, createdAt, expiresAt: null },
     { id: "read-notice", type: "ORDER_CANCELLED", payload: { orderId: order.id, orderNumber: order.orderNumber, customerName: order.customerName, totalAmount: 185 }, isRead: true, createdAt, expiresAt: null },
   ];
+  let failShopLoad = true;
+  let failShopSave = true;
+  const settingsWrites = [];
+  const shopWrites = [];
+  const adminSettings = {
+    settings: [
+      { key: "newBadgeDays", group: "catalogue", value: 30, source: "default", fallbackValue: 30, min: 0, max: 365 },
+      { key: "popularityMinOrders", group: "catalogue", value: 5, source: "default", fallbackValue: 5, min: 0, max: 10000 },
+      { key: "popularityWindowDays", group: "catalogue", value: 90, source: "default", fallbackValue: 90, min: 1, max: 365 },
+      { key: "sameDayCutoffHour", group: "livraison", value: 14, source: "database", fallbackValue: 12, min: 0, max: 23 },
+    ],
+    popularity: { countedOrders: 10, windowDays: 90, minOrders: 5 },
+  };
+  let shopInfo = {
+    phone: "+216 20 000 000",
+    email: "contact@example.test",
+    address: "Midoun",
+    hours: "9h - 18h",
+    facebook: "https://facebook.com/demo",
+    instagram: "https://instagram.com/demo",
+    openingAnnouncement: "Boura 2 ouvre fin décembre.",
+  };
   let paymentJournalLoads = 0;
   const stats = {
     today: { date: "2026-12-09", count: 14, orderDelta: 3, revenue: 125.5, delta: 20 },
@@ -107,6 +130,29 @@ try {
   await page.route("**/fixture-api/**", route => {
     const url = new URL(route.request().url());
     let data = [];
+    if (url.pathname.endsWith("/admin/settings")) {
+      if (route.request().method() === "PATCH") {
+        const dto = route.request().postDataJSON();
+        settingsWrites.push(dto);
+        for (const setting of adminSettings.settings) {
+          if (!(setting.key in dto)) continue;
+          setting.value = dto[setting.key] ?? setting.fallbackValue;
+          setting.source = dto[setting.key] === null ? "default" : "database";
+        }
+      }
+      return route.fulfill({ json: adminSettings });
+    }
+    if (url.pathname.endsWith("/admin/shop-info")) {
+      if (route.request().method() === "PATCH") {
+        const dto = route.request().postDataJSON();
+        shopWrites.push(dto);
+        if (failShopSave) return route.fulfill({ status: 503, json: { message: "Service indisponible" } });
+        shopInfo = { ...shopInfo, ...dto };
+      } else if (failShopLoad) {
+        return route.fulfill({ status: 503, json: { message: "Service indisponible" } });
+      }
+      return route.fulfill({ json: shopInfo });
+    }
     if (url.pathname.endsWith("/admin/notifications/count")) {
       return route.fulfill({ json: notifications.filter(item => !item.isRead).length });
     }
@@ -635,6 +681,78 @@ try {
   await notificationPane.getByRole("link", { name: "Voir le produit" }).click();
   await expect(page).toHaveURL(/\/inventory\?search=Rose%20rouge$/);
   await expect(page.getByPlaceholder("Rechercher un produit…")).toHaveValue("Rose rouge");
+
+  await page.getByRole("link", { name: "Ouvrir les réglages" }).click();
+  const settingsError = page.getByRole("heading", { name: "Chargement impossible" });
+  await expect(settingsError).toBeVisible({ timeout: 15_000 });
+  failShopLoad = false;
+  await page.getByRole("button", { name: "Réessayer", exact: true }).click();
+  const announcement = page.getByLabel("Annonce Boura 2");
+  const calculationWindow = page.getByLabel("Fenêtre de calcul (jours)");
+  const shopEmail = page.getByLabel("E-mail", { exact: true });
+  const saveSettings = page.getByRole("button", { name: "Enregistrer les réglages" });
+  await expect(announcement).toHaveValue("Boura 2 ouvre fin décembre.");
+  await expect(saveSettings).toBeDisabled();
+  await calculationWindow.fill("0");
+  await shopEmail.fill("incomplet");
+  await expect(calculationWindow).toHaveAttribute("aria-invalid", "true");
+  await expect(shopEmail).toHaveAttribute("aria-invalid", "true");
+  await expect(saveSettings).toBeDisabled();
+  await calculationWindow.fill("90");
+  await shopEmail.fill("contact@example.test");
+
+  await page.getByRole("button", { name: "Rétablir · Heure limite de commande" }).click();
+  await expect(page.getByLabel("Heure limite de commande", { exact: true })).toHaveValue("12");
+  expect(settingsWrites).toHaveLength(0);
+  await announcement.fill("Boura 2 ouvre bientôt à Houmt Souk.");
+  await saveSettings.click();
+  await expect(page.getByRole("alert").filter({ hasText: "Enregistrement partiel" })).toBeVisible();
+  await expect(announcement).toHaveValue("Boura 2 ouvre bientôt à Houmt Souk.");
+  expect(settingsWrites).toEqual([{ sameDayCutoffHour: null }]);
+  failShopSave = false;
+  await saveSettings.click();
+  await expect(page.getByText("Réglages enregistrés.", { exact: true })).toBeVisible();
+  expect(settingsWrites).toHaveLength(1);
+  expect(shopWrites).toEqual([
+    { openingAnnouncement: "Boura 2 ouvre bientôt à Houmt Souk." },
+    { openingAnnouncement: "Boura 2 ouvre bientôt à Houmt Souk." },
+  ]);
+  await page.screenshot({ path: "pilot-captures/reglages-mobile.png", fullPage: true });
+  await page.setViewportSize({ width: 834, height: 1112 });
+  await page.screenshot({ path: "pilot-captures/reglages-tablette.png", fullPage: true });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.screenshot({ path: "pilot-captures/reglages-bureau.png", fullPage: true });
+  await calculationWindow.fill("60");
+  const goToDashboard = page.getByRole("link", { name: "Tableau de bord", exact: true });
+  await goToDashboard.click();
+  const leaveSettings = page.getByRole("alertdialog", { name: "Quitter sans enregistrer ?" });
+  await expect(leaveSettings).toBeVisible();
+  await leaveSettings.getByRole("button", { name: "Garder" }).click();
+  await expect(calculationWindow).toHaveValue("60");
+  await goToDashboard.click();
+  await leaveSettings.getByRole("button", { name: "Quitter" }).click();
+  await page.waitForURL("**/dashboard");
+
+  const florist = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  let floristSettingsRequests = 0;
+  await florist.route("**/fixture-api/**", route => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname.endsWith("/admin/settings") || pathname.endsWith("/admin/shop-info")) floristSettingsRequests++;
+    return route.fulfill({ json: pathname.endsWith("/dashboard/stats") ? stats : [] });
+  });
+  await florist.goto(origin + "/login");
+  await florist.getByLabel("E-mail", { exact: true }).fill(floristEmail);
+  await florist.getByLabel("Mot de passe", { exact: true }).fill("Password-123!");
+  await florist.getByRole("button", { name: "Se connecter" }).click();
+  await florist.waitForURL("**/dashboard");
+  await expect(florist.getByRole("link", { name: "Ouvrir les réglages" })).toHaveCount(0);
+  await expect(florist.getByRole("link", { name: "Réglages", exact: true })).toHaveCount(0);
+  await florist.goto(origin + "/settings");
+  await expect(florist.getByRole("heading", { name: "Accès réservé" })).toBeVisible();
+  await expect(florist.getByRole("link", { name: "Retour au tableau de bord" })).toBeVisible();
+  expect(floristSettingsRequests).toBe(0);
+  await florist.screenshot({ path: "pilot-captures/reglages-acces-refuse.png" });
+  await florist.close();
 } finally {
   await browser.close();
   authApi.close();
