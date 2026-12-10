@@ -1,26 +1,23 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { formatPrice } from "@/lib/format";
 import { useApplyDiscount } from "@/queries/payments";
 import type { Order } from "@/types";
 import { useRef, useState } from "react";
-import type { FormEvent } from "react";
+import type { FormEvent, RefObject } from "react";
 import { toast } from "sonner";
+import { PaymentSheet } from "./PaymentSheet";
 
 export function ApplyDiscountModal({
   order,
   open,
+  triggerRef,
   onClose,
 }: {
   order: Order;
   open: boolean;
+  triggerRef: RefObject<HTMLButtonElement | null>;
   onClose: () => void;
 }) {
   const [unit, setUnit] = useState("TND");
@@ -84,110 +81,96 @@ export function ApplyDiscountModal({
   }
 
   return (
-    <Dialog
+    <PaymentSheet
+      title="Appliquer une remise"
+      description={`Commande ${order.orderNumber}`}
       open={open}
-      onOpenChange={(open) => {
-        if (!open) close();
-      }}
+      pending={isPending}
+      triggerRef={triggerRef}
+      onClose={close}
+      onSubmit={submit}
+      footer={
+        <Button
+          type="submit"
+          className="min-h-11 w-full rounded-full sm:w-auto"
+          disabled={isPending || exceedsBalance || exceedsItems}
+        >
+          {isPending ? "Application…" : "Appliquer la remise"}
+        </Button>
+      }
     >
-      <DialogContent
-        showCloseButton={false}
-        className="max-h-[92dvh] overflow-y-auto bg-herbier-canvas p-5 sm:max-w-md"
-      >
-        <div className="space-y-2">
-          <DialogTitle className="text-2xl text-primary">
-            Appliquer une remise
-          </DialogTitle>
-          <DialogDescription>Commande {order.orderNumber}</DialogDescription>
-        </div>
-        <form onSubmit={submit} className="grid gap-4">
-          <fieldset disabled={isPending} className="grid gap-3">
-            <legend className="sr-only">Remise sur les articles</legend>
-            <div className="grid grid-cols-[minmax(0,1fr)_6rem] gap-2">
-              <label className="grid gap-1.5 font-medium">
-                Valeur de la remise
-                <input
-                  className={inputClass}
-                  required
-                  type="number"
-                  min={Number(order.discountAmount) > 0 ? 0 : 0.01}
-                  max={unit === "%" ? 100 : undefined}
-                  step="0.01"
-                  value={value}
-                  onChange={(event) => {
-                    setValue(event.target.value);
-                    setError("");
-                  }}
-                />
-              </label>
-              <label className="grid gap-1.5 font-medium">
-                Unité
-                <select
-                  className={inputClass}
-                  value={unit}
-                  onChange={(event) => {
-                    setUnit(event.target.value);
-                    setValue("");
-                    setError("");
-                  }}
-                >
-                  <option value="TND">TND</option>
-                  <option value="%">%</option>
-                </select>
-              </label>
-            </div>
-            <label className="grid gap-1.5 font-medium">
-              Motif (facultatif)
+      <fieldset disabled={isPending} className="grid gap-3">
+        <legend className="sr-only">Remise sur les articles</legend>
+        <fieldset className="grid min-w-0 grid-cols-2 gap-1 rounded-xl bg-secondary-fixed p-1">
+          <legend className="sr-only">Unité de la remise</legend>
+          {["%", "TND"].map((option) => (
+            <label key={option} className="block min-w-0">
               <input
-                className={inputClass}
-                value={notes}
-                onChange={(event) => setNotes(event.target.value)}
+                type="radio"
+                name="discount-unit"
+                className="peer sr-only"
+                checked={unit === option}
+                onChange={() => {
+                  setUnit(option);
+                  setValue("");
+                  setError("");
+                }}
               />
+              <span className="grid min-h-11 cursor-pointer place-items-center rounded-lg border border-transparent px-2 font-medium peer-checked:border-primary peer-checked:bg-card peer-checked:text-primary peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring">
+                {option}
+              </span>
             </label>
-          </fieldset>
-          <dl className="space-y-2 rounded-lg border bg-card p-3 tabular-nums">
-            <div className="flex justify-between gap-2">
-              <dt>Remise sur les articles</dt>
-              <dd>−{formatPrice(discount / 100)}</dd>
-            </div>
-            <div className="flex justify-between gap-2">
-              <dt>Nouveau total</dt>
-              <dd>{formatPrice(finalAmount / 100)}</dd>
-            </div>
-            <div className="flex justify-between gap-2 font-semibold text-primary">
-              <dt>Nouveau reste à payer</dt>
-              <dd>{formatPrice(Math.max(0, finalAmount - paid) / 100)}</dd>
-            </div>
-          </dl>
-          {(exceedsBalance || exceedsItems || error) && (
-            <p role="alert" className="text-destructive">
-              {exceedsBalance
-                ? "La remise dépasse le reste à payer."
-                : exceedsItems
-                  ? "La remise dépasse le montant des articles."
-                  : error}
-            </p>
-          )}
-          <div className="flex flex-wrap justify-end gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              className="min-h-11 rounded-full"
-              onClick={close}
-              disabled={isPending}
-            >
-              Fermer
-            </Button>
-            <Button
-              type="submit"
-              className="min-h-11 rounded-full"
-              disabled={isPending || exceedsBalance || exceedsItems}
-            >
-              {isPending ? "Application…" : "Appliquer la remise"}
-            </Button>
-          </div>
-        </form>
-      </DialogContent>
-    </Dialog>
+          ))}
+        </fieldset>
+        <label className="grid gap-1.5 font-medium">
+          Valeur de la remise
+          <input
+            className={`${inputClass} aria-invalid:border-destructive`}
+            aria-invalid={exceedsBalance || exceedsItems}
+            required
+            type="number"
+            min={Number(order.discountAmount) > 0 ? 0 : 0.01}
+            max={unit === "%" ? 100 : undefined}
+            step="0.01"
+            value={value}
+            onChange={(event) => {
+              setValue(event.target.value);
+              setError("");
+            }}
+          />
+        </label>
+        <label className="grid gap-1.5 font-medium">
+          Motif (facultatif)
+          <input
+            className={inputClass}
+            value={notes}
+            onChange={(event) => setNotes(event.target.value)}
+          />
+        </label>
+      </fieldset>
+      <dl className="space-y-2 rounded-lg border border-dashed border-herbier-field bg-card p-3 tabular-nums">
+        <div className="flex justify-between gap-2">
+          <dt>Remise sur les articles</dt>
+          <dd>−{formatPrice(discount / 100)}</dd>
+        </div>
+        <div className="flex justify-between gap-2">
+          <dt>Nouveau total</dt>
+          <dd>{formatPrice(finalAmount / 100)}</dd>
+        </div>
+        <div className="flex justify-between gap-2 font-semibold text-primary">
+          <dt>Nouveau reste à payer</dt>
+          <dd>{formatPrice(Math.max(0, finalAmount - paid) / 100)}</dd>
+        </div>
+      </dl>
+      {(exceedsBalance || exceedsItems || error) && (
+        <p role="alert" className="text-destructive">
+          {exceedsBalance
+            ? "La remise dépasse le reste à payer."
+            : exceedsItems
+              ? "La remise dépasse le montant des articles."
+              : error}
+        </p>
+      )}
+    </PaymentSheet>
   );
 }

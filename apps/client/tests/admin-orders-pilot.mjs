@@ -673,6 +673,22 @@ try {
 
   await page.setViewportSize({ width: 820, height: 1180 });
   await page.goto(origin + "/orders/preorder");
+  await page.setViewportSize({ width: 390, height: 844 });
+  const depositTrigger = page.getByRole("button", { name: "Enregistrer un acompte", exact: true });
+  await depositTrigger.click();
+  const depositSheet = page.getByRole("dialog", { name: "Enregistrer un acompte" });
+  const atBottom = dialog => dialog.evaluate(element => {
+    const rect = element.getBoundingClientRect();
+    return Math.abs(rect.bottom - window.innerHeight) <= 1 && Math.abs(rect.left) <= 1 &&
+      Math.abs(rect.right - window.innerWidth) <= 1;
+  });
+  await expect.poll(() => atBottom(depositSheet)).toBe(true);
+  await expect(depositSheet.getByRole("radio", { name: "Espèces", exact: true })).toBeChecked();
+  await capture(page, "acompte-fiche-mobile.png");
+  await page.keyboard.press("Escape");
+  await expect(depositSheet).toBeHidden();
+  await expect(depositTrigger).toBeFocused();
+  await page.setViewportSize({ width: 820, height: 1180 });
   const confirmationTrigger = page.getByRole("link", { name: "Choisir les articles et confirmer" });
   await confirmationTrigger.focus();
   await page.keyboard.press("Enter");
@@ -781,7 +797,9 @@ try {
   const paymentPanel = page.getByRole("region", { name: "Paiements de la commande" });
   await paymentPanel.getByRole("button", { name: "Appliquer une remise" }).click();
   const discountDialog = page.getByRole("dialog", { name: "Appliquer une remise" });
-  await discountDialog.getByLabel("Unité").selectOption("%");
+  await expect.poll(() => atBottom(discountDialog)).toBe(true);
+  await discountDialog.getByText("%", { exact: true }).click();
+  await expect(discountDialog.getByRole("radio", { name: "%", exact: true })).toBeChecked();
   await discountDialog.getByLabel("Valeur de la remise").fill("100");
   await expect(discountDialog.getByRole("alert")).toContainText("La remise dépasse le reste à payer");
   await discountDialog.getByLabel("Valeur de la remise").fill("10");
@@ -791,13 +809,30 @@ try {
   await discountDialog.getByRole("button", { name: "Appliquer la remise" }).click();
   await expect(paymentPanel).toContainText("87,500 TND");
 
-  await paymentPanel.getByRole("button", { name: "Enregistrer un paiement" }).click();
+  const paymentTrigger = paymentPanel.getByRole("button", { name: "Enregistrer un paiement" });
+  await paymentTrigger.click();
   const paymentDialog = page.getByRole("dialog", { name: "Enregistrer un paiement" });
   await paymentDialog.getByLabel("Montant reçu (TND)").fill("30");
-  await paymentDialog.getByLabel("Moyen de paiement").selectOption("CARD");
+  await page.setViewportSize({ width: 320, height: 680 });
+  await expect.poll(() => atBottom(paymentDialog)).toBe(true);
+  await expectWithinViewport(paymentDialog.getByRole("button", { name: "Enregistrer un paiement" }));
+  await page.setViewportSize({ width: 390, height: 844 });
+  const cash = paymentDialog.getByRole("radio", { name: "Espèces", exact: true });
+  await cash.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(paymentDialog.getByRole("radio", { name: "Carte", exact: true })).toBeChecked();
+  await capture(page, "paiement-fiche-mobile.png");
+  await page.setViewportSize({ width: 1280, height: 960 });
+  await expect.poll(() => paymentDialog.evaluate(element => {
+    const rect = element.getBoundingClientRect();
+    return rect.top > 0 && rect.bottom < window.innerHeight && Math.abs(rect.left + rect.width / 2 - window.innerWidth / 2) <= 1;
+  })).toBe(true);
+  await capture(page, "paiement-fiche-bureau.png");
+  await page.setViewportSize({ width: 390, height: 844 });
   await expect(paymentDialog.getByText(/Nouveau solde/)).toContainText("57,500 TND");
   await paymentDialog.getByRole("button", { name: "Enregistrer un paiement" }).dblclick();
   await expect(paymentDialog).toBeHidden();
+  await expect(paymentTrigger).toBeFocused();
   await expect(paymentPanel).toContainText("57,500 TND");
   await paymentPanel.getByText("Historique des paiements (2)").click();
   await expect(paymentPanel).toContainText("Paiement · Carte");
