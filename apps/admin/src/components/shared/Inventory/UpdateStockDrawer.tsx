@@ -7,11 +7,12 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { X } from "lucide-react";
 import { ApiError } from "@/lib/api/axios";
 import { useUpdateStock } from "@/queries/inventory";
 import type { InventoryItem } from "@/types/inventory";
 import { useRef, useState } from "react";
-import type { FormEvent } from "react";
+import type { FormEvent, RefObject } from "react";
 import { toast } from "sonner";
 import { StockBar } from "./StockBar";
 
@@ -22,10 +23,12 @@ export function UpdateStockDrawer({
   item,
   mode,
   onClose,
+  triggerRef,
 }: {
   item: InventoryItem;
   mode: "update" | "restock";
   onClose: () => void;
+  triggerRef?: RefObject<HTMLButtonElement | null>;
 }) {
   const restock = mode === "restock";
   const [quantity, setQuantity] = useState(
@@ -104,13 +107,29 @@ export function UpdateStockDrawer({
     >
       <DialogContent
         showCloseButton={false}
-        className="max-h-[92dvh] overflow-y-auto bg-herbier-canvas p-5 sm:max-w-md"
+        restoreFocusTo={triggerRef}
+        className="max-h-[92dvh] overflow-y-auto bg-herbier-canvas p-4 max-sm:inset-x-0 max-sm:top-auto max-sm:bottom-0 max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-b-none max-sm:pb-[max(1rem,env(safe-area-inset-bottom))] sm:max-w-md sm:p-5"
       >
-        <div className="space-y-2">
-          <DialogTitle className="text-2xl text-primary">{title}</DialogTitle>
-          <DialogDescription>
-            {item.name} · {item.stockQuantity} en stock
-          </DialogDescription>
+        <div className="flex items-start justify-between gap-3">
+          <div className="space-y-1">
+            <DialogTitle className="font-heading text-xl text-primary">
+              {title}
+            </DialogTitle>
+            <DialogDescription>
+              {item.name} · {item.stockQuantity} en stock
+            </DialogDescription>
+          </div>
+          <Button
+            type="button"
+            size="icon"
+            variant="outline"
+            className="size-11"
+            aria-label="Fermer"
+            onClick={close}
+            disabled={mutation.isPending}
+          >
+            <X aria-hidden className="size-4" />
+          </Button>
         </div>
         <form onSubmit={submit} className="grid gap-4">
           <fieldset
@@ -201,7 +220,7 @@ export function UpdateStockDrawer({
             {!uncertain && (
               <Button
                 type="submit"
-                className="min-h-11 rounded-full"
+                className="min-h-11 flex-1 rounded-full sm:flex-none"
                 disabled={exceedsMax || mutation.isPending}
               >
                 {mutation.isPending
