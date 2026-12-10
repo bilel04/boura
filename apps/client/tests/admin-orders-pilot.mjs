@@ -994,7 +994,10 @@ try {
   await page.keyboard.press("Escape");
   await expect(editBouquet).toBeHidden();
   await expect(editButton).toBeFocused();
-  await expect(adminToaster).not.toHaveCSS("z-index", "49");
+  await expect.poll(() => page.evaluate(() =>
+    Array.from(document.querySelectorAll("[data-sonner-toaster]"))
+      .some(toaster => getComputedStyle(toaster).zIndex === "49")
+  )).toBe(false);
   expect(bouquetEdits).toHaveLength(0);
 
   await page.setViewportSize({ width: 320, height: 680 });
