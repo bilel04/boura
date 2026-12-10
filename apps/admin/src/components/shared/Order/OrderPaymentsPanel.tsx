@@ -275,112 +275,130 @@ export function OrderPaymentsPanel({ order }: { order: Order }) {
   return (
     <section
       aria-label="Paiements de la commande"
-      className="mb-6 space-y-4 rounded-2xl border bg-card p-4 sm:p-5"
+      className="overflow-hidden rounded-2xl border bg-card"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3">
+      <div className="space-y-3 bg-[color-mix(in_srgb,var(--secondary-container)_42%,var(--card))] p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-heading text-xl text-primary">Paiements</h2>
           <PaymentStatusBadge status={status} size="sm" />
         </div>
-        <div className="flex flex-wrap gap-2">
-          {isDraft && (
+        <dl className="grid grid-cols-2 gap-3 text-sm">
+          <div className="col-span-2">
+            <dt>{isDraft ? "Montant provisoire" : "Reste à payer"}</dt>
+            <dd className="font-heading text-3xl font-semibold text-primary tabular-nums">
+              {formatPrice(isDraft ? order.finalAmount : remaining)}
+            </dd>
+          </div>
+
+          <div>
+            <dt>{isDraft ? "Reste à confirmer" : "Total à régler"}</dt>
+            <dd className="font-semibold tabular-nums">
+              {isDraft ? "À confirmer" : formatPrice(order.finalAmount)}
+            </dd>
+          </div>
+          <div>
+            <dt>Acompte reçu</dt>
+            <dd className="font-semibold tabular-nums">
+              {formatPrice(order.depositAmount)}
+            </dd>
+          </div>
+          <div>
+            <dt>Total encaissé</dt>
+            <dd className="font-semibold tabular-nums">
+              {formatPrice(order.paidAmount)}
+            </dd>
+          </div>
+        </dl>
+        {Number(order.finalAmount) > 0 && (
+          <progress
+            aria-label="Part du total encaissée"
+            value={Math.min(
+              Number(order.finalAmount),
+              Math.max(0, Number(order.paidAmount)),
+            )}
+            max={Number(order.finalAmount)}
+            className="block h-1.5 w-full overflow-hidden rounded-full bg-card accent-primary [&::-webkit-progress-bar]:bg-card [&::-webkit-progress-value]:bg-primary [&::-moz-progress-bar]:bg-primary"
+          />
+        )}
+      </div>
+      <div className="space-y-3 p-4">
+        {(isDraft || canPay || canDiscount) && (
+          <div className="flex flex-wrap gap-2">
+            {isDraft && (
+              <Button
+                className="min-h-11 rounded-full"
+                onClick={() => setAction("deposit")}
+              >
+                Enregistrer un acompte
+              </Button>
+            )}
+            {canPay && (
+              <Button
+                className="min-h-11 rounded-full"
+                onClick={() => setAction("payment")}
+              >
+                Enregistrer un paiement
+              </Button>
+            )}
+            {canDiscount && (
+              <Button
+                variant="outline"
+                className="min-h-11 rounded-full"
+                onClick={() => setAction("discount")}
+              >
+                {Number(order.discountAmount) > 0
+                  ? "Modifier la remise"
+                  : "Appliquer une remise"}
+              </Button>
+            )}
+          </div>
+        )}
+        {Number(order.discountAmount) > 0 && (
+          <p className="text-sm text-muted-foreground">
+            Remise commande · {formatPrice(order.discountAmount)}
+            {order.discountNotes && ` · ${order.discountNotes}`}
+          </p>
+        )}
+        {payments.isPending && (
+          <p role="status" className="text-sm text-muted-foreground">
+            Chargement des paiements…
+          </p>
+        )}
+        {payments.isError && (
+          <div className="flex flex-wrap items-center gap-2">
+            <p role="alert" className="text-sm text-destructive">
+              L’historique des paiements est indisponible.
+            </p>
             <Button
-              className="min-h-11 rounded-full"
-              onClick={() => setAction("deposit")}
-            >
-              Enregistrer un acompte
-            </Button>
-          )}
-          {canPay && (
-            <Button
-              className="min-h-11 rounded-full"
-              onClick={() => setAction("payment")}
-            >
-              Enregistrer un paiement
-            </Button>
-          )}
-          {canDiscount && (
-            <Button
+              type="button"
               variant="outline"
               className="min-h-11 rounded-full"
-              onClick={() => setAction("discount")}
+              onClick={() => payments.refetch()}
             >
-              {Number(order.discountAmount) > 0
-                ? "Modifier la remise"
-                : "Appliquer une remise"}
+              Réessayer
             </Button>
-          )}
-        </div>
+          </div>
+        )}
+        {payments.isSuccess &&
+          (payments.data.length > 0 ? (
+            <details className="border-t">
+              <summary className="min-h-11 cursor-pointer py-3 text-sm font-medium">
+                Historique des paiements ({payments.data.length})
+              </summary>
+              <ul className="divide-y">
+                {payments.data.map((payment) => (
+                  <PaymentRow key={payment.id} payment={payment} />
+                ))}
+              </ul>
+            </details>
+          ) : (
+            <p className="border-t pt-3 text-sm text-muted-foreground">
+              {isDraft
+                ? "Aucun acompte enregistré"
+                : "Aucun paiement enregistré"}
+            </p>
+          ))}
       </div>
-      <dl className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
-        <div>
-          <dt>{isDraft ? "Montant provisoire" : "Total à régler"}</dt>
-          <dd className="font-semibold tabular-nums">
-            {formatPrice(order.finalAmount)}
-          </dd>
-        </div>
-        <div>
-          <dt>Acompte reçu</dt>
-          <dd className="font-semibold tabular-nums">
-            {formatPrice(order.depositAmount)}
-          </dd>
-        </div>
-        <div>
-          <dt>Total encaissé</dt>
-          <dd className="font-semibold tabular-nums">
-            {formatPrice(order.paidAmount)}
-          </dd>
-        </div>
-        <div>
-          <dt>{isDraft ? "Reste à confirmer" : "Reste à payer"}</dt>
-          <dd className="font-semibold text-primary tabular-nums">
-            {isDraft ? "À confirmer" : formatPrice(remaining)}
-          </dd>
-        </div>
-      </dl>
-      {Number(order.discountAmount) > 0 && (
-        <p className="text-sm text-muted-foreground">
-          Remise commande · {formatPrice(order.discountAmount)}
-          {order.discountNotes && ` · ${order.discountNotes}`}
-        </p>
-      )}
-      {payments.isPending && (
-        <p role="status" className="text-sm text-muted-foreground">
-          Chargement des paiements…
-        </p>
-      )}
-      {payments.isError && (
-        <div className="flex flex-wrap items-center gap-2">
-          <p role="alert" className="text-sm text-destructive">
-            L’historique des paiements est indisponible.
-          </p>
-          <Button
-            type="button"
-            variant="outline"
-            className="min-h-11 rounded-full"
-            onClick={() => payments.refetch()}
-          >
-            Réessayer
-          </Button>
-        </div>
-      )}
-      {payments.isSuccess &&
-        (payments.data.length > 0 ? (
-          <details className="border-t">
-            <summary className="min-h-11 cursor-pointer py-3 text-sm font-medium">
-              Historique des paiements ({payments.data.length})
-            </summary>
-            <ul className="divide-y">
-              {payments.data.map((payment) => (
-                <PaymentRow key={payment.id} payment={payment} />
-              ))}
-            </ul>
-          </details>
-        ) : (
-          <p className="border-t pt-3 text-sm text-muted-foreground">
-            {isDraft ? "Aucun acompte enregistré" : "Aucun paiement enregistré"}
-          </p>
-        ))}
       {action === "discount" && (
         <ApplyDiscountModal
           order={order}
