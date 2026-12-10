@@ -163,7 +163,7 @@ try {
     ["blanc", "Blanc", "#F7F5F0", 15],
     ["rose", "Rose", "#E9A9B8", 2],
     ["jaune", "Jaune", "#E8B92F", 7],
-    ["prune", "Prune", "#8C6D8F", 4],
+    ["prune", "Prune", "#785774", 4],
     ["orange", "Orange", "#D9742B", 0],
   ].map(([slug, name, hex, bouquetCount], index) => ({
     id: `${slug}-color`, name, slug, hex, displayOrder: index + 1, bouquetCount, isActive: bouquetCount > 0,
@@ -869,9 +869,10 @@ try {
   const disable = page.getByRole("dialog", { name: "Mettre le bouquet en rupture" });
   expect(catalog[0].status).toBe("available");
   await disable.getByRole("button", { name: "Mettre en rupture" }).click();
-  await expect(cards).toContainText("Rupture");
+  await expect(disable).toBeHidden();
+  await expect(cards.getByRole("listitem").filter({ hasText: "Jasmin d’hiver" })).toContainText("Rupture");
 
-  await page.getByRole("button", { name: "Nouveau bouquet" }).click();
+  await newBouquet.click();
   const create = page.getByRole("dialog", { name: "Nouveau bouquet" });
   await create.getByLabel("Nom du bouquet").fill("Bouquet de recette");
   await create.getByLabel("Description", { exact: true }).fill("Bouquet composé pour la recette");
