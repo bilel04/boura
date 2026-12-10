@@ -23,7 +23,7 @@ export function useRecordPayment(orderId: string) {
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: paymentKeys.byOrder(orderId) });
       queryClient.invalidateQueries({ queryKey: orderKeys.all });
-      queryClient.invalidateQueries({ queryKey: [...dashboardKeys.all, "daily-payments"] });
+      queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
     },
   });
 }
@@ -35,7 +35,7 @@ export function useRecordDeposit(orderId: string) {
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: paymentKeys.byOrder(orderId) });
       queryClient.invalidateQueries({ queryKey: orderKeys.all });
-      queryClient.invalidateQueries({ queryKey: [...dashboardKeys.all, "daily-payments"] });
+      queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
     },
   });
 }
@@ -46,7 +46,7 @@ export function useApplyDiscount(orderId: string) {
     mutationFn: (dto) => ordersService.applyDiscount(orderId, dto),
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: orderKeys.all });
-      queryClient.invalidateQueries({ queryKey: [...dashboardKeys.all, "daily-payments"] });
+      queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
     },
   });
 }

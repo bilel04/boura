@@ -1,3 +1,5 @@
+import { SHOP_TIME_ZONE } from '../common/shop-day';
+
 /**
  * « Livrable aujourd'hui » (décisions D2, D3) : un bouquet l'est quand l'admin a
  * activé `sameDayDelivery`, qu'il est disponible et que l'heure limite de
@@ -6,7 +8,7 @@
  * `BouquetsService`. L'heure limite se règle depuis l'admin (réglage
  * `sameDayCutoffHour`, voir `SettingsService`).
  */
-export const SAME_DAY_TIME_ZONE = 'Africa/Tunis';
+export const SAME_DAY_TIME_ZONE = SHOP_TIME_ZONE;
 
 /** Heure limite proposée tant que le réglage `sameDayCutoffHour` n'est pas défini. */
 export const DEFAULT_SAME_DAY_CUTOFF_HOUR = 14;

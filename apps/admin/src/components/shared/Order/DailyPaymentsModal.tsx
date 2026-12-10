@@ -1,251 +1,180 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
-  DialogHeader,
+  DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Skeleton } from "@/components/ui/skeleton";
 import { formatDate, formatPrice } from "@/lib/format";
 import { useDailyPayments } from "@/queries/orders";
-import type {
-  DailyPaymentItem,
-  DailyPaymentsSummary,
-  PaymentHistoryItem,
-} from "@/types";
-import { ChevronDown, ChevronRight, Euro, Loader2 } from "lucide-react";
+import type { DailyPaymentsSummary } from "@/types";
 import Link from "next/link";
-import { useState } from "react";
 import { PAYMENT_METHOD_LABELS } from "./order-payments.helpers";
 
-interface Props {
-  readonly open: boolean;
-  readonly onOpenChange: (open: boolean) => void;
-}
+const receiptTime = new Intl.DateTimeFormat("fr-TN", {
+  timeZone: "Africa/Tunis",
+  hour: "2-digit",
+  minute: "2-digit",
+});
 
-const PAYMENT_TYPE_LABELS: Record<string, string> = {
-  DEPOSIT: "Acompte",
-  PAYMENT: "Paiement",
-};
-
-function PaymentLabelBadge({ label }: { readonly label: string }) {
-  const styles: Record<string, string> = {
-    Payé: "bg-primary-fixed text-primary",
-    Acompte: "bg-tertiary-fixed text-tertiary",
-    "Partiellement payé": "bg-tertiary-fixed text-tertiary",
-  };
-  return (
-    <span
-      className={`inline-block px-2 py-0.5 rounded-full text-xs font-medium ${styles[label] ?? "bg-surface-container text-on-surface-variant"}`}
-    >
-      {label}
-    </span>
-  );
-}
-
-function PaymentHistoryRow({
-  payment,
-}: {
-  readonly payment: PaymentHistoryItem;
-}) {
-  return (
-    <tr className="bg-surface-container-low/50">
-      <td className="pl-10 pr-4 py-2 text-xs text-on-surface-variant">
-        {formatDate(payment.paidAt, "d MMM, HH:mm")}
-      </td>
-      <td className="px-4 py-2 text-xs text-on-surface font-medium">
-        {formatPrice(payment.amount)}
-      </td>
-      <td className="px-4 py-2 text-xs text-on-surface-variant">
-        {PAYMENT_METHOD_LABELS[payment.paymentMethod] ?? payment.paymentMethod}
-      </td>
-      <td className="px-4 py-2 text-xs text-on-surface-variant">
-        {PAYMENT_TYPE_LABELS[payment.paymentType] ?? payment.paymentType}
-      </td>
-      <td className="px-4 py-2 text-xs text-on-surface-variant italic">
-        {payment.notes ?? "—"}
-      </td>
-    </tr>
-  );
-}
-
-function OrderRow({
-  order,
-  index,
-}: {
-  readonly order: DailyPaymentItem;
-  readonly index: number;
-}) {
-  const [expanded, setExpanded] = useState(false);
-  const hasHistory = order.paymentHistory.length > 1;
+function PaymentJournal({ data }: { data: DailyPaymentsSummary }) {
+  const settled = data.orders.filter(
+    (order) => order.paymentLabel === "Payé",
+  ).length;
+  const receipts = data.orders
+    .flatMap((order) =>
+      order.paymentHistory.map((payment) => ({ order, payment })),
+    )
+    .sort(
+      (a, b) => Date.parse(b.payment.paidAt) - Date.parse(a.payment.paidAt),
+    );
 
   return (
     <>
-      <tr
-        className="hover:bg-surface-container-low transition-colors animate-row-in"
-        style={{ animationDelay: `${index * 40}ms` }}
-      >
-        <td className="px-4 py-3 font-mono text-xs font-medium text-on-surface">
-          <div className="flex items-center gap-1.5">
-            {hasHistory ? (
-              <button
-                type="button"
-                onClick={() => setExpanded((v) => !v)}
-                className="text-on-surface-variant hover:text-on-surface transition-colors"
-                aria-label={
-                  expanded ? "Masquer l'historique" : "Voir l'historique"
-                }
-              >
-                {expanded ? (
-                  <ChevronDown className="w-3.5 h-3.5" />
-                ) : (
-                  <ChevronRight className="w-3.5 h-3.5" />
-                )}
-              </button>
-            ) : (
-              <span className="w-3.5" />
+      <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {[
+          { label: "Total encaissé", amount: formatPrice(data.totalCollected) },
+          {
+            label: "Commandes payées",
+            amount: formatPrice(data.fullyPaid),
+            count: settled,
+          },
+          {
+            label: "Acomptes et partiels",
+            amount: formatPrice(data.partiallyPaid),
+            count: data.totalOrders - settled,
+          },
+          {
+            label: "Commandes avec paiement",
+            amount: String(data.totalOrders),
+          },
+        ].map(({ label, amount, count }) => (
+          <div
+            key={label}
+            className="min-w-0 space-y-1 rounded-xl border bg-card p-3"
+          >
+            <dt className="text-sm text-muted-foreground">{label}</dt>
+            <dd className="font-semibold tabular-nums">{amount}</dd>
+            {count !== undefined && (
+              <dd className="text-xs text-muted-foreground">
+                {count} commande{count !== 1 ? "s" : ""}
+              </dd>
             )}
-            <Link
-              href={`/orders/${order.id}`}
-              className="text-primary hover:underline"
-            >
-              #{order.orderNumber}
-            </Link>
           </div>
-        </td>
-        <td className="px-4 py-3">
-          <p className="text-sm font-medium text-on-surface">
-            {order.customerName}
-          </p>
-          <p className="text-xs text-on-surface-variant">
-            {order.customerPhone}
-          </p>
-        </td>
-        <td className="px-4 py-3 text-sm text-on-surface font-semibold">
-          {formatPrice(order.finalAmount)}
-        </td>
-        <td className="px-4 py-3 text-sm text-on-surface font-semibold">
-          {formatPrice(order.paidAmount )}
-        </td>
-        <td className="px-4 py-3">
-          {order.remainingAmount > 0 ? (
-            <span className="text-sm text-error font-medium">
-              -{formatPrice(order.remainingAmount)}
-            </span>
-          ) : (
-            <span className="text-sm text-primary font-medium">—</span>
-          )}
-        </td>
-        <td className="px-4 py-3 text-xs text-on-surface-variant">
-          {PAYMENT_METHOD_LABELS[order.paymentMethod] ?? order.paymentMethod}
-        </td>
-        <td className="px-4 py-3">
-          <PaymentLabelBadge label={order.paymentLabel} />
-        </td>
-      </tr>
-
-      {expanded &&
-        order.paymentHistory.map((p) => (
-          <PaymentHistoryRow key={p.id} payment={p} />
         ))}
+      </dl>
+      {receipts.length === 0 ? (
+        <p className="rounded-xl border bg-card p-6 text-center">
+          Aucun paiement enregistré pour cette journée.
+        </p>
+      ) : (
+        <ul
+          aria-label="Encaissements du jour"
+          className="divide-y rounded-xl border bg-card"
+        >
+          {receipts.map(({ order, payment }) => (
+            <li
+              key={payment.id}
+              className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 px-3 py-2 sm:grid-cols-[4rem_minmax(0,1fr)_minmax(8rem,auto)_auto] sm:items-center"
+            >
+              <time
+                dateTime={payment.paidAt}
+                className="col-start-1 row-start-2 text-xs text-muted-foreground sm:row-start-1"
+              >
+                {receiptTime.format(new Date(payment.paidAt))}
+              </time>
+              <Link
+                href={`/orders/${order.id}`}
+                className="col-start-1 row-start-1 flex min-h-11 min-w-0 flex-col justify-center rounded-md hover:underline sm:col-start-2"
+              >
+                <span className="break-words font-medium">
+                  {order.customerName}
+                </span>
+                <span className="break-words text-xs text-muted-foreground">
+                  {order.orderNumber}
+                </span>
+              </Link>
+              <span className="col-start-1 row-start-3 text-xs text-muted-foreground sm:col-start-3 sm:row-start-1 sm:text-sm">
+                {payment.paymentType === "DEPOSIT" ? "Acompte" : "Paiement"} ·{" "}
+                {PAYMENT_METHOD_LABELS[payment.paymentMethod]}
+              </span>
+              <span className="col-start-2 row-start-1 self-center whitespace-nowrap text-right font-semibold tabular-nums sm:col-start-4">
+                {formatPrice(payment.amount)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
     </>
   );
 }
 
-function ModalContent({ data }: { readonly data: DailyPaymentsSummary }) {
-  return (
-    <div className="flex flex-col gap-4 overflow-hidden min-h-0">
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        {[
-          { label: "Commandes", value: String(data.totalOrders) },
-          { label: "Total encaissé", value: formatPrice(data.totalCollected) },
-          { label: "Payées (total)", value: formatPrice(data.fullyPaid) },
-          {
-            label: "Acomptes / partiels",
-            value: formatPrice(data.partiallyPaid),
-          },
-        ].map(({ label, value }, i) => (
-          <div
-            key={label}
-            className="bg-surface-container-low rounded-lg p-3 text-center animate-stat-card-in"
-            style={{ animationDelay: `${i * 60}ms` }}
-          >
-            <p className="text-lg font-bold text-on-surface">{value}</p>
-            <p className="text-xs text-on-surface-variant mt-0.5">{label}</p>
-          </div>
-        ))}
-      </div>
-
-      <div className="overflow-auto flex-1 rounded-lg border border-outline-variant">
-        {data.orders.length === 0 ? (
-          <div className="py-12 text-center text-on-surface-variant text-sm">
-            Aucun paiement enregistré aujourd&apos;hui
-          </div>
-        ) : (
-          <table className="w-full text-sm min-w-[700px]">
-            <thead className="sticky top-0 bg-surface-container-low border-b border-outline-variant">
-              <tr>
-                {[
-                  "Référence",
-                  "Client",
-                  "Montant dû",
-                  "Encaissé",
-                  "Reste",
-                  "Méthode",
-                  "Statut paiement",
-                ].map((h) => (
-                  <th
-                    key={h}
-                    className="px-4 py-3 text-left text-xs font-medium text-on-surface-variant uppercase tracking-wider"
-                  >
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-outline-variant">
-              {data.orders.map((order, i) => (
-                <OrderRow key={order.id} order={order} index={i} />
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
-    </div>
-  );
-}
-
-export function DailyPaymentsModal({ open, onOpenChange }: Props) {
-  const { data, isLoading } = useDailyPayments();
+export function DailyPaymentsModal({
+  open,
+  date,
+  onOpenChange,
+}: {
+  open: boolean;
+  date?: string;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const query = useDailyPayments(date, open);
+  const displayDate = query.data?.date ?? date;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-4xl max-h-[90vh] flex flex-col overflow-hidden duration-200 data-open:slide-in-from-bottom-3 data-closed:slide-out-to-bottom-3">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Euro className="w-5 h-5" />
-            Revenus du jour
-            {data?.date && (
-              <span className="text-sm font-normal text-on-surface-variant ml-1">
-                — {formatDate(data.date)}
-              </span>
-            )}
-          </DialogTitle>
-        </DialogHeader>
-
-        {isLoading && (
-          <div className="flex items-center justify-center py-16">
-            <Loader2 className="w-6 h-6 animate-spin text-on-surface-variant" />
+      <DialogContent
+        showCloseButton={false}
+        className="max-h-[92dvh] overflow-y-auto bg-herbier-canvas p-5 sm:max-w-3xl"
+      >
+        <header className="flex flex-wrap items-start justify-between gap-2">
+          <div className="space-y-2">
+            <DialogTitle className="font-heading text-2xl text-primary">
+              Revenus du jour
+            </DialogTitle>
+            <DialogDescription>
+              {displayDate
+                ? formatDate(displayDate + "T12:00:00", "EEEE d MMMM yyyy")
+                : "Détail des encaissements"}
+            </DialogDescription>
           </div>
-        )}
-
-        {!isLoading && !data && (
-          <div className="py-16 text-center text-on-surface-variant text-sm">
-            Impossible de charger les données
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11 rounded-full"
+            onClick={() => onOpenChange(false)}
+          >
+            Fermer
+          </Button>
+        </header>
+        {query.isPending ? (
+          <div
+            className="grid grid-cols-2 gap-2 sm:grid-cols-4"
+            role="status"
+            aria-label="Chargement des paiements"
+          >
+            {[0, 1, 2, 3].map((key) => (
+              <Skeleton key={key} className="h-20 rounded-xl" />
+            ))}
           </div>
+        ) : query.isError ? (
+          <div className="rounded-xl border bg-card p-4">
+            <p role="alert">Impossible de charger les encaissements.</p>
+            <Button
+              type="button"
+              variant="outline"
+              className="mt-3 min-h-11 rounded-full"
+              onClick={() => query.refetch()}
+            >
+              Réessayer
+            </Button>
+          </div>
+        ) : (
+          query.data && <PaymentJournal data={query.data} />
         )}
-
-        {!isLoading && data && <ModalContent data={data} />}
       </DialogContent>
     </Dialog>
   );

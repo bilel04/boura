@@ -26,6 +26,23 @@ const browser = await chromium.launch();
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   const drafts = [];
+  let paymentJournalLoads = 0;
+  const stats = {
+    today: { date: "2026-12-09", count: 14, orderDelta: 3, revenue: 125.5, delta: 20 },
+    pending: 5, toDeliverToday: 8, lowStockCount: 3, preparing: 2, ready: 1,
+    recentOrders: [order],
+    weeklySales: Array.from({ length: 7 }, (_, index) => ({
+      date: "2026-12-0" + (index + 3), day: ["jeu.", "ven.", "sam.", "dim.", "lun.", "mar.", "mer."][index],
+      orders: index === 6 ? 2 : 0, revenue: index === 6 ? 125.5 : 0,
+    })),
+  };
+  const journal = {
+    date: "2026-12-09", totalCollected: 125.5, fullyPaid: 0, partiallyPaid: 125.5, totalOrders: 1,
+    orders: [{ ...order, paymentLabel: "Partiellement payé", paymentHistory: [
+      { id: "deposit", amount: 80, paidAt: "2026-12-09T09:00:00Z", paymentType: "DEPOSIT", paymentMethod: "CASH" },
+      { id: "card", amount: 45.5, paidAt: "2026-12-09T10:00:00Z", paymentType: "PAYMENT", paymentMethod: "CARD" },
+    ] }],
+  };
   const category = { id: "2c09c5b1-e244-4aa5-a284-73e048666f13", name: "Anniversaire", slug: "anniversaire", isActive: true, bouquetCount: 2 };
   const colors = [{ id: "rose-color", name: "Rose", slug: "rose", hex: "#E9A9B8", displayOrder: 3, isActive: true, bouquetCount: 2 }];
   let categoryDeletes = 0;
@@ -55,6 +72,12 @@ try {
   await page.route("**/fixture-api/**", route => {
     const url = new URL(route.request().url());
     let data = [];
+    if (url.pathname.endsWith("/admin/dashboard/stats")) return route.fulfill({ json: stats });
+    if (url.pathname.endsWith("/admin/orders/daily-payments")) {
+      paymentJournalLoads++;
+      if (url.searchParams.get("date") !== journal.date) return route.fulfill({ status: 400, json: { message: "Date incorrecte" } });
+      return route.fulfill({ json: journal });
+    }
     if (url.pathname.endsWith("/admin/categories")) return route.fulfill({ json: [category] });
     if (url.pathname.endsWith("/admin/categories/" + category.id + "/deactivate-check")) return route.fulfill({
       json: { canDeactivate: false, bouquetCount: 2, message: "Impossible de désactiver cette catégorie : 2 bouquets sont liés à cette catégorie." },
@@ -168,6 +191,26 @@ try {
   await page.locator("#password").fill("Demo-password-123!");
   await page.locator("button[type=submit]").click();
   await page.waitForURL("**/dashboard");
+  await expect(page.getByRole("heading", { name: "Tableau de bord" })).toBeVisible();
+  const pendingKpi = page.locator("dl > div").filter({ hasText: "En attente" });
+  await expect(pendingKpi).toContainText("5");
+  await expect(page.getByText("3 de plus qu’hier", { exact: true })).toBeVisible();
+  await expect(page.getByRole("table").getByText(order.customerName)).toBeVisible();
+  await mkdir("pilot-captures", { recursive: true });
+  await page.screenshot({ path: "pilot-captures/tableau-de-bord-bureau.png", fullPage: true });
+  expect(paymentJournalLoads).toBe(0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole("list", { name: "Commandes récentes sur mobile" })).toContainText(order.customerName);
+  await page.getByRole("button", { name: "Voir le détail des revenus" }).click();
+  const revenue = page.getByRole("dialog", { name: "Revenus du jour" });
+  await expect(revenue.getByRole("list", { name: "Encaissements du jour" }).getByRole("listitem")).toHaveCount(2);
+  await expect(revenue.locator("dl")).toContainText("125,500 TND");
+  await expect(revenue).toContainText("Paiement · Carte");
+  await expect(revenue).toContainText("Acompte · Espèces");
+  expect(paymentJournalLoads).toBe(1);
+  await page.screenshot({ path: "pilot-captures/revenus-mobile.png" });
+  await revenue.getByRole("button", { name: "Fermer" }).click();
+  await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(origin + "/orders");
   await expect(page.getByRole("table").getByText(order.customerName)).toBeVisible();
   await mkdir("pilot-captures", { recursive: true });

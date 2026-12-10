@@ -228,9 +228,11 @@ export interface CreateDraftOrderDto {
 // ─── Dashboard KPIs ──────────────────────────────────────────────────────────
 
 export interface DailyStats {
+  date?: string;
   count: number;
+  orderDelta?: number;
   revenue: number;
-  delta: number; // % vs yesterday
+  delta: number | null; // % vs yesterday
 }
 
 export interface DashboardStats {

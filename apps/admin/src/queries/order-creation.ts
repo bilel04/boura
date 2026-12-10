@@ -9,7 +9,7 @@ import type {
   Order,
 } from "@/types";
 import { orderPaymentsService, ordersService } from "@/services/orders";
-import { orderKeys } from "./orders";
+import { dashboardKeys, orderKeys } from "./orders";
 import { paymentKeys } from "./payments";
 
 // ─── Flux 1 : DRAFT ───────────────────────────────────────────────────────────
@@ -20,14 +20,19 @@ export function useCreateDraftOrder() {
     mutationFn: ordersService.createDraft,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [...orderKeys.all, "list"] });
+      queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
     },
   });
 }
 
 export function useReservationDeposit() {
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ orderId, dto }: { orderId: string; dto: CreateDepositDto }) =>
       orderPaymentsService.recordDeposit(orderId, dto),
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
+    },
   });
 }
 
@@ -44,6 +49,7 @@ export function useCreateOrder() {
     mutationFn: (dto) => ordersService.createDraft(dto),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [...orderKeys.all, "list"] });
+      queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
     },
   });
 }
@@ -72,6 +78,7 @@ export function useCreateWalkInOrder() {
     mutationFn: (dto) => ordersService.createWalkIn(dto),
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: [...orderKeys.all, "list"] });
+      queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
     },
   });
 }
@@ -82,6 +89,7 @@ export function useConfirmDraftWithItems(orderId: string) {
     mutationFn: (dto) => ordersService.confirmDraftWithItems(orderId, dto),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [...orderKeys.all, "list"] });
+      queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
       queryClient.invalidateQueries({ queryKey: orderKeys.detail(orderId) });
       queryClient.invalidateQueries({ queryKey: paymentKeys.byOrder(orderId) });
     },
