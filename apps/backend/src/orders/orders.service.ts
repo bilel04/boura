@@ -1027,7 +1027,7 @@ export class OrdersService {
       .createQueryBuilder('payment')
       .innerJoinAndSelect('payment.order', 'order')
       .where(`payment.paid_at >= ${utcStartOfShopDaySql(':date')}`, { date: dateStr })
-      .andWhere(`payment.paid_at < ${utcStartOfShopDaySql(':date::date + 1')}`)
+      .andWhere(`payment.paid_at < ${utcStartOfShopDaySql('CAST(:date AS date) + 1')}`)
       .andWhere('order.status != :cancelled', {
         cancelled: OrderStatus.CANCELLED,
       })
@@ -1081,8 +1081,9 @@ export class OrdersService {
       }
 
       // Somme des montants encaissés sur cette commande
-      const paidAmount = orderPayments.reduce(
-        (sum, p) => sum + Number(p.amount) - Number(p.discountAmount ?? 0),
+      const paidCents = orderPayments.reduce(
+        (sum, payment) => sum + Math.round(Number(payment.amount) * 100)
+          - Math.round(Number(payment.discountAmount ?? 0) * 100),
         0,
       );
 
@@ -1101,7 +1102,7 @@ export class OrdersService {
         paymentType: lastPayment.paymentType,
         totalAmount: Number(order.totalAmount),
         finalAmount,
-        paidAmount,
+        paidAmount: paidCents / 100,
         depositAmount: Number(order.depositAmount),
         remainingAmount,
         paymentLabel,
@@ -1124,18 +1125,18 @@ export class OrdersService {
 
     const fullyPaid = mappedOrders
       .filter((o) => o.paymentLabel === 'Payé')
-      .reduce((sum, o) => sum + o.paidAmount, 0);
+      .reduce((sum, o) => sum + Math.round(o.paidAmount * 100), 0);
 
     const partiallyPaid = mappedOrders
       .filter((o) => o.paymentLabel !== 'Payé')
-      .reduce((sum, o) => sum + o.paidAmount, 0);
+      .reduce((sum, o) => sum + Math.round(o.paidAmount * 100), 0);
 
     const result: DailyPaymentsSummaryDto = {
       date: dateStr,
       totalOrders: mappedOrders.length,
-      totalCollected: fullyPaid + partiallyPaid,
-      fullyPaid,
-      partiallyPaid,
+      totalCollected: (fullyPaid + partiallyPaid) / 100,
+      fullyPaid: fullyPaid / 100,
+      partiallyPaid: partiallyPaid / 100,
       orders: mappedOrders,
     };
 
