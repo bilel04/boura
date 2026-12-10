@@ -103,7 +103,8 @@ export function ShopInfoFields({
               [help && `${id}-help`, error && `${id}-error`]
                 .filter(Boolean)
                 .join(" ") || undefined,
-            className: "min-h-11 scroll-mb-28 border-herbier-field",
+            className:
+              "min-h-11 scroll-mb-[var(--settings-actions-height,4.5rem)] border-herbier-field",
           };
           return (
             <div

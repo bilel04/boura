@@ -801,7 +801,14 @@ try {
   });
   await expect.poll(saveVisibleVertically).toBe(true);
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight / 2));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
   await expect.poll(saveVisibleVertically).toBe(true);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect.poll(async () => {
+    const fieldBottom = await announcement.evaluate(field => field.getBoundingClientRect().bottom);
+    const barTop = await saveSettings.evaluate(button => button.parentElement.getBoundingClientRect().top);
+    return fieldBottom <= barTop;
+  }).toBe(true);
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth === window.innerWidth)).toBe(true);
   await calculationWindow.fill("0");
   await shopEmail.fill("incomplet");
