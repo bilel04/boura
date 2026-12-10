@@ -795,6 +795,21 @@ try {
   const saveSettings = page.getByRole("button", { name: "Enregistrer les réglages" });
   await expect(announcement).toHaveValue("Boura 2 ouvre fin décembre.");
   await expect(saveSettings).toBeDisabled();
+  const saveVisibleVertically = () => saveSettings.evaluate(button => {
+    const rect = button.getBoundingClientRect();
+    return rect.top >= 0 && rect.bottom <= window.innerHeight;
+  });
+  await expect.poll(saveVisibleVertically).toBe(true);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight / 2));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  await expect.poll(saveVisibleVertically).toBe(true);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect.poll(async () => {
+    const fieldBottom = await announcement.evaluate(field => field.getBoundingClientRect().bottom);
+    const barTop = await saveSettings.evaluate(button => button.parentElement.getBoundingClientRect().top);
+    return fieldBottom <= barTop;
+  }).toBe(true);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth === window.innerWidth)).toBe(true);
   await calculationWindow.fill("0");
   await shopEmail.fill("incomplet");
   await expect(calculationWindow).toHaveAttribute("aria-invalid", "true");
@@ -823,6 +838,20 @@ try {
   await page.setViewportSize({ width: 834, height: 1112 });
   await capture(page, "reglages-tablette.png", true);
   await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const settingsHeading = page.getByRole("heading", { name: "Réglages", exact: true });
+  await expect.poll(async () => {
+    const title = await settingsHeading.boundingBox();
+    const button = await saveSettings.boundingBox();
+    return button.y < title.y + title.height && title.y < button.y + button.height && button.x > title.x;
+  }).toBe(true);
+  const catalogueFields = await Promise.all([
+    page.getByLabel("Durée du badge « Nouveau » (jours)").boundingBox(),
+    page.getByLabel("Seuil de popularité (commandes)").boundingBox(),
+    calculationWindow.boundingBox(),
+  ]);
+  expect(catalogueFields[0].x).toBeLessThan(catalogueFields[1].x);
+  expect(catalogueFields[1].x).toBeLessThan(catalogueFields[2].x);
   await capture(page, "reglages-bureau.png", true);
   await calculationWindow.fill("60");
   const goToDashboard = page.getByRole("link", { name: "Tableau de bord", exact: true });
