@@ -163,6 +163,24 @@ try {
     id: "winter", name: "Jasmin d’hiver", description: "Bouquet de fleurs de saison", effectivePrice: 75, compareAtPrice: 95,
     category, categoryId: category.id, sameDayDelivery: true, status: "available", compositions: [],
   }];
+  catalog.push(...[
+    ["Rose éternelle", 120, "out_of_stock", "Rose rouge"],
+    ["Soleil de Djerba", 65, "available", "Gerbera"],
+    ["Lys royal", 150, "on_order", "Lys oriental"],
+    ["Douceur rose", 75, "available", "Rose blanche"],
+    ["Brise marine", 85, "available", "Gypsophile"],
+    ["Matin clair", 40, "available", "Gerbera"],
+    ["Rose des sables", 78, "out_of_stock", "Rose rouge"],
+    ["Floraison", 89, "available", "Lys oriental"],
+    ["Fleur de sel", 80, "available", "Rose blanche"],
+    ["Matin de jasmin", 95, "available", "Gypsophile"],
+    ["Jardin d’hiver", 60, "on_order", "Rose rouge"],
+  ].map(([name, effectivePrice, status, productName], index) => ({
+    id: `bouquet-fixture-${index}`, name, effectivePrice, status,
+    description: `Bouquet de ${productName.toLowerCase()}`, category,
+    sameDayDelivery: status === "available",
+    compositions: [{ quantity: 7, product: { name: productName, price: 2.5 } }],
+  })));
   const bouquetWrites = [];
   let product = { id: "rose", name: "Rose rouge", description: "Tige 50 cm", unit: "TIGE", stockQuantity: 18, maxStock: 200, stockAlertThreshold: 30, price: 2.5, isAvailable: true };
   const uncappedProduct = { ...product, id: "eucalyptus", name: "Eucalyptus", stockQuantity: 40, maxStock: null };
@@ -275,12 +293,20 @@ try {
         bouquetWrites.push(body);
         const created = { ...body, id: "created", category, effectivePrice: body.price,
           compositions: body.compositions.map((line, index) => ({ ...line, id: String(index), product: { name: "Rose rouge", price: 2.5 } })) };
-        catalog.push(created);
+        catalog.unshift(created);
         return new Promise(resolve => setTimeout(resolve, 220)).then(() => route.fulfill({ json: created }));
       }
-      const search = url.searchParams.get("search");
-      const items = search ? catalog.filter(item => item.name.toLowerCase().includes(search.toLowerCase())) : catalog;
-      return route.fulfill({ json: { data: items, total: items.length, totalPages: 1, page: 1, limit: 10 } });
+      const search = url.searchParams.get("search")?.toLowerCase();
+      const status = url.searchParams.get("status");
+      const page = Number(url.searchParams.get("page") ?? 1);
+      const limit = Number(url.searchParams.get("limit") ?? 10);
+      const items = catalog.filter(item =>
+        (!search || item.name.toLowerCase().includes(search)) && (!status || item.status === status));
+      const start = (page - 1) * limit;
+      return route.fulfill({ json: {
+        data: items.slice(start, start + limit), total: items.length,
+        totalPages: Math.ceil(items.length / limit), page, limit,
+      } });
     }
     if (url.pathname.endsWith("/admin/products/stats")) {
       const items = [product, uncappedProduct, ...stockSamples];
@@ -774,15 +800,49 @@ try {
   await expect(history).toContainText("+100");
   expect(restocks).toEqual([{ operation: "ADD", quantity: 100 }]);
 
-  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.setViewportSize({ width: 1280, height: 960 });
   await page.goto(origin + "/bouquets");
+  const newBouquet = page.getByRole("button", { name: "Nouveau bouquet", exact: true });
+  const bouquetHeading = page.getByRole("heading", { name: "Bouquets", level: 1 });
+  await expect.poll(async () => {
+    const title = await bouquetHeading.boundingBox();
+    const action = await newBouquet.boundingBox();
+    return title && action && action.x > title.x + title.width &&
+      action.y < title.y + title.height && action.y + action.height > title.y;
+  }).toBe(true);
   const catalogTable = page.getByRole("table");
   await expect(catalogTable).toContainText("75,000 TND");
   await expect(catalogTable).toContainText("95,000 TND");
+  const bouquetPages = page.getByRole("navigation", { name: "Pages des bouquets" });
+  await expect(bouquetPages.getByRole("button", { name: "Page 1", exact: true })).toHaveAttribute("aria-current", "page");
   await capture(page, "bouquets-bureau.png", true);
+  await bouquetPages.getByRole("button", { name: "Page 2", exact: true }).click();
+  await expect(catalogTable).toContainText("Jardin d’hiver");
+  await expect(bouquetPages.getByRole("button", { name: "Page 2", exact: true })).toHaveAttribute("aria-current", "page");
+  await bouquetPages.getByRole("button", { name: "Page précédente", exact: true }).click();
+  await expect(catalogTable).toContainText("Jasmin d’hiver");
+  await page.evaluate(() => window.scrollTo(0, 0));
   await page.setViewportSize({ width: 390, height: 844 });
   const cards = page.getByRole("list", { name: "Catalogue des bouquets" });
   await expect(cards).toContainText("Jasmin d’hiver");
+  await expect.poll(() => newBouquet.evaluate(button => {
+    const rect = button.getBoundingClientRect();
+    return rect.bottom > window.innerHeight - 24 && rect.bottom <= window.innerHeight;
+  })).toBe(true);
+  await capture(page, "bouquets-mobile.png");
+  await page.setViewportSize({ width: 320, height: 680 });
+  await expectWithinViewport(newBouquet);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth === window.innerWidth)).toBe(true);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const bouquetFiltersButton = page.getByRole("button", { name: "Filtres", exact: true });
+  await bouquetFiltersButton.click();
+  const bouquetFilters = page.getByRole("group", { name: "Disponibilité des bouquets" });
+  await bouquetFilters.getByRole("button", { name: "Sur commande", exact: true }).click();
+  await expect(cards).toContainText("Lys royal");
+  await expect(cards.getByText("Jasmin d’hiver", { exact: true })).toHaveCount(0);
+  await bouquetFilters.getByRole("button", { name: "Tous", exact: true }).click();
+  await expect(cards).toContainText("Jasmin d’hiver");
+  await bouquetFiltersButton.click();
   await page.getByRole("textbox", { name: "Rechercher un bouquet" }).fill("tulipe");
   await expect(page.getByRole("heading", { name: "Aucun résultat" })).toBeVisible();
   await page.getByRole("button", { name: "Réinitialiser les filtres" }).click();

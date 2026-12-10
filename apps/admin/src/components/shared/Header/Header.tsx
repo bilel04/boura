@@ -20,7 +20,12 @@ const boutiqueDate = new Intl.DateTimeFormat("fr-FR", {
 export function AdminHeader() {
   const pathname = usePathname();
 
-  if (pathname === "/orders" || pathname === "/inventory") return null;
+  if (
+    pathname === "/orders" ||
+    pathname === "/inventory" ||
+    pathname === "/bouquets"
+  )
+    return null;
 
   return (
     <Header title={pathname === "/dashboard" ? "Tableau de bord" : undefined} />

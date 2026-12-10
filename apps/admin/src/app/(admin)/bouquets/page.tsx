@@ -1,3 +1,4 @@
+import { Header } from "@/components/shared/Header/Header";
 import { BouquetsFallback } from "@/components/shared/Bouquet/BouquetsFallback";
 import { BouquetsSkeleton } from "@/components/shared/Bouquet/BouquetsSkeleton";
 import { BouquetsView } from "@/components/shared/Bouquet/BouquetsView";
@@ -11,12 +12,19 @@ export const metadata = {
 
 export default function BouquetsPage() {
   return (
-    <main className="min-w-0 bg-herbier-canvas p-4 sm:p-6">
-      <ErrorBoundary FallbackComponent={BouquetsFallback}>
-        <Suspense fallback={<BouquetsSkeleton />}>
-          <BouquetsView />
-        </Suspense>
-      </ErrorBoundary>
-    </main>
+    <ErrorBoundary FallbackComponent={BouquetsFallback}>
+      <Suspense
+        fallback={
+          <>
+            <Header title="Bouquets" />
+            <main className="bg-herbier-canvas px-4 pt-2 sm:px-6">
+              <BouquetsSkeleton />
+            </main>
+          </>
+        }
+      >
+        <BouquetsView />
+      </Suspense>
+    </ErrorBoundary>
   );
 }
