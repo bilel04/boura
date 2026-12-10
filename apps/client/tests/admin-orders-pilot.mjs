@@ -331,6 +331,8 @@ try {
   await page.locator("button[type=submit]").click();
   await page.waitForURL("**/dashboard");
   await expect(page.getByRole("heading", { name: "Tableau de bord" })).toBeVisible();
+  const revenueKpi = page.locator("dl > div").filter({ hasText: "Revenus du jour" });
+  await expect(revenueKpi).toHaveCSS("background-color", "rgb(247, 220, 227)");
   const pendingKpi = page.locator("dl > div").filter({ hasText: "En attente" });
   await expect(pendingKpi).toContainText("5");
   await expect(page.getByText("3 de plus qu’hier", { exact: true })).toBeVisible();

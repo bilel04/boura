@@ -240,7 +240,7 @@ export default function DashboardPage() {
         stats && (
           <>
             <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border xl:grid-cols-5">
-              <div className="col-span-2 min-w-0 bg-secondary-fixed/65 p-4 xl:order-2 xl:col-span-1">
+              <div className="col-span-2 min-w-0 bg-[var(--secondary-container)] p-4 xl:order-2 xl:col-span-1">
                 <dt className="text-sm text-muted-foreground">
                   Revenus du jour
                 </dt>
@@ -309,7 +309,7 @@ export default function DashboardPage() {
                     <Button
                       asChild
                       variant="link"
-                      className="h-auto min-h-11 justify-start whitespace-normal px-0 text-left text-tertiary"
+                      className="h-auto min-h-11 justify-start gap-1 whitespace-normal px-0 text-left text-xs text-tertiary"
                     >
                       <Link href="/inventory?lowStock=true">
                         <TriangleAlert aria-hidden className="size-4" /> À
