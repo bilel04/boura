@@ -258,7 +258,14 @@ function Confirmation({
           {step === 1 ? (
             <Step3Items
               watch={form.watch}
-              setValue={form.setValue}
+              setValue={(name, value, options) =>
+                form.setValue(name, value, {
+                  ...options,
+                  shouldValidate:
+                    options?.shouldValidate ??
+                    Boolean(form.formState.errors.items),
+                })
+              }
               errors={form.formState.errors}
               onBack={close}
               onNext={next}

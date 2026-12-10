@@ -465,6 +465,7 @@ try {
   await expect(confirmationPage.getByText("Ajoutez au moins un article")).toBeVisible();
   await confirmationPage.getByRole("textbox", { name: "Rechercher un bouquet" }).fill("lys");
   await confirmationPage.getByRole("button", { name: /Lys royal.*75,000/ }).click();
+  await expect(confirmationPage.getByText("Ajoutez au moins un article")).toBeHidden();
   await confirmationPage.getByRole("button", { name: "Augmenter la quantité de Lys royal" }).click();
   await page.setViewportSize({ width: 1440, height: 1000 });
   await capture(page, "confirmation-articles-bureau.png");
