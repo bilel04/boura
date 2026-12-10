@@ -19,18 +19,23 @@ const DailyPaymentsModal = dynamic(
   { ssr: false },
 );
 
-const orderTime = new Intl.DateTimeFormat("fr-TN", {
+const chartAmount = new Intl.NumberFormat("fr-FR", {
+  maximumFractionDigits: 3,
+});
+
+const orderTime = new Intl.DateTimeFormat("fr-FR", {
   timeZone: "Africa/Tunis",
   day: "numeric",
   month: "short",
   hour: "2-digit",
   minute: "2-digit",
+  hourCycle: "h23",
 });
 
 function WeeklySales({ days }: { days: WeeklySale[] }) {
   const max = Math.max(0, ...days.map((day) => day.revenue));
   const total =
-    days.reduce((sum, day) => sum + Math.round(day.revenue * 100), 0) / 100;
+    days.reduce((sum, day) => sum + Math.round(day.revenue * 1000), 0) / 1000;
   const first = days.at(0);
   const last = days.at(-1);
 
@@ -44,7 +49,7 @@ function WeeklySales({ days }: { days: WeeklySale[] }) {
           Ventes de la semaine
         </h2>
         {first && last && (
-          <p className="text-sm text-muted-foreground">
+          <p className="hidden text-sm text-muted-foreground sm:block">
             {formatDate(first.date + "T12:00:00", "d MMM")} –{" "}
             {formatDate(last.date + "T12:00:00", "d MMM")} ·{" "}
             <strong className="text-primary">{formatPrice(total)}</strong>{" "}
@@ -54,34 +59,42 @@ function WeeklySales({ days }: { days: WeeklySale[] }) {
       </div>
       <ul
         aria-label="Encaissements sur sept jours"
-        className="mt-5 grid grid-cols-7 gap-1.5 sm:gap-4"
+        className="mt-4 grid grid-cols-7 gap-1.5 sm:mt-9 sm:gap-4"
       >
         {days.map((day) => (
           <li
             key={day.date}
             aria-current={day.date === last?.date ? "date" : undefined}
-            className="flex min-w-0 flex-col items-center gap-2"
+            className="flex min-w-0 flex-col items-center gap-1.5"
           >
             <span className="sr-only">
               {formatDate(day.date + "T12:00:00", "EEEE d MMMM")} ·{" "}
               {formatPrice(day.revenue)}
             </span>
             <div
-              className="flex h-24 w-full max-w-24 items-end border-b sm:h-32"
+              className="flex h-20 w-full max-w-14 items-end sm:h-28"
               aria-hidden
             >
               <div
-                className={`w-full rounded-t-xl ${day.date === last?.date ? "bg-primary" : "bg-primary/40"}`}
+                className={`relative w-full rounded-t-full ${day.date === last?.date ? "bg-primary" : "bg-primary/35"}`}
                 style={{
                   height: `${max > 0 ? Math.max(0, day.revenue / max) * 100 : 0}%`,
                 }}
-              />
+              >
+                <span className="absolute bottom-full left-1/2 mb-1 hidden -translate-x-1/2 whitespace-nowrap text-xs text-muted-foreground tabular-nums sm:block">
+                  {chartAmount.format(day.revenue)}
+                </span>
+              </div>
             </div>
             <span
               aria-hidden
               className={`text-xs ${day.date === last?.date ? "font-semibold text-primary" : "text-muted-foreground"}`}
             >
-              {day.day}
+              {day.day.replace(/\.$/, "")}
+              <span className="hidden sm:inline">
+                {" "}
+                {Number(day.date.slice(-2))}
+              </span>
             </span>
           </li>
         ))}
@@ -93,15 +106,18 @@ function WeeklySales({ days }: { days: WeeklySale[] }) {
 function RecentOrders({ orders }: { orders: DashboardStats["recentOrders"] }) {
   return (
     <section
-      className="min-w-0 rounded-2xl border bg-card"
+      className="min-w-0 lg:rounded-2xl lg:border lg:bg-card"
       aria-labelledby="recent-orders"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 p-4 sm:p-5">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 lg:mb-0 lg:px-5 lg:py-2">
         <h2 id="recent-orders" className="font-heading text-xl text-primary">
           Commandes récentes
         </h2>
-        <Button asChild variant="outline" className="min-h-11 rounded-full">
-          <Link href="/orders">Toutes les commandes</Link>
+        <Button asChild variant="link" className="min-h-11 px-0">
+          <Link href="/orders">
+            Toutes les commandes
+            <ArrowRight aria-hidden className="size-4" />
+          </Link>
         </Button>
       </div>
       {orders.length === 0 ? (
@@ -112,13 +128,13 @@ function RecentOrders({ orders }: { orders: DashboardStats["recentOrders"] }) {
         <>
           <ul
             aria-label="Commandes récentes sur mobile"
-            className="divide-y border-t lg:hidden"
+            className="grid gap-2.5 lg:hidden"
           >
             {orders.map((order) => (
-              <li key={order.id} className="p-4">
+              <li key={order.id}>
                 <Link
                   href={`/orders/${order.id}`}
-                  className="grid min-h-11 gap-2 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="grid min-h-11 gap-2 rounded-xl border bg-card p-3 hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <div className="flex flex-wrap justify-between gap-2">
                     <p className="break-words font-semibold">
@@ -135,41 +151,43 @@ function RecentOrders({ orders }: { orders: DashboardStats["recentOrders"] }) {
                   </p>
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <OrderStatusBadge status={order.status} />
-                    <span className="text-sm font-medium text-primary">
-                      Ouvrir
+                    <span className="inline-flex items-center gap-1 text-sm font-medium text-primary">
+                      Ouvrir <ArrowRight aria-hidden className="size-4" />
                     </span>
                   </div>
                 </Link>
               </li>
             ))}
           </ul>
-          <div className="hidden overflow-x-auto border-t lg:block">
+          <div className="hidden overflow-x-auto lg:block">
             <table className="w-full text-left text-sm">
-              <thead className="bg-muted/60">
+              <thead className="border-b text-xs text-muted-foreground">
                 <tr>
-                  {["Référence", "Client", "Date", "Montant", "Statut"].map(
-                    (label) => (
-                      <th
-                        key={label}
-                        scope="col"
-                        className="px-4 py-3 font-medium"
-                      >
-                        {label}
-                      </th>
-                    ),
-                  )}
+                  <th scope="col" className="px-4 py-2 font-medium">
+                    Référence
+                  </th>
+                  <th scope="col" className="px-4 py-2 font-medium">
+                    Client
+                  </th>
+                  <th scope="col" className="px-4 py-2 font-medium">
+                    Date
+                  </th>
+                  <th scope="col" className="px-4 py-2 text-right font-medium">
+                    Montant
+                  </th>
+                  <th scope="col" className="px-4 py-2 font-medium">
+                    Statut
+                  </th>
+                  <th scope="col">
+                    <span className="sr-only">Action</span>
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y">
                 {orders.map((order) => (
                   <tr key={order.id}>
-                    <td className="px-4">
-                      <Link
-                        href={`/orders/${order.id}`}
-                        className="inline-flex min-h-11 items-center whitespace-nowrap font-medium text-primary underline-offset-4 hover:underline"
-                      >
-                        {order.orderNumber}
-                      </Link>
+                    <td className="whitespace-nowrap px-4 font-semibold text-primary">
+                      {order.orderNumber}
                     </td>
                     <td className="px-4 py-3">
                       <p className="font-medium">{order.customerName}</p>
@@ -180,12 +198,26 @@ function RecentOrders({ orders }: { orders: DashboardStats["recentOrders"] }) {
                     <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
                       {orderTime.format(new Date(order.createdAt))}
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3 font-semibold tabular-nums">
+                    <td className="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums">
                       {order.status === "DRAFT" ? "≈ " : ""}
                       {formatPrice(order.finalAmount ?? order.totalAmount)}
                     </td>
                     <td className="px-4 py-3">
                       <OrderStatusBadge status={order.status} />
+                    </td>
+                    <td className="pr-3">
+                      <Button
+                        asChild
+                        variant="ghost"
+                        className="size-11 rounded-full text-primary"
+                      >
+                        <Link
+                          href={`/orders/${order.id}`}
+                          aria-label={`Ouvrir la commande ${order.orderNumber}`}
+                        >
+                          <ArrowRight aria-hidden className="size-4" />
+                        </Link>
+                      </Button>
                     </td>
                   </tr>
                 ))}
@@ -207,12 +239,7 @@ export default function DashboardPage() {
   const TrendIcon = difference && difference > 0 ? ArrowUp : ArrowDown;
 
   return (
-    <main className="min-w-0 space-y-5 bg-herbier-canvas p-4 sm:p-6">
-      {stats?.today.date && (
-        <p className="text-sm text-muted-foreground md:hidden">
-          {formatDate(stats.today.date + "T12:00:00", "EEEE d MMMM yyyy")}
-        </p>
-      )}
+    <main className="min-w-0 space-y-3 bg-herbier-canvas px-4 pt-2 pb-6 sm:px-6">
       {query.isPending ? (
         <div
           className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5"
@@ -239,7 +266,7 @@ export default function DashboardPage() {
       ) : (
         stats && (
           <>
-            <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border xl:grid-cols-5">
+            <dl className="grid grid-cols-2 gap-2.5 [&>div]:rounded-xl [&>div]:border xl:grid-cols-5 xl:gap-px xl:overflow-hidden xl:rounded-xl xl:border xl:bg-border xl:[&>div]:rounded-none xl:[&>div]:border-0">
               <div className="col-span-2 min-w-0 bg-[var(--secondary-container)] p-4 xl:order-2 xl:col-span-1">
                 <dt className="text-sm text-muted-foreground">
                   Revenus du jour
@@ -296,8 +323,13 @@ export default function DashboardPage() {
                 <dd className="mt-1 font-heading text-2xl text-primary tabular-nums">
                   {stats.toDeliverToday}
                 </dd>
+                <dd className="mt-2 text-sm text-muted-foreground">
+                  Commandes
+                </dd>
               </div>
-              <div className="min-w-0 bg-card p-4 xl:order-5">
+              <div
+                className={`min-w-0 p-4 xl:order-5 xl:bg-card ${stats.lowStockCount > 0 ? "bg-amber-50" : "bg-card"}`}
+              >
                 <dt className="text-sm text-muted-foreground">Stock faible</dt>
                 <dd
                   className={`mt-1 font-heading text-2xl tabular-nums ${stats.lowStockCount > 0 ? "text-tertiary" : "text-primary"}`}
