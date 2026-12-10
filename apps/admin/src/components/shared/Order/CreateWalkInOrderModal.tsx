@@ -26,7 +26,7 @@ import type {
 import { zodResolver } from "@hookform/resolvers/zod";
 import { addDays } from "date-fns";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useRef, useState, type RefObject } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -73,13 +73,14 @@ function Field({
 interface ModalProps {
   readonly open: boolean;
   readonly onClose: () => void;
+  readonly triggerRef: RefObject<HTMLButtonElement | null>;
 }
 
-export function CreateWalkInOrderModal({ open, onClose }: ModalProps) {
-  return open ? <WalkInOrder onClose={onClose} /> : null;
+export function CreateWalkInOrderModal({ open, ...props }: ModalProps) {
+  return open ? <WalkInOrder {...props} /> : null;
 }
 
-function WalkInOrder({ onClose }: Pick<ModalProps, "onClose">) {
+function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
   const router = useRouter();
   const [step, setStep] = useState(0);
   const [paymentStatus, setPaymentStatus] = useState<PaymentStatus>("PENDING");
@@ -247,6 +248,7 @@ function WalkInOrder({ onClose }: Pick<ModalProps, "onClose">) {
       }}
     >
       <DialogContent
+        restoreFocusTo={triggerRef}
         showCloseButton={false}
         className="max-h-[92dvh] overflow-y-auto bg-herbier-canvas p-5 sm:max-w-4xl sm:p-7"
       >

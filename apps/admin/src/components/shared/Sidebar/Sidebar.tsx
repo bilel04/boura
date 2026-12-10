@@ -56,14 +56,15 @@ export function Sidebar() {
       )}
 
       <aside
+        id="admin-sidebar"
         className={`
           fixed top-0 left-0 h-full z-40
           w-4/5 max-w-xs lg:w-64
           bg-surface-container-lowest border-r border-outline-variant
           flex flex-col
           transition-transform duration-300 ease-in-out
-          lg:translate-x-0
-          ${isOpen ? "translate-x-0" : "-translate-x-full"}
+          lg:visible lg:translate-x-0
+          ${isOpen ? "visible translate-x-0" : "invisible -translate-x-full"}
         `}
       >
         {/* Logo + close button */}
@@ -99,7 +100,7 @@ export function Sidebar() {
         </div>
 
         {/* Nav */}
-        <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
+        <nav aria-label="Navigation du backoffice" className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
           {NAV_ITEMS.filter((item) => !item.adminOnly || session?.user?.role === "ADMIN").map((item) => {
             const isActive =
               pathname === item.href || pathname.startsWith(item.href + "/");
@@ -108,17 +109,18 @@ export function Sidebar() {
               <Link
                 key={item.href}
                 href={item.href}
+                aria-current={isActive ? "page" : undefined}
                 onClick={close}
                 onNavigate={(event) => {
                   if (!isActive && confirmLeave?.(() => router.push(item.href))) event.preventDefault();
                 }}
-                className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
+                className={`flex min-h-11 items-center gap-3 rounded-full px-3 py-2.5 text-sm font-medium transition-colors ${
                   isActive
-                    ? "bg-primary-container text-on-primary-container"
+                    ? "bg-[var(--secondary-container)] text-primary"
                     : "text-on-surface-variant hover:bg-surface-container hover:text-on-surface"
                 }`}
               >
-                <item.icon className="w-5 h-5 flex-shrink-0" />
+                <item.icon aria-hidden className="w-5 h-5 flex-shrink-0" />
                 {item.label}
               </Link>
             );

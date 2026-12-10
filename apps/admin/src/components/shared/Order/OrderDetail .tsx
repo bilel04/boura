@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { OrderPaymentsPanel } from "./OrderPaymentsPanel";
 import { OrderStatusTimeline } from "./OrderStatusTimeline";
 import { OrderStatusBadge } from "./StatusBadge";
@@ -49,6 +49,7 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
   const router = useRouter();
   const [modalOpen, setModalOpen] = useState(false);
   const [confirmModalOpen, setConfirmModalOpen] = useState(false);
+  const confirmTrigger = useRef<HTMLButtonElement>(null);
   const { data: order, isLoading, isError, error, refetch } = useOrder(orderId);
 
   if (isLoading) return <OrderDetailSkeleton />;
@@ -127,6 +128,7 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
 
         {order.status === "DRAFT" ? (
           <Button
+            ref={confirmTrigger}
             onClick={() => setConfirmModalOpen(true)}
             className="w-full sm:w-auto hover:bg-primary-container transition-colors"
           >
@@ -307,6 +309,7 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
       <ConfirmDraftModal
         order={order}
         open={confirmModalOpen}
+        triggerRef={confirmTrigger}
         onClose={() => setConfirmModalOpen(false)}
       />
     </>

@@ -15,7 +15,7 @@ import {
 } from "@/schemas/order.schema";
 import type { Order } from "@/types";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent, type RefObject } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { Step3Items } from "./Step3Items";
@@ -23,6 +23,7 @@ import { Step3Items } from "./Step3Items";
 interface ConfirmDraftModalProps {
   readonly open: boolean;
   readonly onClose: () => void;
+  readonly triggerRef: RefObject<HTMLButtonElement | null>;
   readonly order: Order;
 }
 
@@ -31,17 +32,17 @@ const inputClass =
 
 export function ConfirmDraftModal({
   open,
-  onClose,
-  order,
+  ...props
 }: ConfirmDraftModalProps) {
   return open ? (
-    <Confirmation key={order.id} order={order} onClose={onClose} />
+    <Confirmation key={props.order.id} {...props} />
   ) : null;
 }
 
 function Confirmation({
   onClose,
   order,
+  triggerRef,
 }: Omit<ConfirmDraftModalProps, "open">) {
   const [step, setStep] = useState(1);
   const [paymentMode, setPaymentMode] = useState("none");
@@ -156,6 +157,7 @@ function Confirmation({
       }}
     >
       <DialogContent
+        restoreFocusTo={triggerRef}
         showCloseButton={false}
         className="max-h-[92dvh] overflow-y-auto bg-herbier-canvas p-5 sm:max-w-4xl sm:p-7"
       >

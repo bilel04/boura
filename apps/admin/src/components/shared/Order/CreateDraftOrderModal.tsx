@@ -10,7 +10,7 @@ import { depositSchema, orderSchema, type OrderFormValues } from "@/schemas/orde
 import { zodResolver } from "@hookform/resolvers/zod";
 import { addDays } from "date-fns";
 import { useRouter } from "next/navigation";
-import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
@@ -27,13 +27,17 @@ function Field({ label, children, error }: { label: string; children: ReactNode;
   );
 }
 
-interface ModalProps { open: boolean; onClose: () => void }
-
-export function CreateDraftOrderModal({ open, onClose }: ModalProps) {
-  return open ? <Reservation onClose={onClose} /> : null;
+interface ModalProps {
+  open: boolean;
+  onClose: () => void;
+  triggerRef: RefObject<HTMLButtonElement | null>;
 }
 
-function Reservation({ onClose }: Pick<ModalProps, "onClose">) {
+export function CreateDraftOrderModal({ open, ...props }: ModalProps) {
+  return open ? <Reservation {...props} /> : null;
+}
+
+function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
   const router = useRouter();
   const [step, setStep] = useState(0);
   const [withDeposit, setWithDeposit] = useState(false);
@@ -114,7 +118,7 @@ function Reservation({ onClose }: Pick<ModalProps, "onClose">) {
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open) close(); }}>
-      <DialogContent showCloseButton={false} className="max-h-[92dvh] overflow-y-auto bg-herbier-canvas p-5 sm:max-w-3xl sm:p-7">
+      <DialogContent restoreFocusTo={triggerRef} showCloseButton={false} className="max-h-[92dvh] overflow-y-auto bg-herbier-canvas p-5 sm:max-w-3xl sm:p-7">
         <header className="flex items-start justify-between gap-3">
           <div>
             <DialogTitle className="text-2xl text-primary">Nouvelle réservation</DialogTitle>

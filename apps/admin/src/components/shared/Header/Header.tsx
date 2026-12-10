@@ -17,8 +17,8 @@ export function Header({ title, subtitle }: HeaderProps) {
   const pathname = usePathname();
   const { data: session } = useSession();
   const settings = pathname === "/settings";
-  const orders = pathname === "/orders" || pathname.startsWith("/orders/");
-  const { toggle } = useSidebar();
+  const dashboard = pathname === "/dashboard";
+  const { isOpen, toggle } = useSidebar();
   const today = new Date().toLocaleDateString("fr-FR", {
     weekday: "long",
     day: "numeric",
@@ -38,16 +38,18 @@ export function Header({ title, subtitle }: HeaderProps) {
             onClick={toggle}
             className="lg:hidden min-h-11 min-w-11 inline-grid place-items-center rounded-lg text-on-surface-variant hover:bg-surface-container transition-colors"
             aria-label="Ouvrir le menu"
+            aria-controls="admin-sidebar"
+            aria-expanded={isOpen}
           >
             <Menu className="w-5 h-5" />
           </button>
 
-          {!settings && (
+          {dashboard && (
             <div>
               <h1 className="text-lg sm:text-xl font-bold text-on-surface font-headline">
-                {orders ? "Espace commandes" : title}
+                {title}
               </h1>
-              {!orders && subtitle && (
+              {subtitle && (
                 <p className="text-xs sm:text-sm text-on-surface-variant mt-0.5">{subtitle}</p>
               )}
             </div>
