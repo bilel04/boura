@@ -872,6 +872,8 @@ try {
   await expect(disable).toBeHidden();
   await expect(cards.getByRole("listitem").filter({ hasText: "Jasmin d’hiver" })).toContainText("Rupture");
 
+  // The Next.js development indicator covers the lower-left action on mobile.
+  await page.addStyleTag({ content: "nextjs-portal { display: none !important; }" });
   await newBouquet.click();
   const create = page.getByRole("dialog", { name: "Nouveau bouquet" });
   const bouquetSteps = create.getByRole("list", { name: "Étapes de création" });
