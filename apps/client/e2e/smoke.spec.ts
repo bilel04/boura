@@ -42,6 +42,7 @@ test.describe("public pages", () => {
 
   test("catalogue lists every bouquet", async ({ page }) => {
     await page.goto("/bouquets");
+    await expect(page.getByText("Composés à la main, livrés avec soin à Djerba", { exact: true })).toBeVisible();
 
     for (const bouquet of BOUQUETS) {
       await expect(page.getByRole("heading", { name: bouquet.name })).toBeVisible();
