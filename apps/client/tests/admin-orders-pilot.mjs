@@ -144,6 +144,7 @@ try {
   }];
   const bouquetWrites = [];
   let product = { id: "rose", name: "Rose rouge", description: "Tige 50 cm", unit: "TIGE", stockQuantity: 18, maxStock: 200, stockAlertThreshold: 30, price: 2.5, isAvailable: true };
+  const uncappedProduct = { ...product, id: "eucalyptus", name: "Eucalyptus", stockQuantity: 40, maxStock: null };
   const movements = [];
   const restocks = [];
   let currentOrder = { ...order, deliveryPrice: 10 };
@@ -250,10 +251,14 @@ try {
       return route.fulfill({ json: { data: items, total: items.length, totalPages: 1, page: 1, limit: 10 } });
     }
     if (url.pathname.endsWith("/admin/products/stats")) {
-      return route.fulfill({ json: { totalItems: 1, totalValue: product.stockQuantity * product.price, lowStockCount: product.stockQuantity <= product.stockAlertThreshold ? 1 : 0 } });
+      return route.fulfill({ json: { totalItems: 2, totalValue: product.stockQuantity * product.price + uncappedProduct.stockQuantity * uncappedProduct.price, lowStockCount: product.stockQuantity <= product.stockAlertThreshold ? 1 : 0 } });
     }
     if (url.pathname.endsWith("/admin/products")) {
-      const data = url.searchParams.get("stockStatus") === "out_of_stock" ? [] : [{ ...product, id: url.searchParams.has("search") ? componentId : product.id }];
+      const search = url.searchParams.get("search");
+      const items = search
+        ? [{ ...product, id: componentId }, uncappedProduct].filter(candidate => candidate.name.toLowerCase().includes(search.toLowerCase()))
+        : [product, uncappedProduct];
+      const data = url.searchParams.get("stockStatus") === "out_of_stock" ? [] : items;
       return route.fulfill({ json: { data, total: data.length, totalPages: 1, page: 1, limit: 5 } });
     }
     if (url.pathname.endsWith("/admin/products/rose/stock")) {
@@ -527,9 +532,26 @@ try {
 
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(origin + "/inventory");
-  await expect(page.getByRole("table")).toContainText("Stock faible · 18 / 200");
+  const inventoryTable = page.getByRole("table");
+  await expect(inventoryTable).toContainText("Stock faible · 18 / 200");
+  const roseMeterName = "Niveau de stock · Rose rouge";
+  const desktopRoseMeter = inventoryTable.getByRole("meter", { name: roseMeterName });
+  await expect(desktopRoseMeter).toHaveAttribute("aria-valuenow", "18");
+  await expect(desktopRoseMeter).toHaveAttribute("aria-valuemax", "200");
+  await expect(desktopRoseMeter).toHaveAttribute("aria-valuetext", "Stock faible · 18 / 200");
+  await expect.poll(() => desktopRoseMeter.evaluate(bar => {
+    const rail = bar.getBoundingClientRect().width;
+    const fill = bar.firstElementChild.getBoundingClientRect().width;
+    return Math.round(fill * 100 / rail);
+  })).toBe(9);
+  const uncappedRow = inventoryTable.getByRole("row").filter({ hasText: "Eucalyptus" });
+  await expect(uncappedRow).toContainText("En stock · 40");
+  await expect(uncappedRow.getByRole("meter")).toHaveCount(0);
   await capture(page, "produits-bureau.png", true);
   await page.setViewportSize({ width: 390, height: 844 });
+  const mobileStock = page.getByRole("list", { name: "Produits en stock" });
+  await expect(mobileStock.getByRole("meter", { name: roseMeterName })).toBeVisible();
+  await capture(page, "produits-mobile.png", true);
   await page.getByRole("button", { name: "Filtres", exact: true }).click();
   await page.getByRole("button", { name: "Rupture", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Aucun résultat" })).toBeVisible();
@@ -538,12 +560,16 @@ try {
   const stockDialog = page.getByRole("dialog", { name: "Réapprovisionner le stock" });
   await stockDialog.getByLabel("Quantité à ajouter").fill("183");
   await expect(stockDialog.getByRole("alert")).toContainText("serait dépassé");
+  const previewMeter = stockDialog.getByRole("meter", { name: roseMeterName });
+  await expect(previewMeter).toHaveAttribute("aria-valuenow", "200");
+  await expect(previewMeter).toHaveAttribute("aria-valuetext", "En stock · 201 / 200");
   await stockDialog.getByLabel("Quantité à ajouter").fill("100");
   await expect(stockDialog).toContainText("118 / 200");
   await capture(page, "reapprovisionnement-mobile.png");
   await stockDialog.getByRole("button", { name: "Ajouter au stock" }).dblclick();
   await expect(stockDialog).toBeHidden();
-  await expect(page.getByRole("list", { name: "Produits en stock" })).toContainText("En stock · 118 / 200");
+  await expect(mobileStock).toContainText("En stock · 118 / 200");
+  await expect(mobileStock.getByRole("meter", { name: roseMeterName })).toHaveAttribute("aria-valuenow", "118");
   await page.getByRole("button", { name: "Voir les mouvements de Rose rouge" }).click();
   const history = page.getByRole("dialog", { name: "Mouvements de stock" });
   await expect(history).toContainText("18 → 118");
