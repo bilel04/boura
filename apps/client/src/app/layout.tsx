@@ -23,11 +23,11 @@ const jost = Jost({
 });
 
 const DESCRIPTION = ORDERING_ENABLED
-  ? "Commandez vos bouquets de fleurs fraîches en ligne. Boura livre partout en Tunisie avec soin. Roses, pivoines, lys et compositions artisanales pour toutes occasions."
+  ? "Commandez vos bouquets de fleurs fraîches en ligne. Boura livre à Djerba avec soin. Roses, pivoines, lys et compositions artisanales pour toutes occasions."
   : "Découvrez les bouquets de fleurs fraîches de Boura, composés à la main à Djerba. Roses, pivoines, lys et compositions artisanales pour toutes occasions. Commande par téléphone ou WhatsApp.";
 
 const SHORT_DESCRIPTION = ORDERING_ENABLED
-  ? "Commandez vos bouquets de fleurs fraîches en ligne avec livraison rapide partout en Tunisie."
+  ? "Commandez vos bouquets de fleurs fraîches en ligne avec livraison rapide à Djerba."
   : "Bouquets de fleurs fraîches composés à la main à Djerba. Commande par téléphone ou WhatsApp.";
 
 // Metadata globale pour toute l'application
