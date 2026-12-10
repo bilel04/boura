@@ -5,6 +5,15 @@ import { mkdir } from "node:fs/promises";
 
 const origin = "http://localhost:3002";
 
+function capture(page, name, fullPage = false) {
+  return page.screenshot({
+    path: "pilot-captures/" + name,
+    fullPage,
+    animations: "disabled",
+    style: "nextjs-portal { display: none !important; }",
+  });
+}
+
 async function expectWithinViewport(locator) {
   await expect.poll(async () => locator.evaluate(element => {
     const rect = element.getBoundingClientRect();
@@ -316,8 +325,11 @@ try {
   await expect(pendingKpi).toContainText("5");
   await expect(page.getByText("3 de plus qu’hier", { exact: true })).toBeVisible();
   await expect(page.getByRole("table").getByText(order.customerName)).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Commandes");
+  const navigation = page.getByRole("navigation", { name: "Navigation du backoffice" });
+  await expect(navigation.getByRole("link", { name: "Commandes" })).toHaveAttribute("aria-current", "page");
   await mkdir("pilot-captures", { recursive: true });
-  await page.screenshot({ path: "pilot-captures/tableau-de-bord-bureau.png", fullPage: true });
+  await capture(page, "tableau-de-bord-bureau.png", true);
   expect(paymentJournalLoads).toBe(0);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole("list", { name: "Commandes récentes sur mobile" })).toContainText(order.customerName);
@@ -328,13 +340,13 @@ try {
   await expect(revenue).toContainText("Paiement · Carte");
   await expect(revenue).toContainText("Acompte · Espèces");
   expect(paymentJournalLoads).toBe(1);
-  await page.screenshot({ path: "pilot-captures/revenus-mobile.png" });
+  await capture(page, "revenus-mobile.png");
   await revenue.getByRole("button", { name: "Fermer" }).click();
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(origin + "/orders");
   await expect(page.getByRole("table").getByText(order.customerName)).toBeVisible();
   await mkdir("pilot-captures", { recursive: true });
-  await page.screenshot({ path: "pilot-captures/liste-bureau.png", fullPage: true });
+  await capture(page, "liste-bureau.png", true);
   await checkDialogKeyboard(page, page.getByRole("button", { name: "Créer une réservation" }), "Nouvelle réservation");
   await checkDialogKeyboard(page, page.getByRole("button", { name: "Créer une commande sur place" }), "Commande sur place");
   expect(drafts).toHaveLength(0);
@@ -343,8 +355,15 @@ try {
   const card = page.getByRole("link").filter({ hasText: order.customerName });
   await expect(card).toContainText("185,000 TND");
   await expectWithinViewport(card);
+  await expect(navigation).toBeHidden();
+  const menu = page.getByRole("button", { name: "Ouvrir le menu" });
+  await menu.tap();
+  await expect(navigation.getByRole("link", { name: "Commandes" })).toBeVisible();
+  await navigation.getByRole("link", { name: "Commandes" }).tap();
+  await expect(menu).toHaveAttribute("aria-expanded", "false");
+  await expect(navigation).toBeHidden();
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth === window.innerWidth)).toBe(true);
-  await page.screenshot({ path: "pilot-captures/liste-mobile.png", fullPage: true });
+  await capture(page, "liste-mobile.png", true);
   await page.getByRole("button", { name: "Filtres", exact: true }).click();
   await page.getByRole("textbox", { name: "Rechercher une commande" }).fill("absente");
   await expect(page.getByText("Aucun résultat", { exact: true })).toBeVisible();
@@ -354,7 +373,7 @@ try {
   await expect(summary).toContainText("80,000 TND");
   await expect(summary).toContainText("105,000 TND");
   await page.setViewportSize({ width: 820, height: 1180 });
-  await page.screenshot({ path: "pilot-captures/detail-acompte-tablette.png", fullPage: true });
+  await capture(page, "detail-acompte-tablette.png", true);
 
   for (const scenario of ["sans acompte", "avec acompte", "échec acompte"]) {
     await page.goto(origin + "/orders");
@@ -380,7 +399,7 @@ try {
       await expect(dialog.locator("aside")).toContainText("50,120 TND");
     }
     if (scenario === "avec acompte") {
-      await page.screenshot({ path: "pilot-captures/reservation-acompte.png" });
+      await capture(page, "reservation-acompte.png");
     }
     rejectDeposit = scenario === "échec acompte";
     const before = drafts.length;
@@ -419,9 +438,9 @@ try {
   await expect(confirmationDialog.locator("aside")).toContainText("2 × Lys royal");
   await confirmationDialog.getByRole("button", { name: "Continuer" }).click();
   await expect(confirmationDialog.getByLabel("Montant encaissé (TND)")).toHaveValue("30");
-  await page.screenshot({ path: "pilot-captures/confirmation-precommande-tablette.png" });
+  await capture(page, "confirmation-precommande-tablette.png");
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.screenshot({ path: "pilot-captures/confirmation-precommande.png" });
+  await capture(page, "confirmation-precommande.png");
   const confirm = confirmationDialog.getByRole("button", { name: "Confirmer la commande" });
   await confirm.click();
   await expect(confirmationDialog.getByRole("alert")).toContainText("Stock insuffisant");
@@ -466,9 +485,9 @@ try {
   await expect(cashier.getByLabel("Moyen de paiement")).toHaveValue("CARD");
   await expect(cashier.getByLabel("Montant reçu (TND)")).toHaveValue("30");
   expect(walkInRequests).toHaveLength(0);
-  await page.screenshot({ path: "pilot-captures/vente-sur-place-mobile.png", fullPage: true });
+  await capture(page, "vente-sur-place-mobile.png", true);
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.screenshot({ path: "pilot-captures/vente-sur-place-bureau.png", fullPage: true });
+  await capture(page, "vente-sur-place-bureau.png", true);
   await cashier.getByRole("button", { name: "Créer la commande" }).dblclick();
   await page.waitForURL("**/orders/walk-in");
   expect(walkInRequests).toHaveLength(1);
@@ -489,7 +508,7 @@ try {
   await discountDialog.getByLabel("Valeur de la remise").fill("10");
   await expect(discountDialog.locator("dl")).toContainText("17,500 TND");
   await expect(discountDialog.locator("dl")).toContainText("87,500 TND");
-  await page.screenshot({ path: "pilot-captures/remise-mobile.png" });
+  await capture(page, "remise-mobile.png");
   await discountDialog.getByRole("button", { name: "Appliquer la remise" }).click();
   await expect(paymentPanel).toContainText("87,500 TND");
 
@@ -509,7 +528,7 @@ try {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(origin + "/inventory");
   await expect(page.getByRole("table")).toContainText("Stock faible · 18 / 200");
-  await page.screenshot({ path: "pilot-captures/produits-bureau.png", fullPage: true });
+  await capture(page, "produits-bureau.png", true);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("button", { name: "Filtres", exact: true }).click();
   await page.getByRole("button", { name: "Rupture", exact: true }).click();
@@ -521,7 +540,7 @@ try {
   await expect(stockDialog.getByRole("alert")).toContainText("serait dépassé");
   await stockDialog.getByLabel("Quantité à ajouter").fill("100");
   await expect(stockDialog).toContainText("118 / 200");
-  await page.screenshot({ path: "pilot-captures/reapprovisionnement-mobile.png" });
+  await capture(page, "reapprovisionnement-mobile.png");
   await stockDialog.getByRole("button", { name: "Ajouter au stock" }).dblclick();
   await expect(stockDialog).toBeHidden();
   await expect(page.getByRole("list", { name: "Produits en stock" })).toContainText("En stock · 118 / 200");
@@ -536,7 +555,7 @@ try {
   const catalogTable = page.getByRole("table");
   await expect(catalogTable).toContainText("75,000 TND");
   await expect(catalogTable).toContainText("95,000 TND");
-  await page.screenshot({ path: "pilot-captures/bouquets-bureau.png", fullPage: true });
+  await capture(page, "bouquets-bureau.png", true);
   await page.setViewportSize({ width: 390, height: 844 });
   const cards = page.getByRole("list", { name: "Catalogue des bouquets" });
   await expect(cards).toContainText("Jasmin d’hiver");
@@ -571,7 +590,7 @@ try {
   await expect(create.getByLabel("Nom du bouquet")).toHaveValue("Bouquet de recette");
   await create.getByRole("button", { name: "Continuer" }).click();
   await expect(create.getByRole("spinbutton", { name: "Quantité de Rose rouge" })).toHaveValue("3");
-  await page.screenshot({ path: "pilot-captures/bouquet-composition-mobile.png" });
+  await capture(page, "bouquet-composition-mobile.png");
   await create.getByRole("button", { name: "Créer le bouquet" }).dblclick();
   await expect(create).toBeHidden();
   await expect(cards).toContainText("Bouquet de recette");
@@ -584,7 +603,7 @@ try {
   await expect(categories).toContainText("Anniversaire");
   await page.getByRole("button", { name: "Liste", exact: true }).click();
   await expect(page.getByRole("button", { name: "Liste", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await page.screenshot({ path: "pilot-captures/categories-bureau.png", fullPage: true });
+  await capture(page, "categories-bureau.png", true);
 
   await page.setViewportSize({ width: 390, height: 844 });
   await categories.getByRole("button", { name: "Désactiver Anniversaire" }).click();
@@ -594,7 +613,7 @@ try {
   await categoryRefusal.getByRole("button", { name: "Voir les bouquets" }).click();
   const linkedBouquets = page.getByRole("dialog", { name: "Bouquets · Anniversaire" });
   await expect(linkedBouquets).toContainText("75,000 TND");
-  await page.screenshot({ path: "pilot-captures/categorie-bouquets-mobile.png" });
+  await capture(page, "categorie-bouquets-mobile.png");
 
   await page.goto(origin + "/colors");
   const colorsList = page.getByRole("list", { name: "Couleurs du catalogue" });
@@ -604,7 +623,7 @@ try {
   const colorRefusal = page.getByRole("alertdialog", { name: "Désactivation impossible" });
   await expect(colorRefusal).toContainText("2 bouquets la portent");
   expect(colorDeletes).toBe(1);
-  await page.screenshot({ path: "pilot-captures/couleur-refus-mobile.png" });
+  await capture(page, "couleur-refus-mobile.png");
   await colorRefusal.getByRole("button", { name: "Compris" }).click();
 
   await page.getByRole("button", { name: "Nouvelle couleur" }).click();
@@ -652,7 +671,7 @@ try {
   await login.click();
   await expect(authPage.getByRole("main").getByRole("alert")).toContainText("Trop de tentatives de connexion");
   await expect(login).toBeEnabled();
-  await authPage.screenshot({ path: "pilot-captures/connexion-mobile.png" });
+  await capture(authPage, "connexion-mobile.png");
   await password.fill("Temporary-123!");
   await login.click();
   await authPage.waitForURL("**/change-password");
@@ -673,7 +692,7 @@ try {
   await expect(authPage.getByRole("main").getByRole("alert")).toContainText("Mot de passe actuel incorrect");
   await expect(authPage).toHaveURL(/change-password$/);
   await current.fill("Temporary-123!");
-  await authPage.screenshot({ path: "pilot-captures/mot-de-passe-mobile.png" });
+  await capture(authPage, "mot-de-passe-mobile.png");
   await save.click();
   await authPage.waitForURL("**/dashboard");
   expect(passwordWrites).toBe(2);
@@ -692,7 +711,7 @@ try {
   await notificationPane.getByRole("button", { name: "Réessayer" }).click();
   const inbox = notificationPane.getByRole("list", { name: "Notifications récentes" });
   await expect(inbox.getByRole("listitem")).toHaveCount(3);
-  await page.screenshot({ path: "pilot-captures/notifications-mobile.png" });
+  await capture(page, "notifications-mobile.png");
   const stockNotice = inbox.getByRole("button", { name: /^Stock faible/ });
   await stockNotice.click();
   await expect(notificationPane.getByRole("alert")).toContainText("Impossible de marquer");
@@ -700,7 +719,7 @@ try {
   rejectMark = false;
   await notificationPane.getByRole("button", { name: "Réessayer" }).click();
   await expect(notificationPane.getByRole("button", { name: "Revenir aux notifications" })).toBeEnabled();
-  await page.screenshot({ path: "pilot-captures/notification-stock-mobile.png" });
+  await capture(page, "notification-stock-mobile.png");
   await notificationPane.getByRole("button", { name: "Revenir aux notifications" }).click();
   await expect(stockNotice.getByText("Lu", { exact: true })).toBeVisible();
   await notificationPane.getByRole("button", { name: "Tout marquer comme lu" }).click();
@@ -750,11 +769,11 @@ try {
     { openingAnnouncement: "Boura 2 ouvre bientôt à Houmt Souk." },
     { openingAnnouncement: "Boura 2 ouvre bientôt à Houmt Souk." },
   ]);
-  await page.screenshot({ path: "pilot-captures/reglages-mobile.png", fullPage: true });
+  await capture(page, "reglages-mobile.png", true);
   await page.setViewportSize({ width: 834, height: 1112 });
-  await page.screenshot({ path: "pilot-captures/reglages-tablette.png", fullPage: true });
+  await capture(page, "reglages-tablette.png", true);
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.screenshot({ path: "pilot-captures/reglages-bureau.png", fullPage: true });
+  await capture(page, "reglages-bureau.png", true);
   await calculationWindow.fill("60");
   const goToDashboard = page.getByRole("link", { name: "Tableau de bord", exact: true });
   await goToDashboard.click();
@@ -784,7 +803,7 @@ try {
   await expect(florist.getByRole("heading", { name: "Accès réservé" })).toBeVisible();
   await expect(florist.getByRole("link", { name: "Retour au tableau de bord" })).toBeVisible();
   expect(floristSettingsRequests).toBe(0);
-  await florist.screenshot({ path: "pilot-captures/reglages-acces-refuse.png" });
+  await capture(florist, "reglages-acces-refuse.png");
   await florist.close();
 } finally {
   await browser.close();

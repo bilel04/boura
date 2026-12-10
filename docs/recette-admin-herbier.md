@@ -35,6 +35,19 @@ Utiliser une base de test avec 12 roses et un bouquet de trois roses, vendu 25,0
 | Stock | LC-Produits, LC-Reappro | `produits-bureau.png`, `reapprovisionnement-mobile.png` |
 | Notifications et réglages | LD-Notif-Panneau, LD-Mobile-Reglages, LD-Reglages-Refus | `notifications-mobile.png`, `reglages-mobile.png`, `reglages-tablette.png`, `reglages-acces-refuse.png` |
 
+## Écarts visuels relevés
+
+| Comparaison avec les maquettes | Résultat de la revue |
+|---|---|
+| Navigation et titres | La pastille active reprend le rose Herbier. Le menu mobile fermé sort de la navigation clavier. Les pages de gestion gardent leur titre propre. |
+| Tableau de bord et stock | Le tableau de bord affiche des cartes distinctes pour les indicateurs. La table des stocks affiche un libellé et les quantités, là où la maquette montre aussi une jauge. |
+| Commandes | La confirmation s’ouvre dans une fenêtre sur la fiche. La maquette la présente comme une page dédiée. |
+| Réglages | Les cartes Catalogue et Livraison sont côte à côte sur grand écran. L’action d’enregistrement est en bas du formulaire. |
+
+Sur les couleurs du thème clair, le contraste vert profond sur rose poudré atteint 6,76:1. La bordure mauve sur fond ivoire atteint 3,86:1. Ces mesures portent sur ces paires de couleurs.
+
+## Validation en boutique
+
 - Sur une tablette réelle, rejouer le parcours en portrait et en paysage. Vérifier la lecture des cartes, l’accès aux boutons avec le clavier virtuel affiché et le retour à l’étape précédente.
 - Sur ordinateur, ouvrir Réservation, Vente sur place et Confirmation au clavier. Vérifier le focus visible, la navigation à l’intérieur de la fenêtre et le retour au déclencheur avec Échap. Comparer les captures aux maquettes et vérifier le contraste des états de formulaire.
 - Mesurer du premier clic sur « Créer une réservation » à l’affichage de la fiche après l’acompte. Reporter la durée, l’appareil et les écarts observés. Comparer au relevé initial si l’équipe en dispose.
