@@ -112,6 +112,7 @@ export function EditBouquetDrawer({
       }}
     >
       <DialogContent
+        data-bouquet-edit-panel
         showCloseButton={false}
         restoreFocusTo={triggerRef}
         className="top-0 right-0 left-auto flex h-dvh w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none bg-card p-0 sm:max-w-[520px]"

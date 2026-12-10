@@ -965,6 +965,10 @@ try {
   expect(bouquetWrites).toHaveLength(1);
   expect(bouquetWrites[0]).toMatchObject({ price: 50, compareAtPrice: 65, compositions: [{ productId: componentId, quantity: 3 }] });
 
+  const creationToast = page.locator("[data-sonner-toast]").filter({ hasText: "Bouquet créé · Bouquet de recette" });
+  await expect(creationToast).toBeVisible();
+  const adminToaster = page.locator("[data-sonner-toaster]").first();
+  await expect(adminToaster).not.toHaveCSS("z-index", "49");
   await page.setViewportSize({ width: 1280, height: 1100 });
   const editButton = page.getByRole("table").getByRole("button", { name: "Modifier Bouquet de recette", exact: true });
   await editButton.click();
@@ -979,6 +983,9 @@ try {
       Math.abs(rect.bottom - window.innerHeight) <= 1 ? Math.round(rect.width) : 0;
   });
   await expect.poll(editPanelBounds).toBe(520);
+  await expect(adminToaster).toHaveCSS("z-index", "49");
+  await expect(editBouquet).toHaveCSS("z-index", "50");
+  await saveBouquet.click({ trial: true });
   await expect(editName).toHaveValue("Bouquet de recette");
   await expect(editPrice).toHaveValue("50");
   await expect(editComparePrice).toHaveValue("65");
@@ -987,6 +994,7 @@ try {
   await page.keyboard.press("Escape");
   await expect(editBouquet).toBeHidden();
   await expect(editButton).toBeFocused();
+  await expect(adminToaster).not.toHaveCSS("z-index", "49");
   expect(bouquetEdits).toHaveLength(0);
 
   await page.setViewportSize({ width: 320, height: 680 });
