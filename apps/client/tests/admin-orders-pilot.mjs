@@ -541,10 +541,10 @@ try {
   await expect(password).toHaveAttribute("type", "text");
   await authPage.getByRole("button", { name: "Masquer · Mot de passe", exact: true }).click();
   await login.click();
-  await expect(authPage.getByRole("alert")).toContainText("E-mail ou mot de passe incorrect");
+  await expect(authPage.getByRole("main").getByRole("alert")).toContainText("E-mail ou mot de passe incorrect");
   await password.fill("rate-limited");
   await login.click();
-  await expect(authPage.getByRole("alert")).toContainText("Trop de tentatives de connexion");
+  await expect(authPage.getByRole("main").getByRole("alert")).toContainText("Trop de tentatives de connexion");
   await expect(login).toBeEnabled();
   await authPage.screenshot({ path: "pilot-captures/connexion-mobile.png" });
   await password.fill("Temporary-123!");
@@ -564,7 +564,7 @@ try {
   expect(passwordWrites).toBe(0);
   await passwordConfirmation.fill("Updated-password-123!");
   await save.click();
-  await expect(authPage.getByRole("alert")).toContainText("Mot de passe actuel incorrect");
+  await expect(authPage.getByRole("main").getByRole("alert")).toContainText("Mot de passe actuel incorrect");
   await expect(authPage).toHaveURL(/change-password$/);
   await current.fill("Temporary-123!");
   await authPage.screenshot({ path: "pilot-captures/mot-de-passe-mobile.png" });
