@@ -1,50 +1,113 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ApiError } from "@/lib/api/axios";
 import { formatDate, formatPrice } from "@/lib/format";
 import { useConfirmDraftWithItems } from "@/queries/order-creation";
+import { useOrder } from "@/queries/orders";
 import {
   walkInItemsSchema,
   type WalkInItemsFormValues,
 } from "@/schemas/order.schema";
 import type { Order } from "@/types";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useRef, useState, type FormEvent, type RefObject } from "react";
+import { ArrowLeft } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { Step3Items } from "./Step3Items";
 
-interface ConfirmDraftModalProps {
-  readonly open: boolean;
-  readonly onClose: () => void;
-  readonly triggerRef: RefObject<HTMLButtonElement | null>;
-  readonly order: Order;
-}
-
 const inputClass =
   "min-h-11 w-full rounded-lg border border-herbier-field bg-background px-3 py-2";
 
-export function ConfirmDraftModal({
-  open,
-  ...props
-}: ConfirmDraftModalProps) {
-  return open ? (
-    <Confirmation key={props.order.id} {...props} />
-  ) : null;
+export function ConfirmDraftOrder({ orderId }: { orderId: string }) {
+  const query = useOrder(orderId);
+  const orderHref = `/orders/${encodeURIComponent(orderId)}`;
+  if (query.isPending) {
+    return (
+      <div
+        className="space-y-4"
+        role="status"
+        aria-label="Chargement de la précommande"
+      >
+        <Skeleton className="h-9 w-64 max-w-full" />
+        <Skeleton className="h-64 rounded-xl" />
+      </div>
+    );
+  }
+
+  if (query.isError || !query.data) {
+    const status =
+      query.error instanceof ApiError ? query.error.statusCode : undefined;
+    const denied = status === 403;
+    const missing = status === 404;
+    return (
+      <section className="space-y-4 rounded-xl border bg-card p-5">
+        <h1 className="font-heading text-2xl text-primary">
+          {denied
+            ? "Accès réservé"
+            : missing
+              ? "Commande introuvable"
+              : "Impossible de charger la précommande"}
+        </h1>
+        {!denied && !missing && (
+          <Button
+            type="button"
+            className="min-h-11 rounded-full"
+            onClick={() => void query.refetch()}
+          >
+            Réessayer
+          </Button>
+        )}
+        <Button asChild variant="outline" className="min-h-11 rounded-full">
+          <Link href={missing || denied ? "/orders" : orderHref}>
+            {missing || denied
+              ? "Retour aux commandes"
+              : "Retour à la commande"}
+          </Link>
+        </Button>
+      </section>
+    );
+  }
+
+  if (query.data.status !== "DRAFT") {
+    return (
+      <section className="space-y-4 rounded-xl border bg-card p-5">
+        <h1 className="font-heading text-2xl text-primary">
+          Confirmation indisponible
+        </h1>
+        <p>La commande {query.data.orderNumber} n’est plus une précommande.</p>
+        <Button asChild variant="outline" className="min-h-11 rounded-full">
+          <Link href={orderHref}>Retour à la commande</Link>
+        </Button>
+      </section>
+    );
+  }
+
+  return (
+    <Confirmation key={orderId} order={query.data} orderHref={orderHref} />
+  );
 }
 
 function Confirmation({
-  onClose,
   order,
-  triggerRef,
-}: Omit<ConfirmDraftModalProps, "open">) {
+  orderHref,
+}: {
+  order: Order;
+  orderHref: string;
+}) {
+  const router = useRouter();
   const [step, setStep] = useState(1);
+  const stepHeading = useRef<HTMLHeadingElement>(null);
+  const previousStep = useRef(step);
+
+  useEffect(() => {
+    if (previousStep.current !== step) stepHeading.current?.focus();
+    previousStep.current = step;
+  }, [step]);
   const [paymentMode, setPaymentMode] = useState("none");
   const [discountMode, setDiscountMode] = useState("amount");
   const [discount, setDiscount] = useState(
@@ -97,7 +160,7 @@ function Confirmation({
   const remaining = Math.max(0, balance - payment);
 
   function close() {
-    if (!locked.current) onClose();
+    if (!locked.current) router.replace(orderHref);
   }
 
   async function next() {
@@ -137,7 +200,7 @@ function Confirmation({
         paymentNotes: payment > 0 ? notes.trim() || undefined : undefined,
       });
       toast.success("Commande confirmée");
-      onClose();
+      router.replace(orderHref);
     } catch (err) {
       setError(
         err instanceof Error
@@ -150,49 +213,48 @@ function Confirmation({
   }
 
   return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open) close();
-      }}
-    >
-      <DialogContent
-        restoreFocusTo={triggerRef}
-        showCloseButton={false}
-        className="max-h-[92dvh] overflow-y-auto bg-herbier-canvas p-5 sm:max-w-4xl sm:p-7"
+    <div className="space-y-5">
+      <header>
+        <Button
+          type="button"
+          variant="link"
+          className="min-h-11 px-0"
+          onClick={close}
+          disabled={isPending}
+        >
+          <ArrowLeft aria-hidden className="size-4" /> Retour à la commande
+        </Button>
+        <h1 className="font-heading text-3xl text-primary">
+          Confirmer la précommande
+        </h1>
+      </header>
+      <ol
+        aria-label="Étapes de confirmation"
+        className="grid grid-cols-2 gap-2 text-sm"
       >
-        <header className="flex items-start justify-between gap-3">
-          <div>
-            <DialogTitle className="text-2xl text-primary">
-              Confirmer la précommande
-            </DialogTitle>
-            <DialogDescription>
-              Étape {step} sur 2 ·{" "}
-              {step === 1 ? "Choix des articles" : "Paiement"}
-            </DialogDescription>
-          </div>
-          <Button
-            type="button"
-            variant="ghost"
-            className="min-h-11 rounded-full"
-            onClick={close}
-            disabled={isPending}
+        {["Choix des articles", "Paiement"].map((label, index) => (
+          <li
+            key={label}
+            aria-current={step === index + 1 ? "step" : undefined}
+            className={`rounded-xl border px-3 py-2.5 ${step === index + 1 ? "bg-[var(--secondary-container)] font-medium text-primary" : "bg-card text-muted-foreground"}`}
           >
-            Fermer
-          </Button>
-        </header>
-        <ol className="grid grid-cols-2 gap-2 text-sm">
-          {["Choix des articles", "Paiement"].map((label, index) => (
-            <li
-              key={label}
-              aria-current={step === index + 1 ? "step" : undefined}
-              className={`border-t-2 pt-2 ${step >= index + 1 ? "border-primary font-medium text-primary" : "border-border text-muted-foreground"}`}
-            >
-              {index + 1}. {label}
-            </li>
-          ))}
-        </ol>
-        <div className="grid min-w-0 gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,16rem)]">
+            {index + 1}. {label}
+          </li>
+        ))}
+      </ol>
+      <div className="grid min-w-0 gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,18rem)]">
+        <section
+          aria-labelledby="confirmation-step"
+          className="min-w-0 space-y-4 rounded-xl border bg-card p-4 sm:p-6"
+        >
+          <h2
+            id="confirmation-step"
+            ref={stepHeading}
+            tabIndex={-1}
+            className="font-heading text-xl text-primary"
+          >
+            {step === 1 ? "Choix des articles" : "Paiement"}
+          </h2>
           {step === 1 ? (
             <Step3Items
               watch={form.watch}
@@ -304,67 +366,75 @@ function Confirmation({
               </div>
             </form>
           )}
-          <aside className="h-fit min-w-0 space-y-3 rounded-xl border bg-card p-4">
-            <h3 className="font-heading text-lg text-primary">
-              Précommande {order.orderNumber}
-            </h3>
-            <p className="break-words">{order.customerName}</p>
-            <p className="text-muted-foreground">
-              {order.deliveryType === "MAGASIN" ? "Retrait" : "Livraison"} ·{" "}
-              {formatDate(order.deliveryDate.slice(0, 10) + "T12:00:00")}
-            </p>
-            <ul className="space-y-1">
-              {items.map((item, index) => (
-                <li
-                  key={item.bouquetId ?? index}
-                  className="flex justify-between gap-2"
-                >
-                  <span className="min-w-0 break-words">
-                    {item.quantity} × {item.bouquetName}
-                  </span>
-                  <span className="shrink-0">
-                    {formatPrice(item.unitPrice * item.quantity)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-            <dl className="space-y-1 border-t pt-3 tabular-nums">
+        </section>
+        <aside
+          aria-labelledby="confirmation-summary"
+          className="h-fit min-w-0 space-y-3 rounded-xl border bg-[var(--secondary-container)] p-4"
+        >
+          <h2
+            id="confirmation-summary"
+            className="font-heading text-lg text-primary"
+          >
+            Précommande {order.orderNumber}
+          </h2>
+          <p className="break-words">{order.customerName}</p>
+          <p className="text-muted-foreground">
+            {order.deliveryType === "MAGASIN" ? "Retrait" : "Livraison"} ·{" "}
+            {order.deliveryDate
+              ? formatDate(order.deliveryDate.slice(0, 10) + "T12:00:00")
+              : "Date à préciser"}
+          </p>
+          <ul className="space-y-1">
+            {items.map((item, index) => (
+              <li
+                key={item.bouquetId ?? index}
+                className="flex justify-between gap-2"
+              >
+                <span className="min-w-0 break-words">
+                  {item.quantity} × {item.bouquetName}
+                </span>
+                <span className="shrink-0">
+                  {formatPrice(item.unitPrice * item.quantity)}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <dl className="space-y-1 border-t pt-3 tabular-nums">
+            <div className="flex justify-between gap-2">
+              <dt>Sous-total</dt>
+              <dd>{formatPrice(subtotal / 100)}</dd>
+            </div>
+            <div className="flex justify-between gap-2">
+              <dt>Livraison</dt>
+              <dd>{formatPrice(delivery / 100)}</dd>
+            </div>
+            {discountAmount > 0 && (
               <div className="flex justify-between gap-2">
-                <dt>Sous-total</dt>
-                <dd>{formatPrice(subtotal / 100)}</dd>
+                <dt>Remise</dt>
+                <dd>−{formatPrice(discountAmount / 100)}</dd>
               </div>
+            )}
+            <div className="flex justify-between gap-2 font-semibold">
+              <dt>Nouveau total</dt>
+              <dd>{formatPrice(total / 100)}</dd>
+            </div>
+            <div className="flex justify-between gap-2">
+              <dt>Déjà encaissé</dt>
+              <dd>{formatPrice(previouslyPaid / 100)}</dd>
+            </div>
+            {step === 2 && payment > 0 && (
               <div className="flex justify-between gap-2">
-                <dt>Livraison</dt>
-                <dd>{formatPrice(delivery / 100)}</dd>
+                <dt>À encaisser</dt>
+                <dd>{formatPrice(payment / 100)}</dd>
               </div>
-              {discountAmount > 0 && (
-                <div className="flex justify-between gap-2">
-                  <dt>Remise</dt>
-                  <dd>−{formatPrice(discountAmount / 100)}</dd>
-                </div>
-              )}
-              <div className="flex justify-between gap-2 font-semibold">
-                <dt>Nouveau total</dt>
-                <dd>{formatPrice(total / 100)}</dd>
-              </div>
-              <div className="flex justify-between gap-2">
-                <dt>Déjà encaissé</dt>
-                <dd>{formatPrice(previouslyPaid / 100)}</dd>
-              </div>
-              {step === 2 && payment > 0 && (
-                <div className="flex justify-between gap-2">
-                  <dt>À encaisser</dt>
-                  <dd>{formatPrice(payment / 100)}</dd>
-                </div>
-              )}
-              <div className="flex justify-between gap-2 font-semibold text-primary">
-                <dt>Reste à payer</dt>
-                <dd>{formatPrice((step === 2 ? remaining : balance) / 100)}</dd>
-              </div>
-            </dl>
-          </aside>
-        </div>
-      </DialogContent>
-    </Dialog>
+            )}
+            <div className="flex justify-between gap-2 font-semibold text-primary">
+              <dt>Reste à payer</dt>
+              <dd>{formatPrice((step === 2 ? remaining : balance) / 100)}</dd>
+            </div>
+          </dl>
+        </aside>
+      </div>
+    </div>
   );
 }

@@ -446,36 +446,53 @@ try {
 
   await page.setViewportSize({ width: 820, height: 1180 });
   await page.goto(origin + "/orders/preorder");
-  const confirmationTrigger = page.getByRole("button", { name: "Choisir les articles et confirmer" });
-  await checkDialogKeyboard(page, confirmationTrigger, "Confirmer la précommande");
+  const confirmationTrigger = page.getByRole("link", { name: "Choisir les articles et confirmer" });
+  await confirmationTrigger.focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/orders\/preorder\/confirm$/);
+  const confirmationPage = page.getByRole("main");
+  await expect(confirmationPage.getByRole("heading", { name: "Confirmer la précommande" })).toBeVisible();
+  await confirmationPage.getByRole("button", { name: "Retour à la commande" }).tap();
+  await expect(page).toHaveURL(/\/orders\/preorder$/);
   expect(confirmations).toHaveLength(0);
   await confirmationTrigger.tap();
-  const confirmationDialog = page.getByRole("dialog", { name: "Confirmer la précommande" });
-  await expectWithinViewport(confirmationDialog);
-  await confirmationDialog.getByRole("button", { name: "Continuer" }).tap();
-  await expect(confirmationDialog.getByText("Ajoutez au moins un article")).toBeVisible();
-  await confirmationDialog.getByRole("textbox", { name: "Rechercher un bouquet" }).fill("lys");
-  await confirmationDialog.getByRole("button", { name: /Lys royal.*75,000/ }).click();
-  await confirmationDialog.getByRole("button", { name: "Augmenter la quantité de Lys royal" }).click();
-  await confirmationDialog.getByRole("button", { name: "Continuer" }).click();
-  await confirmationDialog.getByLabel("Unité").selectOption("percent");
-  await confirmationDialog.getByLabel("Remise (facultatif)").fill("10");
-  await confirmationDialog.getByLabel("Encaissement en espèces").selectOption("partial");
-  await confirmationDialog.getByLabel("Montant encaissé (TND)").fill("30");
-  await expect(confirmationDialog.locator("aside")).toContainText("94,000 TND");
-  await confirmationDialog.getByRole("button", { name: "Retour", exact: true }).click();
-  await expect(confirmationDialog.locator("aside")).toContainText("2 × Lys royal");
-  await confirmationDialog.getByRole("button", { name: "Continuer" }).click();
-  await expect(confirmationDialog.getByLabel("Montant encaissé (TND)")).toHaveValue("30");
+  await expectWithinViewport(confirmationPage.getByRole("heading", { name: "Confirmer la précommande" }));
+  const steps = confirmationPage.getByRole("list", { name: "Étapes de confirmation" }).getByRole("listitem");
+  await expect(steps.first()).toHaveAttribute("aria-current", "step");
+  const articlesStep = confirmationPage.getByRole("heading", { name: "Choix des articles", exact: true });
+  const paymentStep = confirmationPage.getByRole("heading", { name: "Paiement", exact: true });
+  await confirmationPage.getByRole("button", { name: "Continuer" }).tap();
+  await expect(confirmationPage.getByText("Ajoutez au moins un article")).toBeVisible();
+  await confirmationPage.getByRole("textbox", { name: "Rechercher un bouquet" }).fill("lys");
+  await confirmationPage.getByRole("button", { name: /Lys royal.*75,000/ }).click();
+  await confirmationPage.getByRole("button", { name: "Augmenter la quantité de Lys royal" }).click();
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await capture(page, "confirmation-articles-bureau.png");
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await confirmationPage.getByRole("button", { name: "Continuer" }).tap();
+  await expect(paymentStep).toBeFocused();
+  await expect(steps.last()).toHaveAttribute("aria-current", "step");
+  await confirmationPage.getByLabel("Unité").selectOption("percent");
+  await confirmationPage.getByLabel("Remise (facultatif)").fill("10");
+  await confirmationPage.getByLabel("Encaissement en espèces").selectOption("partial");
+  await confirmationPage.getByLabel("Montant encaissé (TND)").fill("30");
+  await expect(confirmationPage.locator("aside")).toContainText("94,000 TND");
+  await confirmationPage.getByRole("button", { name: "Retour", exact: true }).click();
+  await expect(articlesStep).toBeFocused();
+  await expect(confirmationPage.locator("aside")).toContainText("2 × Lys royal");
+  await confirmationPage.getByRole("button", { name: "Continuer" }).click();
+  await expect(confirmationPage.getByLabel("Montant encaissé (TND)")).toHaveValue("30");
   await capture(page, "confirmation-precommande-tablette.png");
   await page.setViewportSize({ width: 1440, height: 1000 });
   await capture(page, "confirmation-precommande.png");
-  const confirm = confirmationDialog.getByRole("button", { name: "Confirmer la commande" });
+  const confirm = confirmationPage.getByRole("button", { name: "Confirmer la commande" });
   await confirm.click();
-  await expect(confirmationDialog.getByRole("alert")).toContainText("Stock insuffisant");
+  await expect(confirmationPage.getByRole("alert")).toContainText("Stock insuffisant");
+  await expect(page).toHaveURL(/\/orders\/preorder\/confirm$/);
+  await expect(confirmationPage.getByLabel("Montant encaissé (TND)")).toHaveValue("30");
   await confirm.dblclick();
-  await expect(confirmationDialog).toBeHidden();
-  await expect(page.getByRole("button", { name: "Choisir les articles et confirmer" })).toBeHidden();
+  await expect(page).toHaveURL(/\/orders\/preorder$/);
+  await expect(page.getByRole("link", { name: "Choisir les articles et confirmer" })).toBeHidden();
   expect(confirmations).toHaveLength(2);
   expect(confirmations[1]).toMatchObject({
     items: [{ bouquetId: bouquet.id, quantity: 2, unitPrice: 75 }],
@@ -483,6 +500,11 @@ try {
     paymentStatus: "PARTIAL",
     discountAmount: 16,
   });
+  await page.goto(origin + "/orders/preorder/confirm");
+  await expect(page.getByRole("heading", { name: "Confirmation indisponible" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Confirmer la commande" })).toHaveCount(0);
+  await page.getByRole("link", { name: "Retour à la commande" }).click();
+  await expect(page).toHaveURL(/\/orders\/preorder$/);
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(origin + "/orders");

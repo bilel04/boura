@@ -31,7 +31,7 @@ Utiliser une base de test avec 12 roses et un bouquet de trois roses, vendu 25,0
 |---|---|---|
 | Dashboard et détail des revenus | LA-Tableau, LA-Revenus | `tableau-de-bord-bureau.png`, `tableau-de-bord-mobile.png`, `revenus-mobile.png` |
 | Liste et détail d’une commande | LB-Liste, LB-Mobile-Liste, A-Detail-Mobile | `liste-bureau.png`, `liste-mobile.png`, `detail-acompte-tablette.png` |
-| Réservation et confirmation | LB-Resa-2, LB-Confirm-1, LB-Confirm-2 | `reservation-acompte.png`, `confirmation-precommande-tablette.png` |
+| Réservation et confirmation | LB-Resa-2, LB-Confirm-1, LB-Confirm-2 | `reservation-acompte.png`, `confirmation-articles-bureau.png`, `confirmation-precommande-tablette.png` |
 | Stock | LC-Produits, LC-Reappro | `produits-bureau.png`, `produits-mobile.png`, `reapprovisionnement-mobile.png` |
 | Notifications et réglages | LD-Notif-Panneau, LD-Mobile-Reglages, LD-Reglages-Refus | `notifications-mobile.png`, `reglages-mobile.png`, `reglages-tablette.png`, `reglages-acces-refuse.png` |
 
@@ -41,7 +41,7 @@ Utiliser une base de test avec 12 roses et un bouquet de trois roses, vendu 25,0
 |---|---|
 | Navigation et titres | La pastille active reprend le rose Herbier. Le menu mobile fermé sort de la navigation clavier. Les pages de gestion gardent leur titre propre. |
 | Tableau de bord et stock | Le tableau de bord regroupe ses indicateurs, met en avant les revenus et ouvre l’inventaire filtré depuis l’alerte de stock. Les produits dont le maximum est renseigné affichent une jauge sur ordinateur et mobile. Le statut reste indiqué par le texte et une icône. |
-| Commandes | La confirmation s’ouvre dans une fenêtre sur la fiche. La maquette la présente comme une page dédiée. |
+| Commandes | La confirmation dispose de sa propre page avec deux étapes et un récapitulatif. Une commande qui a quitté le statut de précommande renvoie vers sa fiche. |
 | Réglages | Sur ordinateur, les sections se suivent et les champs du catalogue et des coordonnées se répartissent sur trois colonnes. L’action d’enregistrement est près du titre sur ordinateur et reste à portée de main pendant le défilement sur mobile. |
 
 Sur les couleurs du thème clair, le contraste vert profond sur rose poudré atteint 6,76:1. La bordure mauve sur fond ivoire atteint 3,86:1. Ces mesures portent sur ces paires de couleurs.
@@ -49,5 +49,5 @@ Sur les couleurs du thème clair, le contraste vert profond sur rose poudré att
 ## Validation en boutique
 
 - Sur une tablette réelle, rejouer le parcours en portrait et en paysage. Vérifier la lecture des cartes, l’accès aux boutons avec le clavier virtuel affiché et le retour à l’étape précédente.
-- Sur ordinateur, ouvrir Réservation, Vente sur place et Confirmation au clavier. Vérifier le focus visible, la navigation à l’intérieur de la fenêtre et le retour au déclencheur avec Échap. Comparer les captures aux maquettes et vérifier le contraste des états de formulaire.
+- Sur ordinateur, ouvrir Réservation et Vente sur place au clavier. Vérifier le focus visible et le retour au déclencheur avec Échap. Dans la page de confirmation, vérifier le focus sur le titre lors de chaque changement d’étape. Comparer les captures aux maquettes et vérifier le contraste des états de formulaire.
 - Mesurer du premier clic sur « Créer une réservation » à l’affichage de la fiche après l’acompte. Reporter la durée, l’appareil et les écarts observés. Comparer au relevé initial si l’équipe en dispose.
