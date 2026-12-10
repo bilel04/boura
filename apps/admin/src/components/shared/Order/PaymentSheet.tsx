@@ -41,6 +41,7 @@ export function PaymentSheet({
       }}
     >
       <DialogContent
+        data-dialog-over-toasts
         showCloseButton={false}
         restoreFocusTo={triggerRef}
         className="flex max-h-[92dvh] flex-col gap-0 overflow-hidden bg-card p-0 max-sm:inset-x-0 max-sm:top-auto max-sm:bottom-0 max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-t-2xl max-sm:rounded-b-none sm:max-w-md"

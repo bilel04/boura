@@ -378,7 +378,7 @@
          gap-2 text-sm;
 }
 
-/* Keep feedback from the catalogue behind the edit panel and its actions. */
-body:has([data-bouquet-edit-panel]) [data-sonner-toaster] {
+/* Keep prior feedback behind dialogs with actions at the bottom. */
+body:has([data-dialog-over-toasts]) [data-sonner-toaster] {
   z-index: 49;
 }

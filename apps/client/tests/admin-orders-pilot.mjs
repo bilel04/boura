@@ -812,6 +812,7 @@ try {
   const paymentTrigger = paymentPanel.getByRole("button", { name: "Enregistrer un paiement" });
   await paymentTrigger.click();
   const paymentDialog = page.getByRole("dialog", { name: "Enregistrer un paiement" });
+  await expect(page.locator("[data-sonner-toaster]").first()).toHaveCSS("z-index", "49");
   await paymentDialog.getByLabel("Montant reçu (TND)").fill("30");
   await page.setViewportSize({ width: 320, height: 680 });
   await expect.poll(() => atBottom(paymentDialog)).toBe(true);
