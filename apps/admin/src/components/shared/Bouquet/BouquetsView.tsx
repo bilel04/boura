@@ -23,6 +23,7 @@ import type { Bouquet, BouquetFilters, BouquetStatus } from "@/types/bouquet";
 import { AlertTriangle, Flower2, Plus, RotateCcw, Search } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useRef, useState } from "react";
+import type { MouseEvent } from "react";
 import { toast } from "sonner";
 import { BouquetsSkeleton } from "./BouquetsSkeleton";
 import { BouquetsTable } from "./BouquetsTable";
@@ -51,6 +52,7 @@ export function BouquetsView() {
   const [page, setPage] = useState(1);
   const [showFilters, setShowFilters] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
+  const createTrigger = useRef<HTMLButtonElement>(null);
   const [edit, setEdit] = useState<Bouquet | null>(null);
   const [target, setTarget] = useState<Bouquet | null>(null);
   const [actionError, setActionError] = useState("");
@@ -70,6 +72,11 @@ export function BouquetsView() {
     filters.sortBy !== DEFAULT_BOUQUET_FILTERS.sortBy ||
     filters.order !== DEFAULT_BOUQUET_FILTERS.order,
   );
+
+  function openCreate(event: MouseEvent<HTMLButtonElement>) {
+    createTrigger.current = event.currentTarget;
+    setCreateOpen(true);
+  }
 
   function changeFilters(patch: Partial<BouquetFilters>) {
     setFilters((current) => ({ ...current, ...patch }));
@@ -118,7 +125,7 @@ export function BouquetsView() {
             <Button
               type="button"
               className="min-h-11 w-full rounded-full lg:w-auto"
-              onClick={() => setCreateOpen(true)}
+              onClick={openCreate}
             >
               <Plus aria-hidden className="size-4" /> Nouveau bouquet
             </Button>
@@ -255,12 +262,12 @@ export function BouquetsView() {
               type="button"
               variant="outline"
               className="mt-3 min-h-11 rounded-full"
-              onClick={() =>
+              onClick={(event) =>
                 page > 1
                   ? setPage(1)
                   : hasFilters
                     ? changeFilters(DEFAULT_BOUQUET_FILTERS)
-                    : setCreateOpen(true)
+                    : openCreate(event)
               }
             >
               {page > 1
@@ -283,7 +290,11 @@ export function BouquetsView() {
         )}
 
         {createOpen && (
-          <CreateBouquetFlow open onClose={() => setCreateOpen(false)} />
+          <CreateBouquetFlow
+            open
+            triggerRef={createTrigger}
+            onClose={() => setCreateOpen(false)}
+          />
         )}
         {edit && (
           <EditBouquetDrawer bouquet={edit} onClose={() => setEdit(null)} />

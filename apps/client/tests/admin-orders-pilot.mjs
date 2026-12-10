@@ -872,8 +872,42 @@ try {
   await expect(disable).toBeHidden();
   await expect(cards.getByRole("listitem").filter({ hasText: "Jasmin d’hiver" })).toContainText("Rupture");
 
+  // The Next.js development indicator covers the lower-left action on mobile.
+  await page.addStyleTag({ content: "nextjs-portal { display: none !important; }" });
   await newBouquet.click();
   const create = page.getByRole("dialog", { name: "Nouveau bouquet" });
+  const bouquetSteps = create.getByRole("list", { name: "Étapes de création" });
+  const currentBouquetStep = bouquetSteps.locator('[aria-current="step"]');
+  await expect(currentBouquetStep).toHaveText("1. Informations");
+  await expect(create.getByRole("button", { name: /^Ajouter une photo/ })).toBeVisible();
+  await expect.poll(() => create.evaluate(dialog => {
+    const rect = dialog.getBoundingClientRect();
+    return Math.abs(rect.left) <= 1 && Math.abs(rect.top) <= 1 &&
+      Math.abs(rect.right - window.innerWidth) <= 1 && Math.abs(rect.bottom - window.innerHeight) <= 1;
+  })).toBe(true);
+  await capture(page, "bouquet-informations-mobile.png");
+  await page.keyboard.press("Escape");
+  await expect(create).toBeHidden();
+  await expect(newBouquet).toBeFocused();
+  await newBouquet.click();
+  await page.setViewportSize({ width: 1280, height: 960 });
+  await expect.poll(() => create.evaluate(dialog => {
+    const rect = dialog.getBoundingClientRect();
+    return rect.top > 0 && rect.left > 0 && rect.bottom < window.innerHeight &&
+      Math.abs((rect.left + rect.right) / 2 - window.innerWidth / 2) <= 1;
+  })).toBe(true);
+  await capture(page, "bouquet-informations-bureau.png");
+  await page.setViewportSize({ width: 320, height: 680 });
+  const continueBouquet = create.getByRole("button", { name: "Continuer", exact: true });
+  await expectWithinViewport(continueBouquet);
+  const footerBounds = () => continueBouquet.evaluate(button => {
+    const rect = button.getBoundingClientRect();
+    return rect.bottom > window.innerHeight - 24 && rect.bottom <= window.innerHeight;
+  });
+  await expect.poll(footerBounds).toBe(true);
+  await create.getByText("Annoncé au client", { exact: false }).scrollIntoViewIfNeeded();
+  await expect.poll(footerBounds).toBe(true);
+  await page.setViewportSize({ width: 390, height: 844 });
   await create.getByLabel("Nom du bouquet").fill("Bouquet de recette");
   await create.getByLabel("Description", { exact: true }).fill("Bouquet composé pour la recette");
   await create.getByLabel("Catégorie", { exact: true }).click();
@@ -886,15 +920,28 @@ try {
   await comparePrice.fill("65");
   await create.getByRole("button", { name: "Continuer" }).click();
   expect(bouquetWrites).toHaveLength(0);
+  await expect(currentBouquetStep).toHaveText("2. Composition (facultative)");
+  await expect(bouquetSteps).toBeFocused();
+  await expect(create.getByRole("button", { name: "Créer sans composition" })).toBeVisible();
   await create.getByRole("textbox", { name: "Rechercher un produit" }).fill("rose");
   await create.getByRole("button", { name: "Ajouter Rose rouge" }).click();
-  await create.getByRole("spinbutton", { name: "Quantité de Rose rouge" }).fill("3");
+  const flowerQuantity = create.getByRole("spinbutton", { name: "Quantité de Rose rouge" });
+  const reduceFlower = create.getByRole("button", { name: "Diminuer la quantité de Rose rouge" });
+  await expect(reduceFlower).toBeDisabled();
+  await create.getByRole("button", { name: "Augmenter la quantité de Rose rouge" }).click();
+  await expect(flowerQuantity).toHaveValue("2");
+  await reduceFlower.click();
+  await expect(flowerQuantity).toHaveValue("1");
+  await flowerQuantity.fill("3");
   await expect(create).toContainText("Coût des produits · 7,500 TND");
   await create.getByRole("button", { name: "Retour", exact: true }).click();
   await expect(create.getByLabel("Nom du bouquet")).toHaveValue("Bouquet de recette");
   await create.getByRole("button", { name: "Continuer" }).click();
   await expect(create.getByRole("spinbutton", { name: "Quantité de Rose rouge" })).toHaveValue("3");
   await capture(page, "bouquet-composition-mobile.png");
+  await page.setViewportSize({ width: 1280, height: 960 });
+  await capture(page, "bouquet-composition-bureau.png");
+  await page.setViewportSize({ width: 390, height: 844 });
   await create.getByRole("button", { name: "Créer le bouquet" }).dblclick();
   await expect(create).toBeHidden();
   await expect(cards).toContainText("Bouquet de recette");

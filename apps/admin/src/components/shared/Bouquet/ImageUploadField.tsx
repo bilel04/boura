@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import Image from "next/image";
-import { ImagePlus, Loader2, X, Check } from "lucide-react";
+import { Upload, Loader2, X, Check } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useImageUpload } from "@/hooks/useImageUpload";
@@ -28,7 +28,10 @@ export function ImageUploadField({
   const [localPreview, setLocalPreview] = useState<string | null>(null);
   const [pendingFile, setPendingFile] = useState<File | null>(null);
 
-  const { upload, isUploading, progress, error } = useImageUpload({ bucket, folder });
+  const { upload, isUploading, progress, error } = useImageUpload({
+    bucket,
+    folder,
+  });
 
   function handleFile(file: File) {
     if (!file.type.startsWith("image/")) return;
@@ -153,19 +156,16 @@ export function ImageUploadField({
           onDragLeave={() => setIsDragging(false)}
           onDrop={handleDrop}
           className={cn(
-            "w-full h-36 rounded-xl border-2 border-dashed flex flex-col items-center justify-center gap-2 transition-all",
+            "flex min-h-28 w-full flex-col items-center justify-center gap-1.5 rounded-t-[3rem] rounded-b-xl border border-dashed border-herbier-field p-3 text-primary transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
             isDragging
-              ? "border-[#277475] bg-[#eaf1ec]"
-              : "border-gray-200 bg-gray-50 hover:border-[#277475] hover:bg-[#eaf1ec]/50",
+              ? "border-primary bg-[var(--secondary-container)]"
+              : "bg-[color-mix(in_srgb,var(--secondary-container)_40%,var(--card))] hover:border-primary",
           )}
         >
-          <ImagePlus className="h-6 w-6 text-gray-400" />
-          <span className="text-xs text-gray-500">
-            Glisser une image ou{" "}
-            <span className="text-[#277475] font-medium">parcourir</span>
-          </span>
-          <span className="text-[10px] text-gray-400">
-            JPG, PNG, WEBP — optimisé automatiquement
+          <Upload aria-hidden className="size-5" />
+          <span className="text-sm font-semibold">Ajouter une photo</span>
+          <span className="text-xs text-muted-foreground">
+            JPG, PNG ou WebP
           </span>
         </button>
       )}
