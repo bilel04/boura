@@ -21,18 +21,12 @@ import {
   User,
 } from "lucide-react";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { OrderPaymentsPanel } from "./OrderPaymentsPanel";
 import { OrderStatusTimeline } from "./OrderStatusTimeline";
 import { OrderStatusBadge } from "./StatusBadge";
-
-const ConfirmDraftModal = dynamic(
-  () => import("./ConfirmDraftModal").then((mod) => mod.ConfirmDraftModal),
-  {
-    ssr: false,
-  },
-);
 
 const UpdateStatusModal = dynamic(
   () => import("./UpdateStatusModal").then((mod) => mod.UpdateStatusModal),
@@ -48,8 +42,6 @@ interface OrderDetailProps {
 export function OrderDetail({ orderId }: OrderDetailProps) {
   const router = useRouter();
   const [modalOpen, setModalOpen] = useState(false);
-  const [confirmModalOpen, setConfirmModalOpen] = useState(false);
-  const confirmTrigger = useRef<HTMLButtonElement>(null);
   const { data: order, isLoading, isError, error, refetch } = useOrder(orderId);
 
   if (isLoading) return <OrderDetailSkeleton />;
@@ -127,13 +119,11 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
         </div>
 
         {order.status === "DRAFT" ? (
-          <Button
-            ref={confirmTrigger}
-            onClick={() => setConfirmModalOpen(true)}
-            className="w-full sm:w-auto hover:bg-primary-container transition-colors"
-          >
-            <Package className="mr-2 h-4 w-4" />
-            Choisir les articles et confirmer
+          <Button asChild className="min-h-11 w-full rounded-full sm:w-auto">
+            <Link href={`/orders/${encodeURIComponent(order.id)}/confirm`}>
+              <Package aria-hidden className="size-4" />
+              Choisir les articles et confirmer
+            </Link>
           </Button>
         ) : (
           canChangeStatus && (
@@ -305,12 +295,6 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
         order={order}
         open={modalOpen}
         onClose={() => setModalOpen(false)}
-      />
-      <ConfirmDraftModal
-        order={order}
-        open={confirmModalOpen}
-        triggerRef={confirmTrigger}
-        onClose={() => setConfirmModalOpen(false)}
       />
     </>
   );

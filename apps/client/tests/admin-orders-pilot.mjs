@@ -84,6 +84,7 @@ const browser = await chromium.launch();
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, hasTouch: true });
   const drafts = [];
+  const orderFilterRequests = [];
   let inboxLoads = 0;
   let inboxUnavailable = true;
   let rejectMark = true;
@@ -118,11 +119,11 @@ try {
   let paymentJournalLoads = 0;
   const stats = {
     today: { date: "2026-12-09", count: 14, orderDelta: 3, revenue: 125.5, delta: 20 },
-    pending: 5, toDeliverToday: 8, lowStockCount: 3, preparing: 2, ready: 1,
+    pending: 5, toDeliverToday: 8, lowStockCount: 1, preparing: 2, ready: 1,
     recentOrders: [order],
     weeklySales: Array.from({ length: 7 }, (_, index) => ({
       date: "2026-12-0" + (index + 3), day: ["jeu.", "ven.", "sam.", "dim.", "lun.", "mar.", "mer."][index],
-      orders: index === 6 ? 2 : 0, revenue: index === 6 ? 125.5 : 0,
+      orders: index === 6 ? 2 : 0, revenue: [80, 120, 0, 63.25, 90.5, 150, 125.5][index],
     })),
   };
   const journal = {
@@ -144,6 +145,7 @@ try {
   }];
   const bouquetWrites = [];
   let product = { id: "rose", name: "Rose rouge", description: "Tige 50 cm", unit: "TIGE", stockQuantity: 18, maxStock: 200, stockAlertThreshold: 30, price: 2.5, isAvailable: true };
+  const uncappedProduct = { ...product, id: "eucalyptus", name: "Eucalyptus", stockQuantity: 40, maxStock: null };
   const movements = [];
   const restocks = [];
   let currentOrder = { ...order, deliveryPrice: 10 };
@@ -250,10 +252,19 @@ try {
       return route.fulfill({ json: { data: items, total: items.length, totalPages: 1, page: 1, limit: 10 } });
     }
     if (url.pathname.endsWith("/admin/products/stats")) {
-      return route.fulfill({ json: { totalItems: 1, totalValue: product.stockQuantity * product.price, lowStockCount: product.stockQuantity <= product.stockAlertThreshold ? 1 : 0 } });
+      return route.fulfill({ json: { totalItems: 2, totalValue: product.stockQuantity * product.price + uncappedProduct.stockQuantity * uncappedProduct.price, lowStockCount: product.stockQuantity <= product.stockAlertThreshold ? 1 : 0 } });
     }
     if (url.pathname.endsWith("/admin/products")) {
-      const data = url.searchParams.get("stockStatus") === "out_of_stock" ? [] : [{ ...product, id: url.searchParams.has("search") ? componentId : product.id }];
+      const search = url.searchParams.get("search");
+      const items = search
+        ? [{ ...product, id: componentId }, uncappedProduct].filter(candidate => candidate.name.toLowerCase().includes(search.toLowerCase()))
+        : [product, uncappedProduct];
+      if (url.searchParams.get("lowStock") === "true") {
+        expect(url.searchParams.get("available")).toBe("true");
+        const alerts = items.filter(candidate => candidate.isAvailable && candidate.stockQuantity <= candidate.stockAlertThreshold);
+        return route.fulfill({ json: { data: alerts, total: alerts.length, totalPages: 1, page: 1, limit: 5 } });
+      }
+      const data = url.searchParams.get("stockStatus") === "out_of_stock" ? [] : items;
       return route.fulfill({ json: { data, total: data.length, totalPages: 1, page: 1, limit: 5 } });
     }
     if (url.pathname.endsWith("/admin/products/rose/stock")) {
@@ -308,7 +319,9 @@ try {
     } else if (url.pathname.endsWith("/delivery-zones")) {
       data = [{ id: "zone", name: "Houmt Souk", price: 5 }];
     } else if (url.pathname.endsWith("/admin/orders")) {
-      const orders = url.searchParams.has("search") ? [] : [order];
+      const applied = ["status", "paymentStatus", "deliveryDateFrom", "deliveryDateTo"].some(key => url.searchParams.has(key));
+      if (applied) orderFilterRequests.push(Object.fromEntries(url.searchParams));
+      const orders = applied || url.searchParams.has("search") ? [] : [order];
       data = { data: orders, total: orders.length, page: 1, limit: 10 };
     } else if (url.pathname.endsWith("/admin/orders/pilot")) {
       data = currentOrder;
@@ -321,16 +334,28 @@ try {
   await page.locator("button[type=submit]").click();
   await page.waitForURL("**/dashboard");
   await expect(page.getByRole("heading", { name: "Tableau de bord" })).toBeVisible();
+  const revenueKpi = page.locator("dl > div").filter({ hasText: "Revenus du jour" });
+  await expect(revenueKpi).toHaveCSS("background-color", "rgb(247, 220, 227)");
   const pendingKpi = page.locator("dl > div").filter({ hasText: "En attente" });
   await expect(pendingKpi).toContainText("5");
   await expect(page.getByText("3 de plus qu’hier", { exact: true })).toBeVisible();
+  const weeklySales = page.getByRole("region", { name: "Ventes de la semaine" });
+  await expect(weeklySales).toContainText("629,250 TND");
+  const days = weeklySales.getByRole("list", { name: "Encaissements sur sept jours" }).getByRole("listitem");
+  await expect(days).toHaveCount(7);
+  await expect(days.last()).toHaveAttribute("aria-current", "date");
+  await expect(days.last()).toContainText("125,500 TND");
   await expect(page.getByRole("table").getByText(order.customerName)).toBeVisible();
   await mkdir("pilot-captures", { recursive: true });
   await capture(page, "tableau-de-bord-bureau.png", true);
   expect(paymentJournalLoads).toBe(0);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole("list", { name: "Commandes récentes sur mobile" })).toContainText(order.customerName);
-  await page.getByRole("button", { name: "Voir le détail des revenus" }).click();
+  const revenueButton = page.getByRole("button", { name: "Voir le détail des revenus" });
+  await expectWithinViewport(revenueButton);
+  await capture(page, "tableau-de-bord-mobile.png", true);
+  await revenueButton.focus();
+  await page.keyboard.press("Enter");
   const revenue = page.getByRole("dialog", { name: "Revenus du jour" });
   await expect(revenue.getByRole("list", { name: "Encaissements du jour" }).getByRole("listitem")).toHaveCount(2);
   await expect(revenue.locator("dl")).toContainText("125,500 TND");
@@ -338,7 +363,14 @@ try {
   await expect(revenue).toContainText("Acompte · Espèces");
   expect(paymentJournalLoads).toBe(1);
   await capture(page, "revenus-mobile.png");
-  await revenue.getByRole("button", { name: "Fermer" }).click();
+  await page.keyboard.press("Escape");
+  await expect(revenue).toBeHidden();
+  await expect(revenueButton).toBeFocused();
+  await page.getByRole("link", { name: "À réapprovisionner" }).tap();
+  await expect(page).toHaveURL(/\/inventory\?lowStock=true$/);
+  const productsAtRisk = page.getByRole("list", { name: "Produits en stock" });
+  await expect(productsAtRisk).toContainText("Rose rouge");
+  await expect(productsAtRisk.getByText("Eucalyptus", { exact: true })).toHaveCount(0);
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(origin + "/orders");
   await expect(page.getByRole("table").getByText(order.customerName)).toBeVisible();
@@ -364,8 +396,52 @@ try {
   await expect(navigation).toBeHidden();
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth === window.innerWidth)).toBe(true);
   await capture(page, "liste-mobile.png", true);
-  await page.getByRole("button", { name: "Filtres", exact: true }).click();
-  await page.getByRole("textbox", { name: "Rechercher une commande" }).fill("absente");
+  const findOrder = page.getByRole("textbox", { name: "Rechercher une commande" });
+  await expect(findOrder).toBeVisible();
+  const filtersButton = page.getByRole("button", { name: /^Filtres/ });
+  await filtersButton.focus();
+  await page.keyboard.press("Enter");
+  const orderFilters = page.getByRole("dialog", { name: "Filtres" });
+  await expect(orderFilters).toBeVisible();
+  await expect.poll(() => orderFilters.evaluate(dialog =>
+    Math.abs(dialog.getBoundingClientRect().bottom - window.innerHeight) <= 1
+  )).toBe(true);
+  await orderFilters.getByRole("button", { name: "Demain", exact: true }).tap();
+  await page.keyboard.press("Escape");
+  await expect(orderFilters).toBeHidden();
+  await expect(filtersButton).toBeFocused();
+  expect(orderFilterRequests).toHaveLength(0);
+
+  const dateBeforeFilters = await page.evaluate(() => Date.now());
+  await page.clock.setFixedTime(new Date("2026-12-12T23:30:00Z"));
+  await filtersButton.tap();
+  await expect(orderFilters.getByRole("button", { name: "Toutes", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await orderFilters.getByRole("combobox", { name: "Statut de commande" }).click();
+  await page.getByRole("option", { name: "En attente", exact: true }).click();
+  await orderFilters.getByRole("button", { name: "Ce week-end", exact: true }).tap();
+  await expect(orderFilters.getByRole("button", { name: "Ce week-end", exact: true })).toHaveAttribute("aria-pressed", "true");
+  expect(orderFilterRequests).toHaveLength(0);
+  await capture(page, "filtres-commandes-mobile.png");
+  await orderFilters.getByRole("button", { name: "Voir les résultats" }).tap();
+  await expect(orderFilters).toBeHidden();
+  await expect(filtersButton).toHaveAccessibleName("Filtres · 2 actifs");
+  await expect(page.getByText("Aucun résultat", { exact: true })).toBeVisible();
+  expect(orderFilterRequests.at(-1)).toMatchObject({
+    status: "PENDING",
+    deliveryDateFrom: "2026-12-12",
+    deliveryDateTo: "2026-12-13",
+  });
+  const appliedRequests = orderFilterRequests.length;
+  await filtersButton.tap();
+  await orderFilters.getByRole("button", { name: "Réinitialiser", exact: true }).tap();
+  await expect(orderFilters.getByRole("button", { name: "Toutes", exact: true })).toHaveAttribute("aria-pressed", "true");
+  expect(orderFilterRequests).toHaveLength(appliedRequests);
+  await orderFilters.getByRole("button", { name: "Voir les résultats" }).tap();
+  await expect(card).toBeVisible();
+  await expect(filtersButton).toHaveAccessibleName("Filtres");
+  await page.clock.setFixedTime(new Date(dateBeforeFilters));
+
+  await findOrder.fill("absente");
   await expect(page.getByText("Aucun résultat", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Réinitialiser les filtres" }).click();
   await card.click();
@@ -417,36 +493,54 @@ try {
 
   await page.setViewportSize({ width: 820, height: 1180 });
   await page.goto(origin + "/orders/preorder");
-  const confirmationTrigger = page.getByRole("button", { name: "Choisir les articles et confirmer" });
-  await checkDialogKeyboard(page, confirmationTrigger, "Confirmer la précommande");
+  const confirmationTrigger = page.getByRole("link", { name: "Choisir les articles et confirmer" });
+  await confirmationTrigger.focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/orders\/preorder\/confirm$/);
+  const confirmationPage = page.getByRole("main");
+  await expect(confirmationPage.getByRole("heading", { name: "Confirmer la précommande" })).toBeVisible();
+  await confirmationPage.getByRole("button", { name: "Retour à la commande" }).tap();
+  await expect(page).toHaveURL(/\/orders\/preorder$/);
   expect(confirmations).toHaveLength(0);
   await confirmationTrigger.tap();
-  const confirmationDialog = page.getByRole("dialog", { name: "Confirmer la précommande" });
-  await expectWithinViewport(confirmationDialog);
-  await confirmationDialog.getByRole("button", { name: "Continuer" }).tap();
-  await expect(confirmationDialog.getByText("Ajoutez au moins un article")).toBeVisible();
-  await confirmationDialog.getByRole("textbox", { name: "Rechercher un bouquet" }).fill("lys");
-  await confirmationDialog.getByRole("button", { name: /Lys royal.*75,000/ }).click();
-  await confirmationDialog.getByRole("button", { name: "Augmenter la quantité de Lys royal" }).click();
-  await confirmationDialog.getByRole("button", { name: "Continuer" }).click();
-  await confirmationDialog.getByLabel("Unité").selectOption("percent");
-  await confirmationDialog.getByLabel("Remise (facultatif)").fill("10");
-  await confirmationDialog.getByLabel("Encaissement en espèces").selectOption("partial");
-  await confirmationDialog.getByLabel("Montant encaissé (TND)").fill("30");
-  await expect(confirmationDialog.locator("aside")).toContainText("94,000 TND");
-  await confirmationDialog.getByRole("button", { name: "Retour", exact: true }).click();
-  await expect(confirmationDialog.locator("aside")).toContainText("2 × Lys royal");
-  await confirmationDialog.getByRole("button", { name: "Continuer" }).click();
-  await expect(confirmationDialog.getByLabel("Montant encaissé (TND)")).toHaveValue("30");
+  await expectWithinViewport(confirmationPage.getByRole("heading", { name: "Confirmer la précommande" }));
+  const steps = confirmationPage.getByRole("list", { name: "Étapes de confirmation" }).getByRole("listitem");
+  await expect(steps.first()).toHaveAttribute("aria-current", "step");
+  const articlesStep = confirmationPage.getByRole("heading", { name: "Choix des articles", exact: true });
+  const paymentStep = confirmationPage.getByRole("heading", { name: "Paiement", exact: true });
+  await confirmationPage.getByRole("button", { name: "Continuer" }).tap();
+  await expect(confirmationPage.getByText("Ajoutez au moins un article")).toBeVisible();
+  await confirmationPage.getByRole("textbox", { name: "Rechercher un bouquet" }).fill("lys");
+  await confirmationPage.getByRole("button", { name: /Lys royal.*75,000/ }).click();
+  await expect(confirmationPage.getByText("Ajoutez au moins un article")).toBeHidden();
+  await confirmationPage.getByRole("button", { name: "Augmenter la quantité de Lys royal" }).click();
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await capture(page, "confirmation-articles-bureau.png");
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await confirmationPage.getByRole("button", { name: "Continuer" }).tap();
+  await expect(paymentStep).toBeFocused();
+  await expect(steps.last()).toHaveAttribute("aria-current", "step");
+  await confirmationPage.getByLabel("Unité").selectOption("percent");
+  await confirmationPage.getByLabel("Remise (facultatif)").fill("10");
+  await confirmationPage.getByLabel("Encaissement en espèces").selectOption("partial");
+  await confirmationPage.getByLabel("Montant encaissé (TND)").fill("30");
+  await expect(confirmationPage.locator("aside")).toContainText("94,000 TND");
+  await confirmationPage.getByRole("button", { name: "Retour", exact: true }).click();
+  await expect(articlesStep).toBeFocused();
+  await expect(confirmationPage.locator("aside")).toContainText("2 × Lys royal");
+  await confirmationPage.getByRole("button", { name: "Continuer" }).click();
+  await expect(confirmationPage.getByLabel("Montant encaissé (TND)")).toHaveValue("30");
   await capture(page, "confirmation-precommande-tablette.png");
   await page.setViewportSize({ width: 1440, height: 1000 });
   await capture(page, "confirmation-precommande.png");
-  const confirm = confirmationDialog.getByRole("button", { name: "Confirmer la commande" });
+  const confirm = confirmationPage.getByRole("button", { name: "Confirmer la commande" });
   await confirm.click();
-  await expect(confirmationDialog.getByRole("alert")).toContainText("Stock insuffisant");
+  await expect(confirmationPage.getByRole("alert")).toContainText("Stock insuffisant");
+  await expect(page).toHaveURL(/\/orders\/preorder\/confirm$/);
+  await expect(confirmationPage.getByLabel("Montant encaissé (TND)")).toHaveValue("30");
   await confirm.dblclick();
-  await expect(confirmationDialog).toBeHidden();
-  await expect(page.getByRole("button", { name: "Choisir les articles et confirmer" })).toBeHidden();
+  await expect(page).toHaveURL(/\/orders\/preorder$/);
+  await expect(page.getByRole("link", { name: "Choisir les articles et confirmer" })).toBeHidden();
   expect(confirmations).toHaveLength(2);
   expect(confirmations[1]).toMatchObject({
     items: [{ bouquetId: bouquet.id, quantity: 2, unitPrice: 75 }],
@@ -454,6 +548,11 @@ try {
     paymentStatus: "PARTIAL",
     discountAmount: 16,
   });
+  await page.goto(origin + "/orders/preorder/confirm");
+  await expect(page.getByRole("heading", { name: "Confirmation indisponible" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Confirmer la commande" })).toHaveCount(0);
+  await page.getByRole("link", { name: "Retour à la commande" }).click();
+  await expect(page).toHaveURL(/\/orders\/preorder$/);
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(origin + "/orders");
@@ -527,9 +626,26 @@ try {
 
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(origin + "/inventory");
-  await expect(page.getByRole("table")).toContainText("Stock faible · 18 / 200");
+  const inventoryTable = page.getByRole("table");
+  await expect(inventoryTable).toContainText("Stock faible · 18 / 200");
+  const roseMeterName = "Niveau de stock · Rose rouge";
+  const desktopRoseMeter = inventoryTable.getByRole("meter", { name: roseMeterName });
+  await expect(desktopRoseMeter).toHaveAttribute("aria-valuenow", "18");
+  await expect(desktopRoseMeter).toHaveAttribute("aria-valuemax", "200");
+  await expect(desktopRoseMeter).toHaveAttribute("aria-valuetext", "Stock faible · 18 / 200");
+  await expect.poll(() => desktopRoseMeter.evaluate(bar => {
+    const rail = bar.getBoundingClientRect().width;
+    const fill = bar.firstElementChild.getBoundingClientRect().width;
+    return Math.round(fill * 100 / rail);
+  })).toBe(9);
+  const uncappedRow = inventoryTable.getByRole("row").filter({ hasText: "Eucalyptus" });
+  await expect(uncappedRow).toContainText("En stock · 40");
+  await expect(uncappedRow.getByRole("meter")).toHaveCount(0);
   await capture(page, "produits-bureau.png", true);
   await page.setViewportSize({ width: 390, height: 844 });
+  const mobileStock = page.getByRole("list", { name: "Produits en stock" });
+  await expect(mobileStock.getByRole("meter", { name: roseMeterName })).toBeVisible();
+  await capture(page, "produits-mobile.png", true);
   await page.getByRole("button", { name: "Filtres", exact: true }).click();
   await page.getByRole("button", { name: "Rupture", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Aucun résultat" })).toBeVisible();
@@ -538,12 +654,16 @@ try {
   const stockDialog = page.getByRole("dialog", { name: "Réapprovisionner le stock" });
   await stockDialog.getByLabel("Quantité à ajouter").fill("183");
   await expect(stockDialog.getByRole("alert")).toContainText("serait dépassé");
+  const previewMeter = stockDialog.getByRole("meter", { name: roseMeterName });
+  await expect(previewMeter).toHaveAttribute("aria-valuenow", "200");
+  await expect(previewMeter).toHaveAttribute("aria-valuetext", "En stock · 201 / 200");
   await stockDialog.getByLabel("Quantité à ajouter").fill("100");
   await expect(stockDialog).toContainText("118 / 200");
   await capture(page, "reapprovisionnement-mobile.png");
   await stockDialog.getByRole("button", { name: "Ajouter au stock" }).dblclick();
   await expect(stockDialog).toBeHidden();
-  await expect(page.getByRole("list", { name: "Produits en stock" })).toContainText("En stock · 118 / 200");
+  await expect(mobileStock).toContainText("En stock · 118 / 200");
+  await expect(mobileStock.getByRole("meter", { name: roseMeterName })).toHaveAttribute("aria-valuenow", "118");
   await page.getByRole("button", { name: "Voir les mouvements de Rose rouge" }).click();
   const history = page.getByRole("dialog", { name: "Mouvements de stock" });
   await expect(history).toContainText("18 → 118");
@@ -713,7 +833,14 @@ try {
   await expect(inbox.getByRole("listitem")).toHaveCount(3);
   await capture(page, "notifications-mobile.png");
   const stockNotice = inbox.getByRole("button", { name: /^Stock faible/ });
-  await stockNotice.click();
+  await page.mouse.move(0, 0);
+  await expect(stockNotice).toHaveCSS("background-color", "rgb(247, 220, 227)");
+  await expect(stockNotice.locator("time")).toHaveText(/10:30$/);
+  await stockNotice.tap();
+  await expect(notificationPane.getByRole("heading", { name: "Stock faible" })).toBeFocused();
+  await expect.poll(() => notificationPane.evaluate(pane =>
+    Math.abs(pane.getBoundingClientRect().bottom - window.innerHeight) <= 1
+  )).toBe(true);
   await expect(notificationPane.getByRole("alert")).toContainText("Impossible de marquer");
   expect(notifications.find(item => item.id === "stock-notice").isRead).toBe(false);
   rejectMark = false;
@@ -721,6 +848,7 @@ try {
   await expect(notificationPane.getByRole("button", { name: "Revenir aux notifications" })).toBeEnabled();
   await capture(page, "notification-stock-mobile.png");
   await notificationPane.getByRole("button", { name: "Revenir aux notifications" }).click();
+  await expect(stockNotice).toBeFocused();
   await expect(stockNotice.getByText("Lu", { exact: true })).toBeVisible();
   await notificationPane.getByRole("button", { name: "Tout marquer comme lu" }).click();
   await expect(inbox.getByText("Non lu", { exact: true })).toHaveCount(0);
@@ -728,6 +856,18 @@ try {
   await page.keyboard.press("Escape");
   await expect(notificationPane).toBeHidden();
   await expect(bell).toHaveAccessibleName("Notifications");
+  await expect(bell).toBeFocused();
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await bell.click();
+  await expect(inbox.getByRole("listitem")).toHaveCount(3);
+  await expect.poll(() => notificationPane.evaluate(pane => {
+    const rect = pane.getBoundingClientRect();
+    return rect.top > 0 && rect.right > window.innerWidth * 0.75 && rect.bottom < window.innerHeight;
+  })).toBe(true);
+  await capture(page, "notifications-bureau.png");
+  await page.keyboard.press("Escape");
+  await expect(notificationPane).toBeHidden();
+  await page.setViewportSize({ width: 390, height: 844 });
   await bell.click();
   await stockNotice.click();
   await notificationPane.getByRole("link", { name: "Voir le produit" }).click();
@@ -745,6 +885,21 @@ try {
   const saveSettings = page.getByRole("button", { name: "Enregistrer les réglages" });
   await expect(announcement).toHaveValue("Boura 2 ouvre fin décembre.");
   await expect(saveSettings).toBeDisabled();
+  const saveVisibleVertically = () => saveSettings.evaluate(button => {
+    const rect = button.getBoundingClientRect();
+    return rect.top >= 0 && rect.bottom <= window.innerHeight;
+  });
+  await expect.poll(saveVisibleVertically).toBe(true);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight / 2));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  await expect.poll(saveVisibleVertically).toBe(true);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect.poll(async () => {
+    const fieldBottom = await announcement.evaluate(field => field.getBoundingClientRect().bottom);
+    const barTop = await saveSettings.evaluate(button => button.parentElement.getBoundingClientRect().top);
+    return fieldBottom <= barTop;
+  }).toBe(true);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth === window.innerWidth)).toBe(true);
   await calculationWindow.fill("0");
   await shopEmail.fill("incomplet");
   await expect(calculationWindow).toHaveAttribute("aria-invalid", "true");
@@ -773,6 +928,20 @@ try {
   await page.setViewportSize({ width: 834, height: 1112 });
   await capture(page, "reglages-tablette.png", true);
   await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const settingsHeading = page.getByRole("heading", { name: "Réglages", exact: true });
+  await expect.poll(async () => {
+    const title = await settingsHeading.boundingBox();
+    const button = await saveSettings.boundingBox();
+    return button.y < title.y + title.height && title.y < button.y + button.height && button.x > title.x;
+  }).toBe(true);
+  const catalogueFields = await Promise.all([
+    page.getByLabel("Durée du badge « Nouveau » (jours)").boundingBox(),
+    page.getByLabel("Seuil de popularité (commandes)").boundingBox(),
+    calculationWindow.boundingBox(),
+  ]);
+  expect(catalogueFields[0].x).toBeLessThan(catalogueFields[1].x);
+  expect(catalogueFields[1].x).toBeLessThan(catalogueFields[2].x);
   await capture(page, "reglages-bureau.png", true);
   await calculationWindow.fill("60");
   const goToDashboard = page.getByRole("link", { name: "Tableau de bord", exact: true });

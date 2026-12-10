@@ -13,7 +13,7 @@ import type {
 } from "@/types/settings";
 import type { ShopInfo, ShopInfoKey } from "@/types/shop-info";
 import { AlertTriangle, CheckCircle2, Loader2 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { useUnsavedSettings } from "./SettingsNavigation";
 import { SettingsSkeleton } from "./SettingsSkeleton";
@@ -123,6 +123,23 @@ function SettingsForm({
     message: string;
   }>();
   const [saving, setSaving] = useState(false);
+  const actionsRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const actions = actionsRef.current;
+    const form = actions?.parentElement;
+    if (!actions || !form) return;
+
+    // Reserve space for the bar, including feedback that wraps on mobile.
+    const observer = new ResizeObserver(() => {
+      form.style.setProperty(
+        "--settings-actions-height",
+        `${actions.offsetHeight}px`,
+      );
+    });
+    observer.observe(actions);
+    return () => observer.disconnect();
+  }, []);
 
   const byKey = Object.fromEntries(
     settings.settings.map((setting) => [setting.key, setting]),
@@ -206,11 +223,20 @@ function SettingsForm({
   const { countedOrders, minOrders, windowDays } = settings.popularity;
 
   return (
-    <form className="mx-auto max-w-5xl space-y-4" onSubmit={save} noValidate>
-      <h1 className="font-heading text-3xl text-primary">Réglages</h1>
-      <fieldset disabled={saving} className="min-w-0 space-y-4">
+    <form
+      className="mx-auto grid max-w-5xl gap-4 pb-[var(--settings-actions-height,4.5rem)] lg:grid-cols-[minmax(0,1fr)_auto] lg:pb-0"
+      onSubmit={save}
+      noValidate
+    >
+      <h1 className="self-center font-heading text-3xl text-primary">
+        Réglages
+      </h1>
+      <fieldset
+        disabled={saving}
+        className="min-w-0 space-y-4 lg:col-span-2 lg:row-start-2"
+      >
         <legend className="sr-only">Réglages de la boutique</legend>
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="space-y-4">
           {GROUPS.map(({ title, description, fields }) => (
             <section
               className="space-y-4 rounded-xl border bg-card p-4 sm:p-6"
@@ -220,77 +246,87 @@ function SettingsForm({
                 <h2 className="font-heading text-xl text-primary">{title}</h2>
                 <p className="text-sm text-muted-foreground">{description}</p>
               </div>
-              {fields.map(({ key, label, help }) => {
-                const setting = byKey[key];
-                const reset = numberDraft[key] === null;
-                const error = numberErrors[key];
-                return (
-                  <div key={key} className="space-y-1.5">
-                    <Label htmlFor={key}>{label}</Label>
-                    <Input
-                      id={key}
-                      type="number"
-                      inputMode="numeric"
-                      min={setting.min}
-                      max={setting.max}
-                      step={1}
-                      value={
-                        numberDraft[key] ??
-                        String(reset ? setting.fallbackValue : setting.value)
-                      }
-                      onChange={(event) =>
-                        changeNumber(key, event.target.value)
-                      }
-                      aria-invalid={Boolean(error)}
-                      aria-describedby={`${key}-help${error ? ` ${key}-error` : ""}`}
-                      className="min-h-11 border-herbier-field sm:max-w-40"
-                    />
-                    <p
-                      id={`${key}-help`}
-                      className="text-sm text-muted-foreground"
-                    >
-                      {help}
-                    </p>
-                    {error && (
+              <div
+                className={
+                  fields.length > 1
+                    ? "grid gap-4 lg:grid-cols-3"
+                    : "sm:max-w-64"
+                }
+              >
+                {fields.map(({ key, label, help }) => {
+                  const setting = byKey[key];
+                  const reset = numberDraft[key] === null;
+                  const error = numberErrors[key];
+                  return (
+                    <div key={key} className="space-y-1.5">
+                      <Label htmlFor={key}>{label}</Label>
+                      <Input
+                        id={key}
+                        type="number"
+                        inputMode="numeric"
+                        min={setting.min}
+                        max={setting.max}
+                        step={1}
+                        value={
+                          numberDraft[key] ??
+                          String(reset ? setting.fallbackValue : setting.value)
+                        }
+                        onChange={(event) =>
+                          changeNumber(key, event.target.value)
+                        }
+                        aria-invalid={Boolean(error)}
+                        aria-describedby={`${key}-help${error ? ` ${key}-error` : ""}`}
+                        className="min-h-11 scroll-mb-[var(--settings-actions-height,4.5rem)] border-herbier-field"
+                      />
                       <p
-                        className="text-sm text-destructive"
-                        id={`${key}-error`}
+                        id={`${key}-help`}
+                        className="text-sm text-muted-foreground"
                       >
-                        {error}
+                        {help}
                       </p>
-                    )}
-                    <div className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
-                      <span>
-                        {reset
-                          ? "Valeur de repli à appliquer"
-                          : SOURCE_LABELS[setting.source]}
-                      </span>
-                      {setting.source === "database" && (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          className="min-h-11 rounded-full"
-                          aria-label={
-                            reset
-                              ? `Annuler le rétablissement · ${label}`
-                              : `Rétablir · ${label}`
-                          }
-                          onClick={() => {
-                            if (reset) {
-                              setNumberDraft(({ [key]: _, ...draft }) => draft);
-                              setFeedback(undefined);
-                            } else changeNumber(key, null);
-                          }}
+                      {error && (
+                        <p
+                          className="text-sm text-destructive"
+                          id={`${key}-error`}
                         >
-                          {reset
-                            ? "Annuler le rétablissement"
-                            : `Rétablir (${setting.fallbackValue})`}
-                        </Button>
+                          {error}
+                        </p>
                       )}
+                      <div className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+                        <span>
+                          {reset
+                            ? "Valeur de repli à appliquer"
+                            : SOURCE_LABELS[setting.source]}
+                        </span>
+                        {setting.source === "database" && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            className="min-h-11 rounded-full"
+                            aria-label={
+                              reset
+                                ? `Annuler le rétablissement · ${label}`
+                                : `Rétablir · ${label}`
+                            }
+                            onClick={() => {
+                              if (reset) {
+                                setNumberDraft(
+                                  ({ [key]: _, ...draft }) => draft,
+                                );
+                                setFeedback(undefined);
+                              } else changeNumber(key, null);
+                            }}
+                          >
+                            {reset
+                              ? "Annuler le rétablissement"
+                              : `Rétablir (${setting.fallbackValue})`}
+                          </Button>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
               {title === "Catalogue" && (
                 <p className="rounded-lg bg-accent p-3 text-sm text-accent-foreground">
                   {countedOrders} commande{countedOrders !== 1 ? "s" : ""} sur{" "}
@@ -313,7 +349,10 @@ function SettingsForm({
         />
       </fieldset>
 
-      <div className="sticky bottom-0 flex flex-wrap items-center justify-end gap-3 border-t bg-herbier-canvas py-3">
+      <div
+        ref={actionsRef}
+        className="fixed inset-x-0 bottom-0 z-20 flex max-h-[45dvh] flex-wrap items-center justify-end gap-3 overflow-y-auto border-t bg-herbier-canvas px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:static lg:col-start-2 lg:row-start-1 sm:px-6 lg:max-h-none lg:max-w-xl lg:overflow-visible lg:border-0 lg:px-0 lg:py-0"
+      >
         {feedback && (
           <p
             className={`mr-auto flex items-start gap-2 text-sm ${feedback.saved ? "text-primary" : "text-destructive"}`}
@@ -330,7 +369,7 @@ function SettingsForm({
         <Button
           type="submit"
           disabled={!dirty || saving || hasErrors}
-          className="min-h-11 rounded-full"
+          className="min-h-11 w-full rounded-full lg:w-auto"
         >
           {saving && <Loader2 aria-hidden className="size-4 animate-spin" />}
           {saving ? "Enregistrement…" : "Enregistrer les réglages"}

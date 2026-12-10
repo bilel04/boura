@@ -27,7 +27,7 @@ const labels = {
   LOW_STOCK: {
     title: "Stock faible",
     Icon: AlertTriangle,
-    color: "text-primary",
+    color: "text-tertiary",
   },
 };
 
@@ -36,6 +36,7 @@ const time = new Intl.DateTimeFormat("fr-TN", {
   day: "numeric",
   month: "short",
   hour: "2-digit",
+  hourCycle: "h23",
   minute: "2-digit",
 });
 
