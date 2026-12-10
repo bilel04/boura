@@ -213,7 +213,17 @@ try {
   }));
   const movements = [];
   const restocks = [];
-  let currentOrder = { ...order, deliveryPrice: 10 };
+  let currentOrder = {
+    ...order, deliveryPrice: 10,
+    statusHistory: [
+      { status: "PENDING", changedAt: "2026-12-09T10:00:00Z" },
+      { status: "CONFIRMED", changedAt: "2026-12-09T10:08:00Z" },
+    ],
+    items: [
+      { id: "winter-line", bouquetName: "Jasmin d’hiver", quantity: 1, unitPrice: 95, subtotal: 95 },
+      { id: "custom-line", bouquetName: "Composition personnalisée", quantity: 1, unitPrice: 80, subtotal: 80 },
+    ],
+  };
   const orderPayments = [{
     id: "existing-deposit", amount: 80, discountAmount: 0, paymentMethod: "CASH",
     paymentType: "DEPOSIT", paymentStatus: "PARTIAL", paidAt: "2026-12-09T10:00:00Z",
@@ -581,6 +591,32 @@ try {
   const summary = page.locator("dl").filter({ hasText: "Acompte reçu" });
   await expect(summary).toContainText("80,000 TND");
   await expect(summary).toContainText("105,000 TND");
+  const detailSections = [
+    page.getByRole("region", { name: "Suivi de commande" }),
+    page.getByRole("region", { name: "Paiements de la commande" }),
+    page.getByRole("region", { name: "Client et livraison" }),
+    page.getByRole("region", { name: "Articles" }),
+  ];
+  const [statusSection, detailPayments, clientSection, itemsSection] = detailSections;
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Commande BR-TEST-1284");
+  await expect(page.getByRole("link", { name: "Retour aux commandes" })).toHaveAttribute("href", "/orders");
+  await expect(clientSection.getByRole("link", { name: "Appeler 20000000" })).toHaveAttribute("href", "tel:20000000");
+  await expect(itemsSection).toContainText("Composition personnalisée");
+  await expect(statusSection.locator('[aria-current="step"]')).toContainText("Confirmée");
+  await expect(detailPayments.getByRole("progressbar")).toHaveAttribute("value", "80");
+  await expect(detailPayments.getByRole("progressbar")).toHaveAttribute("max", "185");
+  await expect.poll(async () => {
+    const bounds = await Promise.all(detailSections.map(region => region.boundingBox()));
+    return bounds.every((box, index) => index === 0 || box.y >= bounds[index - 1].y + bounds[index - 1].height);
+  }).toBe(true);
+  await capture(page, "detail-commande-mobile.png", true);
+  await page.setViewportSize({ width: 1280, height: 980 });
+  await expect.poll(async () => {
+    const [status, payments, client] = await Promise.all(detailSections.slice(0, 3).map(region => region.boundingBox()));
+    return status && payments && client && payments.y > status.y &&
+      Math.abs(payments.y - client.y) <= 1 && payments.x > client.x + client.width;
+  }).toBe(true);
+  await capture(page, "detail-commande-bureau.png", true);
   await page.setViewportSize({ width: 820, height: 1180 });
   await capture(page, "detail-acompte-tablette.png", true);
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { Menu, Settings } from "lucide-react";
+import { ArrowLeft, Menu, Settings } from "lucide-react";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -21,7 +21,7 @@ export function AdminHeader() {
   const pathname = usePathname();
 
   if (
-    pathname === "/orders" ||
+    /^\/orders(?:\/[^/]+)?$/.test(pathname) ||
     pathname === "/inventory" ||
     pathname === "/bouquets" ||
     pathname === "/categories" ||
@@ -37,13 +37,15 @@ export function AdminHeader() {
 interface HeaderProps {
   title?: string;
   actions?: ReactNode;
+  backHref?: string;
+  date?: string;
 }
 
-export function Header({ title, actions }: HeaderProps) {
+export function Header({ title, actions, backHref, date }: HeaderProps) {
   const pathname = usePathname();
   const { data: session } = useSession();
   const { isOpen, toggle } = useSidebar();
-  const today = boutiqueDate.format(new Date());
+  const today = boutiqueDate.format(date ? new Date(date) : new Date());
   const showSettings =
     !title &&
     pathname !== "/settings" &&
@@ -56,19 +58,32 @@ export function Header({ title, actions }: HeaderProps) {
     >
       <div className="flex min-h-16 items-center justify-between gap-2 px-4 py-2 sm:px-6 lg:gap-4 lg:py-3">
         <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-          <button
-            type="button"
-            onClick={toggle}
-            className="inline-grid size-11 shrink-0 place-items-center rounded-lg border bg-card text-primary hover:bg-muted lg:hidden"
-            aria-label="Ouvrir le menu"
-            aria-controls="admin-sidebar"
-            aria-expanded={isOpen}
-          >
-            <Menu aria-hidden className="size-5" />
-          </button>
+          {backHref ? (
+            <Button
+              asChild
+              variant="ghost"
+              className="min-h-11 shrink-0 rounded-full px-2.5 text-primary"
+            >
+              <Link href={backHref} aria-label="Retour aux commandes">
+                <ArrowLeft aria-hidden className="size-5" />
+                <span className="hidden lg:inline">Commandes</span>
+              </Link>
+            </Button>
+          ) : (
+            <button
+              type="button"
+              onClick={toggle}
+              className="inline-grid size-11 shrink-0 place-items-center rounded-lg border bg-card text-primary hover:bg-muted lg:hidden"
+              aria-label="Ouvrir le menu"
+              aria-controls="admin-sidebar"
+              aria-expanded={isOpen}
+            >
+              <Menu aria-hidden className="size-5" />
+            </button>
+          )}
           {title && (
             <div>
-              <h1 className="font-heading text-xl leading-tight font-semibold text-primary sm:text-3xl">
+              <h1 className="break-words font-heading text-xl leading-tight font-semibold text-primary sm:text-3xl">
                 {title}
               </h1>
               <p
