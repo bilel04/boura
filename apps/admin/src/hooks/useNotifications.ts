@@ -1,71 +1,49 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { io, Socket } from "socket.io-client";
-import { getSession } from "next-auth/react";
-import { useUnreadNotifications } from "@/queries/notifications";
-import type { Notification } from "@/types/notification";
+import { getAccessToken } from "@/lib/api/session-refresh";
+import { notificationKeys } from "@/queries/notifications";
 import { useNotificationsStore } from "@/stores/notif-store";
+import type { Notification } from "@/types/notification";
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect } from "react";
+import { io } from "socket.io-client";
+import type { Socket } from "socket.io-client";
 
-export function useNotifications() {
-  const socketRef = useRef<Socket | null>(null);
-  const { setInitial, addNew } = useNotificationsStore();
-  const { data: initialNotifications } = useUnreadNotifications();
+export function useNotifications(adminId: string) {
+  const queryClient = useQueryClient();
+  const addNew = useNotificationsStore((state) => state.addNew);
+  const clear = useNotificationsStore((state) => state.clear);
 
-  // Charger les notifs non lues depuis l'API au montage
-  useEffect(() => {
-    if (initialNotifications) {
-      setInitial(initialNotifications);
-    }
-  }, [initialNotifications, setInitial]);
-
-  // Connexion Socket.io
   useEffect(() => {
     let mounted = true;
+    let socket: Socket | undefined;
+    const refresh = () =>
+      queryClient.invalidateQueries({
+        queryKey: notificationKeys.forAdmin(adminId),
+      });
 
     async function connect() {
-      // getSession() lit le cookie httpOnly via NextAuth
-      // et retourne l'objet session contenant session.accessToken (JWT NestJS)
-      const session = await getSession();
-
-      if (!session?.accessToken || !mounted) return;
-      const socket = io(`${process.env.NEXT_PUBLIC_API_URL}/notifications`, {
-        auth: {
-          // Le token JWT NestJS passé dans socket.auth
-          // — récupéré depuis la session NextAuth, jamais depuis localStorage
-          token: session.accessToken,
-        },
+      const token = await getAccessToken().catch(() => null);
+      if (!token || !mounted) return;
+      socket = io(`${process.env.NEXT_PUBLIC_API_URL}/notifications`, {
+        auth: { token },
         transports: ["websocket"],
-        reconnection: true,
         reconnectionAttempts: 5,
         reconnectionDelay: 2000,
       });
-
-      socket.on("connect", () => {
-        console.log("[WS] Connecté au gateway notifications");
-      });
-
+      socket.on("connect", refresh);
       socket.on("notification:new", (notification: Notification) => {
-        if (mounted) addNew(notification);
+        if (!mounted) return;
+        addNew(notification);
+        void refresh();
       });
-
-      socket.on("disconnect", (reason) => {
-        console.log("[WS] Déconnecté :", reason);
-      });
-
-      socket.on("connect_error", (err) => {
-        console.error("[WS] Erreur de connexion :", err.message);
-      });
-
-      socketRef.current = socket;
     }
-
-    connect();
+    void connect();
 
     return () => {
       mounted = false;
-      socketRef.current?.disconnect();
-      socketRef.current = null;
+      socket?.disconnect();
+      clear();
     };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [adminId, addNew, clear, queryClient]);
 }

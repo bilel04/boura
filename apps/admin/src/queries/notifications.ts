@@ -1,37 +1,47 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { Notification } from "@/types/notification";
 import { notificationsService } from "@/services/notifications";
 
 export const notificationKeys = {
-  all: ["notifications"] as const,
-  unread: () => [...notificationKeys.all, "unread"] as const,
+  forAdmin: (adminId: string) => ["notifications", adminId] as const,
 };
 
-export function useUnreadNotifications() {
-  return useQuery<Notification[]>({
-    queryKey: notificationKeys.unread(),
-    queryFn: notificationsService.findUnread,
-    staleTime: 1,
-    refetchOnWindowFocus: true
+export function useNotificationInbox(adminId: string, open: boolean) {
+  return useQuery({
+    queryKey: [...notificationKeys.forAdmin(adminId), "inbox"],
+    queryFn: notificationsService.inbox,
+    enabled: open,
+    refetchInterval: open ? 30_000 : false,
+    retry: false,
   });
 }
 
-export function useMarkAsRead() {
-  const queryClient = useQueryClient();
-  return useMutation<void, Error, string>({
+export function useNotificationCount(adminId: string) {
+  return useQuery({
+    queryKey: [...notificationKeys.forAdmin(adminId), "count"],
+    queryFn: notificationsService.countUnread,
+    refetchInterval: 30_000,
+    staleTime: 15_000,
+  });
+}
+
+export function useMarkAsRead(adminId: string) {
+  const client = useQueryClient();
+  return useMutation({
     mutationFn: notificationsService.markAsRead,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: notificationKeys.unread() });
-    },
+    onSuccess: () =>
+      client.invalidateQueries({
+        queryKey: notificationKeys.forAdmin(adminId),
+      }),
   });
 }
 
-export function useMarkAllAsRead() {
-  const queryClient = useQueryClient();
-  return useMutation<void, Error, void>({
+export function useMarkAllAsRead(adminId: string) {
+  const client = useQueryClient();
+  return useMutation({
     mutationFn: notificationsService.markAllAsRead,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: notificationKeys.unread() });
-    },
+    onSuccess: () =>
+      client.invalidateQueries({
+        queryKey: notificationKeys.forAdmin(adminId),
+      }),
   });
 }

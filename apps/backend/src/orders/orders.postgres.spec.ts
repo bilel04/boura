@@ -10,6 +10,7 @@ import { PaymentStatus } from './enums/payment-status.enum';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { ConfigService } from '@nestjs/config';
+import { JwtService } from '@nestjs/jwt';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
@@ -19,6 +20,9 @@ import { EmailService } from '../email/email.service';
 import { ProductsService } from '../products/products.service';
 import { User } from '../users/entities/user.entity';
 import { DashboardService } from '../dashboard/dashboard.service';
+import { Notification, NotificationType } from '../notifications/entities/notification.entity';
+import { NotificationsService } from '../notifications/notifications.service';
+import { NotificationsGateway } from '../notifications/notifications.gateway';
 import { Product } from '../products/entities/product.entity';
 import { StockMovement } from '../products/entities/stock-movements/stock-movements.entity';
 import { OrderPayment, PaymentMethod, PaymentType } from './entities/order-payment.entity';
@@ -278,6 +282,26 @@ postgres('Confirmation sur PostgreSQL', () => {
     expect(journal.orders[0].paymentHistory).toHaveLength(1);
     expect(journal.orders[0].paymentHistory[0].amount).toBe(25);
     expect(snapshot.recentOrders.find(order => order.id === todaysOrder.id)?.finalAmount).toBe(95);
+  });
+
+  it('conserve les alertes lues non expirées et compte les non lues par compte', async () => {
+    const repository = db.getRepository(Notification);
+    const service = new NotificationsService(repository, new NotificationsGateway(new JwtService(), new ConfigService()));
+    const adminId = randomUUID();
+    const otherAdminId = randomUUID();
+    const payload = { productId: randomUUID(), productName: 'Pivoine', currentStock: 2, threshold: 5 };
+    const expired = await repository.save({
+      type: NotificationType.LOW_STOCK, payload, expiresAt: new Date(Date.now() - 86_400_000),
+    });
+    const active = await repository.save({
+      type: NotificationType.LOW_STOCK, payload, expiresAt: new Date(Date.now() + 86_400_000),
+    });
+    await service.markAsRead(active.id, adminId);
+    const inbox = await service.inbox(adminId);
+    expect(inbox).toContainEqual(expect.objectContaining({ id: active.id, isRead: true }));
+    expect(inbox).not.toContainEqual(expect.objectContaining({ id: expired.id }));
+    expect(await service.countUnread(adminId)).toBe(0);
+    expect(await service.countUnread(otherAdminId)).toBe(1);
   });
 
   it('refuse un ancien prix avant la création de la commande', async () => {

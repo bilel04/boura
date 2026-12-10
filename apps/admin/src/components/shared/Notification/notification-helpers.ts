@@ -1,44 +1,88 @@
+import { formatPrice } from "@/lib/format";
 import type {
-  Notification,
-  NewOrderPayload,
-  OrderCancelledPayload,
-  LowStockPayload,
   DraftOrderConfirmedPayload,
+  LowStockPayload,
+  NewOrderPayload,
+  Notification,
+  OrderCancelledPayload,
 } from "@/types/notification";
+import { AlertTriangle, CheckCircle, Package, XCircle } from "lucide-react";
 
-export function formatRelativeTime(dateStr: string): string {
-  const diff = Date.now() - new Date(dateStr).getTime();
-  const mins = Math.floor(diff / 60000);
-  if (mins < 1) return "À l'instant";
-  if (mins < 60) return `Il y a ${mins} min`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `Il y a ${hours}h`;
-  return new Date(dateStr).toLocaleDateString("fr-FR", {
-    day: "2-digit",
-    month: "short",
-  });
+const labels = {
+  NEW_ORDER: {
+    title: "Nouvelle commande",
+    Icon: Package,
+    color: "text-primary",
+  },
+  ORDER_CANCELLED: {
+    title: "Commande annulée",
+    Icon: XCircle,
+    color: "text-destructive",
+  },
+  DRAFT_ORDER_CONFIRMED: {
+    title: "Précommande confirmée",
+    Icon: CheckCircle,
+    color: "text-primary",
+  },
+  LOW_STOCK: {
+    title: "Stock faible",
+    Icon: AlertTriangle,
+    color: "text-primary",
+  },
+};
+
+const time = new Intl.DateTimeFormat("fr-TN", {
+  timeZone: "Africa/Tunis",
+  day: "numeric",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+export function notificationTime(createdAt: string) {
+  return time.format(new Date(createdAt));
 }
 
-export function isNewOrder(
-  n: Notification,
-): n is Notification & { payload: NewOrderPayload } {
-  return n.type === "NEW_ORDER";
-}
+export function describeNotification(
+  notification: Pick<Notification, "type" | "payload">,
+) {
+  const { type, payload } = notification;
+  if (type === "LOW_STOCK") {
+    const stock = payload as LowStockPayload;
+    return {
+      ...labels.LOW_STOCK,
+      summary: `${stock.productName} · ${stock.currentStock} en stock`,
+      fields: [
+        ["Produit", stock.productName],
+        ["Stock actuel", String(stock.currentStock)],
+        ["Seuil d’alerte", String(stock.threshold)],
+      ],
+      href: `/inventory?search=${encodeURIComponent(stock.productName)}`,
+      action: "Voir le produit",
+    };
+  }
 
-export function isOrderCancelled(
-  n: Notification,
-): n is Notification & { payload: OrderCancelledPayload } {
-  return n.type === "ORDER_CANCELLED";
-}
+  const order = payload as
+    | NewOrderPayload
+    | OrderCancelledPayload
+    | DraftOrderConfirmedPayload;
+  const amount = formatPrice(order.totalAmount);
+  const fields = [
+    ["Commande", order.orderNumber],
+    ["Client", order.customerName],
+    ["Montant", amount],
+  ];
+  if ("itemCount" in order) {
+    fields.push(["Articles", String(order.itemCount)]);
+    if (order.deliveryZone)
+      fields.push(["Zone de livraison", order.deliveryZone]);
+  }
 
-export function isLowStock(
-  n: Notification,
-): n is Notification & { payload: LowStockPayload } {
-  return n.type === "LOW_STOCK";
-}
-
-export function isOrderDraftConfirmed(
-  n: Notification,
-): n is Notification & { payload: DraftOrderConfirmedPayload } {
-  return n.type === "DRAFT_ORDER_CONFIRMED";
+  return {
+    ...labels[type],
+    summary: `${order.orderNumber} · ${order.customerName} · ${amount}`,
+    fields,
+    href: `/orders/${encodeURIComponent(order.orderId)}`,
+    action: "Voir la commande",
+  };
 }

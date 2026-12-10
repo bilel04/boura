@@ -1,17 +1,21 @@
 import { api } from "@/lib/api/axios";
-import type { Notification } from "@/types/notification";
+import type { InboxNotification } from "@/types/notification";
+
+const base = "/admin/notifications";
 
 export const notificationsService = {
-  findUnread: async (): Promise<Notification[]> => {
-    const { data } = await api.get<Notification[]>("/admin/notifications");
+  async inbox(): Promise<InboxNotification[]> {
+    const { data } = await api.get<InboxNotification[]>(`${base}/inbox`);
     return data;
   },
-
-  markAsRead: async (id: string): Promise<void> => {
-    await api.patch(`/admin/notifications/${id}/read`);
+  async countUnread(): Promise<number> {
+    const { data } = await api.get<number>(`${base}/count`);
+    return data;
   },
-
-  markAllAsRead: async (): Promise<void> => {
-    await api.patch("/admin/notifications/read-all");
+  async markAsRead(id: string): Promise<void> {
+    await api.patch(`${base}/${id}/read`);
+  },
+  async markAllAsRead(): Promise<void> {
+    await api.patch(`${base}/read-all`);
   },
 };

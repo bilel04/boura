@@ -1,34 +1,56 @@
 "use client";
 
-import { useNotificationsStore } from "@/stores/notif-store";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogTrigger } from "@/components/ui/dialog";
+import { useNotificationCount } from "@/queries/notifications";
+import { Bell } from "lucide-react";
+import { useSession } from "next-auth/react";
 import { useState } from "react";
 import { NotificationPanel } from "./NotificationPanel";
-import { Bell } from "lucide-react";
-import { Button } from "@/components/ui/button";
 
 export function NotificationBell() {
-  const [panelOpen, setPanelOpen] = useState(false);
-  const unreadCount = useNotificationsStore((s) => s.unreadCount());
+  const { data } = useSession();
+  const admin = data?.user;
+  if (!admin || admin.role !== "ADMIN" || admin.mustChangePassword) return null;
+  return <AdminNotificationBell key={admin.id} adminId={admin.id} />;
+}
+
+function AdminNotificationBell({ adminId }: { adminId: string }) {
+  const [open, setOpen] = useState(false);
+  const unread = useNotificationCount(adminId).data ?? 0;
 
   return (
-    <div className="relative">
-      <Button
-        onClick={() => setPanelOpen((v) => !v)}
-        className="relative p-2 text-on-surface-variant hover:bg-surface-container rounded-lg transition-colors"
-        aria-label={`Notifications${unreadCount > 0 ? ` — ${unreadCount} non lues` : ""}`}
-        variant="outline"
-        size="lg"
-      >
-        <Bell></Bell>
-
-        {unreadCount > 0 && (
-          <span className="absolute top-0 right-0  min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-on-error text-[10px] font-semibold flex items-center justify-center leading-none">
-            {unreadCount > 99 ? "99+" : unreadCount}
-          </span>
-        )}
-      </Button>
-
-      <NotificationPanel open={panelOpen} onClose={() => setPanelOpen(false)} />
-    </div>
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button
+          type="button"
+          variant="outline"
+          className="relative size-11 rounded-full"
+          aria-label={
+            unread
+              ? `Notifications · ${unread} non lue${unread === 1 ? "" : "s"}`
+              : "Notifications"
+          }
+        >
+          <Bell aria-hidden className="size-5" />
+          {unread > 0 && (
+            <span
+              aria-hidden
+              className="absolute -right-1 -top-1 grid min-w-5 place-items-center rounded-full bg-destructive px-1 text-xs font-semibold text-white"
+            >
+              {unread > 99 ? "99+" : unread}
+            </span>
+          )}
+        </Button>
+      </DialogTrigger>
+      {open && (
+        <NotificationPanel
+          adminId={adminId}
+          open={open}
+          unread={unread}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </Dialog>
   );
 }
