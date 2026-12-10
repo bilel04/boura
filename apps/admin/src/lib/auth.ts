@@ -1,6 +1,6 @@
 import type { AuthOptions } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
-import { loginSchema } from "@/schemas/auth.schema";
+import { LOGIN_ERRORS, loginSchema } from "@/schemas/auth.schema";
 
 const ACCESS_TOKEN_LIFETIME_MS = 15 * 60 * 1000;
 
@@ -16,43 +16,28 @@ export const authOptions: AuthOptions = {
         const parsed = loginSchema.safeParse(credentials);
         if (!parsed.success) return null;
 
-        try {
-          const res = await fetch(`${process.env.API_URL}/auth/login`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              email: parsed.data.email,
-              password: parsed.data.password,
-            }),
-          });
+        const res = await fetch(`${process.env.API_URL}/auth/login`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(parsed.data),
+        }).catch(() => null);
 
-          if (!res.ok) {
-            const body = await res.json().catch(() => ({}));
-            const raw: unknown = Array.isArray(body.message)
-              ? body.message[0]
-              : body.message;
-            const message =
-              typeof raw === "string" && raw.length > 0
-                ? raw
-                : "Identifiants invalides";
-            throw new Error(message);
-          }
+        if (!res || res.status >= 500)
+          throw new Error(LOGIN_ERRORS.unavailable);
+        if (res.status === 429 || res.status === 423)
+          throw new Error(LOGIN_ERRORS.rateLimited);
+        if (!res.ok) throw new Error(LOGIN_ERRORS.invalid);
 
-          const data = await res.json();
-
-          return {
-            id: data.user.id,
-            email: data.user.email,
-            name: data.user.name,
-            role: data.user.role,
-            accessToken: data.accessToken,
-            refreshToken: data.refreshToken,
-            mustChangePassword: data.user.mustChangePassword ?? false,
-          };
-        } catch (error) {
-          if (error instanceof Error) throw error;
-          throw new Error("Une erreur est survenue. Veuillez réessayer.");
-        }
+        const data = await res.json();
+        return {
+          id: data.user.id,
+          email: data.user.email,
+          name: data.user.name,
+          role: data.user.role,
+          accessToken: data.accessToken,
+          refreshToken: data.refreshToken,
+          mustChangePassword: data.user.mustChangePassword ?? false,
+        };
       },
     }),
   ],
@@ -81,9 +66,42 @@ export const authOptions: AuthOptions = {
         };
       }
 
-      // Client called update() with new tokens from a successful refresh
-      if (trigger === "update" && updateData) {
-        return { ...token, ...updateData };
+      if (trigger !== "update" || !updateData) return token;
+
+      if (
+        updateData.verifyPasswordChange === true &&
+        token.mustChangePassword
+      ) {
+        try {
+          const response = await fetch(`${process.env.API_URL}/auth/me`, {
+            headers: { Authorization: `Bearer ${token.accessToken}` },
+            cache: "no-store",
+          });
+          if (response.ok) {
+            const user = await response.json();
+            if (user.id === token.id && user.mustChangePassword === false) {
+              return { ...token, mustChangePassword: false };
+            }
+          }
+        } catch {
+          // La session reste dans le parcours de changement jusqu’à vérification.
+        }
+        return token;
+      }
+
+      // La rotation remplace uniquement les données de jeton de l’API.
+      if (
+        typeof updateData.accessToken === "string" &&
+        typeof updateData.refreshToken === "string" &&
+        typeof updateData.accessTokenExpires === "number"
+      ) {
+        return {
+          ...token,
+          accessToken: updateData.accessToken,
+          refreshToken: updateData.refreshToken,
+          accessTokenExpires: updateData.accessTokenExpires,
+          error: undefined,
+        };
       }
 
       return token;
