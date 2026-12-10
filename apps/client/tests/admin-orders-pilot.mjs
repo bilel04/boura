@@ -813,6 +813,12 @@ try {
   const catalogTable = page.getByRole("table");
   await expect(catalogTable).toContainText("75,000 TND");
   await expect(catalogTable).toContainText("95,000 TND");
+  const winterRow = catalogTable.getByRole("row").filter({ hasText: "Jasmin d’hiver" });
+  await expect.poll(async () => {
+    const edit = await winterRow.getByRole("button", { name: "Modifier Jasmin d’hiver" }).boundingBox();
+    const disable = await winterRow.getByRole("button", { name: "Mettre en rupture · Jasmin d’hiver" }).boundingBox();
+    return edit && disable && edit.x < disable.x && Math.abs(edit.y - disable.y) <= 1;
+  }).toBe(true);
   const bouquetPages = page.getByRole("navigation", { name: "Pages des bouquets" });
   await expect(bouquetPages.getByRole("button", { name: "Page 1", exact: true })).toHaveAttribute("aria-current", "page");
   await capture(page, "bouquets-bureau.png", true);

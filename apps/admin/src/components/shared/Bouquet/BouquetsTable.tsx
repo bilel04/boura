@@ -122,7 +122,7 @@ function Actions({
       ? "Rendre disponible"
       : "Mettre en rupture";
   return (
-    <div className="flex shrink-0 flex-wrap gap-2 justify-end">
+    <div className="flex shrink-0 items-center justify-end gap-2">
       <Button
         type="button"
         variant="outline"
@@ -236,7 +236,7 @@ export function BouquetsTable({
                 <td className="p-3">
                   <BouquetStatusBadge status={bouquet.status} />
                 </td>
-                <td className="p-3">
+                <td className="whitespace-nowrap p-3">
                   <span className="inline-flex items-center gap-1.5">
                     {bouquet.sameDayDelivery && (
                       <Truck aria-hidden className="size-4" />
@@ -244,7 +244,7 @@ export function BouquetsTable({
                     {bouquet.sameDayDelivery ? "Oui" : "Non"}
                   </span>
                 </td>
-                <td className="p-3">
+                <td className="w-px p-3">
                   <Actions
                     bouquet={bouquet}
                     onEdit={onEdit}
