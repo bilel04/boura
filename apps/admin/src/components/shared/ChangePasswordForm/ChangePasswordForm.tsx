@@ -74,7 +74,7 @@ export function ChangePasswordForm() {
   return (
     <>
       <header className="space-y-1">
-        <h1 className="font-heading text-2xl text-primary lg:text-4xl">
+        <h1 className="font-heading text-2xl text-primary lg:text-[2rem]">
           Nouveau mot de passe
         </h1>
         <p className="text-sm text-muted-foreground">

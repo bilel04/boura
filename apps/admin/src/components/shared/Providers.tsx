@@ -23,17 +23,16 @@ function SessionSync() {
 }
 
 function AppShell({ children }: { readonly children: React.ReactNode }) {
-  const { status } = useSession();
-
-  const isAuthenticated = status === "authenticated";
+  const { data } = useSession();
+  const showSidebar = Boolean(data?.user && !data.user.mustChangePassword);
 
   return (
     <SidebarProvider>
       <SessionSync />
       <div className="flex min-h-screen w-full overflow-x-hidden">
-        {isAuthenticated && <Sidebar />}
+        {showSidebar && <Sidebar />}
         <main
-          className={`flex-1 min-w-0 overflow-x-hidden ${isAuthenticated ? "lg:ml-64" : ""}`}
+          className={`flex-1 min-w-0 overflow-x-hidden ${showSidebar ? "lg:ml-64" : ""}`}
         >
           {children}
         </main>

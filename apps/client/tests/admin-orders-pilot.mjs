@@ -845,9 +845,11 @@ try {
     const form = await authHeading.boundingBox();
     return logo && form && logo.x + logo.width < form.x && form.x > 620;
   }).toBe(true);
+  await expect(brand.locator("..")).toHaveCSS("background-color", "rgb(247, 220, 227)");
   await capture(authPage, "connexion-bureau.png");
   await authPage.setViewportSize({ width: 320, height: 680 });
   await expectWithinViewport(login);
+  await expect(brand.locator("..")).toHaveCSS("background-color", "rgb(247, 220, 227)");
   await expect.poll(async () => {
     const logo = await brand.boundingBox();
     const form = await authHeading.boundingBox();
@@ -894,6 +896,12 @@ try {
   await expect(passwordConfirmation).toHaveAttribute("aria-invalid", "true");
   await capture(authPage, "mot-de-passe-mobile.png");
   await authPage.setViewportSize({ width: 1280, height: 800 });
+  await expect(authPage.getByRole("navigation", { name: "Navigation du backoffice" })).toHaveCount(0);
+  await expect.poll(async () => {
+    const logo = await brand.boundingBox();
+    const form = await authHeading.boundingBox();
+    return logo && form && logo.x + logo.width < form.x && form.x > 620;
+  }).toBe(true);
   await capture(authPage, "mot-de-passe-bureau.png");
   await authPage.setViewportSize({ width: 390, height: 844 });
   await passwordConfirmation.fill("Updated-password-123!");
