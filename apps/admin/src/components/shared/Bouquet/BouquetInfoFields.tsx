@@ -116,35 +116,63 @@ export function BouquetInfoFields({ form }: BouquetInfoFieldsProps) {
         )}
       />
 
-      {/* Catégorie */}
-      <FormField
-        control={form.control}
-        name="categoryId"
-        render={({ field }) => (
-          <FormItem>
-            <FormLabel>Catégorie</FormLabel>
-            <Select
-              onValueChange={field.onChange}
-              value={field.value}
-              disabled={categoriesLoading}
-            >
+      <div className="grid gap-3 sm:grid-cols-2">
+        {/* Catégorie */}
+        <FormField
+          control={form.control}
+          name="categoryId"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Catégorie</FormLabel>
+              <Select
+                onValueChange={field.onChange}
+                value={field.value}
+                disabled={categoriesLoading}
+              >
+                <FormControl>
+                  <SelectTrigger className="min-h-11 w-full border-herbier-field">
+                    <SelectValue placeholder="Choisir..." />
+                  </SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  {categories.map((cat) => (
+                    <SelectItem
+                      key={cat.id}
+                      value={cat.id}
+                      disabled={!cat.isActive && field.value !== cat.id}
+                    >
+                      {cat.name}
+                      {!cat.isActive ? " (inactive)" : ""}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        {/* Étiquette */}
+        <FormField
+          control={form.control}
+          name="badge"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Étiquette</FormLabel>
               <FormControl>
-                <SelectTrigger className="min-h-11 w-full border-herbier-field">
-                  <SelectValue placeholder="Choisir..." />
-                </SelectTrigger>
+                <Input
+                  maxLength={30}
+                  placeholder="Ex : Vase offert"
+                  className="min-h-11 w-full border-herbier-field"
+                  {...field}
+                  value={field.value ?? ""}
+                />
               </FormControl>
-              <SelectContent>
-                {categories.map((cat) => (
-                  <SelectItem key={cat.id} value={cat.id} disabled={!cat.isActive && field.value !== cat.id}>
-                    {cat.name}{!cat.isActive ? " (inactive)" : ""}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <FormMessage />
-          </FormItem>
-        )}
-      />
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+      </div>
 
       {/* Couleurs */}
       <FormField
@@ -197,91 +225,72 @@ export function BouquetInfoFields({ form }: BouquetInfoFieldsProps) {
         }}
       />
 
-      {/* Prix */}
-      <FormField
-        control={form.control}
-        name="price"
-        render={({ field }) => (
-          <FormItem>
-            <FormLabel>Prix (TND)</FormLabel>
-            <FormControl>
-              <Input
-                type="number"
-                min={0}
-                step={0.01}
-                placeholder="Calculé auto"
-                className="min-h-11 w-full border-herbier-field"
-                {...field}
-                value={field.value ?? ""}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  field.onChange(
-                    val === "" ? undefined : Number.parseFloat(val),
-                  );
-                }}
-              />
-            </FormControl>
-            <FormMessage />
-            <p className="text-xs text-muted-foreground">
-              Laisser vide = calculé depuis la composition
-            </p>
-          </FormItem>
-        )}
-      />
+      <div className="grid gap-3 sm:grid-cols-2">
+        {/* Prix */}
+        <FormField
+          control={form.control}
+          name="price"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Prix (TND)</FormLabel>
+              <FormControl>
+                <Input
+                  type="number"
+                  min={0}
+                  step={0.01}
+                  placeholder="Calculé auto"
+                  className="min-h-11 w-full border-herbier-field"
+                  {...field}
+                  value={field.value ?? ""}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    field.onChange(
+                      val === "" ? undefined : Number.parseFloat(val),
+                    );
+                  }}
+                />
+              </FormControl>
+              <FormMessage />
+              <p className="text-xs text-muted-foreground">
+                Laisser vide = calculé depuis la composition
+              </p>
+            </FormItem>
+          )}
+        />
 
-      {/* Prix d'origine (barré) */}
-      <FormField
-        control={form.control}
-        name="compareAtPrice"
-        render={({ field }) => (
-          <FormItem>
-            <FormLabel>Prix d&apos;origine barré (TND)</FormLabel>
-            <FormControl>
-              <Input
-                type="number"
-                min={0}
-                step={0.01}
-                placeholder="Aucune promotion"
-                className="min-h-11 w-full border-herbier-field"
-                {...field}
-                value={field.value ?? ""}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  field.onChange(
-                    val === "" ? undefined : Number.parseFloat(val),
-                  );
-                }}
-              />
-            </FormControl>
-            <FormMessage />
-            <p className="text-xs text-muted-foreground">
-              Doit dépasser le prix ci-dessus. Le montant de la réduction
-              s&apos;affiche tout seul chez le client.
-            </p>
-          </FormItem>
-        )}
-      />
-
-      {/* Étiquette */}
-      <FormField
-        control={form.control}
-        name="badge"
-        render={({ field }) => (
-          <FormItem>
-            <FormLabel>Étiquette</FormLabel>
-            <FormControl>
-              <Input
-                maxLength={30}
-                placeholder="Ex : Vase offert"
-                className="min-h-11 w-full border-herbier-field"
-                {...field}
-                value={field.value ?? ""}
-              />
-            </FormControl>
-            <FormMessage />
-          </FormItem>
-        )}
-      />
+        {/* Prix d'origine (barré) */}
+        <FormField
+          control={form.control}
+          name="compareAtPrice"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Prix d&apos;origine barré (TND)</FormLabel>
+              <FormControl>
+                <Input
+                  type="number"
+                  min={0}
+                  step={0.01}
+                  placeholder="Aucune promotion"
+                  className="min-h-11 w-full border-herbier-field"
+                  {...field}
+                  value={field.value ?? ""}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    field.onChange(
+                      val === "" ? undefined : Number.parseFloat(val),
+                    );
+                  }}
+                />
+              </FormControl>
+              <FormMessage />
+              <p className="text-xs text-muted-foreground">
+                Doit dépasser le prix ci-dessus. Le montant de la réduction
+                s&apos;affiche tout seul chez le client.
+              </p>
+            </FormItem>
+          )}
+        />
+      </div>
 
       {/* Statut */}
       <FormField
@@ -309,50 +318,54 @@ export function BouquetInfoFields({ form }: BouquetInfoFieldsProps) {
         )}
       />
 
-      {/* Livrable le jour même */}
-      <FormField
-        control={form.control}
-        name="sameDayDelivery"
-        render={({ field }) => (
-          <FormItem>
-            <FormLabel>Livrable le jour même</FormLabel>
-            <div className="flex items-center gap-2 h-10">
-              <FormControl>
-                <Switch
-                  checked={field.value}
-                  onCheckedChange={field.onChange}
-                />
-              </FormControl>
-              <span className="text-sm text-muted-foreground">
-                {field.value ? "Activée" : "Désactivée"}
-              </span>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Annoncé au client tant que le bouquet est disponible et avant
-              l&apos;heure limite de commande du jour.
-            </p>
-          </FormItem>
-        )}
-      />
-
       {/* Mise en avant */}
       <FormField
         control={form.control}
         name="isFeatured"
         render={({ field }) => (
           <FormItem>
-            <FormLabel>Mise en avant sur la vitrine</FormLabel>
-            <div className="flex items-center gap-2 h-10">
-              <FormControl>
-                <Switch
-                  checked={field.value}
-                  onCheckedChange={field.onChange}
-                />
-              </FormControl>
-              <span className="text-sm text-muted-foreground">
-                {field.value ? "Activée" : "Désactivée"}
-              </span>
+            <div className="flex min-h-11 items-center justify-between gap-2">
+              <FormLabel>Mise en avant sur la vitrine</FormLabel>
+              <div className="flex items-center gap-2">
+                <FormControl>
+                  <Switch
+                    checked={field.value}
+                    onCheckedChange={field.onChange}
+                  />
+                </FormControl>
+                <span className="text-sm text-muted-foreground">
+                  {field.value ? "Oui" : "Non"}
+                </span>
+              </div>
             </div>
+          </FormItem>
+        )}
+      />
+
+      {/* Livrable le jour même */}
+      <FormField
+        control={form.control}
+        name="sameDayDelivery"
+        render={({ field }) => (
+          <FormItem>
+            <div className="flex min-h-11 items-center justify-between gap-2">
+              <FormLabel>Livrable le jour même</FormLabel>
+              <div className="flex items-center gap-2">
+                <FormControl>
+                  <Switch
+                    checked={field.value}
+                    onCheckedChange={field.onChange}
+                  />
+                </FormControl>
+                <span className="text-sm text-muted-foreground">
+                  {field.value ? "Oui" : "Non"}
+                </span>
+              </div>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Annoncé au client tant que le bouquet est disponible et avant
+              l&apos;heure limite de commande du jour.
+            </p>
           </FormItem>
         )}
       />
