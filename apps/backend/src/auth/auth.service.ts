@@ -1,4 +1,4 @@
-import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -65,7 +65,7 @@ export class AuthService {
     if (!user) throw new UnauthorizedException('Utilisateur introuvable');
 
     const isValid = await bcrypt.compare(dto.currentPassword, user.passwordHash);
-    if (!isValid) throw new UnauthorizedException('Mot de passe actuel incorrect');
+    if (!isValid) throw new BadRequestException('Mot de passe actuel incorrect');
 
     const passwordHash = await bcrypt.hash(dto.newPassword, 10);
     await this.usersRepository.update(userId, { passwordHash, mustChangePassword: false });
@@ -133,7 +133,7 @@ export class AuthService {
   async getMe(userId: string): Promise<User> {
     const user = await this.usersRepository.findOne({
       where: { id: userId },
-      select: ['id', 'email', 'name', 'role', 'isActive', 'createdAt'],
+      select: ['id', 'email', 'name', 'role', 'isActive', 'createdAt', 'mustChangePassword'],
     });
 
     if (!user) {

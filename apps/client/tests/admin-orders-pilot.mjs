@@ -11,15 +11,41 @@ const order = {
   paymentStatus: "PARTIAL", finalAmount: 185, totalAmount: 185, paidAmount: 80,
   depositAmount: 80, discountAmount: 0, deliveryPrice: 0, items: [],
 };
-const authApi = createServer((req, res) => {
-  if (req.url !== "/api/auth/login" || req.method !== "POST") {
-    res.writeHead(404).end();
+let firstPasswordChanged = false;
+let passwordWrites = 0;
+let sessionChecks = 0;
+const firstEmail = "premiere@example.test";
+const authApi = createServer(async (req, res) => {
+  function respond(status, json) {
+    res.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(json));
+  }
+
+  if (req.url === "/api/auth/me" && req.method === "GET" && req.headers.authorization === "Bearer first-access") {
+    sessionChecks++;
+    respond(200, { id: "first", mustChangePassword: !firstPasswordChanged });
     return;
   }
-  res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({
-    user: { id: "test", email: "admin@example.test", name: "Équipe démo", role: "ADMIN" },
-    accessToken: "test-access", refreshToken: "test-refresh",
-  }));
+  if (req.url !== "/api/auth/login" || req.method !== "POST") {
+    respond(404, { message: "Route inconnue" });
+    return;
+  }
+  let body = "";
+  for await (const chunk of req) body += chunk;
+  const { email, password } = JSON.parse(body);
+  if (password === "rate-limited") {
+    respond(429, { message: "Trop de requêtes" });
+    return;
+  }
+  if (password === "wrong-password") {
+    respond(401, { message: "Identifiants invalides" });
+    return;
+  }
+  const first = email === firstEmail;
+  respond(200, {
+    user: { id: first ? "first" : "test", email, name: "Équipe démo", role: "ADMIN",
+      mustChangePassword: first && !firstPasswordChanged },
+    accessToken: first ? "first-access" : "test-access", refreshToken: "test-refresh",
+  });
 });
 await new Promise(resolve => authApi.listen(3998, "127.0.0.1", resolve));
 const browser = await chromium.launch();
@@ -485,6 +511,68 @@ try {
   await expect(colorDrawer).toBeHidden();
   await expect(colorsList.getByRole("listitem").filter({ hasText: "Mauve" })).toContainText("Inactif");
   expect(colorWrites).toEqual([{ name: "Mauve", hex: "#8C6D8F", isActive: false }]);
+
+  const authPage = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await authPage.route("**/fixture-api/**", route => {
+    const pathname = new URL(route.request().url()).pathname;
+    if (!pathname.endsWith("/auth/change-password")) {
+      return route.fulfill({ json: pathname.endsWith("/dashboard/stats") ? stats : [] });
+    }
+    const body = route.request().postDataJSON();
+    passwordWrites++;
+    expect(route.request().headers().authorization).toBe("Bearer first-access");
+    if (body.currentPassword !== "Temporary-123!") {
+      return route.fulfill({ status: 400, json: { message: "Mot de passe actuel incorrect" } });
+    }
+    expect(body.newPassword).toBe("Updated-password-123!");
+    firstPasswordChanged = true;
+    return route.fulfill({ json: { message: "Mot de passe mis à jour" } });
+  });
+  await authPage.goto(origin + "/orders");
+  await authPage.waitForURL("**/login");
+  const login = authPage.getByRole("button", { name: "Se connecter" });
+  await login.click();
+  await expect(authPage.getByText("Le mot de passe est requis")).toBeVisible();
+  const email = authPage.getByLabel("E-mail", { exact: true });
+  const password = authPage.getByLabel("Mot de passe", { exact: true });
+  await email.fill(firstEmail);
+  await password.fill("wrong-password");
+  await authPage.getByRole("button", { name: "Afficher · Mot de passe", exact: true }).click();
+  await expect(password).toHaveAttribute("type", "text");
+  await authPage.getByRole("button", { name: "Masquer · Mot de passe", exact: true }).click();
+  await login.click();
+  await expect(authPage.getByRole("main").getByRole("alert")).toContainText("E-mail ou mot de passe incorrect");
+  await password.fill("rate-limited");
+  await login.click();
+  await expect(authPage.getByRole("main").getByRole("alert")).toContainText("Trop de tentatives de connexion");
+  await expect(login).toBeEnabled();
+  await authPage.screenshot({ path: "pilot-captures/connexion-mobile.png" });
+  await password.fill("Temporary-123!");
+  await login.click();
+  await authPage.waitForURL("**/change-password");
+  await authPage.goto(origin + "/dashboard");
+  await authPage.waitForURL("**/change-password");
+  const current = authPage.getByLabel("Mot de passe actuel", { exact: true });
+  const nextPassword = authPage.getByLabel("Nouveau mot de passe", { exact: true });
+  const passwordConfirmation = authPage.getByLabel("Confirmer le nouveau mot de passe", { exact: true });
+  const save = authPage.getByRole("button", { name: "Enregistrer et continuer" });
+  await current.fill("incorrect");
+  await nextPassword.fill("Updated-password-123!");
+  await passwordConfirmation.fill("mismatch");
+  await save.click();
+  await expect(authPage.getByText("Les deux mots de passe ne correspondent pas.")).toBeVisible();
+  expect(passwordWrites).toBe(0);
+  await passwordConfirmation.fill("Updated-password-123!");
+  await save.click();
+  await expect(authPage.getByRole("main").getByRole("alert")).toContainText("Mot de passe actuel incorrect");
+  await expect(authPage).toHaveURL(/change-password$/);
+  await current.fill("Temporary-123!");
+  await authPage.screenshot({ path: "pilot-captures/mot-de-passe-mobile.png" });
+  await save.click();
+  await authPage.waitForURL("**/dashboard");
+  expect(passwordWrites).toBe(2);
+  expect(sessionChecks).toBe(1);
+  await authPage.close();
 } finally {
   await browser.close();
   authApi.close();

@@ -1,184 +1,159 @@
 "use client";
 
-import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { Button } from "@/components/ui/button";
+import { ApiError } from "@/lib/api/axios";
+import { changePasswordSchema } from "@/schemas/auth.schema";
+import type { ChangePasswordInput } from "@/schemas/auth.schema";
+import { changePassword } from "@/services/account";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
+import { signOut, useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
-import { useSession } from "next-auth/react";
-import { api } from "@/lib/api/axios";
-import { Lock, Eye, EyeOff, Loader, CircleAlert, ShieldCheck } from "lucide-react";
-
-const changePasswordSchema = z
-  .object({
-    currentPassword: z.string().min(1, "Mot de passe actuel requis"),
-    newPassword: z.string().min(8, "Minimum 8 caractères"),
-    confirmPassword: z.string().min(1, "Confirmation requise"),
-  })
-  .refine((d) => d.newPassword === d.confirmPassword, {
-    message: "Les mots de passe ne correspondent pas",
-    path: ["confirmPassword"],
-  });
-
-type ChangePasswordDto = z.infer<typeof changePasswordSchema>;
+import { useRef, useState } from "react";
+import { useForm } from "react-hook-form";
+import { PasswordField } from "../PasswordField";
 
 export function ChangePasswordForm() {
   const router = useRouter();
   const { update } = useSession();
-  const [showCurrent, setShowCurrent] = useState(false);
-  const [showNew, setShowNew] = useState(false);
-  const [serverError, setServerError] = useState<string | null>(null);
-
+  const [error, setError] = useState("");
+  const [saved, setSaved] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const locked = useRef(false);
   const {
     register,
     handleSubmit,
+    reset,
     formState: { errors, isSubmitting },
-  } = useForm<ChangePasswordDto>({
+  } = useForm<ChangePasswordInput>({
     resolver: zodResolver(changePasswordSchema),
+    defaultValues: {
+      currentPassword: "",
+      newPassword: "",
+      confirmPassword: "",
+    },
   });
 
-  const onSubmit = async (data: ChangePasswordDto) => {
-    setServerError(null);
+  async function synchronize() {
+    setChecking(true);
+    setError("");
     try {
-      await api.patch("/auth/change-password", {
-        currentPassword: data.currentPassword,
-        newPassword: data.newPassword,
-      });
-
-      // Met à jour la session pour effacer mustChangePassword
-      await update({ mustChangePassword: false });
-      router.push("/dashboard");
-    } catch (err: unknown) {
-      const message =
-        err instanceof Error ? err.message : "Une erreur est survenue.";
-      setServerError(message);
+      const session = await update({ verifyPasswordChange: true });
+      if (session?.user.mustChangePassword === false) {
+        router.replace("/dashboard");
+      } else {
+        setError("La session n’a pas pu être actualisée.");
+      }
+    } catch {
+      setError("La session n’a pas pu être actualisée.");
+    } finally {
+      setChecking(false);
     }
-  };
+  }
+
+  async function submit({ currentPassword, newPassword }: ChangePasswordInput) {
+    if (locked.current || saved) return;
+    locked.current = true;
+    setError("");
+    try {
+      await changePassword({ currentPassword, newPassword });
+      setSaved(true);
+      reset();
+      await synchronize();
+    } catch (err) {
+      setError(
+        err instanceof ApiError && err.statusCode === 400
+          ? err.message
+          : "Le mot de passe n’a pas pu être mis à jour. Réessayez.",
+      );
+    } finally {
+      locked.current = false;
+    }
+  }
 
   return (
-    <div
-      className="bg-surface-container-lowest border border-outline-variant p-5 sm:p-7 md:p-10 rounded-xl shadow-sm w-full max-w-md animate-fade-in-up"
-      style={{ background: "var(--secondary)" }}
-    >
-      <div className="flex flex-col items-center mb-8">
-        <div className="w-14 h-14 rounded-full flex items-center justify-center mb-4" style={{ backgroundColor: "#277475" }}>
-          <ShieldCheck className="w-7 h-7 text-white" />
-        </div>
-        <h1
-          className="text-2xl font-bold tracking-tight text-primary font-headline"
-          style={{ fontVariantCaps: "small-caps", fontFamily: "var(--font-playfair)" }}
-        >
+    <>
+      <header className="space-y-1">
+        <h1 className="font-heading text-3xl text-primary">
           Nouveau mot de passe
         </h1>
-        <p className="text-on-surface-variant text-sm mt-1 text-center">
-          Choisissez un mot de passe sécurisé pour continuer
+        <p className="text-sm text-muted-foreground">
+          Première connexion. Choisissez votre mot de passe pour continuer.
         </p>
-      </div>
-
-      {serverError && (
-        <div className="mb-5 px-4 py-3 rounded-lg text-sm flex items-start gap-2 bg-error-container text-on-error-container">
-          <CircleAlert className="w-4 h-4 mt-0.5 shrink-0" />
-          <span>{serverError}</span>
-        </div>
-      )}
-
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
-        <PasswordField
-          id="currentPassword"
-          label="Mot de passe temporaire"
-          show={showCurrent}
-          onToggle={() => setShowCurrent((v) => !v)}
-          register={register("currentPassword")}
-          error={errors.currentPassword?.message}
-          autoComplete="current-password"
-        />
-
-        <PasswordField
-          id="newPassword"
-          label="Nouveau mot de passe"
-          show={showNew}
-          onToggle={() => setShowNew((v) => !v)}
-          register={register("newPassword")}
-          error={errors.newPassword?.message}
-          autoComplete="new-password"
-        />
-
-        <PasswordField
-          id="confirmPassword"
-          label="Confirmer le mot de passe"
-          show={showNew}
-          onToggle={() => setShowNew((v) => !v)}
-          register={register("confirmPassword")}
-          error={errors.confirmPassword?.message}
-          autoComplete="new-password"
-        />
-
-        <button
-          type="submit"
-          disabled={isSubmitting}
-          className="w-full bg-primary-container text-on-primary-container font-semibold py-3.5 rounded-lg hover:opacity-90 active:scale-[0.98] transition-all flex items-center justify-center gap-2 shadow-sm disabled:opacity-60 disabled:cursor-not-allowed"
-        >
-          {isSubmitting ? (
-            <><Loader className="w-4 h-4 animate-spin" />Mise à jour...</>
-          ) : (
-            <><ShieldCheck className="w-4 h-4" />Confirmer</>
+      </header>
+      {saved ? (
+        <div className="grid gap-3">
+          <p role="status" className="text-sm">
+            Mot de passe enregistré.
+          </p>
+          {error && (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
           )}
-        </button>
-      </form>
-    </div>
-  );
-}
-
-function PasswordField({
-  id,
-  label,
-  show,
-  onToggle,
-  register,
-  error,
-  autoComplete,
-}: {
-  id: string;
-  label: string;
-  show: boolean;
-  onToggle: () => void;
-  register: object;
-  error?: string;
-  autoComplete?: string;
-}) {
-  return (
-    <div className="space-y-2">
-      <label htmlFor={id} className="text-sm font-medium text-on-surface flex items-center gap-2">
-        <Lock className="w-4 h-4" />
-        {label}
-      </label>
-      <div className="relative">
-        <input
-          id={id}
-          type={show ? "text" : "password"}
-          placeholder="••••••••"
-          autoComplete={autoComplete}
-          {...register}
-          className={`w-full px-4 py-3 pr-11 bg-surface-container rounded-lg border focus:outline-none focus:ring-1 transition-all text-on-surface text-sm ${
-            error
-              ? "border-error focus:border-error focus:ring-error"
-              : "border-transparent focus:border-primary focus:ring-primary"
-          }`}
-        />
-        <button
-          type="button"
-          onClick={onToggle}
-          className="absolute right-3 top-1/2 -translate-y-1/2 text-outline hover:text-on-surface-variant transition-colors"
-        >
-          {show ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
-        </button>
-      </div>
-      {error && (
-        <p className="text-error text-xs mt-1 flex items-center gap-1">
-          <CircleAlert className="w-4 h-4" />
-          {error}
-        </p>
+          <Button
+            type="button"
+            disabled={checking}
+            className="min-h-11 rounded-full"
+            onClick={synchronize}
+          >
+            {checking ? "Vérification de la session…" : "Continuer"}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11 rounded-full"
+            disabled={checking}
+            onClick={() => signOut({ callbackUrl: "/login" })}
+          >
+            Se reconnecter
+          </Button>
+        </div>
+      ) : (
+        <form onSubmit={handleSubmit(submit)} noValidate className="grid gap-4">
+          <fieldset disabled={isSubmitting} className="grid gap-4">
+            <legend className="sr-only">Changement de mot de passe</legend>
+            <PasswordField
+              id="currentPassword"
+              label="Mot de passe actuel"
+              autoComplete="current-password"
+              registration={register("currentPassword")}
+              error={errors.currentPassword?.message}
+            />
+            <PasswordField
+              id="newPassword"
+              label="Nouveau mot de passe"
+              autoComplete="new-password"
+              registration={register("newPassword")}
+              hint="Au moins 8 caractères."
+              error={errors.newPassword?.message}
+            />
+            <PasswordField
+              id="confirmPassword"
+              label="Confirmer le nouveau mot de passe"
+              autoComplete="new-password"
+              registration={register("confirmPassword")}
+              error={errors.confirmPassword?.message}
+            />
+          </fieldset>
+          {error && (
+            <p
+              role="alert"
+              className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
+            >
+              {error}
+            </p>
+          )}
+          <Button
+            type="submit"
+            disabled={isSubmitting}
+            className="min-h-11 rounded-full"
+          >
+            {isSubmitting
+              ? "Enregistrement en cours…"
+              : "Enregistrer et continuer"}
+          </Button>
+        </form>
       )}
-    </div>
+    </>
   );
 }
