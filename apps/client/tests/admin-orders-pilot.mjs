@@ -229,6 +229,7 @@ try {
     paymentType: "DEPOSIT", paymentStatus: "PARTIAL", paidAt: "2026-12-09T10:00:00Z",
   }];
   const paymentRequests = [];
+  const statusRequests = [];
   const deposits = [];
   let rejectDeposit = false;
   let preorder = { ...order, id: "preorder", status: "DRAFT", deliveryPrice: 10, depositAmount: 20, paidAmount: 20 };
@@ -378,6 +379,16 @@ try {
       return new Promise(resolve => setTimeout(resolve, 200)).then(() => route.fulfill({ json: product }));
     }
     if (url.pathname.endsWith("/admin/products/rose/movements")) return route.fulfill({ json: movements });
+    if (url.pathname.endsWith("/admin/orders/pilot/status") && route.request().method() === "PATCH") {
+      const request = route.request().postDataJSON();
+      statusRequests.push(request);
+      currentOrder = {
+        ...currentOrder,
+        status: request.status,
+        statusHistory: [...currentOrder.statusHistory, { status: request.status, changedAt: "2026-12-09T12:30:00Z" }],
+      };
+      return new Promise(resolve => setTimeout(resolve, 200)).then(() => route.fulfill({ json: currentOrder }));
+    }
     if (url.pathname.endsWith("/admin/orders/pilot/discount")) {
       const discount = route.request().postDataJSON();
       currentOrder = { ...currentOrder, ...discount, finalAmount: 185 - discount.discountAmount };
@@ -792,6 +803,27 @@ try {
   await expect(paymentPanel).toContainText("Paiement · Carte");
   expect(paymentRequests).toHaveLength(1);
   expect(paymentRequests[0]).toMatchObject({ amount: 30, paymentMethod: "CARD", paymentStatus: "PARTIAL" });
+
+  const cancelOrder = statusSection.getByRole("button", { name: "Annuler la commande", exact: true });
+  await cancelOrder.click();
+  const cancellation = page.getByRole("dialog", { name: "Annuler la commande" });
+  await expect(cancellation).toContainText("BR-TEST-1284");
+  await cancellation.getByRole("button", { name: "Conserver la commande" }).click();
+  await expect(cancellation).toBeHidden();
+  await expect(cancelOrder).toBeFocused();
+  expect(statusRequests).toHaveLength(0);
+  await statusSection.getByRole("button", { name: "Passer en préparation", exact: true }).dblclick();
+  await expect(statusSection.locator('[aria-current="step"]')).toContainText("En préparation");
+  await expect(statusSection.getByRole("button", { name: "Marquer prête à livrer", exact: true })).toBeVisible();
+  expect(statusRequests).toEqual([{ status: "PREPARING" }]);
+  await cancelOrder.click();
+  await capture(page, "annulation-commande-mobile.png");
+  await cancellation.getByRole("button", { name: "Confirmer l’annulation" }).dblclick();
+  await expect(cancellation).toBeHidden();
+  await expect(statusSection.locator('[aria-current="step"]')).toContainText("Annulée");
+  await expect(cancelOrder).toHaveCount(0);
+  await expect(statusSection.getByText("Prête à livrer", { exact: true })).toHaveCount(0);
+  expect(statusRequests).toEqual([{ status: "PREPARING" }, { status: "CANCELLED" }]);
 
   await page.setViewportSize({ width: 1280, height: 1000 });
   await page.goto(origin + "/inventory");

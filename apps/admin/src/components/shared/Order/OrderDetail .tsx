@@ -5,37 +5,20 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/api/axios";
 import { formatPrice } from "@/lib/format";
-import { STATUS_TRANSITIONS } from "@/lib/order-status.config";
 import { useOrder } from "@/queries/orders";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
-import {
-  AlertTriangle,
-  Package,
-  Phone,
-  RefreshCw,
-  SearchX,
-} from "lucide-react";
-import dynamic from "next/dynamic";
-import Link from "next/link";
-import { useState } from "react";
+import { AlertTriangle, Package, Phone, SearchX } from "lucide-react";
 import { OrderPaymentsPanel } from "./OrderPaymentsPanel";
+import { OrderStatusActions } from "./OrderStatusActions";
 import { OrderStatusTimeline } from "./OrderStatusTimeline";
 import { OrderStatusBadge } from "./StatusBadge";
-
-const UpdateStatusModal = dynamic(
-  () => import("./UpdateStatusModal").then((mod) => mod.UpdateStatusModal),
-  {
-    ssr: false,
-  },
-);
 
 interface OrderDetailProps {
   readonly orderId: string;
 }
 
 export function OrderDetail({ orderId }: OrderDetailProps) {
-  const [modalOpen, setModalOpen] = useState(false);
   const { data: order, isLoading, isError, error, refetch } = useOrder(orderId);
 
   if (isLoading)
@@ -82,11 +65,8 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
     );
   }
 
-  const canChangeStatus = STATUS_TRANSITIONS[order.status].length > 0;
-
   const isDraft = order.status === "DRAFT";
   const phone = order.customerPhone?.replace(/[^+0-9]/g, "") ?? "";
-  const confirmationUrl = `/orders/${encodeURIComponent(order.id)}/confirm`;
 
   return (
     <>
@@ -105,30 +85,7 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
           ) : (
             <OrderStatusTimeline order={order} />
           )}
-          {canChangeStatus && (
-            <div
-              className={`flex justify-end ${isDraft ? "mt-3" : "mt-4 border-t pt-3"}`}
-            >
-              {isDraft ? (
-                <Button
-                  asChild
-                  className="min-h-11 w-full rounded-full sm:w-auto"
-                >
-                  <Link href={confirmationUrl}>
-                    <Package aria-hidden className="size-4" />
-                    Choisir les articles et confirmer
-                  </Link>
-                </Button>
-              ) : (
-                <Button
-                  className="min-h-11 w-full rounded-full sm:w-auto"
-                  onClick={() => setModalOpen(true)}
-                >
-                  <RefreshCw aria-hidden className="size-4" /> Changer le statut
-                </Button>
-              )}
-            </div>
-          )}
+          <OrderStatusActions key={order.id} order={order} />
         </section>
 
         <div className="min-w-0 self-start lg:col-start-2 lg:row-span-2 lg:row-start-2">
@@ -250,12 +207,6 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
           )}
         </section>
       </main>
-
-      <UpdateStatusModal
-        order={order}
-        open={modalOpen}
-        onClose={() => setModalOpen(false)}
-      />
     </>
   );
 }
