@@ -47,7 +47,12 @@ const deliveryLabels = {
 };
 const statusLabels = { PENDING: "Non payé", PARTIAL: "Partiel", PAID: "Payé" };
 const paymentStatusOptions = [...PAYMENT_STATUSES].reverse();
-const paymentOptionClass =
+const dateChoices = [
+  { value: "today", label: "Aujourd’hui" },
+  { value: "tomorrow", label: "Demain" },
+  { value: "custom", label: "Autre date" },
+] as const;
+const optionClass =
   "flex min-h-11 cursor-pointer items-center justify-center gap-1 rounded-lg border border-transparent px-1 text-center text-sm font-medium peer-checked:border-primary peer-checked:bg-card peer-checked:text-primary peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring peer-disabled:cursor-default";
 const inputClass =
   "min-h-11 w-full rounded-lg border border-herbier-field bg-background px-3 py-2";
@@ -55,21 +60,45 @@ const inputClass =
 function Field({
   label,
   error,
+  errorId,
   children,
 }: {
   label: string;
   error?: string;
+  errorId?: string;
   children: ReactNode;
 }) {
   return (
-    <label className="grid gap-1.5 font-medium">
-      {label}
-      {children}
+    <div className="grid gap-1.5 font-medium">
+      <label className="grid gap-1.5">
+        {label}
+        {children}
+      </label>
       {error && (
-        <span role="alert" className="text-destructive">
+        <span id={errorId} role="alert" className="text-destructive">
           {error}
         </span>
       )}
+    </div>
+  );
+}
+
+function OrderChoice({
+  label,
+  selected,
+  children,
+}: {
+  label: string;
+  selected: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <label className="min-w-0">
+      {children}
+      <span className={optionClass}>
+        {selected && <Check aria-hidden className="size-3 shrink-0" />}
+        {label}
+      </span>
     </label>
   );
 }
@@ -87,6 +116,8 @@ export function CreateWalkInOrderModal({ open, ...props }: ModalProps) {
 function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
   const router = useRouter();
   const [step, setStep] = useState(0);
+  const [dateChoice, setDateChoice] =
+    useState<(typeof dateChoices)[number]["value"]>("today");
   const formId = useId();
   const previousStep = useRef(step);
   const stepTitle = useRef<HTMLHeadingElement>(null);
@@ -156,6 +187,17 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
         : 0;
   const remaining = Math.max(0, total - received);
   const savedStatus = total === 0 ? "PAID" : paymentStatus;
+
+  function selectDate(choice: (typeof dateChoices)[number]["value"]) {
+    setDateChoice(choice);
+    if (choice !== "custom") {
+      const date = addDays(new Date(), choice === "tomorrow" ? 1 : 0);
+      orderForm.setValue("deliveryDate", formatDate(date, "yyyy-MM-dd"), {
+        shouldValidate: true,
+        shouldDirty: true,
+      });
+    }
+  }
 
   function close() {
     if (!submitting.current) onClose();
@@ -344,6 +386,7 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                 <form
                   id={formId}
                   onSubmit={submit}
+                  noValidate={step === 0}
                   className="min-w-0 space-y-4"
                 >
                   <fieldset
@@ -353,75 +396,119 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                     <legend className="sr-only">{steps[step]}</legend>
                     {step === 0 && (
                       <>
-                        <Field
-                          label="Nom du client"
-                          error={errors.customerName?.message}
-                        >
-                          <input
-                            className={inputClass}
-                            autoComplete="name"
-                            {...orderForm.register("customerName")}
-                          />
-                        </Field>
-                        <Field
-                          label="Téléphone"
-                          error={errors.customerPhone?.message}
-                        >
-                          <input
-                            className={inputClass}
-                            type="tel"
-                            autoComplete="tel"
-                            {...orderForm.register("customerPhone")}
-                          />
-                        </Field>
+                        <div className="grid min-w-0 gap-4 md:grid-cols-2">
+                          <Field
+                            label="Nom du client"
+                            error={errors.customerName?.message}
+                          >
+                            <input
+                              className={inputClass}
+                              autoComplete="name"
+                              {...orderForm.register("customerName")}
+                            />
+                          </Field>
+                          <Field
+                            label="Téléphone"
+                            error={errors.customerPhone?.message}
+                          >
+                            <input
+                              className={inputClass}
+                              type="tel"
+                              autoComplete="tel"
+                              {...orderForm.register("customerPhone")}
+                            />
+                          </Field>
+                        </div>
                         <Field
                           label="E-mail (facultatif)"
                           error={errors.customerEmail?.message}
+                          errorId={`${formId}-email-error`}
                         >
                           <input
-                            className={inputClass}
+                            className={`${inputClass} aria-invalid:border-destructive`}
+                            aria-invalid={Boolean(errors.customerEmail)}
+                            aria-describedby={
+                              errors.customerEmail
+                                ? `${formId}-email-error`
+                                : undefined
+                            }
                             type="email"
                             autoComplete="email"
-                            {...orderForm.register("customerEmail")}
+                            {...orderForm.register("customerEmail", {
+                              onChange: () => {
+                                if (errors.customerEmail) {
+                                  void orderForm.trigger("customerEmail");
+                                }
+                              },
+                            })}
                           />
                         </Field>
-                        <Field label="Origine de la commande">
-                          <select
-                            className={inputClass}
-                            {...orderForm.register("orderSource")}
-                          >
+                        <fieldset className="min-w-0">
+                          <legend className="mb-1.5 font-medium">
+                            Origine de la commande
+                          </legend>
+                          <div className="grid grid-cols-2 gap-1 rounded-xl bg-secondary-fixed p-1 lg:grid-cols-4">
                             {ORDER_SOURCES.map((source) => (
-                              <option key={source} value={source}>
-                                {sourceLabels[source]}
-                              </option>
+                              <OrderChoice
+                                key={source}
+                                label={sourceLabels[source]}
+                                selected={order.orderSource === source}
+                              >
+                                <input
+                                  type="radio"
+                                  className="peer sr-only"
+                                  value={source}
+                                  {...orderForm.register("orderSource")}
+                                />
+                              </OrderChoice>
                             ))}
-                          </select>
-                        </Field>
+                          </div>
+                        </fieldset>
                       </>
                     )}
                     {step === 1 && (
                       <>
-                        <Field label="Mode de remise">
-                          <select
-                            className={inputClass}
-                            {...orderForm.register("deliveryType")}
-                          >
+                        <fieldset className="min-w-0">
+                          <legend className="sr-only">Mode de remise</legend>
+                          <div className="grid grid-cols-2 gap-1 rounded-xl bg-secondary-fixed p-1">
                             {DELIVERY_TYPES.map((type) => (
-                              <option key={type} value={type}>
-                                {deliveryLabels[type]}
-                              </option>
+                              <OrderChoice
+                                key={type}
+                                label={deliveryLabels[type]}
+                                selected={order.deliveryType === type}
+                              >
+                                <input
+                                  type="radio"
+                                  className="peer sr-only"
+                                  value={type}
+                                  {...orderForm.register("deliveryType")}
+                                />
+                              </OrderChoice>
                             ))}
-                          </select>
-                        </Field>
+                          </div>
+                        </fieldset>
                         {isDelivery && (
                           <>
                             <Field
                               label="Zone de livraison"
                               error={errors.deliveryZone?.message}
+                              errorId={`${formId}-zone-error`}
                             >
                               <select
-                                className={inputClass}
-                                {...orderForm.register("deliveryZone")}
+                                className={`${inputClass} aria-invalid:border-destructive`}
+                                aria-invalid={Boolean(errors.deliveryZone)}
+                                aria-describedby={
+                                  errors.deliveryZone
+                                    ? `${formId}-zone-error`
+                                    : undefined
+                                }
+                                {...orderForm.register("deliveryZone", {
+                                  onChange: () => {
+                                    if (errors.deliveryZone) {
+                                      void orderForm.trigger("deliveryZone");
+                                    }
+                                  },
+                                })}
                               >
                                 <option value="">
                                   {zones.isPending
@@ -453,6 +540,26 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                             </Field>
                           </>
                         )}
+                        <fieldset className="min-w-0">
+                          <legend className="mb-1.5 font-medium">Date</legend>
+                          <div className="grid grid-cols-3 gap-1 rounded-xl bg-secondary-fixed p-1">
+                            {dateChoices.map(({ value, label }) => (
+                              <OrderChoice
+                                key={value}
+                                label={label}
+                                selected={dateChoice === value}
+                              >
+                                <input
+                                  type="radio"
+                                  name={`${formId}-delivery-date-choice`}
+                                  className="peer sr-only"
+                                  checked={dateChoice === value}
+                                  onChange={() => selectDate(value)}
+                                />
+                              </OrderChoice>
+                            ))}
+                          </div>
+                        </fieldset>
                         <Field
                           label="Date prévue"
                           error={errors.deliveryDate?.message}
@@ -462,31 +569,11 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                             type="date"
                             required
                             min={today}
-                            {...orderForm.register("deliveryDate")}
+                            {...orderForm.register("deliveryDate", {
+                              onChange: () => setDateChoice("custom"),
+                            })}
                           />
                         </Field>
-                        <div className="flex gap-2">
-                          {["Aujourd’hui", "Demain"].map((label, index) => (
-                            <Button
-                              type="button"
-                              variant="outline"
-                              className="min-h-11 rounded-full"
-                              key={label}
-                              onClick={() =>
-                                orderForm.setValue(
-                                  "deliveryDate",
-                                  formatDate(
-                                    addDays(new Date(), index),
-                                    "yyyy-MM-dd",
-                                  ),
-                                  { shouldValidate: true },
-                                )
-                              }
-                            >
-                              {label}
-                            </Button>
-                          ))}
-                        </div>
                         <Field label="Notes internes (facultatif)">
                           <textarea
                             className={inputClass}
@@ -510,7 +597,7 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                                 checked={paymentStatus === status}
                                 onChange={() => setPaymentStatus(status)}
                               />
-                              <span className={paymentOptionClass}>
+                              <span className={optionClass}>
                                 {paymentStatus === status && (
                                   <Check
                                     aria-hidden
@@ -591,7 +678,7 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                                     setDiscount("");
                                   }}
                                 />
-                                <span className={paymentOptionClass}>
+                                <span className={optionClass}>
                                   {discountUnit === unit && (
                                     <Check
                                       aria-hidden
@@ -674,6 +761,7 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
               <p className="text-muted-foreground">
                 {deliveryLabels[order.deliveryType]}
                 {zone && ` · ${zone.name}`}
+                {step === 1 && zone && ` · ${formatPrice(delivery / 100)}`}
               </p>
               {items.length > 0 && (
                 <>
