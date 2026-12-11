@@ -632,12 +632,23 @@ try {
   await capture(page, "detail-acompte-tablette.png", true);
 
   for (const scenario of ["sans acompte", "avec acompte", "échec acompte"]) {
+    await page.setViewportSize(scenario === "sans acompte" ? { width: 1280, height: 900 } : { width: 390, height: 844 });
     await page.goto(origin + "/orders");
+    await page.addStyleTag({ content: "nextjs-portal { display: none !important; }" });
     await reservation.click();
-    const dialog = page.getByRole("dialog");
+    const dialog = page.getByRole("dialog", { name: "Nouvelle réservation" });
+    if (scenario !== "sans acompte") {
+      await expect.poll(() => dialog.evaluate(element => {
+        const rect = element.getBoundingClientRect();
+        return Math.abs(rect.top) <= 1 && Math.abs(rect.left) <= 1 &&
+          Math.abs(rect.right - window.innerWidth) <= 1 && Math.abs(rect.bottom - window.innerHeight) <= 1;
+      })).toBe(true);
+      await expect(dialog.getByRole("progressbar")).toHaveAttribute("value", "1");
+    }
     await dialog.getByLabel("Nom complet").fill(order.customerName);
     await dialog.getByLabel("Téléphone", { exact: true }).fill(order.customerPhone);
     await dialog.getByRole("button", { name: "Continuer" }).click();
+    await expect(dialog.getByRole("heading", { name: "Date et livraison" })).toBeFocused();
     const delivery = scenario === "avec acompte";
     if (delivery) {
       await dialog.getByLabel("Zone de livraison").selectOption("Houmt Souk");
@@ -650,12 +661,17 @@ try {
     await expect(dialog.getByLabel("Date prévue")).not.toHaveValue("");
     await dialog.getByRole("button", { name: "Continuer" }).click();
     if (scenario !== "sans acompte") {
-      await dialog.getByRole("checkbox").check();
+      await dialog.getByText("Enregistrer un acompte en espèces", { exact: true }).click();
+      await expect(dialog.getByRole("checkbox", { name: "Enregistrer un acompte en espèces" })).toBeChecked();
       await dialog.getByLabel("Montant (TND)").fill("50.120");
       await expect(dialog.locator("aside")).toContainText("50,120 TND");
     }
     if (scenario === "avec acompte") {
+      await expect(dialog.getByRole("progressbar")).toHaveAttribute("value", "3");
+      await capture(page, "reservation-acompte-mobile.png");
+      await page.setViewportSize({ width: 1280, height: 900 });
       await capture(page, "reservation-acompte.png");
+      await page.setViewportSize({ width: 390, height: 844 });
     }
     rejectDeposit = scenario === "échec acompte";
     const before = drafts.length;
