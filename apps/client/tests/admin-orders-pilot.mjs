@@ -693,10 +693,27 @@ try {
     await expect(dates.getByRole("radio", { name: customDate ? "Autre date" : "Demain", exact: true })).toBeChecked();
     await dialog.getByRole("button", { name: "Continuer" }).click();
     if (scenario !== "sans acompte") {
-      await dialog.getByText("Enregistrer un acompte en espèces", { exact: true }).click();
-      await expect(dialog.getByRole("checkbox", { name: "Enregistrer un acompte en espèces" })).toBeChecked();
-      await dialog.getByLabel("Montant (TND)").fill("50.120");
-      await expect(dialog.locator("aside")).toContainText("50,120 TND");
+      await dialog.getByText("Enregistrer un acompte", { exact: true }).click();
+      await expect(dialog.getByRole("checkbox", { name: "Enregistrer un acompte", exact: true })).toBeChecked();
+      const amount = dialog.getByLabel("Montant (TND)");
+      await amount.fill("50.120");
+      const methods = dialog.getByRole("group", { name: "Moyen de paiement" });
+      const cash = methods.getByRole("radio", { name: "Espèces", exact: true });
+      await expect(cash).toBeChecked();
+      if (delivery) {
+        await expect(methods.getByRole("radio")).toHaveCount(4);
+        await cash.press("ArrowRight");
+        const card = methods.getByRole("radio", { name: "Carte", exact: true });
+        await expect(card).toBeChecked();
+        await dialog.getByLabel("Note d’encaissement (facultatif)").fill("Terminal comptoir");
+        await dialog.getByRole("button", { name: "Retour" }).click();
+        await dialog.getByRole("button", { name: "Continuer" }).click();
+        await expect(card).toBeChecked();
+        await expect(amount).toHaveValue("50.120");
+        await page.setViewportSize({ width: 320, height: 740 });
+        await expectWithinViewport(methods);
+      }
+      await expect(dialog.locator("aside")).toContainText(delivery ? "50,120 TND · Carte" : "50,120 TND · Espèces");
     }
     if (scenario === "avec acompte") {
       await expect(dialog.getByRole("progressbar")).toHaveAttribute("value", "3");
@@ -722,7 +739,10 @@ try {
     });
     if (delivery) expect(drafts.at(-1).deliveryZone).toBe("Houmt Souk");
   }
-  expect(deposits.map(payment => payment.amount)).toEqual([50.120, 50.120]);
+  expect(deposits).toEqual([
+    { amount: 50.120, paymentMethod: "CARD", notes: "Terminal comptoir" },
+    { amount: 50.120, paymentMethod: "CASH" },
+  ]);
 
   await page.setViewportSize({ width: 820, height: 1180 });
   await page.goto(origin + "/orders/preorder");
