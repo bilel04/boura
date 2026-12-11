@@ -46,6 +46,9 @@ const deliveryLabels = {
   MAGASIN: "Retrait en magasin",
 };
 const statusLabels = { PENDING: "Non payé", PARTIAL: "Partiel", PAID: "Payé" };
+const paymentStatusOptions = [...PAYMENT_STATUSES].reverse();
+const paymentOptionClass =
+  "flex min-h-11 cursor-pointer items-center justify-center gap-1 rounded-lg border border-transparent px-1 text-center text-sm font-medium peer-checked:border-primary peer-checked:bg-card peer-checked:text-primary peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring peer-disabled:cursor-default";
 const inputClass =
   "min-h-11 w-full rounded-lg border border-herbier-field bg-background px-3 py-2";
 
@@ -494,55 +497,69 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                     )}
                     {step === 3 && (
                       <>
-                        <Field label="Statut du paiement">
-                          <select
-                            className={inputClass}
-                            value={paymentStatus}
-                            onChange={(event) =>
-                              setPaymentStatus(
-                                event.target.value as PaymentStatus,
-                              )
-                            }
-                          >
-                            {PAYMENT_STATUSES.map((status) => (
-                              <option key={status} value={status}>
+                        <fieldset className="grid min-w-0 grid-cols-3 gap-1 rounded-xl bg-secondary-fixed p-1">
+                          <legend className="sr-only">
+                            Statut du paiement
+                          </legend>
+                          {paymentStatusOptions.map((status) => (
+                            <label key={status} className="min-w-0">
+                              <input
+                                type="radio"
+                                name={`${formId}-payment-status`}
+                                className="peer sr-only"
+                                checked={paymentStatus === status}
+                                onChange={() => setPaymentStatus(status)}
+                              />
+                              <span className={paymentOptionClass}>
+                                {paymentStatus === status && (
+                                  <Check
+                                    aria-hidden
+                                    className="size-3 shrink-0"
+                                  />
+                                )}
                                 {statusLabels[status]}
-                              </option>
-                            ))}
-                          </select>
-                        </Field>
-                        {paymentStatus === "PARTIAL" && (
-                          <Field label="Montant reçu (TND)">
-                            <input
-                              className={inputClass}
-                              type="number"
-                              required
-                              min="0.01"
-                              step="0.01"
-                              value={partialPayment}
-                              onChange={(event) =>
-                                setPartialPayment(event.target.value)
-                              }
-                            />
-                          </Field>
-                        )}
+                              </span>
+                            </label>
+                          ))}
+                        </fieldset>
                         {paymentStatus !== "PENDING" && (
                           <>
-                            <Field label="Moyen de paiement">
-                              <select
-                                className={inputClass}
-                                value={method}
-                                onChange={(event) =>
-                                  setMethod(event.target.value as PaymentMethod)
-                                }
-                              >
-                                {PAYMENT_METHODS.map((method) => (
-                                  <option key={method} value={method}>
-                                    {PAYMENT_METHOD_LABELS[method]}
-                                  </option>
-                                ))}
-                              </select>
-                            </Field>
+                            <div
+                              className={`grid gap-4 ${paymentStatus === "PARTIAL" ? "md:grid-cols-2" : ""}`}
+                            >
+                              {paymentStatus === "PARTIAL" && (
+                                <Field label="Montant reçu (TND)">
+                                  <input
+                                    className={inputClass}
+                                    type="number"
+                                    required
+                                    min="0.01"
+                                    step="0.01"
+                                    value={partialPayment}
+                                    onChange={(event) =>
+                                      setPartialPayment(event.target.value)
+                                    }
+                                  />
+                                </Field>
+                              )}
+                              <Field label="Moyen de paiement">
+                                <select
+                                  className={inputClass}
+                                  value={method}
+                                  onChange={(event) =>
+                                    setMethod(
+                                      event.target.value as PaymentMethod,
+                                    )
+                                  }
+                                >
+                                  {PAYMENT_METHODS.map((method) => (
+                                    <option key={method} value={method}>
+                                      {PAYMENT_METHOD_LABELS[method]}
+                                    </option>
+                                  ))}
+                                </select>
+                              </Field>
+                            </div>
                             <Field label="Notes de paiement (facultatif)">
                               <input
                                 className={inputClass}
@@ -554,8 +571,39 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                             </Field>
                           </>
                         )}
-                        <div className="grid grid-cols-[minmax(0,1fr)_6rem] gap-2">
-                          <Field label="Remise (facultatif)">
+                        <fieldset className="grid min-w-0 grid-cols-[7rem_minmax(0,1fr)] items-end gap-2">
+                          <legend className="mb-1.5 font-medium">
+                            Remise (facultatif)
+                          </legend>
+                          <fieldset className="grid min-w-0 grid-cols-2 gap-1 rounded-xl bg-secondary-fixed p-1">
+                            <legend className="sr-only">
+                              Unité de la remise
+                            </legend>
+                            {["TND", "%"].map((unit) => (
+                              <label key={unit} className="min-w-0">
+                                <input
+                                  type="radio"
+                                  name={`${formId}-discount-unit`}
+                                  className="peer sr-only"
+                                  checked={discountUnit === unit}
+                                  onChange={() => {
+                                    setDiscountUnit(unit);
+                                    setDiscount("");
+                                  }}
+                                />
+                                <span className={paymentOptionClass}>
+                                  {discountUnit === unit && (
+                                    <Check
+                                      aria-hidden
+                                      className="size-3 shrink-0"
+                                    />
+                                  )}
+                                  {unit}
+                                </span>
+                              </label>
+                            ))}
+                          </fieldset>
+                          <Field label="Valeur de la remise">
                             <input
                               className={inputClass}
                               type="number"
@@ -568,20 +616,39 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                               }
                             />
                           </Field>
-                          <Field label="Unité">
-                            <select
-                              className={inputClass}
-                              value={discountUnit}
-                              onChange={(event) => {
-                                setDiscountUnit(event.target.value);
-                                setDiscount("");
-                              }}
-                            >
-                              <option value="TND">TND</option>
-                              <option value="%">%</option>
-                            </select>
-                          </Field>
-                        </div>
+                        </fieldset>
+                        <dl
+                          aria-label="Montants du paiement"
+                          className="space-y-1.5 rounded-xl border bg-herbier-canvas p-3 text-sm tabular-nums"
+                        >
+                          <div className="flex justify-between gap-2">
+                            <dt>Sous-total</dt>
+                            <dd>{formatPrice(subtotal / 100)}</dd>
+                          </div>
+                          <div className="flex justify-between gap-2">
+                            <dt>Remise</dt>
+                            <dd>
+                              {discountAmount > 0 ? "−" : ""}
+                              {formatPrice(discountAmount / 100)}
+                            </dd>
+                          </div>
+                          <div className="flex justify-between gap-2">
+                            <dt>Livraison</dt>
+                            <dd>{formatPrice(delivery / 100)}</dd>
+                          </div>
+                          <div className="flex justify-between gap-2 border-t pt-2 font-heading text-base font-semibold text-primary">
+                            <dt>Total</dt>
+                            <dd>{formatPrice(total / 100)}</dd>
+                          </div>
+                          <div className="flex justify-between gap-2">
+                            <dt>À encaisser</dt>
+                            <dd>{formatPrice(received / 100)}</dd>
+                          </div>
+                          <div className="flex justify-between gap-2 font-semibold">
+                            <dt>Reste à payer</dt>
+                            <dd>{formatPrice(remaining / 100)}</dd>
+                          </div>
+                        </dl>
                       </>
                     )}
                   </fieldset>
@@ -593,7 +660,9 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                 </form>
               )}
             </section>
-            <aside className="h-fit min-w-0 space-y-3 rounded-xl border bg-[color-mix(in_srgb,var(--secondary-container)_42%,var(--card))] p-4 text-sm">
+            <aside
+              className={`h-fit min-w-0 space-y-3 rounded-xl border bg-[color-mix(in_srgb,var(--secondary-container)_42%,var(--card))] p-4 text-sm ${step === 3 ? "hidden md:block" : ""}`}
+            >
               <h3 className="font-heading text-lg text-primary">
                 Récapitulatif
               </h3>
@@ -645,18 +714,6 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                       <dt>Total</dt>
                       <dd>{formatPrice(total / 100)}</dd>
                     </div>
-                    {step === 3 && (
-                      <>
-                        <div className="flex justify-between gap-2">
-                          <dt>À encaisser</dt>
-                          <dd>{formatPrice(received / 100)}</dd>
-                        </div>
-                        <div className="flex justify-between gap-2 font-semibold text-primary">
-                          <dt>Reste à payer</dt>
-                          <dd>{formatPrice(remaining / 100)}</dd>
-                        </div>
-                      </>
-                    )}
                   </dl>
                 </>
               )}
