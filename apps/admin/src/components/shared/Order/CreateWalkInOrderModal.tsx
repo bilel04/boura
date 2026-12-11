@@ -69,15 +69,17 @@ function Field({
   children: ReactNode;
 }) {
   return (
-    <label className="grid gap-1.5 font-medium">
-      {label}
-      {children}
+    <div className="grid gap-1.5 font-medium">
+      <label className="grid gap-1.5">
+        {label}
+        {children}
+      </label>
       {error && (
         <span id={errorId} role="alert" className="text-destructive">
           {error}
         </span>
       )}
-    </label>
+    </div>
   );
 }
 
@@ -432,7 +434,13 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                             }
                             type="email"
                             autoComplete="email"
-                            {...orderForm.register("customerEmail")}
+                            {...orderForm.register("customerEmail", {
+                              onChange: () => {
+                                if (errors.customerEmail) {
+                                  void orderForm.trigger("customerEmail");
+                                }
+                              },
+                            })}
                           />
                         </Field>
                         <fieldset className="min-w-0">
@@ -484,10 +492,23 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                             <Field
                               label="Zone de livraison"
                               error={errors.deliveryZone?.message}
+                              errorId={`${formId}-zone-error`}
                             >
                               <select
-                                className={inputClass}
-                                {...orderForm.register("deliveryZone")}
+                                className={`${inputClass} aria-invalid:border-destructive`}
+                                aria-invalid={Boolean(errors.deliveryZone)}
+                                aria-describedby={
+                                  errors.deliveryZone
+                                    ? `${formId}-zone-error`
+                                    : undefined
+                                }
+                                {...orderForm.register("deliveryZone", {
+                                  onChange: () => {
+                                    if (errors.deliveryZone) {
+                                      void orderForm.trigger("deliveryZone");
+                                    }
+                                  },
+                                })}
                               >
                                 <option value="">
                                   {zones.isPending
