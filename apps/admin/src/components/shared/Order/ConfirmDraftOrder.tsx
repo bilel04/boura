@@ -15,13 +15,25 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
+import { OrderChoice } from "./OrderChoice";
 import { Step3Items } from "./Step3Items";
 
 const inputClass =
   "min-h-11 w-full rounded-lg border border-herbier-field bg-background px-3 py-2";
+
+const steps = ["Choix des articles", "Paiement"] as const;
+const paymentOptions = [
+  { value: "none", label: "Aucun nouvel encaissement" },
+  { value: "partial", label: "Encaisser une partie du solde" },
+  { value: "full", label: "Encaisser le solde" },
+] as const;
+const discountOptions = [
+  { value: "amount", label: "TND" },
+  { value: "percent", label: "%" },
+] as const;
 
 export function ConfirmDraftOrder({ orderId }: { orderId: string }) {
   const query = useOrder(orderId);
@@ -101,6 +113,7 @@ function Confirmation({
 }) {
   const router = useRouter();
   const [step, setStep] = useState(1);
+  const paymentFormId = useId();
   const stepHeading = useRef<HTMLHeadingElement>(null);
   const previousStep = useRef(step);
 
@@ -108,8 +121,10 @@ function Confirmation({
     if (previousStep.current !== step) stepHeading.current?.focus();
     previousStep.current = step;
   }, [step]);
-  const [paymentMode, setPaymentMode] = useState("none");
-  const [discountMode, setDiscountMode] = useState("amount");
+  const [paymentMode, setPaymentMode] =
+    useState<(typeof paymentOptions)[number]["value"]>("none");
+  const [discountMode, setDiscountMode] =
+    useState<(typeof discountOptions)[number]["value"]>("amount");
   const [discount, setDiscount] = useState(
     String(Number(order.discountAmount) || ""),
   );
@@ -232,7 +247,7 @@ function Confirmation({
         aria-label="Étapes de confirmation"
         className="grid grid-cols-2 gap-2 text-sm"
       >
-        {["Choix des articles", "Paiement"].map((label, index) => (
+        {steps.map((label, index) => (
           <li
             key={label}
             aria-current={step === index + 1 ? "step" : undefined}
@@ -253,7 +268,7 @@ function Confirmation({
             tabIndex={-1}
             className="font-heading text-xl text-primary"
           >
-            {step === 1 ? "Choix des articles" : "Paiement"}
+            {steps[step - 1]}
           </h2>
           {step === 1 ? (
             <Step3Items
@@ -273,23 +288,35 @@ function Confirmation({
               nextLabel="Continuer"
             />
           ) : (
-            <form onSubmit={confirm} className="min-w-0 space-y-4">
-              <fieldset disabled={isPending} className="grid gap-4">
+            <form
+              id={paymentFormId}
+              onSubmit={confirm}
+              className="min-w-0 space-y-4"
+            >
+              <fieldset disabled={isPending} className="grid min-w-0 gap-4">
                 <legend className="sr-only">Paiement</legend>
-                <label className="grid gap-1.5 font-medium">
-                  Encaissement en espèces
-                  <select
-                    value={paymentMode}
-                    onChange={(event) => setPaymentMode(event.target.value)}
-                    className={inputClass}
-                  >
-                    <option value="none">Aucun nouvel encaissement</option>
-                    <option value="partial">
-                      Encaisser une partie du solde
-                    </option>
-                    <option value="full">Encaisser le solde</option>
-                  </select>
-                </label>
+                <fieldset className="min-w-0">
+                  <legend className="mb-1.5 font-medium">
+                    Encaissement en espèces
+                  </legend>
+                  <div className="grid gap-1 rounded-xl bg-secondary-fixed p-1 sm:grid-cols-3">
+                    {paymentOptions.map(({ value, label }) => (
+                      <OrderChoice
+                        key={value}
+                        label={label}
+                        selected={paymentMode === value}
+                      >
+                        <input
+                          type="radio"
+                          name={`${paymentFormId}-mode`}
+                          className="peer sr-only"
+                          checked={paymentMode === value}
+                          onChange={() => setPaymentMode(value)}
+                        />
+                      </OrderChoice>
+                    ))}
+                  </div>
+                </fieldset>
                 {paymentMode === "partial" && (
                   <label className="grid gap-1.5 font-medium">
                     Montant encaissé (TND)
@@ -304,34 +331,41 @@ function Confirmation({
                     />
                   </label>
                 )}
-                <div className="grid grid-cols-[minmax(0,1fr)_6rem] gap-2">
-                  <label className="grid gap-1.5 font-medium">
-                    Remise (facultatif)
-                    <input
-                      type="number"
-                      min="0"
-                      max={discountMode === "percent" ? 100 : undefined}
-                      step="0.01"
-                      value={discount}
-                      onChange={(event) => setDiscount(event.target.value)}
-                      className={inputClass}
-                    />
-                  </label>
-                  <label className="grid gap-1.5 font-medium">
-                    Unité
-                    <select
-                      value={discountMode}
-                      onChange={(event) => {
-                        setDiscountMode(event.target.value);
-                        setDiscount("");
-                      }}
-                      className={inputClass}
-                    >
-                      <option value="amount">TND</option>
-                      <option value="percent">%</option>
-                    </select>
-                  </label>
-                </div>
+                <fieldset className="grid min-w-0 gap-2">
+                  <legend className="mb-1.5 font-medium">Unité de remise</legend>
+                  <div className="grid grid-cols-2 gap-1 rounded-xl bg-secondary-fixed p-1">
+                    {discountOptions.map(({ value, label }) => (
+                      <OrderChoice
+                        key={value}
+                        label={label}
+                        selected={discountMode === value}
+                      >
+                        <input
+                          type="radio"
+                          name={`${paymentFormId}-discount`}
+                          className="peer sr-only"
+                          checked={discountMode === value}
+                          onChange={() => {
+                            setDiscountMode(value);
+                            setDiscount("");
+                          }}
+                        />
+                      </OrderChoice>
+                    ))}
+                  </div>
+                </fieldset>
+                <label className="grid gap-1.5 font-medium">
+                  Remise (facultatif)
+                  <input
+                    type="number"
+                    min="0"
+                    max={discountMode === "percent" ? 100 : undefined}
+                    step="0.01"
+                    value={discount}
+                    onChange={(event) => setDiscount(event.target.value)}
+                    className={inputClass}
+                  />
+                </label>
                 {payment > 0 && (
                   <label className="grid gap-1.5 font-medium">
                     Note d’encaissement (facultatif)
@@ -348,29 +382,6 @@ function Confirmation({
                   {error}
                 </p>
               )}
-              <div className="flex flex-wrap justify-end gap-2 border-t pt-4">
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="min-h-11 rounded-full"
-                  disabled={isPending}
-                  onClick={() => {
-                    setError("");
-                    setStep(1);
-                  }}
-                >
-                  Retour
-                </Button>
-                <Button
-                  type="submit"
-                  className="min-h-11 rounded-full"
-                  disabled={isPending}
-                >
-                  {isPending
-                    ? "Confirmation en cours…"
-                    : "Confirmer la commande"}
-                </Button>
-              </div>
             </form>
           )}
         </section>
@@ -441,6 +452,30 @@ function Confirmation({
             </div>
           </dl>
         </aside>
+        {step === 2 && (
+          <div className="flex flex-wrap justify-end gap-2 border-t pt-4 md:col-span-2">
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11 rounded-full"
+              disabled={isPending}
+              onClick={() => {
+                setError("");
+                setStep(1);
+              }}
+            >
+              Retour
+            </Button>
+            <Button
+              type="submit"
+              form={paymentFormId}
+              className="min-h-11 flex-1 rounded-full sm:flex-none"
+              disabled={isPending}
+            >
+              {isPending ? "Confirmation en cours…" : "Confirmer la commande"}
+            </Button>
+          </div>
+        )}
       </div>
     </div>
   );
