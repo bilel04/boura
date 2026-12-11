@@ -646,7 +646,7 @@ try {
       await expect(dialog.getByRole("progressbar")).toHaveAttribute("value", "1");
     }
     await dialog.getByLabel("Nom complet").fill(order.customerName);
-    await dialog.getByLabel("Téléphone", { exact: true }).fill(order.customerPhone);
+    await dialog.getByRole("textbox", { name: "Téléphone", exact: true }).fill(order.customerPhone);
     const delivery = scenario === "avec acompte";
     const originGroup = dialog.getByRole("group", { name: "Origine de la commande" });
     await expect(originGroup.getByRole("radio", { name: "Téléphone", exact: true })).toBeChecked();
