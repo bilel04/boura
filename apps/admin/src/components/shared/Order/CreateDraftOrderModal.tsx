@@ -7,7 +7,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { ORDER_SOURCES } from "@/lib/enums";
+import { DELIVERY_TYPES, ORDER_SOURCES } from "@/lib/enums";
 import { formatDate, formatPrice } from "@/lib/format";
 import { useDeliveryZones } from "@/queries/delivery-zones";
 import {
@@ -23,10 +23,11 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { addDays } from "date-fns";
 import { Check, ChevronLeft, X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { FormEvent, ReactNode, RefObject } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
+import { OrderChoice } from "./OrderChoice";
 
 const steps = ["Client et origine", "Date et livraison", "Acompte"];
 const sources = {
@@ -35,28 +36,41 @@ const sources = {
   FACEBOOK: "Facebook",
   INSTAGRAM: "Instagram",
 };
+const deliveryLabels = {
+  LIVRAISON: "Livraison",
+  MAGASIN: "Retrait en magasin",
+};
+const dateChoices = [
+  { value: "today", label: "Aujourd’hui" },
+  { value: "tomorrow", label: "Demain" },
+  { value: "custom", label: "Autre date" },
+] as const;
 const input =
   "min-h-11 w-full rounded-lg border border-herbier-field bg-background px-3 py-2 text-foreground";
 
 function Field({
   label,
-  children,
   error,
+  errorId,
+  children,
 }: {
   label: string;
-  children: ReactNode;
   error?: string;
+  errorId?: string;
+  children: ReactNode;
 }) {
   return (
-    <label className="grid gap-1.5 text-sm font-medium">
-      {label}
-      {children}
+    <div className="grid gap-1.5 text-sm font-medium">
+      <label className="grid gap-1.5">
+        {label}
+        {children}
+      </label>
       {error && (
-        <span role="alert" className="text-destructive">
+        <span id={errorId} role="alert" className="text-destructive">
           {error}
         </span>
       )}
-    </label>
+    </div>
   );
 }
 
@@ -73,6 +87,9 @@ export function CreateDraftOrderModal({ open, ...props }: ModalProps) {
 function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
   const router = useRouter();
   const [step, setStep] = useState(0);
+  const [dateChoice, setDateChoice] =
+    useState<(typeof dateChoices)[number]["value"] | null>(null);
+  const formId = useId();
   const previousStep = useRef(step);
   const stepTitle = useRef<HTMLHeadingElement>(null);
   const formBody = useRef<HTMLDivElement>(null);
@@ -111,6 +128,22 @@ function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
   const errors = form.formState.errors;
   const pickup = values.deliveryType === "MAGASIN";
   const today = formatDate(new Date(), "yyyy-MM-dd");
+  const selectedZone = pickup
+    ? undefined
+    : zones.data?.find((zone) => zone.name === values.deliveryZone);
+
+  function selectDate(choice: (typeof dateChoices)[number]["value"]) {
+    setDateChoice(choice);
+    if (choice === "custom") {
+      form.setFocus("deliveryDate");
+      return;
+    }
+    form.setValue(
+      "deliveryDate",
+      formatDate(addDays(new Date(), choice === "tomorrow" ? 1 : 0), "yyyy-MM-dd"),
+      { shouldValidate: true },
+    );
+  }
 
   function finish(id: string) {
     onClose();
@@ -249,7 +282,11 @@ function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
             ))}
           </ol>
         </header>
-        <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
+        <form
+          onSubmit={submit}
+          noValidate={step === 0}
+          className="flex min-h-0 flex-1 flex-col"
+        >
           <div
             ref={formBody}
             className="min-h-0 overflow-y-auto overscroll-contain p-4 max-sm:flex-1 sm:px-6"
@@ -294,47 +331,87 @@ function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                       <Field
                         label="E-mail (facultatif)"
                         error={errors.customerEmail?.message}
+                        errorId={`${formId}-email-error`}
                       >
                         <input
-                          className={input}
+                          className={`${input} aria-invalid:border-destructive`}
+                          aria-invalid={Boolean(errors.customerEmail)}
+                          aria-describedby={
+                            errors.customerEmail
+                              ? `${formId}-email-error`
+                              : undefined
+                          }
                           type="email"
-                          {...form.register("customerEmail")}
+                          autoComplete="email"
+                          {...form.register("customerEmail", {
+                            onChange: () => {
+                              if (errors.customerEmail) {
+                                void form.trigger("customerEmail");
+                              }
+                            },
+                          })}
                         />
                       </Field>
-                      <Field label="Origine">
-                        <select
-                          className={input}
-                          {...form.register("orderSource")}
-                        >
-                          {ORDER_SOURCES.map((src) => (
-                            <option key={src} value={src}>
-                              {sources[src]}
-                            </option>
+                      <fieldset className="min-w-0">
+                        <legend className="mb-1.5 font-medium">
+                          Origine de la commande
+                        </legend>
+                        <div className="grid grid-cols-2 gap-1 rounded-xl bg-secondary-fixed p-1 lg:grid-cols-4">
+                          {ORDER_SOURCES.map((source) => (
+                            <OrderChoice
+                              key={source}
+                              label={sources[source]}
+                              selected={values.orderSource === source}
+                            >
+                              <input
+                                type="radio"
+                                className="peer sr-only"
+                                value={source}
+                                {...form.register("orderSource")}
+                              />
+                            </OrderChoice>
                           ))}
-                        </select>
-                      </Field>
+                        </div>
+                      </fieldset>
                     </>
                   )}
                   {step === 1 && (
                     <>
-                      <Field label="Mode de remise">
-                        <select
-                          className={input}
-                          {...form.register("deliveryType")}
-                        >
-                          <option value="LIVRAISON">Livraison</option>
-                          <option value="MAGASIN">Retrait en magasin</option>
-                        </select>
-                      </Field>
+                      <fieldset className="min-w-0">
+                        <legend className="sr-only">Mode de remise</legend>
+                        <div className="grid grid-cols-2 gap-1 rounded-xl bg-secondary-fixed p-1">
+                          {DELIVERY_TYPES.map((type) => (
+                            <OrderChoice
+                              key={type}
+                              label={deliveryLabels[type]}
+                              selected={values.deliveryType === type}
+                            >
+                              <input
+                                type="radio"
+                                className="peer sr-only"
+                                value={type}
+                                {...form.register("deliveryType")}
+                              />
+                            </OrderChoice>
+                          ))}
+                        </div>
+                      </fieldset>
                       {pickup ? (
                         <p>Retrait en magasin sans frais de livraison.</p>
                       ) : (
                         <Field
                           label="Zone de livraison"
                           error={errors.deliveryZone?.message}
+                          errorId={`${formId}-zone-error`}
                         >
                           <select
-                            className={input}
+                            className={`${input} aria-invalid:border-destructive`}
+                            aria-invalid={Boolean(errors.deliveryZone)}
+                            aria-describedby={
+                              errors.deliveryZone
+                                ? `${formId}-zone-error`
+                                : undefined
+                            }
                             {...form.register("deliveryZone")}
                           >
                             <option value="">Sélectionner une zone</option>
@@ -355,6 +432,26 @@ function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                           Recharger les zones
                         </Button>
                       )}
+                      <fieldset className="min-w-0">
+                        <legend className="mb-1.5 font-medium">Date</legend>
+                        <div className="grid grid-cols-3 gap-1 rounded-xl bg-secondary-fixed p-1">
+                          {dateChoices.map(({ value, label }) => (
+                            <OrderChoice
+                              key={value}
+                              label={label}
+                              selected={dateChoice === value}
+                            >
+                              <input
+                                type="radio"
+                                name={`${formId}-delivery-date-choice`}
+                                className="peer sr-only"
+                                checked={dateChoice === value}
+                                onChange={() => selectDate(value)}
+                              />
+                            </OrderChoice>
+                          ))}
+                        </div>
+                      </fieldset>
                       <Field
                         label="Date prévue"
                         error={errors.deliveryDate?.message}
@@ -362,32 +459,13 @@ function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                         <input
                           className={input}
                           type="date"
+                          required
                           min={today}
-                          {...form.register("deliveryDate")}
+                          {...form.register("deliveryDate", {
+                            onChange: () => setDateChoice("custom"),
+                          })}
                         />
                       </Field>
-                      <div className="flex gap-2">
-                        {["Aujourd’hui", "Demain"].map((label, i) => (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            className="min-h-11"
-                            key={label}
-                            onClick={() =>
-                              form.setValue(
-                                "deliveryDate",
-                                formatDate(
-                                  addDays(new Date(), i),
-                                  "yyyy-MM-dd",
-                                ),
-                                { shouldValidate: true },
-                              )
-                            }
-                          >
-                            {label}
-                          </Button>
-                        ))}
-                      </div>
                       <Field label="Notes de livraison (facultatif)">
                         <input
                           className={input}
@@ -461,6 +539,11 @@ function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                     .filter(Boolean)
                     .join(" · ")}
                 </p>
+                {selectedZone && (
+                  <p>
+                    {selectedZone.name} · {formatPrice(selectedZone.price)}
+                  </p>
+                )}
                 {values.deliveryDate && (
                   <p>
                     {pickup ? "Retrait en magasin" : "Livraison"} ·{" "}

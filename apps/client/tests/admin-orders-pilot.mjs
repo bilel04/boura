@@ -646,19 +646,49 @@ try {
       await expect(dialog.getByRole("progressbar")).toHaveAttribute("value", "1");
     }
     await dialog.getByLabel("Nom complet").fill(order.customerName);
-    await dialog.getByLabel("Téléphone", { exact: true }).fill(order.customerPhone);
+    await dialog.getByRole("textbox", { name: "Téléphone", exact: true }).fill(order.customerPhone);
+    const delivery = scenario === "avec acompte";
+    const originGroup = dialog.getByRole("group", { name: "Origine de la commande" });
+    await expect(originGroup.getByRole("radio", { name: "Téléphone", exact: true })).toBeChecked();
+    if (delivery) {
+      const email = dialog.getByRole("textbox", { name: "E-mail (facultatif)" });
+      await email.fill("invalide");
+      await dialog.getByRole("button", { name: "Continuer" }).click();
+      await expect(email).toHaveAccessibleDescription("Email invalide");
+      await email.fill("client@example.com");
+      await originGroup.getByRole("radio", { name: "Téléphone", exact: true }).press("ArrowRight");
+      await expect(originGroup.getByRole("radio", { name: "En boutique" })).toBeChecked();
+    }
+    if (delivery) await capture(page, "reservation-client-mobile.png");
     await dialog.getByRole("button", { name: "Continuer" }).click();
     await expect(dialog.getByRole("heading", { name: "Date et livraison" })).toBeFocused();
-    const delivery = scenario === "avec acompte";
     if (delivery) {
       await dialog.getByLabel("Zone de livraison").selectOption("Houmt Souk");
+      await expect(dialog.locator("aside")).toContainText("Houmt Souk · 5,000 TND");
     } else {
-      await dialog.getByLabel("Mode de remise").selectOption("MAGASIN");
+      const mode = dialog.getByRole("group", { name: "Mode de remise" });
+      await mode.getByText("Retrait en magasin", { exact: true }).click();
+      await expect(mode.getByRole("radio", { name: "Retrait en magasin" })).toBeChecked();
     }
-    await dialog.getByRole("button", { name: "Demain" }).click();
+    const dates = dialog.getByRole("group", { name: "Date", exact: true });
+    await dates.getByText("Demain", { exact: true }).click();
+    const dateField = dialog.getByLabel("Date prévue");
+    const tomorrow = await dateField.inputValue();
+    expect(tomorrow).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    const customDate = scenario === "échec acompte";
+    if (customDate) {
+      await dates.getByText("Autre date", { exact: true }).click();
+      await expect(dateField).toBeFocused();
+      const nextDate = new Date(tomorrow);
+      nextDate.setUTCDate(nextDate.getUTCDate() + 1);
+      await dateField.fill(nextDate.toISOString().slice(0, 10));
+    }
+    const chosenDate = await dateField.inputValue();
+    if (delivery) await capture(page, "reservation-livraison-mobile.png");
     await dialog.getByRole("button", { name: "Continuer" }).click();
     await dialog.getByRole("button", { name: "Retour" }).click();
-    await expect(dialog.getByLabel("Date prévue")).not.toHaveValue("");
+    await expect(dateField).toHaveValue(chosenDate);
+    await expect(dates.getByRole("radio", { name: customDate ? "Autre date" : "Demain", exact: true })).toBeChecked();
     await dialog.getByRole("button", { name: "Continuer" }).click();
     if (scenario !== "sans acompte") {
       await dialog.getByText("Enregistrer un acompte en espèces", { exact: true }).click();
@@ -682,7 +712,12 @@ try {
     }
     await page.waitForURL("**/orders/pilot");
     expect(drafts.length).toBe(before + 1);
-    expect(drafts.at(-1)).toMatchObject({ customerPhone: order.customerPhone, deliveryType: delivery ? "LIVRAISON" : "MAGASIN", orderSource: "PHONE" });
+    expect(drafts.at(-1)).toMatchObject({
+      customerPhone: order.customerPhone,
+      deliveryDate: chosenDate,
+      deliveryType: delivery ? "LIVRAISON" : "MAGASIN",
+      orderSource: delivery ? "MAGASIN" : "PHONE",
+    });
     if (delivery) expect(drafts.at(-1).deliveryZone).toBe("Houmt Souk");
   }
   expect(deposits.map(payment => payment.amount)).toEqual([50.120, 50.120]);
