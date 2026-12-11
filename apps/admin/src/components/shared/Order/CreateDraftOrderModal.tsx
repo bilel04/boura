@@ -7,7 +7,8 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { DELIVERY_TYPES, ORDER_SOURCES } from "@/lib/enums";
+import { DELIVERY_TYPES, ORDER_SOURCES, PAYMENT_METHODS } from "@/lib/enums";
+import type { PaymentMethod } from "@/lib/enums";
 import { formatDate, formatPrice } from "@/lib/format";
 import { useDeliveryZones } from "@/queries/delivery-zones";
 import {
@@ -27,6 +28,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { FormEvent, ReactNode, RefObject } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
+import { PAYMENT_METHOD_LABELS } from "./order-payments.helpers";
 import { OrderChoice } from "./OrderChoice";
 
 const steps = ["Client et origine", "Date et livraison", "Acompte"];
@@ -101,6 +103,7 @@ function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
     stepTitle.current?.focus({ preventScroll: true });
   }, [step]);
   const [withDeposit, setWithDeposit] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("CASH");
   const [amount, setAmount] = useState("");
   const [paymentNotes, setPaymentNotes] = useState("");
   const [error, setError] = useState("");
@@ -190,7 +193,10 @@ function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
       savedId = order.id;
       setCreatedId(order.id);
       if (withDeposit && payment.success) {
-        await deposit.mutateAsync({ orderId: order.id, dto: payment.data });
+        await deposit.mutateAsync({
+          orderId: order.id,
+          dto: { ...payment.data, paymentMethod },
+        });
       }
       toast.success(`Réservation ${order.orderNumber} créée`);
       finish(order.id);
@@ -483,7 +489,7 @@ function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                   {step === 2 && (
                     <>
                       <label className="flex min-h-11 cursor-pointer items-center justify-between gap-2 font-medium">
-                        Enregistrer un acompte en espèces
+                        Enregistrer un acompte
                         <input
                           type="checkbox"
                           className="peer sr-only"
@@ -508,6 +514,28 @@ function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                               onChange={(e) => setAmount(e.target.value)}
                             />
                           </Field>
+                          <fieldset className="min-w-0">
+                            <legend className="mb-1.5 text-sm font-medium">
+                              Moyen de paiement
+                            </legend>
+                            <div className="grid grid-cols-2 gap-1 rounded-xl bg-secondary-fixed p-1 lg:grid-cols-4">
+                              {PAYMENT_METHODS.map((method) => (
+                                <OrderChoice
+                                  key={method}
+                                  label={PAYMENT_METHOD_LABELS[method]}
+                                  selected={paymentMethod === method}
+                                >
+                                  <input
+                                    type="radio"
+                                    name={`${formId}-deposit-method`}
+                                    className="peer sr-only"
+                                    checked={paymentMethod === method}
+                                    onChange={() => setPaymentMethod(method)}
+                                  />
+                                </OrderChoice>
+                              ))}
+                            </div>
+                          </fieldset>
                           <Field label="Note d’encaissement (facultatif)">
                             <input
                               className={input}
@@ -554,6 +582,7 @@ function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                 {step === 2 && (
                   <p>
                     Acompte · {formatPrice(withDeposit ? Number(amount) : 0)}
+                    {withDeposit && ` · ${PAYMENT_METHOD_LABELS[paymentMethod]}`}
                   </p>
                 )}
               </aside>

@@ -155,7 +155,7 @@ export const orderPaymentsService = {
     return data;
   },
 
-  // Enregistrer un acompte sur commande DRAFT (toujours CASH)
+  // Enregistrer un acompte sur commande DRAFT
   recordDeposit: async (
     orderId: string,
     dto: CreateDepositDto,
