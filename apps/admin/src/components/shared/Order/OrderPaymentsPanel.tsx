@@ -1,12 +1,6 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { ApiError } from "@/lib/api/axios";
 import { PAYMENT_METHODS } from "@/lib/enums";
 import type { PaymentMethod } from "@/lib/enums";
@@ -18,10 +12,11 @@ import {
 } from "@/queries/payments";
 import type { Order, OrderPayment } from "@/types";
 import { useRef, useState } from "react";
-import type { FormEvent } from "react";
+import type { FormEvent, MouseEvent, RefObject } from "react";
 import { toast } from "sonner";
 import { ApplyDiscountModal } from "./ApplyDiscountModal";
 import { PAYMENT_METHOD_LABELS } from "./order-payments.helpers";
+import { PaymentSheet } from "./PaymentSheet";
 import { PaymentStatusBadge } from "./PaymentStatusBadget";
 
 type PaymentKind = "payment" | "deposit";
@@ -31,10 +26,12 @@ const field =
 function RecordPaymentDialog({
   order,
   kind,
+  triggerRef,
   onClose,
 }: {
   order: Order;
   kind: PaymentKind;
+  triggerRef: RefObject<HTMLButtonElement | null>;
   onClose: () => void;
 }) {
   const deposit = kind === "deposit";
@@ -111,116 +108,110 @@ function RecordPaymentDialog({
   }
 
   return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open) close();
-      }}
+    <PaymentSheet
+      title={title}
+      description={
+        deposit
+          ? `Précommande ${order.orderNumber}`
+          : `Reste à payer · ${formatPrice(remaining / 100)}`
+      }
+      pending={pending}
+      triggerRef={triggerRef}
+      onClose={close}
+      onSubmit={submit}
+      footer={
+        verifyEntry ? (
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11 w-full rounded-full"
+            onClick={close}
+          >
+            Retour à la fiche
+          </Button>
+        ) : (
+          <Button
+            type="submit"
+            className="min-h-11 w-full rounded-full sm:w-auto"
+            disabled={pending}
+          >
+            {pending ? "Enregistrement…" : title}
+          </Button>
+        )
+      }
     >
-      <DialogContent
-        showCloseButton={false}
-        className="max-h-[92dvh] overflow-y-auto bg-herbier-canvas p-5 sm:max-w-md"
-      >
-        <div className="space-y-2">
-          <DialogTitle className="text-2xl text-primary">{title}</DialogTitle>
-          <DialogDescription>
-            {deposit
-              ? `Précommande ${order.orderNumber}`
-              : `Reste à payer · ${formatPrice(remaining / 100)}`}
-          </DialogDescription>
-        </div>
-        <form onSubmit={submit} className="grid gap-4">
-          <fieldset disabled={pending || verifyEntry} className="grid gap-3">
-            <legend className="sr-only">Encaissement</legend>
-            <label className="grid gap-1.5 font-medium">
-              Montant reçu (TND)
+      <fieldset disabled={pending || verifyEntry} className="grid gap-3">
+        <legend className="sr-only">Encaissement</legend>
+        <label className="grid gap-1.5 font-medium">
+          Montant reçu (TND)
+          <input
+            className={field}
+            type="number"
+            required
+            min="0.01"
+            step="0.01"
+            value={amount}
+            onChange={(event) => setAmount(event.target.value)}
+          />
+        </label>
+        <fieldset className="grid min-w-0 grid-cols-2 gap-2">
+          <legend className="mb-2 text-sm font-medium">
+            Moyen de paiement
+          </legend>
+          {PAYMENT_METHODS.map((option) => (
+            <label key={option} className="block min-w-0">
               <input
-                className={field}
+                type="radio"
+                name="payment-method"
+                className="peer sr-only"
+                checked={method === option}
+                onChange={() => setMethod(option)}
+              />
+              <span className="grid min-h-11 cursor-pointer place-items-center rounded-full border border-herbier-field px-2 text-center font-medium peer-checked:border-primary peer-checked:bg-primary peer-checked:text-primary-foreground peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring peer-disabled:cursor-default">
+                {PAYMENT_METHOD_LABELS[option]}
+              </span>
+            </label>
+          ))}
+        </fieldset>
+        {!deposit && (
+          <details>
+            <summary className="flex min-h-11 cursor-pointer items-center text-primary underline">
+              Remise sur cet encaissement
+            </summary>
+            <label className="grid gap-1.5 font-medium">
+              Remise (TND)
+              <input
                 type="number"
-                required
-                min="0.01"
+                min="0"
                 step="0.01"
-                value={amount}
-                onChange={(event) => setAmount(event.target.value)}
+                className={field}
+                value={discount}
+                onChange={(event) => setDiscount(event.target.value)}
               />
             </label>
-            <label className="grid gap-1.5 font-medium">
-              Moyen de paiement
-              <select
-                className={field}
-                value={method}
-                onChange={(event) =>
-                  setMethod(event.target.value as PaymentMethod)
-                }
-              >
-                {PAYMENT_METHODS.map((method) => (
-                  <option key={method} value={method}>
-                    {PAYMENT_METHOD_LABELS[method]}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {!deposit && (
-              <details>
-                <summary className="flex min-h-11 cursor-pointer items-center text-primary underline">
-                  Remise sur cet encaissement
-                </summary>
-                <label className="grid gap-1.5 font-medium">
-                  Remise (TND)
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    className={field}
-                    value={discount}
-                    onChange={(event) => setDiscount(event.target.value)}
-                  />
-                </label>
-              </details>
-            )}
-            <label className="grid gap-1.5 font-medium">
-              Note (facultatif)
-              <input
-                className={field}
-                value={notes}
-                onChange={(event) => setNotes(event.target.value)}
-              />
-            </label>
-          </fieldset>
-          {!deposit && (
-            <p className="rounded-lg border bg-card p-3 font-medium">
-              Nouveau solde ·{" "}
-              {formatPrice(Math.max(0, remaining - settlementCents) / 100)}
-            </p>
-          )}
-          {error && (
-            <p role="alert" className="text-destructive">
-              {error}
-            </p>
-          )}
-          <div className="flex flex-wrap justify-end gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              className="min-h-11 rounded-full"
-              disabled={pending}
-              onClick={close}
-            >
-              {verifyEntry ? "Retour à la fiche" : "Fermer"}
-            </Button>
-            {!verifyEntry && (
-              <Button
-                type="submit"
-                className="min-h-11 rounded-full"
-                disabled={pending}
-              >
-                {pending ? "Enregistrement…" : title}
-              </Button>
-            )}
-          </div>
-        </form>
-      </DialogContent>
-    </Dialog>
+          </details>
+        )}
+        <label className="grid gap-1.5 font-medium">
+          Note (facultatif)
+          <input
+            className={field}
+            value={notes}
+            onChange={(event) => setNotes(event.target.value)}
+          />
+        </label>
+      </fieldset>
+      {!deposit && (
+        <p className="rounded-lg border bg-card p-3 font-medium">
+          Nouveau solde ·{" "}
+          {formatPrice(Math.max(0, remaining - settlementCents) / 100)}
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="text-destructive">
+          {error}
+        </p>
+      )}
+    </PaymentSheet>
   );
 }
 
@@ -256,6 +247,15 @@ function PaymentRow({ payment }: { payment: OrderPayment }) {
 
 export function OrderPaymentsPanel({ order }: { order: Order }) {
   const [action, setAction] = useState<PaymentKind | "discount" | null>(null);
+  const actionTrigger = useRef<HTMLButtonElement>(null);
+
+  function openAction(
+    event: MouseEvent<HTMLButtonElement>,
+    kind: PaymentKind | "discount",
+  ) {
+    actionTrigger.current = event.currentTarget;
+    setAction(kind);
+  }
   const payments = useOrderPayments(order.id);
   const isDraft = order.status === "DRAFT";
   const cancelled = order.status === "CANCELLED";
@@ -327,7 +327,7 @@ export function OrderPaymentsPanel({ order }: { order: Order }) {
             {isDraft && (
               <Button
                 className="min-h-11 rounded-full"
-                onClick={() => setAction("deposit")}
+                onClick={(event) => openAction(event, "deposit")}
               >
                 Enregistrer un acompte
               </Button>
@@ -335,7 +335,7 @@ export function OrderPaymentsPanel({ order }: { order: Order }) {
             {canPay && (
               <Button
                 className="min-h-11 rounded-full"
-                onClick={() => setAction("payment")}
+                onClick={(event) => openAction(event, "payment")}
               >
                 Enregistrer un paiement
               </Button>
@@ -344,7 +344,7 @@ export function OrderPaymentsPanel({ order }: { order: Order }) {
               <Button
                 variant="outline"
                 className="min-h-11 rounded-full"
-                onClick={() => setAction("discount")}
+                onClick={(event) => openAction(event, "discount")}
               >
                 {Number(order.discountAmount) > 0
                   ? "Modifier la remise"
@@ -402,6 +402,7 @@ export function OrderPaymentsPanel({ order }: { order: Order }) {
       {action === "discount" && (
         <ApplyDiscountModal
           order={order}
+          triggerRef={actionTrigger}
           open
           onClose={() => setAction(null)}
         />
@@ -410,6 +411,7 @@ export function OrderPaymentsPanel({ order }: { order: Order }) {
         <RecordPaymentDialog
           order={order}
           kind={action}
+          triggerRef={actionTrigger}
           onClose={() => setAction(null)}
         />
       )}
