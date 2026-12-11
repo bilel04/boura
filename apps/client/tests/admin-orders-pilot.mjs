@@ -862,8 +862,8 @@ try {
   await page.setViewportSize({ width: 320, height: 680 });
   const createSale = cashier.getByRole("button", { name: "Créer la commande" });
   await expectWithinViewport(createSale);
-  await balance.scrollIntoViewIfNeeded();
-  await expectWithinViewport(balance);
+  await balance.evaluate(row => row.scrollIntoView({ block: "center" }));
+  await expect(balance).toBeInViewport({ ratio: 1 });
   await capture(page, "vente-sur-place-solde-320.png");
   await expect.poll(() => createSale.evaluate(button => {
     const rect = button.getBoundingClientRect();
