@@ -1007,7 +1007,7 @@ export class OrdersService {
             orderId: draft.id,
             amount: paymentCents / 100,
             discountAmount: 0, // La remise de commande est déjà déduite du total.
-            paymentMethod: PaymentMethod.CASH,
+            paymentMethod: dto.paymentMethod ?? PaymentMethod.CASH,
             paymentType,
             paymentStatus,
             notes: dto.paymentNotes,

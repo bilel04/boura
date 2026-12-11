@@ -201,12 +201,11 @@ export interface ConfirmDraftWithItemsDto {
   paymentStatus: "PAID" | "PARTIAL" | "PENDING";
   discountAmount?: number;
   paymentNotes?: string;
+  paymentMethod?: PaymentMethod;
 }
 
 export interface CreateWalkInOrderDto
-  extends Omit<CreateDraftOrderDto, "items">, ConfirmDraftWithItemsDto {
-  paymentMethod?: PaymentMethod;
-}
+  extends Omit<CreateDraftOrderDto, "items">, ConfirmDraftWithItemsDto {}
 
 export interface CreateDraftOrderDto {
   customerName: string;

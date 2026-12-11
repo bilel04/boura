@@ -202,11 +202,24 @@ postgres('Confirmation sur PostgreSQL', () => {
     }, randomUUID());
     await payments.recordDeposit(secondDraft.id, { amount: 20 });
     const secondSale = await service.confirmDraftWithItems(secondDraft.id, {
-      ...confirmation, paymentAmount: 0, paymentStatus: PaymentStatus.PENDING,
+      ...confirmation,
+      paymentAmount: 30,
+      paymentStatus: PaymentStatus.PAID,
+      paymentMethod: PaymentMethod.CARD,
+      paymentNotes: 'Terminal comptoir',
     });
-    expect(secondSale.paymentStatus).toBe(PaymentStatus.PARTIAL);
-    expect(Number(secondSale.paidAmount)).toBe(20);
-    expect(await db.manager.countBy(OrderPayment, { orderId: secondDraft.id })).toBe(1);
+    expect(secondSale.paymentStatus).toBe(PaymentStatus.PAID);
+    expect(Number(secondSale.paidAmount)).toBe(50);
+    const secondHistory = await payments.findByOrder(secondDraft.id);
+    expect(secondHistory).toHaveLength(2);
+    expect(secondHistory.map(({ amount, paymentMethod, paymentType }) => [
+      Number(amount), paymentMethod, paymentType,
+    ])).toEqual(expect.arrayContaining([
+      [20, PaymentMethod.CASH, PaymentType.DEPOSIT],
+      [30, PaymentMethod.CARD, PaymentType.PAYMENT],
+    ]));
+    expect(secondHistory.find(({ paymentType }) => paymentType === PaymentType.PAYMENT)?.notes)
+      .toBe('Terminal comptoir');
   });
 
   async function pendingSale(stockQuantity: number) {
