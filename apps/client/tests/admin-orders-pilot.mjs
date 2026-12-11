@@ -800,6 +800,7 @@ try {
   await next.click();
   await expect(cashier.getByRole("heading", { name: "Paiement", exact: true })).toBeFocused();
   await expect(saleProgress).toHaveAttribute("value", "4");
+  expect(walkInRequests).toHaveLength(0);
   await cashier.getByLabel("Statut du paiement").selectOption("PARTIAL");
   await cashier.getByLabel("Moyen de paiement").selectOption("CARD");
   await cashier.getByLabel("Montant reçu (TND)").fill("30");

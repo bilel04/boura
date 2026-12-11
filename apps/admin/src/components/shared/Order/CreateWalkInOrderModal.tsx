@@ -681,14 +681,19 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
           {!verifySale &&
             (step === 2 ? (
               <Button
+                key="items-next"
                 type="button"
                 className="min-h-11 flex-1 rounded-full sm:flex-none"
-                onClick={() => void advance()}
+                onClick={(event) => {
+                  event.preventDefault();
+                  void advance();
+                }}
               >
                 Continuer
               </Button>
             ) : (
               <Button
+                key={step}
                 type="submit"
                 form={formId}
                 className="min-h-11 flex-1 rounded-full sm:flex-none"
