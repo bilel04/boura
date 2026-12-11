@@ -59,12 +59,22 @@ import {
   Order,
   OrderSource,
   OrderStatus,
+  type OrderStatusEvent,
 } from './entities/order.entity';
 import { PaymentStatus } from './enums/payment-status.enum';
 import {
   DailyPaymentItemDto,
   DailyPaymentsSummaryDto,
 } from './dto/daily-payment.dto';
+
+function createStatusEvent(status: OrderStatus, notes?: string): OrderStatusEvent {
+  const note = notes?.trim();
+  return {
+    status,
+    changedAt: new Date().toISOString(),
+    ...(note ? { note } : {}),
+  };
+}
 
 @Injectable()
 export class OrdersService {
@@ -271,6 +281,7 @@ export class OrdersService {
         totalAmount,
         finalAmount: totalAmount + deliveryPrice,
         status: OrderStatus.PENDING,
+        statusHistory: [createStatusEvent(OrderStatus.PENDING)],
         paymentStatus: PaymentStatus.PENDING,
         orderSource: OrderSource.APP,
         createdBy: null,
@@ -410,6 +421,7 @@ export class OrdersService {
       order.depositAmount = 0;
       order.paidAmount = 0;
       order.status = OrderStatus.DRAFT;
+      order.statusHistory = [createStatusEvent(order.status)];
       order.paymentStatus = PaymentStatus.PENDING;
       order.orderSource = dto.orderSource;
       order.createdBy = adminId;
@@ -458,16 +470,11 @@ export class OrdersService {
         throw new BadRequestException(`Transition de ${current.status} vers ${newStatus} non autorisée`);
       }
       if (newStatus === OrderStatus.CONFIRMED) await this.deductStockForOrder(current, manager);
-      const note = updateStatusDto.notes?.trim();
       await manager.update(Order, id, {
         status: newStatus,
         statusHistory: [
           ...(current.statusHistory ?? []),
-          {
-            status: newStatus,
-            changedAt: new Date().toISOString(),
-            ...(note ? { note } : {}),
-          },
+          createStatusEvent(newStatus, updateStatusDto.notes),
         ],
       });
       return current;
@@ -806,6 +813,7 @@ export class OrdersService {
         paidAmount: receivedCents / 100,
         notes: dto.notes ?? '',
         status: OrderStatus.CONFIRMED,
+        statusHistory: [createStatusEvent(OrderStatus.CONFIRMED)],
         paymentStatus,
         orderSource: dto.orderSource,
         createdBy: adminId,
@@ -903,7 +911,19 @@ export class OrdersService {
   ): Promise<Order> {
     return this.dataSource.transaction(async (manager) => {
       const draft = await manager.findOne(Order, {
-        where: { id: draftId }, loadEagerRelations: false, lock: { mode: 'pessimistic_write' },
+        where: { id: draftId },
+        select: {
+          id: true,
+          status: true,
+          statusHistory: true,
+          deliveryPrice: true,
+          discountAmount: true,
+          paidAmount: true,
+          orderNumber: true,
+          customerName: true,
+        },
+        loadEagerRelations: false,
+        lock: { mode: 'pessimistic_write' },
       });
       if (!draft) throw new NotFoundException(`Commande ${draftId} introuvable`);
       if (draft.status !== OrderStatus.DRAFT) {
@@ -983,6 +1003,10 @@ export class OrdersService {
 
       await manager.update(Order, draft.id, {
         status: OrderStatus.CONFIRMED,
+        statusHistory: [
+          ...(draft.statusHistory ?? []),
+          createStatusEvent(OrderStatus.CONFIRMED),
+        ],
         totalAmount,
         finalAmount: finalCents / 100,
         discountAmount,
