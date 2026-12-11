@@ -568,7 +568,11 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                             Statut du paiement
                           </legend>
                           {paymentStatusOptions.map((status) => (
-                            <label key={status} className="min-w-0">
+                            <OrderChoice
+                              key={status}
+                              label={statusLabels[status]}
+                              selected={paymentStatus === status}
+                            >
                               <input
                                 type="radio"
                                 name={`${formId}-payment-status`}
@@ -576,16 +580,7 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                                 checked={paymentStatus === status}
                                 onChange={() => setPaymentStatus(status)}
                               />
-                              <span className={optionClass}>
-                                {paymentStatus === status && (
-                                  <Check
-                                    aria-hidden
-                                    className="size-3 shrink-0"
-                                  />
-                                )}
-                                {statusLabels[status]}
-                              </span>
-                            </label>
+                            </OrderChoice>
                           ))}
                         </fieldset>
                         {paymentStatus !== "PENDING" && (
@@ -646,7 +641,11 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                               Unité de la remise
                             </legend>
                             {["TND", "%"].map((unit) => (
-                              <label key={unit} className="min-w-0">
+                              <OrderChoice
+                                key={unit}
+                                label={unit}
+                                selected={discountUnit === unit}
+                              >
                                 <input
                                   type="radio"
                                   name={`${formId}-discount-unit`}
@@ -657,16 +656,7 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                                     setDiscount("");
                                   }}
                                 />
-                                <span className={optionClass}>
-                                  {discountUnit === unit && (
-                                    <Check
-                                      aria-hidden
-                                      className="size-3 shrink-0"
-                                    />
-                                  )}
-                                  {unit}
-                                </span>
-                              </label>
+                              </OrderChoice>
                             ))}
                           </fieldset>
                           <Field label="Valeur de la remise">
