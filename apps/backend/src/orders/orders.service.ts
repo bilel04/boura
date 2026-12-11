@@ -145,10 +145,12 @@ export class OrdersService {
   }
 
   async findOne(id: string): Promise<Order> {
-    const order = await this.ordersRepository.findOne({
-      where: { id },
-      relations: ['items'],
-    });
+    const order = await this.ordersRepository
+      .createQueryBuilder('order')
+      .addSelect('order.statusHistory')
+      .leftJoinAndSelect('order.items', 'items')
+      .where('order.id = :id', { id })
+      .getOne();
 
     if (!order) {
       throw new NotFoundException(`Commande avec ID ${id} introuvable`);
@@ -439,14 +441,35 @@ export class OrdersService {
     const newStatus = updateStatusDto.status;
     const order = await this.dataSource.transaction(async manager => {
       const current = await manager.findOne(Order, {
-        where: { id }, loadEagerRelations: false, lock: { mode: 'pessimistic_write' },
+        where: { id },
+        select: {
+          id: true,
+          orderNumber: true,
+          customerName: true,
+          totalAmount: true,
+          status: true,
+          statusHistory: true,
+        },
+        loadEagerRelations: false,
+        lock: { mode: 'pessimistic_write' },
       });
       if (!current) throw new NotFoundException(`Commande ${id} introuvable`);
       if (!this.ALLOWED_TRANSITIONS[current.status].includes(newStatus)) {
         throw new BadRequestException(`Transition de ${current.status} vers ${newStatus} non autorisée`);
       }
       if (newStatus === OrderStatus.CONFIRMED) await this.deductStockForOrder(current, manager);
-      await manager.update(Order, id, { status: newStatus });
+      const note = updateStatusDto.notes?.trim();
+      await manager.update(Order, id, {
+        status: newStatus,
+        statusHistory: [
+          ...(current.statusHistory ?? []),
+          {
+            status: newStatus,
+            changedAt: new Date().toISOString(),
+            ...(note ? { note } : {}),
+          },
+        ],
+      });
       return current;
     });
     if (newStatus === OrderStatus.CONFIRMED) {

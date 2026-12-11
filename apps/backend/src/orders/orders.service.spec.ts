@@ -53,6 +53,7 @@ function makeOrder(overrides: Partial<Order> = {}): Order {
 
 function makeQb(overrides: Partial<Record<string, jest.Mock>> = {}) {
   const qb: Record<string, jest.Mock> = {
+    addSelect: jest.fn().mockReturnThis(),
     leftJoinAndSelect: jest.fn().mockReturnThis(),
     innerJoinAndSelect: jest.fn().mockReturnThis(),
     orderBy: jest.fn().mockReturnThis(),
@@ -112,6 +113,9 @@ describe('OrdersService', () => {
 
   beforeEach(async () => {
     jest.clearAllMocks();
+    mockOrdersRepo.createQueryBuilder.mockReturnValue(
+      makeQb({ getOne: mockOrdersRepo.findOne }),
+    );
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -139,10 +143,10 @@ describe('OrdersService', () => {
       const result = await service.findOne('order-uuid');
 
       expect(result).toEqual(order);
-      expect(mockOrdersRepo.findOne).toHaveBeenCalledWith({
-        where: { id: 'order-uuid' },
-        relations: ['items'],
-      });
+      const query = mockOrdersRepo.createQueryBuilder.mock.results[0].value;
+      expect(query.addSelect).toHaveBeenCalledWith('order.statusHistory');
+      expect(query.leftJoinAndSelect).toHaveBeenCalledWith('order.items', 'items');
+      expect(query.where).toHaveBeenCalledWith('order.id = :id', { id: 'order-uuid' });
     });
 
     it('lève NotFoundException si la commande est introuvable', async () => {

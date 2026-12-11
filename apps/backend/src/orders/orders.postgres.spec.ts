@@ -368,9 +368,30 @@ postgres('Confirmation sur PostgreSQL', () => {
 
   it('deux confirmations concurrentes ne débitent le stock qu’une fois', async () => {
     const { order, product } = await pendingSale(5);
-    const confirm = () => service.updateStatus(order.id, { status: OrderStatus.CONFIRMED });
+    const confirm = () => service.updateStatus(order.id, {
+      status: OrderStatus.CONFIRMED,
+      notes: '  Confirmation par téléphone  ',
+    });
     const outcomes = await Promise.allSettled([confirm(), confirm()]);
     expect(outcomes.filter(result => result.status === 'fulfilled')).toHaveLength(1);
+    expect((await service.findOne(order.id)).statusHistory).toEqual([
+      {
+        status: OrderStatus.CONFIRMED,
+        changedAt: expect.any(String),
+        note: 'Confirmation par téléphone',
+      },
+    ]);
+    await service.updateStatus(order.id, { status: OrderStatus.PREPARING, notes: '  ' });
+    expect((await service.findOne(order.id)).statusHistory).toEqual([
+      expect.objectContaining({ status: OrderStatus.CONFIRMED, note: 'Confirmation par téléphone' }),
+      { status: OrderStatus.PREPARING, changedAt: expect.any(String) },
+    ]);
+    const byToken = await service.findByOrderNumberWithToken(order.orderNumber, order.verificationToken);
+    const byEmail = await service.findByOrderNumberAndEmail(order.orderNumber, order.customerEmail);
+    expect(byToken).not.toBeNull();
+    expect(byEmail).not.toBeNull();
+    expect(byToken?.statusHistory).toBeUndefined();
+    expect(byEmail?.statusHistory).toBeUndefined();
     expect(await db.manager.findOneByOrFail(Product, { id: product.id })).toMatchObject({ stockQuantity: 3 });
     expect(await db.manager.countBy(StockMovement, { productId: product.id })).toBe(1);
   });
