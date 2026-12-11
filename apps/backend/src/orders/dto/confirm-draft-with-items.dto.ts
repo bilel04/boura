@@ -9,6 +9,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import { PaymentMethod } from '../entities/order-payment.entity';
 import { PaymentStatus } from '../enums/payment-status.enum';
 import { OrderItemDto } from './create-order.dto';
 
@@ -25,6 +26,10 @@ export class ConfirmDraftWithItemsDto {
 
   @IsEnum(PaymentStatus)
   paymentStatus!: PaymentStatus;
+
+  @IsOptional()
+  @IsEnum(PaymentMethod)
+  paymentMethod?: PaymentMethod;
 
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)

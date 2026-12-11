@@ -3,6 +3,7 @@
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/api/axios";
+import { PAYMENT_METHODS, type PaymentMethod } from "@/lib/enums";
 import { formatDate, formatPrice } from "@/lib/format";
 import { useConfirmDraftWithItems } from "@/queries/order-creation";
 import { useOrder } from "@/queries/orders";
@@ -18,6 +19,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
+import { PAYMENT_METHOD_LABELS } from "./order-payments.helpers";
 import { OrderChoice } from "./OrderChoice";
 import { Step3Items } from "./Step3Items";
 
@@ -123,6 +125,7 @@ function Confirmation({
   }, [step]);
   const [paymentMode, setPaymentMode] =
     useState<(typeof paymentOptions)[number]["value"]>("none");
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("CASH");
   const [discountMode, setDiscountMode] =
     useState<(typeof discountOptions)[number]["value"]>("amount");
   const [discount, setDiscount] = useState(
@@ -205,6 +208,7 @@ function Confirmation({
           bouquetImage: thumbnail,
         })),
         paymentAmount: payment / 100,
+        paymentMethod: payment > 0 ? paymentMethod : undefined,
         paymentStatus:
           remaining === 0
             ? "PAID"
@@ -297,7 +301,7 @@ function Confirmation({
                 <legend className="sr-only">Paiement</legend>
                 <fieldset className="min-w-0">
                   <legend className="mb-1.5 font-medium">
-                    Encaissement en espèces
+                    Encaissement
                   </legend>
                   <div className="grid gap-1 rounded-xl bg-secondary-fixed p-1 sm:grid-cols-3">
                     {paymentOptions.map(({ value, label }) => (
@@ -330,6 +334,30 @@ function Confirmation({
                       className={inputClass}
                     />
                   </label>
+                )}
+                {paymentMode !== "none" && balance > 0 && (
+                  <fieldset className="min-w-0">
+                    <legend className="mb-1.5 font-medium">
+                      Moyen de paiement
+                    </legend>
+                    <div className="grid grid-cols-2 gap-1 rounded-xl bg-secondary-fixed p-1 lg:grid-cols-4">
+                      {PAYMENT_METHODS.map((method) => (
+                        <OrderChoice
+                          key={method}
+                          label={PAYMENT_METHOD_LABELS[method]}
+                          selected={paymentMethod === method}
+                        >
+                          <input
+                            type="radio"
+                            name={`${paymentFormId}-method`}
+                            className="peer sr-only"
+                            checked={paymentMethod === method}
+                            onChange={() => setPaymentMethod(method)}
+                          />
+                        </OrderChoice>
+                      ))}
+                    </div>
+                  </fieldset>
                 )}
                 <fieldset className="grid min-w-0 gap-2">
                   <legend className="mb-1.5 font-medium">Unité de remise</legend>
@@ -443,7 +471,12 @@ function Confirmation({
             {step === 2 && payment > 0 && (
               <div className="flex justify-between gap-2">
                 <dt>À encaisser</dt>
-                <dd>{formatPrice(payment / 100)}</dd>
+                <dd className="text-right">
+                  {formatPrice(payment / 100)}
+                  <span className="block text-xs text-muted-foreground">
+                    {PAYMENT_METHOD_LABELS[paymentMethod]}
+                  </span>
+                </dd>
               </div>
             )}
             <div className="flex justify-between gap-2 font-semibold text-primary">

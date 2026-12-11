@@ -796,11 +796,18 @@ try {
   await amountDiscount.press("ArrowRight");
   await expect(percentDiscount).toBeChecked();
   await confirmationPage.getByLabel("Remise (facultatif)").fill("10");
-  const cashChoices = confirmationPage.getByRole("group", { name: "Encaissement en espèces" });
-  await expect(cashChoices.getByRole("radio", { name: "Aucun nouvel encaissement" })).toBeChecked();
-  await cashChoices.getByText("Encaisser le solde", { exact: true }).click();
+  const collection = confirmationPage.getByRole("group", { name: "Encaissement", exact: true });
+  const paymentMethods = confirmationPage.getByRole("group", { name: "Moyen de paiement", exact: true });
+  const confirmationCash = paymentMethods.getByRole("radio", { name: "Espèces", exact: true });
+  const confirmationCard = paymentMethods.getByRole("radio", { name: "Carte", exact: true });
+  await expect(collection.getByRole("radio", { name: "Aucun nouvel encaissement" })).toBeChecked();
+  await expect(paymentMethods).toBeHidden();
+  await collection.getByText("Encaisser le solde", { exact: true }).click();
   await expect(confirmationPage.locator("aside")).toContainText("124,000 TND");
-  await cashChoices.getByText("Encaisser une partie du solde", { exact: true }).click();
+  await expect(confirmationCash).toBeChecked();
+  await confirmationCash.press("ArrowRight");
+  await expect(confirmationCard).toBeChecked();
+  await collection.getByText("Encaisser une partie du solde", { exact: true }).click();
   await confirmationPage.getByLabel("Montant encaissé (TND)").fill("30");
   await expect(confirmationPage.locator("aside")).toContainText("94,000 TND");
   await confirmationPage.getByRole("button", { name: "Retour", exact: true }).click();
@@ -809,11 +816,14 @@ try {
   await confirmationPage.getByRole("button", { name: "Continuer" }).click();
   await expect(confirmationPage.getByLabel("Montant encaissé (TND)")).toHaveValue("30");
   await expect(percentDiscount).toBeChecked();
-  await expect(cashChoices.getByRole("radio", { name: "Encaisser une partie du solde" })).toBeChecked();
+  await expect(collection.getByRole("radio", { name: "Encaisser une partie du solde" })).toBeChecked();
+  await expect(confirmationCard).toBeChecked();
+  await expect(confirmationPage.locator("aside")).toContainText("Carte");
   await capture(page, "confirmation-precommande-tablette.png");
   const confirm = confirmationPage.getByRole("button", { name: "Confirmer la commande" });
   await page.setViewportSize({ width: 320, height: 740 });
   await expectWithinViewport(confirm);
+  await expectWithinViewport(paymentMethods);
   await expect.poll(async () => {
     const summary = await confirmationPage.locator("aside").boundingBox();
     const button = await confirm.boundingBox();
@@ -833,6 +843,7 @@ try {
   expect(confirmations[1]).toMatchObject({
     items: [{ bouquetId: bouquet.id, quantity: 2, unitPrice: 75 }],
     paymentAmount: 30,
+    paymentMethod: "CARD",
     paymentStatus: "PARTIAL",
     discountAmount: 16,
   });
