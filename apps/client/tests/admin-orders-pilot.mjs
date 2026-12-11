@@ -794,6 +794,7 @@ try {
   await expect(cashier.getByText("Email invalide", { exact: true })).toBeVisible();
   await capture(page, "vente-sur-place-client-mobile.png");
   await customerEmail.clear();
+  await expect(customerEmail).toHaveAttribute("aria-invalid", "false");
   await next.click();
   await expect(cashier.getByRole("heading", { name: "Livraison", exact: true })).toBeFocused();
   await expect(saleProgress).toHaveAttribute("value", "2");
@@ -807,7 +808,9 @@ try {
   await next.click();
   await expect(saleProgress).toHaveAttribute("value", "2");
   await expect(cashier.getByText("La zone de livraison est requise", { exact: true })).toBeVisible();
-  await cashier.getByRole("combobox", { name: /Zone de livraison/ }).selectOption("Houmt Souk");
+  const deliveryZone = cashier.getByRole("combobox", { name: "Zone de livraison", exact: true });
+  await deliveryZone.selectOption("Houmt Souk");
+  await expect(cashier.getByText("La zone de livraison est requise", { exact: true })).toBeHidden();
   await dateChoices.getByText("Demain", { exact: true }).click();
   const tomorrow = new Date(today + "T12:00:00Z");
   tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
