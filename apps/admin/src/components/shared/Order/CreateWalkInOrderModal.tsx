@@ -32,6 +32,7 @@ import type { FormEvent, ReactNode, RefObject } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { PAYMENT_METHOD_LABELS } from "./order-payments.helpers";
+import { OrderChoice } from "./OrderChoice";
 import { Step3Items } from "./Step3Items";
 
 const steps = ["Client et origine", "Livraison", "Articles", "Paiement"];
@@ -52,8 +53,6 @@ const dateChoices = [
   { value: "tomorrow", label: "Demain" },
   { value: "custom", label: "Autre date" },
 ] as const;
-const optionClass =
-  "flex min-h-11 cursor-pointer items-center justify-center gap-1 rounded-lg border border-transparent px-1 text-center text-sm font-medium peer-checked:border-primary peer-checked:bg-card peer-checked:text-primary peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring peer-disabled:cursor-default";
 const inputClass =
   "min-h-11 w-full rounded-lg border border-herbier-field bg-background px-3 py-2";
 
@@ -80,26 +79,6 @@ function Field({
         </span>
       )}
     </div>
-  );
-}
-
-function OrderChoice({
-  label,
-  selected,
-  children,
-}: {
-  label: string;
-  selected: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <label className="min-w-0">
-      {children}
-      <span className={optionClass}>
-        {selected && <Check aria-hidden className="size-3 shrink-0" />}
-        {label}
-      </span>
-    </label>
   );
 }
 
