@@ -232,6 +232,8 @@ try {
   const statusRequests = [];
   const deposits = [];
   let rejectDeposit = false;
+  const draftFailures = [];
+  let recoveredReservation = null;
   let preorder = {
     ...order, id: "preorder", status: "DRAFT", deliveryPrice: 10, depositAmount: 20, paidAmount: 20,
     statusHistory: [{ status: "DRAFT", changedAt: "2026-12-09T10:00:00Z" }],
@@ -431,7 +433,18 @@ try {
     } else if (url.pathname.endsWith("/admin/orders/preorder")) {
       data = preorder;
     } else if (url.pathname.endsWith("/admin/orders/draft")) {
-      drafts.push(route.request().postDataJSON());
+      const draftRequest = route.request().postDataJSON();
+      drafts.push(draftRequest);
+      const failure = draftFailures.shift();
+      if (failure === "rejected") {
+        return route.fulfill({ status: 400, json: { message: "Date de livraison indisponible" } });
+      }
+      if (failure === "network") {
+        recoveredReservation = {
+          ...order, ...draftRequest, id: "recovered", orderNumber: "BR-RECUP-0001", status: "DRAFT",
+        };
+        return route.abort("connectionreset");
+      }
       data = order;
     } else if (url.pathname.endsWith("/payments/deposit")) {
       deposits.push(route.request().postDataJSON());
@@ -442,7 +455,9 @@ try {
     } else if (url.pathname.endsWith("/admin/orders")) {
       const applied = ["status", "paymentStatus", "deliveryDateFrom", "deliveryDateTo"].some(key => url.searchParams.has(key));
       if (applied) orderFilterRequests.push(Object.fromEntries(url.searchParams));
-      const orders = applied || url.searchParams.has("search") ? [] : listOrders;
+      const orders = applied || url.searchParams.has("search")
+        ? []
+        : recoveredReservation ? [recoveredReservation, ...listOrders] : listOrders;
       data = { data: orders, total: orders.length, page: 1, limit: 10 };
     } else if (url.pathname.endsWith("/admin/orders/pilot")) {
       data = currentOrder;
@@ -749,6 +764,34 @@ try {
     { amount: 50.120, paymentMethod: "CARD", notes: "Terminal comptoir" },
     { amount: 50.120, paymentMethod: "CASH" },
   ]);
+
+  await page.goto(origin + "/orders");
+  await page.addStyleTag({ content: "nextjs-portal { display: none !important; }" });
+  await reservation.click();
+  const retryDialog = page.getByRole("dialog", { name: "Nouvelle réservation" });
+  await retryDialog.getByLabel("Nom complet").fill(order.customerName);
+  await retryDialog.getByRole("textbox", { name: "Téléphone", exact: true }).fill(order.customerPhone);
+  await retryDialog.getByRole("button", { name: "Continuer" }).click();
+  await retryDialog.getByRole("group", { name: "Mode de remise" }).getByText("Retrait en magasin", { exact: true }).click();
+  await retryDialog.getByRole("group", { name: "Date", exact: true }).getByText("Demain", { exact: true }).click();
+  await retryDialog.getByRole("button", { name: "Continuer" }).click();
+  const draftCount = drafts.length;
+  draftFailures.push("rejected", "network");
+  const createReservation = retryDialog.getByRole("button", { name: "Créer la réservation" });
+  await createReservation.click();
+  await expect(retryDialog.getByRole("alert")).toHaveText("Date de livraison indisponible");
+  await expect(createReservation).toBeEnabled();
+  await createReservation.click();
+  await expect(retryDialog.getByRole("alert")).toContainText("Vérifiez la liste des commandes");
+  await expect(createReservation).toHaveCount(0);
+  await expect(retryDialog.getByRole("button", { name: "Retour", exact: true })).toHaveCount(0);
+  await retryDialog.getByRole("button", { name: "Vérifier dans les commandes" }).click();
+  await expect(retryDialog).toBeHidden();
+  await expect(page).toHaveURL(/\/orders$/);
+  await expect(page.getByRole("link").and(page.locator('a[href="/orders/recovered"]'))).toBeVisible();
+  expect(drafts).toHaveLength(draftCount + 2);
+  recoveredReservation = null;
+  rejectDeposit = false;
 
   await page.setViewportSize({ width: 820, height: 1180 });
   await page.goto(origin + "/orders/preorder");

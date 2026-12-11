@@ -18,7 +18,7 @@ export function useCreateDraftOrder() {
   const queryClient = useQueryClient();
   return useMutation<Order, Error, CreateDraftOrderDto>({
     mutationFn: ordersService.createDraft,
-    onSuccess: () => {
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: [...orderKeys.all, "list"] });
       queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
     },
