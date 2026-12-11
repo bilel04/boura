@@ -9,6 +9,7 @@ import {
 } from "@/components/ui/dialog";
 import { DELIVERY_TYPES, ORDER_SOURCES, PAYMENT_METHODS } from "@/lib/enums";
 import type { PaymentMethod } from "@/lib/enums";
+import { ApiError } from "@/lib/api/axios";
 import { formatDate, formatPrice } from "@/lib/format";
 import { useDeliveryZones } from "@/queries/delivery-zones";
 import {
@@ -108,6 +109,8 @@ function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
   const [paymentNotes, setPaymentNotes] = useState("");
   const [error, setError] = useState("");
   const [createdId, setCreatedId] = useState("");
+  const [verifyReservation, setVerifyReservation] = useState(false);
+  const needsReview = Boolean(createdId) || verifyReservation;
   const locked = useRef(false);
   const [busy, setBusy] = useState(false);
   const draft = useCreateDraftOrder();
@@ -155,7 +158,7 @@ function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (locked.current || createdId) return;
+    if (locked.current || needsReview) return;
     locked.current = true;
     setBusy(true);
     setError("");
@@ -200,12 +203,21 @@ function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
       }
       toast.success(`Réservation ${order.orderNumber} créée`);
       finish(order.id);
-    } catch {
-      setError(
-        savedId
-          ? "Réservation créée. Vérifiez l’acompte dans la fiche avant tout nouvel encaissement."
-          : "La création n’a pas pu être confirmée. Vérifiez la liste des commandes avant de réessayer.",
-      );
+    } catch (cause) {
+      if (savedId) {
+        setError("Réservation créée. Vérifiez l’acompte dans la fiche avant tout nouvel encaissement.");
+      } else if (
+        cause instanceof ApiError &&
+        cause.statusCode >= 400 &&
+        cause.statusCode < 500 &&
+        cause.statusCode !== 408 &&
+        cause.statusCode !== 499
+      ) {
+        setError(cause.message);
+      } else {
+        setVerifyReservation(true);
+        setError("La création n’a pas pu être confirmée. Vérifiez la liste des commandes avant de ressaisir cette réservation.");
+      }
     } finally {
       locked.current = false;
       setBusy(false);
@@ -213,14 +225,17 @@ function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
   }
 
   function close() {
-    if (!locked.current) {
-      if (createdId) finish(createdId);
-      else onClose();
+    if (locked.current) return;
+    if (createdId) {
+      finish(createdId);
+      return;
     }
+    onClose();
+    if (verifyReservation) router.push("/orders");
   }
 
   function goBack() {
-    if (locked.current || createdId) return;
+    if (locked.current || needsReview) return;
     setError("");
     setStep((current) => Math.max(0, current - 1));
   }
@@ -307,7 +322,7 @@ function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                   {step === 2 ? "Acompte (facultatif)" : steps[step]}
                 </h2>
                 <fieldset
-                  disabled={busy || Boolean(createdId)}
+                  disabled={busy || needsReview}
                   className="grid gap-4"
                 >
                   <legend className="sr-only">{steps[step]}</legend>
@@ -589,7 +604,7 @@ function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
             </div>
           </div>
           <footer className="flex shrink-0 flex-wrap justify-end gap-2 border-t bg-card px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6">
-            {step > 0 && !createdId && (
+            {step > 0 && !needsReview && (
               <Button
                 type="button"
                 variant="outline"
@@ -600,13 +615,13 @@ function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                 <ChevronLeft aria-hidden className="size-4" /> Retour
               </Button>
             )}
-            {createdId && !busy ? (
+            {needsReview && !busy ? (
               <Button
                 type="button"
                 className="min-h-11 flex-1 rounded-full sm:flex-none"
-                onClick={() => finish(createdId)}
+                onClick={close}
               >
-                Ouvrir la fiche
+                {createdId ? "Ouvrir la fiche" : "Vérifier dans les commandes"}
               </Button>
             ) : (
               <Button
