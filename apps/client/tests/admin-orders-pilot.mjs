@@ -385,7 +385,9 @@ try {
       currentOrder = {
         ...currentOrder,
         status: request.status,
-        statusHistory: [...currentOrder.statusHistory, { status: request.status, changedAt: "2026-12-09T12:30:00Z" }],
+        statusHistory: [...currentOrder.statusHistory, {
+          status: request.status, changedAt: "2026-12-09T12:30:00Z", note: request.notes,
+        }],
       };
       return new Promise(resolve => setTimeout(resolve, 200)).then(() => route.fulfill({ json: currentOrder }));
     }
@@ -1039,18 +1041,27 @@ try {
   await expect(cancellation).toBeHidden();
   await expect(cancelOrder).toBeFocused();
   expect(statusRequests).toHaveLength(0);
+  const statusNote = statusSection.getByRole("textbox", { name: "Note du changement de statut (facultatif)" });
+  await statusNote.fill("  Préparer avant 16 h  ");
   await statusSection.getByRole("button", { name: "Passer en préparation", exact: true }).dblclick();
   await expect(statusSection.locator('[aria-current="step"]')).toContainText("En préparation");
   await expect(statusSection.getByRole("button", { name: "Marquer prête à livrer", exact: true })).toBeVisible();
-  expect(statusRequests).toEqual([{ status: "PREPARING" }]);
+  await expect(statusSection.locator('[aria-current="step"]')).toContainText("Préparer avant 16 h");
+  await expect(statusNote).toHaveValue("");
+  expect(statusRequests).toEqual([{ status: "PREPARING", notes: "Préparer avant 16 h" }]);
   await cancelOrder.click();
+  await cancellation.getByRole("textbox", { name: "Note d’annulation (facultatif)" }).fill("Annulation demandée par la cliente");
   await capture(page, "annulation-commande-mobile.png");
   await cancellation.getByRole("button", { name: "Confirmer l’annulation" }).dblclick();
   await expect(cancellation).toBeHidden();
   await expect(statusSection.locator('[aria-current="step"]')).toContainText("Annulée");
   await expect(cancelOrder).toHaveCount(0);
   await expect(statusSection.getByText("Prête à livrer", { exact: true })).toHaveCount(0);
-  expect(statusRequests).toEqual([{ status: "PREPARING" }, { status: "CANCELLED" }]);
+  await expect(statusSection.locator('[aria-current="step"]')).toContainText("Annulation demandée par la cliente");
+  expect(statusRequests).toEqual([
+    { status: "PREPARING", notes: "Préparer avant 16 h" },
+    { status: "CANCELLED", notes: "Annulation demandée par la cliente" },
+  ]);
 
   await page.setViewportSize({ width: 1280, height: 1000 });
   await page.goto(origin + "/inventory");

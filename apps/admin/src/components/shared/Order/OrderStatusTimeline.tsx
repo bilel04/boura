@@ -73,7 +73,7 @@ export function OrderStatusTimeline({ order }: { readonly order: Order }) {
                 )
               )}
               {event?.note && (
-                <p className="break-words text-xs text-muted-foreground">
+                <p className="break-words whitespace-pre-wrap text-xs text-muted-foreground">
                   {event.note}
                 </p>
               )}

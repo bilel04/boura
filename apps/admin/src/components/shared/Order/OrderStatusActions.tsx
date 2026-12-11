@@ -27,6 +27,8 @@ export function OrderStatusActions({ order }: { readonly order: Order }) {
   const mutation = useUpdateOrderStatus(order.id);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [error, setError] = useState("");
+  const [statusNotes, setStatusNotes] = useState("");
+  const [cancellationNotes, setCancellationNotes] = useState("");
   const locked = useRef(false);
   const cancelTrigger = useRef<HTMLButtonElement>(null);
   const available = STATUS_TRANSITIONS[order.status];
@@ -37,16 +39,20 @@ export function OrderStatusActions({ order }: { readonly order: Order }) {
   function closeCancellation() {
     if (locked.current) return;
     setConfirmCancel(false);
+    setCancellationNotes("");
     setError("");
   }
 
-  async function changeStatus(status: OrderStatus) {
+  async function changeStatus(status: OrderStatus, note: string) {
     if (locked.current || !available.includes(status)) return;
     locked.current = true;
     setError("");
     try {
-      await mutation.mutateAsync({ status });
+      const notes = note.trim();
+      await mutation.mutateAsync({ status, notes: notes || undefined });
       setConfirmCancel(false);
+      setStatusNotes("");
+      setCancellationNotes("");
       toast.success(
         status === "CANCELLED"
           ? "Commande annulée"
@@ -67,6 +73,19 @@ export function OrderStatusActions({ order }: { readonly order: Order }) {
 
   return (
     <>
+      {next && order.status !== "DRAFT" && (
+        <label className="mt-3 grid gap-1.5 text-sm font-medium">
+          Note du changement de statut (facultatif)
+          <textarea
+            rows={2}
+            maxLength={500}
+            value={statusNotes}
+            onChange={(event) => setStatusNotes(event.target.value)}
+            disabled={mutation.isPending}
+            className="w-full rounded-lg border border-herbier-field bg-background px-3 py-2"
+          />
+        </label>
+      )}
       <div className="mt-3 grid gap-2 border-t pt-3 sm:flex sm:flex-wrap sm:justify-end">
         {available.includes("CANCELLED") && (
           <Button
@@ -96,7 +115,7 @@ export function OrderStatusActions({ order }: { readonly order: Order }) {
               type="button"
               className="min-h-11 rounded-full"
               disabled={mutation.isPending}
-              onClick={() => void changeStatus(next)}
+              onClick={() => void changeStatus(next, statusNotes)}
             >
               {actionLabel[next]} <ArrowRight aria-hidden className="size-4" />
             </Button>
@@ -126,6 +145,17 @@ export function OrderStatusActions({ order }: { readonly order: Order }) {
             <DialogDescription>
               Confirmez l’annulation de la commande {order.orderNumber}.
             </DialogDescription>
+            <label className="grid gap-1.5 text-sm font-medium">
+              Note d’annulation (facultatif)
+              <textarea
+                rows={2}
+                maxLength={500}
+                value={cancellationNotes}
+                onChange={(event) => setCancellationNotes(event.target.value)}
+                disabled={mutation.isPending}
+                className="w-full rounded-lg border border-herbier-field bg-background px-3 py-2"
+              />
+            </label>
             {error && (
               <p role="alert" className="text-sm text-destructive">
                 {error}
@@ -146,7 +176,7 @@ export function OrderStatusActions({ order }: { readonly order: Order }) {
                 variant="destructive"
                 className="min-h-11 rounded-full"
                 disabled={mutation.isPending}
-                onClick={() => void changeStatus("CANCELLED")}
+                onClick={() => void changeStatus("CANCELLED", cancellationNotes)}
               >
                 {mutation.isPending ? "Annulation…" : "Confirmer l’annulation"}
               </Button>

@@ -1,4 +1,4 @@
-import { IsEnum } from 'class-validator';
+import { IsEnum, IsOptional, IsString, MaxLength } from 'class-validator';
 import { OrderStatus } from '../entities/order.entity';
 
 export class UpdateStatusDto {
@@ -7,4 +7,9 @@ export class UpdateStatusDto {
       'Statut invalide. Doit être: PENDING, CONFIRMED, PREPARING, READY, DELIVERED ou CANCELLED',
   })
   status!: OrderStatus;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  notes?: string;
 }

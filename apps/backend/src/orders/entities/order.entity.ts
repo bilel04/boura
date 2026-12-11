@@ -22,6 +22,12 @@ export enum OrderStatus {
   CANCELLED = 'CANCELLED',
 }
 
+export interface OrderStatusEvent {
+  status: OrderStatus;
+  changedAt: string;
+  note?: string;
+}
+
 export enum DeliveryType {
   MAGASIN = 'MAGASIN',
   LIVRAISON = 'LIVRAISON',
@@ -98,6 +104,14 @@ export class Order {
     default: OrderStatus.PENDING,
   })
   status!: OrderStatus;
+
+  @Column({
+    type: 'jsonb',
+    name: 'status_history',
+    default: () => "'[]'::jsonb",
+    select: false,
+  })
+  statusHistory?: OrderStatusEvent[];
 
   // Statut de paiement
   @Column({
