@@ -54,8 +54,15 @@ function BouquetAutocomplete({
   const containerRef = useRef<HTMLDivElement>(null);
   const observerRef = useRef<HTMLDivElement>(null);
 
-  const { data, isLoading, isError, refetch, isFetchingNextPage, fetchNextPage, hasNextPage } =
-    useBouquetSearch(debouncedQ);
+  const {
+    data,
+    isLoading,
+    isError,
+    refetch,
+    isFetchingNextPage,
+    fetchNextPage,
+    hasNextPage,
+  } = useBouquetSearch(debouncedQ);
 
   const allResults =
     data?.pages.flatMap((p) => p.data as BouquetSearchItem[]) ?? [];
@@ -146,7 +153,13 @@ function BouquetAutocomplete({
           {isError && (
             <div className="p-2 text-sm">
               <p role="alert">La recherche a échoué.</p>
-              <button type="button" className="min-h-11 text-primary underline" onClick={() => refetch()}>Relancer la recherche</button>
+              <button
+                type="button"
+                className="min-h-11 text-primary underline"
+                onClick={() => refetch()}
+              >
+                Relancer la recherche
+              </button>
             </div>
           )}
 
@@ -310,9 +323,7 @@ function SelectedItemRow({
           </span>
         </p>
 
-        {quantityError && (
-          <p className="text-error text-xs">{quantityError}</p>
-        )}
+        {quantityError && <p className="text-error text-xs">{quantityError}</p>}
       </div>
     </div>
   );
@@ -328,6 +339,7 @@ interface Step3ItemsProps {
   readonly onNext: () => void;
   readonly backLabel?: string;
   readonly nextLabel?: string;
+  readonly showNavigation?: boolean;
 }
 
 export function Step3Items({
@@ -338,6 +350,7 @@ export function Step3Items({
   onNext,
   backLabel = "Retour",
   nextLabel = "Suivant",
+  showNavigation = true,
 }: Step3ItemsProps) {
   const [mode, setMode] = useState<ItemMode>("BOUQUET");
   const items = watch("items");
@@ -411,7 +424,9 @@ export function Step3Items({
               ) : (
                 <Layers className="w-4 h-4" />
               )}
-              {m === "BOUQUET" ? "Chercher un bouquet" : "Composition personnalisée"}
+              {m === "BOUQUET"
+                ? "Chercher un bouquet"
+                : "Composition personnalisée"}
             </button>
           ))}
         </div>
@@ -471,26 +486,27 @@ export function Step3Items({
         )}
       </div>
 
-      {/* Nav */}
-      <div className="flex items-center gap-3 pt-4 border-t border-outline-variant">
-        <button
-          type="button"
-          onClick={onBack}
-          className="btn-secondary flex min-h-11 items-center gap-1.5 rounded-full px-4 cursor-pointer"
-        >
-          <ChevronLeft className="w-4 h-4" />
-          {backLabel}
-        </button>
-        <div className="flex-1" />
-        <button
-          type="button"
-          onClick={onNext}
-          className="btn-primary flex min-h-11 items-center gap-1.5 rounded-full px-6 cursor-pointer"
-        >
-          {nextLabel}
-          <ChevronRight className="w-4 h-4" />
-        </button>
-      </div>
+      {showNavigation && (
+        <div className="flex items-center gap-3 pt-4 border-t border-outline-variant">
+          <button
+            type="button"
+            onClick={onBack}
+            className="btn-secondary flex min-h-11 items-center gap-1.5 rounded-full px-4 cursor-pointer"
+          >
+            <ChevronLeft className="w-4 h-4" />
+            {backLabel}
+          </button>
+          <div className="flex-1" />
+          <button
+            type="button"
+            onClick={onNext}
+            className="btn-primary flex min-h-11 items-center gap-1.5 rounded-full px-6 cursor-pointer"
+          >
+            {nextLabel}
+            <ChevronRight className="w-4 h-4" />
+          </button>
+        </div>
+      )}
     </div>
   );
 }

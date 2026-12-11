@@ -25,9 +25,10 @@ import type {
 } from "@/schemas/order.schema";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { addDays } from "date-fns";
+import { Check, ChevronLeft, X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useRef, useState, type RefObject } from "react";
-import type { FormEvent, ReactNode } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import type { FormEvent, ReactNode, RefObject } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { PAYMENT_METHOD_LABELS } from "./order-payments.helpers";
@@ -83,6 +84,17 @@ export function CreateWalkInOrderModal({ open, ...props }: ModalProps) {
 function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
   const router = useRouter();
   const [step, setStep] = useState(0);
+  const formId = useId();
+  const previousStep = useRef(step);
+  const stepTitle = useRef<HTMLHeadingElement>(null);
+  const formBody = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (previousStep.current === step) return;
+    previousStep.current = step;
+    formBody.current?.scrollTo(0, 0);
+    stepTitle.current?.focus({ preventScroll: true });
+  }, [step]);
   const [paymentStatus, setPaymentStatus] = useState<PaymentStatus>("PENDING");
   const [method, setMethod] = useState<PaymentMethod>("CASH");
   const [partialPayment, setPartialPayment] = useState("");
@@ -248,392 +260,448 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
       }}
     >
       <DialogContent
+        data-dialog-over-toasts
         restoreFocusTo={triggerRef}
         showCloseButton={false}
-        className="max-h-[92dvh] overflow-y-auto bg-herbier-canvas p-5 sm:max-w-4xl sm:p-7"
+        className="flex flex-col gap-0 overflow-hidden bg-herbier-canvas p-0 max-sm:top-0 max-sm:left-0 max-sm:h-dvh max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none sm:max-h-[92dvh] sm:max-w-4xl"
       >
-        <header className="flex items-start justify-between gap-2">
-          <div>
-            <DialogTitle className="text-2xl text-primary">
+        <header className="shrink-0 border-b bg-card px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 sm:px-6">
+          <div className="flex items-center justify-between gap-2">
+            <DialogTitle className="font-heading text-xl text-primary sm:text-2xl">
               Commande sur place
             </DialogTitle>
-            <DialogDescription>
-              Étape {step + 1} sur 4 · {steps[step]}
-            </DialogDescription>
-          </div>
-          <Button
-            type="button"
-            variant="ghost"
-            className="min-h-11 rounded-full"
-            onClick={close}
-            disabled={isPending}
-          >
-            Fermer
-          </Button>
-        </header>
-        <ol className="hidden grid-cols-4 gap-2 text-sm sm:grid">
-          {steps.map((label, index) => (
-            <li
-              key={label}
-              aria-current={index === step ? "step" : undefined}
-              className={`border-t-2 pt-2 ${index <= step ? "border-primary font-medium text-primary" : "border-border text-muted-foreground"}`}
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              className="size-11 shrink-0 rounded-lg text-primary"
+              aria-label="Fermer"
+              onClick={close}
+              disabled={isPending}
             >
-              {index + 1}. {label}
-            </li>
-          ))}
-        </ol>
-        <div className="grid min-w-0 gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,16rem)]">
-          {step === 2 ? (
-            <Step3Items
-              watch={itemsForm.watch}
-              setValue={itemsForm.setValue}
-              errors={itemsForm.formState.errors}
-              onBack={back}
-              onNext={advance}
-              nextLabel="Continuer"
-            />
-          ) : (
-            <form onSubmit={submit} className="min-w-0 space-y-4">
-              <fieldset
-                disabled={isPending || verifySale}
-                className="grid gap-4"
+              <X aria-hidden className="size-5" />
+            </Button>
+          </div>
+          <DialogDescription className="text-xs">
+            Étape {step + 1} sur 4 · {steps[step]}
+          </DialogDescription>
+          <progress
+            aria-label="Progression de la commande"
+            value={step + 1}
+            max={steps.length}
+            className="mt-2 block h-1.5 w-full overflow-hidden rounded-full bg-secondary-fixed accent-primary sm:hidden [&::-webkit-progress-bar]:bg-secondary-fixed [&::-webkit-progress-value]:bg-primary [&::-moz-progress-bar]:bg-primary"
+          />
+          <ol
+            aria-label="Étapes de la commande sur place"
+            className="mt-3 hidden grid-cols-4 gap-3 sm:grid"
+          >
+            {steps.map((label, index) => (
+              <li
+                key={label}
+                aria-current={step === index ? "step" : undefined}
+                className={`flex items-center gap-2 rounded-lg border-t-2 pt-2 text-sm ${index <= step ? "border-primary font-semibold text-primary" : "border-border text-muted-foreground"}`}
               >
-                <legend className="sr-only">{steps[step]}</legend>
-                {step === 0 && (
-                  <>
-                    <Field
-                      label="Nom du client"
-                      error={errors.customerName?.message}
-                    >
-                      <input
-                        className={inputClass}
-                        autoComplete="name"
-                        {...orderForm.register("customerName")}
-                      />
-                    </Field>
-                    <Field
-                      label="Téléphone"
-                      error={errors.customerPhone?.message}
-                    >
-                      <input
-                        className={inputClass}
-                        type="tel"
-                        autoComplete="tel"
-                        {...orderForm.register("customerPhone")}
-                      />
-                    </Field>
-                    <Field
-                      label="E-mail (facultatif)"
-                      error={errors.customerEmail?.message}
-                    >
-                      <input
-                        className={inputClass}
-                        type="email"
-                        autoComplete="email"
-                        {...orderForm.register("customerEmail")}
-                      />
-                    </Field>
-                    <Field label="Origine de la commande">
-                      <select
-                        className={inputClass}
-                        {...orderForm.register("orderSource")}
-                      >
-                        {ORDER_SOURCES.map((source) => (
-                          <option key={source} value={source}>
-                            {sourceLabels[source]}
-                          </option>
-                        ))}
-                      </select>
-                    </Field>
-                  </>
-                )}
-                {step === 1 && (
-                  <>
-                    <Field label="Mode de remise">
-                      <select
-                        className={inputClass}
-                        {...orderForm.register("deliveryType")}
-                      >
-                        {DELIVERY_TYPES.map((type) => (
-                          <option key={type} value={type}>
-                            {deliveryLabels[type]}
-                          </option>
-                        ))}
-                      </select>
-                    </Field>
-                    {isDelivery && (
+                <span
+                  className={`grid size-7 shrink-0 place-items-center rounded-full border ${index < step ? "border-primary bg-primary text-primary-foreground" : index === step ? "border-primary bg-[var(--secondary-container)] text-primary" : "bg-card"}`}
+                >
+                  {index < step ? (
+                    <Check aria-hidden className="size-4" />
+                  ) : (
+                    index + 1
+                  )}
+                </span>
+                {label}
+              </li>
+            ))}
+          </ol>
+        </header>
+        <div
+          ref={formBody}
+          className="min-h-0 overflow-y-auto overscroll-contain p-4 max-sm:flex-1 sm:px-6"
+        >
+          <div className="grid min-w-0 gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,16rem)]">
+            <section className="min-w-0 space-y-3 rounded-xl border bg-card p-4">
+              <h2
+                ref={stepTitle}
+                tabIndex={-1}
+                className="font-heading text-xl text-primary"
+              >
+                {steps[step]}
+              </h2>
+              {step === 2 ? (
+                <Step3Items
+                  watch={itemsForm.watch}
+                  setValue={itemsForm.setValue}
+                  errors={itemsForm.formState.errors}
+                  onBack={back}
+                  onNext={advance}
+                  showNavigation={false}
+                />
+              ) : (
+                <form
+                  id={formId}
+                  onSubmit={submit}
+                  className="min-w-0 space-y-4"
+                >
+                  <fieldset
+                    disabled={isPending || verifySale}
+                    className="grid gap-4"
+                  >
+                    <legend className="sr-only">{steps[step]}</legend>
+                    {step === 0 && (
                       <>
                         <Field
-                          label="Zone de livraison"
-                          error={errors.deliveryZone?.message}
+                          label="Nom du client"
+                          error={errors.customerName?.message}
                         >
+                          <input
+                            className={inputClass}
+                            autoComplete="name"
+                            {...orderForm.register("customerName")}
+                          />
+                        </Field>
+                        <Field
+                          label="Téléphone"
+                          error={errors.customerPhone?.message}
+                        >
+                          <input
+                            className={inputClass}
+                            type="tel"
+                            autoComplete="tel"
+                            {...orderForm.register("customerPhone")}
+                          />
+                        </Field>
+                        <Field
+                          label="E-mail (facultatif)"
+                          error={errors.customerEmail?.message}
+                        >
+                          <input
+                            className={inputClass}
+                            type="email"
+                            autoComplete="email"
+                            {...orderForm.register("customerEmail")}
+                          />
+                        </Field>
+                        <Field label="Origine de la commande">
                           <select
                             className={inputClass}
-                            {...orderForm.register("deliveryZone")}
+                            {...orderForm.register("orderSource")}
                           >
-                            <option value="">
-                              {zones.isPending
-                                ? "Chargement des zones…"
-                                : "Sélectionner une zone"}
-                            </option>
-                            {zones.data?.map((zone) => (
-                              <option key={zone.id} value={zone.name}>
-                                {zone.name} · {formatPrice(zone.price)}
+                            {ORDER_SOURCES.map((source) => (
+                              <option key={source} value={source}>
+                                {sourceLabels[source]}
                               </option>
                             ))}
                           </select>
                         </Field>
-                        {zones.isError && (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            className="min-h-11"
-                            onClick={() => zones.refetch()}
-                          >
-                            Recharger les zones
-                          </Button>
-                        )}
-                        <Field label="Notes de livraison (facultatif)">
-                          <input
-                            className={inputClass}
-                            {...orderForm.register("deliveryNotes")}
-                          />
-                        </Field>
                       </>
                     )}
-                    <Field
-                      label="Date prévue"
-                      error={errors.deliveryDate?.message}
-                    >
-                      <input
-                        className={inputClass}
-                        type="date"
-                        required
-                        min={today}
-                        {...orderForm.register("deliveryDate")}
-                      />
-                    </Field>
-                    <div className="flex gap-2">
-                      {["Aujourd’hui", "Demain"].map((label, index) => (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          className="min-h-11 rounded-full"
-                          key={label}
-                          onClick={() =>
-                            orderForm.setValue(
-                              "deliveryDate",
-                              formatDate(
-                                addDays(new Date(), index),
-                                "yyyy-MM-dd",
-                              ),
-                              { shouldValidate: true },
-                            )
-                          }
-                        >
-                          {label}
-                        </Button>
-                      ))}
-                    </div>
-                    <Field label="Notes internes (facultatif)">
-                      <textarea
-                        className={inputClass}
-                        {...orderForm.register("notes")}
-                      />
-                    </Field>
-                  </>
-                )}
-                {step === 3 && (
-                  <>
-                    <Field label="Statut du paiement">
-                      <select
-                        className={inputClass}
-                        value={paymentStatus}
-                        onChange={(event) =>
-                          setPaymentStatus(event.target.value as PaymentStatus)
-                        }
-                      >
-                        {PAYMENT_STATUSES.map((status) => (
-                          <option key={status} value={status}>
-                            {statusLabels[status]}
-                          </option>
-                        ))}
-                      </select>
-                    </Field>
-                    {paymentStatus === "PARTIAL" && (
-                      <Field label="Montant reçu (TND)">
-                        <input
-                          className={inputClass}
-                          type="number"
-                          required
-                          min="0.01"
-                          step="0.01"
-                          value={partialPayment}
-                          onChange={(event) =>
-                            setPartialPayment(event.target.value)
-                          }
-                        />
-                      </Field>
-                    )}
-                    {paymentStatus !== "PENDING" && (
+                    {step === 1 && (
                       <>
-                        <Field label="Moyen de paiement">
+                        <Field label="Mode de remise">
                           <select
                             className={inputClass}
-                            value={method}
-                            onChange={(event) =>
-                              setMethod(event.target.value as PaymentMethod)
-                            }
+                            {...orderForm.register("deliveryType")}
                           >
-                            {PAYMENT_METHODS.map((method) => (
-                              <option key={method} value={method}>
-                                {PAYMENT_METHOD_LABELS[method]}
+                            {DELIVERY_TYPES.map((type) => (
+                              <option key={type} value={type}>
+                                {deliveryLabels[type]}
                               </option>
                             ))}
                           </select>
                         </Field>
-                        <Field label="Notes de paiement (facultatif)">
+                        {isDelivery && (
+                          <>
+                            <Field
+                              label="Zone de livraison"
+                              error={errors.deliveryZone?.message}
+                            >
+                              <select
+                                className={inputClass}
+                                {...orderForm.register("deliveryZone")}
+                              >
+                                <option value="">
+                                  {zones.isPending
+                                    ? "Chargement des zones…"
+                                    : "Sélectionner une zone"}
+                                </option>
+                                {zones.data?.map((zone) => (
+                                  <option key={zone.id} value={zone.name}>
+                                    {zone.name} · {formatPrice(zone.price)}
+                                  </option>
+                                ))}
+                              </select>
+                            </Field>
+                            {zones.isError && (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                className="min-h-11"
+                                onClick={() => zones.refetch()}
+                              >
+                                Recharger les zones
+                              </Button>
+                            )}
+                            <Field label="Notes de livraison (facultatif)">
+                              <input
+                                className={inputClass}
+                                {...orderForm.register("deliveryNotes")}
+                              />
+                            </Field>
+                          </>
+                        )}
+                        <Field
+                          label="Date prévue"
+                          error={errors.deliveryDate?.message}
+                        >
                           <input
                             className={inputClass}
-                            value={paymentNotes}
-                            onChange={(event) =>
-                              setPaymentNotes(event.target.value)
-                            }
+                            type="date"
+                            required
+                            min={today}
+                            {...orderForm.register("deliveryDate")}
+                          />
+                        </Field>
+                        <div className="flex gap-2">
+                          {["Aujourd’hui", "Demain"].map((label, index) => (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              className="min-h-11 rounded-full"
+                              key={label}
+                              onClick={() =>
+                                orderForm.setValue(
+                                  "deliveryDate",
+                                  formatDate(
+                                    addDays(new Date(), index),
+                                    "yyyy-MM-dd",
+                                  ),
+                                  { shouldValidate: true },
+                                )
+                              }
+                            >
+                              {label}
+                            </Button>
+                          ))}
+                        </div>
+                        <Field label="Notes internes (facultatif)">
+                          <textarea
+                            className={inputClass}
+                            {...orderForm.register("notes")}
                           />
                         </Field>
                       </>
                     )}
-                    <div className="grid grid-cols-[minmax(0,1fr)_6rem] gap-2">
-                      <Field label="Remise (facultatif)">
-                        <input
-                          className={inputClass}
-                          type="number"
-                          min="0"
-                          step="0.01"
-                          max={discountUnit === "%" ? 100 : undefined}
-                          value={discount}
-                          onChange={(event) => setDiscount(event.target.value)}
-                        />
-                      </Field>
-                      <Field label="Unité">
-                        <select
-                          className={inputClass}
-                          value={discountUnit}
-                          onChange={(event) => {
-                            setDiscountUnit(event.target.value);
-                            setDiscount("");
-                          }}
-                        >
-                          <option value="TND">TND</option>
-                          <option value="%">%</option>
-                        </select>
-                      </Field>
-                    </div>
-                  </>
-                )}
-              </fieldset>
-              {error && (
-                <p role="alert" className="text-destructive">
-                  {error}
+                    {step === 3 && (
+                      <>
+                        <Field label="Statut du paiement">
+                          <select
+                            className={inputClass}
+                            value={paymentStatus}
+                            onChange={(event) =>
+                              setPaymentStatus(
+                                event.target.value as PaymentStatus,
+                              )
+                            }
+                          >
+                            {PAYMENT_STATUSES.map((status) => (
+                              <option key={status} value={status}>
+                                {statusLabels[status]}
+                              </option>
+                            ))}
+                          </select>
+                        </Field>
+                        {paymentStatus === "PARTIAL" && (
+                          <Field label="Montant reçu (TND)">
+                            <input
+                              className={inputClass}
+                              type="number"
+                              required
+                              min="0.01"
+                              step="0.01"
+                              value={partialPayment}
+                              onChange={(event) =>
+                                setPartialPayment(event.target.value)
+                              }
+                            />
+                          </Field>
+                        )}
+                        {paymentStatus !== "PENDING" && (
+                          <>
+                            <Field label="Moyen de paiement">
+                              <select
+                                className={inputClass}
+                                value={method}
+                                onChange={(event) =>
+                                  setMethod(event.target.value as PaymentMethod)
+                                }
+                              >
+                                {PAYMENT_METHODS.map((method) => (
+                                  <option key={method} value={method}>
+                                    {PAYMENT_METHOD_LABELS[method]}
+                                  </option>
+                                ))}
+                              </select>
+                            </Field>
+                            <Field label="Notes de paiement (facultatif)">
+                              <input
+                                className={inputClass}
+                                value={paymentNotes}
+                                onChange={(event) =>
+                                  setPaymentNotes(event.target.value)
+                                }
+                              />
+                            </Field>
+                          </>
+                        )}
+                        <div className="grid grid-cols-[minmax(0,1fr)_6rem] gap-2">
+                          <Field label="Remise (facultatif)">
+                            <input
+                              className={inputClass}
+                              type="number"
+                              min="0"
+                              step="0.01"
+                              max={discountUnit === "%" ? 100 : undefined}
+                              value={discount}
+                              onChange={(event) =>
+                                setDiscount(event.target.value)
+                              }
+                            />
+                          </Field>
+                          <Field label="Unité">
+                            <select
+                              className={inputClass}
+                              value={discountUnit}
+                              onChange={(event) => {
+                                setDiscountUnit(event.target.value);
+                                setDiscount("");
+                              }}
+                            >
+                              <option value="TND">TND</option>
+                              <option value="%">%</option>
+                            </select>
+                          </Field>
+                        </div>
+                      </>
+                    )}
+                  </fieldset>
+                  {error && (
+                    <p role="alert" className="text-destructive">
+                      {error}
+                    </p>
+                  )}
+                </form>
+              )}
+            </section>
+            <aside className="h-fit min-w-0 space-y-3 rounded-xl border bg-[color-mix(in_srgb,var(--secondary-container)_42%,var(--card))] p-4 text-sm">
+              <h3 className="font-heading text-lg text-primary">
+                Récapitulatif
+              </h3>
+              {order.customerName && (
+                <p className="break-words">
+                  {order.customerName} · {order.customerPhone}
                 </p>
               )}
-              <div className="flex flex-wrap justify-end gap-2 border-t pt-4">
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="min-h-11 rounded-full"
-                  disabled={isPending}
-                  onClick={step === 0 || verifySale ? close : back}
-                >
-                  {verifySale
-                    ? "Revenir aux commandes"
-                    : step === 0
-                      ? "Annuler"
-                      : "Retour"}
-                </Button>
-                {!verifySale && (
-                  <Button
-                    type="submit"
-                    className="min-h-11 rounded-full"
-                    disabled={isPending}
-                  >
-                    {isPending
-                      ? "Création en cours…"
-                      : step === 3
-                        ? "Créer la commande"
-                        : "Continuer"}
-                  </Button>
-                )}
-              </div>
-            </form>
-          )}
-          <aside className="h-fit min-w-0 space-y-3 rounded-xl border bg-card p-4">
-            <h3 className="font-heading text-lg text-primary">Récapitulatif</h3>
-            {order.customerName && (
-              <p className="break-words">
-                {order.customerName} · {order.customerPhone}
+              <p className="text-muted-foreground">
+                {deliveryLabels[order.deliveryType]}
+                {zone && ` · ${zone.name}`}
               </p>
-            )}
-            <p className="text-muted-foreground">
-              {deliveryLabels[order.deliveryType]}
-              {zone && ` · ${zone.name}`}
-            </p>
-            {items.length > 0 && (
-              <>
-                <ul className="space-y-1">
-                  {items.map((item, index) => (
-                    <li
-                      key={item.bouquetId ?? index}
-                      className="flex justify-between gap-2"
-                    >
-                      <span className="min-w-0 break-words">
-                        {item.quantity} × {item.bouquetName}
-                      </span>
-                      <span className="shrink-0">
-                        {formatPrice(
-                          Math.round(item.unitPrice * item.quantity * 100) /
-                            100,
-                        )}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-                <dl className="space-y-1 border-t pt-3 tabular-nums">
-                  <div className="flex justify-between gap-2">
-                    <dt>Sous-total</dt>
-                    <dd>{formatPrice(subtotal / 100)}</dd>
-                  </div>
-                  <div className="flex justify-between gap-2">
-                    <dt>Livraison</dt>
-                    <dd>{formatPrice(delivery / 100)}</dd>
-                  </div>
-                  {discountAmount > 0 && (
+              {items.length > 0 && (
+                <>
+                  <ul className="space-y-1">
+                    {items.map((item, index) => (
+                      <li
+                        key={item.bouquetId ?? index}
+                        className="flex justify-between gap-2"
+                      >
+                        <span className="min-w-0 break-words">
+                          {item.quantity} × {item.bouquetName}
+                        </span>
+                        <span className="shrink-0">
+                          {formatPrice(
+                            Math.round(item.unitPrice * item.quantity * 100) /
+                              100,
+                          )}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                  <dl className="space-y-1 border-t pt-3 tabular-nums">
                     <div className="flex justify-between gap-2">
-                      <dt>Remise</dt>
-                      <dd>−{formatPrice(discountAmount / 100)}</dd>
+                      <dt>Sous-total</dt>
+                      <dd>{formatPrice(subtotal / 100)}</dd>
                     </div>
-                  )}
-                  <div className="flex justify-between gap-2 font-semibold">
-                    <dt>Total</dt>
-                    <dd>{formatPrice(total / 100)}</dd>
-                  </div>
-                  {step === 3 && (
-                    <>
+                    <div className="flex justify-between gap-2">
+                      <dt>Livraison</dt>
+                      <dd>{formatPrice(delivery / 100)}</dd>
+                    </div>
+                    {discountAmount > 0 && (
                       <div className="flex justify-between gap-2">
-                        <dt>À encaisser</dt>
-                        <dd>{formatPrice(received / 100)}</dd>
+                        <dt>Remise</dt>
+                        <dd>−{formatPrice(discountAmount / 100)}</dd>
                       </div>
-                      <div className="flex justify-between gap-2 font-semibold text-primary">
-                        <dt>Reste à payer</dt>
-                        <dd>{formatPrice(remaining / 100)}</dd>
-                      </div>
-                    </>
-                  )}
-                </dl>
-              </>
-            )}
-          </aside>
+                    )}
+                    <div className="flex justify-between gap-2 font-semibold">
+                      <dt>Total</dt>
+                      <dd>{formatPrice(total / 100)}</dd>
+                    </div>
+                    {step === 3 && (
+                      <>
+                        <div className="flex justify-between gap-2">
+                          <dt>À encaisser</dt>
+                          <dd>{formatPrice(received / 100)}</dd>
+                        </div>
+                        <div className="flex justify-between gap-2 font-semibold text-primary">
+                          <dt>Reste à payer</dt>
+                          <dd>{formatPrice(remaining / 100)}</dd>
+                        </div>
+                      </>
+                    )}
+                  </dl>
+                </>
+              )}
+            </aside>
+          </div>
         </div>
+        <footer className="flex shrink-0 flex-wrap justify-end gap-2 border-t bg-card px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6">
+          <Button
+            type="button"
+            variant="outline"
+            className="mr-auto min-h-11 rounded-full"
+            disabled={isPending}
+            onClick={step === 0 || verifySale ? close : back}
+          >
+            <ChevronLeft aria-hidden className="size-4" />
+            {verifySale
+              ? "Revenir aux commandes"
+              : step === 0
+                ? "Annuler"
+                : "Retour"}
+          </Button>
+          {!verifySale &&
+            (step === 2 ? (
+              <Button
+                type="button"
+                className="min-h-11 flex-1 rounded-full sm:flex-none"
+                onClick={() => void advance()}
+              >
+                Continuer
+              </Button>
+            ) : (
+              <Button
+                type="submit"
+                form={formId}
+                className="min-h-11 flex-1 rounded-full sm:flex-none"
+                disabled={isPending}
+              >
+                {isPending
+                  ? "Création en cours…"
+                  : step === 3
+                    ? "Créer la commande"
+                    : "Continuer"}
+              </Button>
+            ))}
+        </footer>
       </DialogContent>
     </Dialog>
   );

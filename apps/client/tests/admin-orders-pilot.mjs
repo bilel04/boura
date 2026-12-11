@@ -768,22 +768,38 @@ try {
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(origin + "/orders");
+  await page.addStyleTag({ content: "nextjs-portal { display: none !important; }" });
   await walkIn.click();
   const cashier = page.getByRole("dialog", { name: "Commande sur place" });
+  const saleProgress = cashier.getByRole("progressbar");
+  await expect(saleProgress).toHaveAttribute("value", "1");
+  await expect.poll(() => cashier.evaluate(element => {
+    const rect = element.getBoundingClientRect();
+    return Math.abs(rect.top) <= 1 && Math.abs(rect.left) <= 1 &&
+      Math.abs(rect.right - window.innerWidth) <= 1 && Math.abs(rect.bottom - window.innerHeight) <= 1;
+  })).toBe(true);
+  await capture(page, "vente-sur-place-client-mobile.png");
   await expect(cashier.getByLabel("Origine de la commande")).toHaveValue("MAGASIN");
   await cashier.getByLabel("Nom du client").fill("Cliente comptoir");
   await cashier.getByRole("textbox", { name: "Téléphone", exact: true }).fill("20334455");
   const next = cashier.getByRole("button", { name: "Continuer" });
   await next.click();
+  await expect(cashier.getByRole("heading", { name: "Livraison", exact: true })).toBeFocused();
+  await expect(saleProgress).toHaveAttribute("value", "2");
   await expect(cashier.getByLabel("Mode de remise")).toHaveValue("MAGASIN");
   await cashier.getByLabel("Mode de remise").selectOption("LIVRAISON");
   await cashier.getByLabel("Zone de livraison").selectOption("Houmt Souk");
   await cashier.getByRole("button", { name: "Demain" }).click();
   const date = await cashier.getByLabel("Date prévue").inputValue();
   await next.click();
+  await expect(cashier.getByRole("heading", { name: "Articles", exact: true })).toBeFocused();
+  await expect(saleProgress).toHaveAttribute("value", "3");
   await cashier.getByRole("textbox", { name: "Rechercher un bouquet" }).fill("lys");
   await cashier.getByRole("button", { name: /Lys royal.*75,000/ }).click();
+  await capture(page, "vente-sur-place-articles-mobile.png");
   await next.click();
+  await expect(cashier.getByRole("heading", { name: "Paiement", exact: true })).toBeFocused();
+  await expect(saleProgress).toHaveAttribute("value", "4");
   await cashier.getByLabel("Statut du paiement").selectOption("PARTIAL");
   await cashier.getByLabel("Moyen de paiement").selectOption("CARD");
   await cashier.getByLabel("Montant reçu (TND)").fill("30");
@@ -796,7 +812,15 @@ try {
   await expect(cashier.getByLabel("Moyen de paiement")).toHaveValue("CARD");
   await expect(cashier.getByLabel("Montant reçu (TND)")).toHaveValue("30");
   expect(walkInRequests).toHaveLength(0);
-  await capture(page, "vente-sur-place-mobile.png", true);
+  await page.setViewportSize({ width: 320, height: 680 });
+  const createSale = cashier.getByRole("button", { name: "Créer la commande" });
+  await expectWithinViewport(createSale);
+  await expect.poll(() => createSale.evaluate(button => {
+    const rect = button.getBoundingClientRect();
+    return rect.bottom > window.innerHeight - 24 && rect.bottom <= window.innerHeight;
+  })).toBe(true);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await capture(page, "vente-sur-place-mobile.png");
   await page.setViewportSize({ width: 1440, height: 1000 });
   await capture(page, "vente-sur-place-bureau.png", true);
   await cashier.getByRole("button", { name: "Créer la commande" }).dblclick();
