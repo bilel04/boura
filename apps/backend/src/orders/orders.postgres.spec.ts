@@ -56,7 +56,7 @@ postgres('Confirmation sur PostgreSQL', () => {
         { provide: getRepositoryToken(OrderPayment), useValue: db.getRepository(OrderPayment) },
         { provide: EventEmitter2, useValue: new EventEmitter2() },
         { provide: ConfigService, useValue: new ConfigService() },
-        { provide: EmailService, useValue: {} },
+        { provide: EmailService, useValue: { sendOrderConfirmation: jest.fn().mockResolvedValue(undefined) } },
         { provide: DeliveryZonesService, useValue: {} },
       ],
     }).compile();
@@ -139,6 +139,10 @@ postgres('Confirmation sur PostgreSQL', () => {
     expect(deposit.paymentType).toBe(PaymentType.DEPOSIT);
     const reserved = await db.manager.findOneByOrFail(Order, { id: draft.id });
     expect(reserved.status).toBe(OrderStatus.DRAFT);
+    const reservationHistory = (await service.findOne(draft.id)).statusHistory;
+    expect(reservationHistory).toEqual([
+      { status: OrderStatus.DRAFT, changedAt: expect.any(String) },
+    ]);
     expect(Number(reserved.depositAmount)).toBe(20);
     expect(Number(reserved.paidAmount)).toBe(20);
     expect(await db.manager.findOneByOrFail(Product, { id: rose.id })).toMatchObject({ stockQuantity: 12 });
@@ -152,6 +156,7 @@ postgres('Confirmation sur PostgreSQL', () => {
     await expect(service.confirmDraftWithItems(draft.id, {
       ...confirmation, paymentAmount: 31,
     })).rejects.toThrow('dépasse le solde');
+    expect((await service.findOne(draft.id)).statusHistory).toEqual(reservationHistory);
 
     const attempts = await Promise.allSettled([
       service.confirmDraftWithItems(draft.id, confirmation),
@@ -162,6 +167,10 @@ postgres('Confirmation sur PostgreSQL', () => {
     expect(sale.orderSource).toBe(OrderSource.PHONE);
     expect(sale.deliveryType).toBe(DeliveryType.MAGASIN);
     expect(sale.status).toBe(OrderStatus.CONFIRMED);
+    expect((await service.findOne(draft.id)).statusHistory).toEqual([
+      ...(reservationHistory ?? []),
+      { status: OrderStatus.CONFIRMED, changedAt: expect.any(String) },
+    ]);
     expect(sale.paymentStatus).toBe(PaymentStatus.PARTIAL);
     expect(Number(sale.finalAmount)).toBe(50);
     expect(Number(sale.finalAmount) - Number(sale.paidAmount)).toBe(30);
@@ -239,6 +248,25 @@ postgres('Confirmation sur PostgreSQL', () => {
     return { order, product };
   }
 
+  it('réserve l’historique initial d’une commande en ligne au backoffice', async () => {
+    const { product } = await pendingSale(5);
+    const order = await service.create({
+      customerName: 'Client', customerEmail: 'client@example.test', customerPhone: '20000000',
+      deliveryType: DeliveryType.MAGASIN, deliveryZone: '', deliveryDate: '2026-12-15',
+      items: [{
+        productType: ProductType.CUSTOM, bouquetName: 'Composition', quantity: 1, unitPrice: 5,
+        customComposition: [{ productId: product.id, productName: product.name, quantity: 1, unitPrice: 5 }],
+      }],
+    });
+    expect(order.statusHistory).toBeUndefined();
+    const tracked = await service.findByOrderNumberWithToken(order.orderNumber, order.verificationToken);
+    expect(tracked).not.toBeNull();
+    expect(tracked?.statusHistory).toBeUndefined();
+    expect((await service.findOne(order.id)).statusHistory).toEqual([
+      { status: OrderStatus.PENDING, changedAt: expect.any(String) },
+    ]);
+  });
+
   it('enregistre une vente, un paiement carte partiel et le débit de stock dans la même transaction', async () => {
     const { product } = await pendingSale(3);
     const dto = {
@@ -269,6 +297,9 @@ postgres('Confirmation sur PostgreSQL', () => {
 
     const order = await service.createWalkIn(dto, adminId);
     expect(order.status).toBe(OrderStatus.CONFIRMED);
+    expect((await service.findOne(order.id)).statusHistory).toEqual([
+      { status: OrderStatus.CONFIRMED, changedAt: expect.any(String) },
+    ]);
     expect(Number(order.finalAmount)).toBe(25);
     expect(Number(order.paidAmount)).toBe(10);
     const payment = await db.manager.findOneByOrFail(OrderPayment, { orderId: order.id });

@@ -232,7 +232,10 @@ try {
   const statusRequests = [];
   const deposits = [];
   let rejectDeposit = false;
-  let preorder = { ...order, id: "preorder", status: "DRAFT", deliveryPrice: 10, depositAmount: 20, paidAmount: 20 };
+  let preorder = {
+    ...order, id: "preorder", status: "DRAFT", deliveryPrice: 10, depositAmount: 20, paidAmount: 20,
+    statusHistory: [{ status: "DRAFT", changedAt: "2026-12-09T10:00:00Z" }],
+  };
   const confirmations = [];
   const walkInRequests = [];
   const bouquet = { id: "55cbf609-23f7-47b7-87a5-f4dbb953cc70", name: "Lys royal", calculatedPrice: 75, thumbnail: null };
@@ -420,7 +423,10 @@ try {
       if (confirmations.length === 1) {
         return route.fulfill({ status: 409, json: { message: "Stock insuffisant" } });
       }
-      preorder = { ...preorder, status: "CONFIRMED", paidAmount: 50, finalAmount: 144, items: confirmation.items };
+      preorder = {
+        ...preorder, status: "CONFIRMED", paidAmount: 50, finalAmount: 144, items: confirmation.items,
+        statusHistory: [...preorder.statusHistory, { status: "CONFIRMED", changedAt: "2026-12-09T12:30:00Z" }],
+      };
       return new Promise(resolve => setTimeout(resolve, 250)).then(() => route.fulfill({ json: preorder }));
     } else if (url.pathname.endsWith("/admin/orders/preorder")) {
       data = preorder;
@@ -839,6 +845,9 @@ try {
   await confirm.dblclick();
   await expect(page).toHaveURL(/\/orders\/preorder$/);
   await expect(page.getByRole("link", { name: "Choisir les articles et confirmer" })).toBeHidden();
+  const confirmationTimeline = page.getByRole("list", { name: "Étapes de la commande" });
+  await expect(confirmationTimeline.locator("time")).toHaveCount(2);
+  await expect(confirmationTimeline.locator('[aria-current="step"] time')).toHaveAttribute("datetime", "2026-12-09T12:30:00Z");
   expect(confirmations).toHaveLength(2);
   expect(confirmations[1]).toMatchObject({
     items: [{ bouquetId: bouquet.id, quantity: 2, unitPrice: 75 }],
