@@ -346,6 +346,9 @@ postgres('Confirmation sur PostgreSQL', () => {
       totalAmount: 100,
       finalAmount: 95,
     };
+    // Ce test compte « les commandes du jour » : celles des autres tests, datées
+    // du jour réel, fausseraient le résultat.
+    await db.query(`TRUNCATE "${schema}".orders CASCADE`);
     const previousOrder = await db.manager.save(db.manager.create(Order, {
       ...fixture, status: OrderStatus.PENDING, createdAt: new Date('2026-12-17T22:40:00Z'),
     }));

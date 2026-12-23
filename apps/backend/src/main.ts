@@ -53,4 +53,4 @@ async function bootstrap() {
 
   Logger.log(`Backend running on: http://localhost:${port}/api`, 'Bootstrap');
 }
-bootstrap();
+void bootstrap();

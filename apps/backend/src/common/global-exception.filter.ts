@@ -19,7 +19,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     const request = ctx.getRequest();
 
     const requestId = randomUUID();
-    let status = HttpStatus.INTERNAL_SERVER_ERROR;
+    let status: number = HttpStatus.INTERNAL_SERVER_ERROR;
     let message = 'Une erreur interne est survenue';
     let error = 'Internal Server Error';
     let details: any = null;

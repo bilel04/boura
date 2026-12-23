@@ -1,10 +1,8 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
-import { APP_GUARD } from '@nestjs/core';
 import { ConfigModule } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
-import { RateLimitGuard } from './common/rate-limit.guard';
 import { AuthModule } from './auth/auth.module';
 import { BouquetsModule } from './bouquets/bouquets.module';
 import { CategoriesModule } from './categories/categories.module';

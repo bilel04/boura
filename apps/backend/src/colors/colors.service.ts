@@ -33,9 +33,9 @@ export class ColorsService {
       this.colorsRepository.find({ order: { displayOrder: 'ASC', name: 'ASC' } }),
       this.colorsRepository.query(
         'SELECT color_id, COUNT(*) AS count FROM bouquet_colors GROUP BY color_id',
-      ) as Promise<{ color_id: string; count: string }[]>,
+      ),
     ]);
-    const byColor = new Map(counts.map((row) => [row.color_id, Number(row.count)]));
+    const byColor = new Map<string, number>(counts.map((row: { color_id: string; count: string }) => [row.color_id, Number(row.count)]));
 
     return colors.map((color) => ({ ...color, bouquetCount: byColor.get(color.id) ?? 0 }));
   }

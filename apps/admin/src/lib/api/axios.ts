@@ -9,7 +9,7 @@ export interface ApiErrorResponse {
   method: string;
   message: string | string[];
   error: string;
-  details?: any;
+  details?: unknown;
 }
 
 export class ApiError extends Error {

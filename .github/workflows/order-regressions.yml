@@ -1,5 +1,8 @@
 name: Order regressions
-on: pull_request
+on:
+  pull_request:
+  push:
+    branches: [develop]
 permissions:
   contents: read
 
@@ -31,12 +34,19 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: pnpm -r lint
       - run: pnpm --filter @boura/backend build
       - run: pnpm --filter @boura/backend test --runInBand
       - run: pnpm --filter @boura/client exec tsc --noEmit
       - run: pnpm --filter @boura/admin exec tsc --noEmit
       - run: pnpm --filter @boura/client exec playwright install --with-deps chromium
+      - run: pnpm --filter @boura/client test:smoke:open
       - run: pnpm --filter @boura/client test:smoke:closed
+      - name: Compiler l'admin
+        env:
+          NEXT_PUBLIC_API_URL: http://localhost:3000/api
+          NEXT_PUBLIC_APP_URL: http://localhost:3002
+        run: pnpm --filter @boura/admin build
       - name: Vérifier et capturer le pilote commandes
         env:
           NEXTAUTH_URL: http://localhost:3002
