@@ -1,7 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { PaymentMethod, PaymentType } from '../entities/order-payment.entity';
-import { DeliveryType, OrderStatus } from '../entities/order.entity';
-import { PaymentStatus } from '../enums/payment-status.enum';
+import { PaymentMethod, PaymentType } from '../../orders/entities/order-payment.entity';
+import { DeliveryType, OrderStatus } from '../../orders/entities/order.entity';
+import { PaymentStatus } from '../../orders/enums/payment-status.enum';
 
 export class PaymentHistoryItemDto {
   id!: string;

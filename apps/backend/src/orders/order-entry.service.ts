@@ -1,0 +1,331 @@
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
+import { DataSource, EntityManager } from 'typeorm';
+import { DeliveryZonesService } from '../delivery-zones/delivery-zones.service';
+import { enqueue } from '../jobs/enqueue';
+import { JobType } from '../jobs/job.types';
+import { NotificationType } from '../notifications/entities/notification.entity';
+import { NotificationsService } from '../notifications/notifications.service';
+import { paymentStatusFor } from '../payments/payment-amounts';
+import { PaymentsService } from '../payments/payments.service';
+import { StockService } from '../stock/stock.service';
+import { ConfirmDraftWithItemsDto } from './dto/confirm-draft-with-items.dto';
+import { CreateDraftOrderDto } from './dto/create-draft.dto';
+import { CreateOrderDto } from './dto/create-order.dto';
+import { CreateWalkInOrderDto } from './dto/create-walk-in-order.dto';
+import { OrderItem } from './entities/order-item.entity';
+import { DeliveryType, Order, OrderSource, OrderStatus } from './entities/order.entity';
+import { PaymentStatus } from './enums/payment-status.enum';
+import { takeOrderStock } from './order-stock';
+import { confirmationAmounts, walkInAmounts } from './order-amounts';
+import { insertSaleLines } from './sale-lines';
+import { createStatusEvent } from './status-history';
+import { buildWebOrderLines } from './web-order-lines';
+
+/** Les quatre façons de saisir une commande : en ligne, réservation, sur place, confirmation. */
+@Injectable()
+export class OrderEntryService {
+  private readonly logger = new Logger(OrderEntryService.name);
+
+  constructor(
+    private readonly deliveryZonesService: DeliveryZonesService,
+    private readonly dataSource: DataSource,
+    private readonly notifications: NotificationsService,
+    private readonly stock: StockService,
+    private readonly payments: PaymentsService,
+  ) {}
+
+  async create(createOrderDto: CreateOrderDto): Promise<Order> {
+    return this.notifications.transaction(async (manager, notify) => {
+      const deliveryPrice = await this.deliveryPriceFor(manager, createOrderDto);
+      const lines = await buildWebOrderLines(manager, createOrderDto.items);
+      const totalAmount = lines.reduce((sum, line) => sum + line.subtotal, 0);
+
+      // 2. Créer la commande
+      const order = manager.create(Order, {
+        customerName: createOrderDto.customerName,
+        customerEmail: createOrderDto.customerEmail,
+        customerPhone: createOrderDto.customerPhone,
+        deliveryType: createOrderDto.deliveryType,
+        deliveryAddress: createOrderDto.deliveryAddress,
+        deliveryDate: new Date(createOrderDto.deliveryDate),
+        deliveryTime: createOrderDto.deliveryTime,
+        deliveryNotes: createOrderDto.deliveryNotes,
+        // Colonne obligatoire : un retrait au magasin n'a pas de zone
+        deliveryZone: createOrderDto.deliveryZone ?? '',
+        deliveryPrice,
+        totalAmount,
+        finalAmount: totalAmount + deliveryPrice,
+        status: OrderStatus.PENDING,
+        statusHistory: [createStatusEvent(OrderStatus.PENDING)],
+        paymentStatus: PaymentStatus.PENDING,
+        orderSource: OrderSource.APP,
+        createdBy: null,
+      });
+
+      const savedOrder = await manager.save(order);
+
+      for (const line of lines) line.orderId = savedOrder.id;
+      await manager.insert(OrderItem, lines);
+      await notify(NotificationType.NEW_ORDER, {
+        orderId: order.id,
+        orderNumber: order.orderNumber,
+        customerName: order.customerName,
+        totalAmount: order.totalAmount,
+        itemCount: createOrderDto.items?.length ?? 0,
+        deliveryZone: order.deliveryZone || DeliveryType.MAGASIN,
+      });
+      await enqueue(manager, JobType.ORDER_CONFIRMATION, { orderId: order.id }, `order-confirmation:${order.id}`);
+
+      const finalOrder = await manager.findOne(Order, {
+        where: { id: savedOrder.id },
+        relations: ['items'],
+      });
+
+      if (!finalOrder) {
+        throw new NotFoundException(
+          `Commande avec ID ${savedOrder.id} introuvable`,
+        );
+      }
+
+      this.logger.log(
+        `Commande créée: ${finalOrder.orderNumber} - ${finalOrder.totalAmount} TND`,
+      );
+
+      return finalOrder;
+    });
+  }
+
+  async createDraft(dto: CreateDraftOrderDto, adminId: string): Promise<Order> {
+    return this.dataSource.transaction(async (manager) => {
+      // ─── 1. Prix de livraison ────────────────────────────────────────────────
+      const deliveryPrice = await this.deliveryPriceFor(manager, dto);
+
+      // ─── 2. Créer la commande DRAFT ──────────────────────────────────────────
+      // Pas de vérification stock — les items ne sont pas encore choisis
+      // Pas de déduction stock — elle se fera à la transition DRAFT -> CONFIRMED
+
+      const totalAmount =
+        dto.items?.reduce(
+          (sum, item) => sum + item.quantity * item.unitPrice,
+          0,
+        ) ?? 0;
+
+      // Pas d'acompte ici — géré séparément via POST /payments/deposit
+      const order = new Order();
+      order.customerName = dto.customerName;
+      order.customerEmail = dto.customerEmail ?? '';
+      order.customerPhone = dto.customerPhone;
+      order.deliveryType = dto.deliveryType;
+      order.deliveryAddress = dto.deliveryAddress ?? '';
+      order.deliveryDate = new Date(dto.deliveryDate);
+      order.deliveryTime = dto.deliveryTime || undefined;
+      order.deliveryNotes = dto.deliveryNotes ?? '';
+      order.deliveryZone = dto.deliveryZone ?? '';
+      order.deliveryPrice = deliveryPrice;
+      order.totalAmount = totalAmount + deliveryPrice;
+      order.finalAmount = totalAmount + deliveryPrice;
+      order.discountAmount = 0;
+      order.status = OrderStatus.DRAFT;
+      order.statusHistory = [createStatusEvent(order.status)];
+      order.paymentStatus = PaymentStatus.PENDING;
+      order.orderSource = dto.orderSource;
+      order.notes = dto.notes?.trim() || undefined;
+      order.createdBy = adminId;
+      const savedOrder = await manager.save(order);
+
+      // ─── 3. Récupérer la commande complète ───────────────────────────────────
+      const finalOrder = await manager.findOne(Order, {
+        where: { id: savedOrder.id },
+      });
+
+      if (!finalOrder) {
+        throw new NotFoundException(
+          `Commande DRAFT avec ID ${savedOrder.id} introuvable`,
+        );
+      }
+
+      this.logger.log(
+        `Commande DRAFT créée: ${finalOrder.orderNumber} - ${finalOrder.customerName} - source: ${finalOrder.orderSource} - admin: ${adminId}`,
+      );
+
+      return finalOrder;
+    });
+  }
+
+  async createWalkIn(
+    dto: CreateWalkInOrderDto,
+    adminId: string,
+  ): Promise<Order> {
+    if (!dto.items?.length) {
+      throw new BadRequestException('Ajoutez au moins un article');
+    }
+    const items = dto.items;
+    return this.notifications.transaction(async (manager, notify) => {
+      // ─── 1. Prix de livraison ──────────────────────────────────────────────
+      const deliveryPrice = await this.deliveryPriceFor(manager, dto);
+
+      // ─── 2. Créer la commande directement CONFIRMED ────────────────────────
+      const { grossCents, discountCents, finalCents, receivedCents } = walkInAmounts({
+        items,
+        deliveryPrice,
+        discountAmount: dto.discountAmount,
+        paymentAmount: dto.paymentAmount,
+      });
+      const paymentStatus = paymentStatusFor(receivedCents, finalCents);
+      if (finalCents > 0 && dto.paymentStatus !== paymentStatus) {
+        throw new BadRequestException('Le montant encaissé ne correspond pas au statut du paiement');
+      }
+
+      const totalAmount = grossCents / 100;
+
+      const order = manager.create(Order, {
+        customerName: dto.customerName,
+        customerEmail: dto.customerEmail ?? '',
+        customerPhone: dto.customerPhone,
+        deliveryType: dto.deliveryType,
+        deliveryAddress: dto.deliveryAddress ?? '',
+        deliveryDate: new Date(dto.deliveryDate),
+        deliveryTime: dto.deliveryTime || undefined,
+        deliveryNotes: dto.deliveryNotes ?? '',
+        deliveryZone: dto.deliveryZone ?? '',
+        deliveryPrice,
+        totalAmount,
+        finalAmount: finalCents / 100,
+        discountAmount: discountCents / 100,
+        notes: dto.notes ?? '',
+        status: OrderStatus.CONFIRMED,
+        statusHistory: [createStatusEvent(OrderStatus.CONFIRMED)],
+        paymentStatus,
+        orderSource: dto.orderSource,
+        createdBy: adminId,
+      });
+
+      const savedOrder = await manager.save(order);
+
+      // ─── 3. Articles ───────────────────────────────────────────────────────
+      await insertSaleLines(manager, savedOrder.id, items);
+
+      // ─── 4. Déduction stock ────────────────────────────────────────────────
+      await takeOrderStock(this.stock, manager, savedOrder, notify);
+
+      // ─── 5. Paiement ───────────────────────────────────────────────────────
+      await this.payments.collectAtSale(manager, savedOrder.id, {
+        amountCents: receivedCents,
+        totalPaidCents: receivedCents,
+        status: paymentStatus,
+        method: dto.paymentMethod,
+        notes: dto.paymentNotes,
+      });
+
+      // ─── 6. Alerte ─────────────────────────────────────────────────────────
+      await notify(NotificationType.DRAFT_ORDER_CONFIRMED, {
+        orderId: savedOrder.id,
+        orderNumber: savedOrder.orderNumber,
+        customerName: savedOrder.customerName,
+        totalAmount,
+      });
+
+      return manager.findOneOrFail(Order, {
+        where: { id: savedOrder.id },
+        relations: ['items'],
+      });
+    });
+  }
+
+  async confirmDraftWithItems(
+    draftId: string,
+    dto: ConfirmDraftWithItemsDto,
+  ): Promise<Order> {
+    return this.notifications.transaction(async (manager, notify) => {
+      const draft = await manager.findOne(Order, {
+        where: { id: draftId },
+        select: {
+          id: true,
+          status: true,
+          statusHistory: true,
+          deliveryPrice: true,
+          discountAmount: true,
+          paidAmount: true,
+          orderNumber: true,
+          customerName: true,
+        },
+        loadEagerRelations: false,
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!draft) throw new NotFoundException(`Commande ${draftId} introuvable`);
+      if (draft.status !== OrderStatus.DRAFT) {
+        throw new BadRequestException(`La commande n'est pas en statut DRAFT`);
+      }
+
+      await manager
+        .createQueryBuilder()
+        .delete()
+        .from(OrderItem)
+        .where('order_id = :orderId', { orderId: draft.id })
+        .execute();
+
+      await insertSaleLines(manager, draft.id, dto.items);
+
+      const discountAmount = dto.discountAmount ?? draft.discountAmount;
+      const { totalCents, finalCents, paymentCents, paidCents } = confirmationAmounts({
+        items: dto.items,
+        deliveryPrice: draft.deliveryPrice,
+        discountAmount,
+        paidAmount: draft.paidAmount,
+        paymentAmount: dto.paymentAmount,
+      });
+      const totalAmount = totalCents / 100;
+      const paymentStatus = paymentStatusFor(paidCents, finalCents);
+
+      await manager.update(Order, draft.id, {
+        status: OrderStatus.CONFIRMED,
+        statusHistory: [
+          ...(draft.statusHistory ?? []),
+          createStatusEvent(OrderStatus.CONFIRMED),
+        ],
+        totalAmount,
+        finalAmount: finalCents / 100,
+        discountAmount,
+        paymentStatus,
+      });
+
+      await takeOrderStock(this.stock, manager, draft, notify);
+
+      await this.payments.collectAtSale(manager, draft.id, {
+        amountCents: paymentCents,
+        totalPaidCents: paidCents,
+        status: paymentStatus,
+        method: dto.paymentMethod,
+        notes: dto.paymentNotes,
+      });
+
+      await notify(NotificationType.DRAFT_ORDER_CONFIRMED, {
+        orderId: draft.id,
+        orderNumber: draft.orderNumber,
+        customerName: draft.customerName,
+        totalAmount,
+      });
+
+      return manager.findOneOrFail(Order, {
+        where: { id: draft.id },
+        relations: ['items'],
+      });
+    });
+  }
+
+  private async deliveryPriceFor(
+    manager: EntityManager,
+    { deliveryType, deliveryZone }: { deliveryType: DeliveryType; deliveryZone?: string },
+  ): Promise<number> {
+    if (deliveryType !== DeliveryType.LIVRAISON) return 0;
+    if (!deliveryZone) {
+      throw new BadRequestException('La zone de livraison est requise');
+    }
+    return this.deliveryZonesService.calculateDeliveryPrice(manager, deliveryZone);
+  }
+}

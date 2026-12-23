@@ -13,7 +13,9 @@ import {
   ForbiddenException,
   ParseUUIDPipe,
 } from '@nestjs/common';
-import { OrdersService } from './orders.service';
+import { OrderEntryService } from './order-entry.service';
+import { OrderLifecycleService } from './order-lifecycle.service';
+import { OrderQueriesService } from './order-queries.service';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { UpdateStatusDto } from './dto/update-status.dto';
 import { Order, OrderStatus } from './entities/order.entity';
@@ -26,11 +28,12 @@ import { CreateDraftOrderDto } from './dto/create-draft.dto';
 import { ApplyDiscountDto } from './dto/apply-discount.dto';
 import { ConfirmDraftWithItemsDto } from './dto/confirm-draft-with-items.dto';
 import { CreateWalkInOrderDto } from './dto/create-walk-in-order.dto';
-import { DailyPaymentsSummaryDto } from './dto/daily-payment.dto';
+import { CashJournalService } from '../payments/cash-journal.service';
+import { DailyPaymentsSummaryDto } from '../payments/dto/daily-payment.dto';
 import { OrderingEnabledGuard } from '../common/ordering-enabled.guard';
 import { RateLimit } from '../common/rate-limit/rate-limit';
 import { ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiParam, ApiQuery } from '@nestjs/swagger';
-import { AdminOrderDto, OrderStatsDto, PaginatedOrdersDto, PublicOrderDto } from './dto/order.response.dto';
+import { AdminOrderDto, PaginatedOrdersDto, PublicOrderDto } from './dto/order.response.dto';
 import { toPublicOrder } from './public-order';
 
 // ========================================
@@ -38,7 +41,10 @@ import { toPublicOrder } from './public-order';
 // ========================================
 @Controller('orders')
 export class OrdersPublicController {
-  constructor(private readonly ordersService: OrdersService) {}
+  constructor(
+    private readonly orderQueries: OrderQueriesService,
+    private readonly orderEntry: OrderEntryService,
+  ) {}
 
   @Public()
   @UseGuards(OrderingEnabledGuard)
@@ -47,7 +53,7 @@ export class OrdersPublicController {
   @HttpCode(HttpStatus.CREATED)
   @ApiCreatedResponse({ type: PublicOrderDto })
   async create(@Body() createOrderDto: CreateOrderDto): Promise<PublicOrderDto> {
-    return toPublicOrder(await this.ordersService.create(createOrderDto));
+    return toPublicOrder(await this.orderEntry.create(createOrderDto));
   }
 
   @Public()
@@ -78,7 +84,7 @@ export class OrdersPublicController {
       );
     }
 
-    const order = await this.ordersService.findByOrderNumberWithToken(
+    const order = await this.orderQueries.findByOrderNumberWithToken(
       orderNumber,
       token,
     );
@@ -110,7 +116,7 @@ export class OrdersPublicController {
       throw new ForbiddenException('Numéro de commande et email requis');
     }
 
-    const order = await this.ordersService.findByOrderNumberAndEmail(
+    const order = await this.orderQueries.findByOrderNumberAndEmail(
       orderNumber,
       email,
     );
@@ -129,7 +135,12 @@ export class OrdersPublicController {
 @Controller('admin/orders')
 @Roles(Role.ADMIN)
 export class OrdersAdminController {
-  constructor(private readonly ordersService: OrdersService) {}
+  constructor(
+    private readonly orderQueries: OrderQueriesService,
+    private readonly orderLifecycle: OrderLifecycleService,
+    private readonly orderEntry: OrderEntryService,
+    private readonly cashJournal: CashJournalService,
+  ) {}
 
   @Get()
   @ApiOperation({ summary: 'Liste paginée des commandes avec filtres' })
@@ -143,16 +154,8 @@ export class OrdersAdminController {
   @ApiQuery({ name: 'limit', required: false, type: Number, example: 10 })
   @ApiOkResponse({ type: PaginatedOrdersDto })
   findAllPaginatedOrders(@Query() dto: FindAllOrdersDto) {
-    return this.ordersService.findAllPaginated(dto);
+    return this.orderQueries.findAllPaginated(dto);
   }
-
-  @Get('stats')
-  @ApiOkResponse({ type: OrderStatsDto })
-  async getStats(): Promise<any> {
-    return this.ordersService.getStats();
-  }
-
-  // ─── Ajouter dans OrdersAdminController ──────────────────────────────────────
 
   /**
    * GET /admin/orders/daily-payments
@@ -165,22 +168,22 @@ export class OrdersAdminController {
   async getDailyPayments(
     @Query('date') date?: string,
   ): Promise<DailyPaymentsSummaryDto> {
-    return this.ordersService.getDailyPayments(date);
+    return this.cashJournal.getDailyPayments(date);
   }
 
   @Get(':id')
   @ApiOkResponse({ type: AdminOrderDto })
-  async findOne(@Param('id') id: string): Promise<Order> {
-    return this.ordersService.findOne(id);
+  async findOne(@Param('id', ParseUUIDPipe) id: string): Promise<Order> {
+    return this.orderQueries.findOne(id);
   }
 
   @Patch(':id/status')
   @ApiOkResponse({ type: AdminOrderDto })
   async updateStatus(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() updateStatusDto: UpdateStatusDto,
   ): Promise<Order> {
-    return this.ordersService.updateStatus(id, updateStatusDto);
+    return this.orderLifecycle.updateStatus(id, updateStatusDto);
   }
 
   // POST /admin/orders/:id/discount
@@ -190,13 +193,13 @@ export class OrdersAdminController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: ApplyDiscountDto,
   ) {
-    return this.ordersService.applyDiscount(id, dto);
+    return this.orderLifecycle.applyDiscount(id, dto);
   }
 
   @Post('draft')
   @ApiCreatedResponse({ type: AdminOrderDto })
   createDraft(@Body() dto: CreateDraftOrderDto, @CurrentUser('id') user: User) {
-    return this.ordersService.createDraft(dto, user.id);
+    return this.orderEntry.createDraft(dto, user.id);
   }
 
   @Post('walk-in')
@@ -205,7 +208,7 @@ export class OrdersAdminController {
     @Body() dto: CreateWalkInOrderDto,
     @CurrentUser('id') user: User,
   ) {
-    return this.ordersService.createWalkIn(dto, user.id);
+    return this.orderEntry.createWalkIn(dto, user.id);
   }
 
   @Post(':id/confirm-with-items')
@@ -214,6 +217,6 @@ export class OrdersAdminController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: ConfirmDraftWithItemsDto,
   ) {
-    return this.ordersService.confirmDraftWithItems(id, dto);
+    return this.orderEntry.confirmDraftWithItems(id, dto);
   }
 }

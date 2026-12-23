@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException, ConflictException, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { EntityManager, Repository } from 'typeorm';
 import { CreateDeliveryZoneDto, UpdateDeliveryZoneDto } from './dto/delivery-zone.dto';
 import { DeliveryZone } from './entities/delivery-zone.entity';
 
@@ -120,8 +120,9 @@ export class DeliveryZonesService {
   /**
    * Calculer le prix de livraison pour une zone donnée
    */
-  async calculateDeliveryPrice(zoneName: string): Promise<number> {
-    const zone = await this.deliveryZoneRepository.findOne({
+  async calculateDeliveryPrice(manager: EntityManager, zoneName: string): Promise<number> {
+    // Lu par la transaction de la commande : une seconde connexion bloquerait le pool
+    const zone = await manager.findOne(DeliveryZone, {
       where: { name: zoneName, isActive: true },
     });
 

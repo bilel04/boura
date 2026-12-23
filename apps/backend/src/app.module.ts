@@ -16,7 +16,7 @@ import { OrdersModule } from './orders/orders.module';
 import { ProductsModule } from './products/products.module';
 import { RedisModule } from './redis/redis.module';
 import { dataSourceOptions } from './typeorm.config';
-import { OrderPaymentsModule } from './order-payments/order-payment.module';
+import { PaymentsModule } from './payments/payments.module';
 import { EmailsModule } from './email/email.module';
 import { JobsModule } from './jobs/jobs.module';
 import { GdprModule } from './gdpr/gdpr.module';
@@ -53,7 +53,7 @@ import { RolesGuard } from './auth/guards/roles.guard';
     DeliveryZonesModule,
     DashboardModule,
     NotificationsModule,
-    OrderPaymentsModule,
+    PaymentsModule,
     EmailsModule,
     JobsModule,
     GdprModule,

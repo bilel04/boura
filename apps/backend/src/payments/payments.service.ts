@@ -1,4 +1,4 @@
-import { grossOrderAmount } from '../orders/order-amount';
+import { grossOrderAmount } from './payment-amounts';
 import {
   BadRequestException,
   Injectable,
@@ -6,7 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, Repository } from 'typeorm';
+import { DataSource, DeepPartial, EntityManager, Repository } from 'typeorm';
 import {
   OrderPayment,
   PaymentMethod,
@@ -19,9 +19,22 @@ import {
   CreateOrderPaymentDto,
 } from './dto/order-payments.dto';
 
+export interface SalePayment {
+  amountCents: number;
+  /** Total encaissé sur la commande, ce reçu compris. */
+  totalPaidCents: number;
+  status: PaymentStatus;
+  method?: PaymentMethod;
+  notes?: string;
+}
+
+/**
+ * Seul service à écrire les reçus (`order_payments`) et les montants payés des
+ * commandes.
+ */
 @Injectable()
-export class OrderPaymentsService {
-  private readonly logger = new Logger(OrderPaymentsService.name);
+export class PaymentsService {
+  private readonly logger = new Logger(PaymentsService.name);
 
   constructor(
     @InjectRepository(OrderPayment)
@@ -89,7 +102,7 @@ export class OrderPaymentsService {
         : PaymentStatus.PARTIAL;
 
       // 1. Créer le paiement — type toujours PAYMENT sur cet endpoint
-      const payment = manager.create(OrderPayment, {
+      const payment = await this.write(manager, {
         orderId,
         amount: dto.amount,
         discountAmount: dto.discountAmount ?? 0,
@@ -98,8 +111,6 @@ export class OrderPaymentsService {
         paymentStatus,
         notes: dto.notes,
       });
-
-      await manager.save(payment);
 
       // 2. Recalculer paid_amount et finalAmount depuis les agrégats DB
       const [sumResult, sumDiscounts] = await Promise.all([
@@ -161,7 +172,7 @@ export class OrderPaymentsService {
       }
 
       // 1. Créer l'acompte
-      const payment = manager.create(OrderPayment, {
+      const payment = await this.write(manager, {
         orderId,
         amount: dto.amount,
         discountAmount: 0,
@@ -170,8 +181,6 @@ export class OrderPaymentsService {
         paymentStatus: PaymentStatus.PARTIAL,
         notes: dto.notes,
       });
-
-      await manager.save(payment);
 
       // 2. Recalculer paid_amount depuis les agrégats DB
       const depositSumResult = await manager
@@ -196,7 +205,34 @@ export class OrderPaymentsService {
     });
   }
 
+  // ─── Encaisser à la vente ou à la confirmation ──────────────────────────────
+
+  /** Reçu et total payé, dans la transaction de la vente. Sans montant, rien n'est écrit. */
+  async collectAtSale(manager: EntityManager, orderId: string, sale: SalePayment): Promise<void> {
+    if (sale.amountCents <= 0) return;
+    await this.write(manager, {
+      orderId,
+      amount: sale.amountCents / 100,
+      discountAmount: 0, // La remise de commande est déjà déduite du total.
+      paymentMethod: sale.method ?? PaymentMethod.CASH,
+      // Le type découle du statut calculé côté serveur
+      paymentType: sale.status === PaymentStatus.PAID ? PaymentType.PAYMENT : PaymentType.DEPOSIT,
+      paymentStatus: sale.status,
+      notes: sale.notes,
+    });
+    await manager.update(Order, orderId, { paidAmount: sale.totalPaidCents / 100 });
+  }
+
   // ─── Helpers ─────────────────────────────────────────────────────────────────
+
+  private async write(
+    manager: EntityManager,
+    data: DeepPartial<OrderPayment>,
+  ): Promise<OrderPayment> {
+    const payment = manager.create(OrderPayment, data);
+    await manager.save(payment);
+    return payment;
+  }
 
   private async findOrderOrFail(orderId: string): Promise<Order> {
     const order = await this.ordersRepository.findOne({

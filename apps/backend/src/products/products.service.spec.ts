@@ -4,6 +4,7 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 
 import { ProductsService } from './products.service';
+import { StockService } from '../stock/stock.service';
 import { Product } from './entities/product.entity';
 import { StockMovement } from './entities/stock-movements/stock-movements.entity';
 
@@ -79,6 +80,7 @@ describe('ProductsService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ProductsService,
+        StockService,
         { provide: getRepositoryToken(Product), useValue: mockProductsRepo },
         { provide: getRepositoryToken(StockMovement), useValue: mockStockMovementsRepo },
         { provide: DataSource, useValue: mockDataSource },

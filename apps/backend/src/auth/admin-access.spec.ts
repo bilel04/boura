@@ -16,10 +16,13 @@ import { DashboardController } from "../dashboard/dashboard.controller";
 import { DashboardService } from "../dashboard/dashboard.service";
 import { NotificationsController } from "../notifications/notifications.controller";
 import { NotificationsService } from "../notifications/notifications.service";
-import { OrderPaymentsController } from "../order-payments/order-payment.controller";
-import { OrderPaymentsService } from "../order-payments/order-payment.service";
+import { CashJournalService } from "../payments/cash-journal.service";
+import { OrderPaymentsController } from "../payments/payments.controller";
+import { PaymentsService } from "../payments/payments.service";
 import { OrdersAdminController } from "../orders/orders.controller";
-import { OrdersService } from "../orders/orders.service";
+import { OrderEntryService } from "../orders/order-entry.service";
+import { OrderLifecycleService } from "../orders/order-lifecycle.service";
+import { OrderQueriesService } from "../orders/order-queries.service";
 import { ProductsAdminController } from "../products/products.controller";
 import { ProductsService } from "../products/products.service";
 import { RedisService } from "../redis/redis.service";
@@ -87,17 +90,13 @@ describe("Accès HTTP aux parcours admin", () => {
         { provide: CategoriesService, useValue: { findAll: allow } },
         { provide: ColorsService, useValue: { findAll: allow } },
         { provide: DashboardService, useValue: { getStats: allow } },
+        { provide: CashJournalService, useValue: { getDailyPayments: allow } },
         { provide: NotificationsService, useValue: { inbox: allow } },
+        { provide: OrderEntryService, useValue: { createDraft: allow, createWalkIn: allow, confirmDraftWithItems: allow } },
+        { provide: OrderQueriesService, useValue: { findAllPaginated: allow, findOne: allow } },
+        { provide: OrderLifecycleService, useValue: { updateStatus: allow } },
         {
-          provide: OrdersService,
-          useValue: {
-            findAllPaginated: allow,
-            createDraft: allow,
-            confirmDraftWithItems: allow,
-          },
-        },
-        {
-          provide: OrderPaymentsService,
+          provide: PaymentsService,
           useValue: { recordDeposit: allow, recordPayment: allow },
         },
         {
@@ -159,6 +158,17 @@ describe("Accès HTTP aux parcours admin", () => {
         .expect(successStatus);
     },
   );
+
+  // Les services sont simulés : sans contrôle à l'entrée, la requête aboutirait
+  it.each([
+    ["get", "/admin/orders/stats"],
+    ["get", "/admin/orders/pas-un-identifiant"],
+    ["patch", "/admin/orders/pas-un-identifiant/status"],
+  ] as const)("%s %s refuse un identifiant de commande mal formé", async (method, path) => {
+    await request(app.getHttpServer())[method](path)
+      .set("Authorization", `Bearer ${admin}`)
+      .expect(400);
+  });
 
   it("laisse les coordonnées de la vitrine accessibles sans session", async () => {
     await request(app.getHttpServer()).get("/shop-info").expect(200);
