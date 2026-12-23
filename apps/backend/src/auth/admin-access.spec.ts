@@ -93,8 +93,8 @@ describe("Accès HTTP aux parcours admin", () => {
         { provide: CashJournalService, useValue: { getDailyPayments: allow } },
         { provide: NotificationsService, useValue: { inbox: allow } },
         { provide: OrderEntryService, useValue: { createDraft: allow, createWalkIn: allow, confirmDraftWithItems: allow } },
-        { provide: OrderQueriesService, useValue: { findAllPaginated: allow } },
-        { provide: OrderLifecycleService, useValue: {} },
+        { provide: OrderQueriesService, useValue: { findAllPaginated: allow, findOne: allow } },
+        { provide: OrderLifecycleService, useValue: { updateStatus: allow } },
         {
           provide: PaymentsService,
           useValue: { recordDeposit: allow, recordPayment: allow },
@@ -158,6 +158,17 @@ describe("Accès HTTP aux parcours admin", () => {
         .expect(successStatus);
     },
   );
+
+  // Les services sont simulés : sans contrôle à l'entrée, la requête aboutirait
+  it.each([
+    ["get", "/admin/orders/stats"],
+    ["get", "/admin/orders/pas-un-identifiant"],
+    ["patch", "/admin/orders/pas-un-identifiant/status"],
+  ] as const)("%s %s refuse un identifiant de commande mal formé", async (method, path) => {
+    await request(app.getHttpServer())[method](path)
+      .set("Authorization", `Bearer ${admin}`)
+      .expect(400);
+  });
 
   it("laisse les coordonnées de la vitrine accessibles sans session", async () => {
     await request(app.getHttpServer()).get("/shop-info").expect(200);

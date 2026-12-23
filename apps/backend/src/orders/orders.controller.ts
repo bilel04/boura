@@ -173,14 +173,14 @@ export class OrdersAdminController {
 
   @Get(':id')
   @ApiOkResponse({ type: AdminOrderDto })
-  async findOne(@Param('id') id: string): Promise<Order> {
+  async findOne(@Param('id', ParseUUIDPipe) id: string): Promise<Order> {
     return this.orderQueries.findOne(id);
   }
 
   @Patch(':id/status')
   @ApiOkResponse({ type: AdminOrderDto })
   async updateStatus(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() updateStatusDto: UpdateStatusDto,
   ): Promise<Order> {
     return this.orderLifecycle.updateStatus(id, updateStatusDto);
