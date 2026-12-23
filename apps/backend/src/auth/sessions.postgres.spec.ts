@@ -165,6 +165,63 @@ const PASSWORD = 'Motdepasse-1!';
     expect((await call('GET', '/auth/me', { cookie: other })).status).toBe(200);
   });
 
+  /** Attend qu'une requête soit arrêtée par un verrou de la base. */
+  async function blocked() {
+    for (let attempt = 0; attempt < 100; attempt++) {
+      const [{ n }] = await db.query(
+        `SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`,
+      );
+      if (n) return;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    throw new Error('Aucune requête en attente');
+  }
+
+  it('n’ouvre pas de session avec un mot de passe changé pendant la connexion', async () => {
+    const user = await account();
+    const change = db.createQueryRunner();
+    await change.startTransaction();
+    try {
+      // Pas encore validé : la connexion lit et accepte l'ancien mot de passe
+      await change.query('UPDATE users SET password_hash = $1 WHERE id = $2', [await bcrypt.hash('Autre-1!', 4), user.id]);
+      const login = user.login();
+      await blocked();
+      await change.commitTransaction();
+
+      const response = await login;
+      expect([response.status, response.setCookie]).toEqual([401, '']);
+      expect((await db.query('SELECT count(*)::int AS n FROM sessions WHERE user_id = $1', [user.id]))[0].n).toBe(0);
+    } finally {
+      if (change.isTransactionActive) await change.rollbackTransaction();
+      await change.release();
+    }
+  });
+
+  it.each([
+    ['un changement de mot de passe', (own: string, _manager: string, _id: string) =>
+      call('PATCH', '/auth/change-password', { cookie: own, body: { currentPassword: PASSWORD, newPassword: 'Motdepasse-2!' } })],
+    ['une réinitialisation par un administrateur', (_own: string, manager: string, id: string) =>
+      call('PATCH', `/admin/users/${id}`, { cookie: manager, body: { password: 'Motdepasse-12!' } })],
+    ['une désactivation', (_own: string, manager: string, id: string) =>
+      call('DELETE', `/admin/users/${id}`, { cookie: manager })],
+  ])('n’enregistre pas %s si les sessions ne peuvent pas être fermées', async (_, change) => {
+    const manager = await (await account()).open();
+    const user = await account();
+    const cookie = await user.open();
+    const row = async () =>
+      (await db.query('SELECT password_hash, is_active FROM users WHERE id = $1', [user.id]))[0];
+    const before = await row();
+
+    await db.query(`CREATE FUNCTION panne() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE 'panne'; END $$`);
+    await db.query('CREATE TRIGGER panne BEFORE DELETE ON sessions FOR EACH ROW EXECUTE FUNCTION panne()');
+    try {
+      expect((await change(cookie, manager, user.id)).status).toBe(500);
+    } finally {
+      await db.query('DROP FUNCTION panne() CASCADE');
+    }
+    expect(await row()).toEqual(before);
+  });
+
   it('ferme les autres sessions au changement de mot de passe et renouvelle la sienne', async () => {
     const user = await account();
     const [cookie, other] = [await user.open(), await user.open()];
@@ -174,6 +231,8 @@ const PASSWORD = 'Motdepasse-1!';
     const renewed = changed.setCookie.split(';')[0];
 
     expect(renewed).not.toBe(cookie);
+    // L'ancienne API lit encore ce compteur : un retour arrière garde ses jetons coupés
+    expect((await db.query('SELECT token_version FROM users WHERE id = $1', [user.id]))[0].token_version).toBe(1);
     expect((await call('GET', '/auth/me', { cookie: renewed })).status).toBe(200);
     expect((await call('GET', '/auth/me', { cookie })).status).toBe(401);
     expect((await call('GET', '/auth/me', { cookie: other })).status).toBe(401);

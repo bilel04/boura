@@ -54,9 +54,9 @@ export class AuthController {
     }
     const release = this.loginThrottle.reserve(req, res, loginDto.email);
     try {
-      const session = await this.authService.login(loginDto);
+      const { token, ...session } = await this.authService.login(loginDto);
       release();
-      setSessionCookie(res, await this.authService.openSession(session.user.id));
+      setSessionCookie(res, token);
       return session;
     } catch (error) {
       if (!(error instanceof UnauthorizedException)) release();
@@ -93,9 +93,8 @@ export class AuthController {
     @Body() dto: ChangePasswordDto,
     @Res({ passthrough: true }) res: Response,
   ): Promise<MessageDto> {
-    await this.authService.changePassword(user.id, dto);
     // Toutes les sessions sont fermées : celle en cours repart avec un nouvel identifiant
-    setSessionCookie(res, await this.authService.openSession(user.id));
+    setSessionCookie(res, await this.authService.changePassword(user.id, dto));
     return { message: 'Mot de passe mis à jour avec succès' };
   }
 }

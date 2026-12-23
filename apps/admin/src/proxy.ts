@@ -20,5 +20,6 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.svg|.*\\.png|.*\\.jpg|.*\\.ico|.*\\.webmanifest).*)"],
+  // Aucune exception par extension : l'adresse d'une page peut en porter une (`/orders/x.png`)
+  matcher: ["/((?!_next/static|_next/image).*)"],
 };

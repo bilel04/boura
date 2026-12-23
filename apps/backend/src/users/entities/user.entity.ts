@@ -40,6 +40,14 @@ export class User {
   @Column({ default: false, name: 'must_change_password' })
   mustChangePassword!: boolean;
 
+  /**
+   * Lue par la seule version précédente de l'API : toujours incrémentée, pour qu'un
+   * retour arrière ne ranime pas ses jetons. À supprimer à la livraison suivante.
+   */
+  @Exclude()
+  @Column({ type: 'int', default: 0, name: 'token_version' })
+  tokenVersion!: number;
+
   @Column({ type: 'timestamp', nullable: true, name: 'last_login_at' })
   lastLoginAt?: Date;
 

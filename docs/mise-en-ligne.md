@@ -91,7 +91,12 @@ node scripts/recette.mjs https://api.boura.tn/api https://boura.tn https://admin
 Pour une installation qui tournait avec les jetons :
 
 1. Brancher `api.boura.tn` et `admin.boura.tn`, puis mettre à jour `FRONTEND_ADMIN_URL` et `NEXT_PUBLIC_API_URL`.
-2. **Sauvegarder la base** : la migration supprime la colonne `users.token_version`.
+2. **Sauvegarder la base** (la migration ajoute la table `sessions`).
 3. Déployer l'API puis l'admin à la suite ; entre les deux, l'admin ne fonctionne pas.
 4. Chacun se reconnecte une fois.
-5. Retirer des hébergeurs : `REFRESH_TOKEN_SECRET`, `REFRESH_TOKEN_EXPIRATION`, `JWT_EXPIRATION`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` ; dans le site admin, `API_URL`, `NEXT_PUBLIC_APP_URL`, `NEXTAUTH_URL`, `NEXTAUTH_SECRET`, `INTERNAL_API_SECRET`. Supprimer la base Upstash.
+5. **Ne rien retirer des hébergeurs à ce stade** : un retour arrière (API et admin ensemble) a besoin des anciennes variables et d'Upstash.
+
+À la livraison suivante, quand le retour arrière n'est plus utile :
+
+- Migration supprimant `users.token_version`, que la nouvelle API ne fait qu'incrémenter pour ce retour arrière.
+- Retirer des hébergeurs : `REFRESH_TOKEN_SECRET`, `REFRESH_TOKEN_EXPIRATION`, `JWT_EXPIRATION`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` ; dans le site admin, `API_URL`, `NEXT_PUBLIC_APP_URL`, `NEXTAUTH_URL`, `NEXTAUTH_SECRET`, `INTERNAL_API_SECRET`. Supprimer la base Upstash.

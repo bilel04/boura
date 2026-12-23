@@ -1782,6 +1782,12 @@ try {
 
   expect(cspViolations).toEqual([]);
 
+  // Une adresse qui ressemble à un fichier reste une page, avec la même politique
+  for (const path of ["/orders/x.png", "/orders/x.svg", "/bouquets/x.ico"]) {
+    const policy = (await fetch(origin + path)).headers.get("content-security-policy");
+    expect([path, policy?.includes("nonce-") ?? false]).toEqual([path, true]);
+  }
+
   // Un script glissé dans la page, par une faille d'affichage, ne doit pas s'exécuter
   const blocked = [];
   const probe = await openPage({}, blocked);

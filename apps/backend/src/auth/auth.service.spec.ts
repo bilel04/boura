@@ -45,7 +45,7 @@ describe('AuthService', () => {
       providers: [
         AuthService,
         { provide: getRepositoryToken(User), useValue: mockUsersRepository },
-        { provide: SessionsService, useValue: {} },
+        { provide: SessionsService, useValue: { create: () => Promise.resolve('identifiant') } },
       ],
     }).compile();
 

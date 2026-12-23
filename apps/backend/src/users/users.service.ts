@@ -119,8 +119,13 @@ export class UsersService {
       (!!rest.email && rest.email !== user.email) ||
       rest.isActive === false;
 
-    await this.usersRepository.update(id, updateData);
-    if (revokesSessions) await this.sessions.revokeAll(id);
+    if (revokesSessions) {
+      await this.sessions.revokeAll(id, (manager) =>
+        manager.update(User, id, { ...updateData, tokenVersion: () => 'token_version + 1' }),
+      );
+    } else {
+      await this.usersRepository.update(id, updateData);
+    }
 
     return this.findOne(id);
   }
@@ -129,8 +134,9 @@ export class UsersService {
     const user = await this.findOne(id);
 
     // Soft delete: mettre is_active à false
-    await this.usersRepository.update(id, { isActive: false });
-    await this.sessions.revokeAll(id);
+    await this.sessions.revokeAll(id, (manager) =>
+      manager.update(User, id, { isActive: false, tokenVersion: () => 'token_version + 1' }),
+    );
 
     return {
       message: `Utilisateur ${user.email} désactivé avec succès`,

@@ -2,8 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { createHash, randomBytes } from 'node:crypto';
 import { Subject } from 'rxjs';
-import { LessThanOrEqual, Repository } from 'typeorm';
-import { Role } from '../users/entities/user.entity';
+import { type EntityManager, LessThanOrEqual, Repository } from 'typeorm';
+import { Role, User } from '../users/entities/user.entity';
 import { Session } from './entities/session.entity';
 
 /** Une session s'éteint après 24 h sans activité, et après 30 jours dans tous les cas. */
@@ -21,6 +21,9 @@ export interface ActiveSession {
 /** Sessions fermées : une seule, ou toutes celles d'un compte. */
 export type Revocation = { sessionId: string } | { userId: string };
 
+/** Le compte tel qu'il a été vérifié : la session ne s'ouvre que s'il n'a pas changé. */
+export type VerifiedAccount = Pick<User, 'id' | 'email' | 'passwordHash'>;
+
 const digest = (token: string) => createHash('sha256').update(token).digest('hex');
 
 @Injectable()
@@ -33,20 +36,36 @@ export class SessionsService {
     private readonly sessions: Repository<Session>,
   ) {}
 
-  /** Rend l'identifiant à poser dans le cookie ; il n'est conservé nulle part. */
-  async create(userId: string): Promise<string> {
+  /**
+   * Rend l'identifiant à poser dans le cookie ; il n'est conservé nulle part.
+   * `null` si le compte a été désactivé ou modifié depuis sa vérification.
+   */
+  async create(account: VerifiedAccount): Promise<string | null> {
     const now = Date.now();
     await this.sessions.delete({ expiresAt: LessThanOrEqual(new Date(now)) });
     await this.sessions.delete({ lastSeenAt: LessThanOrEqual(new Date(now - SESSION_IDLE_MS)) });
 
     const token = randomBytes(32).toString('base64url');
-    await this.sessions.insert({
-      tokenHash: digest(token),
-      userId,
-      lastSeenAt: new Date(now),
-      expiresAt: new Date(now + SESSION_MAX_AGE_MS),
+    const opened = await this.sessions.manager.transaction(async (manager) => {
+      // Verrou partagé : une modification en cours du compte est attendue, puis relue
+      const current = await manager.findOne(User, {
+        where: { id: account.id },
+        lock: { mode: 'pessimistic_read' },
+      });
+      const unchanged =
+        current?.isActive &&
+        current.passwordHash === account.passwordHash &&
+        current.email === account.email;
+      if (!unchanged) return false;
+      await manager.insert(Session, {
+        tokenHash: digest(token),
+        userId: account.id,
+        lastSeenAt: new Date(now),
+        expiresAt: new Date(now + SESSION_MAX_AGE_MS),
+      });
+      return true;
     });
-    return token;
+    return opened ? token : null;
   }
 
   /** La session de cet identifiant, avec le compte tel qu'il est en base. */
@@ -70,8 +89,16 @@ export class SessionsService {
     this.revoked$.next({ sessionId });
   }
 
-  async revokeAll(userId: string): Promise<void> {
-    await this.sessions.delete({ userId });
+  /**
+   * Applique `change` au compte et ferme toutes ses sessions : les deux, ou rien.
+   * `change` doit écrire la ligne du compte avant tout : ce verrou retient les
+   * connexions en cours jusqu'à la validation.
+   */
+  async revokeAll(userId: string, change: (manager: EntityManager) => Promise<unknown>): Promise<void> {
+    await this.sessions.manager.transaction(async (manager) => {
+      await change(manager);
+      await manager.delete(Session, { userId });
+    });
     this.revoked$.next({ userId });
   }
 
