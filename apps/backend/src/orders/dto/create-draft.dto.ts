@@ -4,6 +4,7 @@ import {
   IsArray,
   IsBoolean,
   IsUUID,
+  MaxLength,
   IsDateString,
   IsEmail,
   IsEnum,
@@ -17,22 +18,49 @@ import {
 import { DeliveryType, OrderSource } from '../entities/order.entity';
 import { OrderItemDto } from './create-order.dto';
 import { TIME_PATTERN } from '../../slots/dto/slot.dto';
+import { BuyerPhone, LocalPhone, LowerEmail } from '../../common/phone';
 
 export class CreateDraftOrderDto {
   // ─── Coordonnées client ────────────────────────────────────────────────────
 
   @IsString()
   @IsNotEmpty()
+  @MaxLength(100)
   customerName!: string;
 
-  @IsEmail()
+  @LowerEmail()
   @IsOptional()
+  @ValidateIf((o: { customerEmail?: string }) => o.customerEmail !== '')
+  @IsEmail()
   customerEmail?: string; // optionnel — client peut donner juste son téléphone
 
-  @Matches(/^\d{2}\s?\d{3}\s?\d{3}$/, {
-    message: 'Format téléphone invalide. Ex: 23 345 678',
-  })
+  @BuyerPhone()
   customerPhone!: string;
+
+  // ─── Cadeau ────────────────────────────────────────────────────────────────
+
+  @IsOptional()
+  @IsBoolean()
+  isGift?: boolean;
+
+  @ValidateIf((o: CreateDraftOrderDto) => !!o.isGift && o.deliveryType === DeliveryType.LIVRAISON)
+  @IsString()
+  @IsNotEmpty({ message: 'Indiquez le nom de la personne qui reçoit' })
+  @MaxLength(100)
+  recipientName?: string;
+
+  @ValidateIf((o: CreateDraftOrderDto) => !!o.isGift && (o.deliveryType === DeliveryType.LIVRAISON || !!o.recipientPhone))
+  @LocalPhone()
+  recipientPhone?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(300, { message: 'Le mot de la carte ne dépasse pas 300 caractères' })
+  cardMessage?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  cardAnonymous?: boolean;
 
   // ─── Livraison ─────────────────────────────────────────────────────────────
 

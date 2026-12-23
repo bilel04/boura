@@ -23,6 +23,13 @@ export class GdprDeliveryDto {
   zone!: string | null;
 }
 
+export class GdprGiftDto {
+  recipientName!: string | null;
+  recipientPhone!: string | null;
+  cardMessage!: string | null;
+  anonymous!: boolean;
+}
+
 export class GdprAmountsDto {
   total!: number;
   discount!: number;
@@ -52,6 +59,9 @@ export class GdprOrderDto {
 
   customer!: GdprCustomerDto;
   delivery!: GdprDeliveryDto;
+
+  @ApiProperty({ type: () => GdprGiftDto, nullable: true })
+  gift!: GdprGiftDto | null;
   amounts!: GdprAmountsDto;
   items!: GdprItemDto[];
   notes!: string | null;

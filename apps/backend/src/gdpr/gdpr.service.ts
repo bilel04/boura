@@ -118,6 +118,14 @@ export class GdprService implements OnModuleInit {
           notes: order.deliveryNotes ?? null,
           zone: order.deliveryZone ?? null,
         },
+        gift: order.isGift
+          ? {
+              recipientName: order.recipientName ?? null,
+              recipientPhone: order.recipientPhone ?? null,
+              cardMessage: order.cardMessage ?? null,
+              anonymous: order.cardAnonymous,
+            }
+          : null,
         amounts: {
           total: order.totalAmount,
           discount: order.discountAmount,

@@ -37,7 +37,7 @@ export class OrderConfirmationJob implements OnModuleInit {
     if (!order || order.status === OrderStatus.CANCELLED) return;
 
     // Remises de commande et de paiement : ce qui sépare les lignes du total
-    const discountCents = Math.round((order.totalAmount + order.deliveryPrice - order.finalAmount) * 100);
+    const discountCents = Math.round((order.totalAmount - order.finalAmount) * 100);
 
     const clientUrl = primaryOrigin(this.configService.get<string>('FRONTEND_CLIENT_URL'));
     await this.emailService.sendOrderConfirmation(
@@ -51,7 +51,7 @@ export class OrderConfirmationJob implements OnModuleInit {
           unitPrice: item.unitPrice,
           subtotal: item.subtotal,
         })),
-        totalAmount: order.totalAmount,
+        itemsAmount: Math.round((order.totalAmount - order.deliveryPrice) * 100) / 100,
         deliveryPrice: order.deliveryPrice,
         discountAmount: Math.max(0, discountCents) / 100,
         finalAmount: order.finalAmount,

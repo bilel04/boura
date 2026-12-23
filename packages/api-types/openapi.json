@@ -5593,7 +5593,8 @@
             "format": "uuid"
           },
           "productName": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 200
           },
           "quantity": {
             "type": "number",
@@ -5626,13 +5627,16 @@
             "format": "uuid"
           },
           "bouquetName": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 200
           },
           "bouquetImage": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 500
           },
           "customComposition": {
             "minItems": 1,
+            "maxItems": 50,
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/CustomCompositionItemDto"
@@ -5640,7 +5644,8 @@
           },
           "quantity": {
             "type": "number",
-            "minimum": 1
+            "minimum": 1,
+            "maximum": 100
           },
           "unitPrice": {
             "type": "number",
@@ -5657,16 +5662,38 @@
       "CreateOrderDto": {
         "type": "object",
         "properties": {
+          "clientRequestId": {
+            "type": "string",
+            "format": "uuid"
+          },
           "customerName": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 100
           },
           "customerEmail": {
             "type": "string",
+            "maxLength": 254,
             "format": "email"
           },
           "customerPhone": {
+            "type": "string"
+          },
+          "isGift": {
+            "type": "boolean"
+          },
+          "recipientName": {
             "type": "string",
-            "pattern": "^\\d{2}\\s?\\d{3}\\s?\\d{3}$"
+            "maxLength": 100
+          },
+          "recipientPhone": {
+            "type": "string"
+          },
+          "cardMessage": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "cardAnonymous": {
+            "type": "boolean"
           },
           "deliveryType": {
             "type": "string",
@@ -5676,7 +5703,8 @@
             ]
           },
           "deliveryAddress": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 300
           },
           "deliveryDate": {
             "type": "string"
@@ -5686,13 +5714,16 @@
             "format": "uuid"
           },
           "deliveryNotes": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 500
           },
           "deliveryZone": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 100
           },
           "items": {
             "minItems": 1,
+            "maxItems": 30,
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/PublicOrderItemDto"
@@ -5700,6 +5731,7 @@
           }
         },
         "required": [
+          "clientRequestId",
           "customerName",
           "customerEmail",
           "customerPhone",
@@ -5895,6 +5927,24 @@
             "type": "string",
             "nullable": true
           },
+          "isGift": {
+            "type": "boolean"
+          },
+          "recipientName": {
+            "type": "string",
+            "nullable": true
+          },
+          "recipientPhone": {
+            "type": "string",
+            "nullable": true
+          },
+          "cardMessage": {
+            "type": "string",
+            "nullable": true
+          },
+          "cardAnonymous": {
+            "type": "boolean"
+          },
           "deliveryTime": {
             "type": "string",
             "nullable": true
@@ -5963,6 +6013,8 @@
           "customerName",
           "customerEmail",
           "customerPhone",
+          "isGift",
+          "cardAnonymous",
           "deliveryPrice",
           "totalAmount",
           "discountAmount",
@@ -5987,6 +6039,9 @@
             "type": "string"
           },
           "note": {
+            "type": "string"
+          },
+          "by": {
             "type": "string"
           }
         },
@@ -6052,6 +6107,24 @@
             "type": "string",
             "nullable": true
           },
+          "isGift": {
+            "type": "boolean"
+          },
+          "recipientName": {
+            "type": "string",
+            "nullable": true
+          },
+          "recipientPhone": {
+            "type": "string",
+            "nullable": true
+          },
+          "cardMessage": {
+            "type": "string",
+            "nullable": true
+          },
+          "cardAnonymous": {
+            "type": "boolean"
+          },
           "deliveryTime": {
             "type": "string",
             "nullable": true
@@ -6107,6 +6180,20 @@
             "format": "date-time",
             "type": "string"
           },
+          "stockTakenAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "closedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "clientRequestId": {
+            "type": "string",
+            "nullable": true
+          },
           "refundedAmount": {
             "type": "number"
           },
@@ -6157,6 +6244,8 @@
           "customerName",
           "customerEmail",
           "customerPhone",
+          "isGift",
+          "cardAnonymous",
           "deliveryPrice",
           "totalAmount",
           "discountAmount",
@@ -6594,13 +6683,16 @@
             "format": "uuid"
           },
           "bouquetName": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 200
           },
           "bouquetImage": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 500
           },
           "customComposition": {
             "minItems": 1,
+            "maxItems": 50,
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/CustomCompositionItemDto"
@@ -6608,7 +6700,8 @@
           },
           "quantity": {
             "type": "number",
-            "minimum": 1
+            "minimum": 1,
+            "maximum": 100
           },
           "unitPrice": {
             "type": "number",
@@ -6629,15 +6722,32 @@
         "type": "object",
         "properties": {
           "customerName": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 100
           },
           "customerEmail": {
             "type": "string",
             "format": "email"
           },
           "customerPhone": {
+            "type": "string"
+          },
+          "isGift": {
+            "type": "boolean"
+          },
+          "recipientName": {
             "type": "string",
-            "pattern": "^\\d{2}\\s?\\d{3}\\s?\\d{3}$"
+            "maxLength": 100
+          },
+          "recipientPhone": {
+            "type": "string"
+          },
+          "cardMessage": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "cardAnonymous": {
+            "type": "boolean"
           },
           "deliveryType": {
             "type": "string",
@@ -6701,15 +6811,32 @@
         "type": "object",
         "properties": {
           "customerName": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 100
           },
           "customerEmail": {
             "type": "string",
             "format": "email"
           },
           "customerPhone": {
+            "type": "string"
+          },
+          "isGift": {
+            "type": "boolean"
+          },
+          "recipientName": {
             "type": "string",
-            "pattern": "^\\d{2}\\s?\\d{3}\\s?\\d{3}$"
+            "maxLength": 100
+          },
+          "recipientPhone": {
+            "type": "string"
+          },
+          "cardMessage": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "cardAnonymous": {
+            "type": "boolean"
           },
           "deliveryType": {
             "enum": [
@@ -8028,6 +8155,32 @@
           "token"
         ]
       },
+      "GdprGiftDto": {
+        "type": "object",
+        "properties": {
+          "recipientName": {
+            "type": "string",
+            "nullable": true
+          },
+          "recipientPhone": {
+            "type": "string",
+            "nullable": true
+          },
+          "cardMessage": {
+            "type": "string",
+            "nullable": true
+          },
+          "anonymous": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "recipientName",
+          "recipientPhone",
+          "cardMessage",
+          "anonymous"
+        ]
+      },
       "GdprCustomerDto": {
         "type": "object",
         "properties": {
@@ -8162,6 +8315,14 @@
               }
             ]
           },
+          "gift": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GdprGiftDto"
+              }
+            ]
+          },
           "source": {
             "allOf": [
               {
@@ -8199,6 +8360,7 @@
         "required": [
           "status",
           "paymentStatus",
+          "gift",
           "source",
           "orderNumber",
           "customer",

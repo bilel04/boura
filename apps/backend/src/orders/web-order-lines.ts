@@ -13,6 +13,8 @@ import { OrderItem, ProductType } from './entities/order-item.entity';
 export async function buildWebOrderLines(
   manager: EntityManager,
   items: OrderItemDto[],
+  /** Le stock ne compte que pour une livraison le jour même : les autres seront réassorties. */
+  checkToday: boolean,
 ): Promise<{ lines: OrderItem[]; sameDayAllowed: boolean }> {
   const bouquetIds = items.flatMap(item => item.bouquetId ? [item.bouquetId] : []);
   const productIds = items.flatMap(item =>
@@ -30,7 +32,7 @@ export async function buildWebOrderLines(
   const demand = new Map<string, number>();
   const checkStock = (product: Product, quantity: number) => {
     const required = (demand.get(product.id) ?? 0) + quantity;
-    if (required > product.stockQuantity) {
+    if (checkToday && required > product.stockQuantity) {
       throw new BadRequestException(`Stock insuffisant pour ${product.name}`);
     }
     demand.set(product.id, required);

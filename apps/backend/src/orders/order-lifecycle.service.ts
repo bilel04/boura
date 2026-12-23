@@ -49,6 +49,7 @@ export class OrderLifecycleService {
           paidAmount: true,
           refundedAmount: true,
           refundPending: true,
+          stockTakenAt: true,
         },
         loadEagerRelations: false,
         lock: { mode: 'pessimistic_write' },
@@ -59,12 +60,17 @@ export class OrderLifecycleService {
       }
       let notes = updateStatusDto.notes;
       let refundPending = false;
+      let stockTakenAt = current.stockTakenAt ?? null;
       if (newStatus === OrderStatus.CONFIRMED) {
         // Une réservation sans article ne réserve aucun stock et vaut zéro
         if ((await manager.count(OrderItem, { where: { orderId: id } })) === 0) {
           throw new BadRequestException('Ajoutez au moins un article avant de confirmer la commande');
         }
+      }
+      // Les fleurs sortent quand l'atelier commence, une seule fois
+      if (newStatus === OrderStatus.PREPARING && !stockTakenAt) {
         await takeOrderStock(this.stock, manager, current, notify);
+        stockTakenAt = new Date();
       }
       if (newStatus === OrderStatus.CANCELLED) {
         // Avant préparation les tiges sont intactes ; ensuite, seul l'admin le sait
@@ -78,6 +84,7 @@ export class OrderLifecycleService {
           notes = [notes, 'Stock non remis (perte)'].filter(Boolean).join(' — ');
         } else {
           await this.stock.returnForOrder(manager, current);
+          stockTakenAt = null;
         }
 
         const owed = refundableCents(current);
@@ -114,10 +121,14 @@ export class OrderLifecycleService {
       }
       await manager.update(Order, id, {
         status: newStatus,
+        stockTakenAt,
+        ...(newStatus === OrderStatus.CANCELLED || newStatus === OrderStatus.DELIVERED
+          ? { closedAt: new Date() }
+          : {}),
         ...(newStatus === OrderStatus.CANCELLED ? { refundPending } : {}),
         statusHistory: [
           ...(current.statusHistory ?? []),
-          createStatusEvent(newStatus, notes),
+          createStatusEvent(newStatus, notes, userId),
         ],
       });
       const alert = {

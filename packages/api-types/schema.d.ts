@@ -1858,10 +1858,17 @@ export interface components {
             unitPrice: number;
         };
         CreateOrderDto: {
+            /** Format: uuid */
+            clientRequestId: string;
             customerName: string;
             /** Format: email */
             customerEmail: string;
             customerPhone: string;
+            isGift?: boolean;
+            recipientName?: string;
+            recipientPhone?: string;
+            cardMessage?: string;
+            cardAnonymous?: boolean;
             /** @enum {string} */
             deliveryType: "MAGASIN" | "LIVRAISON";
             deliveryAddress?: string;
@@ -1916,6 +1923,11 @@ export interface components {
             customerEmail: string;
             customerPhone: string;
             deliveryAddress?: string | null;
+            isGift: boolean;
+            recipientName?: string | null;
+            recipientPhone?: string | null;
+            cardMessage?: string | null;
+            cardAnonymous: boolean;
             deliveryTime?: string | null;
             slotId?: string | null;
             slotStart?: string | null;
@@ -1938,6 +1950,7 @@ export interface components {
             status: components["schemas"]["OrderStatus"];
             changedAt: string;
             note?: string;
+            by?: string;
         };
         AdminOrderDto: {
             deliveryType: components["schemas"]["DeliveryType"];
@@ -1953,6 +1966,11 @@ export interface components {
             customerEmail: string;
             customerPhone: string;
             deliveryAddress?: string | null;
+            isGift: boolean;
+            recipientName?: string | null;
+            recipientPhone?: string | null;
+            cardMessage?: string | null;
+            cardAnonymous: boolean;
             deliveryTime?: string | null;
             slotId?: string | null;
             slotStart?: string | null;
@@ -1970,6 +1988,11 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt?: string;
+            /** Format: date-time */
+            stockTakenAt?: string | null;
+            /** Format: date-time */
+            closedAt?: string | null;
+            clientRequestId?: string | null;
             refundedAmount: number;
             refundPending: boolean;
             refundClosedReason?: string | null;
@@ -2096,6 +2119,11 @@ export interface components {
             /** Format: email */
             customerEmail?: string;
             customerPhone: string;
+            isGift?: boolean;
+            recipientName?: string;
+            recipientPhone?: string;
+            cardMessage?: string;
+            cardAnonymous?: boolean;
             /** @enum {string} */
             deliveryType: "MAGASIN" | "LIVRAISON";
             deliveryAddress?: string;
@@ -2116,6 +2144,11 @@ export interface components {
             /** Format: email */
             customerEmail?: string;
             customerPhone: string;
+            isGift?: boolean;
+            recipientName?: string;
+            recipientPhone?: string;
+            cardMessage?: string;
+            cardAnonymous?: boolean;
             /** @enum {string} */
             deliveryType: "MAGASIN" | "LIVRAISON";
             deliveryAddress?: string;
@@ -2480,6 +2513,12 @@ export interface components {
         DownloadExportDto: {
             token: string;
         };
+        GdprGiftDto: {
+            recipientName: string | null;
+            recipientPhone: string | null;
+            cardMessage: string | null;
+            anonymous: boolean;
+        };
         GdprCustomerDto: {
             name: string;
             email: string;
@@ -2511,6 +2550,7 @@ export interface components {
         GdprOrderDto: {
             status: components["schemas"]["OrderStatus"];
             paymentStatus: components["schemas"]["PaymentStatus"];
+            gift: components["schemas"]["GdprGiftDto"] | null;
             source: components["schemas"]["OrderSource"];
             orderNumber: string;
             customer: components["schemas"]["GdprCustomerDto"];

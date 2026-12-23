@@ -211,12 +211,12 @@ postgres('Contrat : réponses réelles sur PostgreSQL', () => {
 
     const online = await call('POST', '/orders', {
       anonymous: true,
-      body: { ...customer, slotId: slot.id, ...delivery, customerEmail: 'amal@boura.test', items: [line, custom] },
+      body: { ...customer, slotId: slot.id, clientRequestId: randomUUID(), ...delivery, customerEmail: 'amal@boura.test', items: [line, custom] },
     });
     // Retrait au magasin, comme l'envoie le site : ni zone ni adresse
     await call('POST', '/orders', {
       anonymous: true,
-      body: { ...customer, slotId: slot.id, deliveryType: 'MAGASIN', customerEmail: 'retrait@boura.test', items: [line] },
+      body: { ...customer, slotId: slot.id, clientRequestId: randomUUID(), deliveryType: 'MAGASIN', customerEmail: 'retrait@boura.test', items: [line] },
     });
     const draft = await call('POST', '/admin/orders/draft', {
       body: { ...customer, ...delivery, orderSource: 'PHONE', notes: 'Cliente fidèle' },

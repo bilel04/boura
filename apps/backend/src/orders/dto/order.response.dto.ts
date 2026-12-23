@@ -33,6 +33,7 @@ export class OrderStatusEventDto {
 
   changedAt!: string;
   note?: string;
+  by?: string;
 }
 
 /** Commande vue par son client : ni notes internes ni auteur. */
@@ -48,6 +49,11 @@ export class PublicOrderDto {
   deliveryType!: DeliveryType;
 
   deliveryAddress?: string | null;
+  isGift!: boolean;
+  recipientName?: string | null;
+  recipientPhone?: string | null;
+  cardMessage?: string | null;
+  cardAnonymous!: boolean;
 
   @ApiProperty({ type: String, format: 'date' })
   deliveryDate!: Date;
@@ -81,6 +87,9 @@ export class PublicOrderDto {
 }
 
 export class AdminOrderDto extends PublicOrderDto {
+  stockTakenAt?: Date | null;
+  closedAt?: Date | null;
+  clientRequestId?: string | null;
   refundedAmount!: number;
   refundPending!: boolean;
   refundClosedReason?: string | null;

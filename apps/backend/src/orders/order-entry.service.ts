@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   Logger,
   NotFoundException,
@@ -19,6 +20,9 @@ import { CreateDraftOrderDto } from './dto/create-draft.dto';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { CreateWalkInOrderDto } from './dto/create-walk-in-order.dto';
 import { OrderItem } from './entities/order-item.entity';
+import { orderFingerprint } from './order-fingerprint';
+import { isTunisian } from '../common/phone';
+import { shopDay } from '../common/shop-day';
 import { DeliveryType, Order, OrderSource, OrderStatus } from './entities/order.entity';
 import { PaymentStatus } from './enums/payment-status.enum';
 import { takeOrderStock } from './order-stock';
@@ -26,6 +30,21 @@ import { confirmationAmounts, walkInAmounts } from './order-amounts';
 import { insertSaleLines } from './sale-lines';
 import { createStatusEvent } from './status-history';
 import { buildWebOrderLines } from './web-order-lines';
+
+/** Un retrait ou un achat pour soi ne garde rien sur un destinataire. */
+function giftFields(dto: {
+  isGift?: boolean; recipientName?: string; recipientPhone?: string;
+  cardMessage?: string; cardAnonymous?: boolean;
+}) {
+  if (!dto.isGift) return { isGift: false, cardAnonymous: false };
+  return {
+    isGift: true,
+    recipientName: dto.recipientName?.trim() || null,
+    recipientPhone: dto.recipientPhone || null,
+    cardMessage: dto.cardMessage?.trim() || null,
+    cardAnonymous: !!dto.cardAnonymous,
+  };
+}
 
 const quantityOf = (items: { quantity: number }[]) =>
   items.reduce((sum, item) => sum + item.quantity, 0);
@@ -47,9 +66,34 @@ export class OrderEntryService {
   async create(createOrderDto: CreateOrderDto): Promise<Order> {
     // Lus avant la transaction : une seconde connexion pendant celle-ci bloquerait le pool
     const rules = await this.slots.bookingRules();
+    const { clientRequestId, ...content } = createOrderDto;
+    const fingerprint = orderFingerprint(content);
+    const gift = giftFields(createOrderDto);
+    if (
+      createOrderDto.deliveryType === DeliveryType.LIVRAISON &&
+      !gift.isGift && !isTunisian(createOrderDto.customerPhone)
+    ) {
+      throw new BadRequestException('Pour une livraison, indiquez un numéro tunisien à joindre');
+    }
     return this.notifications.transaction(async (manager, notify) => {
+      // Deux envois du même identifiant passent l'un après l'autre
+      await manager.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [clientRequestId]);
+      const previous = await manager.findOne(Order, {
+        where: { clientRequestId },
+        select: { id: true, clientRequestHash: true },
+        loadEagerRelations: false,
+      });
+      if (previous) {
+        if (previous.clientRequestHash !== fingerprint) {
+          throw new ConflictException('Cette commande a déjà été envoyée avec un autre contenu');
+        }
+        return manager.findOneOrFail(Order, { where: { id: previous.id }, relations: ['items'] });
+      }
+
       const deliveryPrice = await this.deliveryPriceFor(manager, createOrderDto);
-      const { lines, sameDayAllowed } = await buildWebOrderLines(manager, createOrderDto.items);
+      const { lines, sameDayAllowed } = await buildWebOrderLines(
+        manager, createOrderDto.items, createOrderDto.deliveryDate === shopDay(),
+      );
       const slot = await this.slots.reserve(
         manager,
         {
@@ -60,7 +104,8 @@ export class OrderEntryService {
         },
         { web: true, sameDayAllowed, rules },
       );
-      const totalAmount = lines.reduce((sum, line) => sum + line.subtotal, 0);
+      const totalAmount =
+        Math.round((lines.reduce((sum, line) => sum + line.subtotal, 0) + deliveryPrice) * 100) / 100;
 
       // 2. Créer la commande
       const order = manager.create(Order, {
@@ -77,7 +122,10 @@ export class OrderEntryService {
         deliveryZone: createOrderDto.deliveryZone ?? '',
         deliveryPrice,
         totalAmount,
-        finalAmount: totalAmount + deliveryPrice,
+        finalAmount: totalAmount,
+        ...gift,
+        clientRequestId,
+        clientRequestHash: fingerprint,
         status: OrderStatus.PENDING,
         statusHistory: [createStatusEvent(OrderStatus.PENDING)],
         paymentStatus: PaymentStatus.PENDING,
@@ -142,6 +190,7 @@ export class OrderEntryService {
       order.customerPhone = dto.customerPhone;
       order.deliveryType = dto.deliveryType;
       order.deliveryAddress = dto.deliveryAddress ?? '';
+      Object.assign(order, giftFields(dto));
       order.deliveryDate = new Date(dto.deliveryDate);
       order.deliveryTime = slot?.slotStart ?? (dto.deliveryTime || undefined);
       Object.assign(order, slot);
@@ -152,7 +201,7 @@ export class OrderEntryService {
       order.finalAmount = totalAmount + deliveryPrice;
       order.discountAmount = 0;
       order.status = OrderStatus.DRAFT;
-      order.statusHistory = [createStatusEvent(order.status)];
+      order.statusHistory = [createStatusEvent(order.status, undefined, adminId)];
       order.paymentStatus = PaymentStatus.PENDING;
       order.orderSource = dto.orderSource;
       order.notes = dto.notes?.trim() || undefined;
@@ -211,6 +260,7 @@ export class OrderEntryService {
         customerPhone: dto.customerPhone,
         deliveryType: dto.deliveryType,
         deliveryAddress: dto.deliveryAddress ?? '',
+        ...giftFields(dto),
         deliveryDate: new Date(dto.deliveryDate),
         deliveryTime: slot?.slotStart ?? (dto.deliveryTime || undefined),
         ...slot,
@@ -222,7 +272,7 @@ export class OrderEntryService {
         discountAmount: discountCents / 100,
         notes: dto.notes ?? '',
         status: OrderStatus.CONFIRMED,
-        statusHistory: [createStatusEvent(OrderStatus.CONFIRMED)],
+        statusHistory: [createStatusEvent(OrderStatus.CONFIRMED, undefined, adminId)],
         paymentStatus,
         orderSource: dto.orderSource,
         createdBy: adminId,
@@ -235,6 +285,7 @@ export class OrderEntryService {
 
       // ─── 4. Déduction stock ────────────────────────────────────────────────
       await takeOrderStock(this.stock, manager, savedOrder, notify);
+      await manager.update(Order, savedOrder.id, { stockTakenAt: new Date() });
 
       // ─── 5. Paiement ───────────────────────────────────────────────────────
       await this.payments.collectAtSale(manager, savedOrder.id, {
@@ -328,15 +379,13 @@ export class OrderEntryService {
         status: OrderStatus.CONFIRMED,
         statusHistory: [
           ...(draft.statusHistory ?? []),
-          createStatusEvent(OrderStatus.CONFIRMED),
+          createStatusEvent(OrderStatus.CONFIRMED, undefined, adminId),
         ],
         totalAmount,
         finalAmount: finalCents / 100,
         discountAmount,
         paymentStatus,
       });
-
-      await takeOrderStock(this.stock, manager, draft, notify);
 
       await this.payments.collectAtSale(manager, draft.id, {
         amountCents: paymentCents,
