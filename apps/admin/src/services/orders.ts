@@ -185,4 +185,7 @@ export const refundsService = {
     const { data } = await api.post(`${ENDPOINTS.REFUNDS(orderId)}/${refundId}/void`, { reason });
     return data;
   },
+  async close(orderId: string, reason: string): Promise<void> {
+    await api.post(`${ENDPOINTS.REFUNDS(orderId)}/close`, { reason });
+  },
 };

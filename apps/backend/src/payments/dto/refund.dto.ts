@@ -36,3 +36,6 @@ export class VoidRefundDto {
   @MaxLength(500)
   reason!: string;
 }
+
+/** Même exigence qu'une correction : un motif. */
+export class CloseRefundDto extends VoidRefundDto {}

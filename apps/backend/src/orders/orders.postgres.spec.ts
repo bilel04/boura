@@ -1114,12 +1114,12 @@ postgres('Confirmation sur PostgreSQL', () => {
       await expect(cancel({ refundChoice: 'NONE', refundReason: '  ' })).rejects.toThrow('ce que devient l’argent');
       expect((await reload(order.id)).status).toBe(OrderStatus.CONFIRMED);
 
-      await cancel({ refundChoice: 'NOW', refundReason: 'Fleurs indisponibles' });
+      await cancel({ refundChoice: 'NOW', refundAmount: 60, refundReason: 'Fleurs indisponibles', refundHandedTo: 'Son frère' });
       expect(await reload(order.id)).toMatchObject({ refundedAmount: 60, refundPending: false });
       const journal = await cashJournal().getDailyPayments();
       expect(journal.orders.find((o) => o.id === order.id)).toMatchObject({ remainingAmount: 0 });
       expect(journal.refunds.find((r) => r.orderId === order.id)).toMatchObject({
-        reason: 'Fleurs indisponibles', createdBy: userId,
+        reason: 'Fleurs indisponibles', createdBy: userId, handedTo: 'Son frère',
       });
     });
 
@@ -1161,6 +1161,55 @@ postgres('Confirmation sur PostgreSQL', () => {
       const old = await refund(order.id, 10);
       await db.query(`UPDATE order_refunds SET refunded_at = refunded_at - interval '1 day' WHERE id = $1`, [old.id]);
       await expect(paymentsService().voidRefund(order.id, old.id, 'Trop tard', userId)).rejects.toThrow('le jour même');
+    });
+
+    const cancelAs = (orderId: string, refundChoice: 'NOW' | 'LATER' | 'NONE', refundAmount?: number) =>
+      lifecycle.updateStatus(orderId, {
+        status: OrderStatus.CANCELLED, refundChoice, refundAmount, refundReason: 'Motif',
+      }, userId);
+
+    it('ne remet pas « à rembourser » une commande dont la boutique ne rend rien', async () => {
+      const order = await paidSale();
+      await cancelAs(order.id, 'NONE');
+      const entry = await refund(order.id, 10);
+      await paymentsService().voidRefund(order.id, entry.id, 'Erreur', userId);
+      expect(await reload(order.id)).toMatchObject({ refundPending: false, refundedAmount: 0 });
+    });
+
+    it('remet à rendre un « rendu maintenant » annulé', async () => {
+      const order = await paidSale();
+      await cancelAs(order.id, 'NOW', 60);
+      const [entry] = await paymentsService().findRefunds(order.id);
+      await paymentsService().voidRefund(order.id, entry.id, 'Erreur', userId);
+      expect(await reload(order.id)).toMatchObject({ refundPending: true, refundedAmount: 0 });
+    });
+
+    it('garde le solde dû d’une commande livrée payée en partie', async () => {
+      const order = await paidSale(OrderStatus.DELIVERED);
+      await db.manager.update(Order, order.id, { finalAmount: 100, paymentStatus: PaymentStatus.PARTIAL });
+      await refund(order.id, 60);
+      expect(await reload(order.id)).toMatchObject({ refundedAmount: 60, paymentStatus: PaymentStatus.PARTIAL });
+    });
+
+    it('n’inscrit pas en caisse un montant que la personne n’a pas vu', async () => {
+      const order = await paidSale();
+      await expect(cancelAs(order.id, 'NOW')).rejects.toThrow('vérifiez avant de confirmer');
+      await expect(cancelAs(order.id, 'NOW', 40)).rejects.toThrow('60.00 TND');
+      await expect(cancelAs(order.id, 'NONE', 40)).rejects.toThrow('60.00 TND');
+      expect(await reload(order.id)).toMatchObject({ status: OrderStatus.CONFIRMED, refundedAmount: 0 });
+    });
+
+    it('clôt sans rien rendre une commande « à rembourser », et l’annulation d’écriture la rouvre', async () => {
+      const order = await paidSale();
+      await cancelAs(order.id, 'LATER');
+      const entry = await refund(order.id, 20);
+      await paymentsService().closeRefund(order.id, 'Accord avec le client', userId);
+      expect(await reload(order.id)).toMatchObject({
+        refundPending: false, refundClosedReason: 'Accord avec le client', refundClosedBy: userId,
+      });
+      await expect(paymentsService().closeRefund(order.id, 'Encore', userId)).rejects.toThrow('à rembourser');
+      await paymentsService().voidRefund(order.id, entry.id, 'Erreur', userId);
+      expect(await reload(order.id)).toMatchObject({ refundPending: true, refundClosedReason: null });
     });
   });
 });

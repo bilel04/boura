@@ -129,7 +129,7 @@ Une table à part, plutôt que des montants négatifs dans `order_payments` : le
 - Annuler une commande payée sans choisir le sort de l'argent est refusé, par l'API comme par l'écran.
 - Les lignes de caisse d'une commande déjà annulée réapparaissent à leur date.
 
-**Précision de développement.** Seule une commande livrée ou annulée se rembourse : sur une commande en cours, le total encaissé resterait « payé ». C4 ouvrira le cas du mandat trop élevé.
+**Précision de développement.** Seule une commande livrée ou annulée se rembourse : sur une commande en cours, le total encaissé resterait « payé ». C4 ouvrira le cas du mandat trop élevé. Une commande « à rembourser » peut être close sans (autre) remboursement, avec un motif. Avec « rendu maintenant », le montant affiché est vérifié avant d'être inscrit en caisse.
 
 **À annoncer à la boutique.** Les journaux passés peuvent changer : des encaissements masqués y reviennent.
 

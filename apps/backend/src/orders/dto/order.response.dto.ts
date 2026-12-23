@@ -80,6 +80,9 @@ export class PublicOrderDto {
 export class AdminOrderDto extends PublicOrderDto {
   refundedAmount!: number;
   refundPending!: boolean;
+  refundClosedReason?: string | null;
+  refundClosedBy?: string | null;
+  refundClosedAt?: Date | null;
   notes?: string | null;
   discountNotes?: string | null;
   createdBy?: string | null;

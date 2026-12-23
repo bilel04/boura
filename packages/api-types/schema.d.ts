@@ -1045,6 +1045,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/orders/{orderId}/refunds/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["OrderRefundsController_close"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/media/upload": {
         parameters: {
             query?: never;
@@ -1785,6 +1801,10 @@ export interface components {
             updatedAt?: string;
             refundedAmount: number;
             refundPending: boolean;
+            refundClosedReason?: string | null;
+            refundClosedBy?: string | null;
+            /** Format: date-time */
+            refundClosedAt?: string | null;
             notes?: string | null;
             discountNotes?: string | null;
             createdBy?: string | null;
@@ -1868,6 +1888,8 @@ export interface components {
             /** @enum {string} */
             refundChoice?: "NOW" | "LATER" | "NONE";
             refundReason?: string;
+            refundAmount?: number;
+            refundHandedTo?: string;
         };
         ApplyDiscountDto: {
             discountAmount: number;
@@ -2142,6 +2164,9 @@ export interface components {
             closes?: boolean;
         };
         VoidRefundDto: {
+            reason: string;
+        };
+        CloseRefundDto: {
             reason: string;
         };
         UploadedFileResponseDto: {
@@ -4186,6 +4211,29 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["RefundDto"];
                 };
+            };
+        };
+    };
+    OrderRefundsController_close: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CloseRefundDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

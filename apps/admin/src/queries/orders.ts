@@ -18,6 +18,10 @@ export const dashboardKeys = {
   dailyPayments: (date?: string) => [...dashboardKeys.all, "daily-payments", date] as const,
 };
 
+export const refundKeys = {
+  byOrder: (orderId: string) => ["refunds", orderId] as const,
+};
+
 export const orderKeys = {
   all: ["orders"] as const,
   list: (filters: OrderFilters) => [...orderKeys.all, "list", filters] as const,
@@ -84,6 +88,12 @@ export function useUpdateOrderStatus(orderId: string) {
       // Invalidate list to reflect new status
       queryClient.invalidateQueries({ queryKey: orderKeys.all });
       queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
+      // « Rendu maintenant » vient d'écrire un remboursement
+      queryClient.invalidateQueries({ queryKey: refundKeys.byOrder(orderId) });
+    },
+    // Refus : la fiche a pu changer (encaissement d'un collègue)
+    onError: () => {
+      queryClient.invalidateQueries({ queryKey: orderKeys.detail(orderId) });
     },
   });
 }

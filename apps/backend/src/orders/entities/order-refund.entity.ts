@@ -38,6 +38,10 @@ export class OrderRefund {
   @Column({ type: 'timestamp', name: 'refunded_at', default: () => 'CURRENT_TIMESTAMP' })
   refundedAt!: Date;
 
+  /** L'argent était à rendre quand l'écriture a été faite : l'annuler le remet à rendre. */
+  @Column({ name: 'was_pending', type: 'boolean', default: false })
+  wasPending!: boolean;
+
   @Column({ type: 'timestamp', name: 'voided_at', nullable: true })
   voidedAt?: Date | null;
 

@@ -1,7 +1,7 @@
 import { orderPaymentsService, ordersService, refundsService } from "@/services/orders";
 import type { ApplyDiscountDto, CreateDepositDto, CreateOrderPaymentDto, CreateRefundDto, Order, OrderPayment, Refund } from "@/types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { dashboardKeys, orderKeys } from "./orders";
+import { dashboardKeys, orderKeys, refundKeys } from "./orders";
 
 export const paymentKeys = {
   all: ["payments"] as const,
@@ -51,10 +51,6 @@ export function useApplyDiscount(orderId: string) {
   });
 }
 
-export const refundKeys = {
-  byOrder: (orderId: string) => ["refunds", orderId] as const,
-};
-
 export function useOrderRefunds(orderId: string) {
   return useQuery<Refund[]>({
     queryKey: refundKeys.byOrder(orderId),
@@ -85,6 +81,14 @@ export function useCancelRefund(orderId: string) {
   const refresh = useRefreshAfterRefund(orderId);
   return useMutation<Refund, Error, { refundId: string; reason: string }>({
     mutationFn: ({ refundId, reason }) => refundsService.cancel(orderId, refundId, reason),
+    onSettled: refresh,
+  });
+}
+
+export function useCloseRefund(orderId: string) {
+  const refresh = useRefreshAfterRefund(orderId);
+  return useMutation<void, Error, string>({
+    mutationFn: (reason) => refundsService.close(orderId, reason),
     onSettled: refresh,
   });
 }

@@ -1,14 +1,7 @@
-import {
-  Body,
-  Controller,
-  Get,
-  Param,
-  ParseUUIDPipe,
-  Post,
-} from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Post, HttpCode, HttpStatus } from '@nestjs/common';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { User } from '../users/entities/user.entity';
-import { CreateRefundDto, VoidRefundDto } from './dto/refund.dto';
+import { CreateRefundDto, VoidRefundDto, CloseRefundDto } from './dto/refund.dto';
 import { RefundDto } from './dto/refund.response.dto';
 import { toRefundDto } from './to-refund-dto';
 
@@ -19,7 +12,7 @@ import {
 } from './dto/order-payments.dto';
 import { PaymentsService } from './payments.service';
 import { Role } from 'src/users/entities/user.entity';
-import { ApiCreatedResponse, ApiOkResponse } from '@nestjs/swagger';
+import { ApiCreatedResponse, ApiOkResponse, ApiNoContentResponse } from '@nestjs/swagger';
 import { OrderPaymentDto } from './dto/order-payment.response.dto';
 
 @Controller('admin/orders/:orderId/payments')
@@ -87,5 +80,16 @@ export class OrderRefundsController {
     @CurrentUser() user: User,
   ): Promise<RefundDto> {
     return toRefundDto(await this.paymentsService.voidRefund(orderId, refundId, dto.reason, user.id));
+  }
+
+  @Post('close')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiNoContentResponse()
+  async close(
+    @Param('orderId', ParseUUIDPipe) orderId: string,
+    @Body() dto: CloseRefundDto,
+    @CurrentUser() user: User,
+  ): Promise<void> {
+    await this.paymentsService.closeRefund(orderId, dto.reason, user.id);
   }
 }

@@ -3005,6 +3005,39 @@
         ]
       }
     },
+    "/api/admin/orders/{orderId}/refunds/close": {
+      "post": {
+        "operationId": "OrderRefundsController_close",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CloseRefundDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "OrderRefunds"
+        ]
+      }
+    },
     "/api/media/upload": {
       "post": {
         "operationId": "MediaController_uploadFile",
@@ -5647,6 +5680,19 @@
           "refundPending": {
             "type": "boolean"
           },
+          "refundClosedReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "refundClosedBy": {
+            "type": "string",
+            "nullable": true
+          },
+          "refundClosedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
           "notes": {
             "type": "string",
             "nullable": true
@@ -6030,6 +6076,13 @@
           "refundReason": {
             "type": "string",
             "maxLength": 500
+          },
+          "refundAmount": {
+            "type": "number"
+          },
+          "refundHandedTo": {
+            "type": "string",
+            "maxLength": 120
           }
         },
         "required": [
@@ -6977,6 +7030,18 @@
         ]
       },
       "VoidRefundDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "CloseRefundDto": {
         "type": "object",
         "properties": {
           "reason": {

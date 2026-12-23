@@ -1,4 +1,5 @@
-import { IsEnum, IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsEnum, IsIn, IsOptional, IsString, MaxLength, IsNumber } from 'class-validator';
+import { Transform } from 'class-transformer';
 import { OrderStatus } from '../entities/order.entity';
 
 export class UpdateStatusDto {
@@ -27,4 +28,16 @@ export class UpdateStatusDto {
   @IsString()
   @MaxLength(500)
   refundReason?: string;
+
+  /** Montant affiché à la personne qui annule : refusé s'il a changé depuis. Exigé avec NOW. */
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  refundAmount?: number;
+
+  /** Avec NOW : qui a reçu l'argent, si ce n'est pas l'acheteur. */
+  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  refundHandedTo?: string;
 }

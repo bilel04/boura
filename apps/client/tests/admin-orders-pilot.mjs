@@ -1158,7 +1158,7 @@ try {
   expect(statusRequests).toEqual([
     { status: "PREPARING", notes: "Préparer avant 16 h" },
     { status: "CANCELLED", notes: "Annulation demandée par la cliente", stockDisposition: "RETURN",
-      refundChoice: "LATER", refundReason: "Cliente absente" },
+      refundChoice: "LATER", refundReason: "Cliente absente", refundAmount: 110 },
   ]);
 
   await page.setViewportSize({ width: 1280, height: 1000 });

@@ -41,6 +41,8 @@ export interface RefundEntry {
   handedTo?: string | null;
   createdBy?: string | null;
   closes?: boolean;
+  /** Remboursement fait en annulant la commande : l'argent devient dû à cet instant. */
+  cancelling?: boolean;
 }
 
 const cents = (amount: number) => Math.round(amount * 100);
@@ -298,14 +300,18 @@ export class PaymentsService {
       handedTo: entry.handedTo || null,
       requestId: entry.requestId,
       createdBy: entry.createdBy ?? null,
+      wasPending: entry.cancelling || order.refundPending,
     }));
     const refundedCents = cents(order.refundedAmount ?? 0) + entry.amountCents;
     const nothingLeft = entry.amountCents === available;
+    // Une commande livrée payée en partie doit encore son solde : elle n'est pas « remboursée »
+    const settled = entry.cancelling || order.status === OrderStatus.CANCELLED
+      || paymentStatusFor(cents(order.paidAmount), cents(order.finalAmount)) === PaymentStatus.PAID;
     await manager.update(Order, order.id, {
       refundedAmount: refundedCents / 100,
       refundPending: order.refundPending && !nothingLeft && !entry.closes,
       // Le reste à payer ne bouge pas : un remboursement n'efface pas un encaissement
-      ...(nothingLeft ? { paymentStatus: PaymentStatus.REFUNDED } : {}),
+      ...(nothingLeft && settled ? { paymentStatus: PaymentStatus.REFUNDED } : {}),
     });
     this.logger.log(`Remboursement — commande ${order.orderNumber} — ${entry.amountCents / 100} TND`);
     return refund;
@@ -325,11 +331,32 @@ export class PaymentsService {
       const refundedCents = Math.max(0, cents(order.refundedAmount) - cents(refund.amount));
       await manager.update(Order, order.id, {
         refundedAmount: refundedCents / 100,
-        // Sur une commande annulée, l'argent est de nouveau à rendre
-        refundPending: order.status === OrderStatus.CANCELLED,
+        // On revient à la situation d'avant l'écriture : une commande sur laquelle
+        // la boutique avait choisi de ne rien rendre ne redevient pas « à rembourser »
+        refundPending: order.refundPending || refund.wasPending,
+        ...(refund.wasPending
+          ? { refundClosedReason: null, refundClosedBy: null, refundClosedAt: null }
+          : {}),
         paymentStatus: paymentStatusFor(cents(order.paidAmount), cents(order.finalAmount)),
       });
       return manager.findOneByOrFail(OrderRefund, { id: refund.id });
+    });
+  }
+
+  /** La boutique ne rendra rien de plus : sort la commande de « à rembourser », avec un motif. */
+  async closeRefund(orderId: string, reason: string, userId: string): Promise<void> {
+    await this.dataSource.transaction(async (manager) => {
+      const order = await this.lockOrder(manager, orderId);
+      if (!order.refundPending) {
+        throw new BadRequestException("Cette commande n'est pas à rembourser");
+      }
+      await manager.update(Order, orderId, {
+        refundPending: false,
+        refundClosedReason: reason,
+        refundClosedBy: userId,
+        refundClosedAt: new Date(),
+      });
+      this.logger.log(`Clôture sans remboursement — commande ${order.orderNumber}`);
     });
   }
 

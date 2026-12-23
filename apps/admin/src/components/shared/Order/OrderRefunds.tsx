@@ -3,7 +3,7 @@
 import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api/axios";
 import { formatDate, formatPrice } from "@/lib/format";
-import { useCancelRefund, useOrderRefunds, useRefund } from "@/queries/payments";
+import { useCancelRefund, useCloseRefund, useOrderRefunds, useRefund } from "@/queries/payments";
 import type { Order, Refund } from "@/types";
 import { useRef, useState } from "react";
 import type { FormEvent, RefObject } from "react";
@@ -38,7 +38,9 @@ function RefundDialog({
   triggerRef: RefObject<HTMLButtonElement | null>;
   onClose: () => void;
 }) {
-  const available = refundableCents(order);
+  // Figé à l'ouverture : après une réponse perdue, la fiche rechargée ne doit pas
+  // empêcher de renvoyer la même saisie
+  const [available] = useState(() => refundableCents(order));
   const [amount, setAmount] = useState((available / 100).toFixed(2));
   const [reason, setReason] = useState("");
   const [handedTo, setHandedTo] = useState("");
@@ -233,6 +235,72 @@ function RefundRow({ orderId, refund }: { orderId: string; refund: Refund }) {
   );
 }
 
+function CloseRefund({ orderId }: { orderId: string }) {
+  const [asking, setAsking] = useState(false);
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState("");
+  const close = useCloseRefund(orderId);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    try {
+      await close.mutateAsync(reason.trim());
+      toast.success("Commande clôturée sans autre remboursement");
+    } catch (cause) {
+      setError(message(cause));
+    }
+  }
+
+  if (!asking) {
+    return (
+      <Button
+        type="button"
+        variant="outline"
+        className="min-h-11 rounded-full"
+        onClick={() => setAsking(true)}
+      >
+        Clore sans rembourser
+      </Button>
+    );
+  }
+
+  return (
+    <form onSubmit={submit} className="grid w-full gap-2">
+      <label className="grid gap-1.5 text-sm font-medium">
+        Pourquoi ne plus rien rendre ?
+        <input
+          className={field}
+          required
+          maxLength={500}
+          value={reason}
+          onChange={(event) => setReason(event.target.value)}
+          disabled={close.isPending}
+        />
+      </label>
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" className="min-h-11 rounded-full" disabled={close.isPending}>
+          Clore la commande
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-11 rounded-full"
+          onClick={() => setAsking(false)}
+          disabled={close.isPending}
+        >
+          Garder à rembourser
+        </Button>
+      </div>
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+    </form>
+  );
+}
+
 export function OrderRefunds({ order }: { readonly order: Order }) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -242,7 +310,9 @@ export function OrderRefunds({ order }: { readonly order: Order }) {
     refundableCents(order) > 0;
   const rows = refunds.data ?? [];
 
-  if (!canRefund && rows.length === 0 && !refunds.isError) return null;
+  if (!canRefund && !open && rows.length === 0 && !refunds.isError && !order.refundClosedReason) {
+    return null;
+  }
 
   return (
     <div className="space-y-2 border-t pt-3">
@@ -256,6 +326,12 @@ export function OrderRefunds({ order }: { readonly order: Order }) {
           Remboursé · {formatPrice(order.refundedAmount)}
         </p>
       )}
+      {order.refundClosedReason && (
+        <p className="break-words text-sm text-muted-foreground">
+          Clôturée sans autre remboursement : {order.refundClosedReason}
+        </p>
+      )}
+      {order.refundPending && <CloseRefund orderId={order.id} />}
       {canRefund && (
         <Button
           ref={trigger}

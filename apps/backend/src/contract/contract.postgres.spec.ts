@@ -236,6 +236,9 @@ postgres('Contrat : réponses réelles sur PostgreSQL', () => {
       params: { orderId: online.id, refundId: refund.id }, body: { reason: 'Erreur de saisie' },
     });
     await call('GET', '/admin/orders/{orderId}/refunds', { params: { orderId: online.id } });
+    await call('POST', '/admin/orders/{orderId}/refunds/close', {
+      params: { orderId: online.id }, body: { reason: 'Accord' },
+    });
     await call('GET', '/admin/orders', { query: '?refundPending=true' });
 
     await call('GET', '/admin/orders');

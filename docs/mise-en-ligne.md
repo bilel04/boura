@@ -103,6 +103,6 @@ Pour une installation qui tournait avec les jetons :
 
 ## Remboursements (lot 3, C1)
 
-- Jouer la migration `CreateRefunds` après une sauvegarde : elle n'ajoute que des colonnes et une table.
+- Jouer les migrations `CreateRefunds` et `RefundCorrections` après une sauvegarde : elles n'ajoutent que des colonnes et une table.
 - Déployer l'API puis l'admin à la suite : l'ancien admin ne sait pas demander le sort de l'argent à l'annulation d'une commande payée, l'API la refuse.
 - **Prévenir la boutique** : des journaux de caisse passés peuvent changer, les encaissements des commandes annulées y reviennent. Si l'argent a été rendu à l'époque, rien ne l'enregistre : un remboursement saisi aujourd'hui serait daté d'aujourd'hui.

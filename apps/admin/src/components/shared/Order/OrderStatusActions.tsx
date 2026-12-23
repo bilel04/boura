@@ -34,6 +34,7 @@ export function OrderStatusActions({ order }: { readonly order: Order }) {
   const [stockDisposition, setStockDisposition] = useState<"RETURN" | "LOSS">();
   const [refundChoice, setRefundChoice] = useState<"NOW" | "LATER" | "NONE">();
   const [refundReason, setRefundReason] = useState("");
+  const [refundHandedTo, setRefundHandedTo] = useState("");
   const locked = useRef(false);
   const cancelTrigger = useRef<HTMLButtonElement>(null);
   const available = STATUS_TRANSITIONS[order.status];
@@ -55,6 +56,7 @@ export function OrderStatusActions({ order }: { readonly order: Order }) {
     setStockDisposition(undefined);
     setRefundChoice(undefined);
     setRefundReason("");
+    setRefundHandedTo("");
     setError("");
   }
 
@@ -74,6 +76,11 @@ export function OrderStatusActions({ order }: { readonly order: Order }) {
         refundChoice: status === "CANCELLED" && owed > 0 ? refundChoice : undefined,
         refundReason:
           status === "CANCELLED" && owed > 0 ? refundReason.trim() : undefined,
+        refundAmount: status === "CANCELLED" && owed > 0 ? owed / 100 : undefined,
+        refundHandedTo:
+          status === "CANCELLED" && owed > 0 && refundChoice === "NOW"
+            ? refundHandedTo.trim() || undefined
+            : undefined,
       });
       setConfirmCancel(false);
       setStatusNotes("");
@@ -224,6 +231,17 @@ export function OrderStatusActions({ order }: { readonly order: Order }) {
                     {label}
                   </label>
                 ))}
+                {refundChoice === "NOW" && (
+                  <label className="mb-2 grid gap-1.5 font-medium">
+                    Remis à, si ce n’est pas l’acheteur (facultatif)
+                    <input
+                      className="min-h-11 w-full rounded-lg border border-herbier-field bg-background px-3 py-2"
+                      maxLength={120}
+                      value={refundHandedTo}
+                      onChange={(event) => setRefundHandedTo(event.target.value)}
+                    />
+                  </label>
+                )}
                 <label className="grid gap-1.5 font-medium">
                   Motif
                   <input

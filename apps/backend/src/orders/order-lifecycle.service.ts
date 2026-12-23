@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, ConflictException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { PaymentsService, refundableCents } from '../payments/payments.service';
 import { DataSource } from 'typeorm';
@@ -86,12 +86,22 @@ export class OrderLifecycleService {
               'Cette commande est payée : indiquez ce que devient l’argent, avec un motif',
             );
           }
+          // Un encaissement a pu arriver depuis l'ouverture de l'écran : on n'inscrit
+          // jamais en caisse une somme que la personne n'a pas vue
+          const seen = updateStatusDto.refundAmount;
+          if ((choice === 'NOW' && seen === undefined) || (seen !== undefined && Math.round(seen * 100) !== owed)) {
+            throw new ConflictException(
+              `Le montant encaissé est de ${(owed / 100).toFixed(2)} TND : vérifiez avant de confirmer`,
+            );
+          }
           if (choice === 'NOW') {
             await this.payments.writeRefund(manager, current, {
               amountCents: owed,
               reason,
               requestId: randomUUID(),
               createdBy: userId,
+              handedTo: updateStatusDto.refundHandedTo,
+              cancelling: true,
             });
           }
           refundPending = choice === 'LATER';
