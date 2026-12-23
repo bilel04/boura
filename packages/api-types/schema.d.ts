@@ -2433,6 +2433,7 @@ export interface components {
         };
         CalendarDayDto: {
             date: string;
+            closed: boolean;
             slots: components["schemas"]["CalendarSlotDto"][];
         };
         CloseDayDto: {
@@ -4586,6 +4587,7 @@ export interface operations {
             query: {
                 type: "MAGASIN" | "LIVRAISON";
                 quantity: number;
+                bouquets?: string;
                 from: string;
                 to: string;
             };

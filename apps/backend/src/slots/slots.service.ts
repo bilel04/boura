@@ -1,10 +1,12 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { DataSource, EntityManager } from 'typeorm';
+import { Between, DataSource, EntityManager, In } from 'typeorm';
+import { Bouquet } from '../bouquets/entities/bouquet.entity';
 import { shopDay } from '../common/shop-day';
 import { DeliveryType } from '../orders/entities/order.entity';
 import { SettingsService } from '../settings/settings.service';
 import type { AvailabilityQueryDto, CreateSlotDto, SetSlotDayDto, SlotRangeDto, UpdateSlotDto } from './dto/slot.dto';
 import type { AvailableSlotDto, CalendarDayDto, ClosedDayDto, SlotDto, WeekSlotDto } from './dto/slot.response.dto';
+import { ClosedDate } from './entities/closed-date.entity';
 import { DeliverySlot } from './entities/delivery-slot.entity';
 import { SlotDay } from './entities/slot-day.entity';
 import { addDays, type BookingRules, type Refusal, REMAINING_SHOWN_UP_TO, toHourMinute, webRefusal, weekdayOf } from './slot-rules';
@@ -78,11 +80,14 @@ export class SlotsService {
   async reserve(manager: EntityManager, request: SlotRequest, channel: SlotChannel): Promise<ReservedSlot> {
     const { slotId, date, type } = request;
     const slot = await manager.findOne(DeliverySlot, { where: { id: slotId } });
-    if (!slot?.isActive) throw new BadRequestException('Ce créneau n’existe pas');
+    if (!slot) throw new BadRequestException('Ce créneau n’existe pas');
+    // Une commande qui garde sa place n'est pas bloquée par un créneau retiré depuis
+    const keeping = await this.holds(manager, request);
+    if (!slot.isActive && !keeping) throw new BadRequestException('Ce créneau n’existe pas');
     if (weekdayOf(date) !== slot.weekday) {
       throw new BadRequestException('Ce créneau ne correspond pas à la date choisie');
     }
-    if (!fits(type, slot)) {
+    if (!fits(type, slot) && !keeping) {
       throw new BadRequestException('Ce créneau ne propose pas ce mode de remise');
     }
     if (channel.web) {
@@ -98,7 +103,9 @@ export class SlotsService {
       where: { slotId, date },
       lock: { mode: 'pessimistic_write' },
     });
-    const capacity = day.capacity ?? slot.capacity;
+    // Lu après le verrou : une fermeture en cours est alors visible
+    const closed = await manager.existsBy(ClosedDate, { date });
+    const capacity = closed ? 0 : (day.capacity ?? slot.capacity);
     const taken = (await this.takenPlaces(manager, date, date, request.excludeOrderId)).get(`${date} ${slotId}`) ?? 0;
     if (taken + Math.max(1, request.quantity) > capacity && (channel.web || !channel.overbook)) {
       throw new ConflictException(
@@ -117,12 +124,12 @@ export class SlotsService {
     const last = addDays(today, rules.horizonDays);
     const to = query.to > last ? last : query.to;
     const days = await this.days(from, to);
+    const sameDayAllowed = await this.allSameDay(query.bouquets);
     const result: AvailableSlotDto[] = [];
     for (const { date, slots } of days) {
       for (const { slot, capacity, taken } of slots) {
-        // La règle « tous les bouquets sont livrables aujourd'hui » est vérifiée à la commande
         if (!slot.isActive || !fits(query.type, slot) || capacity <= 0) continue;
-        if (webRefusal(date, slot.startTime, rules, true)) continue;
+        if (webRefusal(date, slot.startTime, rules, sameDayAllowed)) continue;
         const remaining = Math.max(0, capacity - taken);
         result.push({
           date,
@@ -169,8 +176,9 @@ export class SlotsService {
 
   async calendar({ from, to }: SlotRangeDto): Promise<CalendarDayDto[]> {
     const days = await this.days(from, to);
-    return days.map(({ date, slots }) => ({
+    return days.map(({ date, closed, slots }) => ({
       date,
+      closed,
       slots: slots
         // Un créneau désactivé reste visible tant qu'il porte des commandes
         .filter(({ slot, taken }) => slot.isActive || taken > 0)
@@ -197,14 +205,17 @@ export class SlotsService {
     return (await this.calendar({ from: date, to: date }))[0];
   }
 
-  /** Ferme tous les créneaux d'une date, et liste les commandes qu'elle porte déjà. */
+  /** Ferme une date, et liste les commandes qu'elle porte déjà. */
   async closeDay(date: string, note?: string): Promise<ClosedDayDto> {
     return this.dataSource.transaction(async (manager) => {
-      const slots = await manager.find(DeliverySlot, {
-        where: { weekday: weekdayOf(date) },
-        order: { startTime: 'ASC' },
-      });
-      for (const slot of slots) await this.saveDay(manager, slot.id, date, 0, note);
+      // Attend les réservations en cours sur cette date, pour les lister
+      await manager.query(
+        `INSERT INTO slot_days (slot_id, date)
+         SELECT id, $1::date FROM delivery_slots WHERE weekday = $2
+         ON CONFLICT (slot_id, date) DO UPDATE SET note = slot_days.note`,
+        [date, weekdayOf(date)],
+      );
+      await manager.save(ClosedDate, { date, note: note || null });
       const orders = await manager.query<
         { id: string; order_number: string; customer_name: string; customer_phone: string; delivery_time: string | null }[]
       >(
@@ -227,7 +238,7 @@ export class SlotsService {
   }
 
   async reopenDay(date: string): Promise<void> {
-    await this.dataSource.manager.update(SlotDay, { date }, { capacity: null, note: null });
+    await this.dataSource.manager.delete(ClosedDate, { date });
   }
 
   private async saveDay(
@@ -238,6 +249,23 @@ export class SlotsService {
        ON CONFLICT (slot_id, date) DO UPDATE SET capacity = EXCLUDED.capacity, note = EXCLUDED.note`,
       [slotId, date, capacity, note || null],
     );
+  }
+
+  private async holds(manager: EntityManager, { excludeOrderId, slotId, date }: SlotRequest): Promise<boolean> {
+    if (!excludeOrderId) return false;
+    const rows = await manager.query<unknown[]>(
+      'SELECT 1 FROM orders WHERE id = $1 AND slot_id = $2 AND delivery_date = $3',
+      [excludeOrderId, slotId, date],
+    );
+    return rows.length > 0;
+  }
+
+  /** Vrai sans liste : la règle est de toute façon revérifiée à la commande. */
+  private async allSameDay(bouquets?: string): Promise<boolean> {
+    if (!bouquets) return true;
+    const ids = [...new Set(bouquets.split(','))];
+    const count = await this.dataSource.manager.countBy(Bouquet, { id: In(ids), sameDayDelivery: true });
+    return count === ids.length;
   }
 
   private async find(id: string): Promise<DeliverySlot> {
@@ -276,21 +304,25 @@ export class SlotsService {
     if (to < from) return [];
     if (to > addDays(from, MAX_RANGE_DAYS)) throw new BadRequestException('Période trop longue');
     const manager = this.dataSource.manager;
-    const [slots, exceptions, taken] = await Promise.all([
+    const [slots, exceptions, closedDates, taken] = await Promise.all([
       manager.find(DeliverySlot, { order: { startTime: 'ASC' } }),
       manager.createQueryBuilder(SlotDay, 'day').where('day.date BETWEEN :from AND :to', { from, to }).getMany(),
+      manager.findBy(ClosedDate, { date: Between(from, to) }),
       this.takenPlaces(manager, from, to),
     ]);
+    const closedSet = new Set(closedDates.map(({ date }) => date));
     const byDay = new Map(exceptions.map((day) => [`${day.date} ${day.slotId}`, day]));
     const result = [];
     for (let date = from; date <= to; date = addDays(date, 1)) {
+      const closed = closedSet.has(date);
       result.push({
         date,
+        closed,
         slots: slots
           .filter((slot) => slot.weekday === weekdayOf(date))
           .map((slot) => {
             const day = byDay.get(`${date} ${slot.id}`);
-            return { slot, day, capacity: day?.capacity ?? slot.capacity, taken: taken.get(`${date} ${slot.id}`) ?? 0 };
+            return { slot, day, capacity: closed ? 0 : (day?.capacity ?? slot.capacity), taken: taken.get(`${date} ${slot.id}`) ?? 0 };
           }),
       });
     }

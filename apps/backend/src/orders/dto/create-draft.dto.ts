@@ -16,7 +16,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { DeliveryType, OrderSource } from '../entities/order.entity';
-import { OrderItemDto } from './create-order.dto';
+import { isGiven, OrderItemDto } from './create-order.dto';
 import { TIME_PATTERN } from '../../slots/dto/slot.dto';
 import { BuyerPhone, LocalPhone, LowerEmail } from '../../common/phone';
 
@@ -43,7 +43,7 @@ export class CreateDraftOrderDto {
   @IsBoolean()
   isGift?: boolean;
 
-  @ValidateIf((o: CreateDraftOrderDto) => !!o.isGift && o.deliveryType === DeliveryType.LIVRAISON)
+  @ValidateIf((o: CreateDraftOrderDto) => !!o.isGift && (o.deliveryType === DeliveryType.LIVRAISON || isGiven(o.recipientName)))
   @IsString()
   @IsNotEmpty({ message: 'Indiquez le nom de la personne qui reçoit' })
   @MaxLength(100)

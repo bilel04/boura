@@ -43,6 +43,7 @@ export class CalendarSlotDto {
 
 export class CalendarDayDto {
   date!: string;
+  closed!: boolean;
   slots!: CalendarSlotDto[];
 }
 

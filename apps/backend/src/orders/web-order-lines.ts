@@ -4,6 +4,7 @@ import { Bouquet, BouquetStatus } from '../bouquets/entities/bouquet.entity';
 import { Product } from '../products/entities/product.entity';
 import { CustomCompositionItemDto, OrderItemDto } from './dto/create-order.dto';
 import { OrderItem, ProductType } from './entities/order-item.entity';
+import { reservedStock } from './order-stock';
 
 /**
  * Articles d'une commande en ligne. Les prix viennent du catalogue : celui que
@@ -14,7 +15,7 @@ export async function buildWebOrderLines(
   manager: EntityManager,
   items: OrderItemDto[],
   /** Le stock ne compte que pour une livraison le jour même : les autres seront réassorties. */
-  checkToday: boolean,
+  today: string | null,
 ): Promise<{ lines: OrderItem[]; sameDayAllowed: boolean }> {
   const bouquetIds = items.flatMap(item => item.bouquetId ? [item.bouquetId] : []);
   const productIds = items.flatMap(item =>
@@ -29,10 +30,11 @@ export async function buildWebOrderLines(
   }) : [];
   const bouquetMap = new Map(bouquets.map(bouquet => [bouquet.id, bouquet]));
   const productMap = new Map(products.map(product => [product.id, product]));
-  const demand = new Map<string, number>();
+  // Ce que l'atelier doit encore préparer aujourd'hui n'est plus à vendre
+  const demand = today ? await reservedStock(manager, today) : new Map<string, number>();
   const checkStock = (product: Product, quantity: number) => {
     const required = (demand.get(product.id) ?? 0) + quantity;
-    if (checkToday && required > product.stockQuantity) {
+    if (today && required > product.stockQuantity) {
       throw new BadRequestException(`Stock insuffisant pour ${product.name}`);
     }
     demand.set(product.id, required);

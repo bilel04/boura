@@ -5,6 +5,9 @@ import { DeliveryType } from '../../orders/entities/order.entity';
 export const DATE_PATTERN = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 export const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 
+const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+const UUID_LIST = new RegExp(`^${UUID}(,${UUID}){0,29}$`, 'i');
+
 export class SlotRangeDto {
   @Matches(DATE_PATTERN, { message: 'Date attendue au format AAAA-MM-JJ' })
   from!: string;
@@ -22,6 +25,11 @@ export class AvailabilityQueryDto extends SlotRangeDto {
   @Min(1)
   @Max(100)
   quantity!: number;
+
+  /** Identifiants du panier, séparés par des virgules : décide des créneaux du jour. */
+  @IsOptional()
+  @Matches(UUID_LIST, { message: 'Liste de bouquets invalide' })
+  bouquets?: string;
 }
 
 export class CreateSlotDto {

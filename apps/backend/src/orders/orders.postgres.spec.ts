@@ -40,6 +40,7 @@ import { OrderLifecycleService } from './order-lifecycle.service';
 import { OrderQueriesService } from './order-queries.service';
 import { OrderEntryService } from './order-entry.service';
 import { OrderRetentionService } from './order-retention.service';
+import { buildWebOrderLines } from './web-order-lines';
 import { SlotsService } from '../slots/slots.service';
 import { DeliverySlot } from '../slots/entities/delivery-slot.entity';
 import { addDays, weekdayOf } from '../slots/slot-rules';
@@ -1246,6 +1247,33 @@ postgres('Confirmation sur PostgreSQL', () => {
     });
   });
 
+  describe('stock promis pour aujourd’hui', () => {
+    it('ne revend pas les fleurs d’une commande confirmée non préparée', async () => {
+      const product = await db.manager.save(Product, {
+        name: 'Fleur promise', description: '', price: 4, stockQuantity: 3, stockAlertThreshold: 0,
+      });
+      await entry.createWalkIn(
+        {
+          customerName: 'Sur place', customerPhone: '+21620000000', orderSource: OrderSource.MAGASIN,
+          deliveryType: DeliveryType.MAGASIN, deliveryDate: shopDay(),
+          items: [{ productType: ProductType.CUSTOM, bouquetName: 'Une tige', quantity: 1, unitPrice: 4,
+            customComposition: [{ productId: product.id, productName: product.name, quantity: 1, unitPrice: 4 }] }],
+          paymentStatus: PaymentStatus.PENDING, paymentAmount: 0,
+        },
+        randomUUID(),
+      );
+      // Remise « confirmée, pas encore préparée » : la tige retourne en rayon mais reste promise
+      await db.manager.update(Order, { customerName: 'Sur place' }, { stockTakenAt: null });
+      await db.manager.update(Product, product.id, { stockQuantity: 2 });
+      const lines = (quantity: number) => db.transaction((manager) => buildWebOrderLines(
+        manager, [{ ...webOrder(product, 'Web').items[0], quantity }], shopDay(),
+      ));
+
+      await expect(lines(2)).rejects.toThrow('Stock insuffisant');
+      await expect(lines(1)).resolves.toBeDefined();
+    });
+  });
+
   describe('saisie sûre et cadeau', () => {
     const fresh = async (name: string) => {
       const product = await db.manager.save(Product, {
@@ -1354,6 +1382,54 @@ postgres('Confirmation sur PostgreSQL', () => {
       await expect(entry.create(order({ deliveryDate: next }))).rejects.toMatchObject({ status: 409 });
       await slotsService.reopenDay(next);
       await expect(entry.create(order({ deliveryDate: next }))).resolves.toBeDefined();
+    });
+
+    it('garde une journée fermée quand un créneau s’ajoute, et rend ses capacités à la réouverture', async () => {
+      const day = addDays(date(), 35);
+      await slotsService.setDay(small.id, day, { capacity: 3, note: 'Mariage' });
+      await slotsService.closeDay(day);
+      const added = await slotsService.create({
+        weekday: weekdayOf(day), startTime: '07:00', endTime: '08:00', capacity: 4,
+      });
+
+      await expect(entry.create(order({ deliveryDate: day, slotId: added.id }))).rejects.toMatchObject({ status: 409 });
+      const open = await slotsService.availability({ from: day, to: day, type: DeliveryType.MAGASIN, quantity: 1 });
+      expect(open).toEqual([]);
+
+      await slotsService.reopenDay(day);
+      const [calendar] = await slotsService.calendar({ from: day, to: day });
+      expect(calendar.closed).toBe(false);
+      expect(calendar.slots.find((slot) => slot.slotId === small.id)).toMatchObject({ capacity: 3, exception: true });
+      await db.manager.delete(DeliverySlot, added.id);
+    });
+
+    it('confirme une réservation dont le créneau a été désactivé depuis', async () => {
+      const day = addDays(date(), 21);
+      const draft = await entry.createDraft(
+        {
+          customerName: 'Créneau retiré', customerPhone: '+21620000000', orderSource: OrderSource.PHONE,
+          deliveryType: DeliveryType.MAGASIN, deliveryDate: day, slotId: small.id,
+        },
+        randomUUID(),
+      );
+      await slotsService.update(small.id, { isActive: false });
+      try {
+        await expect(entry.create(order({ deliveryDate: day }))).rejects.toMatchObject({ status: 400 });
+        await expect(
+          lifecycle.reschedule(draft.id, { deliveryDate: day, slotId: small.id }),
+        ).resolves.toBeDefined();
+        await expect(
+          lifecycle.reschedule(draft.id, { deliveryDate: addDays(day, 7), slotId: small.id }),
+        ).rejects.toMatchObject({ status: 400 });
+        await expect(
+          entry.confirmDraftWithItems(draft.id, {
+            items: [{ productType: ProductType.BOUQUET, bouquetName: 'Libre', quantity: 1, unitPrice: 5 }],
+            paymentStatus: PaymentStatus.PENDING, paymentAmount: 0,
+          }),
+        ).resolves.toMatchObject({ status: OrderStatus.CONFIRMED });
+      } finally {
+        await slotsService.update(small.id, { isActive: true });
+      }
     });
 
     it('laisse l’admin dépasser après confirmation, et déplacer une commande', async () => {

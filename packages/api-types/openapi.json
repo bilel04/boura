@@ -3129,6 +3129,14 @@
             }
           },
           {
+            "name": "bouquets",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "from",
             "required": true,
             "in": "query",
@@ -7830,6 +7838,9 @@
           "date": {
             "type": "string"
           },
+          "closed": {
+            "type": "boolean"
+          },
           "slots": {
             "type": "array",
             "items": {
@@ -7839,6 +7850,7 @@
         },
         "required": [
           "date",
+          "closed",
           "slots"
         ]
       },

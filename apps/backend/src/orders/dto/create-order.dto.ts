@@ -26,6 +26,9 @@ import { DeliveryType } from '../entities/order.entity';
 import { DATE_PATTERN } from '../../slots/dto/slot.dto';
 import { BuyerPhone, LocalPhone, LowerEmail } from '../../common/phone';
 
+/** Un champ facultatif rempli se valide quand même. */
+export const isGiven = (value: unknown) => value !== undefined && value !== null && value !== '';
+
 export class SaveBouquetDto {
   @IsString()
   @IsNotEmpty()
@@ -126,7 +129,7 @@ export class CreateOrderDto {
   @IsBoolean()
   isGift?: boolean;
 
-  @ValidateIf((o: CreateOrderDto) => !!o.isGift && o.deliveryType === DeliveryType.LIVRAISON)
+  @ValidateIf((o: CreateOrderDto) => !!o.isGift && (o.deliveryType === DeliveryType.LIVRAISON || isGiven(o.recipientName)))
   @IsString()
   @IsNotEmpty({ message: 'Indiquez le nom de la personne qui reçoit' })
   @MaxLength(100)

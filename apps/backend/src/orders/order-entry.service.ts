@@ -92,7 +92,7 @@ export class OrderEntryService {
 
       const deliveryPrice = await this.deliveryPriceFor(manager, createOrderDto);
       const { lines, sameDayAllowed } = await buildWebOrderLines(
-        manager, createOrderDto.items, createOrderDto.deliveryDate === shopDay(),
+        manager, createOrderDto.items, createOrderDto.deliveryDate === shopDay() ? createOrderDto.deliveryDate : null,
       );
       const slot = await this.slots.reserve(
         manager,
