@@ -177,6 +177,20 @@ export class Order {
   })
   depositAmount!: number;
 
+  @Column({
+    type: 'decimal',
+    precision: 10,
+    scale: 2,
+    name: 'refunded_amount',
+    default: 0,
+    transformer: decimalTransformer,
+  })
+  refundedAmount!: number;
+
+  /** Annulée avec « rembourser plus tard » : de l'argent reste à rendre. */
+  @Column({ type: 'boolean', name: 'refund_pending', default: false })
+  refundPending!: boolean;
+
   // Relations
   @OneToMany(() => OrderItem, (item) => item.order, {
     eager: true,

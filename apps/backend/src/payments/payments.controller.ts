@@ -6,6 +6,11 @@ import {
   ParseUUIDPipe,
   Post,
 } from '@nestjs/common';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { User } from '../users/entities/user.entity';
+import { CreateRefundDto, VoidRefundDto } from './dto/refund.dto';
+import { RefundDto } from './dto/refund.response.dto';
+import { toRefundDto } from './to-refund-dto';
 
 import { Roles } from '../auth/decorators/roles.decorator';
 import {
@@ -35,8 +40,9 @@ export class OrderPaymentsController {
   recordPayment(
     @Param('orderId', ParseUUIDPipe) orderId: string,
     @Body() dto: CreateOrderPaymentDto,
+    @CurrentUser() user: User,
   ) {
-    return this.paymentsService.recordPayment(orderId, dto);
+    return this.paymentsService.recordPayment(orderId, dto, user.id);
   }
 
   // POST /admin/orders/:orderId/payments/deposit
@@ -45,7 +51,41 @@ export class OrderPaymentsController {
   recordDeposit(
     @Param('orderId', ParseUUIDPipe) orderId: string,
     @Body() dto: CreateDepositDto,
+    @CurrentUser() user: User,
   ) {
-    return this.paymentsService.recordDeposit(orderId, dto);
+    return this.paymentsService.recordDeposit(orderId, dto, user.id);
+  }
+}
+
+@Controller('admin/orders/:orderId/refunds')
+@Roles(Role.ADMIN)
+export class OrderRefundsController {
+  constructor(private readonly paymentsService: PaymentsService) {}
+
+  @Get()
+  @ApiOkResponse({ type: [RefundDto] })
+  async findByOrder(@Param('orderId', ParseUUIDPipe) orderId: string): Promise<RefundDto[]> {
+    return (await this.paymentsService.findRefunds(orderId)).map(toRefundDto);
+  }
+
+  @Post()
+  @ApiCreatedResponse({ type: RefundDto })
+  async refund(
+    @Param('orderId', ParseUUIDPipe) orderId: string,
+    @Body() dto: CreateRefundDto,
+    @CurrentUser() user: User,
+  ): Promise<RefundDto> {
+    return toRefundDto(await this.paymentsService.refund(orderId, dto, user.id));
+  }
+
+  @Post(':refundId/void')
+  @ApiCreatedResponse({ type: RefundDto })
+  async voidRefund(
+    @Param('orderId', ParseUUIDPipe) orderId: string,
+    @Param('refundId', ParseUUIDPipe) refundId: string,
+    @Body() dto: VoidRefundDto,
+    @CurrentUser() user: User,
+  ): Promise<RefundDto> {
+    return toRefundDto(await this.paymentsService.voidRefund(orderId, refundId, dto.reason, user.id));
   }
 }

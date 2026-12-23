@@ -1,4 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
+import { PaymentsService, refundableCents } from '../payments/payments.service';
 import { DataSource } from 'typeorm';
 import { NotificationType } from '../notifications/entities/notification.entity';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -22,11 +24,13 @@ export class OrderLifecycleService {
     private readonly notifications: NotificationsService,
     private readonly stock: StockService,
     private readonly queries: OrderQueriesService,
+    private readonly payments: PaymentsService,
   ) {}
 
   async updateStatus(
     id: string,
     updateStatusDto: UpdateStatusDto,
+    userId?: string,
   ): Promise<Order> {
     const newStatus = updateStatusDto.status;
     await this.notifications.transaction(async (manager, notify) => {
@@ -39,6 +43,9 @@ export class OrderLifecycleService {
           totalAmount: true,
           status: true,
           statusHistory: true,
+          paidAmount: true,
+          refundedAmount: true,
+          refundPending: true,
         },
         loadEagerRelations: false,
         lock: { mode: 'pessimistic_write' },
@@ -48,6 +55,7 @@ export class OrderLifecycleService {
         throw new BadRequestException(`Transition de ${current.status} vers ${newStatus} non autorisée`);
       }
       let notes = updateStatusDto.notes;
+      let refundPending = false;
       if (newStatus === OrderStatus.CONFIRMED) {
         // Une réservation sans article ne réserve aucun stock et vaut zéro
         if ((await manager.count(OrderItem, { where: { orderId: id } })) === 0) {
@@ -68,9 +76,32 @@ export class OrderLifecycleService {
         } else {
           await this.stock.returnForOrder(manager, current);
         }
+
+        const owed = refundableCents(current);
+        if (owed > 0) {
+          const choice = updateStatusDto.refundChoice;
+          const reason = updateStatusDto.refundReason?.trim();
+          if (!choice || !reason) {
+            throw new BadRequestException(
+              'Cette commande est payée : indiquez ce que devient l’argent, avec un motif',
+            );
+          }
+          if (choice === 'NOW') {
+            await this.payments.writeRefund(manager, current, {
+              amountCents: owed,
+              reason,
+              requestId: randomUUID(),
+              createdBy: userId,
+            });
+          }
+          refundPending = choice === 'LATER';
+          const label = { NOW: 'Remboursée', LATER: 'À rembourser', NONE: 'Non remboursée' }[choice];
+          notes = [notes, `${label} : ${reason}`].filter(Boolean).join(' — ');
+        }
       }
       await manager.update(Order, id, {
         status: newStatus,
+        ...(newStatus === OrderStatus.CANCELLED ? { refundPending } : {}),
         statusHistory: [
           ...(current.statusHistory ?? []),
           createStatusEvent(newStatus, notes),

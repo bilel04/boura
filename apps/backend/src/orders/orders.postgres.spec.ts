@@ -32,6 +32,8 @@ import { SessionsService } from '../auth/sessions.service';
 import { Product } from '../products/entities/product.entity';
 import { StockMovement } from '../products/entities/stock-movements/stock-movements.entity';
 import { OrderPayment, PaymentMethod, PaymentType } from './entities/order-payment.entity';
+import { OrderRefund } from './entities/order-refund.entity';
+import { shopDay } from '../common/shop-day';
 import { OrderItem, ProductType } from './entities/order-item.entity';
 import { DeliveryType, Order, OrderSource, OrderStatus } from './entities/order.entity';
 import { OrderLifecycleService } from './order-lifecycle.service';
@@ -53,7 +55,7 @@ postgres('Confirmation sur PostgreSQL', () => {
   const paymentsService = () => new PaymentsService(
     db.getRepository(OrderPayment), db.getRepository(Order), db,
   );
-  const cashJournal = () => new CashJournalService(db.getRepository(OrderPayment));
+  const cashJournal = () => new CashJournalService(db.getRepository(OrderPayment), db.getRepository(OrderRefund));
   const productsService = () => new ProductsService(
     db.getRepository(Product), db.getRepository(StockMovement), db, new StockService(db),
   );
@@ -414,13 +416,15 @@ postgres('Confirmation sur PostgreSQL', () => {
 
     const snapshot = await new DashboardService(db).getStats(new Date('2026-12-17T23:30:00Z'));
     const journal = await cashJournal().getDailyPayments('2026-12-18');
-    expect(snapshot.today).toMatchObject({ date: '2026-12-18', count: 1, orderDelta: 0, revenue: 25 });
+    expect(snapshot.today).toMatchObject({ date: '2026-12-18', count: 1, orderDelta: 0, revenue: 95 });
     expect(snapshot.toDeliverToday).toBe(1);
     expect(snapshot.weeklySales).toHaveLength(7);
     expect(snapshot.weeklySales.at(-2)?.revenue).toBe(20);
     expect(journal.totalCollected).toBe(snapshot.today.revenue);
-    expect(journal.orders[0].paymentHistory).toHaveLength(1);
-    expect(journal.orders[0].paymentHistory[0].amount).toBe(25);
+    // L'argent reçu pour la commande annulée depuis reste au journal
+    expect(journal.orders.map((order) => order.id).sort()).toEqual([todaysOrder.id, cancelled.id].sort());
+    const receipts = journal.orders.find((order) => order.id === todaysOrder.id)!.paymentHistory;
+    expect(receipts.map((receipt) => receipt.amount)).toEqual([25]);
     expect(snapshot.recentOrders.find(order => order.id === todaysOrder.id)?.finalAmount).toBe(95);
   });
 
@@ -1036,5 +1040,127 @@ postgres('Confirmation sur PostgreSQL', () => {
     await expect(lifecycle.updateStatus(draft.id, { status: OrderStatus.CONFIRMED }))
       .rejects.toThrow('au moins un article');
     expect((await queries.findOne(draft.id)).status).toBe(OrderStatus.DRAFT);
+  });
+
+  describe('remboursements', () => {
+    /** Commande saisie sur place, encaissée en entier. */
+    async function paidSale(status: OrderStatus = OrderStatus.CONFIRMED, amount = 60): Promise<Order> {
+      const order = await db.manager.save(db.manager.create(Order, {
+        customerName: 'Remboursée', customerEmail: '', customerPhone: '22000000',
+        deliveryType: DeliveryType.MAGASIN, deliveryDate: new Date('2030-01-15'), deliveryZone: '',
+        deliveryPrice: 0, totalAmount: amount, finalAmount: amount, status, orderSource: OrderSource.MAGASIN,
+      }));
+      await db.transaction((manager) => paymentsService().collectAtSale(manager, order.id, {
+        amountCents: amount * 100, totalPaidCents: amount * 100, status: PaymentStatus.PAID,
+      }));
+      return order;
+    }
+    const reload = (id: string) => db.manager.findOneByOrFail(Order, { id });
+    const userId = randomUUID();
+    const refund = (orderId: string, amount: number, requestId = randomUUID()) =>
+      paymentsService().refund(orderId, { amount, reason: 'Réclamation', requestId }, userId);
+
+    it('garde l’encaissement à son jour et sort l’argent au jour du remboursement', async () => {
+      const day = async (offset: number) => shopDay(new Date(Date.now() - offset * 86_400_000));
+      const order = await paidSale(OrderStatus.DELIVERED);
+      await db.query(`UPDATE order_payments SET paid_at = paid_at - interval '2 days' WHERE order_id = $1`, [order.id]);
+      const before = { past: await cashJournal().getDailyPayments(await day(2)), today: await cashJournal().getDailyPayments() };
+      const dashboard = new DashboardService(db);
+      const revenueBefore = (await dashboard.getStats()).today.revenue;
+
+      await refund(order.id, 60);
+
+      const past = await cashJournal().getDailyPayments(await day(2));
+      const today = await cashJournal().getDailyPayments();
+      expect(past.totalCollected).toBe(before.past.totalCollected);
+      expect(past.orders.map((o) => o.id)).toContain(order.id);
+      expect(today.totalRefunded - before.today.totalRefunded).toBe(60);
+      expect(today.netCollected - before.today.netCollected).toBe(-60);
+      expect(today.netCash - before.today.netCash).toBe(-60);
+      expect((await dashboard.getStats()).today.revenue - revenueBefore).toBe(-60);
+      expect(await reload(order.id)).toMatchObject({
+        paidAmount: 60, refundedAmount: 60, status: OrderStatus.DELIVERED, paymentStatus: PaymentStatus.REFUNDED,
+      });
+    });
+
+    it('n’accepte qu’un des deux remboursements simultanés du tout', async () => {
+      const order = await paidSale(OrderStatus.DELIVERED);
+      const results = await Promise.allSettled([refund(order.id, 60), refund(order.id, 60)]);
+      expect(results.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
+      expect((await reload(order.id)).refundedAmount).toBe(60);
+    });
+
+    it('ne rembourse qu’une fois la même saisie', async () => {
+      const order = await paidSale(OrderStatus.DELIVERED);
+      const requestId = randomUUID();
+      const [first, second] = await Promise.all([refund(order.id, 20, requestId), refund(order.id, 20, requestId)]);
+      expect(second.id).toBe(first.id);
+      expect((await reload(order.id)).refundedAmount).toBe(20);
+      await expect(refund(order.id, 10, requestId)).rejects.toThrow('déjà servi');
+    });
+
+    it('refuse de rembourser une commande en cours, ou plus que l’encaissé', async () => {
+      const active = await paidSale(OrderStatus.CONFIRMED);
+      await expect(refund(active.id, 10)).rejects.toThrow('livrée ou annulée');
+      const delivered = await paidSale(OrderStatus.DELIVERED);
+      await expect(refund(delivered.id, 60.01)).rejects.toThrow('ne peut pas dépasser');
+    });
+
+    it('exige un choix et un motif pour annuler une commande payée', async () => {
+      const order = await paidSale();
+      const cancel = (extra: object) =>
+        lifecycle.updateStatus(order.id, { status: OrderStatus.CANCELLED, ...extra }, userId);
+      await expect(cancel({})).rejects.toThrow('ce que devient l’argent');
+      await expect(cancel({ refundChoice: 'NONE', refundReason: '  ' })).rejects.toThrow('ce que devient l’argent');
+      expect((await reload(order.id)).status).toBe(OrderStatus.CONFIRMED);
+
+      await cancel({ refundChoice: 'NOW', refundReason: 'Fleurs indisponibles' });
+      expect(await reload(order.id)).toMatchObject({ refundedAmount: 60, refundPending: false });
+      const journal = await cashJournal().getDailyPayments();
+      expect(journal.orders.find((o) => o.id === order.id)).toMatchObject({ remainingAmount: 0 });
+      expect(journal.refunds.find((r) => r.orderId === order.id)).toMatchObject({
+        reason: 'Fleurs indisponibles', createdBy: userId,
+      });
+    });
+
+    it('garde « à rembourser » jusqu’au solde, ou jusqu’à la clôture demandée', async () => {
+      const later = async () => {
+        const order = await paidSale();
+        await lifecycle.updateStatus(order.id, {
+          status: OrderStatus.CANCELLED, refundChoice: 'LATER', refundReason: 'Client absent',
+        }, userId);
+        return order;
+      };
+      const first = await later();
+      expect(await reload(first.id)).toMatchObject({ refundPending: true, refundedAmount: 0 });
+      const listed = await queries.findAllPaginated({ refundPending: 'true', limit: 100 });
+      expect(listed.data.map((o) => o.id)).toContain(first.id);
+      await refund(first.id, 20);
+      expect((await reload(first.id)).refundPending).toBe(true);
+      await refund(first.id, 40);
+      expect((await reload(first.id)).refundPending).toBe(false);
+
+      const second = await later();
+      await paymentsService().refund(second.id, {
+        amount: 30, reason: 'Accord à moitié', requestId: randomUUID(), closes: true,
+      }, userId);
+      expect(await reload(second.id)).toMatchObject({ refundPending: false, refundedAmount: 30 });
+    });
+
+    it('annule une écriture le jour même, sans la faire disparaître', async () => {
+      const order = await paidSale(OrderStatus.DELIVERED);
+      const entry = await refund(order.id, 60);
+      const before = await cashJournal().getDailyPayments();
+      await paymentsService().voidRefund(order.id, entry.id, 'Mauvaise commande', userId);
+      const after = await cashJournal().getDailyPayments();
+      expect(after.totalRefunded - before.totalRefunded).toBe(-60);
+      expect(after.refunds.find((r) => r.id === entry.id)).toMatchObject({ voidReason: 'Mauvaise commande' });
+      expect(await reload(order.id)).toMatchObject({ refundedAmount: 0, paymentStatus: PaymentStatus.PAID });
+      await expect(paymentsService().voidRefund(order.id, entry.id, 'Encore', userId)).rejects.toThrow('déjà annulée');
+
+      const old = await refund(order.id, 10);
+      await db.query(`UPDATE order_refunds SET refunded_at = refunded_at - interval '1 day' WHERE id = $1`, [old.id]);
+      await expect(paymentsService().voidRefund(order.id, old.id, 'Trop tard', userId)).rejects.toThrow('le jour même');
+    });
   });
 });

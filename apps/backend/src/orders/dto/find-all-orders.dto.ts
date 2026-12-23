@@ -1,4 +1,4 @@
-import { IsDateString, IsEnum, IsInt, IsOptional, IsString, Min } from 'class-validator';
+import { IsDateString, IsEnum, IsIn, IsInt, IsOptional, IsString, Min } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { OrderStatus } from '../entities/order.entity';
@@ -14,6 +14,11 @@ export class FindAllOrdersDto {
   @IsOptional()
   @IsEnum(PaymentStatus)
   paymentStatus?: PaymentStatus;
+
+  @ApiPropertyOptional({ enum: ['true'], description: 'Seulement les commandes à rembourser' })
+  @IsOptional()
+  @IsIn(['true'])
+  refundPending?: 'true';
 
   @ApiPropertyOptional({ description: 'Date de livraison minimum (YYYY-MM-DD)' })
   @IsOptional()

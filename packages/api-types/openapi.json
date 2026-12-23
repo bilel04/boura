@@ -2081,6 +2081,18 @@
             }
           },
           {
+            "name": "refundPending",
+            "required": false,
+            "in": "query",
+            "description": "Seulement les commandes à rembourser",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            }
+          },
+          {
             "name": "deliveryDateFrom",
             "required": false,
             "in": "query",
@@ -2871,6 +2883,125 @@
         },
         "tags": [
           "OrderPayments"
+        ]
+      }
+    },
+    "/api/admin/orders/{orderId}/refunds": {
+      "get": {
+        "operationId": "OrderRefundsController_findByOrder",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RefundDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "OrderRefunds"
+        ]
+      },
+      "post": {
+        "operationId": "OrderRefundsController_refund",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRefundDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefundDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "OrderRefunds"
+        ]
+      }
+    },
+    "/api/admin/orders/{orderId}/refunds/{refundId}/void": {
+      "post": {
+        "operationId": "OrderRefundsController_voidRefund",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "refundId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoidRefundDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefundDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "OrderRefunds"
         ]
       }
     },
@@ -5510,6 +5641,12 @@
             "format": "date-time",
             "type": "string"
           },
+          "refundedAmount": {
+            "type": "number"
+          },
+          "refundPending": {
+            "type": "boolean"
+          },
           "notes": {
             "type": "string",
             "nullable": true
@@ -5548,7 +5685,9 @@
           "paidAmount",
           "depositAmount",
           "items",
-          "createdAt"
+          "createdAt",
+          "refundedAmount",
+          "refundPending"
         ]
       },
       "PaginatedOrdersDto": {
@@ -5579,6 +5718,63 @@
           "page",
           "limit",
           "totalPages"
+        ]
+      },
+      "DailyRefundDto": {
+        "type": "object",
+        "properties": {
+          "orderNumber": {
+            "type": "string"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "orderId": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "handedTo": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdBy": {
+            "type": "string",
+            "nullable": true
+          },
+          "refundedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "voidedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "voidedBy": {
+            "type": "string",
+            "nullable": true
+          },
+          "voidReason": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "orderNumber",
+          "customerName",
+          "id",
+          "orderId",
+          "amount",
+          "reason",
+          "refundedAt"
         ]
       },
       "PaymentMethod": {
@@ -5747,6 +5943,21 @@
       "DailyPaymentsSummaryDto": {
         "type": "object",
         "properties": {
+          "totalRefunded": {
+            "type": "number"
+          },
+          "netCollected": {
+            "type": "number"
+          },
+          "netCash": {
+            "type": "number"
+          },
+          "refunds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DailyRefundDto"
+            }
+          },
           "date": {
             "type": "string"
           },
@@ -5770,6 +5981,10 @@
           }
         },
         "required": [
+          "totalRefunded",
+          "netCollected",
+          "netCash",
+          "refunds",
           "date",
           "totalOrders",
           "totalCollected",
@@ -5803,6 +6018,18 @@
               "RETURN",
               "LOSS"
             ]
+          },
+          "refundChoice": {
+            "type": "string",
+            "enum": [
+              "NOW",
+              "LATER",
+              "NONE"
+            ]
+          },
+          "refundReason": {
+            "type": "string",
+            "maxLength": 500
           }
         },
         "required": [
@@ -6585,6 +6812,10 @@
             "type": "string",
             "nullable": true
           },
+          "createdBy": {
+            "type": "string",
+            "nullable": true
+          },
           "paidAt": {
             "format": "date-time",
             "type": "string"
@@ -6665,6 +6896,96 @@
         },
         "required": [
           "amount"
+        ]
+      },
+      "RefundDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "orderId": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "handedTo": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdBy": {
+            "type": "string",
+            "nullable": true
+          },
+          "refundedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "voidedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "voidedBy": {
+            "type": "string",
+            "nullable": true
+          },
+          "voidReason": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "orderId",
+          "amount",
+          "reason",
+          "refundedAt"
+        ]
+      },
+      "CreateRefundDto": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "number",
+            "minimum": 0.01
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "handedTo": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "closes": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "amount",
+          "reason",
+          "requestId"
+        ]
+      },
+      "VoidRefundDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "reason"
         ]
       },
       "UploadedFileResponseDto": {
@@ -6950,13 +7271,17 @@
           },
           "paid": {
             "type": "number"
+          },
+          "refunded": {
+            "type": "number"
           }
         },
         "required": [
           "total",
           "discount",
           "final",
-          "paid"
+          "paid",
+          "refunded"
         ]
       },
       "GdprItemDto": {

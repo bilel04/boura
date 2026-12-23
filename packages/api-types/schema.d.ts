@@ -1013,6 +1013,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/orders/{orderId}/refunds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["OrderRefundsController_findByOrder"];
+        put?: never;
+        post: operations["OrderRefundsController_refund"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/orders/{orderId}/refunds/{refundId}/void": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["OrderRefundsController_voidRefund"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/media/upload": {
         parameters: {
             query?: never;
@@ -1751,6 +1783,8 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt?: string;
+            refundedAmount: number;
+            refundPending: boolean;
             notes?: string | null;
             discountNotes?: string | null;
             createdBy?: string | null;
@@ -1762,6 +1796,22 @@ export interface components {
             page: number;
             limit: number;
             totalPages: number;
+        };
+        DailyRefundDto: {
+            orderNumber: string;
+            customerName: string;
+            id: string;
+            orderId: string;
+            amount: number;
+            reason: string;
+            handedTo?: string | null;
+            createdBy?: string | null;
+            /** Format: date-time */
+            refundedAt: string;
+            /** Format: date-time */
+            voidedAt?: string | null;
+            voidedBy?: string | null;
+            voidReason?: string | null;
         };
         /** @enum {string} */
         PaymentMethod: "CASH" | "CARD" | "VIREMENT" | "CHEQUE";
@@ -1798,6 +1848,10 @@ export interface components {
             paymentHistory: components["schemas"]["PaymentHistoryItemDto"][];
         };
         DailyPaymentsSummaryDto: {
+            totalRefunded: number;
+            netCollected: number;
+            netCash: number;
+            refunds: components["schemas"]["DailyRefundDto"][];
             date: string;
             totalOrders: number;
             totalCollected: number;
@@ -1811,6 +1865,9 @@ export interface components {
             notes?: string;
             /** @enum {string} */
             stockDisposition?: "RETURN" | "LOSS";
+            /** @enum {string} */
+            refundChoice?: "NOW" | "LATER" | "NONE";
+            refundReason?: string;
         };
         ApplyDiscountDto: {
             discountAmount: number;
@@ -2041,6 +2098,7 @@ export interface components {
             amount: number;
             discountAmount: number;
             notes?: string | null;
+            createdBy?: string | null;
             /** Format: date-time */
             paidAt: string;
             /** Format: date-time */
@@ -2060,6 +2118,31 @@ export interface components {
             /** @enum {string} */
             paymentMethod?: "CASH" | "CARD" | "VIREMENT" | "CHEQUE";
             notes?: string;
+        };
+        RefundDto: {
+            id: string;
+            orderId: string;
+            amount: number;
+            reason: string;
+            handedTo?: string | null;
+            createdBy?: string | null;
+            /** Format: date-time */
+            refundedAt: string;
+            /** Format: date-time */
+            voidedAt?: string | null;
+            voidedBy?: string | null;
+            voidReason?: string | null;
+        };
+        CreateRefundDto: {
+            amount: number;
+            reason: string;
+            handedTo?: string;
+            /** Format: uuid */
+            requestId: string;
+            closes?: boolean;
+        };
+        VoidRefundDto: {
+            reason: string;
         };
         UploadedFileResponseDto: {
             url: string;
@@ -2131,6 +2214,7 @@ export interface components {
             discount: number;
             final: number;
             paid: number;
+            refunded: number;
         };
         GdprItemDto: {
             type: components["schemas"]["ProductType"];
@@ -3453,6 +3537,8 @@ export interface operations {
                 status?: "DRAFT" | "PENDING" | "CONFIRMED" | "PREPARING" | "READY" | "DELIVERED" | "CANCELLED";
                 /** @description Filtrer par statut de paiement */
                 paymentStatus?: "PENDING" | "PARTIAL" | "PAID" | "FAILED" | "REFUNDED" | "CANCELLED";
+                /** @description Seulement les commandes à rembourser */
+                refundPending?: "true";
                 /** @description Date de livraison minimum (YYYY-MM-DD) */
                 deliveryDateFrom?: string;
                 /** @description Date de livraison maximum (YYYY-MM-DD) */
@@ -4027,6 +4113,78 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OrderPaymentDto"];
+                };
+            };
+        };
+    };
+    OrderRefundsController_findByOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefundDto"][];
+                };
+            };
+        };
+    };
+    OrderRefundsController_refund: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateRefundDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefundDto"];
+                };
+            };
+        };
+    };
+    OrderRefundsController_voidRefund: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+                refundId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoidRefundDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefundDto"];
                 };
             };
         };

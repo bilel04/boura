@@ -6,6 +6,7 @@ import { DataSource } from 'typeorm';
 import { OrderLifecycleService } from './order-lifecycle.service';
 import { OrderQueriesService } from './order-queries.service';
 import { StockService } from '../stock/stock.service';
+import { PaymentsService } from '../payments/payments.service';
 import { Order, OrderStatus, OrderSource, DeliveryType } from './entities/order.entity';
 import { PaymentStatus } from './enums/payment-status.enum';
 import { NotificationType } from '../notifications/entities/notification.entity';
@@ -97,6 +98,7 @@ describe('OrderLifecycleService', () => {
         { provide: getRepositoryToken(Order), useValue: mockOrdersRepo },
         { provide: DataSource, useValue: mockDataSource },
         { provide: NotificationsService, useValue: mockNotifications },
+        { provide: PaymentsService, useValue: { writeRefund: jest.fn() } },
       ],
     }).compile();
 

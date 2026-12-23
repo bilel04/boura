@@ -220,6 +220,7 @@ export class OrderEntryService {
         status: paymentStatus,
         method: dto.paymentMethod,
         notes: dto.paymentNotes,
+        createdBy: adminId,
       });
 
       // ─── 6. Alerte ─────────────────────────────────────────────────────────
@@ -240,6 +241,7 @@ export class OrderEntryService {
   async confirmDraftWithItems(
     draftId: string,
     dto: ConfirmDraftWithItemsDto,
+    adminId?: string,
   ): Promise<Order> {
     return this.notifications.transaction(async (manager, notify) => {
       const draft = await manager.findOne(Order, {
@@ -302,6 +304,7 @@ export class OrderEntryService {
         status: paymentStatus,
         method: dto.paymentMethod,
         notes: dto.paymentNotes,
+        createdBy: adminId,
       });
 
       await notify(NotificationType.DRAFT_ORDER_CONFIRMED, {

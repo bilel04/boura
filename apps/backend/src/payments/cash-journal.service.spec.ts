@@ -1,6 +1,7 @@
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { OrderPayment } from '../orders/entities/order-payment.entity';
+import { OrderRefund } from '../orders/entities/order-refund.entity';
 import { Order } from '../orders/entities/order.entity';
 import { CashJournalService } from './cash-journal.service';
 
@@ -30,6 +31,7 @@ describe('CashJournalService', () => {
       providers: [
         CashJournalService,
         { provide: getRepositoryToken(OrderPayment), useValue: mockOrderPaymentsRepo },
+        { provide: getRepositoryToken(OrderRefund), useValue: { createQueryBuilder: () => makeQb([]) } },
       ],
     }).compile();
     service = module.get(CashJournalService);

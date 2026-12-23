@@ -2,9 +2,11 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { shopDay, utcStartOfShopDaySql } from '../common/shop-day';
-import { OrderPayment, PaymentType } from '../orders/entities/order-payment.entity';
+import { OrderPayment, PaymentMethod, PaymentType } from '../orders/entities/order-payment.entity';
+import { OrderRefund } from '../orders/entities/order-refund.entity';
 import { Order, OrderStatus } from '../orders/entities/order.entity';
 import { PaymentStatus } from '../orders/enums/payment-status.enum';
+import { toRefundDto } from './to-refund-dto';
 import { DailyPaymentItemDto, DailyPaymentsSummaryDto } from './dto/daily-payment.dto';
 
 /** Ce qui a été encaissé un jour donné, à l'heure de la boutique. Lecture seule. */
@@ -13,6 +15,8 @@ export class CashJournalService {
   constructor(
     @InjectRepository(OrderPayment)
     private readonly orderPaymentsRepository: Repository<OrderPayment>,
+    @InjectRepository(OrderRefund)
+    private readonly refundsRepository: Repository<OrderRefund>,
   ) {}
 
   async getDailyPayments(date?: string): Promise<DailyPaymentsSummaryDto> {
@@ -34,9 +38,6 @@ export class CashJournalService {
       .innerJoinAndSelect('payment.order', 'order')
       .where(`payment.paid_at >= ${utcStartOfShopDaySql(':shopDate')}`, { shopDate: dateStr })
       .andWhere(`payment.paid_at < ${utcStartOfShopDaySql('CAST(:shopDate AS date) + 1')}`)
-      .andWhere('order.status != :cancelled', {
-        cancelled: OrderStatus.CANCELLED,
-      })
       .orderBy('payment.paid_at', 'DESC')
       .addOrderBy('payment.id', 'DESC')
       .getMany();
@@ -95,7 +96,10 @@ export class CashJournalService {
 
       const finalAmount =
         (order.finalAmount ?? order.totalAmount);
-      const remainingAmount = Math.max(0, finalAmount - order.paidAmount);
+      // Une commande annulée ne doit plus rien
+      const remainingAmount = order.status === OrderStatus.CANCELLED
+        ? 0
+        : Math.max(0, finalAmount - order.paidAmount);
 
       mappedOrders.push({
         id: order.id,
@@ -137,7 +141,32 @@ export class CashJournalService {
       .filter((o) => o.paymentLabel !== 'Payé')
       .reduce((sum, o) => sum + Math.round(o.paidAmount * 100), 0);
 
+    // ─── Sorties d'espèces du jour ─────────────────────────────────────────
+    // Les écritures annulées restent visibles, hors des totaux
+    const refunds = await this.refundsRepository
+      .createQueryBuilder('refund')
+      .innerJoinAndSelect('refund.order', 'order')
+      .where(`refund.refunded_at >= ${utcStartOfShopDaySql(':shopDate')}`, { shopDate: dateStr })
+      .andWhere(`refund.refunded_at < ${utcStartOfShopDaySql('CAST(:shopDate AS date) + 1')}`)
+      .orderBy('refund.refunded_at', 'DESC')
+      .addOrderBy('refund.id', 'DESC')
+      .getMany();
+    const refundedCents = refunds
+      .filter((refund) => !refund.voidedAt)
+      .reduce((sum, refund) => sum + Math.round(refund.amount * 100), 0);
+    const cashInCents = payments
+      .filter((payment) => payment.paymentMethod === PaymentMethod.CASH)
+      .reduce((sum, p) => sum + Math.round(p.amount * 100) - Math.round((p.discountAmount ?? 0) * 100), 0);
+
     const result: DailyPaymentsSummaryDto = {
+      totalRefunded: refundedCents / 100,
+      netCollected: (fullyPaid + partiallyPaid - refundedCents) / 100,
+      netCash: (cashInCents - refundedCents) / 100,
+      refunds: refunds.map((refund) => ({
+        ...toRefundDto(refund),
+        orderNumber: refund.order.orderNumber,
+        customerName: refund.order.customerName,
+      })),
       date: dateStr,
       totalOrders: mappedOrders.length,
       totalCollected: (fullyPaid + partiallyPaid) / 100,

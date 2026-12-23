@@ -48,7 +48,7 @@ export class DashboardService {
         orderDelta: Number(counts.today) - Number(counts.yesterday),
         revenue: today,
         delta:
-          yesterday === 0
+          yesterday <= 0
             ? null
             : Math.round(((today - yesterday) / yesterday) * 100),
       },
@@ -104,20 +104,27 @@ export class DashboardService {
                COUNT(DISTINCT payment.order_id) AS orders,
                SUM(payment.amount - COALESCE(payment.discount_amount, 0)) AS revenue
         FROM order_payments payment
-        JOIN orders ON orders.id = payment.order_id
         WHERE payment.paid_at >= ${utcStartOfShopDaySql('$1::date - 6')}
           AND payment.paid_at < ${utcStartOfShopDaySql('$1::date + 1')}
-          AND orders.status <> $2
+        GROUP BY 1
+      ), refunds AS (
+        SELECT ((refunded_at AT TIME ZONE 'UTC') AT TIME ZONE '${SHOP_TIME_ZONE}')::date AS day,
+               SUM(amount) AS amount
+        FROM order_refunds
+        WHERE voided_at IS NULL
+          AND refunded_at >= ${utcStartOfShopDaySql('$1::date - 6')}
+          AND refunded_at < ${utcStartOfShopDaySql('$1::date + 1')}
         GROUP BY 1
       )
       SELECT ($1::date - 6 + days.day_offset)::text AS date,
              COALESCE(receipts.orders, 0) AS orders,
-             COALESCE(receipts.revenue, 0) AS revenue
+             COALESCE(receipts.revenue, 0) - COALESCE(refunds.amount, 0) AS revenue
       FROM generate_series(0, 6) AS days(day_offset)
       LEFT JOIN receipts ON receipts.day = $1::date - 6 + days.day_offset
+      LEFT JOIN refunds ON refunds.day = $1::date - 6 + days.day_offset
       ORDER BY days.day_offset
     `,
-      [date, OrderStatus.CANCELLED],
+      [date],
     );
 
     return rows.map((row) => ({

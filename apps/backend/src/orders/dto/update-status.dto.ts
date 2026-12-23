@@ -17,4 +17,14 @@ export class UpdateStatusDto {
   @IsOptional()
   @IsIn(['RETURN', 'LOSS'], { message: 'Le choix doit être : RETURN ou LOSS' })
   stockDisposition?: 'RETURN' | 'LOSS';
+
+  // Annulation d'une commande payée : que devient l'argent ? Aucun choix par défaut.
+  @IsOptional()
+  @IsIn(['NOW', 'LATER', 'NONE'], { message: 'Le choix doit être : NOW, LATER ou NONE' })
+  refundChoice?: 'NOW' | 'LATER' | 'NONE';
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  refundReason?: string;
 }

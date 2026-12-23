@@ -28,6 +28,7 @@ export class GdprAmountsDto {
   discount!: number;
   final!: number;
   paid!: number;
+  refunded!: number;
 }
 
 export class GdprItemDto {
