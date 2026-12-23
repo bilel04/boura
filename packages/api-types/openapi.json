@@ -53,37 +53,6 @@
         ]
       }
     },
-    "/api/auth/refresh": {
-      "post": {
-        "operationId": "AuthController_refresh",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RefreshTokenDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RefreshResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "Auth"
-        ]
-      }
-    },
     "/api/auth/me": {
       "get": {
         "operationId": "AuthController_getMe",
@@ -109,16 +78,6 @@
       "post": {
         "operationId": "AuthController_logout",
         "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/LogoutDto"
-              }
-            }
-          }
-        },
         "responses": {
           "200": {
             "description": "",
@@ -156,7 +115,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ChangePasswordResponseDto"
+                  "$ref": "#/components/schemas/MessageDto"
                 }
               }
             }
@@ -2487,7 +2446,7 @@
         },
         "security": [
           {
-            "bearer": []
+            "cookie": []
           }
         ],
         "summary": "Créer une nouvelle zone de livraison",
@@ -2572,7 +2531,7 @@
         },
         "security": [
           {
-            "bearer": []
+            "cookie": []
           }
         ],
         "summary": "Mettre à jour une zone de livraison",
@@ -2603,7 +2562,7 @@
         },
         "security": [
           {
-            "bearer": []
+            "cookie": []
           }
         ],
         "summary": "Désactiver une zone de livraison",
@@ -2964,7 +2923,7 @@
         },
         "security": [
           {
-            "bearer": []
+            "cookie": []
           }
         ],
         "summary": "Upload un fichier image",
@@ -3004,7 +2963,7 @@
         },
         "security": [
           {
-            "bearer": []
+            "cookie": []
           }
         ],
         "summary": "Supprimer un fichier",
@@ -3178,10 +3137,10 @@
   "servers": [],
   "components": {
     "securitySchemes": {
-      "bearer": {
-        "scheme": "bearer",
-        "bearerFormat": "JWT",
-        "type": "http"
+      "cookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "__Host-boura_session"
       }
     },
     "schemas": {
@@ -3253,46 +3212,12 @@
       "AuthResponseDto": {
         "type": "object",
         "properties": {
-          "accessToken": {
-            "type": "string"
-          },
-          "refreshToken": {
-            "type": "string"
-          },
           "user": {
             "$ref": "#/components/schemas/AuthUserDto"
           }
         },
         "required": [
-          "accessToken",
-          "refreshToken",
           "user"
-        ]
-      },
-      "RefreshTokenDto": {
-        "type": "object",
-        "properties": {
-          "refreshToken": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "refreshToken"
-        ]
-      },
-      "RefreshResponseDto": {
-        "type": "object",
-        "properties": {
-          "accessToken": {
-            "type": "string"
-          },
-          "refreshToken": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "accessToken",
-          "refreshToken"
         ]
       },
       "UserDto": {
@@ -3344,14 +3269,6 @@
           "createdAt"
         ]
       },
-      "LogoutDto": {
-        "type": "object",
-        "properties": {
-          "refreshToken": {
-            "type": "string"
-          }
-        }
-      },
       "MessageDto": {
         "type": "object",
         "properties": {
@@ -3377,25 +3294,6 @@
         "required": [
           "currentPassword",
           "newPassword"
-        ]
-      },
-      "ChangePasswordResponseDto": {
-        "type": "object",
-        "properties": {
-          "message": {
-            "type": "string"
-          },
-          "accessToken": {
-            "type": "string"
-          },
-          "refreshToken": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "message",
-          "accessToken",
-          "refreshToken"
         ]
       },
       "CreateUserDto": {

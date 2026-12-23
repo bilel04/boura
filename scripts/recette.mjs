@@ -27,15 +27,15 @@ async function check(label, run) {
 const expectStatus = (response, ...wanted) =>
   wanted.includes(response.status) ? undefined : `statut ${response.status}, attendu ${wanted.join(" ou ")}`;
 
-function expectHeaders(response) {
-  const wanted = {
-    "strict-transport-security": "max-age",
-    "x-content-type-options": "nosniff",
-    "referrer-policy": "strict-origin-when-cross-origin",
-    "content-security-policy": "frame-ancestors 'none'",
-  };
-  const missing = Object.entries(wanted).filter(([name, value]) => !response.headers.get(name)?.includes(value));
-  return missing.length ? `en-têtes absents : ${missing.map(([name]) => name).join(", ")}` : undefined;
+function expectHeaders(response, directives) {
+  const wanted = [
+    ["strict-transport-security", "max-age"],
+    ["x-content-type-options", "nosniff"],
+    ["referrer-policy", "strict-origin-when-cross-origin"],
+    ...directives.map((directive) => ["content-security-policy", directive]),
+  ];
+  const missing = wanted.filter(([name, value]) => !response.headers.get(name)?.includes(value));
+  return missing.length ? `en-têtes absents : ${missing.map(([name, value]) => `${name} (${value})`).join(", ")}` : undefined;
 }
 
 console.log("API");
@@ -49,7 +49,7 @@ for (const [method, path] of [
   ["DELETE", `/delivery-zones/${anyId}`],
   ["GET", "/admin/orders"],
 ]) {
-  await check(`${method} ${path.replace(anyId, ":id")} refusé sans jeton`, async () =>
+  await check(`${method} ${path.replace(anyId, ":id")} refusé sans session`, async () =>
     expectStatus(
       await call(`${api}${path}`, {
         method,
@@ -79,7 +79,9 @@ await check("catalogue public sans quantité en stock", async () => {
 });
 
 console.log("Site");
-await check("en-têtes de sécurité", async () => expectHeaders(await call(`${site}/`)));
+await check("en-têtes de sécurité", async () =>
+  expectHeaders(await call(`${site}/`), ["object-src 'none'", "form-action 'self'", "frame-ancestors 'none'"]),
+);
 await check("bouquet inconnu en 404", async () =>
   expectStatus(await call(`${site}/bouquets/recette-bouquet-inconnu`), 404),
 );
@@ -112,13 +114,32 @@ if (!bouquet) {
 }
 
 console.log("Admin");
-await check("en-têtes de sécurité", async () => expectHeaders(await call(`${admin}/login`)));
-await check("page protégée renvoyée vers la connexion", async () => {
-  const response = await call(`${admin}/orders`);
-  const problem = expectStatus(response, 302, 307);
-  if (problem) return problem;
-  return response.headers.get("location")?.includes("/login") ? undefined : "redirection hors /login";
+await check("en-têtes de sécurité", async () =>
+  expectHeaders(await call(`${admin}/login`), ["'nonce-", "'strict-dynamic'", "frame-ancestors 'none'"]),
+);
+// La session est un cookie : l'API ne doit l'accepter que de l'admin
+const adminOrigin = new URL(admin).origin;
+await check("API ouverte à l'admin, cookie compris", async () => {
+  const response = await call(`${api}/auth/me`, {
+    method: "OPTIONS",
+    headers: { origin: adminOrigin, "access-control-request-method": "GET" },
+  });
+  const allowed = response.headers.get("access-control-allow-origin");
+  if (allowed !== adminOrigin) return `origine autorisée : ${allowed ?? "aucune"} (voir FRONTEND_ADMIN_URL)`;
+  return response.headers.get("access-control-allow-credentials") === "true" ? undefined : "cookies refusés";
 });
+// Cookie factice : l'origine est refusée avant même de le lire
+await check("cookie refusé depuis le site", async () =>
+  expectStatus(
+    await call(`${api}/auth/me`, { headers: { origin: new URL(site).origin, cookie: "__Host-boura_session=recette" } }),
+    403,
+  ),
+);
+// SameSite : le navigateur n'envoie le cookie que si les deux partagent leur domaine
+const domain = (url) => new URL(url).hostname.split(".").slice(-2).join(".");
+await check("admin et API sur le même domaine", async () =>
+  domain(api) === domain(admin) ? undefined : `${domain(admin)} et ${domain(api)} : la connexion échouerait`,
+);
 
 console.log(failures ? `\n${failures} contrôle(s) en échec` : "\nTous les contrôles passent");
 process.exit(failures ? 1 : 0);

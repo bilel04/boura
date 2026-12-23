@@ -3,7 +3,7 @@
 import { logout } from "@/services/account";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useSession } from "next-auth/react";
+import { useCurrentUser } from "@/lib/session";
 import {
   LayoutDashboard,
   ScrollText,
@@ -33,12 +33,12 @@ export function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
   const confirmLeave = useSettingsNavigation();
-  const endSession = () => logout(`${process.env.NEXT_PUBLIC_APP_URL}/login`);
-  const { data: session } = useSession();
+  const endSession = () => logout();
+  const { data: user } = useCurrentUser();
   const { isOpen, close } = useSidebar();
 
   const initials =
-    session?.user?.name
+    user?.name
       ?.split(" ")
       .map((n) => n[0])
       .join("")
@@ -102,7 +102,7 @@ export function Sidebar() {
 
         {/* Nav */}
         <nav aria-label="Navigation du backoffice" className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
-          {NAV_ITEMS.filter((item) => !item.adminOnly || session?.user?.role === "ADMIN").map((item) => {
+          {NAV_ITEMS.filter((item) => !item.adminOnly || user?.role === "ADMIN").map((item) => {
             const isActive =
               pathname === item.href || pathname.startsWith(item.href + "/");
 
@@ -136,10 +136,10 @@ export function Sidebar() {
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-sm font-medium text-on-surface truncate">
-                {session?.user?.name ?? "Administrateur"}
+                {user?.name ?? "Administrateur"}
               </p>
               <p className="text-xs text-on-surface-variant truncate">
-                {session?.user?.email}
+                {user?.email}
               </p>
             </div>
             <button

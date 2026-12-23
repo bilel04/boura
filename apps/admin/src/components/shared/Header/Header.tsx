@@ -2,7 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, Menu, Settings } from "lucide-react";
-import { useSession } from "next-auth/react";
+import { useCurrentUser } from "@/lib/session";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
@@ -43,14 +43,14 @@ interface HeaderProps {
 
 export function Header({ title, actions, backHref, date }: HeaderProps) {
   const pathname = usePathname();
-  const { data: session } = useSession();
+  const { data: user } = useCurrentUser();
   const { isOpen, toggle } = useSidebar();
   const today = boutiqueDate.format(date ? new Date(date) : new Date());
   const showSettings =
     !title &&
     pathname !== "/settings" &&
-    session?.user?.role === "ADMIN" &&
-    !session.user.mustChangePassword;
+    user?.role === "ADMIN" &&
+    !user.mustChangePassword;
 
   return (
     <header

@@ -1,36 +1,25 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { getToken } from "next-auth/jwt";
+import { contentSecurityPolicy } from "@/lib/csp";
 
-export async function proxy(request: NextRequest) {
-  const token = await getToken({
-    req: request,
-    secret: process.env.NEXTAUTH_SECRET,
+export function proxy(request: NextRequest) {
+  const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
+  const policy = contentSecurityPolicy({
+    nonce,
+    apiUrl: process.env.NEXT_PUBLIC_API_URL,
+    storageUrl: process.env.SUPABASE_URL,
+    dev: process.env.NODE_ENV === "development",
   });
 
-  const { pathname } = request.nextUrl;
-  const isLoginPage = pathname.startsWith("/login");
-  const isChangePasswordPage = pathname.startsWith("/change-password");
-
-  if (!token && !isLoginPage) {
-    return NextResponse.redirect(new URL("/login", request.url));
-  }
-
-  if (token && isLoginPage) {
-    return NextResponse.redirect(new URL("/", request.url));
-  }
-
-  if (token?.mustChangePassword && !isChangePasswordPage) {
-    return NextResponse.redirect(new URL("/change-password", request.url));
-  }
-
-  if (token && !token.mustChangePassword && isChangePasswordPage) {
-    return NextResponse.redirect(new URL("/dashboard", request.url));
-  }
-
-  return NextResponse.next();
+  // Next.js lit le nonce dans l'en-tête de la requête et le pose sur ses scripts
+  const headers = new Headers(request.headers);
+  headers.set("Content-Security-Policy", policy);
+  const response = NextResponse.next({ request: { headers } });
+  response.headers.set("Content-Security-Policy", policy);
+  return response;
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|api/auth|.*\\.svg|.*\\.png|.*\\.jpg|.*\\.ico|.*\\.webmanifest).*)"],
+  // Aucune exception par extension : l'adresse d'une page peut en porter une (`/orders/x.png`)
+  matcher: ["/((?!_next/static|_next/image).*)"],
 };

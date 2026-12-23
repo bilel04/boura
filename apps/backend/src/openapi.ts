@@ -21,7 +21,7 @@ function assertUniqueNames(root: string) {
 
 /**
  * Écrit la description de l'API dans `packages/api-types`. En mode `preview`,
- * aucun service n'est instancié : ni base, ni Redis, ni port ouvert. À lancer
+ * aucun service n'est instancié : ni base, ni port ouvert. À lancer
  * après compilation, le module Swagger complétant les types à ce moment-là.
  */
 async function generate() {
@@ -30,7 +30,7 @@ async function generate() {
   assertUniqueNames(resolve(__dirname));
   const document = SwaggerModule.createDocument(
     app,
-    new DocumentBuilder().setTitle('API Boura').addBearerAuth().build(),
+    new DocumentBuilder().setTitle('API Boura').addCookieAuth('__Host-boura_session').build(),
   );
   writeFileSync(
     resolve(__dirname, '../../../packages/api-types/openapi.json'),

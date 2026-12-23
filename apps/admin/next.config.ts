@@ -7,7 +7,7 @@ import { parseEnv } from "node:util";
 // This app takes its own variables only, not the backend's secrets.
 // Variables already set (hosting dashboard, test runner) are left alone.
 const ROOT_ENV = join(process.cwd(), "../../.env");
-const SHARED_PREFIXES = ["NEXT_PUBLIC_","NEXTAUTH_","GOOGLE_","API_URL","INTERNAL_API_SECRET", "SUPABASE_URL"];
+const SHARED_PREFIXES = ["NEXT_PUBLIC_", "SUPABASE_URL"];
 
 if (existsSync(ROOT_ENV)) {
   for (const [key, value] of Object.entries(parseEnv(readFileSync(ROOT_ENV, "utf8")))) {
@@ -31,7 +31,8 @@ const storagePattern = storage && {
 
 const nextConfig: NextConfig = {
   env: {
-    NEXTAUTH_URL: process.env.NEXTAUTH_URL,
+    // Lue par proxy.ts pour la politique de sécurité, comme pour les photos ci-dessous
+    SUPABASE_URL: process.env.SUPABASE_URL ?? "",
   },
   allowedDevOrigins: ['192.168.1.20'],
   async headers() {
@@ -42,6 +43,7 @@ const nextConfig: NextConfig = {
           { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          // Les pages reçoivent de proxy.ts une politique plus stricte, qui remplace celle-ci
           { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
         ],
       },

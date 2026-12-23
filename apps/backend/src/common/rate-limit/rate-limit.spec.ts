@@ -43,7 +43,7 @@ describe('Limite de débit', () => {
     const auth = {
       login: async ({ password }: { password: string }) => {
         if (password !== 'bon') throw new UnauthorizedException();
-        return {};
+        return { user: { id: 'u1' }, token: 'identifiant' };
       },
     };
     const module = await Test.createTestingModule({

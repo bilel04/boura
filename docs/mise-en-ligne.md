@@ -8,7 +8,6 @@ La commande en ligne reste fermée. Rien ici n'a encore été essayé chez les h
 | Où | À faire |
 |---|---|
 | Supabase | Base de production et stockage des photos. Activer la sauvegarde automatique et **essayer une restauration**. |
-| Upstash | Base Redis (révocation des jetons). |
 | Resend | Vérifier le domaine d'envoi (SPF, DKIM). |
 | Render | Service créé depuis `render.yaml`. |
 | Netlify | Deux sites sur le même dépôt (ci-dessous). |
@@ -37,10 +36,12 @@ openssl rand -hex 32
 |---|---|
 | API (Render) | celles de `render.yaml` marquées `sync: false` |
 | Client | `API_URL`, `NEXT_PUBLIC_API_URL`, `INTERNAL_API_SECRET`, `SUPABASE_URL`, `NEXT_PUBLIC_ORDERING_ENABLED=false` |
-| Admin | `API_URL`, `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_APP_URL`, `NEXTAUTH_URL`, `NEXTAUTH_SECRET`, `INTERNAL_API_SECRET`, `SUPABASE_URL` |
+| Admin | `NEXT_PUBLIC_API_URL`, `SUPABASE_URL` |
 
-- `INTERNAL_API_SECRET` est le même dans les trois applications.
+- `INTERNAL_API_SECRET` est le même dans l'API et le site client.
+- **L'admin et l'API doivent partager le même domaine** (`admin.boura.tn` et `api.boura.tn`) : la session est un cookie `SameSite=Strict`. Sous `netlify.app` et `onrender.com`, la connexion échoue.
 - `SUPABASE_URL` aussi. Les deux sites la lisent **à la compilation** pour accepter les photos : après un changement de projet Supabase, les recompiler. La compilation échoue sur Netlify si elle manque.
+- L'admin n'autorise que l'API (`NEXT_PUBLIC_API_URL`) et les photos (`SUPABASE_URL`), lues à la compilation.
 - `TRUST_PROXY_HOPS` dépend de l'hébergeur : la recette le vérifie.
 - `FRONTEND_CLIENT_URL` et `FRONTEND_ADMIN_URL` : les adresses publiques, sans barre finale.
 
@@ -69,6 +70,7 @@ node scripts/recette.mjs https://api.boura.tn/api https://boura.tn https://admin
 
 - [ ] Liste « Interrupteur fermé » de [spec-mode-vitrine.md](spec-mode-vitrine.md) § 10.
 - [ ] Depuis deux connexions différentes (wifi puis mobile), les limites de débit se comptent séparément. Sinon, corriger `TRUST_PROXY_HOPS`.
+- [ ] Admin : parcourir les écrans, console du navigateur ouverte, sans message « Content Security Policy ».
 - [ ] Réservation par téléphone avec notes, confirmation, annulation : le stock revient à sa valeur de départ.
 - [ ] Message de contact reçu par la boutique, confirmation reçue par le visiteur.
 - [ ] Fiche contrôlée avec l'outil de test des résultats enrichis de Google ; plan du site envoyé à la Search Console.
@@ -80,5 +82,21 @@ node scripts/recette.mjs https://api.boura.tn/api https://boura.tn https://admin
 - L'instance Render ne doit pas se mettre en veille : les e-mails partent d'une file traitée par l'API, qui s'arrêterait avec elle.
 - Les e-mails abandonnés après plusieurs essais apparaissent dans l'admin, sous Réglages, avec « Relancer ».
 - Retour arrière : redéployer la version précédente depuis l'hébergeur.
+- Une session dure 24 h sans activité, 30 jours au plus. Pour déconnecter tout le monde : `DELETE FROM sessions;`.
 - Une migration convertit des données (unités des produits, adresses et statuts des bouquets) et en ajoute au schéma : **sauvegarder la base juste avant** toute mise à jour d'une base qui contient déjà des données.
 - Sur une base existante, **tous les bouquets « en rupture » passent en « Retiré »** : avant cette version, rien ne les distinguait de ceux retirés à la main. Après la mise à jour, filtrer sur « Retiré » dans l'admin et remettre en vente ceux qui étaient en vraie rupture. Sans stock suffisant, ils reviennent « en rupture » et se réactivent au réassort.
+
+### Passage aux sessions (lot 2, S6)
+
+Pour une installation qui tournait avec les jetons :
+
+1. Brancher `api.boura.tn` et `admin.boura.tn`, puis mettre à jour `FRONTEND_ADMIN_URL` et `NEXT_PUBLIC_API_URL`.
+2. **Sauvegarder la base** (la migration ajoute la table `sessions`).
+3. Déployer l'API puis l'admin à la suite ; entre les deux, l'admin ne fonctionne pas.
+4. Chacun se reconnecte une fois.
+5. **Ne rien retirer des hébergeurs à ce stade** : un retour arrière (API et admin ensemble) a besoin des anciennes variables et d'Upstash.
+
+À la livraison suivante, quand le retour arrière n'est plus utile :
+
+- Migration supprimant `users.token_version`, que la nouvelle API ne fait qu'incrémenter pour ce retour arrière.
+- Retirer des hébergeurs : `REFRESH_TOKEN_SECRET`, `REFRESH_TOKEN_EXPIRATION`, `JWT_EXPIRATION`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` ; dans le site admin, `API_URL`, `NEXT_PUBLIC_APP_URL`, `NEXTAUTH_URL`, `NEXTAUTH_SECRET`, `INTERNAL_API_SECRET`. Supprimer la base Upstash.

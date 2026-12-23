@@ -10,14 +10,14 @@ import {
   HttpStatus,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { ApiBearerAuth, ApiBody, ApiConsumes, ApiCreatedResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiCookieAuth, ApiBody, ApiConsumes, ApiCreatedResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { Role } from '../users/entities/user.entity';
 import { MediaService } from './media.service';
 import { UploadFileDto, UploadedFileResponseDto, BucketType } from './dto/upload-file.dto';
 
 @ApiTags('media')
-@ApiBearerAuth()
+@ApiCookieAuth()
 @Roles(Role.ADMIN)
 @Controller('media')
 export class MediaController {

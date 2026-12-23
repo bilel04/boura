@@ -11,6 +11,7 @@ import { DataSource } from 'typeorm';
 import { document, mismatches, responseSchema } from './openapi.fixture';
 
 const url = process.env.BOURA_TEST_DATABASE_URL;
+const ADMIN_URL = 'http://localhost:3002';
 const postgres = url ? describe : describe.skip;
 
 type Json = any;
@@ -25,7 +26,7 @@ postgres('Contrat : réponses réelles sur PostgreSQL', () => {
   let admin: DataSource;
   let app: NestExpressApplication;
   let base: string;
-  let token: string | undefined;
+  let cookie: string | undefined;
   const verified = new Set<string>();
 
   async function call(method: string, route: string, options: {
@@ -38,12 +39,15 @@ postgres('Contrat : réponses réelles sur PostgreSQL', () => {
     const response = await fetch(`${base}/api${path}${options.query ?? ''}`, {
       method,
       headers: {
-        ...(token && !options.anonymous && { authorization: `Bearer ${token}` }),
+        origin: ADMIN_URL,
+        ...(cookie && !options.anonymous && { cookie }),
         ...(options.body !== undefined && { 'content-type': 'application/json' }),
       },
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
     });
     const text = await response.text();
+    const session = /boura_session=[\w-]+/.exec(response.headers.get('set-cookie') ?? '');
+    if (session) cookie = session[0];
     if (options.status) {
       expect([route, response.status]).toEqual([route, options.status]);
     } else if (!response.ok) {
@@ -73,7 +77,7 @@ postgres('Contrat : réponses réelles sur PostgreSQL', () => {
       JWT_SECRET: 'contrat-secret-de-test',
       ORDERING_ENABLED: 'true',
       FRONTEND_CLIENT_URL: 'http://localhost:3001',
-      FRONTEND_ADMIN_URL: 'http://localhost:3002',
+      FRONTEND_ADMIN_URL: ADMIN_URL,
       SUPABASE_URL: 'http://127.0.0.1:9',
       SUPABASE_SERVICE_ROLE_KEY: 'contrat',
       RESEND_API_KEY: 're_contrat',
@@ -86,8 +90,6 @@ postgres('Contrat : réponses réelles sur PostgreSQL', () => {
     const silent = () => Promise.resolve();
 
     const module = await Test.createTestingModule({ imports: [AppModule] })
-      .overrideProvider('REDIS_CLIENT')
-      .useValue({ exists: () => Promise.resolve(0), setex: silent })
       .overrideProvider(EmailService)
       .useValue(new Proxy({}, { get: (_, key) => (key === 'then' ? undefined : silent) }))
       .compile();
@@ -115,11 +117,9 @@ postgres('Contrat : réponses réelles sur PostgreSQL', () => {
   });
 
   it('répond partout comme le décrit openapi.json', async () => {
-    const session = await call('POST', '/auth/login', {
+    await call('POST', '/auth/login', {
       body: { email: 'gerant@boura.test', password: 'Motdepasse-1!' },
     });
-    token = session.accessToken;
-    await call('POST', '/auth/refresh', { body: { refreshToken: session.refreshToken } });
     const me = await call('GET', '/auth/me');
     await call('GET', '/health', { anonymous: true });
 
@@ -275,7 +275,8 @@ postgres('Contrat : réponses réelles sur PostgreSQL', () => {
     await call('PUT', '/delivery-zones/{id}', { params: { id: zone.id }, body: { description: 'Centre' } });
 
     // ── Ce que voit le site ──
-    token = undefined;
+    const manager = cookie;
+    cookie = undefined;
     const slug = bouquet.slug;
     for (const route of ['/bouquets', '/bouquets/facets', '/bouquets/featured', '/categories', '/colors',
       '/delivery-zones', '/settings', '/shop-info']) {
@@ -306,7 +307,7 @@ postgres('Contrat : réponses réelles sur PostgreSQL', () => {
     expect(exported.totalOrders).toBe(1);
 
     // ── Suppressions et fin de session ──
-    token = session.accessToken;
+    cookie = manager;
     await call('DELETE', '/admin/bouquets/{id}/compositions/{productId}', {
       params: { id: bouquet.id, productId: scarce.id },
     });
@@ -319,11 +320,10 @@ postgres('Contrat : réponses réelles sur PostgreSQL', () => {
     await call('DELETE', '/admin/products/{id}', { params: { id: orphan.id } });
     await call('DELETE', '/admin/users/{id}', { params: { id: user.id } });
     await call('DELETE', '/delivery-zones/{id}', { params: { id: zone.id } });
-    const changed = await call('PATCH', '/auth/change-password', {
+    await call('PATCH', '/auth/change-password', {
       body: { currentPassword: 'Motdepasse-1!', newPassword: 'Motdepasse-2!' },
     });
-    token = changed.accessToken;
-    await call('POST', '/auth/logout', { body: { refreshToken: changed.refreshToken } });
+    await call('POST', '/auth/logout', {});
 
     // Aucune route de lecture ne doit échapper à la comparaison
     const reads = Object.entries(document.paths)
