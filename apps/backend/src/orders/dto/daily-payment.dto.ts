@@ -1,10 +1,22 @@
+import { ApiProperty } from '@nestjs/swagger';
+import { PaymentMethod, PaymentType } from '../entities/order-payment.entity';
+import { DeliveryType, OrderStatus } from '../entities/order.entity';
+import { PaymentStatus } from '../enums/payment-status.enum';
+
 export class PaymentHistoryItemDto {
   id!: string;
   amount!: number;
-  paymentMethod!: string;
-  paymentType!: string;
-  paymentStatus!: string;
-  notes?: string;
+
+  @ApiProperty({ enum: PaymentMethod, enumName: 'PaymentMethod' })
+  paymentMethod!: PaymentMethod;
+
+  @ApiProperty({ enum: PaymentType, enumName: 'PaymentType' })
+  paymentType!: PaymentType;
+
+  @ApiProperty({ enum: PaymentStatus, enumName: 'PaymentStatus' })
+  paymentStatus!: PaymentStatus;
+
+  notes?: string | null;
   paidAt!: Date;
 }
 
@@ -13,18 +25,32 @@ export class DailyPaymentItemDto {
   orderNumber!: string;
   customerName!: string;
   customerPhone!: string;
-  status!: string;
-  paymentStatus!: string;
-  paymentMethod!: string;
-  paymentType!: string;
+
+  @ApiProperty({ enum: OrderStatus, enumName: 'OrderStatus' })
+  status!: OrderStatus;
+
+  @ApiProperty({ enum: PaymentStatus, enumName: 'PaymentStatus' })
+  paymentStatus!: PaymentStatus;
+
+  @ApiProperty({ enum: PaymentMethod, enumName: 'PaymentMethod' })
+  paymentMethod!: PaymentMethod;
+
+  @ApiProperty({ enum: PaymentType, enumName: 'PaymentType' })
+  paymentType!: PaymentType;
+
   totalAmount!: number;
   finalAmount!: number;
   paidAmount!: number;
   depositAmount!: number;
   remainingAmount!: number;
   paymentLabel!: string;
-  deliveryType!: string;
+
+  @ApiProperty({ enum: DeliveryType, enumName: 'DeliveryType' })
+  deliveryType!: DeliveryType;
+
+  @ApiProperty({ type: String, format: 'date' })
   deliveryDate!: Date;
+
   paymentHistory!: PaymentHistoryItemDto[];
 }
 

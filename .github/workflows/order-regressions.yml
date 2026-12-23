@@ -36,6 +36,10 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm -r lint
       - run: pnpm --filter @boura/backend build
+      - name: Contrat de l'API à jour (sinon lancer `pnpm api:types` et versionner le résultat)
+        run: |
+          pnpm api:types
+          git diff --exit-code -- packages/api-types
       - run: pnpm --filter @boura/backend test --runInBand
       - name: Base vide, migrations, puis comparaison avec les entités
         env:

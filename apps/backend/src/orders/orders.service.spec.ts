@@ -440,7 +440,8 @@ describe('OrdersService', () => {
 
       const result = await service.findByOrderNumberWithToken('BOU-001', 'tok');
 
-      expect(result).toEqual(order);
+      // La vue publique ne porte que les champs publiés : les paiements n'en font pas partie
+      expect(result).toEqual({ ...order, payments: undefined });
       expect(mockOrdersRepo.findOne).toHaveBeenCalledWith({
         where: { orderNumber: 'BOU-001', verificationToken: 'tok' },
         relations: ['items'],

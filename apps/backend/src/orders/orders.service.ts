@@ -67,15 +67,8 @@ import {
   DailyPaymentItemDto,
   DailyPaymentsSummaryDto,
 } from './dto/daily-payment.dto';
-
-/** Ce que le client peut voir : les notes et l'auteur restent au back-office. */
-function toPublicOrder(order: Order | null): Order | null {
-  if (!order) return null;
-  delete order.notes;
-  delete order.discountNotes;
-  delete order.createdBy;
-  return order;
-}
+import type { PublicOrderDto } from './dto/order.response.dto';
+import { toPublicOrder } from './public-order';
 
 function createStatusEvent(status: OrderStatus, notes?: string): OrderStatusEvent {
   const note = notes?.trim();
@@ -187,7 +180,7 @@ export class OrdersService {
   async findByOrderNumberWithToken(
     orderNumber: string,
     verificationToken: string,
-  ): Promise<Order | null> {
+  ): Promise<PublicOrderDto | null> {
     const order = await this.ordersRepository.findOne({
       where: {
         orderNumber: orderNumber,
@@ -195,7 +188,7 @@ export class OrdersService {
       },
       relations: ['items'],
     });
-    return toPublicOrder(order);
+    return order && toPublicOrder(order);
   }
 
   /**
@@ -204,7 +197,7 @@ export class OrdersService {
   async findByOrderNumberAndEmail(
     orderNumber: string,
     email: string,
-  ): Promise<Order | null> {
+  ): Promise<PublicOrderDto | null> {
     const order = await this.ordersRepository.findOne({
       where: {
         orderNumber: orderNumber,
@@ -212,7 +205,7 @@ export class OrdersService {
       },
       relations: ['items'],
     });
-    return toPublicOrder(order);
+    return order && toPublicOrder(order);
   }
 
   async create(createOrderDto: CreateOrderDto): Promise<Order> {

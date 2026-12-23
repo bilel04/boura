@@ -1,0 +1,308 @@
+// Les réponses sont lues sans type : c'est la comparaison au contrat qui les vérifie
+/* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access,
+   @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-return */
+import 'reflect-metadata';
+import { randomUUID } from 'node:crypto';
+import type { AddressInfo } from 'node:net';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { Test } from '@nestjs/testing';
+import * as bcrypt from 'bcryptjs';
+import { DataSource } from 'typeorm';
+import { document, mismatches, responseSchema } from './openapi.fixture';
+
+const url = process.env.BOURA_TEST_DATABASE_URL;
+const postgres = url ? describe : describe.skip;
+
+type Json = any;
+
+/**
+ * La vraie application, sur une base jetable : chaque réponse est comparée à la
+ * description publiée. Un champ renommé, oublié ou en trop fait échouer.
+ */
+postgres('Contrat : réponses réelles sur PostgreSQL', () => {
+  const database = 'boura_contract_' + randomUUID().replace(/-/g, '').slice(0, 16);
+  const environment = process.env;
+  let admin: DataSource;
+  let app: NestExpressApplication;
+  let base: string;
+  let token: string | undefined;
+  const verified = new Set<string>();
+
+  async function call(method: string, route: string, options: {
+    params?: Record<string, string>; query?: string; body?: unknown; anonymous?: boolean; status?: number;
+  } = {}): Promise<Json> {
+    const operation = document.paths['/api' + route]?.[method.toLowerCase()];
+    expect([route, operation !== undefined]).toEqual([route, true]);
+
+    const path = route.replace(/\{(\w+)\}/g, (_, name: string) => options.params![name]);
+    const response = await fetch(`${base}/api${path}${options.query ?? ''}`, {
+      method,
+      headers: {
+        ...(token && !options.anonymous && { authorization: `Bearer ${token}` }),
+        ...(options.body !== undefined && { 'content-type': 'application/json' }),
+      },
+      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+    });
+    const text = await response.text();
+    if (options.status) {
+      expect([route, response.status]).toEqual([route, options.status]);
+    } else if (!response.ok) {
+      throw new Error(`${method} ${path} → ${response.status} ${text}`);
+    }
+
+    const schema = responseSchema(operation);
+    if (!response.ok || !schema) return undefined;
+    const body: Json = JSON.parse(text);
+    const errors = mismatches(schema, body).map((error) => `${method} ${route} ${error}`);
+    expect(errors).toEqual([]);
+    verified.add(`${method} ${route}`);
+    return body;
+  }
+
+  beforeAll(async () => {
+    admin = new DataSource({ type: 'postgres', url });
+    await admin.initialize();
+    await admin.query(`CREATE DATABASE ${database}`);
+    const target = new URL(url!);
+    target.pathname = `/${database}`;
+
+    process.env = {
+      ...environment,
+      DATABASE_URL: target.toString(),
+      DB_SSL: 'false',
+      JWT_SECRET: 'contrat-secret-de-test',
+      ORDERING_ENABLED: 'true',
+      FRONTEND_CLIENT_URL: 'http://localhost:3001',
+      FRONTEND_ADMIN_URL: 'http://localhost:3002',
+      SUPABASE_URL: 'http://127.0.0.1:9',
+      SUPABASE_SERVICE_ROLE_KEY: 'contrat',
+      RESEND_API_KEY: 're_contrat',
+      POPULARITY_MIN_ORDERS: '0',
+    };
+    // Chargés après la configuration : la connexion est lue à l'importation
+    const { AppModule } = jest.requireActual<typeof import('../app.module')>('../app.module');
+    const { setupApp } = jest.requireActual<typeof import('../app.setup')>('../app.setup');
+    const { EmailService } = jest.requireActual<typeof import('../email/email.service')>('../email/email.service');
+    const silent = () => Promise.resolve();
+
+    const module = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider('REDIS_CLIENT')
+      .useValue({ exists: () => Promise.resolve(0), setex: silent })
+      .overrideProvider(EmailService)
+      .useValue(new Proxy({}, { get: (_, key) => (key === 'then' ? undefined : silent) }))
+      .compile();
+
+    app = module.createNestApplication<NestExpressApplication>({ logger: false });
+    setupApp(app, []);
+    await app.listen(0, '127.0.0.1');
+    base = `http://127.0.0.1:${(app.getHttpServer().address() as AddressInfo).port}`;
+
+    const db = app.get(DataSource);
+    await db.synchronize();
+    await db.query(
+      `INSERT INTO users (email, password_hash, name, role) VALUES ($1, $2, 'Gérant', 'ADMIN')`,
+      ['gerant@boura.test', await bcrypt.hash('Motdepasse-1!', 4)],
+    );
+  }, 60000);
+
+  afterAll(async () => {
+    await app?.close();
+    if (admin?.isInitialized) {
+      await admin.query(`DROP DATABASE IF EXISTS ${database} WITH (FORCE)`);
+      await admin.destroy();
+    }
+    process.env = environment;
+  });
+
+  it('répond partout comme le décrit openapi.json', async () => {
+    const session = await call('POST', '/auth/login', {
+      body: { email: 'gerant@boura.test', password: 'Motdepasse-1!' },
+    });
+    token = session.accessToken;
+    await call('POST', '/auth/refresh', { body: { refreshToken: session.refreshToken } });
+    const me = await call('GET', '/auth/me');
+    await call('GET', '/health', { anonymous: true });
+
+    // ── Comptes ──
+    const user = await call('POST', '/admin/users', {
+      body: { email: 'fleuriste@boura.test', password: 'Motdepasse-12!', name: 'Fleuriste', role: 'FLEURISTE' },
+    });
+    await call('GET', '/admin/users');
+    await call('GET', '/admin/users/{id}', { params: { id: me.id } });
+    await call('PATCH', '/admin/users/{id}', { params: { id: user.id }, body: { name: 'Fleuriste 2' } });
+
+    // ── Catalogue ──
+    const category = await call('POST', '/admin/categories', {
+      body: { name: 'Anniversaire', description: 'Pour un anniversaire' },
+    });
+    const emptyCategory = await call('POST', '/admin/categories', { body: { name: 'Sans bouquet' } });
+    const color = await call('POST', '/admin/colors', { body: { name: 'Rouge', hex: '#CC0000' } });
+    const zone = await call('POST', '/delivery-zones', { body: { name: 'Midoun', price: 7 } });
+    const product = await call('POST', '/admin/products', {
+      body: { name: 'Rose', price: 2.5, stockQuantity: 200, maxStock: 500, unit: 'TIGE' },
+    });
+    const scarce = await call('POST', '/admin/products', {
+      body: { name: 'Lys', price: 4, stockQuantity: 12, maxStock: 100, stockAlertThreshold: 11 },
+    });
+    const bouquet = await call('POST', '/admin/bouquets', {
+      body: {
+        categoryId: category.id, name: 'Douceur', description: 'Roses rouges du jour', isFeatured: true,
+        sameDayDelivery: true, colorIds: [color.id], compositions: [{ productId: product.id, quantity: 5 }],
+        images: { main: 'https://images.boura.test/douceur.jpg' },
+      },
+    });
+    await call('PATCH', '/admin/bouquets/{id}', {
+      params: { id: bouquet.id }, body: { price: 30, compareAtPrice: 35, badge: 'Vase offert' },
+    });
+    await call('POST', '/admin/bouquets/{id}/compositions', {
+      params: { id: bouquet.id }, body: { productId: scarce.id, quantity: 1 },
+    });
+
+    // Sortie de stock sous le seuil : mouvement et alerte
+    await call('PATCH', '/admin/products/{id}/stock', {
+      params: { id: scarce.id }, body: { quantity: 2, operation: 'SUBTRACT', reason: 'Fanées' },
+    });
+    await call('PATCH', '/admin/products/{id}', { params: { id: product.id }, body: { description: 'Tige longue' } });
+    await call('GET', '/admin/products');
+    await call('GET', '/admin/products', { query: '?page=1&limit=10' });
+    await call('GET', '/admin/products/low-stock');
+    await call('GET', '/admin/products/stats');
+    await call('GET', '/admin/products/{id}', { params: { id: product.id } });
+    await call('GET', '/admin/products/{id}/movements', { params: { id: scarce.id } });
+
+    // ── Commandes ──
+    const customer = { customerName: 'Amal Test', customerPhone: '22123456', deliveryDate: '2030-01-15' };
+    const delivery = { deliveryType: 'LIVRAISON', deliveryZone: 'Midoun', deliveryAddress: '1 rue des Roses' };
+    const line = { productType: 'BOUQUET', bouquetId: bouquet.id, bouquetName: 'Douceur', quantity: 1, unitPrice: 30 };
+    const custom = {
+      productType: 'CUSTOM', bouquetName: 'Sur mesure', quantity: 1, unitPrice: 5,
+      customComposition: [{ productId: product.id, productName: 'Rose', quantity: 2, unitPrice: 2.5 }],
+    };
+
+    const online = await call('POST', '/orders', {
+      anonymous: true,
+      body: { ...customer, ...delivery, customerEmail: 'amal@boura.test', items: [line, custom] },
+    });
+    const draft = await call('POST', '/admin/orders/draft', {
+      body: { ...customer, ...delivery, orderSource: 'PHONE', notes: 'Cliente fidèle' },
+    });
+    await call('POST', '/admin/orders/{orderId}/payments/deposit', {
+      params: { orderId: draft.id }, body: { amount: 10, notes: 'Acompte' },
+    });
+    await call('POST', '/admin/orders/{id}/confirm-with-items', {
+      params: { id: draft.id }, body: { items: [line], paymentAmount: 0, paymentStatus: 'PENDING' },
+    });
+    const walkIn = await call('POST', '/admin/orders/walk-in', {
+      body: {
+        customerName: 'Passage', customerPhone: '22000000', deliveryType: 'MAGASIN', deliveryDate: '2030-01-15',
+        orderSource: 'MAGASIN', items: [line], paymentAmount: 30, paymentStatus: 'PAID',
+      },
+    });
+    await call('POST', '/admin/orders/{id}/discount', {
+      params: { id: online.id }, body: { discountAmount: 2, discountNotes: 'Geste' },
+    });
+    await call('POST', '/admin/orders/{orderId}/payments', {
+      params: { orderId: online.id }, body: { amount: 5, paymentMethod: 'CASH', paymentStatus: 'PARTIAL' },
+    });
+    await call('PATCH', '/admin/orders/{id}/status', {
+      params: { id: online.id }, body: { status: 'CONFIRMED', notes: 'Au téléphone' },
+    });
+    await call('PATCH', '/admin/orders/{id}/status', { params: { id: online.id }, body: { status: 'CANCELLED' } });
+
+    await call('GET', '/admin/orders');
+    await call('GET', '/admin/orders/stats');
+    await call('GET', '/admin/orders/daily-payments');
+    for (const id of [online.id, draft.id, walkIn.id]) {
+      await call('GET', '/admin/orders/{id}', { params: { id } });
+    }
+    await call('GET', '/admin/orders/{orderId}/payments', { params: { orderId: draft.id } });
+    await call('GET', '/admin/dashboard/stats');
+
+    // ── Notifications ──
+    const inbox = await call('GET', '/admin/notifications/inbox');
+    expect([...new Set(inbox.map((item: Json) => item.type))].sort()).toEqual(
+      ['DRAFT_ORDER_CONFIRMED', 'LOW_STOCK', 'NEW_ORDER', 'ORDER_CANCELLED'],
+    );
+    await call('GET', '/admin/notifications');
+    await call('GET', '/admin/notifications/count');
+    await call('PATCH', '/admin/notifications/{id}/read', { params: { id: inbox[0].id } });
+    await call('PATCH', '/admin/notifications/read-all');
+
+    // ── Vues de l'admin ──
+    await call('GET', '/admin/bouquets');
+    await call('GET', '/admin/bouquets/search', { query: '?q=Dou' });
+    await call('GET', '/admin/bouquets/{id}', { params: { id: bouquet.id } });
+    await call('GET', '/admin/categories');
+    await call('GET', '/admin/categories/{id}', { params: { id: category.id } });
+    await call('GET', '/admin/categories/{id}/bouquets', { params: { id: category.id } });
+    await call('GET', '/admin/categories/{id}/deactivate-check', { params: { id: category.id } });
+    await call('PATCH', '/admin/categories/{id}', { params: { id: emptyCategory.id }, body: { displayOrder: 2 } });
+    await call('DELETE', '/admin/categories/{id}', { params: { id: emptyCategory.id } });
+    await call('PATCH', '/admin/categories/{id}/activate', { params: { id: emptyCategory.id } });
+    await call('GET', '/admin/colors');
+    await call('GET', '/admin/colors/{id}', { params: { id: color.id } });
+    await call('PATCH', '/admin/colors/{id}', { params: { id: color.id }, body: { name: 'Rouge vif' } });
+    await call('GET', '/admin/settings');
+    await call('PATCH', '/admin/settings', { body: { newBadgeDays: 15 } });
+    await call('GET', '/admin/shop-info');
+    await call('PATCH', '/admin/shop-info', { body: { openingAnnouncement: 'Ouvert' } });
+    await call('PUT', '/delivery-zones/{id}', { params: { id: zone.id }, body: { description: 'Centre' } });
+
+    // ── Ce que voit le site ──
+    token = undefined;
+    const slug = bouquet.slug;
+    for (const route of ['/bouquets', '/bouquets/facets', '/bouquets/featured', '/categories', '/colors',
+      '/delivery-zones', '/settings', '/shop-info']) {
+      await call('GET', route);
+    }
+    await call('GET', '/bouquets/slug/{slug}', { params: { slug } });
+    for (const route of ['/bouquets/{id}', '/bouquets/{id}/availability', '/bouquets/{id}/price', '/delivery-zones/{id}']) {
+      await call('GET', route, { params: { id: route.startsWith('/bouquets') ? bouquet.id : zone.id } });
+    }
+    await call('GET', '/categories/{slug}', { params: { slug: category.slug } });
+    await call('GET', '/orders/number/{orderNumber}', {
+      params: { orderNumber: online.orderNumber }, query: `?token=${online.verificationToken}`,
+    });
+    await call('GET', '/orders/verify', {
+      query: `?orderNumber=${online.orderNumber}&email=amal@boura.test`,
+    });
+    await call('POST', '/email', {
+      body: { name: 'Amal', email: 'amal@boura.test', phone: '22123456', subject: 'Question', message: 'Bonjour à toute l’équipe' },
+    });
+    await call('POST', '/gdpr/export/request', { body: { email: 'amal@boura.test' } });
+    const { JwtService } = jest.requireActual<typeof import('@nestjs/jwt')>('@nestjs/jwt');
+    const { GdprService } = jest.requireActual<typeof import('../gdpr/gdpr.service')>('../gdpr/gdpr.service');
+    const gdpr = app.get<{ tokenSecret: string }>(GdprService);
+    const exportToken = await new JwtService().signAsync(
+      { sub: 'amal@boura.test', purpose: 'gdpr-export' }, { secret: gdpr.tokenSecret, expiresIn: '5m' },
+    );
+    const exported = await call('POST', '/gdpr/export', { body: { token: exportToken } });
+    expect(exported.totalOrders).toBe(1);
+
+    // ── Suppressions et fin de session ──
+    token = session.accessToken;
+    await call('DELETE', '/admin/bouquets/{id}/compositions/{productId}', {
+      params: { id: bouquet.id, productId: scarce.id },
+    });
+    await call('DELETE', '/admin/bouquets/{id}', { params: { id: bouquet.id } });
+    const unused = await call('POST', '/admin/colors', { body: { name: 'Inutilisée', hex: '#000000' } });
+    await call('PATCH', '/admin/colors/{id}', { params: { id: unused.id }, body: { isActive: false } });
+    await call('PATCH', '/admin/colors/{id}/activate', { params: { id: unused.id } });
+    await call('DELETE', '/admin/colors/{id}', { params: { id: unused.id } });
+    const orphan = await call('POST', '/admin/products', { body: { name: 'Ruban', price: 1, maxStock: 10 } });
+    await call('DELETE', '/admin/products/{id}', { params: { id: orphan.id } });
+    await call('DELETE', '/admin/users/{id}', { params: { id: user.id } });
+    await call('DELETE', '/delivery-zones/{id}', { params: { id: zone.id } });
+    const changed = await call('PATCH', '/auth/change-password', {
+      body: { currentPassword: 'Motdepasse-1!', newPassword: 'Motdepasse-2!' },
+    });
+    token = changed.accessToken;
+    await call('POST', '/auth/logout', { body: { refreshToken: changed.refreshToken } });
+
+    // Aucune route de lecture ne doit échapper à la comparaison
+    const reads = Object.entries(document.paths)
+      .filter(([, methods]) => methods.get && responseSchema(methods.get))
+      .map(([path]) => `GET ${path.replace(/^\/api/, '')}`);
+    expect(reads.filter((read) => !verified.has(read))).toEqual([]);
+  }, 60000);
+});

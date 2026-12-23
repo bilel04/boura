@@ -14,7 +14,8 @@
     "build:backend": "pnpm --filter backend build",
     "test": "pnpm -r test",
     "lint": "pnpm -r lint",
-    "clean": "pnpm -r clean && rm -rf node_modules"
+    "clean": "pnpm -r clean && rm -rf node_modules",
+    "api:types": "pnpm --filter @boura/backend api:spec && pnpm --filter @boura/api-types generate"
   },
   "devDependencies": {
     "@types/node": "^22.19.0",

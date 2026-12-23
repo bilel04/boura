@@ -26,7 +26,20 @@ import { BouquetComposition } from './entities/bouquet-composition.entity';
 import { Public } from '../auth/decorators/public.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { Role } from '../users/entities/user.entity';
-import { ApiQuery, ApiOperation } from '@nestjs/swagger';
+import { ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiQuery } from '@nestjs/swagger';
+import { MessageDto } from '../common/dto/common.response.dto';
+import {
+  AdminBouquetDto,
+  AvailabilityDto,
+  BouquetFacetsDto,
+  BouquetSearchResponseDto,
+  CompositionDto,
+  PaginatedAdminBouquetsDto,
+  PaginatedPublicBouquetsDto,
+  PriceDto,
+  PublicBouquetDto,
+} from './dto/bouquet.response.dto';
+import { toPublicBouquet } from './public-bouquet';
 
 // Slugs de couleurs de la query string (`colors[]=rose`), sans doublons ni valeurs vides.
 // Un slug inconnu ne correspond à aucun bouquet, il n'est pas une erreur : la liste
@@ -63,13 +76,6 @@ function parseFilters(
 @Controller('bouquets')
 export class BouquetsPublicController {
   constructor(private readonly bouquetsService: BouquetsService) {}
-
-  /*   @Public()
-  @Get()
-  async findAll(@Query('category') categorySlug?: string): Promise<Bouquet[]> {
-    return this.bouquetsService.findAllPublic(categorySlug);
-  }
- */
 
   @Public()
   @Get()
@@ -113,6 +119,7 @@ export class BouquetsPublicController {
     description:
       '`popular` : bouquets les plus commandés ; se comporte comme `newest` tant que les commandes sont trop peu nombreuses.',
   })
+  @ApiOkResponse({ type: PaginatedPublicBouquetsDto })
   async findAll(
     @Query('page') page: number = 1,
     @Query('limit') limit: number = 10,
@@ -125,7 +132,7 @@ export class BouquetsPublicController {
     @Query('deliverableToday') deliverableToday?: string,
     @Query('colors') colors?: string | string[],
   ) {
-    return this.bouquetsService.findAllPaginated({
+    const result = await this.bouquetsService.findAllPaginated({
       page: positiveInt(page, 1),
       limit: positiveInt(limit, 10, MAX_PAGE_SIZE),
       ...parseFilters(search, categories, minPrice, maxPrice, priceRanges, deliverableToday, colors),
@@ -133,6 +140,7 @@ export class BouquetsPublicController {
         ? (sortBy as BouquetSortBy)
         : undefined,
     });
+    return { ...result, data: result.data.map(toPublicBouquet) };
   }
 
   @Public()
@@ -149,6 +157,7 @@ export class BouquetsPublicController {
   @ApiQuery({ name: 'priceRanges', required: false, isArray: true, type: String })
   @ApiQuery({ name: 'deliverableToday', required: false, type: Boolean })
   @ApiQuery({ name: 'colors', required: false, isArray: true, type: String })
+  @ApiOkResponse({ type: BouquetFacetsDto })
   async getFacets(
     @Query('search') search?: string,
     @Query('categories') categories?: string[],
@@ -165,24 +174,28 @@ export class BouquetsPublicController {
 
   @Public()
   @Get('featured')
-  async findFeatured(): Promise<Bouquet[]> {
-    return this.bouquetsService.findFeatured();
+  @ApiOkResponse({ type: [PublicBouquetDto] })
+  async findFeatured(): Promise<PublicBouquetDto[]> {
+    return (await this.bouquetsService.findFeatured()).map(toPublicBouquet);
   }
 
   @Public()
   @Get('slug/:slug')
-  async findBySlug(@Param('slug') slug: string): Promise<Bouquet> {
-    return this.bouquetsService.findBySlug(slug);
+  @ApiOkResponse({ type: PublicBouquetDto })
+  async findBySlug(@Param('slug') slug: string): Promise<PublicBouquetDto> {
+    return toPublicBouquet(await this.bouquetsService.findBySlug(slug));
   }
 
   @Public()
   @Get(':id')
-  async findOne(@Param('id') id: string): Promise<Bouquet> {
-    return this.bouquetsService.findPublicOne(id);
+  @ApiOkResponse({ type: PublicBouquetDto })
+  async findOne(@Param('id') id: string): Promise<PublicBouquetDto> {
+    return toPublicBouquet(await this.bouquetsService.findPublicOne(id));
   }
 
   @Public()
   @Get(':id/availability')
+  @ApiOkResponse({ type: AvailabilityDto })
   async checkAvailability(
     @Param('id') id: string,
   ): Promise<{ available: boolean }> {
@@ -193,6 +206,7 @@ export class BouquetsPublicController {
 
   @Public()
   @Get(':id/price')
+  @ApiOkResponse({ type: PriceDto })
   async calculatePrice(@Param('id') id: string): Promise<{ price: number }> {
     await this.bouquetsService.findPublicOne(id);
     const price = await this.bouquetsService.calculatePrice(id);
@@ -209,6 +223,7 @@ export class BouquetsAdminController {
   constructor(private readonly bouquetsService: BouquetsService) {}
 
   @Get()
+  @ApiOkResponse({ type: PaginatedAdminBouquetsDto })
   async findAll(
     @Query('page') page: number = 1,
     @Query('limit') limit: number = 10,
@@ -234,6 +249,7 @@ export class BouquetsAdminController {
   @ApiQuery({ name: 'q', required: true, type: String })
   @ApiQuery({ name: 'page', required: false, type: Number })
   @ApiQuery({ name: 'limit', required: false, type: Number })
+  @ApiOkResponse({ type: BouquetSearchResponseDto })
   async search(
     @Query('q') q: string,
     @Query('page') page: number = 1,
@@ -247,17 +263,20 @@ export class BouquetsAdminController {
   }
 
   @Get(':id')
+  @ApiOkResponse({ type: AdminBouquetDto })
   async findOne(@Param('id') id: string): Promise<Bouquet> {
     return this.bouquetsService.findOne(id);
   }
 
   @Post()
   @HttpCode(HttpStatus.CREATED)
+  @ApiCreatedResponse({ type: AdminBouquetDto })
   async create(@Body() createBouquetDto: CreateBouquetDto): Promise<Bouquet> {
     return this.bouquetsService.create(createBouquetDto);
   }
 
   @Patch(':id')
+  @ApiOkResponse({ type: AdminBouquetDto })
   async update(
     @Param('id') id: string,
     @Body() updateBouquetDto: UpdateBouquetDto,
@@ -267,6 +286,7 @@ export class BouquetsAdminController {
 
   @Delete(':id')
   @HttpCode(HttpStatus.OK)
+  @ApiOkResponse({ type: MessageDto })
   async remove(@Param('id') id: string): Promise<{ message: string }> {
     return this.bouquetsService.remove(id);
   }
@@ -274,6 +294,7 @@ export class BouquetsAdminController {
   // Gestion Compositions
   @Post(':id/compositions')
   @HttpCode(HttpStatus.CREATED)
+  @ApiCreatedResponse({ type: CompositionDto })
   async addComposition(
     @Param('id') id: string,
     @Body() addCompositionDto: AddCompositionDto,
@@ -283,6 +304,7 @@ export class BouquetsAdminController {
 
   @Delete(':id/compositions/:productId')
   @HttpCode(HttpStatus.OK)
+  @ApiOkResponse({ type: MessageDto })
   async removeComposition(
     @Param('id') id: string,
     @Param('productId') productId: string,

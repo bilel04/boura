@@ -29,7 +29,9 @@ import { CreateWalkInOrderDto } from './dto/create-walk-in-order.dto';
 import { DailyPaymentsSummaryDto } from './dto/daily-payment.dto';
 import { OrderingEnabledGuard } from '../common/ordering-enabled.guard';
 import { RateLimit } from '../common/rate-limit/rate-limit';
-import { ApiOperation, ApiParam, ApiQuery } from '@nestjs/swagger';
+import { ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiParam, ApiQuery } from '@nestjs/swagger';
+import { AdminOrderDto, OrderStatsDto, PaginatedOrdersDto, PublicOrderDto } from './dto/order.response.dto';
+import { toPublicOrder } from './public-order';
 
 // ========================================
 // ROUTES PUBLIQUES (Frontend Client)
@@ -43,8 +45,9 @@ export class OrdersPublicController {
   @Post()
   @RateLimit('order')
   @HttpCode(HttpStatus.CREATED)
-  async create(@Body() createOrderDto: CreateOrderDto): Promise<Order> {
-    return this.ordersService.create(createOrderDto);
+  @ApiCreatedResponse({ type: PublicOrderDto })
+  async create(@Body() createOrderDto: CreateOrderDto): Promise<PublicOrderDto> {
+    return toPublicOrder(await this.ordersService.create(createOrderDto));
   }
 
   @Public()
@@ -64,6 +67,7 @@ export class OrdersPublicController {
     example: 'a3f5d8c9e2b1...',
     required: true,
   })
+  @ApiOkResponse({ type: PublicOrderDto })
   async findByOrderNumber(
     @Param('orderNumber') orderNumber: string,
     @Query('token') token: string,
@@ -97,6 +101,7 @@ export class OrdersPublicController {
   @ApiOperation({ summary: 'Vérifier commande avec email' })
   @ApiQuery({ name: 'orderNumber', example: 'BOU-20260404-768' })
   @ApiQuery({ name: 'email', example: 'client@example.com' })
+  @ApiOkResponse({ type: PublicOrderDto })
   async verifyOrder(
     @Query('orderNumber') orderNumber: string,
     @Query('email') email: string,
@@ -136,11 +141,13 @@ export class OrdersAdminController {
   })
   @ApiQuery({ name: 'page', required: false, type: Number, example: 1 })
   @ApiQuery({ name: 'limit', required: false, type: Number, example: 10 })
+  @ApiOkResponse({ type: PaginatedOrdersDto })
   findAllPaginatedOrders(@Query() dto: FindAllOrdersDto) {
     return this.ordersService.findAllPaginated(dto);
   }
 
   @Get('stats')
+  @ApiOkResponse({ type: OrderStatsDto })
   async getStats(): Promise<any> {
     return this.ordersService.getStats();
   }
@@ -154,6 +161,7 @@ export class OrdersAdminController {
    * Retourne les paiements du jour J (ou d'une date spécifique)
    */
   @Get('daily-payments')
+  @ApiOkResponse({ type: DailyPaymentsSummaryDto })
   async getDailyPayments(
     @Query('date') date?: string,
   ): Promise<DailyPaymentsSummaryDto> {
@@ -161,11 +169,13 @@ export class OrdersAdminController {
   }
 
   @Get(':id')
+  @ApiOkResponse({ type: AdminOrderDto })
   async findOne(@Param('id') id: string): Promise<Order> {
     return this.ordersService.findOne(id);
   }
 
   @Patch(':id/status')
+  @ApiOkResponse({ type: AdminOrderDto })
   async updateStatus(
     @Param('id') id: string,
     @Body() updateStatusDto: UpdateStatusDto,
@@ -175,6 +185,7 @@ export class OrdersAdminController {
 
   // POST /admin/orders/:id/discount
   @Post(':id/discount')
+  @ApiCreatedResponse({ type: AdminOrderDto })
   applyDiscount(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: ApplyDiscountDto,
@@ -183,11 +194,13 @@ export class OrdersAdminController {
   }
 
   @Post('draft')
+  @ApiCreatedResponse({ type: AdminOrderDto })
   createDraft(@Body() dto: CreateDraftOrderDto, @CurrentUser('id') user: User) {
     return this.ordersService.createDraft(dto, user.id);
   }
 
   @Post('walk-in')
+  @ApiCreatedResponse({ type: AdminOrderDto })
   createWalkIn(
     @Body() dto: CreateWalkInOrderDto,
     @CurrentUser('id') user: User,
@@ -196,6 +209,7 @@ export class OrdersAdminController {
   }
 
   @Post(':id/confirm-with-items')
+  @ApiCreatedResponse({ type: AdminOrderDto })
   confirmDraftWithItems(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: ConfirmDraftWithItemsDto,

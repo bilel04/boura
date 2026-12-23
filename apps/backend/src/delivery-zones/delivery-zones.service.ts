@@ -87,7 +87,9 @@ export class DeliveryZonesService {
       }
     }
 
-    Object.assign(zone, updateDto);
+    // Les champs absents de la requête valent `undefined` sur le DTO : ils ne doivent
+    // pas écraser ceux de la zone renvoyée
+    Object.assign(zone, Object.fromEntries(Object.entries(updateDto).filter(([, value]) => value !== undefined)));
     const updatedZone = await this.deliveryZoneRepository.save(zone);
 
     this.logger.log(`✅ Zone de livraison mise à jour: ${updatedZone.name}`);
