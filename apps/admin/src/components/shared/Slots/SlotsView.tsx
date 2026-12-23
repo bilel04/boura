@@ -73,7 +73,7 @@ function SlotForm({ slot, weekday, day }: { readonly slot?: Slot; readonly weekd
   );
 }
 
-function DaySlot({ slot, date }: { readonly slot: CalendarSlot; readonly date: string }) {
+function DaySlot({ slot, date, closed }: { readonly slot: CalendarSlot; readonly date: string; readonly closed: boolean }) {
   const [capacity, setCapacity] = useState(String(slot.capacity));
   const save = useCatalogMutation((value: number | null) =>
     slotsService.setDay(slot.slotId, date, { capacity: value }),
@@ -96,7 +96,7 @@ function DaySlot({ slot, date }: { readonly slot: CalendarSlot; readonly date: s
       <Field label="Capacité ce jour-là">
         <input className={`${input} w-24`} type="number" required min="0" max="1000" value={capacity} onChange={(e) => setCapacity(e.target.value)} />
       </Field>
-      <Button type="submit" variant="outline" className="min-h-11 rounded-full" disabled={save.isPending}>
+      <Button type="submit" variant="outline" className="min-h-11 rounded-full" disabled={closed || save.isPending}>
         Changer
       </Button>
       {slot.exception && (
@@ -115,6 +115,7 @@ function Exceptions() {
   const close = useCatalogMutation(slotsService.closeDay);
   const reopen = useCatalogMutation(slotsService.reopenDay);
   const slots = calendar.data?.[0]?.slots ?? [];
+  const isClosed = calendar.data?.[0]?.closed ?? false;
 
   return (
     <section aria-labelledby="exceptions" className="space-y-3 rounded-2xl border bg-card p-4">
@@ -166,10 +167,11 @@ function Exceptions() {
           </ul>
         </div>
       )}
+      {isClosed && !closed && <p role="status" className="text-sm font-semibold">Journée fermée : rouvrez-la pour changer les capacités.</p>}
       {calendar.isFetching && <p className="text-sm">Chargement…</p>}
       {!calendar.isFetching && !slots.length && <p className="text-sm text-muted-foreground">Aucun créneau ce jour-là.</p>}
       {slots.map((slot) => (
-        <DaySlot key={`${date}-${slot.slotId}-${slot.capacity}`} slot={slot} date={date} />
+        <DaySlot key={`${date}-${slot.slotId}-${slot.capacity}`} slot={slot} date={date} closed={isClosed} />
       ))}
     </section>
   );

@@ -75,6 +75,31 @@ test.describe("ordering flow", () => {
     await expect(page.getByRole("banner").getByRole("link", { name: "Panier" })).toContainText("0");
   });
 
+  test("a buyer abroad can still choose pickup", async ({ page, api }) => {
+    await page.goto("/bouquets");
+    const card = page.getByRole("link", { name: bouquet.name });
+    await card.hover();
+    await card.getByRole("button").first().click();
+    await page.goto("/checkout");
+    await page.locator('input[name="firstName"]').fill("Marie");
+    await page.locator('input[name="lastName"]').fill("Durand");
+    await page.locator('input[name="email"]').fill("marie@example.com");
+    await page.locator('input[name="phone"]').fill("+33 6 12 34 56 78");
+    await page.getByRole("button", { name: "Suivant" }).click();
+
+    await page.locator('[name="address"]').fill("12 rue des Jasmins");
+    await page.locator('select[name="deliveryZone"]').selectOption(zone.name);
+    await pickDeliveryDate(page, new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10));
+    await page.locator('select[name="slotId"]').selectOption(SLOT_ID);
+    await page.getByRole("button", { name: "Suivant" }).click();
+    await expect(page.getByText("un numéro tunisien est nécessaire")).toBeVisible();
+
+    await page.locator('input[name="deliveryType"][value="MAGASIN"]').check();
+    await page.getByRole("button", { name: "Suivant" }).click();
+    await expect(page.locator('input[name="paymentMethod"]')).toBeChecked();
+    expect(api.createdOrders).toHaveLength(0);
+  });
+
   test("order tracking finds an order by number and e-mail", async ({ page }) => {
     await page.goto("/order-verify");
 

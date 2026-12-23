@@ -65,13 +65,6 @@ export const checkoutFormSchema = z
     },
   )
   .refine(
-    // La personne jointe à la livraison est en Tunisie
-    (data) =>
-      data.deliveryType !== DeliveryType.LIVRAISON ||
-      phoneOf(data.phone)?.countryCallingCode === "216",
-    { message: "Pour une livraison, un numéro tunisien est nécessaire", path: ["phone"] },
-  )
-  .refine(
     (data) => {
       if (data.deliveryType === DeliveryType.LIVRAISON && !data.deliveryZone) {
         return false;

@@ -88,7 +88,12 @@ export default function CheckoutPage() {
   // dd/MM/yyyy → yyyy-MM-dd, le format de l'API
   const isoDate = formData.deliveryDate?.split("/").reverse().join("-") ?? "";
   const quantity = cartState.items.reduce((sum, item) => sum + item.quantity, 0);
-  const slots = useSlots(isoDate, formData.deliveryType ?? DeliveryType.LIVRAISON, quantity);
+  const slots = useSlots(
+    isoDate,
+    formData.deliveryType ?? DeliveryType.LIVRAISON,
+    quantity,
+    cartState.items.flatMap((item) => (item.bouquetId ? [item.bouquetId] : [])),
+  );
   const openSlots = slots.data?.filter((slot) => slot.available) ?? [];
   const selectedSlot = openSlots.find((slot) => slot.slotId === formData.slotId);
 
@@ -137,6 +142,19 @@ export default function CheckoutPage() {
 
       const isStepValid = await trigger(fieldsToValidate);
 
+      // La personne jointe à la livraison est en Tunisie. L'erreur reste à cette étape :
+      // un acheteur à l'étranger peut encore choisir le retrait
+      if (
+        formData.deliveryType === DeliveryType.LIVRAISON &&
+        phoneOf(formData.phone ?? "")?.countryCallingCode !== "216"
+      ) {
+        setError("deliveryType", {
+          type: "manual",
+          message: "Pour une livraison, un numéro tunisien est nécessaire. Choisissez le retrait, ou changez votre numéro à l’étape précédente.",
+        });
+        return;
+      }
+
       // Un créneau choisi pour une autre date ou un autre mode ne compte plus
       if (isStepValid && !selectedSlot) {
         setError("slotId", { type: "manual", message: "Choisissez un créneau disponible" });
@@ -160,14 +178,6 @@ export default function CheckoutPage() {
             type: "manual",
             message: "La zone de livraison est requise",
           });
-          return;
-        }
-      }
-
-      if (isStepValid && formData.deliveryType === DeliveryType.LIVRAISON) {
-        if (phoneOf(formData.phone ?? "")?.countryCallingCode !== "216") {
-          setCurrentStep(1);
-          setError("phone", { type: "manual", message: "Pour une livraison, un numéro tunisien est nécessaire" });
           return;
         }
       }
@@ -494,6 +504,12 @@ export default function CheckoutPage() {
                         </label>
                       </div>
                     </div>
+
+                    {errors.deliveryType && (
+                      <p role="alert" className="text-md text-red-600">
+                        {errors.deliveryType.message}
+                      </p>
+                    )}
 
                     {/* Adresse si livraison */}
                     {formData.deliveryType === DeliveryType.LIVRAISON && (

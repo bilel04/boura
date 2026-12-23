@@ -41,7 +41,7 @@ const DAYS = ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Sa
 function weekHours(slots: Awaited<ReturnType<typeof fetchWeekSlots>>) {
   return [1, 2, 3, 4, 5, 6, 0].flatMap((weekday) => {
     const hours = slots
-      .filter((slot) => slot.weekday === weekday)
+      .filter((slot) => slot.weekday === weekday && slot.allowsDelivery)
       .map((slot) => `${slot.startTime} – ${slot.endTime}`);
     return hours.length ? [{ day: DAYS[weekday], hours: hours.join(", ") }] : [];
   });

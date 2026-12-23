@@ -109,7 +109,7 @@ Pour une installation qui tournait avec les jetons :
 
 ## Créneaux et commande cadeau (lot 3, C2 et C3)
 
-- Jouer les migrations `CreateSlots` et `AddGiftOrders` après une sauvegarde. La seconde modifie des données : e-mails en minuscules, téléphones à 8 chiffres préfixés `+216`, frais de livraison ajoutés au total des commandes du site. Elle s'arrête sans rien changer si un montant est incohérent.
+- Jouer les migrations `CreateSlots`, `AddGiftOrders` et `AddClosedDates` après une sauvegarde. `AddGiftOrders` modifie des données : e-mails en minuscules, téléphones à 8 chiffres préfixés `+216`, frais de livraison ajoutés au total des commandes du site. Elle s'arrête sans rien changer si un montant est incohérent.
 - Déployer l'API, puis le site et l'admin à la suite : une ancienne version du site ne peut plus commander.
 - Régler dans l'admin, avant d'ouvrir les commandes : « Créneaux » (7 jours × 3 créneaux de 5 bouquets par défaut) et « Zones ».
 - Les fleurs sortent maintenant du stock au passage **en préparation**, et non plus à la confirmation. **Prévenir l'atelier.**
