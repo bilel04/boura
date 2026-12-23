@@ -36,11 +36,11 @@ function toFormValues(bouquet: Bouquet): CreateBouquetInput {
     description: bouquet.description,
     categoryId: bouquet.categoryId,
     colorIds: bouquet.colors?.map((color) => color.id) ?? [],
-    price: bouquet.price == null ? undefined : Number(bouquet.price),
+    price: bouquet.price == null ? undefined : bouquet.price,
     compareAtPrice:
       bouquet.compareAtPrice == null
         ? undefined
-        : Number(bouquet.compareAtPrice),
+        : bouquet.compareAtPrice,
     badge: bouquet.badge ?? "",
     status: bouquet.status,
     sameDayDelivery: bouquet.sameDayDelivery === true,

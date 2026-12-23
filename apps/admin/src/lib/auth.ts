@@ -1,3 +1,4 @@
+import type { Schemas } from "@boura/api-types";
 import type { AuthOptions } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import { LOGIN_ERRORS, loginSchema } from "@/schemas/auth.schema";
@@ -50,7 +51,7 @@ export const authOptions: AuthOptions = {
           throw new Error(LOGIN_ERRORS.rateLimited);
         if (!res.ok) throw new Error(LOGIN_ERRORS.invalid);
 
-        const data = await res.json();
+        const data = (await res.json()) as Schemas["AuthResponseDto"];
         return {
           id: data.user.id,
           email: data.user.email,
@@ -58,7 +59,7 @@ export const authOptions: AuthOptions = {
           role: data.user.role,
           accessToken: data.accessToken,
           refreshToken: data.refreshToken,
-          mustChangePassword: data.user.mustChangePassword ?? false,
+          mustChangePassword: data.user.mustChangePassword,
         };
       },
     }),
@@ -101,7 +102,7 @@ export const authOptions: AuthOptions = {
             cache: "no-store",
           });
           if (response.ok) {
-            const user = await response.json();
+            const user = (await response.json()) as Schemas["UserDto"];
             if (user.id === token.id && user.mustChangePassword === false) {
               return { ...token, mustChangePassword: false };
             }

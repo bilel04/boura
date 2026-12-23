@@ -78,7 +78,7 @@ function BouquetForm({ onClose, triggerRef }: Omit<Props, "open">) {
     lines.reduce(
       (sum, line) =>
         sum +
-        Math.round(Number(line.product.price) * 100) * Number(line.quantity),
+        Math.round(line.product.price * 100) * Number(line.quantity),
       0,
     ) / 100;
 

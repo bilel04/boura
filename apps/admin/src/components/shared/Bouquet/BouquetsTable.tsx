@@ -64,15 +64,14 @@ function Price({ bouquet }: { bouquet: Bouquet }) {
   const price =
     bouquet.effectivePrice ??
     bouquet.price ??
-    bouquet.calculatedPrice ??
     (bouquet.compositions.length > 0
       ? bouquet.compositions.reduce(
-          (sum, line) => sum + Number(line.product.price) * line.quantity,
+          (sum, line) => sum + line.product.price * line.quantity,
           0,
         )
       : undefined);
   const original =
-    bouquet.compareAtPrice == null ? undefined : Number(bouquet.compareAtPrice);
+    bouquet.compareAtPrice == null ? undefined : bouquet.compareAtPrice;
   return (
     <div className="whitespace-nowrap tabular-nums">
       <p className="font-semibold text-primary">
@@ -80,7 +79,7 @@ function Price({ bouquet }: { bouquet: Bouquet }) {
       </p>
       {original !== undefined &&
         price !== undefined &&
-        original > Number(price) && (
+        original > price && (
           <del
             aria-label={`Ancien prix ${formatPrice(original)}`}
             className="text-sm text-muted-foreground"

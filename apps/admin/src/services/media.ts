@@ -1,14 +1,9 @@
+import type { Schemas } from "@boura/api-types";
 import { api } from "@/lib/api/axios";
 
 export type MediaBucket = "bouquets" | "categories" | "products";
 
-export interface UploadedFileResponse {
-  url: string;
-  path: string;
-  bucket: MediaBucket;
-  size: number;
-  mimeType: string;
-}
+export type UploadedFileResponse = Schemas["UploadedFileResponseDto"];
 
 export const mediaService = {
   async upload(

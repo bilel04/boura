@@ -1,12 +1,4 @@
-export interface ColorSwatch {
-  id: string;
-  name: string;
-  slug: string;
-  hex: string;
-}
+import type { Schemas } from '@boura/api-types';
 
-export interface Color extends ColorSwatch {
-  displayOrder: number;
-  isActive: boolean;
-  bouquetCount: number;
-}
+export type ColorSwatch = Schemas['PublicColorDto'];
+export type Color = Schemas['ColorWithCountDto'];

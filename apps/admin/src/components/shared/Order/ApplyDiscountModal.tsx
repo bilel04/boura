@@ -22,7 +22,7 @@ export function ApplyDiscountModal({
 }) {
   const [unit, setUnit] = useState("TND");
   const [value, setValue] = useState(
-    String(Number(order.discountAmount) || ""),
+    String(order.discountAmount || ""),
   );
   const [notes, setNotes] = useState(order.discountNotes ?? "");
   const [error, setError] = useState("");
@@ -34,15 +34,15 @@ export function ApplyDiscountModal({
   const items = Math.max(
     0,
     Math.round(
-      (Number(order.totalAmount) -
-        (webOrder ? 0 : Number(order.deliveryPrice ?? 0))) *
+      (order.totalAmount -
+        (webOrder ? 0 : (order.deliveryPrice ?? 0))) *
         100,
     ),
   );
   const base = Math.round(
-    (Number(order.finalAmount) + Number(order.discountAmount)) * 100,
+    (order.finalAmount + order.discountAmount) * 100,
   );
-  const paid = Math.round(Number(order.paidAmount) * 100);
+  const paid = Math.round(order.paidAmount * 100);
   const discount =
     unit === "%"
       ? Math.round((items * Number(value)) / 100)
@@ -129,7 +129,7 @@ export function ApplyDiscountModal({
             aria-invalid={exceedsBalance || exceedsItems}
             required
             type="number"
-            min={Number(order.discountAmount) > 0 ? 0 : 0.01}
+            min={order.discountAmount > 0 ? 0 : 0.01}
             max={unit === "%" ? 100 : undefined}
             step="0.01"
             value={value}

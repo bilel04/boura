@@ -1,6 +1,6 @@
-export type ShopInfoKey = "openingAnnouncement" | "phone" | "email" | "address" | "hours" | "instagram" | "facebook";
+import type { Schemas } from "@boura/api-types";
 
-export type ShopInfo = Record<ShopInfoKey, string>;
-
+export type ShopInfo = Schemas["ShopInfoDto"];
+export type ShopInfoKey = keyof ShopInfo;
 /** Un champ vide rétablit la valeur par défaut. */
-export type UpdateShopInfoDto = Partial<Record<ShopInfoKey, string | null>>;
+export type UpdateShopInfoDto = Schemas["UpdateShopInfoDto"];

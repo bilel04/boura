@@ -37,7 +37,7 @@ function RecordPaymentDialog({
   const deposit = kind === "deposit";
   const remaining = Math.max(
     0,
-    Math.round((Number(order.finalAmount) - Number(order.paidAmount)) * 100),
+    Math.round((order.finalAmount - order.paidAmount) * 100),
   );
   const [amount, setAmount] = useState(
     deposit ? "" : (remaining / 100).toFixed(2),
@@ -216,7 +216,7 @@ function RecordPaymentDialog({
 }
 
 function PaymentRow({ payment }: { payment: OrderPayment }) {
-  const net = Number(payment.amount) - Number(payment.discountAmount ?? 0);
+  const net = payment.amount - (payment.discountAmount ?? 0);
   return (
     <li className="flex items-start justify-between gap-3 py-3">
       <div className="min-w-0">
@@ -232,7 +232,7 @@ function PaymentRow({ payment }: { payment: OrderPayment }) {
             {payment.notes}
           </p>
         )}
-        {Number(payment.discountAmount) > 0 && (
+        {payment.discountAmount > 0 && (
           <p className="text-xs text-muted-foreground">
             Remise · {formatPrice(payment.discountAmount)}
           </p>
@@ -261,7 +261,7 @@ export function OrderPaymentsPanel({ order }: { order: Order }) {
   const cancelled = order.status === "CANCELLED";
   const remaining = Math.max(
     0,
-    Number(order.finalAmount) - Number(order.paidAmount),
+    order.finalAmount - order.paidAmount,
   );
   const canPay = !cancelled && !isDraft && remaining > 0;
   const canDiscount =
@@ -269,7 +269,7 @@ export function OrderPaymentsPanel({ order }: { order: Order }) {
   let status = order.paymentStatus;
   if (!isDraft && !cancelled && remaining === 0) status = "PAID";
   if (!isDraft && !cancelled && remaining > 0 && status === "PAID") {
-    status = Number(order.paidAmount) > 0 ? "PARTIAL" : "PENDING";
+    status = order.paidAmount > 0 ? "PARTIAL" : "PENDING";
   }
 
   return (
@@ -309,14 +309,14 @@ export function OrderPaymentsPanel({ order }: { order: Order }) {
             </dd>
           </div>
         </dl>
-        {Number(order.finalAmount) > 0 && (
+        {order.finalAmount > 0 && (
           <progress
             aria-label="Part du total encaissée"
             value={Math.min(
-              Number(order.finalAmount),
-              Math.max(0, Number(order.paidAmount)),
+              order.finalAmount,
+              Math.max(0, order.paidAmount),
             )}
-            max={Number(order.finalAmount)}
+            max={order.finalAmount}
             className="block h-1.5 w-full overflow-hidden rounded-full bg-card accent-primary [&::-webkit-progress-bar]:bg-card [&::-webkit-progress-value]:bg-primary [&::-moz-progress-bar]:bg-primary"
           />
         )}
@@ -346,14 +346,14 @@ export function OrderPaymentsPanel({ order }: { order: Order }) {
                 className="min-h-11 rounded-full"
                 onClick={(event) => openAction(event, "discount")}
               >
-                {Number(order.discountAmount) > 0
+                {order.discountAmount > 0
                   ? "Modifier la remise"
                   : "Appliquer une remise"}
               </Button>
             )}
           </div>
         )}
-        {Number(order.discountAmount) > 0 && (
+        {order.discountAmount > 0 && (
           <p className="text-sm text-muted-foreground">
             Remise commande · {formatPrice(order.discountAmount)}
             {order.discountNotes && ` · ${order.discountNotes}`}

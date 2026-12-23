@@ -1,5 +1,6 @@
 "use client";
 
+import type { Schemas } from "@boura/api-types";
 import { Button } from "@/components/ui/button";
 import { useDebounce } from "@/hooks/useDebounce";
 import { formatPrice } from "@/lib/format";
@@ -30,12 +31,7 @@ import {
 
 type ItemMode = "BOUQUET" | "CUSTOM";
 
-interface BouquetSearchItem {
-  id: string;
-  name: string;
-  calculatedPrice: number | string;
-  thumbnail: string | null;
-}
+type BouquetSearchItem = Schemas["BouquetSearchItemDto"];
 
 // ─── BouquetAutocomplete ──────────────────────────────────────────────────────
 
@@ -199,7 +195,7 @@ function BouquetAutocomplete({
                     {bouquet.name}
                   </p>
                   <p className="text-xs text-primary font-medium">
-                    {formatPrice(Number(bouquet.calculatedPrice))}
+                    {formatPrice(bouquet.calculatedPrice)}
                   </p>
                 </div>
                 <span className="shrink-0 rounded-full border border-primary px-2.5 py-1 text-xs font-medium text-primary">
@@ -345,7 +341,7 @@ export function Step3Items({
         productType: "BOUQUET",
         bouquetId: bouquet.id,
         bouquetName: bouquet.name,
-        unitPrice: Number(bouquet.calculatedPrice),
+        unitPrice: bouquet.calculatedPrice,
         quantity: 1,
         thumbnail: bouquet.thumbnail ?? undefined,
       },
