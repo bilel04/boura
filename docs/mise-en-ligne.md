@@ -41,6 +41,7 @@ openssl rand -hex 32
 
 - `INTERNAL_API_SECRET` est le même dans les trois applications.
 - `SUPABASE_URL` aussi. Les deux sites la lisent **à la compilation** pour accepter les photos : après un changement de projet Supabase, les recompiler. La compilation échoue sur Netlify si elle manque.
+- L'admin n'autorise que l'API (`NEXT_PUBLIC_API_URL`) et les photos (`SUPABASE_URL`), lues à la compilation.
 - `TRUST_PROXY_HOPS` dépend de l'hébergeur : la recette le vérifie.
 - `FRONTEND_CLIENT_URL` et `FRONTEND_ADMIN_URL` : les adresses publiques, sans barre finale.
 
@@ -69,6 +70,7 @@ node scripts/recette.mjs https://api.boura.tn/api https://boura.tn https://admin
 
 - [ ] Liste « Interrupteur fermé » de [spec-mode-vitrine.md](spec-mode-vitrine.md) § 10.
 - [ ] Depuis deux connexions différentes (wifi puis mobile), les limites de débit se comptent séparément. Sinon, corriger `TRUST_PROXY_HOPS`.
+- [ ] Admin : parcourir les écrans, console du navigateur ouverte, sans message « Content Security Policy ».
 - [ ] Réservation par téléphone avec notes, confirmation, annulation : le stock revient à sa valeur de départ.
 - [ ] Message de contact reçu par la boutique, confirmation reçue par le visiteur.
 - [ ] Fiche contrôlée avec l'outil de test des résultats enrichis de Google ; plan du site envoyé à la Search Console.

@@ -101,8 +101,17 @@ const authApi = createServer(async (req, res) => {
 });
 await new Promise(resolve => authApi.listen(3998, "127.0.0.1", resolve));
 const browser = await chromium.launch();
+// Tout blocage par la politique de sécurité du contenu fait échouer le parcours
+const cspViolations = [];
+async function openPage(options, violations = cspViolations) {
+  const page = await browser.newPage(options);
+  await page.exposeFunction("reportCspViolation", violation => violations.push(violation));
+  await page.addInitScript(() => document.addEventListener("securitypolicyviolation", event =>
+    window.reportCspViolation(`${event.effectiveDirective} ${event.blockedURI || "inline"} sur ${location.pathname}`)));
+  return page;
+}
 try {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, hasTouch: true });
+  const page = await openPage({ viewport: { width: 1440, height: 1000 }, hasTouch: true });
   const drafts = [];
   const orderFilterRequests = [];
   let inboxLoads = 0;
@@ -1497,7 +1506,7 @@ try {
   await expect(colorsList.getByRole("listitem").filter({ hasText: "Mauve" })).toContainText("Inactif");
   expect(colorWrites).toEqual([{ name: "Mauve", hex: "#8C6D8F", isActive: false }]);
 
-  const authPage = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const authPage = await openPage({ viewport: { width: 390, height: 844 } });
   await authPage.route("**/fixture-api/**", route => {
     const pathname = new URL(route.request().url()).pathname;
     if (pathname.endsWith("/admin/notifications/count")) return route.fulfill({ json: 0 });
@@ -1731,7 +1740,7 @@ try {
   await leaveSettings.getByRole("button", { name: "Quitter" }).click();
   await page.waitForURL("**/dashboard");
 
-  const florist = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  const florist = await openPage({ viewport: { width: 1440, height: 1000 } });
   let floristSettingsRequests = 0;
   await florist.route("**/fixture-api/**", route => {
     const { pathname } = new URL(route.request().url());
@@ -1751,6 +1760,21 @@ try {
   expect(floristSettingsRequests).toBe(0);
   await capture(florist, "reglages-acces-refuse.png");
   await florist.close();
+
+  expect(cspViolations).toEqual([]);
+
+  // Un script glissé dans la page, par une faille d'affichage, ne doit pas s'exécuter
+  const blocked = [];
+  const probe = await openPage({}, blocked);
+  await probe.route(origin + "/login", async route => {
+    const response = await route.fetch();
+    const injected = '<script>window.injected = true</script><img src="/absente" onerror="window.injected = true">';
+    await route.fulfill({ response, body: (await response.text()).replace("</body>", injected + "</body>") });
+  });
+  await probe.goto(origin + "/login");
+  await expect.poll(() => blocked.map(violation => violation.split(" ")[0]).sort()).toEqual(["script-src-attr", "script-src-elem"]);
+  expect(await probe.evaluate(() => window.injected)).toBeUndefined();
+  await probe.close();
 } finally {
   await browser.close();
   authApi.close();

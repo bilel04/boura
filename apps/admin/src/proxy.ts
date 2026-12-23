@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { getToken } from "next-auth/jwt";
+import { contentSecurityPolicy } from "@/lib/csp";
 
-export async function proxy(request: NextRequest) {
+/** Où renvoyer ce visiteur, selon sa session ; rien s'il peut rester. */
+async function redirectTarget(request: NextRequest): Promise<string | null> {
   const token = await getToken({
     req: request,
     secret: process.env.NEXTAUTH_SECRET,
@@ -12,23 +14,31 @@ export async function proxy(request: NextRequest) {
   const isLoginPage = pathname.startsWith("/login");
   const isChangePasswordPage = pathname.startsWith("/change-password");
 
-  if (!token && !isLoginPage) {
-    return NextResponse.redirect(new URL("/login", request.url));
-  }
+  if (!token && !isLoginPage) return "/login";
+  if (token && isLoginPage) return "/";
+  if (token?.mustChangePassword && !isChangePasswordPage) return "/change-password";
+  if (token && !token.mustChangePassword && isChangePasswordPage) return "/dashboard";
+  return null;
+}
 
-  if (token && isLoginPage) {
-    return NextResponse.redirect(new URL("/", request.url));
-  }
+export async function proxy(request: NextRequest) {
+  const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
+  const policy = contentSecurityPolicy({
+    nonce,
+    apiUrl: process.env.NEXT_PUBLIC_API_URL,
+    storageUrl: process.env.SUPABASE_URL,
+    dev: process.env.NODE_ENV === "development",
+  });
 
-  if (token?.mustChangePassword && !isChangePasswordPage) {
-    return NextResponse.redirect(new URL("/change-password", request.url));
-  }
-
-  if (token && !token.mustChangePassword && isChangePasswordPage) {
-    return NextResponse.redirect(new URL("/dashboard", request.url));
-  }
-
-  return NextResponse.next();
+  const target = await redirectTarget(request);
+  // Next.js lit le nonce dans l'en-tête de la requête et le pose sur ses scripts
+  const headers = new Headers(request.headers);
+  headers.set("Content-Security-Policy", policy);
+  const response = target
+    ? NextResponse.redirect(new URL(target, request.url))
+    : NextResponse.next({ request: { headers } });
+  response.headers.set("Content-Security-Policy", policy);
+  return response;
 }
 
 export const config = {

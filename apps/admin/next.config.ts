@@ -32,6 +32,8 @@ const storagePattern = storage && {
 const nextConfig: NextConfig = {
   env: {
     NEXTAUTH_URL: process.env.NEXTAUTH_URL,
+    // Lue par proxy.ts pour la politique de sécurité, comme pour les photos ci-dessous
+    SUPABASE_URL: process.env.SUPABASE_URL ?? "",
   },
   allowedDevOrigins: ['192.168.1.20'],
   async headers() {
@@ -42,6 +44,7 @@ const nextConfig: NextConfig = {
           { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          // Les pages reçoivent de proxy.ts une politique plus stricte, qui remplace celle-ci
           { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
         ],
       },

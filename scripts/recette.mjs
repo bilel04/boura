@@ -27,15 +27,15 @@ async function check(label, run) {
 const expectStatus = (response, ...wanted) =>
   wanted.includes(response.status) ? undefined : `statut ${response.status}, attendu ${wanted.join(" ou ")}`;
 
-function expectHeaders(response) {
-  const wanted = {
-    "strict-transport-security": "max-age",
-    "x-content-type-options": "nosniff",
-    "referrer-policy": "strict-origin-when-cross-origin",
-    "content-security-policy": "frame-ancestors 'none'",
-  };
-  const missing = Object.entries(wanted).filter(([name, value]) => !response.headers.get(name)?.includes(value));
-  return missing.length ? `en-têtes absents : ${missing.map(([name]) => name).join(", ")}` : undefined;
+function expectHeaders(response, directives) {
+  const wanted = [
+    ["strict-transport-security", "max-age"],
+    ["x-content-type-options", "nosniff"],
+    ["referrer-policy", "strict-origin-when-cross-origin"],
+    ...directives.map((directive) => ["content-security-policy", directive]),
+  ];
+  const missing = wanted.filter(([name, value]) => !response.headers.get(name)?.includes(value));
+  return missing.length ? `en-têtes absents : ${missing.map(([name, value]) => `${name} (${value})`).join(", ")}` : undefined;
 }
 
 console.log("API");
@@ -79,7 +79,9 @@ await check("catalogue public sans quantité en stock", async () => {
 });
 
 console.log("Site");
-await check("en-têtes de sécurité", async () => expectHeaders(await call(`${site}/`)));
+await check("en-têtes de sécurité", async () =>
+  expectHeaders(await call(`${site}/`), ["object-src 'none'", "form-action 'self'", "frame-ancestors 'none'"]),
+);
 await check("bouquet inconnu en 404", async () =>
   expectStatus(await call(`${site}/bouquets/recette-bouquet-inconnu`), 404),
 );
@@ -112,7 +114,9 @@ if (!bouquet) {
 }
 
 console.log("Admin");
-await check("en-têtes de sécurité", async () => expectHeaders(await call(`${admin}/login`)));
+await check("en-têtes de sécurité", async () =>
+  expectHeaders(await call(`${admin}/login`), ["'nonce-", "'strict-dynamic'", "frame-ancestors 'none'"]),
+);
 await check("page protégée renvoyée vers la connexion", async () => {
   const response = await call(`${admin}/orders`);
   const problem = expectStatus(response, 302, 307);
