@@ -7,3 +7,18 @@ allowBuilds:
   msw: false
   sharp: true
   unrs-resolver: true
+# Correctifs de sécurité sur des dépendances indirectes que leurs parents n'ont
+# pas encore relevées. À retirer quand `pnpm audit --prod` reste propre sans.
+overrides:
+  # Pair facultative de next-auth, que l'admin n'utilise pas
+  'next-auth>@auth/core': '-'
+  'es-toolkit@1': ^1.54.0
+  'ws@8': ^8.23.4
+  'body-parser@1': ^1.20.9
+  'brace-expansion@2': ^2.1.6
+  'cross-spawn@7': ^7.1.1
+  'js-yaml@4': ^4.3.2
+  'lodash@4': ^4.18.1
+  'multer@2': ^2.5.0
+  'path-to-regexp@8': ^8.4.2
+  'proxy-addr@2': ^2.0.8
