@@ -106,3 +106,11 @@ Pour une installation qui tournait avec les jetons :
 - Jouer les migrations `CreateRefunds` et `RefundCorrections` après une sauvegarde : elles n'ajoutent que des colonnes et une table.
 - Déployer l'API puis l'admin à la suite : l'ancien admin ne sait pas demander le sort de l'argent à l'annulation d'une commande payée, l'API la refuse.
 - **Prévenir la boutique** : des journaux de caisse passés peuvent changer, les encaissements des commandes annulées y reviennent. Si l'argent a été rendu à l'époque, rien ne l'enregistre : un remboursement saisi aujourd'hui serait daté d'aujourd'hui.
+
+## Créneaux et commande cadeau (lot 3, C2 et C3)
+
+- Jouer les migrations `CreateSlots` et `AddGiftOrders` après une sauvegarde. La seconde modifie des données : e-mails en minuscules, téléphones à 8 chiffres préfixés `+216`, frais de livraison ajoutés au total des commandes du site. Elle s'arrête sans rien changer si un montant est incohérent.
+- Déployer l'API, puis le site et l'admin à la suite : une ancienne version du site ne peut plus commander.
+- Régler dans l'admin, avant d'ouvrir les commandes : « Créneaux » (7 jours × 3 créneaux de 5 bouquets par défaut) et « Zones ».
+- Les fleurs sortent maintenant du stock au passage **en préparation**, et non plus à la confirmation. **Prévenir l'atelier.**
+- Les coordonnées du destinataire d'un cadeau et le mot de la carte sont effacés 90 jours après la fin de la commande.
