@@ -80,6 +80,6 @@ import { PublicResponseInterceptor } from './common/interceptors/public-response
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer): void {
-    consumer.apply(HttpLoggerMiddleware).forRoutes('*');
+    consumer.apply(HttpLoggerMiddleware).forRoutes('{*path}');
   }
 }

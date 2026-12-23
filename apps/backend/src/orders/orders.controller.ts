@@ -20,9 +20,6 @@ import { Order, OrderStatus } from './entities/order.entity';
 import { Public } from '../auth/decorators/public.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { Role, User } from '../users/entities/user.entity';
-import { ApiOperation } from '@nestjs/swagger/dist/decorators/api-operation.decorator';
-import { ApiParam } from '@nestjs/swagger/dist/decorators/api-param.decorator';
-import { ApiQuery } from '@nestjs/swagger/dist/decorators/api-query.decorator';
 import { FindAllOrdersDto } from './dto/find-all-orders.dto';
 import { CurrentUser } from 'src/auth/decorators/current-user.decorator';
 import { CreateDraftOrderDto } from './dto/create-draft.dto';
@@ -32,6 +29,7 @@ import { CreateWalkInOrderDto } from './dto/create-walk-in-order.dto';
 import { DailyPaymentsSummaryDto } from './dto/daily-payment.dto';
 import { OrderingEnabledGuard } from '../common/ordering-enabled.guard';
 import { RateLimit } from '../common/rate-limit/rate-limit';
+import { ApiOperation, ApiParam, ApiQuery } from '@nestjs/swagger';
 
 // ========================================
 // ROUTES PUBLIQUES (Frontend Client)

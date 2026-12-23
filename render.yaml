@@ -12,6 +12,8 @@ services:
     startCommand: pnpm --filter backend migration:run:prod && pnpm --filter backend start:prod
 
     envVars:
+      - key: NODE_VERSION
+        value: "22"
       - key: NODE_ENV
         value: production
       - key: PORT
