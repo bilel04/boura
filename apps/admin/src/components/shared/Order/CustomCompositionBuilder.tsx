@@ -563,7 +563,7 @@ export function CustomCompositionBuilder({
       <div className="grid grid-cols-2 gap-3">
         <div className="col-span-2">
           <label className="text-xs text-on-surface-variant mb-1 block">
-            Nom de l'article dans la commande *
+            Nom de l&apos;article dans la commande *
           </label>
           <input
             aria-label="Nom de l’article dans la commande"

@@ -1,4 +1,4 @@
-import {
+import { Index,
   Entity,
   PrimaryGeneratedColumn,
   Column,
@@ -42,6 +42,9 @@ export enum OrderSource {
 }
 
 @Entity('orders')
+@Index('IDX_orders_created_at', ['createdAt'])
+@Index('IDX_orders_status_created_at', ['status', 'createdAt'])
+@Index('IDX_orders_delivery_date', ['deliveryDate'])
 export class Order {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
@@ -89,7 +92,12 @@ export class Order {
   deliveryZone?: string;
 
   @Column({
+    type: 'decimal',
+    precision: 10,
+    scale: 2,
     name: 'delivery_price',
+    // PostgreSQL rend les décimaux en texte : « 10 » + « 7.50 » concaténerait
+    transformer: { to: (value: number) => value, from: Number },
   })
   deliveryPrice!: number;
 
@@ -108,7 +116,7 @@ export class Order {
   @Column({
     type: 'jsonb',
     name: 'status_history',
-    default: () => "'[]'::jsonb",
+    default: [],
     select: false,
   })
   statusHistory?: OrderStatusEvent[];

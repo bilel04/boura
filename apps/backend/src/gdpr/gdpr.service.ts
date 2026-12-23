@@ -1,4 +1,5 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { primaryOrigin } from '../common/origins';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -37,7 +38,9 @@ export class GdprService {
       { sub: email, purpose: EXPORT_TOKEN_PURPOSE },
       { secret: this.tokenSecret, expiresIn: `${EXPORT_TOKEN_TTL_MINUTES}m` },
     );
-    const clientUrl = this.configService.get<string>('FRONTEND_CLIENT_URL') ?? '';
+    const clientUrl = primaryOrigin(
+      this.configService.get<string>('FRONTEND_CLIENT_URL'),
+    );
     // Jeton dans le fragment : il n'est ni envoyé au serveur web ni journalisé.
     const exportUrl = `${clientUrl}/politique-de-confidentialite/export#token=${token}`;
 

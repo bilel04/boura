@@ -8,15 +8,12 @@ import {
   Param,
   Patch,
   Post,
-  UseGuards,
 } from '@nestjs/common';
 import { ColorsService, ColorWithCount, PublicColor } from './colors.service';
 import { CreateColorDto } from './dto/create-color.dto';
 import { UpdateColorDto } from './dto/update-color.dto';
 import { Color } from './entities/color.entity';
 import { Public } from '../auth/decorators/public.decorator';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { Role } from '../users/entities/user.entity';
 
@@ -39,7 +36,6 @@ export class ColorsPublicController {
 // ROUTES ADMIN (Backoffice)
 // ========================================
 @Controller('admin/colors')
-@UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(Role.ADMIN)
 export class ColorsAdminController {
   constructor(private readonly colorsService: ColorsService) {}

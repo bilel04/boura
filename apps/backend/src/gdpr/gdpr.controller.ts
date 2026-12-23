@@ -1,11 +1,11 @@
-import { Body, Controller, HttpCode, HttpStatus, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, HttpCode, HttpStatus, Post } from '@nestjs/common';
 import { Public } from '../auth/decorators/public.decorator';
-import { RateLimitGuard } from '../common/rate-limit.guard';
+import { RateLimit } from '../common/rate-limit/rate-limit';
 import { DownloadExportDto, RequestExportDto } from './dto/gdpr-export.dto';
 import { GdprService } from './gdpr.service';
 
 @Controller('gdpr')
-@UseGuards(RateLimitGuard)
+@RateLimit('gdpr')
 export class GdprController {
   constructor(private readonly gdprService: GdprService) {}
 

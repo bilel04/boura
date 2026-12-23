@@ -1,4 +1,4 @@
-import {
+import { Index,
   Entity,
   PrimaryGeneratedColumn,
   Column,
@@ -22,6 +22,8 @@ export enum PaymentType {
 }
 
 @Entity('order_payments')
+@Index('IDX_order_payments_order_id', ['orderId'])
+@Index('IDX_order_payments_paid_at', ['paidAt'])
 export class OrderPayment {
   @PrimaryGeneratedColumn('uuid')
   id!: string;

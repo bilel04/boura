@@ -5,34 +5,55 @@ import {
   Patch,
   Body,
   Req,
-  UseGuards,
+  Res,
+  UnauthorizedException,
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
+import { RateLimit } from '../common/rate-limit/rate-limit';
+import { LoginThrottleService } from './login-throttle.service';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import { RefreshTokenDto } from './dto/refresh-token.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
+import { LogoutDto } from './dto/logout.dto';
 import { AuthResponseDto, RefreshResponseDto } from './dto/auth-response.dto';
-import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { Public } from './decorators/public.decorator';
 import { CurrentUser } from './decorators/current-user.decorator';
 import { User } from '../users/entities/user.entity';
+import { AnyAuthenticated } from './decorators/any-authenticated.decorator';
 
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
+  constructor(
+    private readonly authService: AuthService,
+    private readonly loginThrottle: LoginThrottleService,
+  ) {}
 
   @Public()
   @Post('login')
+  @RateLimit(false) // compté par LoginThrottleService, sur les échecs seulement
   @HttpCode(HttpStatus.OK)
-  async login(@Body() loginDto: LoginDto): Promise<AuthResponseDto> {
-    return this.authService.login(loginDto);
+  async login(
+    @Body() loginDto: LoginDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<AuthResponseDto> {
+    const release = this.loginThrottle.reserve(req, res, loginDto.email);
+    try {
+      const session = await this.authService.login(loginDto);
+      release();
+      return session;
+    } catch (error) {
+      if (!(error instanceof UnauthorizedException)) release();
+      throw error;
+    }
   }
 
   @Public()
   @Post('refresh')
+  @RateLimit('refresh')
   @HttpCode(HttpStatus.OK)
   async refresh(
     @Body() refreshTokenDto: RefreshTokenDto,
@@ -41,30 +62,34 @@ export class AuthController {
   }
 
   @Get('me')
-  @UseGuards(JwtAuthGuard)
+  @AnyAuthenticated()
   async getMe(@CurrentUser() user: User): Promise<User> {
     return this.authService.getMe(user.id);
   }
 
   @Post('logout')
-  @UseGuards(JwtAuthGuard)
+  @AnyAuthenticated()
   @HttpCode(HttpStatus.OK)
-  async logout(@Req() req: Request): Promise<{ message: string }> {
+  async logout(
+    @CurrentUser() user: User,
+    @Req() req: Request,
+    @Body() dto: LogoutDto,
+  ): Promise<{ message: string }> {
     const token = req.headers['authorization']?.split(' ')[1];
     if (token) {
-      await this.authService.logout(token);
+      await this.authService.logout(user.id, token, dto.refreshToken);
     }
     return { message: 'Logged out successfully' };
   }
 
   @Patch('change-password')
-  @UseGuards(JwtAuthGuard)
+  @AnyAuthenticated()
   @HttpCode(HttpStatus.OK)
   async changePassword(
     @CurrentUser() user: User,
     @Body() dto: ChangePasswordDto,
-  ): Promise<{ message: string }> {
-    await this.authService.changePassword(user.id, dto);
-    return { message: 'Mot de passe mis à jour avec succès' };
+  ): Promise<RefreshResponseDto & { message: string }> {
+    const tokens = await this.authService.changePassword(user.id, dto);
+    return { message: 'Mot de passe mis à jour avec succès', ...tokens };
   }
 }

@@ -4,6 +4,7 @@ import { ContactDto } from './dto/contact.dto';
 import { EmailService } from './email.service';
 import { ApiOperation } from '@nestjs/swagger/dist/decorators/api-operation.decorator';
 import { ApiResponse } from '@nestjs/swagger/dist/decorators/api-response.decorator';
+import { RateLimit } from '../common/rate-limit/rate-limit';
 
 @Controller('email')
 export class EmailsPublicController {
@@ -13,6 +14,7 @@ export class EmailsPublicController {
 
   @Public()
   @Post()
+  @RateLimit('contact')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Envoyer un message de contact',

@@ -16,6 +16,7 @@ function makeUser(overrides: Partial<User> = {}): User {
     name: 'Test User',
     role: Role.ADMIN,
     isActive: true,
+    tokenVersion: 0,
     ...overrides,
   } as User;
 }
@@ -25,6 +26,8 @@ function makePayload(overrides: Partial<JwtPayload> = {}): JwtPayload {
     sub: 'user-uuid',
     email: 'test@example.com',
     role: Role.ADMIN,
+    typ: 'access',
+    ver: 0,
     jti: 'test-jti-uuid',
     ...overrides,
   };
@@ -99,12 +102,40 @@ describe('JwtStrategy', () => {
         .rejects.toThrow(UnauthorizedException);
     });
 
+    it('refuses a refresh token used as an access token', async () => {
+      await expect(strategy.validate(mockReq, makePayload({ typ: 'refresh' })))
+        .rejects.toThrow(UnauthorizedException);
+      await expect(strategy.validate(mockReq, makePayload({ typ: undefined })))
+        .rejects.toThrow(UnauthorizedException);
+    });
+
+    it('refuses a token issued before the version was incremented', async () => {
+      mockRedisService.exists.mockResolvedValue(false);
+      mockUsersRepository.findOne.mockResolvedValue(makeUser({ tokenVersion: 1 }));
+
+      await expect(strategy.validate(mockReq, makePayload()))
+        .rejects.toThrow(UnauthorizedException);
+    });
+
+    it('takes the role and e-mail from the database, not from the token', async () => {
+      mockRedisService.exists.mockResolvedValue(false);
+      mockUsersRepository.findOne.mockResolvedValue(
+        makeUser({ role: Role.FLEURISTE, email: 'new@example.com' }),
+      );
+
+      await expect(strategy.validate(mockReq, makePayload())).resolves.toEqual({
+        id: 'user-uuid',
+        email: 'new@example.com',
+        role: Role.FLEURISTE,
+      });
+    });
+
     it('skips the blacklist check when jti is absent (legacy tokens)', async () => {
       mockRedisService.exists.mockResolvedValue(false);
       mockUsersRepository.findOne.mockResolvedValue(makeUser());
 
       // Token without jti — should still validate successfully
-      const payloadWithoutJti = { sub: 'user-uuid', email: 'test@example.com', role: Role.ADMIN } as JwtPayload;
+      const payloadWithoutJti = makePayload({ jti: undefined });
       const result = await strategy.validate(mockReq, payloadWithoutJti);
 
       expect(result).toBeDefined();

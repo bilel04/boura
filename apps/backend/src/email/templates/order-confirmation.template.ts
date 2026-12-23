@@ -1,8 +1,9 @@
+import { DeliveryType } from '../../orders/entities/order.entity';
 import { OrderConfirmationPayload } from '../email.service';
 import { esc } from './esc';
 
 export function orderConfirmationHtml(p: OrderConfirmationPayload): string {
-  const isLivraison = p.deliveryType === 'LIVRAISON';
+  const isLivraison = p.deliveryType === DeliveryType.LIVRAISON;
   const deliveryDateStr = new Date(p.deliveryDate).toLocaleDateString('fr-TN', {
     weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
   });
@@ -93,7 +94,7 @@ export function orderConfirmationHtml(p: OrderConfirmationPayload): string {
 }
 
 export function orderConfirmationText(p: OrderConfirmationPayload): string {
-  const isLivraison = p.deliveryType === 'LIVRAISON';
+  const isLivraison = p.deliveryType === DeliveryType.LIVRAISON;
   const deliveryDateStr = new Date(p.deliveryDate).toLocaleDateString('fr-TN');
   const itemLines = p.items
     .map(i => `  - ${i.bouquetName} x${i.quantity} -> ${Number(i.subtotal).toFixed(3)} TND`)

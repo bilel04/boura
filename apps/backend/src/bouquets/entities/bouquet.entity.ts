@@ -71,11 +71,22 @@ export class Bouquet {
   sameDayDelivery!: boolean;
 
   // Un bouquet peut porter plusieurs couleurs (table `bouquet_colors`). Chargées à la demande.
-  @ManyToMany(() => Color)
+  @ManyToMany(() => Color, (color) => color.bouquets, {
+    onDelete: 'CASCADE',
+    onUpdate: 'NO ACTION',
+  })
   @JoinTable({
     name: 'bouquet_colors',
-    joinColumn: { name: 'bouquet_id', referencedColumnName: 'id' },
-    inverseJoinColumn: { name: 'color_id', referencedColumnName: 'id' },
+    joinColumn: {
+      name: 'bouquet_id',
+      referencedColumnName: 'id',
+      foreignKeyConstraintName: 'FK_bouquet_colors_bouquet',
+    },
+    inverseJoinColumn: {
+      name: 'color_id',
+      referencedColumnName: 'id',
+      foreignKeyConstraintName: 'FK_bouquet_colors_color',
+    },
   })
   colors?: Color[];
 

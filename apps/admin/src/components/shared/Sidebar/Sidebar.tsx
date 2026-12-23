@@ -1,8 +1,9 @@
 "use client";
 
+import { logout } from "@/services/account";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { signOut, useSession } from "next-auth/react";
+import { useSession } from "next-auth/react";
 import {
   LayoutDashboard,
   ScrollText,
@@ -32,7 +33,7 @@ export function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
   const confirmLeave = useSettingsNavigation();
-  const logout = () => signOut({ callbackUrl: `${process.env.NEXT_PUBLIC_APP_URL}/login` });
+  const endSession = () => logout(`${process.env.NEXT_PUBLIC_APP_URL}/login`);
   const { data: session } = useSession();
   const { isOpen, close } = useSidebar();
 
@@ -142,7 +143,7 @@ export function Sidebar() {
               </p>
             </div>
             <button
-              onClick={() => { if (!confirmLeave?.(logout)) void logout(); }}
+              onClick={() => { if (!confirmLeave?.(endSession)) void endSession(); }}
               className="text-outline hover:text-on-surface transition-colors flex-shrink-0"
               title="Déconnexion"
             >

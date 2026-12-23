@@ -5,11 +5,8 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
-  UseGuards,
 } from '@nestjs/common';
 
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import {
   CreateOrderPaymentDto,
@@ -19,7 +16,6 @@ import { OrderPaymentsService } from './order-payment.service';
 import { Role } from 'src/users/entities/user.entity';
 
 @Controller('admin/orders/:orderId/payments')
-@UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(Role.ADMIN)
 export class OrderPaymentsController {
   constructor(private readonly paymentsService: OrderPaymentsService) {}

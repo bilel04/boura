@@ -1,4 +1,5 @@
 import { shopDay, utcStartOfShopDaySql } from '../common/shop-day';
+import { primaryOrigin } from '../common/origins';
 import {
   BadRequestException,
   Injectable,
@@ -314,7 +315,9 @@ export class OrdersService {
         );
       }
 
-      const clientUrl = this.configService.get<string>('FRONTEND_CLIENT_URL') ?? '';
+      const clientUrl = primaryOrigin(
+        this.configService.get<string>('FRONTEND_CLIENT_URL'),
+      );
       const secureUrl = `${clientUrl}/order-confirmation/${finalOrder.orderNumber}?token=${finalOrder.verificationToken}`;
       this.emailService.sendOrderConfirmation({
         customerEmail: finalOrder.customerEmail,

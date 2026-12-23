@@ -6,7 +6,6 @@ import {
   Delete,
   Body,
   Param,
-  UseGuards,
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
@@ -21,8 +20,6 @@ import {
   DeactivateCheckDto,
 } from './dto/category-response.dto';
 import { Public } from '../auth/decorators/public.decorator';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { Role } from '../users/entities/user.entity';
 
@@ -50,7 +47,6 @@ export class CategoriesPublicController {
 // ROUTES ADMIN (Backoffice)
 // ========================================
 @Controller('admin/categories')
-@UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(Role.ADMIN)
 export class CategoriesAdminController {
   constructor(private readonly categoriesService: CategoriesService) {}

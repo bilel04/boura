@@ -4,6 +4,25 @@ import { LOGIN_ERRORS, loginSchema } from "@/schemas/auth.schema";
 
 const ACCESS_TOKEN_LIFETIME_MS = 15 * 60 * 1000;
 
+// La connexion part de ce serveur : sans ces en-têtes, l'API compterait les
+// mots de passe faux de toute la boutique sur une seule adresse.
+function visitorHeaders(
+  headers: Record<string, string | undefined> | undefined,
+): Record<string, string> {
+  const secret = process.env.INTERNAL_API_SECRET;
+  if (!secret) return {};
+  // La dernière valeur de X-Forwarded-For est ajoutée par l'hébergeur ;
+  // les précédentes sont fournies par le visiteur.
+  const address =
+    headers?.["x-nf-client-connection-ip"] ??
+    headers?.["x-real-ip"] ??
+    headers?.["x-forwarded-for"]?.split(",").at(-1)?.trim();
+  return {
+    "X-Internal-Secret": secret,
+    ...(address && { "X-Client-IP": address }),
+  };
+}
+
 export const authOptions: AuthOptions = {
   providers: [
     CredentialsProvider({
@@ -12,13 +31,16 @@ export const authOptions: AuthOptions = {
         email: { label: "Email", type: "email" },
         password: { label: "Mot de passe", type: "password" },
       },
-      async authorize(credentials) {
+      async authorize(credentials, req) {
         const parsed = loginSchema.safeParse(credentials);
         if (!parsed.success) return null;
 
         const res = await fetch(`${process.env.API_URL}/auth/login`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            ...visitorHeaders(req?.headers),
+          },
           body: JSON.stringify(parsed.data),
         }).catch(() => null);
 
@@ -44,9 +66,10 @@ export const authOptions: AuthOptions = {
 
   callbacks: {
     async redirect({ url, baseUrl }) {
-      if (url.startsWith(baseUrl)) return url;
-      if (url.startsWith("/")) return `${baseUrl}${url}`;
-      return baseUrl;
+      // Comparer les origines : un préfixe accepterait `<baseUrl>.evil.com`
+      if (!URL.canParse(url, baseUrl)) return baseUrl;
+      const target = new URL(url, baseUrl);
+      return target.origin === new URL(baseUrl).origin ? target.href : baseUrl;
     },
 
     // The jwt callback intentionally does NOT refresh tokens.

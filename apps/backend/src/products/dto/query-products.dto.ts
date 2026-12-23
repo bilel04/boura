@@ -9,6 +9,7 @@ import {
 import { UNIT } from './create-product.dto';
 import type { UnitType } from './create-product.dto';
 import { Transform } from 'class-transformer';
+import { MAX_PAGE_SIZE } from '../../bouquets/pagination';
 
 export class QueryProductsDto {
   @IsOptional()
@@ -20,7 +21,7 @@ export class QueryProductsDto {
   @IsOptional()
   @IsNumber()
   @Min(1)
-  @Transform(({ value }) => Number.parseInt(value))
+  @Transform(({ value }) => Math.min(Number.parseInt(value), MAX_PAGE_SIZE))
   limit?: number = 5;
 
   @IsOptional()

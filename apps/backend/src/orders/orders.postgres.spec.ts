@@ -24,6 +24,7 @@ import { DashboardService } from '../dashboard/dashboard.service';
 import { Notification, NotificationType } from '../notifications/entities/notification.entity';
 import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationsGateway } from '../notifications/notifications.gateway';
+import { JwtStrategy } from '../auth/strategies/jwt.strategy';
 import { Product } from '../products/entities/product.entity';
 import { StockMovement } from '../products/entities/stock-movements/stock-movements.entity';
 import { OrderPayment, PaymentMethod, PaymentType } from './entities/order-payment.entity';
@@ -346,6 +347,9 @@ postgres('Confirmation sur PostgreSQL', () => {
       totalAmount: 100,
       finalAmount: 95,
     };
+    // Ce test compte « les commandes du jour » : celles des autres tests, datées
+    // du jour réel, fausseraient le résultat.
+    await db.query(`TRUNCATE "${schema}".orders CASCADE`);
     const previousOrder = await db.manager.save(db.manager.create(Order, {
       ...fixture, status: OrderStatus.PENDING, createdAt: new Date('2026-12-17T22:40:00Z'),
     }));
@@ -378,7 +382,11 @@ postgres('Confirmation sur PostgreSQL', () => {
 
   it('conserve les alertes lues non expirées et compte les non lues par compte', async () => {
     const repository = db.getRepository(Notification);
-    const service = new NotificationsService(repository, new NotificationsGateway(new JwtService(), new ConfigService()));
+    const service = new NotificationsService(repository, new NotificationsGateway(
+      new JwtService(),
+      new ConfigService(),
+      {} as JwtStrategy,
+    ));
     const adminId = randomUUID();
     const otherAdminId = randomUUID();
     const payload = { productId: randomUUID(), productName: 'Pivoine', currentStock: 2, threshold: 5 };

@@ -3,7 +3,6 @@ export interface Product {
   name: string;
   description?: string;
   price: number;
-  stockQuantity: number;
   unit: string;
   images?: string[];
   isAvailable: boolean;

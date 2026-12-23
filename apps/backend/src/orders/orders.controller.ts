@@ -18,8 +18,6 @@ import { CreateOrderDto } from './dto/create-order.dto';
 import { UpdateStatusDto } from './dto/update-status.dto';
 import { Order, OrderStatus } from './entities/order.entity';
 import { Public } from '../auth/decorators/public.decorator';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { Role, User } from '../users/entities/user.entity';
 import { ApiOperation } from '@nestjs/swagger/dist/decorators/api-operation.decorator';
@@ -33,6 +31,7 @@ import { ConfirmDraftWithItemsDto } from './dto/confirm-draft-with-items.dto';
 import { CreateWalkInOrderDto } from './dto/create-walk-in-order.dto';
 import { DailyPaymentsSummaryDto } from './dto/daily-payment.dto';
 import { OrderingEnabledGuard } from '../common/ordering-enabled.guard';
+import { RateLimit } from '../common/rate-limit/rate-limit';
 
 // ========================================
 // ROUTES PUBLIQUES (Frontend Client)
@@ -44,6 +43,7 @@ export class OrdersPublicController {
   @Public()
   @UseGuards(OrderingEnabledGuard)
   @Post()
+  @RateLimit('order')
   @HttpCode(HttpStatus.CREATED)
   async create(@Body() createOrderDto: CreateOrderDto): Promise<Order> {
     return this.ordersService.create(createOrderDto);
@@ -95,6 +95,7 @@ export class OrdersPublicController {
    */
   @Public()
   @Get('verify')
+  @RateLimit('order')
   @ApiOperation({ summary: 'Vérifier commande avec email' })
   @ApiQuery({ name: 'orderNumber', example: 'BOU-20260404-768' })
   @ApiQuery({ name: 'email', example: 'client@example.com' })
@@ -123,7 +124,6 @@ export class OrdersPublicController {
 // ROUTES ADMIN (Backoffice)
 // ========================================
 @Controller('admin/orders')
-@UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(Role.ADMIN)
 export class OrdersAdminController {
   constructor(private readonly ordersService: OrdersService) {}

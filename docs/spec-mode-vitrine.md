@@ -182,7 +182,7 @@ Remettre `NEXT_PUBLIC_ORDERING_ENABLED=false` et redéployer le client, puis `OR
 - [ ] Aucun bouton d'ajout au panier sur l'accueil ni sur `/bouquets`.
 - [ ] Une carte produit ouvre la fiche du bouquet, qui affiche l'annonce et les moyens de contact.
 - [ ] `/panier`, `/checkout`, `/order-verify` et `/order-confirmation/<n°>` redirigent vers `/commande-en-ligne`.
-- [ ] Onze envois du formulaire de contact en cinq minutes : le dernier reçoit `429`.
+- [ ] Six envois du formulaire de contact en quinze minutes : le dernier reçoit `429`.
 - [ ] `POST /api/orders` répond `503`.
 - [ ] Une commande créée depuis l'admin (brouillon, vente en magasin) fonctionne.
 - [ ] « Écrire » depuis une fiche ouvre le contact avec le sujet pré-rempli.

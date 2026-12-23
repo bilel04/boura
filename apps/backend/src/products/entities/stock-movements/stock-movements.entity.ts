@@ -1,5 +1,5 @@
 import { User } from '../../../users/entities/user.entity';
-import {
+import { Index,
   Column,
   CreateDateColumn,
   Entity,
@@ -12,6 +12,8 @@ import { Product } from '../product.entity';
 export type MovementType = 'IN' | 'OUT' | 'ADJUSTMENT';
 
 @Entity('stock_movements')
+@Index('IDX_stock_movements_product_created', ['productId', 'createdAt'])
+@Index('IDX_stock_movements_reference', ['referenceType', 'referenceId'])
 export class StockMovement {
   @PrimaryGeneratedColumn('uuid')
   id!: string;

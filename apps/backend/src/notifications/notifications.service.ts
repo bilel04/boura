@@ -40,7 +40,7 @@ export class NotificationsService {
       NotificationType.NEW_ORDER,
       event.payload,
     );
-    this.gateway.broadcastToAdmins('notification:new', notification);
+    await this.gateway.broadcastToAdmins('notification:new', notification);
   }
 
   @OnEvent(ORDER_CANCELLED_EVENT, { async: true })
@@ -49,7 +49,7 @@ export class NotificationsService {
       NotificationType.ORDER_CANCELLED,
       event.payload,
     );
-    this.gateway.broadcastToAdmins('notification:new', notification);
+    await this.gateway.broadcastToAdmins('notification:new', notification);
   }
 
   @OnEvent(LOW_STOCK_EVENT, { async: true })
@@ -58,7 +58,7 @@ export class NotificationsService {
       NotificationType.LOW_STOCK,
       event.payload,
     );
-    this.gateway.broadcastToAdmins('notification:new', notification);
+    await this.gateway.broadcastToAdmins('notification:new', notification);
   }
 
   @OnEvent(DRAFT_ORDER_CONFIRMED_EVENT, { async: true })
@@ -69,7 +69,7 @@ export class NotificationsService {
       NotificationType.DRAFT_ORDER_CONFIRMED,
       event.payload,
     );
-    this.gateway.broadcastToAdmins('notification:new', notification);
+    await this.gateway.broadcastToAdmins('notification:new', notification);
   }
 
   // ─── Persister ────────────────────────────────────────────────────────────

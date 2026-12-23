@@ -6,7 +6,9 @@ export class HttpLoggerMiddleware implements NestMiddleware {
   private readonly logger = new Logger('HTTP');
 
   use(req: Request, res: Response, next: NextFunction): void {
-    const { method, path } = req;
+    const { method } = req;
+    // `req.path` vaut « / » ici ; les paramètres portent des e-mails et des jetons
+    const path = req.originalUrl.split('?')[0];
     const start = Date.now();
 
     res.on('finish', () => {

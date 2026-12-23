@@ -7,7 +7,7 @@ import { parseEnv } from "node:util";
 // This app takes its own variables only, not the backend's secrets.
 // Variables already set (hosting dashboard, test runner) are left alone.
 const ROOT_ENV = join(process.cwd(), "../../.env");
-const SHARED_PREFIXES = ["NEXT_PUBLIC_","NEXTAUTH_","GOOGLE_","API_URL"];
+const SHARED_PREFIXES = ["NEXT_PUBLIC_","NEXTAUTH_","GOOGLE_","API_URL","INTERNAL_API_SECRET"];
 
 if (existsSync(ROOT_ENV)) {
   for (const [key, value] of Object.entries(parseEnv(readFileSync(ROOT_ENV, "utf8")))) {
@@ -22,6 +22,19 @@ const nextConfig: NextConfig = {
     NEXTAUTH_URL: process.env.NEXTAUTH_URL,
   },
   allowedDevOrigins: ['192.168.1.20'],
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+        ],
+      },
+    ];
+  },
   images: {
     remotePatterns: [
       { protocol: "http", hostname: "localhost" },

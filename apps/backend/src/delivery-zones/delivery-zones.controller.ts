@@ -8,16 +8,20 @@ import {
   Param,
   HttpCode,
   HttpStatus,
-  UseGuards,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiBearerAuth,
+} from '@nestjs/swagger';
+import { Public } from '../auth/decorators/public.decorator';
+import { Roles } from '../auth/decorators/roles.decorator';
+import { Role } from '../users/entities/user.entity';
 import { DeliveryZonesService } from './delivery-zones.service';
 import { CreateDeliveryZoneDto, UpdateDeliveryZoneDto } from './dto/delivery-zone.dto';
 import { DeliveryZone } from './entities/delivery-zone.entity';
-// import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-// import { RolesGuard } from '../auth/guards/roles.guard';
-// import { Roles } from '../auth/decorators/roles.decorator';
-
+// // 
 @ApiTags('delivery-zones')
 @Controller('delivery-zones')
 export class DeliveryZonesController {
@@ -26,6 +30,7 @@ export class DeliveryZonesController {
   /**
    * Liste toutes les zones de livraison actives (PUBLIC)
    */
+  @Public()
   @Get()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
@@ -44,6 +49,7 @@ export class DeliveryZonesController {
   /**
    * Récupère une zone par ID (PUBLIC)
    */
+  @Public()
   @Get(':id')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
@@ -66,9 +72,8 @@ export class DeliveryZonesController {
    * Créer une nouvelle zone (ADMIN ONLY)
    */
   @Post()
-  // @UseGuards(JwtAuthGuard, RolesGuard)
-  // @Roles('admin')
-  // @ApiBearerAuth()
+  @Roles(Role.ADMIN)
+  @ApiBearerAuth()
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
     summary: 'Créer une nouvelle zone de livraison',
@@ -91,9 +96,8 @@ export class DeliveryZonesController {
    * Mettre à jour une zone (ADMIN ONLY)
    */
   @Put(':id')
-  // @UseGuards(JwtAuthGuard, RolesGuard)
-  // @Roles('admin')
-  // @ApiBearerAuth()
+  @Roles(Role.ADMIN)
+  @ApiBearerAuth()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Mettre à jour une zone de livraison',
@@ -123,9 +127,8 @@ export class DeliveryZonesController {
    * Désactiver une zone (ADMIN ONLY)
    */
   @Delete(':id')
-  // @UseGuards(JwtAuthGuard, RolesGuard)
-  // @Roles('admin')
-  // @ApiBearerAuth()
+  @Roles(Role.ADMIN)
+  @ApiBearerAuth()
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({
     summary: 'Désactiver une zone de livraison',
