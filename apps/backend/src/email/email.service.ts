@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -50,6 +50,14 @@ export class EmailService {
     }
   }
 
+  // Resend signale un refus (clé invalide, domaine non vérifié) dans sa réponse, sans lever
+  private async deliver(email: Parameters<Resend['emails']['send']>[0]): Promise<void> {
+    const response = await this.resend.emails.send(email);
+    if (response?.error) {
+      throw new Error(`${response.error.name}: ${response.error.message}`);
+    }
+  }
+
   async sendContactEmail(dto: ContactDto): Promise<void> {
     const adminEmail = this.configService.get<string>('ADMIN_EMAIL');
 
@@ -61,21 +69,27 @@ export class EmailService {
       message: dto.message,
     });
 
-    await this.resend.emails.send({
-      from: `${this.fromName} <${this.fromEmail}>`,
-      to: adminEmail ?? '',
-      replyTo: dto.email,
-      subject: `[Contact] ${dto.subject}`,
-      html: contactEmailHtml(dto),
-      text: contactEmailText(dto),
-    });
+    try {
+      await this.deliver({
+        from: `${this.fromName} <${this.fromEmail}>`,
+        to: adminEmail ?? '',
+        replyTo: dto.email,
+        subject: `[Contact] ${dto.subject}`,
+        html: contactEmailHtml(dto),
+        text: contactEmailText(dto),
+      });
+    } catch (error) {
+      // Le message est déjà en base ; le visiteur doit savoir qu'il n'est pas parti
+      this.logger.error('❌ Failed to send contact email:', error);
+      throw new ServiceUnavailableException("Votre message n'a pas pu être envoyé");
+    }
 
     this.logger.log(`✅ Contact email sent to ${adminEmail} from ${dto.name} (${dto.email})`);
   }
 
   async sendOrderConfirmation(payload: OrderConfirmationPayload): Promise<void> {
     try {
-      await this.resend.emails.send({
+      await this.deliver({
         from: `${this.fromName} <${this.fromEmail}>`,
         to: payload.customerEmail,
         subject: `Confirmation de commande ${payload.orderNumber}`,
@@ -90,7 +104,7 @@ export class EmailService {
 
   async sendContactConfirmation(dto: ContactDto): Promise<void> {
     try {
-      await this.resend.emails.send({
+      await this.deliver({
         from: `${this.fromName} <${this.fromEmail}>`,
         to: dto.email,
         subject: 'Nous avons bien reçu votre message',
@@ -106,7 +120,7 @@ export class EmailService {
 
   async sendDataExportLink(email: string, exportUrl: string, validityMinutes: number): Promise<void> {
     try {
-      await this.resend.emails.send({
+      await this.deliver({
         from: `${this.fromName} <${this.fromEmail}>`,
         to: email,
         subject: 'Téléchargez vos données personnelles',

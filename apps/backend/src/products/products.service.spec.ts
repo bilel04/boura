@@ -340,7 +340,7 @@ describe('ProductsService', () => {
         await service.updateStock('prod-uuid', { quantity: 20, operation: 'ADD' }, ADMIN_ID);
 
         expect(mockDataSource.query).toHaveBeenCalledTimes(2);
-        expect(mockDataSource.query.mock.calls[0][1]).toEqual(['prod-uuid']);
+        expect(mockDataSource.query.mock.calls[0][1]).toEqual([['prod-uuid']]);
         expect(mockDataSource.query.mock.calls[1][0]).toContain(
           "UPDATE bouquets SET status = 'available'",
         );

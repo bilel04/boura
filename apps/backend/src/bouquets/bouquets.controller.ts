@@ -179,7 +179,7 @@ export class BouquetsPublicController {
   @Public()
   @Get(':id')
   async findOne(@Param('id') id: string): Promise<Bouquet> {
-    return this.bouquetsService.findOne(id);
+    return this.bouquetsService.findPublicOne(id);
   }
 
   @Public()
@@ -187,6 +187,7 @@ export class BouquetsPublicController {
   async checkAvailability(
     @Param('id') id: string,
   ): Promise<{ available: boolean }> {
+    await this.bouquetsService.findPublicOne(id);
     const available = await this.bouquetsService.checkAvailability(id);
     return { available };
   }
@@ -194,6 +195,7 @@ export class BouquetsPublicController {
   @Public()
   @Get(':id/price')
   async calculatePrice(@Param('id') id: string): Promise<{ price: number }> {
+    await this.bouquetsService.findPublicOne(id);
     const price = await this.bouquetsService.calculatePrice(id);
     return { price };
   }

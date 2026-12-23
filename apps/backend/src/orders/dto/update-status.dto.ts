@@ -1,4 +1,4 @@
-import { IsEnum, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsEnum, IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
 import { OrderStatus } from '../entities/order.entity';
 
 export class UpdateStatusDto {
@@ -12,4 +12,9 @@ export class UpdateStatusDto {
   @IsString()
   @MaxLength(500)
   notes?: string;
+
+  // Annulation d'une commande déjà préparée : les fleurs reviennent-elles en stock ?
+  @IsOptional()
+  @IsIn(['RETURN', 'LOSS'], { message: 'Le choix doit être : RETURN ou LOSS' })
+  stockDisposition?: 'RETURN' | 'LOSS';
 }

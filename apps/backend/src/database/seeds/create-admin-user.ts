@@ -56,7 +56,7 @@ async function sendWelcomeEmail(email: string, password: string) {
 
   const resend = new Resend(apiKey);
 
-  await resend.emails.send({
+  const { error } = await resend.emails.send({
     from: `${fromName} <${fromEmail}>`,
     to: email,
     subject: 'Votre accès administrateur Boura',
@@ -84,6 +84,7 @@ async function sendWelcomeEmail(email: string, password: string) {
     `,
     text: `Bienvenue sur Boura\n\nEmail: ${email}\nMot de passe temporaire: ${password}\n\nVous devrez changer ce mot de passe lors de votre première connexion.`,
   });
+  if (error) throw new Error(`E-mail non envoyé : ${error.message}`);
 
   console.log(`  📧 Email de bienvenue envoyé à ${email}`);
 }

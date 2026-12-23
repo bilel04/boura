@@ -74,7 +74,7 @@ export class UpdateBouquetDto {
   isFeatured?: boolean;
 
   @IsEnum(BouquetStatus, {
-    message: 'Le statut doit être: available, on_order ou out_of_stock',
+    message: 'Le statut doit être: available, on_order ou retired',
   })
   @IsOptional()
   status?: BouquetStatus;

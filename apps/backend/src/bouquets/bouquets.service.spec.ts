@@ -84,6 +84,7 @@ describe('BouquetsService', () => {
     mockBouquetsRepo.manager.transaction.mockImplementation(cb => cb({
       create: (_entity: typeof Bouquet, data: object) => mockBouquetsRepo.create(data),
       save: mockBouquetsRepo.save,
+      query: jest.fn().mockResolvedValue([]),
     }));
     mockBouquetsRepo.findOne.mockResolvedValue(makeBouquet());
     mockBouquetsRepo.update.mockResolvedValue(undefined);
@@ -383,12 +384,12 @@ describe('BouquetsService', () => {
   // ── remove() ──────────────────────────────────────────────────────────────
 
   describe('remove()', () => {
-    it('masque le bouquet (out_of_stock, retiré des coups de cœur)', async () => {
+    it('retire le bouquet de la vente et des coups de cœur', async () => {
       await service.remove('bouquet-uuid');
 
       expect(mockBouquetsRepo.update).toHaveBeenCalledWith('bouquet-uuid', {
         isFeatured: false,
-        status: BouquetStatus.OUT_OF_STOCK,
+        status: BouquetStatus.RETIRED,
       });
     });
 

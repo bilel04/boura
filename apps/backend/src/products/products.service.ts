@@ -34,6 +34,7 @@ const SORT_COLUMN_WHITELIST: Record<string, string> = {
   stock_quantity: 'product.stockQuantity',
   created_at: 'product.createdAt',
 };
+import { restoreRestockedBouquets } from '../bouquets/restock';
 
 @Injectable()
 export class ProductsService {
@@ -273,35 +274,12 @@ export class ProductsService {
   }
 
   private async restoreBouquetsIfEligible(productId: string): Promise<void> {
-    // Une seule requête : bouquets out_of_stock avec ce produit ET tous leurs produits >= seuil
-    const eligible = await this.dataSource.query<{ id: string }[]>(
-      `SELECT DISTINCT b.id
-       FROM bouquets b
-       JOIN bouquet_compositions bc_target ON bc_target.bouquet_id = b.id
-       WHERE bc_target.product_id = $1
-         AND b.status = 'out_of_stock'
-         AND NOT EXISTS (
-           SELECT 1
-           FROM bouquet_compositions bc
-           JOIN products p ON p.id = bc.product_id
-           WHERE bc.bouquet_id = b.id
-             AND p.stock_quantity < p.stock_alert_threshold
-         )`,
-      [productId],
-    );
-
-    if (!eligible.length) return;
-
-    const eligibleIds = eligible.map((r) => r.id);
-
-    await this.dataSource.query(
-      `UPDATE bouquets SET status = 'available' WHERE id = ANY($1::uuid[])`,
-      [eligibleIds],
-    );
-
-    this.logger.log(
-      `${eligibleIds.length} bouquet(s) remis AVAILABLE après réapprovisionnement produit ${productId}`,
-    );
+    const restored = await restoreRestockedBouquets(this.dataSource, [productId]);
+    if (restored > 0) {
+      this.logger.log(
+        `${restored} bouquet(s) remis AVAILABLE après réapprovisionnement produit ${productId}`,
+      );
+    }
   }
 
   // Helper: Produits stock faible

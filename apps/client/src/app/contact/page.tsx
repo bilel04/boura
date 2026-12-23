@@ -25,6 +25,8 @@ export default function ContactPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Le message n'est pas parti : on propose de joindre la boutique autrement
+  const [undelivered, setUndelivered] = useState(false);
 
   useEffect(() => {
     // Arriving from a bouquet page: the subject is already known.
@@ -38,6 +40,7 @@ export default function ContactPage() {
     e.preventDefault();
     setIsSubmitting(true);
     setError(null);
+    setUndelivered(false);
     setSuccess(false);
 
     try {
@@ -51,7 +54,13 @@ export default function ContactPage() {
       setSuccess(true);
       setFormData(EMPTY_FORM);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Une erreur est survenue. Veuillez réessayer.");
+      // Une saisie refusée se corrige ; une panne non
+      if (err instanceof ApiError && err.statusCode >= 400 && err.statusCode < 500) {
+        setError(err.message);
+      } else {
+        setError("Votre message n'a pas pu être envoyé.");
+        setUndelivered(true);
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -167,7 +176,27 @@ export default function ContactPage() {
                 className="mb-6 flex animate-fade-in-scale items-start gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
               >
                 <AlertCircle className="mt-0.5 size-5 shrink-0 text-red-600" />
-                <span>{error}</span>
+                <span>
+                  {error}
+                  {undelivered && (
+                    <>
+                      {" "}
+                      <a href={phoneHref(shop.phone)} className="font-semibold underline">
+                        Appelez le {shop.phone}
+                      </a>{" "}
+                      ou{" "}
+                      <a
+                        href={whatsappHref(`Bonjour, ${formData.subject}`, shop.phone)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-semibold underline"
+                      >
+                        écrivez-nous sur WhatsApp
+                      </a>
+                      .
+                    </>
+                  )}
+                </span>
               </div>
             )}
 

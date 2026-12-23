@@ -9,6 +9,7 @@ import {
   Min,
   MinLength
 } from 'class-validator';
+import { UNIT, type UnitType } from './create-product.dto';
 
 export class UpdateProductDto {
   @IsString()
@@ -27,21 +28,15 @@ export class UpdateProductDto {
   price?: number;
 
   @IsNumber()
-  @Min(0, { message: 'La quantité en stock doit être positive' })
-  @IsOptional()
-  stockQuantity?: number;
-
-  @IsNumber()
   @Min(1, { message: 'Le seuil d\'alerte doit être au moins 1' })
   @IsOptional()
   stockAlertThreshold?: number;
 
-  @IsString()
-  @IsIn(['piece', 'bunch', 'stem'], {
-    message: 'L\'unité doit être: piece, bunch ou stem',
-  })
+  // Aucune valeur par défaut : modifier le nom ne doit pas changer l'unité.
+  // Le stock ne se modifie que par PATCH :id/stock, qui écrit un mouvement.
   @IsOptional()
-  unit?: string = 'piece';
+  @IsIn(UNIT, { message: "L'unité doit être: TIGE, BOUQUET, PIECE ou PAPIER" })
+  unit?: UnitType;
 
   @IsArray()
   @IsUrl({}, { each: true, message: 'Chaque URL d\'image doit être valide' })

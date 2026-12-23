@@ -35,7 +35,7 @@ const CreateBouquetFlow = dynamic(
   { ssr: false },
 );
 
-const statuses = ["available", "out_of_stock", "on_order"] as const;
+const statuses = ["available", "out_of_stock", "on_order", "retired"] as const;
 const sorts = [
   ["created_at:DESC", "Plus récent"],
   ["created_at:ASC", "Plus ancien"],
@@ -63,10 +63,10 @@ export function BouquetsView() {
   const activate = useActivateBouquet();
   const remove = useDeleteBouquet();
   const changing = activate.isPending || remove.isPending;
-  const isActivation = target?.status === "out_of_stock";
+  const isActivation = target?.status === "retired";
   const title = isActivation
-    ? "Rendre le bouquet disponible"
-    : "Mettre le bouquet en rupture";
+    ? "Remettre le bouquet en vente"
+    : "Retirer le bouquet de la vente";
   const hasFilters = Boolean(
     filters.search ||
     filters.status ||
@@ -107,7 +107,7 @@ export function BouquetsView() {
         await remove.mutateAsync(target.id);
       }
       toast.success(
-        isActivation ? "Bouquet disponible" : "Bouquet mis en rupture",
+        isActivation ? "Bouquet remis en vente" : "Bouquet retiré de la vente",
       );
       setTarget(null);
       if (filters.status) setPage(1);
@@ -326,8 +326,8 @@ export function BouquetsView() {
               </DialogTitle>
               <DialogDescription>
                 {isActivation
-                  ? `« ${target.name} » sera de nouveau proposé à la commande.`
-                  : `« ${target.name} » sera affiché en rupture et retiré de la mise en avant.`}
+                  ? `« ${target.name} » sera de nouveau visible sur le site, en rupture si le stock manque.`
+                  : `« ${target.name} » disparaîtra du site et ne reviendra pas avec un réassort.`}
               </DialogDescription>
               {actionError && (
                 <p role="alert" className="text-destructive">
@@ -354,8 +354,8 @@ export function BouquetsView() {
                   {changing
                     ? "Enregistrement…"
                     : isActivation
-                      ? "Rendre disponible"
-                      : "Mettre en rupture"}
+                      ? "Remettre en vente"
+                      : "Retirer de la vente"}
                 </Button>
               </div>
             </DialogContent>

@@ -455,4 +455,128 @@ postgres('Confirmation sur PostgreSQL', () => {
     expect(await db.manager.findOneByOrFail(Product, { id: product.id })).toMatchObject({ stockQuantity: 1 });
     expect(await db.manager.countBy(StockMovement, { productId: product.id })).toBe(0);
   });
+
+  function catalogService() {
+    return new BouquetsService(
+      db.getRepository(Bouquet), db.getRepository(BouquetComposition),
+      db.getRepository(Product), db.getRepository(Category),
+      new SettingsService(db.getRepository(Setting)), db.getRepository(Color),
+    );
+  }
+
+  // Un bouquet de six tiges et un produit à 100 tiges en stock
+  async function sixStemBouquet(name: string) {
+    const products = new ProductsService(db.getRepository(Product), db.getRepository(StockMovement), db);
+    const catalog = catalogService();
+    const category = await db.manager.save(db.manager.create(Category, { name: `Catégorie ${randomUUID()}` }));
+    const product = await products.create({
+      name: 'Lys', price: 3, unit: 'TIGE', stockQuantity: 100, maxStock: 500,
+      stockAlertThreshold: 10, isAvailable: true,
+    });
+    const bouquet = await catalog.create({
+      categoryId: category.id, name, description: 'Six tiges de saison', price: 30,
+      status: BouquetStatus.AVAILABLE, compositions: [{ productId: product.id, quantity: 6 }],
+    });
+    const sell = () => service.createWalkIn({
+      customerName: 'Client', customerPhone: '20000000', deliveryType: DeliveryType.MAGASIN,
+      deliveryDate: '2026-12-15', orderSource: OrderSource.MAGASIN,
+      items: [{ productType: ProductType.BOUQUET, bouquetId: bouquet.id, bouquetName: bouquet.name,
+        quantity: 1, unitPrice: 30 }],
+      paymentAmount: 0, paymentStatus: PaymentStatus.PENDING,
+    }, randomUUID());
+    const stock = async () =>
+      (await db.manager.findOneByOrFail(Product, { id: product.id })).stockQuantity;
+    return { products, catalog, category, product, bouquet, sell, stock };
+  }
+
+  it('une annulation rend une seule fois ce qui est réellement sorti du stock', async () => {
+    const { catalog, product, bouquet, sell, stock } = await sixStemBouquet('Annulation');
+    const order = await sell();
+    expect(await stock()).toBe(94);
+
+    await catalog.removeComposition(bouquet.id, product.id);
+    await catalog.addComposition(bouquet.id, { productId: product.id, quantity: 20 });
+
+    const cancel = () => service.updateStatus(order.id, { status: OrderStatus.CANCELLED });
+    const outcomes = await Promise.allSettled([cancel(), cancel()]);
+    expect(outcomes.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+    expect(await stock()).toBe(100);
+    expect(await db.manager.findBy(StockMovement, { referenceId: order.id })).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ movementType: 'OUT', quantity: 6, referenceType: 'ORDER' }),
+        expect.objectContaining({ movementType: 'IN', quantity: 6, previousQuantity: 94, newQuantity: 100 }),
+      ]),
+    );
+    expect(await db.manager.countBy(StockMovement, { referenceId: order.id })).toBe(2);
+  });
+
+  it('après le début de la préparation, l’admin choisit : remise en stock ou perte', async () => {
+    const { sell, stock } = await sixStemBouquet('Préparation');
+    const lost = await sell();
+    const kept = await sell();
+    for (const order of [lost, kept]) {
+      await service.updateStatus(order.id, { status: OrderStatus.PREPARING });
+    }
+    await expect(service.updateStatus(lost.id, { status: OrderStatus.CANCELLED }))
+      .rejects.toThrow('remis ou perdu');
+    expect(await stock()).toBe(88);
+
+    await service.updateStatus(lost.id, { status: OrderStatus.CANCELLED, stockDisposition: 'LOSS' });
+    expect(await stock()).toBe(88);
+    expect((await service.findOne(lost.id)).statusHistory?.at(-1)?.note).toBe('Stock non remis (perte)');
+
+    await service.updateStatus(kept.id, { status: OrderStatus.CANCELLED, stockDisposition: 'RETURN' });
+    expect(await stock()).toBe(94);
+  });
+
+  it('un bouquet retiré disparaît du site et aucun mouvement de stock ne le ramène', async () => {
+    const { products, catalog, product, bouquet, stock } = await sixStemBouquet('Retrait');
+    const admin = await db.manager.save(User, {
+      email: 'retrait@example.test', name: 'Gestion', passwordHash: 'test',
+    });
+    const status = async () => (await db.manager.findOneByOrFail(Bouquet, { id: bouquet.id })).status;
+
+    await catalog.remove(bouquet.id);
+    await expect(catalog.findBySlug(bouquet.slug!)).rejects.toThrow('introuvable');
+    await expect(catalog.findPublicOne(bouquet.id)).rejects.toThrow('introuvable');
+    await products.updateStock(product.id, { quantity: 0, operation: 'SET' }, admin.id);
+    await products.updateStock(product.id, { quantity: 50, operation: 'ADD' }, admin.id);
+    expect(await status()).toBe(BouquetStatus.RETIRED);
+
+    // Remis en vente sans stock : la rupture est recalculée, pas saisie
+    await products.updateStock(product.id, { quantity: 1, operation: 'SET' }, admin.id);
+    await catalog.update(bouquet.id, { status: BouquetStatus.AVAILABLE });
+    expect(await status()).toBe(BouquetStatus.OUT_OF_STOCK);
+    await products.updateStock(product.id, { quantity: 99, operation: 'ADD' }, admin.id);
+    expect(await status()).toBe(BouquetStatus.AVAILABLE);
+    await expect(catalog.update(bouquet.id, { status: BouquetStatus.OUT_OF_STOCK }))
+      .rejects.toThrow('calculée');
+
+    // Renommer un produit ne touche ni à son unité ni à son stock
+    await products.update(product.id, { name: 'Lys blanc' });
+    expect(await db.manager.findOneByOrFail(Product, { id: product.id }))
+      .toMatchObject({ name: 'Lys blanc', unit: 'TIGE' });
+    expect(await stock()).toBe(100);
+  });
+
+  it('deux bouquets de même nom reçoivent deux adresses sans perdre les accents', async () => {
+    const { catalog, category, bouquet } = await sixStemBouquet('Élégance d’été');
+    const twin = await catalog.create({
+      categoryId: category.id, name: 'Élégance d’été', description: 'Le même nom, un autre bouquet',
+      price: 20,
+    });
+    expect([bouquet.slug, twin.slug]).toEqual(['elegance-dete', 'elegance-dete-2']);
+  });
+
+  it('une réservation garde sa note et ne se confirme pas sans article', async () => {
+    const draft = await service.createDraft({
+      customerName: 'Cliente', customerPhone: '20000000', deliveryDate: '2026-12-15',
+      deliveryType: DeliveryType.MAGASIN, orderSource: OrderSource.PHONE,
+      notes: '  Rappeler avant midi ',
+    }, randomUUID());
+    expect((await service.findOne(draft.id)).notes).toBe('Rappeler avant midi');
+    await expect(service.updateStatus(draft.id, { status: OrderStatus.CONFIRMED }))
+      .rejects.toThrow('au moins un article');
+    expect((await service.findOne(draft.id)).status).toBe(OrderStatus.DRAFT);
+  });
 });

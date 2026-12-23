@@ -31,7 +31,7 @@ export class Product {
   @Column({ type: 'int', default: 10, name: 'stock_alert_threshold' })
   stockAlertThreshold!: number;
 
-  @Column({ default: 'piece' })
+  @Column({ default: 'PIECE' })
   unit!: string;
 
   @Column({ type: 'jsonb', nullable: true })

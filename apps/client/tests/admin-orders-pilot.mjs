@@ -330,8 +330,8 @@ try {
       return new Promise(resolve => setTimeout(resolve, 200)).then(() => route.fulfill({ json: updated }));
     }
     if (url.pathname.endsWith("/admin/bouquets/winter") && route.request().method() === "DELETE") {
-      catalog = catalog.map(item => item.id === "winter" ? { ...item, status: "out_of_stock" } : item);
-      return route.fulfill({ json: { message: "Bouquet mis en rupture" } });
+      catalog = catalog.map(item => item.id === "winter" ? { ...item, status: "retired" } : item);
+      return route.fulfill({ json: { message: "Bouquet retiré de la vente" } });
     }
     if (url.pathname.endsWith("/admin/bouquets")) {
       if (route.request().method() === "POST") {
@@ -1134,6 +1134,9 @@ try {
   expect(statusRequests).toEqual([{ status: "PREPARING", notes: "Préparer avant 16 h" }]);
   await cancelOrder.click();
   await cancellation.getByRole("textbox", { name: "Note d’annulation (facultatif)" }).fill("Annulation demandée par la cliente");
+  // Préparation commencée : aucun choix par défaut, la confirmation attend
+  await expect(cancellation.getByRole("button", { name: "Confirmer l’annulation" })).toBeDisabled();
+  await cancellation.getByRole("radio", { name: "Remettre en stock" }).check();
   await capture(page, "annulation-commande-mobile.png");
   await cancellation.getByRole("button", { name: "Confirmer l’annulation" }).dblclick();
   await expect(cancellation).toBeHidden();
@@ -1143,7 +1146,7 @@ try {
   await expect(statusSection.locator('[aria-current="step"]')).toContainText("Annulation demandée par la cliente");
   expect(statusRequests).toEqual([
     { status: "PREPARING", notes: "Préparer avant 16 h" },
-    { status: "CANCELLED", notes: "Annulation demandée par la cliente" },
+    { status: "CANCELLED", notes: "Annulation demandée par la cliente", stockDisposition: "RETURN" },
   ]);
 
   await page.setViewportSize({ width: 1280, height: 1000 });
@@ -1235,7 +1238,7 @@ try {
   const winterRow = catalogTable.getByRole("row").filter({ hasText: "Jasmin d’hiver" });
   await expect.poll(async () => {
     const edit = await winterRow.getByRole("button", { name: "Modifier Jasmin d’hiver" }).boundingBox();
-    const disable = await winterRow.getByRole("button", { name: "Mettre en rupture · Jasmin d’hiver" }).boundingBox();
+    const disable = await winterRow.getByRole("button", { name: "Retirer de la vente · Jasmin d’hiver" }).boundingBox();
     return edit && disable && edit.x < disable.x && Math.abs(edit.y - disable.y) <= 1;
   }).toBe(true);
   const bouquetPages = page.getByRole("navigation", { name: "Pages des bouquets" });
@@ -1271,12 +1274,12 @@ try {
   await page.getByRole("textbox", { name: "Rechercher un bouquet" }).fill("tulipe");
   await expect(page.getByRole("heading", { name: "Aucun résultat" })).toBeVisible();
   await page.getByRole("button", { name: "Réinitialiser les filtres" }).click();
-  await cards.getByRole("button", { name: "Mettre en rupture · Jasmin d’hiver" }).click();
-  const disable = page.getByRole("dialog", { name: "Mettre le bouquet en rupture" });
+  await cards.getByRole("button", { name: "Retirer de la vente · Jasmin d’hiver" }).click();
+  const disable = page.getByRole("dialog", { name: "Retirer le bouquet de la vente" });
   expect(catalog[0].status).toBe("available");
-  await disable.getByRole("button", { name: "Mettre en rupture" }).click();
+  await disable.getByRole("button", { name: "Retirer de la vente" }).click();
   await expect(disable).toBeHidden();
-  await expect(cards.getByRole("listitem").filter({ hasText: "Jasmin d’hiver" })).toContainText("Rupture");
+  await expect(cards.getByRole("listitem").filter({ hasText: "Jasmin d’hiver" })).toContainText("Retiré");
 
   // The Next.js development indicator covers the lower-left action on mobile.
   await page.addStyleTag({ content: "nextjs-portal { display: none !important; }" });

@@ -118,9 +118,9 @@ function Actions({
   onAvailabilityChange,
 }: Pick<Props, "onEdit" | "onAvailabilityChange"> & { bouquet: Bouquet }) {
   const action =
-    bouquet.status === "out_of_stock"
-      ? "Rendre disponible"
-      : "Mettre en rupture";
+    bouquet.status === "retired"
+      ? "Remettre en vente"
+      : "Retirer de la vente";
   return (
     <div className="flex shrink-0 items-center justify-end gap-2">
       <Button

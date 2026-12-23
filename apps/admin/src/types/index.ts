@@ -92,6 +92,7 @@ export interface OrderFilters {
 export interface UpdateOrderStatusDto {
   status: OrderStatus;
   notes?: string;
+  stockDisposition?: "RETURN" | "LOSS";
 }
 
 export interface ApplyDiscountDto {

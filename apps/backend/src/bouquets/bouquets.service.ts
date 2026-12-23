@@ -14,6 +14,7 @@ import { CreateBouquetDto } from './dto/create-bouquet.dto';
 import { UpdateBouquetDto } from './dto/update-bouquet.dto';
 import { BouquetComposition } from './entities/bouquet-composition.entity';
 import { Bouquet, BouquetStatus } from './entities/bouquet.entity';
+import { uniqueBouquetSlug } from './unique-slug';
 import {
   effectivePriceSql,
   parsePriceRanges,
@@ -575,13 +576,22 @@ export class BouquetsService {
     return bouquet;
   }
 
+  /** Lecture publique : un bouquet retiré de la vente n'existe plus pour le site. */
+  async findPublicOne(id: string): Promise<Bouquet> {
+    const bouquet = await this.findOne(id);
+    if (bouquet.status === BouquetStatus.RETIRED) {
+      throw new NotFoundException(`Bouquet avec ID ${id} introuvable`);
+    }
+    return bouquet;
+  }
+
   async findBySlug(slug: string): Promise<Bouquet> {
     const bouquet = await this.bouquetsRepository.findOne({
       where: { slug },
       relations: ['category', 'compositions', 'compositions.product', 'colors'],
     });
 
-    if (!bouquet) {
+    if (!bouquet || bouquet.status === BouquetStatus.RETIRED) {
       throw new NotFoundException(`Bouquet avec slug "${slug}" introuvable`);
     }
 
@@ -651,7 +661,8 @@ export class BouquetsService {
         }
       }
 
-      const bouquet = manager.create(Bouquet, { ...bouquetData, categoryId, colors });
+      const slug = await uniqueBouquetSlug(manager, bouquetData.name);
+      const bouquet = manager.create(Bouquet, { ...bouquetData, slug, categoryId, colors });
       const saved = await manager.save(bouquet);
       if (lines.length > 0) {
         await manager.insert(BouquetComposition, lines.map(line => ({
@@ -704,6 +715,20 @@ export class BouquetsService {
     const { colorIds, ...fields } = updateBouquetDto;
     const colors = colorIds === undefined ? undefined : await this.resolveColors(colorIds);
 
+    if (fields.status === BouquetStatus.OUT_OF_STOCK) {
+      if (existing.status !== BouquetStatus.OUT_OF_STOCK) {
+        throw new BadRequestException(
+          'La rupture est calculée d’après le stock. Pour arrêter la vente, retirez le bouquet.',
+        );
+      }
+      delete fields.status;
+    }
+    // Remis en vente : le stock décide entre disponible et rupture
+    if (existing.status === BouquetStatus.RETIRED && fields.status === BouquetStatus.AVAILABLE) {
+      fields.status = await this.statusFromStock(id);
+    }
+    if (fields.status === BouquetStatus.RETIRED) fields.isFeatured = false;
+
     // TypeORM refuse un UPDATE sans valeur : rien à écrire si seules les couleurs changent
     if (Object.values(fields).some((value) => value !== undefined)) {
       await this.bouquetsRepository.update(id, fields);
@@ -717,12 +742,22 @@ export class BouquetsService {
   async remove(id: string): Promise<{ message: string }> {
     const bouquet = await this.findOne(id);
 
-    await this.bouquetsRepository.update(id, { isFeatured: false, status: BouquetStatus.OUT_OF_STOCK });
-    this.logger.log(`Bouquet désactivé: "${bouquet.name}" (ID: ${id})`);
+    await this.bouquetsRepository.update(id, { isFeatured: false, status: BouquetStatus.RETIRED });
+    this.logger.log(`Bouquet retiré de la vente: "${bouquet.name}" (ID: ${id})`);
 
     return {
-      message: `Bouquet "${bouquet.name}" désactivé avec succès`,
+      message: `Bouquet "${bouquet.name}" retiré de la vente`,
     };
+  }
+
+  private async statusFromStock(bouquetId: string): Promise<BouquetStatus> {
+    const short = await this.compositionsRepository
+      .createQueryBuilder('composition')
+      .innerJoin('composition.product', 'product')
+      .where('composition.bouquetId = :bouquetId', { bouquetId })
+      .andWhere('product.stockQuantity < product.stockAlertThreshold')
+      .getCount();
+    return short > 0 ? BouquetStatus.OUT_OF_STOCK : BouquetStatus.AVAILABLE;
   }
 
   // Gestion Compositions

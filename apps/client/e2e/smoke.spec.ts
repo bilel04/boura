@@ -544,6 +544,28 @@ test.describe("ordering closed", () => {
     await expect(page.getByLabel("Nom complet")).toHaveValue("");
   });
 
+  test("an undelivered message is reported, with another way to reach the shop", async ({ page }) => {
+    await page.route("**/api/email", (route) =>
+      route.fulfill({
+        status: 503,
+        headers: { "Access-Control-Allow-Origin": "*" },
+        json: { statusCode: 503, message: ["Une erreur interne est survenue"] },
+      }),
+    );
+    await page.goto("/contact");
+    await page.getByLabel("Nom complet").fill("Amel Test");
+    await page.getByLabel("Email").fill("amel@example.com");
+    await page.getByLabel("Sujet").fill("Question");
+    await page.getByLabel("Message").fill("Bonjour, une question.");
+    await page.getByRole("button", { name: "Envoyer le message" }).click();
+
+    const alert = page.getByRole("main").getByRole("alert");
+    await expect(alert).toContainText("n'a pas pu être envoyé");
+    await expect(alert.getByRole("link", { name: /Appelez/ })).toHaveAttribute("href", "tel:+21627273760");
+    await expect(alert.getByRole("link", { name: /WhatsApp/ })).toHaveAttribute("href", /wa\.me\/21627273760/);
+    await expect(page.getByLabel("Message")).toHaveValue("Bonjour, une question.");
+  });
+
   test("the shop details come from the API, not from the code", async ({ page, api }) => {
     api.shopInfo = {
       ...api.shopInfo,

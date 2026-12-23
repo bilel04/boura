@@ -7,6 +7,7 @@ import { UpdateColorDto } from './dto/update-color.dto';
 
 export type PublicColor = Pick<Color, 'id' | 'name' | 'slug' | 'hex'>;
 export type ColorWithCount = Omit<Color, 'generateSlug'> & { bouquetCount: number };
+import { slugify } from '../common/utils/slugify';
 
 @Injectable()
 export class ColorsService {
@@ -52,7 +53,7 @@ export class ColorsService {
 
   async create(dto: CreateColorDto): Promise<Color> {
     const name = dto.name;
-    const slug = slugifyName(name);
+    const slug = slugify(name);
 
     await this.assertAvailable(name, slug);
 
@@ -139,16 +140,4 @@ export class ColorsService {
       throw new ConflictException(`Une couleur "${name}" existe déjà`);
     }
   }
-}
-
-function slugifyName(name: string): string {
-  return name
-    .toLowerCase()
-    .normalize('NFD')
-    .replaceAll(/[̀-ͯ]/g, '')
-    .replaceAll(/[^a-z0-9\s-]/g, '')
-    .trim()
-    .replaceAll(/[\s_]+/g, '-')
-    .replaceAll(/-+/g, '-')
-    .replaceAll(/^-|-$/g, '');
 }
