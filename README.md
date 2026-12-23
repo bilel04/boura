@@ -84,13 +84,15 @@ import { Role, OrderStatus, CreateOrderDto } from '@boura/shared';
 
 ## 🗃️ Database
 
-PostgreSQL 15+ via Railway
+PostgreSQL 15+ (Supabase)
 Base: \`Boura\`
 
 ## 🚢 Deployment
 
-- Backend: Railway
-- Frontend: Vercel
+- Backend : Render (`render.yaml`), santé sur `/api/health`
+- Client et admin : Netlify (`netlify.toml`)
+- Base et photos : Supabase
+- Variables d'environnement : voir `.env.example`
 - CI/CD: GitHub Actions
 
 ## 📄 License

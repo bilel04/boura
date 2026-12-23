@@ -4,7 +4,9 @@ services:
     runtime: node
     region: frankfurt
 
-    buildCommand: pnpm install --frozen-lockfile && pnpm --filter backend build
+    # NODE_ENV=production écarterait les outils de compilation sans --prod=false
+    buildCommand: pnpm install --frozen-lockfile --prod=false && pnpm --filter backend build
+    healthCheckPath: /api/health
     # Les migrations passent avant le démarrage : si elles échouent, la nouvelle
     # version ne démarre pas et l'ancienne reste en service
     startCommand: pnpm --filter backend migration:run:prod && pnpm --filter backend start:prod
@@ -15,14 +17,39 @@ services:
       - key: PORT
         value: 3000
 
-      # Secrets à définir dans le dashboard Render
+      - key: DB_SSL
+        value: "true"
+      - key: ORDERING_ENABLED
+        value: "false"
+
+      # À définir dans le tableau de bord Render (voir .env.example)
       - key: DATABASE_URL
         sync: false
       - key: JWT_SECRET
         sync: false
+      - key: REFRESH_TOKEN_SECRET
+        sync: false
+      - key: FRONTEND_CLIENT_URL
+        sync: false
+      - key: FRONTEND_ADMIN_URL
+        sync: false
+      - key: UPSTASH_REDIS_REST_URL
+        sync: false
+      - key: UPSTASH_REDIS_REST_TOKEN
+        sync: false
       - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
         sync: false
       - key: SUPABASE_ANON_KEY
         sync: false
-        #- key: SENDGRID_API_KEY
-        #sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: RESEND_FROM_EMAIL
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: INTERNAL_API_SECRET
+        sync: false
+      - key: TRUST_PROXY_HOPS
+        sync: false

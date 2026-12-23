@@ -7,7 +7,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { Response } from 'express';
+import type { Request, Response } from 'express';
 
 @Catch()
 export class GlobalExceptionFilter implements ExceptionFilter {
@@ -16,55 +16,55 @@ export class GlobalExceptionFilter implements ExceptionFilter {
   catch(exception: unknown, host: ArgumentsHost) {
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
-    const request = ctx.getRequest();
+    const request = ctx.getRequest<Request>();
 
     const requestId = randomUUID();
     let status: number = HttpStatus.INTERNAL_SERVER_ERROR;
-    let message = 'Une erreur interne est survenue';
+    let message: string | string[] = 'Une erreur interne est survenue';
     let error = 'Internal Server Error';
-    let details: any = null;
 
-    // Si c'est une HttpException NestJS
     if (exception instanceof HttpException) {
       status = exception.getStatus();
-      const exceptionResponse = exception.getResponse();
+      const body = exception.getResponse();
 
-      if (typeof exceptionResponse === 'string') {
-        message = exceptionResponse;
-      } else if (typeof exceptionResponse === 'object') {
-        message = (exceptionResponse as any).message || message;
-        error = (exceptionResponse as any).error || error;
-        details = (exceptionResponse as any).details || null;
-      }
-    }
-    // Si c'est une erreur native
-    else if (exception instanceof Error) {
-      // Logger l'erreur complète en développement
-      if (process.env.NODE_ENV === 'development') {
-        this.logger.error(exception.stack);
-        details = {
-          stack: exception.stack,
-        };
+      if (typeof body === 'string') {
+        message = body;
+      } else {
+        const fields = body as { message?: string | string[]; error?: string };
+        message = fields.message || message;
+        error = fields.error || error;
       }
     }
 
-    // Logger l'erreur
-    this.logger.error(
-      `${request.method} ${request.path} - Status: ${status} - id: ${requestId}`,
-    );
+    // Jamais le corps ni les paramètres : mots de passe, jetons, e-mails
+    const path = request.originalUrl.split('?')[0];
+    const line = `${request.method} ${path} - Status: ${status} - id: ${requestId}`;
+    if (status >= 500) {
+      // La cause complète est journalisée, jamais renvoyée au visiteur
+      this.logger.error(line, describe(exception));
+    } else {
+      this.logger.warn(line);
+    }
 
-    // Réponse structurée
-    const errorResponse = {
+    response.status(status).json({
       statusCode: status,
       timestamp: new Date().toISOString(),
       path: request.path,
       requestId,
       method: request.method,
-      message: status >= 500 ? ['Une erreur interne est survenue'] : Array.isArray(message) ? message : [message],
+      message:
+        status >= 500
+          ? ['Une erreur interne est survenue']
+          : [message].flat(),
       error,
-      ...(details && process.env.NODE_ENV === 'development' && { details }),
-    };
-
-    response.status(status).json(errorResponse);
+    });
   }
+}
+
+function describe(exception: unknown): string {
+  if (!(exception instanceof Error)) return String(exception);
+  const stack = exception.stack ?? `${exception.name}: ${exception.message}`;
+  return exception.cause
+    ? `${stack}\nCaused by: ${describe(exception.cause)}`
+    : stack;
 }

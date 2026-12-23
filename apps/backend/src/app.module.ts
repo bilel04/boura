@@ -1,8 +1,8 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { AppController } from './app.controller';
-import { AppService } from './app.service';
+import { HealthController } from './health/health.controller';
+import { validateEnv } from './config/env.validation';
 import { AuthModule } from './auth/auth.module';
 import { BouquetsModule } from './bouquets/bouquets.module';
 import { CategoriesModule } from './categories/categories.module';
@@ -34,6 +34,7 @@ import { PublicResponseInterceptor } from './common/interceptors/public-response
     // Configuration globale
     ConfigModule.forRoot({
       isGlobal: true,
+      validate: validateEnv,
       envFilePath: '../../.env', // Pointe vers racine monorepo
     }),
     EventEmitterModule.forRoot(),
@@ -68,9 +69,8 @@ import { PublicResponseInterceptor } from './common/interceptors/public-response
     // MediaModule,
     // NotificationsModule,
   ],
-  controllers: [AppController],
+  controllers: [HealthController],
   providers: [
-    AppService,
     // L'ordre compte : débit (avant même l'authentification), authentification, rôle
     { provide: APP_GUARD, useClass: RateLimitGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },

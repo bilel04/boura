@@ -8,7 +8,6 @@ import { ROLES_KEY } from './decorators/roles.decorator';
 
 // Toute route publique doit figurer ici : en ajouter une est une décision.
 const PUBLIC_ROUTES = [
-  'GET /',
   'GET /bouquets',
   'GET /bouquets/:id',
   'GET /bouquets/:id/availability',
@@ -21,6 +20,7 @@ const PUBLIC_ROUTES = [
   'GET /colors',
   'GET /delivery-zones',
   'GET /delivery-zones/:id',
+  'GET /health',
   'GET /orders/number/:orderNumber',
   'GET /orders/verify',
   'GET /settings',
