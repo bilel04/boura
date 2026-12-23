@@ -6,6 +6,7 @@ import {
   OrdersAdminController,
   OrdersPublicController,
 } from './orders.controller';
+import { OrderEntryService } from './order-entry.service';
 import { OrdersService } from './orders.service';
 import { DeliveryZonesModule } from 'src/delivery-zones/delivery-zones.module';
 import { ProductsModule } from 'src/products/products.module';
@@ -28,7 +29,7 @@ import { OrderConfirmationJob } from './order-confirmation.job';
     PaymentsModule,
   ],
   controllers: [OrdersPublicController, OrdersAdminController],
-  providers: [OrdersService, OrderConfirmationJob],
+  providers: [OrdersService, OrderEntryService, OrderConfirmationJob],
   exports: [TypeOrmModule, OrdersService],
 })
 export class OrdersModule {}

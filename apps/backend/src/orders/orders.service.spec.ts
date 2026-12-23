@@ -5,10 +5,8 @@ import { DataSource } from 'typeorm';
 
 import { OrdersService } from './orders.service';
 import { StockService } from '../stock/stock.service';
-import { PaymentsService } from '../payments/payments.service';
 import { Order, OrderStatus, OrderSource, DeliveryType } from './entities/order.entity';
 import { PaymentStatus } from './enums/payment-status.enum';
-import { DeliveryZonesService } from '../delivery-zones/delivery-zones.service';
 import { NotificationType } from '../notifications/entities/notification.entity';
 import { NotificationsService } from '../notifications/notifications.service';
 
@@ -73,10 +71,6 @@ const mockOrdersRepo = {
   createQueryBuilder: jest.fn(),
 };
 
-const mockDeliveryZonesService = {
-  calculateDeliveryPrice: jest.fn(),
-};
-
 const mockDataSource = {
   transaction: jest.fn(),
 };
@@ -106,8 +100,6 @@ describe('OrdersService', () => {
         OrdersService,
         StockService,
         { provide: getRepositoryToken(Order), useValue: mockOrdersRepo },
-        { provide: PaymentsService, useValue: {} },
-        { provide: DeliveryZonesService, useValue: mockDeliveryZonesService },
         { provide: DataSource, useValue: mockDataSource },
         { provide: NotificationsService, useValue: mockNotifications },
       ],

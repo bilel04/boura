@@ -13,6 +13,7 @@ import {
   ForbiddenException,
   ParseUUIDPipe,
 } from '@nestjs/common';
+import { OrderEntryService } from './order-entry.service';
 import { OrdersService } from './orders.service';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { UpdateStatusDto } from './dto/update-status.dto';
@@ -39,7 +40,10 @@ import { toPublicOrder } from './public-order';
 // ========================================
 @Controller('orders')
 export class OrdersPublicController {
-  constructor(private readonly ordersService: OrdersService) {}
+  constructor(
+    private readonly ordersService: OrdersService,
+    private readonly orderEntry: OrderEntryService,
+  ) {}
 
   @Public()
   @UseGuards(OrderingEnabledGuard)
@@ -48,7 +52,7 @@ export class OrdersPublicController {
   @HttpCode(HttpStatus.CREATED)
   @ApiCreatedResponse({ type: PublicOrderDto })
   async create(@Body() createOrderDto: CreateOrderDto): Promise<PublicOrderDto> {
-    return toPublicOrder(await this.ordersService.create(createOrderDto));
+    return toPublicOrder(await this.orderEntry.create(createOrderDto));
   }
 
   @Public()
@@ -133,6 +137,7 @@ export class OrdersAdminController {
   constructor(
     private readonly ordersService: OrdersService,
     private readonly cashJournal: CashJournalService,
+    private readonly orderEntry: OrderEntryService,
   ) {}
 
   @Get()
@@ -200,7 +205,7 @@ export class OrdersAdminController {
   @Post('draft')
   @ApiCreatedResponse({ type: AdminOrderDto })
   createDraft(@Body() dto: CreateDraftOrderDto, @CurrentUser('id') user: User) {
-    return this.ordersService.createDraft(dto, user.id);
+    return this.orderEntry.createDraft(dto, user.id);
   }
 
   @Post('walk-in')
@@ -209,7 +214,7 @@ export class OrdersAdminController {
     @Body() dto: CreateWalkInOrderDto,
     @CurrentUser('id') user: User,
   ) {
-    return this.ordersService.createWalkIn(dto, user.id);
+    return this.orderEntry.createWalkIn(dto, user.id);
   }
 
   @Post(':id/confirm-with-items')
@@ -218,6 +223,6 @@ export class OrdersAdminController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: ConfirmDraftWithItemsDto,
   ) {
-    return this.ordersService.confirmDraftWithItems(id, dto);
+    return this.orderEntry.confirmDraftWithItems(id, dto);
   }
 }

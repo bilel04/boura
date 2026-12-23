@@ -1,0 +1,70 @@
+import { BadRequestException, ConflictException } from '@nestjs/common';
+import { EntityManager, In } from 'typeorm';
+import { Bouquet, BouquetStatus } from '../bouquets/entities/bouquet.entity';
+import { Product } from '../products/entities/product.entity';
+import { CustomCompositionItemDto, OrderItemDto } from './dto/create-order.dto';
+import { OrderItem, ProductType } from './entities/order-item.entity';
+
+/**
+ * Articles d'une commande en ligne. Les prix viennent du catalogue : celui que
+ * le visiteur a vu doit encore être le bon, et le stock suffire à toute la
+ * commande.
+ */
+export async function buildWebOrderLines(
+  manager: EntityManager,
+  items: OrderItemDto[],
+): Promise<OrderItem[]> {
+  const bouquetIds = items.flatMap(item => item.bouquetId ? [item.bouquetId] : []);
+  const productIds = items.flatMap(item =>
+    item.customComposition?.map(component => component.productId) ?? [],
+  );
+  const bouquets = bouquetIds.length ? await manager.find(Bouquet, {
+    where: { id: In(bouquetIds), status: BouquetStatus.AVAILABLE },
+    relations: ['compositions', 'compositions.product'],
+  }) : [];
+  const products = productIds.length ? await manager.find(Product, {
+    where: { id: In(productIds), isAvailable: true },
+  }) : [];
+  const bouquetMap = new Map(bouquets.map(bouquet => [bouquet.id, bouquet]));
+  const productMap = new Map(products.map(product => [product.id, product]));
+  const demand = new Map<string, number>();
+  const checkStock = (product: Product, quantity: number) => {
+    const required = (demand.get(product.id) ?? 0) + quantity;
+    if (required > product.stockQuantity) {
+      throw new BadRequestException(`Stock insuffisant pour ${product.name}`);
+    }
+    demand.set(product.id, required);
+  };
+
+  return items.map(item => {
+    let price = 0;
+    let name = item.bouquetName;
+    let composition: CustomCompositionItemDto[] | undefined;
+    if (item.productType === ProductType.BOUQUET) {
+      const bouquet = bouquetMap.get(item.bouquetId!);
+      if (!bouquet || (bouquet.price == null && !bouquet.compositions.length)) {
+        throw new BadRequestException('Ce bouquet est indisponible');
+      }
+      price = bouquet.calculated_price;
+      name = bouquet.name;
+      for (const part of bouquet.compositions) checkStock(part.product, part.quantity * item.quantity);
+    } else {
+      composition = (item.customComposition ?? []).map(part => {
+        const product = productMap.get(part.productId);
+        if (!product) throw new BadRequestException('Un composant est indisponible');
+        checkStock(product, part.quantity * item.quantity);
+        price += product.price * part.quantity;
+        return { productId: product.id, productName: product.name, quantity: part.quantity, unitPrice: product.price };
+      });
+    }
+    const unitPrice = Number(price.toFixed(2));
+    if (unitPrice !== item.unitPrice) {
+      throw new ConflictException('Le prix a changé. Vérifiez le nouveau total avant de confirmer.');
+    }
+    return manager.create(OrderItem, {
+      productType: item.productType, bouquetId: item.productType === ProductType.BOUQUET ? item.bouquetId : undefined,
+      bouquetName: name, bouquetImage: item.bouquetImage, customComposition: composition,
+      quantity: item.quantity, unitPrice, subtotal: unitPrice * item.quantity,
+    });
+  });
+}

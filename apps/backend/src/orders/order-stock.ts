@@ -1,6 +1,8 @@
 import { BadRequestException } from '@nestjs/common';
 import { EntityManager, In } from 'typeorm';
 import { Bouquet } from '../bouquets/entities/bouquet.entity';
+import type { Notify } from '../notifications/notifications.service';
+import type { StockOrder, StockService } from '../stock/stock.service';
 import { ProductType } from './entities/order-item.entity';
 import { Order } from './entities/order.entity';
 
@@ -38,4 +40,14 @@ export async function orderStockNeeds(
     }
   }
   return needs;
+}
+
+/** Sort du stock les tiges d'une commande confirmée. */
+export async function takeOrderStock(
+  stock: StockService,
+  manager: EntityManager,
+  order: StockOrder,
+  notify: Notify,
+): Promise<void> {
+  await stock.takeForOrder(manager, order, await orderStockNeeds(manager, order.id), notify);
 }

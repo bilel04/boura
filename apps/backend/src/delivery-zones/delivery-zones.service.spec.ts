@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { getRepositoryToken } from '@nestjs/typeorm';
+import type { EntityManager } from 'typeorm';
 
 import { DeliveryZonesService } from './delivery-zones.service';
 import { DeliveryZone } from './entities/delivery-zone.entity';
@@ -218,29 +219,32 @@ describe('DeliveryZonesService', () => {
   // ── calculateDeliveryPrice() ──────────────────────────────────────────────
 
   describe('calculateDeliveryPrice()', () => {
+    // La zone est lue par la transaction de l'appelant
+    const findOne = jest.fn();
+    const manager = { findOne } as unknown as EntityManager;
     it('retourne le prix de la zone active correspondante', async () => {
-      mockRepo.findOne.mockResolvedValue(makeZone({ price: 12 }));
+      findOne.mockResolvedValue(makeZone({ price: 12 }));
 
-      const price = await service.calculateDeliveryPrice('Houmet Souk');
+      const price = await service.calculateDeliveryPrice(manager, 'Houmet Souk');
 
       expect(price).toBe(12);
-      expect(mockRepo.findOne).toHaveBeenCalledWith({
+      expect(findOne).toHaveBeenCalledWith(DeliveryZone, {
         where: { name: 'Houmet Souk', isActive: true },
       });
     });
 
     it('lève NotFoundException si la zone est introuvable ou inactive', async () => {
-      mockRepo.findOne.mockResolvedValue(null);
+      findOne.mockResolvedValue(null);
 
       await expect(
-        service.calculateDeliveryPrice('Zone inconnue'),
+        service.calculateDeliveryPrice(manager, 'Zone inconnue'),
       ).rejects.toThrow(NotFoundException);
     });
 
     it('retourne un number (pas un string) même si la DB stocke en decimal', async () => {
-      mockRepo.findOne.mockResolvedValue(makeZone({ price: decimalTransformer.from('7.50') as number }));
+      findOne.mockResolvedValue(makeZone({ price: decimalTransformer.from('7.50') as number }));
 
-      const price = await service.calculateDeliveryPrice('Houmet Souk');
+      const price = await service.calculateDeliveryPrice(manager, 'Houmet Souk');
 
       expect(typeof price).toBe('number');
       expect(price).toBe(7.5);
