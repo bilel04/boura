@@ -29,6 +29,7 @@ export function OrderStatusActions({ order }: { readonly order: Order }) {
   const [error, setError] = useState("");
   const [statusNotes, setStatusNotes] = useState("");
   const [cancellationNotes, setCancellationNotes] = useState("");
+  const [stockDisposition, setStockDisposition] = useState<"RETURN" | "LOSS">();
   const locked = useRef(false);
   const cancelTrigger = useRef<HTMLButtonElement>(null);
   const available = STATUS_TRANSITIONS[order.status];
@@ -36,10 +37,15 @@ export function OrderStatusActions({ order }: { readonly order: Order }) {
 
   if (available.length === 0) return null;
 
+  // Une fois la préparation commencée, rien n'est supposé : l'admin choisit
+  const needsStockChoice =
+    order.status === "PREPARING" || order.status === "READY";
+
   function closeCancellation() {
     if (locked.current) return;
     setConfirmCancel(false);
     setCancellationNotes("");
+    setStockDisposition(undefined);
     setError("");
   }
 
@@ -49,7 +55,14 @@ export function OrderStatusActions({ order }: { readonly order: Order }) {
     setError("");
     try {
       const notes = note.trim();
-      await mutation.mutateAsync({ status, notes: notes || undefined });
+      await mutation.mutateAsync({
+        status,
+        notes: notes || undefined,
+        stockDisposition:
+          status === "CANCELLED" && needsStockChoice
+            ? stockDisposition
+            : undefined,
+      });
       setConfirmCancel(false);
       setStatusNotes("");
       setCancellationNotes("");
@@ -145,6 +158,33 @@ export function OrderStatusActions({ order }: { readonly order: Order }) {
             <DialogDescription>
               Confirmez l’annulation de la commande {order.orderNumber}.
             </DialogDescription>
+            {needsStockChoice && (
+              <fieldset
+                className="grid gap-1 text-sm"
+                disabled={mutation.isPending}
+              >
+                <legend className="mb-1 font-medium">
+                  La préparation a commencé. Que deviennent les fleurs ?
+                </legend>
+                {(
+                  [
+                    ["RETURN", "Remettre en stock"],
+                    ["LOSS", "Perte"],
+                  ] as const
+                ).map(([value, label]) => (
+                  <label key={value} className="flex min-h-11 items-center gap-2">
+                    <input
+                      type="radio"
+                      name="stockDisposition"
+                      value={value}
+                      checked={stockDisposition === value}
+                      onChange={() => setStockDisposition(value)}
+                    />
+                    {label}
+                  </label>
+                ))}
+              </fieldset>
+            )}
             <label className="grid gap-1.5 text-sm font-medium">
               Note d’annulation (facultatif)
               <textarea
@@ -175,7 +215,9 @@ export function OrderStatusActions({ order }: { readonly order: Order }) {
                 type="button"
                 variant="destructive"
                 className="min-h-11 rounded-full"
-                disabled={mutation.isPending}
+                disabled={
+                  mutation.isPending || (needsStockChoice && !stockDisposition)
+                }
                 onClick={() => void changeStatus("CANCELLED", cancellationNotes)}
               >
                 {mutation.isPending ? "Annulation…" : "Confirmer l’annulation"}

@@ -192,6 +192,7 @@ describe('OrdersService', () => {
             findOne: mockOrdersRepo.findOne,
             update: mockOrdersRepo.update,
             find: jest.fn().mockResolvedValue([]),
+            count: jest.fn().mockResolvedValue(1),
             query: jest.fn().mockResolvedValue(undefined),
             insert: jest.fn().mockResolvedValue(undefined),
             create: jest.fn((_: unknown, data: unknown) => data),
@@ -206,7 +207,8 @@ describe('OrdersService', () => {
         mockOrdersRepo.update.mockResolvedValue(undefined);
 
         await expect(
-          service.updateStatus('order-uuid', { status: to }),
+          // Le choix sur le stock n'est lu que pour une commande déjà préparée
+          service.updateStatus('order-uuid', { status: to, stockDisposition: 'RETURN' }),
         ).resolves.not.toThrow();
       },
     );

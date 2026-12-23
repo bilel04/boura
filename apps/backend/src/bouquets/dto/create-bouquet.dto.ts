@@ -3,7 +3,6 @@ import {
   ArrayUnique,
   IsArray,
   IsBoolean,
-  IsEnum,
   IsNumber,
   IsInt,
   IsOptional,
@@ -14,6 +13,7 @@ import {
   Min,
   MinLength,
   ValidateNested,
+  IsIn,
 } from 'class-validator';
 import { BouquetStatus } from '../entities/bouquet.entity';
 
@@ -95,8 +95,8 @@ export class CreateBouquetDto {
   @IsOptional()
   isFeatured?: boolean = false;
 
-  @IsEnum(BouquetStatus, {
-    message: 'Le statut doit être: available, on_order ou out_of_stock',
+  @IsIn([BouquetStatus.AVAILABLE, BouquetStatus.ON_ORDER, BouquetStatus.RETIRED], {
+    message: 'Le statut doit être: available, on_order ou retired',
   })
   @IsOptional()
   status?: BouquetStatus;

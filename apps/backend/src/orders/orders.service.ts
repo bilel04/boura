@@ -68,6 +68,15 @@ import {
   DailyPaymentsSummaryDto,
 } from './dto/daily-payment.dto';
 
+/** Ce que le client peut voir : les notes et l'auteur restent au back-office. */
+function toPublicOrder(order: Order | null): Order | null {
+  if (!order) return null;
+  delete order.notes;
+  delete order.discountNotes;
+  delete order.createdBy;
+  return order;
+}
+
 function createStatusEvent(status: OrderStatus, notes?: string): OrderStatusEvent {
   const note = notes?.trim();
   return {
@@ -76,6 +85,11 @@ function createStatusEvent(status: OrderStatus, notes?: string): OrderStatusEven
     ...(note ? { note } : {}),
   };
 }
+import { restoreRestockedBouquets } from '../bouquets/restock';
+import { uniqueBouquetSlug } from '../bouquets/unique-slug';
+
+// `reference_type` des mouvements de stock liés à une commande
+const ORDER_STOCK_REFERENCE = 'ORDER';
 
 @Injectable()
 export class OrdersService {
@@ -174,13 +188,14 @@ export class OrdersService {
     orderNumber: string,
     verificationToken: string,
   ): Promise<Order | null> {
-    return await this.ordersRepository.findOne({
+    const order = await this.ordersRepository.findOne({
       where: {
         orderNumber: orderNumber,
         verificationToken: verificationToken,
       },
       relations: ['items'],
     });
+    return toPublicOrder(order);
   }
 
   /**
@@ -190,13 +205,14 @@ export class OrdersService {
     orderNumber: string,
     email: string,
   ): Promise<Order | null> {
-    return await this.ordersRepository.findOne({
+    const order = await this.ordersRepository.findOne({
       where: {
         orderNumber: orderNumber,
         customerEmail: email.toLowerCase().trim(),
       },
       relations: ['items'],
     });
+    return toPublicOrder(order);
   }
 
   async create(createOrderDto: CreateOrderDto): Promise<Order> {
@@ -427,6 +443,7 @@ export class OrdersService {
       order.statusHistory = [createStatusEvent(order.status)];
       order.paymentStatus = PaymentStatus.PENDING;
       order.orderSource = dto.orderSource;
+      order.notes = dto.notes?.trim() || undefined;
       order.createdBy = adminId;
       const savedOrder = await manager.save(order);
 
@@ -472,12 +489,34 @@ export class OrdersService {
       if (!this.ALLOWED_TRANSITIONS[current.status].includes(newStatus)) {
         throw new BadRequestException(`Transition de ${current.status} vers ${newStatus} non autorisée`);
       }
-      if (newStatus === OrderStatus.CONFIRMED) await this.deductStockForOrder(current, manager);
+      let notes = updateStatusDto.notes;
+      if (newStatus === OrderStatus.CONFIRMED) {
+        // Une réservation sans article ne réserve aucun stock et vaut zéro
+        if ((await manager.count(OrderItem, { where: { orderId: id } })) === 0) {
+          throw new BadRequestException('Ajoutez au moins un article avant de confirmer la commande');
+        }
+        await this.deductStockForOrder(current, manager);
+      }
+      if (newStatus === OrderStatus.CANCELLED) {
+        // Avant préparation les tiges sont intactes ; ensuite, seul l'admin le sait
+        const started =
+          current.status === OrderStatus.PREPARING || current.status === OrderStatus.READY;
+        if (started && !updateStatusDto.stockDisposition) {
+          throw new BadRequestException(
+            'La préparation a commencé : indiquez si le stock est remis ou perdu',
+          );
+        }
+        if (started && updateStatusDto.stockDisposition === 'LOSS') {
+          notes = [notes, 'Stock non remis (perte)'].filter(Boolean).join(' — ');
+        } else {
+          await this.returnStockForOrder(current, manager);
+        }
+      }
       await manager.update(Order, id, {
         status: newStatus,
         statusHistory: [
           ...(current.statusHistory ?? []),
-          createStatusEvent(newStatus, updateStatusDto.notes),
+          createStatusEvent(newStatus, notes),
         ],
       });
       return current;
@@ -573,6 +612,7 @@ export class OrdersService {
 
     const bouquet = manager.create(Bouquet, {
       name: dto.name,
+      slug: await uniqueBouquetSlug(manager, dto.name),
       description: dto.description ?? '',
       categoryId: dto.categoryId,
       price: dto.price ?? compositionTotal,
@@ -698,6 +738,8 @@ export class OrdersService {
         previousQuantity: product?.stockQuantity ?? 0,
         newQuantity: Math.max(0, (product?.stockQuantity ?? 0) - qty),
         reason: `Commande ${order.orderNumber} confirmée`,
+        referenceType: ORDER_STOCK_REFERENCE,
+        referenceId: order.id,
       });
     });
 
@@ -737,7 +779,7 @@ export class OrdersService {
         await manager.query(
           `UPDATE bouquets
            SET is_featured = false, status = 'out_of_stock'
-           WHERE id = ANY($1::uuid[])`,
+           WHERE id = ANY($1::uuid[]) AND status <> 'retired'`,
           [affectedBouquetIds],
         );
       }
@@ -752,6 +794,51 @@ export class OrdersService {
     this.logger.log(
       `Stock déduit pour commande ${order.orderNumber} (transition -> CONFIRMED)`,
     );
+  }
+
+  /**
+   * Rend au stock ce que la commande en a réellement sorti, d'après ses
+   * mouvements : la composition d'un bouquet a pu changer depuis.
+   */
+  private async returnStockForOrder(
+    order: Order,
+    manager: EntityManager,
+  ): Promise<void> {
+    const rows = await manager.query<{ product_id: string; quantity: string }[]>(
+      `SELECT product_id,
+              SUM(CASE WHEN movement_type = 'OUT' THEN quantity ELSE -quantity END) AS quantity
+       FROM stock_movements
+       WHERE reference_type = $1 AND reference_id = $2
+       GROUP BY product_id
+       HAVING SUM(CASE WHEN movement_type = 'OUT' THEN quantity ELSE -quantity END) > 0`,
+      [ORDER_STOCK_REFERENCE, order.id],
+    );
+    if (!rows?.length) return;
+
+    const quantities = new Map(rows.map((row) => [row.product_id, Number(row.quantity)]));
+    const products = await manager.find(Product, {
+      where: { id: In([...quantities.keys()]) },
+      order: { id: 'ASC' },
+      lock: { mode: 'pessimistic_write' },
+    });
+
+    for (const product of products) {
+      const quantity = quantities.get(product.id)!;
+      const newQuantity = product.stockQuantity + quantity;
+      await manager.update(Product, product.id, { stockQuantity: newQuantity });
+      await manager.insert(StockMovement, {
+        productId: product.id,
+        movementType: 'IN',
+        quantity,
+        previousQuantity: product.stockQuantity,
+        newQuantity,
+        reason: `Commande ${order.orderNumber} annulée`,
+        referenceType: ORDER_STOCK_REFERENCE,
+        referenceId: order.id,
+      });
+    }
+
+    await restoreRestockedBouquets(manager, products.map((product) => product.id));
   }
 
   async createWalkIn(

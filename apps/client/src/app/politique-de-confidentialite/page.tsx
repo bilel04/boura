@@ -3,7 +3,8 @@ import Link from "next/link";
 import { DataExportForm } from "./data-export-form";
 
 export const metadata: Metadata = {
-  title: "Politique de confidentialité | Boura",
+  title: "Politique de confidentialité",
+  alternates: { canonical: "/politique-de-confidentialite" },
   description:
     "Découvrez comment Boura collecte, utilise et protège vos données personnelles conformément au RGPD.",
   robots: { index: true, follow: true },

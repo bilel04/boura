@@ -6,6 +6,7 @@ export const bouquetStatusSchema = z.enum([
   "available",
   "on_order",
   "out_of_stock",
+  "retired",
 ]);
 
 export const compositionItemSchema = z.object({

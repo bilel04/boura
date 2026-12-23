@@ -1,4 +1,5 @@
 import { BOUQUETS_PAGE_SIZE } from "@/lib/constants";
+import { bouquetsQuery, filterParams } from "./bouquets-query";
 import { apiClient } from "./client";
 import type {
   Bouquet,
@@ -16,24 +17,6 @@ const ENDPOINTS = {
   FEATURED_BOUQUETS: "/bouquets/featured",
 };
 
-// Filtres de la query string, les mêmes pour la liste et pour les facettes
-function filterParams(params: GetBouquetFacetsParams): URLSearchParams {
-  const { search, categories, minPrice, maxPrice, priceRanges, deliverableToday, colors } = params;
-  const queryParams = new URLSearchParams();
-
-  if (search) queryParams.append("search", search);
-  categories?.forEach((cat) => queryParams.append("categories[]", cat));
-  if (minPrice !== undefined)
-    queryParams.append("minPrice", minPrice.toString());
-  if (maxPrice !== undefined)
-    queryParams.append("maxPrice", maxPrice.toString());
-  priceRanges?.forEach((range) => queryParams.append("priceRanges[]", range));
-  if (deliverableToday) queryParams.append("deliverableToday", "true");
-  colors?.forEach((slug) => queryParams.append("colors[]", slug));
-
-  return queryParams;
-}
-
 // Service pour les bouquets
 export const bouquetsService = {
   /**
@@ -42,12 +25,9 @@ export const bouquetsService = {
   async getBouquets(
     params: GetBouquetsParams,
   ): Promise<PaginatedResponse<Bouquet>> {
-    const { page = 1, limit = BOUQUETS_PAGE_SIZE, sortBy } = params;
+    const { page = 1, limit = BOUQUETS_PAGE_SIZE } = params;
 
-    const queryParams = filterParams(params);
-    queryParams.set("page", page.toString());
-    queryParams.set("limit", limit.toString());
-    if (sortBy) queryParams.append("sortBy", sortBy);
+    const queryParams = bouquetsQuery({ ...params, page, limit });
 
     const response = await apiClient.get<PaginatedResponse<Bouquet>>(
       `${ENDPOINTS.BOUQUETS}?${queryParams.toString()}`,

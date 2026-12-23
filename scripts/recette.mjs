@@ -1,0 +1,124 @@
+// Contrôles de mise en ligne qui ne modifient rien (voir docs/mise-en-ligne.md).
+//
+//   node scripts/recette.mjs <API> <SITE> <ADMIN>
+//   node scripts/recette.mjs https://api.boura.tn/api https://boura.tn https://admin.boura.tn
+
+const [api, site, admin] = process.argv.slice(2).map((url) => url?.replace(/\/+$/, ""));
+if (!api || !site || !admin) {
+  console.error("Usage : node scripts/recette.mjs <API> <SITE> <ADMIN>");
+  process.exit(2);
+}
+
+let failures = 0;
+const call = (url, options) =>
+  fetch(url, { redirect: "manual", signal: AbortSignal.timeout(20_000), ...options });
+
+async function check(label, run) {
+  try {
+    const problem = await run();
+    if (problem) throw new Error(problem);
+    console.log(`  OK     ${label}`);
+  } catch (error) {
+    failures += 1;
+    console.log(`  ÉCHEC  ${label} : ${error.message}`);
+  }
+}
+
+const expectStatus = (response, ...wanted) =>
+  wanted.includes(response.status) ? undefined : `statut ${response.status}, attendu ${wanted.join(" ou ")}`;
+
+function expectHeaders(response) {
+  const wanted = {
+    "strict-transport-security": "max-age",
+    "x-content-type-options": "nosniff",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "content-security-policy": "frame-ancestors 'none'",
+  };
+  const missing = Object.entries(wanted).filter(([name, value]) => !response.headers.get(name)?.includes(value));
+  return missing.length ? `en-têtes absents : ${missing.map(([name]) => name).join(", ")}` : undefined;
+}
+
+console.log("API");
+await check("santé et base de données", async () => expectStatus(await call(`${api}/health`), 200));
+
+// Corps vide : si la protection manquait, la validation refuserait quand même l'écriture
+const anyId = "00000000-0000-0000-0000-000000000000";
+for (const [method, path] of [
+  ["POST", "/delivery-zones"],
+  ["PUT", `/delivery-zones/${anyId}`],
+  ["DELETE", `/delivery-zones/${anyId}`],
+  ["GET", "/admin/orders"],
+]) {
+  await check(`${method} ${path.replace(anyId, ":id")} refusé sans jeton`, async () =>
+    expectStatus(
+      await call(`${api}${path}`, {
+        method,
+        headers: { "content-type": "application/json" },
+        body: method === "GET" ? undefined : "{}",
+      }),
+      401,
+    ),
+  );
+}
+
+await check("commande en ligne fermée", async () =>
+  expectStatus(
+    await call(`${api}/orders`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }),
+    503,
+  ),
+);
+
+let bouquet;
+await check("catalogue public sans quantité en stock", async () => {
+  const response = await call(`${api}/bouquets?page=1&limit=500`);
+  const problem = expectStatus(response, 200);
+  if (problem) return problem;
+  const body = await response.text();
+  bouquet = JSON.parse(body).data[0];
+  return body.includes("stockQuantity") ? "stockQuantity est exposé" : undefined;
+});
+
+console.log("Site");
+await check("en-têtes de sécurité", async () => expectHeaders(await call(`${site}/`)));
+await check("bouquet inconnu en 404", async () =>
+  expectStatus(await call(`${site}/bouquets/recette-bouquet-inconnu`), 404),
+);
+if (!bouquet) {
+  failures += 1;
+  console.log("  ÉCHEC  aucun bouquet en vente : saisir le catalogue puis relancer");
+} else {
+  const path = `/bouquets/${bouquet.slug ?? bouquet.id}`;
+  await check(`fiche ${path} rendue par le serveur`, async () => {
+    const response = await call(`${site}${path}`);
+    const problem = expectStatus(response, 200);
+    if (problem) return problem;
+    const html = await response.text();
+    if (!html.includes("<h1")) return "aucun titre dans le HTML";
+    return html.includes('"@type":"Product"') ? undefined : "données structurées Product absentes";
+  });
+  // Un hôte d'images absent de la configuration du site casse toutes les photos
+  const photo = bouquet.images?.main;
+  if (photo?.startsWith("http")) {
+    await check("photo servie par le site", async () =>
+      expectStatus(await call(`${site}/_next/image?url=${encodeURIComponent(photo)}&w=640&q=75`), 200),
+    );
+  } else {
+    console.log("  À VOIR fiche sans photo hébergée : l'hôte des images n'est pas contrôlé");
+  }
+  const sitemap = await call(`${site}/sitemap.xml`).then((response) => response.text(), () => "");
+  if (!sitemap.includes(path)) {
+    console.log("  À VOIR plan du site sans cette fiche (il se régénère toutes les heures)");
+  }
+}
+
+console.log("Admin");
+await check("en-têtes de sécurité", async () => expectHeaders(await call(`${admin}/login`)));
+await check("page protégée renvoyée vers la connexion", async () => {
+  const response = await call(`${admin}/orders`);
+  const problem = expectStatus(response, 302, 307);
+  if (problem) return problem;
+  return response.headers.get("location")?.includes("/login") ? undefined : "redirection hors /login";
+});
+
+console.log(failures ? `\n${failures} contrôle(s) en échec` : "\nTous les contrôles passent");
+process.exit(failures ? 1 : 0);

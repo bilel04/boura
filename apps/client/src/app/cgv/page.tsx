@@ -3,7 +3,8 @@ import Link from "next/link";
 import { ORDERING_ENABLED } from "@/lib/features";
 
 export const metadata: Metadata = {
-  title: "Conditions Générales de Vente | Boura",
+  title: "Conditions Générales de Vente",
+  alternates: { canonical: "/cgv" },
   description:
     "Conditions générales de vente du site boura.tn — fleurs, bouquets et compositions florales livrés à Djerba, Tunisie.",
   // Terms of sale are not offered for indexing while nothing is sold online.

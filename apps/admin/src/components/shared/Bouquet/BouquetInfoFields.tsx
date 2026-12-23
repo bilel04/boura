@@ -33,7 +33,7 @@ interface BouquetInfoFieldsProps {
 const STATUS_OPTIONS = [
   { value: "available", label: "Disponible" },
   { value: "on_order", label: "Sur commande" },
-  { value: "out_of_stock", label: "Rupture" },
+  { value: "retired", label: "Retiré" },
 ] as const;
 
 /** Champs d'information d'un bouquet, communs à la création et à la modification. */
@@ -306,6 +306,12 @@ export function BouquetInfoFields({ form }: BouquetInfoFieldsProps) {
                 </SelectTrigger>
               </FormControl>
               <SelectContent>
+                {/* La rupture est calculée : affichée, jamais proposée */}
+                {field.value === "out_of_stock" && (
+                  <SelectItem value="out_of_stock" disabled>
+                    Rupture (stock insuffisant)
+                  </SelectItem>
+                )}
                 {STATUS_OPTIONS.map((opt) => (
                   <SelectItem key={opt.value} value={opt.value}>
                     {opt.label}

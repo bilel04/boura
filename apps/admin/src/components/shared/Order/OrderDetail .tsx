@@ -145,6 +145,11 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
                 Note : {order.deliveryNotes}
               </p>
             )}
+            {order.notes && (
+              <p className="break-words text-muted-foreground">
+                Note interne : {order.notes}
+              </p>
+            )}
           </div>
         </section>
 

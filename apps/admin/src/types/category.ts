@@ -1,4 +1,4 @@
-export type BouquetStatus = 'available' | 'on_order' | 'out_of_stock';
+export type BouquetStatus = 'available' | 'on_order' | 'out_of_stock' | 'retired';
 
 export const PAGE_SIZE_CATEGORY = 12;
 
@@ -65,5 +65,10 @@ export const BOUQUET_STATUS_CONFIG: Record<
     label: 'Rupture',
     bgColor: 'bg-red-50',
     textColor: 'text-red-600',
+  },
+  retired: {
+    label: 'Retiré',
+    bgColor: 'bg-gray-100',
+    textColor: 'text-gray-700',
   },
 };

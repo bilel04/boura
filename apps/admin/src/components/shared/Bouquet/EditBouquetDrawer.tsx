@@ -75,6 +75,8 @@ export function EditBouquetDrawer({
     mutation.mutate(
       {
         ...fields,
+        // Un statut inchangé n'est pas renvoyé : le stock a pu le modifier entre-temps
+        status: fields.status === bouquet.status ? undefined : fields.status,
         // Un champ vidé doit effacer la valeur enregistrée, pas la conserver
         price: fields.price ?? null,
         compareAtPrice: fields.compareAtPrice ?? null,

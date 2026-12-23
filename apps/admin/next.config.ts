@@ -7,7 +7,7 @@ import { parseEnv } from "node:util";
 // This app takes its own variables only, not the backend's secrets.
 // Variables already set (hosting dashboard, test runner) are left alone.
 const ROOT_ENV = join(process.cwd(), "../../.env");
-const SHARED_PREFIXES = ["NEXT_PUBLIC_","NEXTAUTH_","GOOGLE_","API_URL","INTERNAL_API_SECRET"];
+const SHARED_PREFIXES = ["NEXT_PUBLIC_","NEXTAUTH_","GOOGLE_","API_URL","INTERNAL_API_SECRET", "SUPABASE_URL"];
 
 if (existsSync(ROOT_ENV)) {
   for (const [key, value] of Object.entries(parseEnv(readFileSync(ROOT_ENV, "utf8")))) {
@@ -16,6 +16,18 @@ if (existsSync(ROOT_ENV)) {
     }
   }
 }
+
+// Les photos viennent du projet Supabase de l'API, dont l'adresse est lue à la compilation
+const supabaseUrl = process.env.SUPABASE_URL;
+if (!supabaseUrl && process.env.NETLIFY) {
+  throw new Error("SUPABASE_URL manque : aucune photo ne s'afficherait");
+}
+const storage = supabaseUrl ? new URL(supabaseUrl) : undefined;
+const storagePattern = storage && {
+  protocol: storage.protocol === "http:" ? ("http" as const) : ("https" as const),
+  hostname: storage.hostname,
+  port: storage.port,
+};
 
 const nextConfig: NextConfig = {
   env: {
@@ -38,7 +50,6 @@ const nextConfig: NextConfig = {
   images: {
     remotePatterns: [
       { protocol: "http", hostname: "localhost" },
-      { protocol: "https", hostname: "your-supabase-url.supabase.co" },
       {
         protocol: "https",
         hostname: "images.unsplash.com",
@@ -51,10 +62,7 @@ const nextConfig: NextConfig = {
         protocol: "https",
         hostname: "res.cloudinary.com",
       },
-      {
-        protocol: "https",
-        hostname: "oimhvxwdydxqwbmqavob.supabase.co",
-      },
+      ...(storagePattern ? [storagePattern] : []),
     ],
   },
 };

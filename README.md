@@ -93,6 +93,7 @@ Base: \`Boura\`
 - Client et admin : Netlify (`netlify.toml`)
 - Base et photos : Supabase
 - Variables d'environnement : voir `.env.example`
+- Guide de mise en ligne et recette : `docs/mise-en-ligne.md`
 - CI/CD: GitHub Actions
 
 ## 📄 License

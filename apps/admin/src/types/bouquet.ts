@@ -1,6 +1,6 @@
 import type { ColorSwatch } from '@/types/color';
 
-export type BouquetStatus ='available' | 'on_order' | 'out_of_stock';
+export type BouquetStatus ='available' | 'on_order' | 'out_of_stock' | 'retired';
 
 export const PAGE_SIZE_BOUQUET = 10;
 
@@ -93,6 +93,12 @@ export const BOUQUET_STATUS_CONFIG: Record<
     dotColor: 'bg-red-500',
     bgColor: 'bg-red-50',
     textColor: 'text-red-600',
+  },
+  retired: {
+    label: 'Retiré',
+    dotColor: 'bg-gray-500',
+    bgColor: 'bg-gray-100',
+    textColor: 'text-gray-700',
   },
 };
 

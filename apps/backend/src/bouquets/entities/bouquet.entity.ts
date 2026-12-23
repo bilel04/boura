@@ -23,7 +23,10 @@ import { Color } from '../../colors/entities/color.entity';
 export enum BouquetStatus {
   AVAILABLE = 'available',
   ON_ORDER = 'on_order',
+  // Calculé d'après le stock des produits, jamais saisi par l'admin
   OUT_OF_STOCK = 'out_of_stock',
+  // Retiré de la vente par l'admin : ni le stock ni le réassort n'y touchent
+  RETIRED = 'retired',
 }
 
 @Entity('bouquets')

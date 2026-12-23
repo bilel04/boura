@@ -24,6 +24,7 @@ interface BouquetStatsRow {
   bouquetCount: string | null;
   minPrice?: string | null;
 }
+import { slugify } from '../common/utils/slugify';
 
 @Injectable()
 export class CategoriesService {
@@ -195,22 +196,10 @@ export class CategoriesService {
     return this.findOne(id);
   }
 
-  private slugify(text: string): string {
-    return text
-      .toLowerCase()
-      .normalize('NFD')
-      .replaceAll(/[\u0300-\u036f]/g, '')
-      .replaceAll(/[^a-z0-9\s-]/g, '')
-      .trim()
-      .replaceAll(/[\s_]+/g, '-')
-      .replaceAll(/-+/g, '-')
-      .replaceAll(/^-|-$/g, '');
-  }
-
   async create(createCategoryDto: CreateCategoryDto): Promise<Category> {
     const { name, description, imageUrl, isActive } = createCategoryDto;
 
-    const slug = createCategoryDto.slug ?? this.slugify(name);
+    const slug = createCategoryDto.slug ?? slugify(name);
 
     const existing = await this.categoriesRepository.findOne({ where: { slug } });
     if (existing) {

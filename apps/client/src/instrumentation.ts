@@ -2,7 +2,17 @@
 export function register() {
   if (process.env.NODE_ENV !== "production") return;
 
-  if (!process.env.NEXT_PUBLIC_API_URL) {
-    throw new Error("Configuration incomplète : NEXT_PUBLIC_API_URL");
+  // Accès un à un : Next.js n'injecte que les variables nommées littéralement
+  const required = {
+    API_URL: process.env.API_URL,
+    NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL,
+    INTERNAL_API_SECRET: process.env.INTERNAL_API_SECRET,
+  };
+  const missing = Object.entries(required)
+    .filter(([, value]) => !value)
+    .map(([name]) => name);
+
+  if (missing.length) {
+    throw new Error(`Configuration incomplète : ${missing.join(", ")}`);
   }
 }

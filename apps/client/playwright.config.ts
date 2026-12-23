@@ -10,6 +10,7 @@ const baseURL = `http://localhost:${port}`;
 export default defineConfig({
   testDir: "./e2e",
   outputDir: "./e2e/.results",
+  globalSetup: "./e2e/support/server.ts",
   snapshotPathTemplate: "{testDir}/__screenshots__/{projectName}/{arg}{ext}",
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
@@ -56,6 +57,8 @@ export default defineConfig({
       NEXT_DIST_DIR: ".next-e2e",
       NEXT_PUBLIC_ORDERING_ENABLED: String(ORDERING_OPEN),
       NEXT_PUBLIC_API_URL: MOCK_API_URL,
+      API_URL: MOCK_API_URL,
+      INTERNAL_API_SECRET: "e2e-fixture-only",
       NEXT_PUBLIC_GA_ID: "",
     },
   },
