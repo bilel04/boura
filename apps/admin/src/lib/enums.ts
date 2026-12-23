@@ -3,7 +3,8 @@
  * Toute modification ici doit être reflétée dans les entités NestJS correspondantes.
  */
 
-export const PAYMENT_METHODS = ["CASH", "CARD", "VIREMENT", "CHEQUE"] as const;
+// La carte n’est plus proposée ; les anciens encaissements la gardent
+export const PAYMENT_METHODS = ["CASH", "VIREMENT", "CHEQUE", "WESTERN_UNION", "MONEYGRAM"] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
 export const PAYMENT_STATUSES = ["PAID", "PARTIAL", "PENDING"] as const;

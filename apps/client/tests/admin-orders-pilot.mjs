@@ -126,6 +126,7 @@ try {
       { key: "sameDayCutoffHour", group: "livraison", value: 14, source: "database", fallbackValue: 12, min: 0, max: 23 },
       { key: "prepHours", group: "livraison", value: 3, source: "default", fallbackValue: 3, min: 0, max: 72 },
       { key: "bookingHorizonDays", group: "livraison", value: 60, source: "default", fallbackValue: 60, min: 1, max: 365 },
+      { key: "paymentHours", group: "livraison", value: 48, source: "default", fallbackValue: 48, min: 1, max: 365 },
     ],
     popularity: { countedOrders: 10, windowDays: 90, minOrders: 5 },
   };
@@ -730,9 +731,9 @@ try {
       const cash = methods.getByRole("radio", { name: "Espèces", exact: true });
       await expect(cash).toBeChecked();
       if (delivery) {
-        await expect(methods.getByRole("radio")).toHaveCount(4);
+        await expect(methods.getByRole("radio")).toHaveCount(5);
         await cash.press("ArrowRight");
-        const card = methods.getByRole("radio", { name: "Carte", exact: true });
+        const card = methods.getByRole("radio", { name: "Virement", exact: true });
         await expect(card).toBeChecked();
         await dialog.getByLabel("Note d’encaissement (facultatif)").fill("Terminal comptoir");
         await dialog.getByRole("button", { name: "Retour" }).click();
@@ -742,7 +743,7 @@ try {
         await page.setViewportSize({ width: 320, height: 740 });
         await expectWithinViewport(methods);
       }
-      await expect(dialog.locator("aside")).toContainText(delivery ? "50,120 TND · Carte" : "50,120 TND · Espèces");
+      await expect(dialog.locator("aside")).toContainText(delivery ? "50,120 TND · Virement" : "50,120 TND · Espèces");
     }
     if (scenario === "avec acompte") {
       await expect(dialog.getByRole("progressbar")).toHaveAttribute("value", "3");
@@ -769,7 +770,7 @@ try {
     if (delivery) expect(drafts.at(-1).deliveryZone).toBe("Houmt Souk");
   }
   expect(deposits).toEqual([
-    { amount: 50.120, paymentMethod: "CARD", notes: "Terminal comptoir" },
+    { amount: 50.120, paymentMethod: "VIREMENT", notes: "Terminal comptoir" },
     { amount: 50.120, paymentMethod: "CASH" },
   ]);
 
@@ -856,7 +857,7 @@ try {
   const collection = confirmationPage.getByRole("group", { name: "Encaissement", exact: true });
   const paymentMethods = confirmationPage.getByRole("group", { name: "Moyen de paiement", exact: true });
   const confirmationCash = paymentMethods.getByRole("radio", { name: "Espèces", exact: true });
-  const confirmationCard = paymentMethods.getByRole("radio", { name: "Carte", exact: true });
+  const confirmationCard = paymentMethods.getByRole("radio", { name: "Virement", exact: true });
   await expect(collection.getByRole("radio", { name: "Aucun nouvel encaissement" })).toBeChecked();
   await expect(paymentMethods).toBeHidden();
   await collection.getByText("Encaisser le solde", { exact: true }).click();
@@ -875,7 +876,7 @@ try {
   await expect(percentDiscount).toBeChecked();
   await expect(collection.getByRole("radio", { name: "Encaisser une partie du solde" })).toBeChecked();
   await expect(confirmationCard).toBeChecked();
-  await expect(confirmationPage.locator("aside")).toContainText("Carte");
+  await expect(confirmationPage.locator("aside")).toContainText("Virement");
   await capture(page, "confirmation-precommande-tablette.png");
   const confirm = confirmationPage.getByRole("button", { name: "Confirmer la commande" });
   await page.setViewportSize({ width: 320, height: 740 });
@@ -903,7 +904,7 @@ try {
   expect(confirmations[1]).toMatchObject({
     items: [{ bouquetId: bouquet.id, quantity: 2, unitPrice: 75 }],
     paymentAmount: 30,
-    paymentMethod: "CARD",
+    paymentMethod: "VIREMENT",
     paymentStatus: "PARTIAL",
     discountAmount: 16,
   });

@@ -16,6 +16,7 @@ import type { FormEvent, MouseEvent, RefObject } from "react";
 import { toast } from "sonner";
 import { ApplyDiscountModal } from "./ApplyDiscountModal";
 import { OrderRefunds } from "./OrderRefunds";
+import { OrderTransfers } from "./OrderTransfers";
 import { PAYMENT_METHOD_LABELS } from "./order-payments.helpers";
 import { PaymentSheet } from "./PaymentSheet";
 import { PaymentStatusBadge } from "./PaymentStatusBadget";
@@ -400,6 +401,7 @@ export function OrderPaymentsPanel({ order }: { order: Order }) {
                 : "Aucun paiement enregistré"}
             </p>
           ))}
+        <OrderTransfers order={order} />
         <OrderRefunds order={order} />
       </div>
       {action === "discount" && (

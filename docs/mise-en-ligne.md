@@ -114,3 +114,11 @@ Pour une installation qui tournait avec les jetons :
 - Régler dans l'admin, avant d'ouvrir les commandes : « Créneaux » (7 jours × 3 créneaux de 5 bouquets par défaut) et « Zones ».
 - Les fleurs sortent maintenant du stock au passage **en préparation**, et non plus à la confirmation. **Prévenir l'atelier.**
 - Les coordonnées du destinataire d'un cadeau et le mot de la carte sont effacés 90 jours après la fin de la commande.
+
+## Paiement d'avance (lot 3, C4)
+
+- Jouer la migration `AddPrepayment` après une sauvegarde : elle ne fait qu'ajouter. Le statut `AWAITING_PAYMENT` ne peut pas être retiré ensuite.
+- Déployer l'API, puis l'admin et le site.
+- Dans l'admin, « Réglages » : saisir le bénéficiaire, le RIB et le délai de paiement (48 h par défaut). Sans ces champs, virement et mandat ne sont pas proposés.
+- Le site ne propose pas encore ces moyens de paiement (C5), et sa page de suivi ne permet pas encore de saisir la référence d'un mandat : ne pas les activer avant.
+- DC6 : obtenir l'accord écrit de Western Union et MoneyGram avant de proposer le mandat.

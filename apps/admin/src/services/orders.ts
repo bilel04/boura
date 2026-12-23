@@ -7,6 +7,7 @@ import type {
   CreateOrderPaymentDto,
   CreateRefundDto,
   Refund,
+  Transfer,
   CreateWalkInOrderDto,
   DailyPaymentsSummary,
   DashboardStats,
@@ -168,6 +169,21 @@ export const orderPaymentsService = {
       ENDPOINTS.DEPOSIT(orderId),
       dto,
     );
+    return data;
+  },
+};
+
+export const transfersService = {
+  async getByOrder(orderId: string): Promise<Transfer[]> {
+    const { data } = await api.get<Transfer[]>(`/admin/orders/${orderId}/transfers`);
+    return data;
+  },
+  async collect(orderId: string, transferId: string, amount: number): Promise<Transfer> {
+    const { data } = await api.post<Transfer>(`/admin/orders/${orderId}/transfers/${transferId}/collect`, { amount });
+    return data;
+  },
+  async reject(orderId: string, transferId: string, reason: string): Promise<Transfer> {
+    const { data } = await api.post<Transfer>(`/admin/orders/${orderId}/transfers/${transferId}/reject`, { reason });
     return data;
   },
 };

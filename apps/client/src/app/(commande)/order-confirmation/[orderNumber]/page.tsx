@@ -202,7 +202,9 @@ export default function OrderConfirmationPage() {
               <div className="flex items-center gap-2 mb-3">
                 <CreditCard className="w-5 h-5 text-brand" />
                 <h3 className="font-semibold text-gray-900">
-                  Paiement en espèces
+                  {order.paymentChoice && order.paymentChoice !== "CASH"
+                    ? "Paiement d’avance"
+                    : "Paiement en espèces"}
                 </h3>
               </div>
               <p className="text-xs text-gray-500 mt-1">

@@ -20,9 +20,13 @@ export function OrderStatusTimeline({ order }: { readonly order: Order }) {
   const steps =
     order.status === "CANCELLED"
       ? [...STATUS_ORDER.filter((status) => history.has(status)), order.status]
-      : STATUS_ORDER.filter(
-          (status) => status !== "DRAFT" || history.has(status),
-        );
+      : STATUS_ORDER.filter((status) => {
+          if (status === "DRAFT" || status === "AWAITING_PAYMENT") {
+            return history.has(status) || status === order.status;
+          }
+          // Une commande payée d'avance n'est jamais passée par « En attente »
+          return status !== "PENDING" || !history.has("AWAITING_PAYMENT");
+        });
 
   return (
     <ol

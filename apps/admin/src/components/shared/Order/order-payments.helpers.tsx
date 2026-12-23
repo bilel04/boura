@@ -32,6 +32,8 @@ export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   CARD: "Carte",
   VIREMENT: "Virement",
   CHEQUE: "Chèque",
+  WESTERN_UNION: "Western Union",
+  MONEYGRAM: "MoneyGram",
 };
 
 export const PAYMENT_METHOD_ICONS: Record<PaymentMethod, React.ReactNode> = {
@@ -39,4 +41,6 @@ export const PAYMENT_METHOD_ICONS: Record<PaymentMethod, React.ReactNode> = {
   CARD: <CreditCard className="h-3.5 w-3.5" />,
   VIREMENT: <CreditCard className="h-3.5 w-3.5" />,
   CHEQUE: <Banknote className="h-3.5 w-3.5" />,
+  WESTERN_UNION: <Banknote className="h-3.5 w-3.5" />,
+  MONEYGRAM: <Banknote className="h-3.5 w-3.5" />,
 };

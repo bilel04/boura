@@ -13,6 +13,7 @@ const STEPS: { status: OrderStatus; label: string }[] = [
 
 const BADGE_FALLBACK: Partial<Record<OrderStatus, { label: string; className: string }>> = {
   [OrderStatus.DRAFT]:     { label: "Brouillon", className: "bg-gray-100 text-gray-700" },
+  [OrderStatus.AWAITING_PAYMENT]: { label: "Paiement attendu", className: "bg-amber-100 text-amber-900" },
   [OrderStatus.CANCELLED]: { label: "Annulée",   className: "bg-red-100 text-red-800" },
 };
 

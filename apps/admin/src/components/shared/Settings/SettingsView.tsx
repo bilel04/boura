@@ -16,6 +16,7 @@ import { AlertTriangle, CheckCircle2, Loader2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { FailedEmails } from "./FailedEmails";
+import { PaymentDetailsCard } from "./PaymentDetailsCard";
 import { useUnsavedSettings } from "./SettingsNavigation";
 import { SettingsSkeleton } from "./SettingsSkeleton";
 import { ShopInfoFields, shopFieldError } from "./ShopInfoForm";
@@ -64,6 +65,11 @@ const GROUPS: {
         key: "bookingHorizonDays",
         label: "Jours réservables à l’avance",
         help: "Jusqu’où le site laisse choisir une date.",
+      },
+      {
+        key: "paymentHours",
+        label: "Délai de paiement (heures)",
+        help: "Temps laissé pour un virement, un mandat ou un paiement en boutique, sans dépasser le début de la préparation.",
       },
     ],
   },
@@ -358,6 +364,7 @@ function SettingsForm({
             setShopDraft((draft) => ({ ...draft, [key]: value }));
           }}
         />
+        <PaymentDetailsCard />
         <FailedEmails />
       </fieldset>
 
