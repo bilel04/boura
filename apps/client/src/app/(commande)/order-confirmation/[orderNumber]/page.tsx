@@ -188,10 +188,10 @@ export default function OrderConfirmationPage() {
                 <p className="font-semibold">
                   Date:{" "}
                   <b>
-                    {formatDate(order.deliveryDate)} à{" "}
-                    {order.deliveryTime
-                      ? order.deliveryTime
-                      : "heure à confirmer"}
+                    {formatDate(order.deliveryDate)}
+                    {order.slotStart && order.slotEnd
+                      ? `, de ${order.slotStart} à ${order.slotEnd}`
+                      : ` à ${order.deliveryTime || "heure à confirmer"}`}
                   </b>
                 </p>
               </div>
@@ -287,7 +287,7 @@ export default function OrderConfirmationPage() {
             <div className="flex justify-between text-sm">
               <span className="text-gray-600">Sous-total</span>
               <span className="font-semibold">
-                {formatPrice(order.totalAmount)}
+                {formatPrice(order.totalAmount - order.deliveryPrice)}
               </span>
             </div>
             <div className="flex justify-between text-sm">

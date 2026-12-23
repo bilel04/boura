@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { connection } from "next/server";
+import { fetchDeliveryZones, fetchWeekSlots } from "@/lib/api/server";
+import { formatPrice } from "@/lib/format";
 import { LegalPage, LegalSection } from "@/components/ui/legal-page";
 
 export const metadata: Metadata = {
@@ -32,7 +35,27 @@ function Bullet({ children }: Readonly<{ children: React.ReactNode }>) {
   );
 }
 
-export default function LivraisonPage() {
+const DAYS = ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"];
+
+/** Les heures d'ouverture par jour, lundi d'abord. */
+function weekHours(slots: Awaited<ReturnType<typeof fetchWeekSlots>>) {
+  return [1, 2, 3, 4, 5, 6, 0].flatMap((weekday) => {
+    const hours = slots
+      .filter((slot) => slot.weekday === weekday)
+      .map((slot) => `${slot.startTime} – ${slot.endTime}`);
+    return hours.length ? [{ day: DAYS[weekday], hours: hours.join(", ") }] : [];
+  });
+}
+
+export default async function LivraisonPage() {
+  // Rendu à chaque visite : créneaux et tarifs viennent de l'admin
+  await connection();
+  const [zones, slots] = await Promise.all([
+    fetchDeliveryZones().catch(() => []),
+    fetchWeekSlots().catch(() => []),
+  ]);
+  const week = weekHours(slots);
+
   return (
     <LegalPage
       title="Livraison"
@@ -94,10 +117,19 @@ export default function LivraisonPage() {
 
       {/* Section 3 */}
       <LegalSection id="creneaux" title="3. Créneaux disponibles">
-        <p className="text-gray-500 text-sm italic">
-          [À compléter — ex. : matin (9h–12h), après-midi (14h–18h),
-          soirée (18h–21h)]
-        </p>
+        {week.length ? (
+          <ul className="space-y-2 text-gray-700">
+            {week.map(({ day, hours }) => (
+              <Bullet key={day}>
+                <span>
+                  <span className="font-medium">{day}</span> : {hours}
+                </span>
+              </Bullet>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-gray-700">Les créneaux disponibles sont affichés au moment de la commande.</p>
+        )}
       </LegalSection>
 
       {/* Section 4 */}
@@ -106,39 +138,26 @@ export default function LivraisonPage() {
           Les frais varient selon la zone de livraison et sont affichés
           avant la validation de votre commande.
         </p>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm text-gray-700 border-collapse">
-            <thead>
-              <tr className="border-b border-gray-200">
-                <th className="text-left py-3 pr-4 font-semibold text-gray-900">
-                  Zone
-                </th>
-                <th className="text-left py-3 font-semibold text-gray-900">
-                  Frais de livraison
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100">
-              {[
-                ["Midoun et environs", "[À compléter] TND"],
-                ["Houmt Souk", "[À compléter] TND"],
-                ["Ajim / Aghir / Sidi Mahrez", "[À compléter] TND"],
-              ].map(([zone, tarif]) => (
-                <tr key={zone}>
-                  <td className="py-3 pr-4">{zone}</td>
-                  <td
-                    className="py-3 font-medium text-brand"
-                  >
-                    {tarif}
-                  </td>
+        {zones.length > 0 && (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm text-gray-700 border-collapse">
+              <thead>
+                <tr className="border-b border-gray-200">
+                  <th className="text-left py-3 pr-4 font-semibold text-gray-900">Zone</th>
+                  <th className="text-left py-3 font-semibold text-gray-900">Frais de livraison</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <p className="mt-4 text-sm text-gray-500 italic">
-          [Livraison offerte à partir de X TND — à compléter si applicable]
-        </p>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {zones.map((zone) => (
+                  <tr key={zone.id}>
+                    <td className="py-3 pr-4">{zone.name}</td>
+                    <td className="py-3 font-medium text-brand">{formatPrice(zone.price)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </LegalSection>
 
       {/* Section 5 */}

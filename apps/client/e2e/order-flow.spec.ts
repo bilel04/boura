@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { BOUQUETS, ORDER_NUMBER, ZONES } from "./support/api";
+import { BOUQUETS, ORDER_NUMBER, SLOT_ID, ZONES } from "./support/api";
 import { ORDERING_OPEN } from "./support/env";
 import { expect, test } from "./support/test";
 
@@ -46,7 +46,7 @@ test.describe("ordering flow", () => {
     await page.locator('[name="address"]').fill("12 rue des Jasmins");
     await page.locator('select[name="deliveryZone"]').selectOption(zone.name);
     await pickDeliveryDate(page, deliveryDate);
-    await page.locator('select[name="deliveryTime"]').selectOption("09:00-12:00");
+    await page.locator('select[name="slotId"]').selectOption(SLOT_ID);
     await page.getByRole("button", { name: "Suivant" }).click();
 
     await expect(page.locator('input[name="paymentMethod"]')).toBeChecked();
@@ -66,7 +66,8 @@ test.describe("ordering flow", () => {
       deliveryAddress: "12 rue des Jasmins",
       deliveryZone: zone.name,
       deliveryDate,
-      deliveryTime: "09:00-12:00",
+      slotId: SLOT_ID,
+      clientRequestId: expect.any(String),
       items: [{ productType: "BOUQUET", bouquetId: bouquet.id, bouquetName: bouquet.name, quantity: 1, unitPrice: bouquet.price }],
     });
 

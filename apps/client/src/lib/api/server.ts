@@ -1,7 +1,9 @@
 import "server-only";
 
 import type { CategoryListItem } from "@/hooks/use-categories";
+import type { DeliveryZone } from "@/hooks/use-delivery-zones";
 import type { PublicSettings } from "@/hooks/use-settings";
+import type { Schemas } from "@boura/api-types";
 import type { ShopInfo } from "@/lib/site";
 import { BOUQUETS_PAGE_SIZE } from "@/lib/constants";
 import { bouquetsQuery } from "./bouquets-query";
@@ -55,6 +57,10 @@ export const fetchSettings = () => serverGet<PublicSettings>("/settings");
 // Pas de valeurs de repli ici : placées dans le cache, elles remplaceraient celles
 // de l'admin pendant la durée de validité
 export const fetchShopInfo = () => serverGet<ShopInfo>("/shop-info");
+
+export const fetchDeliveryZones = () => serverGet<DeliveryZone[]>("/delivery-zones");
+
+export const fetchWeekSlots = () => serverGet<Schemas["WeekSlotDto"][]>("/slots/week");
 
 /** Heure de lecture, remise au navigateur avec les données. */
 export const readAt = () => Date.now();
