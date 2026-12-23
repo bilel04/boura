@@ -723,9 +723,16 @@ export class BouquetsService {
       }
       delete fields.status;
     }
-    // Remis en vente : le stock décide entre disponible et rupture
-    if (existing.status === BouquetStatus.RETIRED && fields.status === BouquetStatus.AVAILABLE) {
-      fields.status = await this.statusFromStock(id);
+    // Tout retour en vente passe par le stock
+    if (fields.status === BouquetStatus.AVAILABLE && existing.status !== BouquetStatus.AVAILABLE) {
+      const status = await this.statusFromStock(id);
+      // Un bouquet retiré revient en rupture ; sinon le choix est refusé
+      if (status === BouquetStatus.OUT_OF_STOCK && existing.status !== BouquetStatus.RETIRED) {
+        throw new BadRequestException(
+          'Stock insuffisant : réapprovisionnez les produits de ce bouquet avant de le remettre en vente.',
+        );
+      }
+      fields.status = status;
     }
     if (fields.status === BouquetStatus.RETIRED) fields.isFeatured = false;
 
@@ -755,7 +762,7 @@ export class BouquetsService {
       .createQueryBuilder('composition')
       .innerJoin('composition.product', 'product')
       .where('composition.bouquetId = :bouquetId', { bouquetId })
-      .andWhere('product.stockQuantity < product.stockAlertThreshold')
+      .andWhere('product.stockQuantity < GREATEST(product.stockAlertThreshold, composition.quantity)')
       .getCount();
     return short > 0 ? BouquetStatus.OUT_OF_STOCK : BouquetStatus.AVAILABLE;
   }

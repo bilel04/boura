@@ -113,15 +113,17 @@ export default async function HomePage() {
   const [featured, settings, shop] = await Promise.all([
     fetchFeaturedBouquets().catch(() => undefined),
     fetchSettings().catch(() => undefined),
-    fetchShopInfo(),
+    fetchShopInfo().catch(() => undefined),
   ]);
 
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={jsonLd(localBusiness(shop))}
-      />
+      {shop && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={jsonLd(localBusiness(shop))}
+        />
+      )}
 
       <Container className="pt-7">
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">

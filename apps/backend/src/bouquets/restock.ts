@@ -2,34 +2,33 @@ import type { EntityManager } from 'typeorm';
 
 /**
  * Remet en vente les bouquets en rupture automatique qui contiennent l'un de ces
- * produits, quand tous leurs produits sont revenus au-dessus du seuil. Un bouquet
- * retiré par l'admin n'est pas concerné.
+ * produits, quand chacun de leurs produits est revenu au seuil et suffit à un
+ * bouquet. Une seule instruction : le statut est revérifié à l'écriture, un
+ * retrait fait au même moment par l'admin n'est pas écrasé.
  */
 export async function restoreRestockedBouquets(
   db: Pick<EntityManager, 'query'>,
   productIds: string[],
 ): Promise<number> {
-  const eligible = await db.query<{ id: string }[]>(
-    `SELECT DISTINCT b.id
-     FROM bouquets b
-     JOIN bouquet_compositions bc_target ON bc_target.bouquet_id = b.id
-     WHERE bc_target.product_id = ANY($1::uuid[])
-       AND b.status = 'out_of_stock'
-       AND NOT EXISTS (
-         SELECT 1
-         FROM bouquet_compositions bc
-         JOIN products p ON p.id = bc.product_id
-         WHERE bc.bouquet_id = b.id
-           AND p.stock_quantity < p.stock_alert_threshold
-       )`,
+  const restored = await db.query<{ id: string }[]>(
+    `WITH restored AS (
+       UPDATE bouquets b SET status = 'available'
+       WHERE b.status = 'out_of_stock'
+         AND EXISTS (
+           SELECT 1 FROM bouquet_compositions bc
+           WHERE bc.bouquet_id = b.id AND bc.product_id = ANY($1::uuid[])
+         )
+         AND NOT EXISTS (
+           SELECT 1
+           FROM bouquet_compositions bc
+           JOIN products p ON p.id = bc.product_id
+           WHERE bc.bouquet_id = b.id
+             AND p.stock_quantity < GREATEST(p.stock_alert_threshold, bc.quantity)
+         )
+       RETURNING b.id
+     )
+     SELECT id FROM restored`,
     [productIds],
   );
-
-  if (!eligible?.length) return 0;
-
-  await db.query(
-    `UPDATE bouquets SET status = 'available' WHERE id = ANY($1::uuid[])`,
-    [eligible.map(row => row.id)],
-  );
-  return eligible.length;
+  return restored?.length ?? 0;
 }

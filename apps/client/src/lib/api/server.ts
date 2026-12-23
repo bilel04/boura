@@ -2,7 +2,7 @@ import "server-only";
 
 import type { CategoryListItem } from "@/hooks/use-categories";
 import type { PublicSettings } from "@/hooks/use-settings";
-import { SITE, type ShopInfo } from "@/lib/site";
+import type { ShopInfo } from "@/lib/site";
 import { BOUQUETS_PAGE_SIZE } from "@/lib/constants";
 import { bouquetsQuery } from "./bouquets-query";
 import type { Bouquet, GetBouquetsParams, PaginatedResponse } from "./types";
@@ -52,9 +52,9 @@ export const fetchCategories = () => serverGet<CategoryListItem[]>("/categories"
 
 export const fetchSettings = () => serverGet<PublicSettings>("/settings");
 
-export async function fetchShopInfo(): Promise<ShopInfo> {
-  return serverGet<ShopInfo>("/shop-info").catch(() => SITE);
-}
+// Pas de valeurs de repli ici : placées dans le cache, elles remplaceraient celles
+// de l'admin pendant la durée de validité
+export const fetchShopInfo = () => serverGet<ShopInfo>("/shop-info");
 
 /** Heure de lecture, remise au navigateur avec les données. */
 export const readAt = () => Date.now();

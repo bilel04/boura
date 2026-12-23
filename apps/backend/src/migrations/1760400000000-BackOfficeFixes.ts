@@ -27,8 +27,16 @@ function plainSlug(name: string): string {
 
 export class BackOfficeFixes1760400000000 implements MigrationInterface {
   public async up(queryRunner: QueryRunner): Promise<void> {
+    // Type recréé : une valeur ajoutée par ADD VALUE n'est pas utilisable
+    // avant la fin de la transaction
+    await this.replaceStatusType(queryRunner, ['available', 'on_order', 'out_of_stock', 'retired']);
+
+    // Avant cette version, retirer un bouquet le passait « en rupture » : rien ne
+    // distingue les deux cas. Tous sont retirés, pour qu'aucun réassort ne remette
+    // en vente un bouquet écarté ; l'admin réactive les vraies ruptures.
     await queryRunner.query(
-      `ALTER TYPE "bouquets_status_enum" ADD VALUE IF NOT EXISTS 'retired'`,
+      `UPDATE "bouquets" SET "status" = 'retired', "is_featured" = false
+       WHERE "status" = 'out_of_stock'`,
     );
 
     // Unités héritées de l'ancienne modification de produit
@@ -78,13 +86,16 @@ export class BackOfficeFixes1760400000000 implements MigrationInterface {
     await queryRunner.query(
       `UPDATE "bouquets" SET "status" = 'out_of_stock' WHERE "status" = 'retired'`,
     );
+    await this.replaceStatusType(queryRunner, ['available', 'on_order', 'out_of_stock']);
+  }
+
+  private async replaceStatusType(queryRunner: QueryRunner, values: string[]): Promise<void> {
+    const list = values.map((value) => `'${value}'`).join(', ');
     await queryRunner.query('ALTER TABLE "bouquets" ALTER COLUMN "status" DROP DEFAULT');
     await queryRunner.query(
       'ALTER TYPE "bouquets_status_enum" RENAME TO "bouquets_status_enum_old"',
     );
-    await queryRunner.query(
-      `CREATE TYPE "bouquets_status_enum" AS ENUM ('available', 'on_order', 'out_of_stock')`,
-    );
+    await queryRunner.query(`CREATE TYPE "bouquets_status_enum" AS ENUM (${list})`);
     await queryRunner.query(
       'ALTER TABLE "bouquets" ALTER COLUMN "status" TYPE "bouquets_status_enum" USING "status"::text::"bouquets_status_enum"',
     );

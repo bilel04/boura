@@ -333,18 +333,16 @@ describe('ProductsService', () => {
         mockProductsRepo.findOne.mockResolvedValue(
           makeProduct({ stockQuantity: 2, stockAlertThreshold: 10 }),
         );
-        mockDataSource.query
-          .mockResolvedValueOnce([{ id: 'bouquet-1' }, { id: 'bouquet-2' }])
-          .mockResolvedValueOnce(undefined);
+        mockDataSource.query.mockResolvedValueOnce([{ id: 'bouquet-1' }, { id: 'bouquet-2' }]);
 
         await service.updateStock('prod-uuid', { quantity: 20, operation: 'ADD' }, ADMIN_ID);
 
-        expect(mockDataSource.query).toHaveBeenCalledTimes(2);
+        // Une seule instruction : le statut est revérifié à l'écriture
+        expect(mockDataSource.query).toHaveBeenCalledTimes(1);
         expect(mockDataSource.query.mock.calls[0][1]).toEqual([['prod-uuid']]);
-        expect(mockDataSource.query.mock.calls[1][0]).toContain(
-          "UPDATE bouquets SET status = 'available'",
+        expect(mockDataSource.query.mock.calls[0][0]).toContain(
+          "UPDATE bouquets b SET status = 'available'",
         );
-        expect(mockDataSource.query.mock.calls[1][1]).toEqual([['bouquet-1', 'bouquet-2']]);
       });
 
       it("ne modifie aucun bouquet quand aucun n'est éligible", async () => {

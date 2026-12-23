@@ -31,6 +31,7 @@ import { OrderPayment, PaymentMethod, PaymentType } from './entities/order-payme
 import { OrderItem, ProductType } from './entities/order-item.entity';
 import { DeliveryType, Order, OrderSource, OrderStatus } from './entities/order.entity';
 import { OrdersService } from './orders.service';
+import { restoreRestockedBouquets } from '../bouquets/restock';
 
 const url = process.env.BOURA_TEST_DATABASE_URL;
 const postgres = url ? describe : describe.skip;
@@ -557,6 +558,70 @@ postgres('Confirmation sur PostgreSQL', () => {
     expect(await db.manager.findOneByOrFail(Product, { id: product.id }))
       .toMatchObject({ name: 'Lys blanc', unit: 'TIGE' });
     expect(await stock()).toBe(100);
+  });
+
+  it('un bouquet en rupture ne se remet pas en vente sans stock', async () => {
+    const { products, catalog, product, bouquet } = await sixStemBouquet('Rupture');
+    const admin = await db.manager.save(User, {
+      email: 'rupture@example.test', name: 'Gestion', passwordHash: 'test',
+    });
+    const status = async () => (await db.manager.findOneByOrFail(Bouquet, { id: bouquet.id })).status;
+    // Seuil à zéro : seul le nombre de tiges nécessaires protège
+    await db.manager.update(Product, product.id, { stockAlertThreshold: 0, stockQuantity: 0 });
+    await db.manager.update(Bouquet, bouquet.id, { status: BouquetStatus.OUT_OF_STOCK });
+
+    for (const status_ of [BouquetStatus.AVAILABLE, BouquetStatus.ON_ORDER]) {
+      if (status_ === BouquetStatus.ON_ORDER) await catalog.update(bouquet.id, { status: status_ });
+      await expect(catalog.update(bouquet.id, { status: BouquetStatus.AVAILABLE }))
+        .rejects.toThrow('Stock insuffisant');
+    }
+
+    await catalog.update(bouquet.id, { status: BouquetStatus.RETIRED });
+    await catalog.update(bouquet.id, { status: BouquetStatus.AVAILABLE });
+    expect(await status()).toBe(BouquetStatus.OUT_OF_STOCK);
+    await products.updateStock(product.id, { quantity: 1, operation: 'ADD' }, admin.id);
+    expect(await status()).toBe(BouquetStatus.OUT_OF_STOCK);
+    await products.updateStock(product.id, { quantity: 50, operation: 'ADD' }, admin.id);
+    expect(await status()).toBe(BouquetStatus.AVAILABLE);
+  });
+
+  it('un retrait fait pendant un réassort n’est pas écrasé', async () => {
+    const { product, bouquet } = await sixStemBouquet('Simultané');
+    await db.manager.update(Bouquet, bouquet.id, { status: BouquetStatus.OUT_OF_STOCK });
+
+    const retirement = db.createQueryRunner();
+    await retirement.connect();
+    await retirement.startTransaction();
+    try {
+      await retirement.manager.update(Bouquet, bouquet.id, { status: BouquetStatus.RETIRED });
+      const restock = restoreRestockedBouquets(db, [product.id]);
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      await retirement.commitTransaction();
+      expect(await restock).toBe(0);
+    } finally {
+      await retirement.release();
+    }
+    expect((await db.manager.findOneByOrFail(Bouquet, { id: bouquet.id })).status)
+      .toBe(BouquetStatus.RETIRED);
+  });
+
+  it('le suivi public ne montre ni la note interne ni son auteur', async () => {
+    const { sell } = await sixStemBouquet('Suivi');
+    const { id } = await sell();
+    await db.manager.update(Order, id, {
+      notes: 'Client à rappeler', discountNotes: 'Geste commercial',
+      customerEmail: 'suivi@example.test',
+    });
+    const order = await db.manager.findOneByOrFail(Order, { id });
+
+    for (const found of [
+      await service.findByOrderNumberWithToken(order.orderNumber, order.verificationToken),
+      await service.findByOrderNumberAndEmail(order.orderNumber, 'suivi@example.test'),
+    ]) {
+      expect(found?.items).toHaveLength(1);
+      expect(JSON.stringify(found)).not.toMatch(/Client à rappeler|Geste commercial|createdBy/);
+    }
+    expect((await service.findOne(id)).notes).toBe('Client à rappeler');
   });
 
   it('deux bouquets de même nom reçoivent deux adresses sans perdre les accents', async () => {

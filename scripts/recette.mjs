@@ -96,6 +96,15 @@ if (!bouquet) {
     if (!html.includes("<h1")) return "aucun titre dans le HTML";
     return html.includes('"@type":"Product"') ? undefined : "données structurées Product absentes";
   });
+  // Un hôte d'images absent de la configuration du site casse toutes les photos
+  const photo = bouquet.images?.main;
+  if (photo?.startsWith("http")) {
+    await check("photo servie par le site", async () =>
+      expectStatus(await call(`${site}/_next/image?url=${encodeURIComponent(photo)}&w=640&q=75`), 200),
+    );
+  } else {
+    console.log("  À VOIR fiche sans photo hébergée : l'hôte des images n'est pas contrôlé");
+  }
   const sitemap = await call(`${site}/sitemap.xml`).then((response) => response.text(), () => "");
   if (!sitemap.includes(path)) {
     console.log("  À VOIR plan du site sans cette fiche (il se régénère toutes les heures)");

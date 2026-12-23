@@ -35,10 +35,11 @@ openssl rand -hex 32
 | Application | Variables |
 |---|---|
 | API (Render) | celles de `render.yaml` marquées `sync: false` |
-| Client | `API_URL`, `NEXT_PUBLIC_API_URL`, `INTERNAL_API_SECRET`, `NEXT_PUBLIC_ORDERING_ENABLED=false` |
-| Admin | `API_URL`, `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_APP_URL`, `NEXTAUTH_URL`, `NEXTAUTH_SECRET`, `INTERNAL_API_SECRET` |
+| Client | `API_URL`, `NEXT_PUBLIC_API_URL`, `INTERNAL_API_SECRET`, `SUPABASE_URL`, `NEXT_PUBLIC_ORDERING_ENABLED=false` |
+| Admin | `API_URL`, `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_APP_URL`, `NEXTAUTH_URL`, `NEXTAUTH_SECRET`, `INTERNAL_API_SECRET`, `SUPABASE_URL` |
 
 - `INTERNAL_API_SECRET` est le même dans les trois applications.
+- `SUPABASE_URL` aussi. Les deux sites la lisent **à la compilation** pour accepter les photos : après un changement de projet Supabase, les recompiler. La compilation échoue sur Netlify si elle manque.
 - `TRUST_PROXY_HOPS` dépend de l'hébergeur : la recette le vérifie.
 - `FRONTEND_CLIENT_URL` et `FRONTEND_ADMIN_URL` : les adresses publiques, sans barre finale.
 
@@ -76,4 +77,5 @@ node scripts/recette.mjs https://api.boura.tn/api https://boura.tn https://admin
 
 - Surveiller `https://<api>/api/health` avec une alerte par e-mail.
 - Retour arrière : redéployer la version précédente depuis l'hébergeur.
-- Une migration convertit des données (unités des produits, adresses des bouquets) et en ajoute au schéma : **sauvegarder la base juste avant** toute mise à jour d'une base qui contient déjà des données.
+- Une migration convertit des données (unités des produits, adresses et statuts des bouquets) et en ajoute au schéma : **sauvegarder la base juste avant** toute mise à jour d'une base qui contient déjà des données.
+- Sur une base existante, **tous les bouquets « en rupture » passent en « Retiré »** : avant cette version, rien ne les distinguait de ceux retirés à la main. Après la mise à jour, filtrer sur « Retiré » dans l'admin et remettre en vente ceux qui étaient en vraie rupture. Sans stock suffisant, ils reviennent « en rupture » et se réactivent au réassort.

@@ -69,7 +69,7 @@ export default async function BouquetPage({ params }: Props) {
 
   const [settings, shop] = await Promise.all([
     fetchSettings().catch(() => undefined),
-    fetchShopInfo(),
+    fetchShopInfo().catch(() => undefined),
   ]);
 
   return (
