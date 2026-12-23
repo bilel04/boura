@@ -41,7 +41,15 @@ export async function createAdminUser(dataSource: DataSource) {
   await userRepository.save(admin);
   console.log(`  ✅ Admin créé: ${admin.email} (role: ${admin.role})`);
 
-  await sendWelcomeEmail(email, plainPassword);
+  try {
+    await sendWelcomeEmail(email, plainPassword);
+  } catch (error) {
+    // Le mot de passe ne part que par e-mail : sans lui le compte est inutilisable,
+    // on le retire pour que `seed` puisse être relancé
+    await userRepository.delete(admin.id);
+    console.error('  ❌ E-mail non envoyé : compte retiré, corriger Resend puis relancer le seed.');
+    throw error;
+  }
 }
 
 async function sendWelcomeEmail(email: string, password: string) {
@@ -50,8 +58,7 @@ async function sendWelcomeEmail(email: string, password: string) {
   const fromName = process.env.RESEND_FROM_NAME ?? 'Boura Fleuriste';
 
   if (!apiKey) {
-    console.warn('  ⚠️  RESEND_API_KEY manquant — email non envoyé.');
-    return;
+    throw new Error('RESEND_API_KEY manquant');
   }
 
   const resend = new Resend(apiKey);
