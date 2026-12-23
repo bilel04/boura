@@ -9,6 +9,7 @@ import { useOrder } from "@/queries/orders";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { AlertTriangle, Package, Phone, SearchX } from "lucide-react";
+import { MoveOrder } from "./MoveOrder";
 import { OrderPaymentsPanel } from "./OrderPaymentsPanel";
 import { OrderStatusActions } from "./OrderStatusActions";
 import { OrderStatusTimeline } from "./OrderStatusTimeline";
@@ -137,8 +138,22 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
                 {format(new Date(order.deliveryDate), "d MMMM yyyy", {
                   locale: fr,
                 })}
-                {order.deliveryTime && ` à ${order.deliveryTime}`}
+                {order.slotStart && order.slotEnd
+                  ? `, de ${order.slotStart} à ${order.slotEnd}`
+                  : order.deliveryTime && ` à ${order.deliveryTime}`}
               </p>
+            )}
+            {order.isGift && (
+              <div className="space-y-1 rounded-xl bg-[var(--secondary-container)] p-3">
+                <p className="font-semibold">Cadeau{order.cardAnonymous && " · sans nom de l’acheteur"}</p>
+                {order.recipientName && <p className="break-words">Pour {order.recipientName}</p>}
+                {order.recipientPhone && (
+                  <a className="block underline" href={`tel:${order.recipientPhone}`}>
+                    {order.recipientPhone}
+                  </a>
+                )}
+                {order.cardMessage && <p className="whitespace-pre-wrap break-words">« {order.cardMessage} »</p>}
+              </div>
             )}
             {order.deliveryNotes && (
               <p className="break-words text-muted-foreground">
@@ -149,6 +164,9 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
               <p className="break-words text-muted-foreground">
                 Note interne : {order.notes}
               </p>
+            )}
+            {!["DRAFT", "DELIVERED", "CANCELLED"].includes(order.status) && (
+              <MoveOrder key={`${order.id}-${order.slotId}-${order.deliveryDate}`} order={order} />
             )}
           </div>
         </section>
@@ -196,6 +214,12 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
                   </li>
                 ))}
               </ul>
+              {Boolean(order.deliveryPrice) && (
+                <div className="flex justify-between gap-2 border-t px-4 py-2 text-sm">
+                  <span>Livraison</span>
+                  <span className="tabular-nums">{formatPrice(order.deliveryPrice ?? 0)}</span>
+                </div>
+              )}
               <div className="flex justify-between gap-2 border-t px-4 py-3">
                 <span className="font-heading text-lg">Total</span>
                 <strong className="tabular-nums">

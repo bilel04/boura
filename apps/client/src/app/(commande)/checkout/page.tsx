@@ -8,6 +8,7 @@ import { useCart } from "@/contexts/cart";
 import { useCreateOrder } from "@/hooks/use-orders";
 import {
   checkoutFormSchema,
+  phoneOf,
   type CheckoutFormSchema,
 } from "@/lib/validation/checkout";
 import {
@@ -29,6 +30,7 @@ import Flatpickr from "react-flatpickr";
 import { French } from "flatpickr/dist/l10n/fr.js";
 import { format } from "date-fns/format";
 import { useDeliveryZones, getDeliveryPrice } from "@/hooks/use-delivery-zones";
+import { useSlots } from "@/hooks/use-slots";
 import { formatPrice } from "@/lib/format";
 import { PageShell } from "@/components/ui/page-shell";
 import { Container } from "@/components/ui/container";
@@ -46,6 +48,8 @@ export default function CheckoutPage() {
   const [currentStep, setCurrentStep] = useState<CheckoutStep>(1);
   const [isVisible, setIsVisible] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  // Un seul identifiant par passage : un envoi répété ne crée pas deux commandes
+  const [clientRequestId] = useState(() => crypto.randomUUID());
 
   // Trigger animations on mount
   useEffect(() => {
@@ -80,6 +84,18 @@ export default function CheckoutPage() {
     formData.deliveryType === DeliveryType.LIVRAISON
       ? getDeliveryPrice(deliveryZones, formData.deliveryZone)
       : 0;
+
+  // dd/MM/yyyy → yyyy-MM-dd, le format de l'API
+  const isoDate = formData.deliveryDate?.split("/").reverse().join("-") ?? "";
+  const quantity = cartState.items.reduce((sum, item) => sum + item.quantity, 0);
+  const slots = useSlots(
+    isoDate,
+    formData.deliveryType ?? DeliveryType.LIVRAISON,
+    quantity,
+    cartState.items.flatMap((item) => (item.bouquetId ? [item.bouquetId] : [])),
+  );
+  const openSlots = slots.data?.filter((slot) => slot.available) ?? [];
+  const selectedSlot = openSlots.find((slot) => slot.slotId === formData.slotId);
 
   // Rediriger si panier vide
   if (cartState.items.length === 0) {
@@ -122,9 +138,28 @@ export default function CheckoutPage() {
     if (currentStep === 1) {
       fieldsToValidate = ["firstName", "lastName", "email", "phone"];
     } else if (currentStep === 2) {
-      fieldsToValidate = ["deliveryType", "deliveryDate", "deliveryTime"];
+      fieldsToValidate = ["deliveryType", "deliveryDate", "slotId"];
 
       const isStepValid = await trigger(fieldsToValidate);
+
+      // La personne jointe à la livraison est en Tunisie. L'erreur reste à cette étape :
+      // un acheteur à l'étranger peut encore choisir le retrait
+      if (
+        formData.deliveryType === DeliveryType.LIVRAISON &&
+        phoneOf(formData.phone ?? "")?.countryCallingCode !== "216"
+      ) {
+        setError("deliveryType", {
+          type: "manual",
+          message: "Pour une livraison, un numéro tunisien est nécessaire. Choisissez le retrait, ou changez votre numéro à l’étape précédente.",
+        });
+        return;
+      }
+
+      // Un créneau choisi pour une autre date ou un autre mode ne compte plus
+      if (isStepValid && !selectedSlot) {
+        setError("slotId", { type: "manual", message: "Choisissez un créneau disponible" });
+        return;
+      }
 
       if (isStepValid && formData.deliveryType === DeliveryType.LIVRAISON) {
         const address = formData.address;
@@ -170,10 +205,6 @@ export default function CheckoutPage() {
   };
 
   const onSubmit = async (data: CheckoutFormSchema) => {
-    // Convertir dd/MM/yyyy → yyyy-MM-dd pour l'API
-    const [day, month, year] = data.deliveryDate.split("/");
-    const isoDate = `${year}-${month}-${day}`;
-
     const orderData: CreateOrderDTO = {
       customerName: `${data.firstName} ${data.lastName}`,
       customerEmail: data.email,
@@ -185,8 +216,9 @@ export default function CheckoutPage() {
         data.deliveryType === DeliveryType.LIVRAISON
           ? data.deliveryZone
           : undefined,
-      deliveryDate: isoDate,
-      deliveryTime: data.deliveryTime,
+      deliveryDate: data.deliveryDate.split("/").reverse().join("-"),
+      slotId: data.slotId,
+      clientRequestId,
       deliveryNotes: data.deliveryNotes,
       items: cartState.items.map((item) => ({
         productType: "BOUQUET",
@@ -208,7 +240,8 @@ export default function CheckoutPage() {
       );
     } catch (error) {
       if (error instanceof ApiError) {
-        if (error.statusCode === 409) {
+        // Un 409 peut aussi dire « créneau complet » : seul le prix demande une relecture
+        if (error.statusCode === 409 && error.message.startsWith("Le prix")) {
           try {
             const prices = await Promise.all(cartState.items.map(async item => {
               const bouquet = await bouquetsService.getBouquetBySlug(item.slug);
@@ -223,6 +256,7 @@ export default function CheckoutPage() {
           }
         } else {
           setSubmitError(error.message);
+          void slots.refetch();
         }
       } else {
         setSubmitError("Une erreur inattendue est survenue. Veuillez réessayer.");
@@ -471,6 +505,12 @@ export default function CheckoutPage() {
                       </div>
                     </div>
 
+                    {errors.deliveryType && (
+                      <p role="alert" className="text-md text-red-600">
+                        {errors.deliveryType.message}
+                      </p>
+                    )}
+
                     {/* Adresse si livraison */}
                     {formData.deliveryType === DeliveryType.LIVRAISON && (
                       <>
@@ -567,22 +607,42 @@ export default function CheckoutPage() {
 
                       <div className="group">
                         <label className="block text-md font-medium text-gray-700 mb-2">
-                          Heure *
+                          Créneau *
                         </label>
                         <select
-                          {...register("deliveryTime")}
+                          {...register("slotId")}
+                          aria-label="Créneau"
                           className="w-full px-4 py-3 border border-gray-300 rounded-lg 
                                    focus:ring-2 focus:ring-brand focus:border-transparent 
                                    transition-all duration-300 group-hover:border-gray-400"
+                          disabled={!openSlots.length}
                         >
-                          <option value="">Sélectionner</option>
-                          <option value="09:00-12:00">9h - 12h</option>
-                          <option value="14:00-17:00">14h - 17h</option>
-                          <option value="17:00-20:00">17h - 20h</option>
+                          <option value="">
+                            {slots.isFetching ? "Chargement..." : "Sélectionner"}
+                          </option>
+                          {openSlots.map((slot) => (
+                            <option key={slot.slotId} value={slot.slotId}>
+                              {slot.startTime} – {slot.endTime}
+                              {slot.remaining ? ` (plus que ${slot.remaining})` : ""}
+                            </option>
+                          ))}
                         </select>
-                        {errors.deliveryTime && (
+                        {errors.slotId && (
                           <p className="mt-1 text-md text-red-600 animate-fade-in">
-                            {errors.deliveryTime.message}
+                            {errors.slotId.message}
+                          </p>
+                        )}
+                        {!isoDate && (
+                          <p className="mt-1 text-md text-gray-600">Choisissez d’abord une date</p>
+                        )}
+                        {slots.isSuccess && !openSlots.length && (
+                          <p role="status" className="mt-1 text-md text-gray-600">
+                            Aucun créneau disponible ce jour-là. Choisissez une autre date.
+                          </p>
+                        )}
+                        {slots.isError && (
+                          <p role="alert" className="mt-1 text-md text-red-600">
+                            Créneaux indisponibles. Réessayez dans un instant.
                           </p>
                         )}
                       </div>
@@ -687,7 +747,8 @@ export default function CheckoutPage() {
                           </>
                         )}
                         <p className="text-md text-gray-600">
-                          Le {formData.deliveryDate} à {formData.deliveryTime}
+                          Le {formData.deliveryDate}
+                          {selectedSlot && `, de ${selectedSlot.startTime} à ${selectedSlot.endTime}`}
                         </p>
                       </div>
 

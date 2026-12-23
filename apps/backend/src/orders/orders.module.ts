@@ -16,7 +16,9 @@ import { JobsModule } from 'src/jobs/jobs.module';
 import { NotificationsModule } from 'src/notifications/notifications.module';
 import { PaymentsModule } from '../payments/payments.module';
 import { StockModule } from '../stock/stock.module';
+import { SlotsModule } from '../slots/slots.module';
 import { OrderConfirmationJob } from './order-confirmation.job';
+import { OrderRetentionService } from './order-retention.service';
 
 @Module({
   imports: [
@@ -28,9 +30,10 @@ import { OrderConfirmationJob } from './order-confirmation.job';
     NotificationsModule,
     StockModule,
     PaymentsModule,
+    SlotsModule,
   ],
   controllers: [OrdersPublicController, OrdersAdminController],
-  providers: [OrderEntryService, OrderLifecycleService, OrderQueriesService, OrderConfirmationJob],
+  providers: [OrderEntryService, OrderLifecycleService, OrderQueriesService, OrderConfirmationJob, OrderRetentionService],
   exports: [TypeOrmModule],
 })
 export class OrdersModule {}

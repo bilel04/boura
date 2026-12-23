@@ -4,6 +4,7 @@ import { Bouquet, BouquetStatus } from '../bouquets/entities/bouquet.entity';
 import { Product } from '../products/entities/product.entity';
 import { CustomCompositionItemDto, OrderItemDto } from './dto/create-order.dto';
 import { OrderItem, ProductType } from './entities/order-item.entity';
+import { reservedStock } from './order-stock';
 
 /**
  * Articles d'une commande en ligne. Les prix viennent du catalogue : celui que
@@ -13,7 +14,9 @@ import { OrderItem, ProductType } from './entities/order-item.entity';
 export async function buildWebOrderLines(
   manager: EntityManager,
   items: OrderItemDto[],
-): Promise<OrderItem[]> {
+  /** Le stock ne compte que pour une livraison le jour même : les autres seront réassorties. */
+  today: string | null,
+): Promise<{ lines: OrderItem[]; sameDayAllowed: boolean }> {
   const bouquetIds = items.flatMap(item => item.bouquetId ? [item.bouquetId] : []);
   const productIds = items.flatMap(item =>
     item.customComposition?.map(component => component.productId) ?? [],
@@ -27,16 +30,21 @@ export async function buildWebOrderLines(
   }) : [];
   const bouquetMap = new Map(bouquets.map(bouquet => [bouquet.id, bouquet]));
   const productMap = new Map(products.map(product => [product.id, product]));
-  const demand = new Map<string, number>();
+  // Ce que l'atelier doit encore préparer aujourd'hui n'est plus à vendre
+  const demand = today ? await reservedStock(manager, today) : new Map<string, number>();
   const checkStock = (product: Product, quantity: number) => {
     const required = (demand.get(product.id) ?? 0) + quantity;
-    if (required > product.stockQuantity) {
+    if (today && required > product.stockQuantity) {
       throw new BadRequestException(`Stock insuffisant pour ${product.name}`);
     }
     demand.set(product.id, required);
   };
 
-  return items.map(item => {
+  const sameDayAllowed = items.every(
+    item => item.productType === ProductType.BOUQUET && bouquetMap.get(item.bouquetId!)?.sameDayDelivery,
+  );
+
+  const lines = items.map(item => {
     let price = 0;
     let name = item.bouquetName;
     let composition: CustomCompositionItemDto[] | undefined;
@@ -67,4 +75,5 @@ export async function buildWebOrderLines(
       quantity: item.quantity, unitPrice, subtotal: unitPrice * item.quantity,
     });
   });
+  return { lines, sameDayAllowed };
 }

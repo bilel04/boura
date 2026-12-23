@@ -9,6 +9,8 @@ import { Test } from '@nestjs/testing';
 import * as bcrypt from 'bcryptjs';
 import { DataSource } from 'typeorm';
 import { document, mismatches, responseSchema } from './openapi.fixture';
+import { shopDay } from '../common/shop-day';
+import { addDays, weekdayOf } from '../slots/slot-rules';
 
 const url = process.env.BOURA_TEST_DATABASE_URL;
 const ADMIN_URL = 'http://localhost:3002';
@@ -184,7 +186,22 @@ postgres('Contrat : réponses réelles sur PostgreSQL', () => {
     await call('GET', '/bouquets/{id}/price', { anonymous: true, params: { id: unpriced.id } });
 
     // ── Commandes ──
-    const customer = { customerName: 'Amal Test', customerPhone: '22123456', deliveryDate: '2030-01-15' };
+    // ── Créneaux ──
+    const deliveryDate = addDays(shopDay(), 2);
+    const slot = await call('POST', '/admin/slots', {
+      body: { weekday: weekdayOf(deliveryDate), startTime: '09:00', endTime: '12:00', capacity: 50 },
+    });
+    await call('PATCH', '/admin/slots/{id}', { params: { id: slot.id }, body: { capacity: 60 } });
+    await call('PUT', '/admin/slots/{id}/days/{date}', {
+      params: { id: slot.id, date: deliveryDate }, body: { capacity: 40, note: 'Fête' },
+    });
+    await call('POST', '/admin/slots/closures', { body: { date: addDays(deliveryDate, 7) } });
+    await call('DELETE', '/admin/slots/closures/{date}', { params: { date: addDays(deliveryDate, 7) } });
+    await call('GET', '/admin/slots');
+    await call('GET', '/admin/slots/calendar', { query: `?from=${deliveryDate}&to=${deliveryDate}` });
+    await call('GET', '/admin/delivery-zones');
+
+    const customer = { customerName: 'Amal Test', customerPhone: '22123456', deliveryDate };
     const delivery = { deliveryType: 'LIVRAISON', deliveryZone: 'Midoun', deliveryAddress: '1 rue des Roses' };
     const line = { productType: 'BOUQUET', bouquetId: bouquet.id, bouquetName: 'Douceur', quantity: 1, unitPrice: 30 };
     const custom = {
@@ -194,12 +211,12 @@ postgres('Contrat : réponses réelles sur PostgreSQL', () => {
 
     const online = await call('POST', '/orders', {
       anonymous: true,
-      body: { ...customer, ...delivery, customerEmail: 'amal@boura.test', items: [line, custom] },
+      body: { ...customer, slotId: slot.id, clientRequestId: randomUUID(), ...delivery, customerEmail: 'amal@boura.test', items: [line, custom] },
     });
     // Retrait au magasin, comme l'envoie le site : ni zone ni adresse
     await call('POST', '/orders', {
       anonymous: true,
-      body: { ...customer, deliveryType: 'MAGASIN', customerEmail: 'retrait@boura.test', items: [line] },
+      body: { ...customer, slotId: slot.id, clientRequestId: randomUUID(), deliveryType: 'MAGASIN', customerEmail: 'retrait@boura.test', items: [line] },
     });
     const draft = await call('POST', '/admin/orders/draft', {
       body: { ...customer, ...delivery, orderSource: 'PHONE', notes: 'Cliente fidèle' },
@@ -215,6 +232,9 @@ postgres('Contrat : réponses réelles sur PostgreSQL', () => {
         customerName: 'Passage', customerPhone: '22000000', deliveryType: 'MAGASIN', deliveryDate: '2030-01-15',
         orderSource: 'MAGASIN', items: [line], paymentAmount: 30, paymentStatus: 'PAID',
       },
+    });
+    await call('PATCH', '/admin/orders/{id}/schedule', {
+      params: { id: walkIn.id }, body: { deliveryDate, slotId: slot.id },
     });
     await call('POST', '/admin/orders/{id}/discount', {
       params: { id: online.id }, body: { discountAmount: 2, discountNotes: 'Geste' },
@@ -293,10 +313,11 @@ postgres('Contrat : réponses réelles sur PostgreSQL', () => {
     cookie = undefined;
     const slug = bouquet.slug;
     for (const route of ['/bouquets', '/bouquets/facets', '/bouquets/featured', '/categories', '/colors',
-      '/delivery-zones', '/settings', '/shop-info']) {
+      '/delivery-zones', '/settings', '/shop-info', '/slots/week']) {
       await call('GET', route);
     }
     await call('GET', '/bouquets/slug/{slug}', { params: { slug } });
+    await call('GET', '/slots', { query: `?from=${deliveryDate}&to=${deliveryDate}&type=LIVRAISON&quantity=1` });
     for (const route of ['/bouquets/{id}', '/bouquets/{id}/availability', '/bouquets/{id}/price', '/delivery-zones/{id}']) {
       await call('GET', route, { params: { id: route.startsWith('/bouquets') ? bouquet.id : zone.id } });
     }

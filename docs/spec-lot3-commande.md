@@ -368,9 +368,9 @@ Un écran que la fleuriste garde ouvert, sur tablette.
 
 | # | Question | Proposition | Bloque |
 |---|---|---|---|
-| DC1 | Une seule limite par créneau, ou une pour l'atelier et une pour la livraison ? | **Une seule**, en bouquets, livraisons et retraits confondus. À séparer si les livraisons deviennent la vraie limite. | C2 |
-| DC2 | Quels créneaux, combien de bouquets, quel délai de préparation ? | Point de départ, à corriger par la boutique : 9 h–12 h, 14 h–18 h, 18 h–21 h ; 5 bouquets chacun ; 3 h de préparation ; 60 jours à l'avance. | C2 |
-| DC3 | Quand les fleurs sortent-elles du stock ? | **Au début de la préparation.** Aujourd'hui à la confirmation, ce qui bloque une commande pour dans trois semaines. Annuler une commande confirmée n'a alors plus de stock à rendre ; la règle du lot 1 reste la même ensuite. | C3 |
+| DC1 | Une seule limite par créneau, ou une pour l'atelier et une pour la livraison ? **Validée le 23 décembre 2026.** | **Une seule**, en bouquets, livraisons et retraits confondus. À séparer si les livraisons deviennent la vraie limite. | C2 |
+| DC2 | Quels créneaux, combien de bouquets, quel délai de préparation ? **Validée le 23 décembre 2026.** | Point de départ, à corriger par la boutique : 9 h–12 h, 14 h–18 h, 18 h–21 h ; 5 bouquets chacun ; 3 h de préparation ; 60 jours à l'avance. | C2 |
+| DC3 | Quand les fleurs sortent-elles du stock ? **Validée le 23 décembre 2026.** | **Au début de la préparation.** Aujourd'hui à la confirmation, ce qui bloque une commande pour dans trois semaines. Annuler une commande confirmée n'a alors plus de stock à rendre ; la règle du lot 1 reste la même ensuite. | C3 |
 | DC4 | Un cadeau peut-il être payé à la livraison ? | **Non** : le livreur demanderait l'argent au destinataire. Paiement en boutique, virement ou mandat. | C4 |
 | DC5 | Comment rendre en espèces à un acheteur à l'étranger ? **Validée le 23 décembre 2026.** | En boutique, à une personne qu'il désigne par écrit ; son nom est noté. S'il n'a personne sur place : mandat retour, frais déduits, enregistré comme une sortie d'espèces. À écrire dans les CGV. | C1 |
 | DC6 | Western Union et MoneyGram acceptent-ils des ventes ? | **À demander aux agences, par écrit, avant de développer C4.** Je n'ai pas trouvé leurs conditions pour la Tunisie. [Celles de Western Union en Autriche](https://www.westernunion.com/at/en/terms-conditions.html) réservent les virements sur compte à un usage personnel. En cas de refus, le reste du lot tient : le virement couvre le même parcours. | C4 |
@@ -400,3 +400,9 @@ Un écran que la fleuriste garde ouvert, sur tablette.
 - Les essais du § 3 donnent tous le résultat attendu.
 - La recette de C9 est cochée en production, et la commande en ligne est ouverte.
 - Un mandat, un remboursement et une remise de caisse réels se retrouvent, au dinar près, dans le journal.
+
+## Précisions apportées au développement (C2 et C3)
+
+- Le site n'affiche le nombre de places restantes qu'à partir de 3 places ou moins.
+- Une commande sans bouquet (réservation) occupe une place.
+- Le destinataire d'un cadeau se saisit dans l'admin ; sur le site, il vient avec C5.

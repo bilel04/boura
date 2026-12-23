@@ -1,4 +1,3 @@
-import { grossOrderAmount } from './payment-amounts';
 import {
   BadRequestException,
   ConflictException,
@@ -155,7 +154,7 @@ export class PaymentsService {
 
       const newFinalAmount = Math.max(
         0,
-        grossOrderAmount(order) - order.discountAmount - sumDiscounts,
+        order.totalAmount - order.discountAmount - sumDiscounts,
       );
 
       await manager.update(Order, orderId, {

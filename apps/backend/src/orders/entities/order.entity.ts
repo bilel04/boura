@@ -1,13 +1,17 @@
 import { Index,
+  Unique,
   Entity,
   PrimaryGeneratedColumn,
   Column,
   OneToMany,
+  ManyToOne,
+  JoinColumn,
   CreateDateColumn,
   UpdateDateColumn,
   BeforeInsert,
 } from 'typeorm';
 import { OrderItem } from './order-item.entity';
+import { DeliverySlot } from '../../slots/entities/delivery-slot.entity';
 import * as crypto from 'crypto';
 import { OrderPayment } from './order-payment.entity';
 import { PaymentStatus } from '../enums/payment-status.enum';
@@ -27,6 +31,8 @@ export interface OrderStatusEvent {
   status: OrderStatus;
   changedAt: string;
   note?: string;
+  /** Compte qui a fait le changement ; absent pour le site. */
+  by?: string;
 }
 
 export enum DeliveryType {
@@ -42,10 +48,18 @@ export enum OrderSource {
   INSTAGRAM = 'INSTAGRAM',
 }
 
+/** PostgreSQL rend `09:00:00` ; l'API parle en `HH:MM`. */
+const HOUR_MINUTE = {
+  to: (value: string | null | undefined) => value,
+  from: (value: string | null) => value?.slice(0, 5) ?? null,
+};
+
 @Entity('orders')
 @Index('IDX_orders_created_at', ['createdAt'])
 @Index('IDX_orders_status_created_at', ['status', 'createdAt'])
 @Index('IDX_orders_delivery_date', ['deliveryDate'])
+@Index('IDX_orders_slot_date', ['slotId', 'deliveryDate'])
+@Unique('UQ_orders_client_request_id', ['clientRequestId'])
 export class Order {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
@@ -75,14 +89,60 @@ export class Order {
   })
   deliveryType!: DeliveryType;
 
+  /** Le bouquet est remis à quelqu'un d'autre que l'acheteur. */
+  @Column({ type: 'boolean', name: 'is_gift', default: false })
+  isGift!: boolean;
+
+  @Column({ type: 'varchar', length: 100, name: 'recipient_name', nullable: true })
+  recipientName?: string | null;
+
+  @Column({ type: 'varchar', length: 20, name: 'recipient_phone', nullable: true })
+  recipientPhone?: string | null;
+
+  @Column({ type: 'varchar', length: 300, name: 'card_message', nullable: true })
+  cardMessage?: string | null;
+
+  /** La carte ne dit pas qui offre. */
+  @Column({ type: 'boolean', name: 'card_anonymous', default: false })
+  cardAnonymous!: boolean;
+
+  /** Identifiant créé par le site : une même validation ne crée qu'une commande. */
+  @Column({ type: 'uuid', name: 'client_request_id', nullable: true })
+  clientRequestId?: string | null;
+
+  @Column({ type: 'varchar', length: 64, name: 'client_request_hash', nullable: true, select: false })
+  clientRequestHash?: string | null;
+
+  /** Les fleurs sont sorties du stock. */
+  @Column({ name: 'stock_taken_at', type: 'timestamp', nullable: true })
+  stockTakenAt?: Date | null;
+
+  /** Livrée ou annulée. */
+  @Column({ name: 'closed_at', type: 'timestamp', nullable: true })
+  closedAt?: Date | null;
+
   @Column({ type: 'text', name: 'delivery_address', nullable: true })
   deliveryAddress?: string;
 
   @Column({ type: 'date', name: 'delivery_date' })
   deliveryDate!: Date;
 
-  @Column({ type: 'time', name: 'delivery_time', nullable: true })
+  @Column({ type: 'time', name: 'delivery_time', nullable: true, transformer: HOUR_MINUTE })
   deliveryTime?: string;
+
+  /** Créneau réservé. Les heures sont copiées : modifier la semaine type ne change pas une promesse. */
+  @Column({ type: 'uuid', name: 'slot_id', nullable: true })
+  slotId?: string | null;
+
+  @ManyToOne(() => DeliverySlot, { nullable: true })
+  @JoinColumn({ name: 'slot_id' })
+  slot?: DeliverySlot;
+
+  @Column({ type: 'time', name: 'slot_start', nullable: true, transformer: HOUR_MINUTE })
+  slotStart?: string | null;
+
+  @Column({ type: 'time', name: 'slot_end', nullable: true, transformer: HOUR_MINUTE })
+  slotEnd?: string | null;
 
   @Column({ type: 'text', name: 'delivery_notes', nullable: true })
   deliveryNotes?: string;

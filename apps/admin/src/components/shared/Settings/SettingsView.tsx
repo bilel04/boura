@@ -55,6 +55,16 @@ const GROUPS: {
         label: "Heure limite de commande",
         help: "Heure entière de 0 à 23, heure de Tunis. Saisissez 0 pour désactiver la livraison du jour.",
       },
+      {
+        key: "prepHours",
+        label: "Heures de préparation",
+        help: "Délai minimal entre une commande du site et le début de son créneau.",
+      },
+      {
+        key: "bookingHorizonDays",
+        label: "Jours réservables à l’avance",
+        help: "Jusqu’où le site laisse choisir une date.",
+      },
     ],
   },
 ];

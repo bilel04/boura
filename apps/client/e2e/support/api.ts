@@ -121,14 +121,19 @@ export const ZONES: DeliveryZone[] = [
   { id: "z2", name: "Midoun", price: 10, description: "Est de l'île", isActive: true, createdAt: DATE },
 ];
 
+export const SLOT_ID = "5e3f6c1a-0000-4000-8000-000000000001";
+const SLOT = { startTime: "09:00", endTime: "12:00", allowsDelivery: true, allowsPickup: true };
+
 export const ORDER_NUMBER = "BOU-20260115-001";
 export const ORDER_TOKEN = "e2e-token";
 
 function order(dto: CreateOrderDTO): Order {
-  const totalAmount = dto.items.reduce((sum, i) => sum + i.quantity * i.unitPrice, 0);
   const deliveryPrice = ZONES.find((z) => z.name === dto.deliveryZone)?.price ?? 0;
+  const totalAmount = dto.items.reduce((sum, i) => sum + i.quantity * i.unitPrice, deliveryPrice);
   return {
     ...dto,
+    isGift: dto.isGift ?? false,
+    cardAnonymous: dto.cardAnonymous ?? false,
     items: dto.items.map((item, index) => ({
       ...item,
       id: `i${index + 1}`,
@@ -137,6 +142,8 @@ function order(dto: CreateOrderDTO): Order {
       createdAt: DATE,
     })),
     orderSource: "APP",
+    slotStart: SLOT.startTime,
+    slotEnd: SLOT.endTime,
     discountAmount: 0,
     paidAmount: 0,
     depositAmount: 0,
@@ -147,7 +154,7 @@ function order(dto: CreateOrderDTO): Order {
     paymentStatus: PaymentStatus.PENDING,
     totalAmount,
     deliveryPrice,
-    finalAmount: totalAmount + deliveryPrice,
+    finalAmount: totalAmount,
     createdAt: DATE,
     updatedAt: DATE,
   };
@@ -161,7 +168,8 @@ export const SAMPLE_ORDER = order({
   deliveryAddress: "12 rue des Jasmins",
   deliveryZone: "Houmt Souk",
   deliveryDate: "2026-02-14",
-  deliveryTime: "09:00-12:00",
+  slotId: SLOT_ID,
+  clientRequestId: "5e3f6c1a-0000-4000-8000-000000000002",
   items: [
     {
       productType: "BOUQUET",
@@ -234,6 +242,11 @@ export function readApi(url: URL, shopInfo = SHOP_INFO): { status: number; body:
   }
   if (path === "/categories") return ok(CATEGORIES);
   if (path === "/delivery-zones") return ok(ZONES);
+  if (path === "/slots/week") return ok([1, 2, 3, 4, 5, 6, 0].map((weekday) => ({ weekday, ...SLOT })));
+  if (path === "/slots") {
+    const date = url.searchParams.get("from")!;
+    return ok([{ date, slotId: SLOT_ID, startTime: SLOT.startTime, endTime: SLOT.endTime, available: true }]);
+  }
   if (path === "/shop-info") return ok(shopInfo);
   if (path === "/settings") return ok({ newBadgeDays: 30 });
   return undefined;

@@ -160,7 +160,7 @@ export class StockService {
         quantity: qty,
         previousQuantity: product?.stockQuantity ?? 0,
         newQuantity: Math.max(0, (product?.stockQuantity ?? 0) - qty),
-        reason: `Commande ${order.orderNumber} confirmée`,
+        reason: `Commande ${order.orderNumber} : sortie de stock`,
         referenceType: ORDER_STOCK_REFERENCE,
         referenceId: order.id,
       });
@@ -189,7 +189,7 @@ export class StockService {
     }
 
     this.logger.log(
-      `Stock déduit pour commande ${order.orderNumber} (transition -> CONFIRMED)`,
+      `Stock déduit pour commande ${order.orderNumber}`,
     );
   }
 

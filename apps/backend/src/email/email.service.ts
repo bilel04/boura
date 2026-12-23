@@ -14,7 +14,7 @@ export interface OrderConfirmationPayload {
   customerName: string;
   orderNumber: string;
   items: { bouquetName: string; quantity: number; unitPrice: number; subtotal: number }[];
-  totalAmount: number;
+  itemsAmount: number;
   deliveryPrice: number;
   discountAmount: number;
   finalAmount: number;

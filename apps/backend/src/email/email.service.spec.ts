@@ -65,7 +65,7 @@ describe('EmailService', () => {
     await service.sendOrderConfirmation({
       customerEmail: 'amel@example.com', customerName: 'Amel', orderNumber: 'BOU-1',
       items: [{ bouquetName: 'Douceur', quantity: 1, unitPrice: 30, subtotal: 30 }],
-      totalAmount: 30, deliveryPrice: 0, discountAmount, finalAmount: 30 - discountAmount,
+      itemsAmount: 30, deliveryPrice: 0, discountAmount, finalAmount: 30 - discountAmount,
       deliveryType: DeliveryType.MAGASIN, deliveryDate: new Date('2030-01-15'), secureUrl: 'https://boura.tn/c',
     }, 'job-1');
 

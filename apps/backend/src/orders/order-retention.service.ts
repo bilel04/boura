@@ -1,0 +1,42 @@
+import { Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
+import { DataSource } from 'typeorm';
+
+export const RECIPIENT_RETENTION_DAYS = 90;
+const EVERY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * La personne qui reçoit un cadeau n'a rien demandé : ce qui la désigne est
+ * effacé après la fin de la commande.
+ */
+@Injectable()
+export class OrderRetentionService implements OnApplicationBootstrap, OnModuleDestroy {
+  private readonly logger = new Logger(OrderRetentionService.name);
+  private timer?: NodeJS.Timeout;
+
+  constructor(private readonly dataSource: DataSource) {}
+
+  onApplicationBootstrap(): void {
+    const run = () => {
+      void this.eraseRecipients().catch((error: unknown) => this.logger.error('Effacement impossible', error));
+    };
+    this.timer = setInterval(run, EVERY_MS);
+    this.timer.unref();
+    run();
+  }
+
+  onModuleDestroy(): void {
+    clearInterval(this.timer);
+  }
+
+  async eraseRecipients(): Promise<void> {
+    await this.dataSource.query(
+      `UPDATE orders
+       SET recipient_name = NULL, recipient_phone = NULL, card_message = NULL,
+           delivery_address = NULL, delivery_notes = NULL
+       WHERE is_gift AND closed_at < (now() AT TIME ZONE 'UTC') - make_interval(days => $1)
+         AND (recipient_name IS NOT NULL OR recipient_phone IS NOT NULL OR card_message IS NOT NULL
+              OR delivery_address IS NOT NULL OR delivery_notes IS NOT NULL)`,
+      [RECIPIENT_RETENTION_DAYS],
+    );
+  }
+}

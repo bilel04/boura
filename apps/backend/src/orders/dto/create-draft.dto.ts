@@ -2,6 +2,9 @@ import { Type } from 'class-transformer';
 import {
   ArrayMinSize,
   IsArray,
+  IsBoolean,
+  IsUUID,
+  MaxLength,
   IsDateString,
   IsEmail,
   IsEnum,
@@ -13,23 +16,51 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { DeliveryType, OrderSource } from '../entities/order.entity';
-import { OrderItemDto } from './create-order.dto';
+import { isGiven, OrderItemDto } from './create-order.dto';
+import { TIME_PATTERN } from '../../slots/dto/slot.dto';
+import { BuyerPhone, LocalPhone, LowerEmail } from '../../common/phone';
 
 export class CreateDraftOrderDto {
   // ─── Coordonnées client ────────────────────────────────────────────────────
 
   @IsString()
   @IsNotEmpty()
+  @MaxLength(100)
   customerName!: string;
 
-  @IsEmail()
+  @LowerEmail()
   @IsOptional()
+  @ValidateIf((o: { customerEmail?: string }) => o.customerEmail !== '')
+  @IsEmail()
   customerEmail?: string; // optionnel — client peut donner juste son téléphone
 
-  @Matches(/^\d{2}\s?\d{3}\s?\d{3}$/, {
-    message: 'Format téléphone invalide. Ex: 23 345 678',
-  })
+  @BuyerPhone()
   customerPhone!: string;
+
+  // ─── Cadeau ────────────────────────────────────────────────────────────────
+
+  @IsOptional()
+  @IsBoolean()
+  isGift?: boolean;
+
+  @ValidateIf((o: CreateDraftOrderDto) => !!o.isGift && (o.deliveryType === DeliveryType.LIVRAISON || isGiven(o.recipientName)))
+  @IsString()
+  @IsNotEmpty({ message: 'Indiquez le nom de la personne qui reçoit' })
+  @MaxLength(100)
+  recipientName?: string;
+
+  @ValidateIf((o: CreateDraftOrderDto) => !!o.isGift && (o.deliveryType === DeliveryType.LIVRAISON || !!o.recipientPhone))
+  @LocalPhone()
+  recipientPhone?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(300, { message: 'Le mot de la carte ne dépasse pas 300 caractères' })
+  cardMessage?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  cardAnonymous?: boolean;
 
   // ─── Livraison ─────────────────────────────────────────────────────────────
 
@@ -40,12 +71,23 @@ export class CreateDraftOrderDto {
   @IsOptional()
   deliveryAddress?: string;
 
-  @IsDateString()
+  @IsDateString({ strict: true })
   deliveryDate!: string; // date de livraison prévue — requis même en DRAFT
 
-  @IsString()
+  /** Heure libre, pour une commande sans créneau. Vide : aucune. */
   @IsOptional()
+  @ValidateIf((o: { deliveryTime?: string }) => o.deliveryTime !== '')
+  @Matches(TIME_PATTERN, { message: 'Heure attendue au format HH:MM' })
   deliveryTime?: string;
+
+  @IsOptional()
+  @IsUUID()
+  slotId?: string;
+
+  /** Accepte de dépasser la capacité du créneau. */
+  @IsOptional()
+  @IsBoolean()
+  overbook?: boolean;
 
   @IsString()
   @IsOptional()

@@ -54,7 +54,7 @@ export function orderConfirmationHtml(p: OrderConfirmationPayload): string {
         <table style="width: 100%; border-collapse: collapse;">
           <tr>
             <td style="color: #555; padding: 6px 0;">Sous-total articles</td>
-            <td style="text-align: right; padding: 6px 0;">${p.totalAmount.toFixed(3)} TND</td>
+            <td style="text-align: right; padding: 6px 0;">${p.itemsAmount.toFixed(3)} TND</td>
           </tr>
           ${isLivraison ? `<tr>
             <td style="color: #555; padding: 6px 0;">Frais de livraison</td>
@@ -111,7 +111,7 @@ Bonjour ${p.customerName},
 ARTICLES:
 ${itemLines}
 
-Total articles : ${p.totalAmount.toFixed(3)} TND
+Total articles : ${p.itemsAmount.toFixed(3)} TND
 ${isLivraison ? `Livraison : ${p.deliveryPrice.toFixed(3)} TND\n` : ''}${p.discountAmount > 0 ? `Remise : -${p.discountAmount.toFixed(3)} TND\n` : ''}Total : ${p.finalAmount.toFixed(3)} TND
 
 ${isLivraison ? 'LIVRAISON' : 'RETRAIT EN MAGASIN'}

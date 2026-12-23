@@ -17,6 +17,8 @@ export const PUBLIC_ROUTES = [
   'GET /orders/verify',
   'GET /settings',
   'GET /shop-info',
+  'GET /slots',
+  'GET /slots/week',
   'POST /auth/login',
   'POST /email',
   'POST /gdpr/export',

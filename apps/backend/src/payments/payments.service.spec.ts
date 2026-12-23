@@ -269,7 +269,7 @@ describe('PaymentsService', () => {
     });
 
     it('conserve les frais de livraison sur une vente web', async () => {
-      setupOrder({ orderSource: OrderSource.APP, createdBy: null, totalAmount: 100, deliveryPrice: 10, finalAmount: 110 });
+      setupOrder({ orderSource: OrderSource.APP, createdBy: null, totalAmount: 110, deliveryPrice: 10, finalAmount: 110 });
       await service.recordPayment(ORDER_ID, dto);
       expect(mockManager.update).toHaveBeenCalledWith(Order, ORDER_ID, expect.objectContaining({ finalAmount: 110 }));
     });

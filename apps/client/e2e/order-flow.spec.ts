@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { BOUQUETS, ORDER_NUMBER, ZONES } from "./support/api";
+import { BOUQUETS, ORDER_NUMBER, SLOT_ID, ZONES } from "./support/api";
 import { ORDERING_OPEN } from "./support/env";
 import { expect, test } from "./support/test";
 
@@ -46,7 +46,7 @@ test.describe("ordering flow", () => {
     await page.locator('[name="address"]').fill("12 rue des Jasmins");
     await page.locator('select[name="deliveryZone"]').selectOption(zone.name);
     await pickDeliveryDate(page, deliveryDate);
-    await page.locator('select[name="deliveryTime"]').selectOption("09:00-12:00");
+    await page.locator('select[name="slotId"]').selectOption(SLOT_ID);
     await page.getByRole("button", { name: "Suivant" }).click();
 
     await expect(page.locator('input[name="paymentMethod"]')).toBeChecked();
@@ -66,12 +66,38 @@ test.describe("ordering flow", () => {
       deliveryAddress: "12 rue des Jasmins",
       deliveryZone: zone.name,
       deliveryDate,
-      deliveryTime: "09:00-12:00",
+      slotId: SLOT_ID,
+      clientRequestId: expect.any(String),
       items: [{ productType: "BOUQUET", bouquetId: bouquet.id, bouquetName: bouquet.name, quantity: 1, unitPrice: bouquet.price }],
     });
 
     // The cart is emptied once the order is placed.
     await expect(page.getByRole("banner").getByRole("link", { name: "Panier" })).toContainText("0");
+  });
+
+  test("a buyer abroad can still choose pickup", async ({ page, api }) => {
+    await page.goto("/bouquets");
+    const card = page.getByRole("link", { name: bouquet.name });
+    await card.hover();
+    await card.getByRole("button").first().click();
+    await page.goto("/checkout");
+    await page.locator('input[name="firstName"]').fill("Marie");
+    await page.locator('input[name="lastName"]').fill("Durand");
+    await page.locator('input[name="email"]').fill("marie@example.com");
+    await page.locator('input[name="phone"]').fill("+33 6 12 34 56 78");
+    await page.getByRole("button", { name: "Suivant" }).click();
+
+    await page.locator('[name="address"]').fill("12 rue des Jasmins");
+    await page.locator('select[name="deliveryZone"]').selectOption(zone.name);
+    await pickDeliveryDate(page, new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10));
+    await page.locator('select[name="slotId"]').selectOption(SLOT_ID);
+    await page.getByRole("button", { name: "Suivant" }).click();
+    await expect(page.getByText("un numéro tunisien est nécessaire")).toBeVisible();
+
+    await page.locator('input[name="deliveryType"][value="MAGASIN"]').check();
+    await page.getByRole("button", { name: "Suivant" }).click();
+    await expect(page.locator('input[name="paymentMethod"]')).toBeChecked();
+    expect(api.createdOrders).toHaveLength(0);
   });
 
   test("order tracking finds an order by number and e-mail", async ({ page }) => {

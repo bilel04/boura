@@ -27,10 +27,12 @@ import { Check, ChevronLeft, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import type { FormEvent, ReactNode, RefObject } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, type UseFormReturn } from "react-hook-form";
 import { toast } from "sonner";
 import { PAYMENT_METHOD_LABELS } from "./order-payments.helpers";
 import { OrderChoice } from "./OrderChoice";
+import { GiftFields, orderExtras, type GiftValues } from "./GiftFields";
+import { SlotPicker } from "./SlotPicker";
 
 const steps = ["Client et origine", "Date et livraison", "Acompte"];
 const sources = {
@@ -104,6 +106,7 @@ function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
     stepTitle.current?.focus({ preventScroll: true });
   }, [step]);
   const [withDeposit, setWithDeposit] = useState(false);
+  const [overbook, setOverbook] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("CASH");
   const [amount, setAmount] = useState("");
   const [paymentNotes, setPaymentNotes] = useState("");
@@ -168,7 +171,7 @@ function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
         const valid = await form.trigger(
           step === 0
             ? ["customerName", "customerPhone", "customerEmail", "orderSource"]
-            : ["deliveryType", "deliveryZone", "deliveryDate"],
+            : ["deliveryType", "deliveryZone", "deliveryDate", "recipientName", "recipientPhone", "cardMessage"],
           { shouldFocus: true },
         );
         if (valid) setStep(step + 1);
@@ -192,6 +195,7 @@ function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
         deliveryZone: pickup ? undefined : values.deliveryZone,
         deliveryNotes: values.deliveryNotes || undefined,
         notes: values.notes || undefined,
+        ...orderExtras(values, overbook),
       });
       savedId = order.id;
       setCreatedId(order.id);
@@ -487,6 +491,15 @@ function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                           })}
                         />
                       </Field>
+                      <SlotPicker
+                        date={form.watch("deliveryDate")}
+                        type={values.deliveryType}
+                        value={form.watch("slotId") ?? ""}
+                        overbook={overbook}
+                        onChange={(slotId) => form.setValue("slotId", slotId)}
+                        onOverbook={setOverbook}
+                      />
+                      <GiftFields form={form as unknown as UseFormReturn<GiftValues>} />
                       <Field label="Notes de livraison (facultatif)">
                         <input
                           className={input}

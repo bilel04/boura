@@ -195,7 +195,7 @@ export default function PolitiqueConfidentialitePage() {
                 Vos données personnelles liées aux commandes sont conservées pendant <span className="font-semibold">3 ans</span> à compter de la date de votre dernière commande, conformément aux obligations légales comptables et commerciales.
               </p>
               <p className="mt-3 text-gray-700 leading-relaxed">
-                Au-delà de cette période, vos données sont anonymisées ou supprimées de manière sécurisée.
+                Au-delà de cette période, vos données sont anonymisées ou supprimées de manière sécurisée. Pour une commande cadeau, le nom, le téléphone et l’adresse de la personne qui reçoit, ainsi que le mot sur la carte, sont effacés 90 jours après la fin de la commande.
               </p>
             </section>
 

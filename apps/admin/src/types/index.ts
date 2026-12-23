@@ -43,6 +43,13 @@ export type ConfirmDraftWithItemsDto = Schemas["ConfirmDraftWithItemsDto"];
 export type CreateWalkInOrderDto = Schemas["CreateWalkInOrderDto"];
 
 export type DeliveryZone = Schemas["DeliveryZoneDto"];
+export type Slot = Schemas["SlotDto"];
+export type CreateSlotDto = Schemas["CreateSlotDto"];
+export type UpdateSlotDto = Schemas["UpdateSlotDto"];
+export type CalendarDay = Schemas["CalendarDayDto"];
+export type CalendarSlot = Schemas["CalendarSlotDto"];
+export type ClosedDay = Schemas["ClosedDayDto"];
+export type RescheduleOrderDto = Schemas["RescheduleOrderDto"];
 
 // ─── Dashboard et encaissements ──────────────────────────────────────────────
 

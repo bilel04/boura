@@ -39,6 +39,11 @@ import { DeliveryType, Order, OrderSource, OrderStatus } from './entities/order.
 import { OrderLifecycleService } from './order-lifecycle.service';
 import { OrderQueriesService } from './order-queries.service';
 import { OrderEntryService } from './order-entry.service';
+import { OrderRetentionService } from './order-retention.service';
+import { buildWebOrderLines } from './web-order-lines';
+import { SlotsService } from '../slots/slots.service';
+import { DeliverySlot } from '../slots/entities/delivery-slot.entity';
+import { addDays, weekdayOf } from '../slots/slot-rules';
 import { syncBouquetStock } from '../bouquets/stock-status';
 import { StockService } from '../stock/stock.service';
 
@@ -49,8 +54,15 @@ postgres('Confirmation sur PostgreSQL', () => {
   const schema = 'test_orders_' + randomUUID().replace(/-/g, '');
   let db: DataSource;
   let lifecycle: OrderLifecycleService;
+  let slotsService: SlotsService;
   let queries: OrderQueriesService;
   let entry: OrderEntryService;
+  const webSlots = new Map<number, string>();
+  /** Une date ouverte à la réservation en ligne, avec son créneau. */
+  const booking = (inDays = 2) => {
+    const deliveryDate = addDays(shopDay(), inDays);
+    return { deliveryDate, slotId: webSlots.get(weekdayOf(deliveryDate))! };
+  };
   const broadcastToAdmins = jest.fn().mockResolvedValue(undefined);
   const paymentsService = () => new PaymentsService(
     db.getRepository(OrderPayment), db.getRepository(Order), db,
@@ -65,6 +77,7 @@ postgres('Confirmation sur PostgreSQL', () => {
       providers: [
         OrderEntryService,
         StockService,
+        { provide: SlotsService, useValue: new SlotsService(source, new SettingsService(source.getRepository(Setting))) },
         { provide: DataSource, useValue: source },
         { provide: PaymentsService, useValue: {} },
         {
@@ -91,12 +104,20 @@ postgres('Confirmation sur PostgreSQL', () => {
     await db.initialize();
     await db.query(`CREATE SCHEMA "${schema}"`);
     await db.synchronize();
+    // Un créneau par jour, assez large pour toutes les commandes en ligne des tests
+    for (let weekday = 0; weekday < 7; weekday++) {
+      const slot = await db.manager.save(DeliverySlot, {
+        weekday, startTime: '09:00', endTime: '12:00', capacity: 1000,
+      });
+      webSlots.set(weekday, slot.id);
+    }
     const module = await Test.createTestingModule({
       providers: [
         OrderEntryService,
         OrderLifecycleService,
         OrderQueriesService,
         StockService,
+        { provide: SlotsService, useValue: new SlotsService(db, new SettingsService(db.getRepository(Setting))) },
         { provide: PaymentsService, useFactory: paymentsService },
         { provide: DataSource, useValue: db },
         { provide: getRepositoryToken(Order), useValue: db.getRepository(Order) },
@@ -112,6 +133,7 @@ postgres('Confirmation sur PostgreSQL', () => {
     lifecycle = module.get(OrderLifecycleService);
     queries = module.get(OrderQueriesService);
     entry = module.get(OrderEntryService);
+    slotsService = module.get(SlotsService);
   }, 30000);
 
   afterAll(async () => {
@@ -188,7 +210,7 @@ postgres('Confirmation sur PostgreSQL', () => {
     expect(reserved.status).toBe(OrderStatus.DRAFT);
     const reservationHistory = (await queries.findOne(draft.id)).statusHistory;
     expect(reservationHistory).toEqual([
-      { status: OrderStatus.DRAFT, changedAt: expect.any(String) },
+      { status: OrderStatus.DRAFT, changedAt: expect.any(String), by: expect.any(String) },
     ]);
     expect(Number(reserved.depositAmount)).toBe(20);
     expect(Number(reserved.paidAmount)).toBe(20);
@@ -221,6 +243,8 @@ postgres('Confirmation sur PostgreSQL', () => {
     expect(sale.paymentStatus).toBe(PaymentStatus.PARTIAL);
     expect(Number(sale.finalAmount)).toBe(50);
     expect(Number(sale.finalAmount) - Number(sale.paidAmount)).toBe(30);
+    expect(await db.manager.findOneByOrFail(Product, { id: rose.id })).toMatchObject({ stockQuantity: 12 });
+    await lifecycle.updateStatus(draft.id, { status: OrderStatus.PREPARING });
     expect(await db.manager.findOneByOrFail(Product, { id: rose.id })).toMatchObject({ stockQuantity: 6 });
 
     const settle = { amount: 30, paymentMethod: PaymentMethod.CARD, paymentStatus: PaymentStatus.PAID };
@@ -233,7 +257,7 @@ postgres('Confirmation sur PostgreSQL', () => {
     expect(await db.manager.findBy(StockMovement, { productId: rose.id })).toEqual([
       expect.objectContaining({
         movementType: 'OUT', quantity: 6, previousQuantity: 12, newQuantity: 6,
-        reason: `Commande ${sale.orderNumber} confirmée`,
+        reason: `Commande ${sale.orderNumber} : sortie de stock`,
       }),
     ]);
 
@@ -298,8 +322,9 @@ postgres('Confirmation sur PostgreSQL', () => {
   it('réserve l’historique initial d’une commande en ligne au backoffice', async () => {
     const { product } = await pendingSale(5);
     const order = await entry.create({
+      clientRequestId: randomUUID(),
       customerName: 'Client', customerEmail: 'client@example.test', customerPhone: '20000000',
-      deliveryType: DeliveryType.MAGASIN, deliveryZone: '', deliveryDate: '2026-12-15',
+      deliveryType: DeliveryType.MAGASIN, deliveryZone: '', ...booking(),
       items: [{
         productType: ProductType.CUSTOM, bouquetName: 'Composition', quantity: 1, unitPrice: 5,
         customComposition: [{ productId: product.id, productName: product.name, quantity: 1, unitPrice: 5 }],
@@ -345,7 +370,7 @@ postgres('Confirmation sur PostgreSQL', () => {
     const order = await entry.createWalkIn(dto, adminId);
     expect(order.status).toBe(OrderStatus.CONFIRMED);
     expect((await queries.findOne(order.id)).statusHistory).toEqual([
-      { status: OrderStatus.CONFIRMED, changedAt: expect.any(String) },
+      { status: OrderStatus.CONFIRMED, changedAt: expect.any(String), by: expect.any(String) },
     ]);
     expect(Number(order.finalAmount)).toBe(25);
     expect(Number(order.paidAmount)).toBe(10);
@@ -453,8 +478,8 @@ postgres('Confirmation sur PostgreSQL', () => {
   });
 
   const webOrder = (product: Product, customerName: string) => ({
-    customerName, customerEmail: 'client@example.test', customerPhone: '20000000',
-    deliveryType: DeliveryType.MAGASIN, deliveryDate: '2030-01-15',
+    customerName, customerEmail: 'client@example.test', customerPhone: '+21620000000',
+    deliveryType: DeliveryType.MAGASIN, clientRequestId: randomUUID(), ...booking(),
     items: [{
       productType: ProductType.CUSTOM, bouquetName: 'Composition', quantity: 1, unitPrice: product.price,
       customComposition: [{ productId: product.id, productName: product.name, quantity: 1, unitPrice: product.price }],
@@ -497,7 +522,7 @@ postgres('Confirmation sur PostgreSQL', () => {
     await send(await queuedFor(order));
 
     expect(sendOrderConfirmation).toHaveBeenCalledWith(
-      expect.objectContaining({ totalAmount: product.price, discountAmount: 1, finalAmount: product.price - 1 }),
+      expect.objectContaining({ itemsAmount: product.price, discountAmount: 1, finalAmount: product.price - 1 }),
       expect.any(String),
     );
   });
@@ -553,7 +578,7 @@ postgres('Confirmation sur PostgreSQL', () => {
     const before = await db.manager.count(Order);
     await expect(entry.create({
       customerName: 'Client', customerEmail: 'client@example.test', customerPhone: '20000000',
-      deliveryType: DeliveryType.MAGASIN, deliveryDate: '2026-12-05',
+      deliveryType: DeliveryType.MAGASIN, clientRequestId: randomUUID(), ...booking(),
       items: [{
         productType: ProductType.CUSTOM, bouquetName: 'Composition', quantity: 1, unitPrice: 4,
         customComposition: [{ productId: product.id, productName: product.name, quantity: 1, unitPrice: 4 }],
@@ -582,6 +607,7 @@ postgres('Confirmation sur PostgreSQL', () => {
       expect.objectContaining({ status: OrderStatus.CONFIRMED, note: 'Confirmation par téléphone' }),
       { status: OrderStatus.PREPARING, changedAt: expect.any(String) },
     ]);
+    await expect(lifecycle.updateStatus(order.id, { status: OrderStatus.PREPARING })).rejects.toThrow('non autorisée');
     const byToken = await queries.findByOrderNumberWithToken(order.orderNumber, order.verificationToken);
     const byEmail = await queries.findByOrderNumberAndEmail(order.orderNumber, order.customerEmail);
     expect(byToken).not.toBeNull();
@@ -594,8 +620,10 @@ postgres('Confirmation sur PostgreSQL', () => {
 
   it('une pénurie conserve le statut, le stock et le journal', async () => {
     const { order, product } = await pendingSale(1);
-    await expect(lifecycle.updateStatus(order.id, { status: OrderStatus.CONFIRMED })).rejects.toThrow('Stock insuffisant');
-    expect(await db.manager.findOneByOrFail(Order, { id: order.id })).toMatchObject({ status: OrderStatus.PENDING });
+    // Confirmer ne sort rien ; c'est l'atelier qui manque de fleurs
+    await lifecycle.updateStatus(order.id, { status: OrderStatus.CONFIRMED });
+    await expect(lifecycle.updateStatus(order.id, { status: OrderStatus.PREPARING })).rejects.toThrow('Stock insuffisant');
+    expect(await db.manager.findOneByOrFail(Order, { id: order.id })).toMatchObject({ status: OrderStatus.CONFIRMED });
     expect(await db.manager.findOneByOrFail(Product, { id: product.id })).toMatchObject({ stockQuantity: 1 });
     expect(await db.manager.countBy(StockMovement, { productId: product.id })).toBe(0);
   });
@@ -628,6 +656,8 @@ postgres('Confirmation sur PostgreSQL', () => {
     const { order, product } = await pendingSale(5);
     await db.manager.update(Product, product.id, { stockAlertThreshold: 3 });
     await lifecycle.updateStatus(order.id, { status: OrderStatus.CONFIRMED });
+    expect((await db.manager.findOneByOrFail(Product, { id: product.id })).stockQuantity).toBe(5);
+    await lifecycle.updateStatus(order.id, { status: OrderStatus.PREPARING });
     const alerts = await db.manager.findBy(Notification, { type: NotificationType.LOW_STOCK });
     expect(alerts.map((alert) => alert.payload)).toContainEqual(
       { productId: product.id, productName: 'Rose', currentStock: 3, threshold: 3 },
@@ -638,7 +668,7 @@ postgres('Confirmation sur PostgreSQL', () => {
     const order = await db.manager.save(db.manager.create(Order, {
       customerName: 'Livrée', customerEmail: 'livree@example.test', customerPhone: '20000000',
       deliveryDate: new Date(), deliveryType: DeliveryType.LIVRAISON,
-      deliveryZone: 'Midoun', deliveryPrice: 7, totalAmount: 30, finalAmount: 37,
+      deliveryZone: 'Midoun', deliveryPrice: 7, totalAmount: 37, finalAmount: 37,
     }));
     await paymentsService().recordPayment(order.id, {
       amount: 20, discountAmount: 3, paymentMethod: PaymentMethod.CASH, paymentStatus: PaymentStatus.PARTIAL,
@@ -681,8 +711,9 @@ postgres('Confirmation sur PostgreSQL', () => {
     const { name } = await zone();
     const { product } = await pendingSale(5);
     const delivery = { deliveryType: DeliveryType.LIVRAISON, deliveryZone: name, deliveryAddress: '1 rue des Roses' };
-    const web = await entry.create({ ...webOrder(product, 'Livrée'), ...delivery });
-    expect(web).toMatchObject({ deliveryPrice: 7.5, totalAmount: 5, finalAmount: 12.5 });
+    const web = await entry.create({
+      clientRequestId: randomUUID(), ...webOrder(product, 'Livrée'), ...delivery });
+    expect(web).toMatchObject({ deliveryPrice: 7.5, totalAmount: 12.5, finalAmount: 12.5 });
 
     const base = { customerName: 'Cliente', customerPhone: '20000000', deliveryDate: '2026-12-15', ...delivery };
     const draft = await entry.createDraft({ ...base, orderSource: OrderSource.PHONE }, randomUUID());
@@ -725,7 +756,9 @@ postgres('Confirmation sur PostgreSQL', () => {
         { productType: ProductType.BOUQUET, bouquetId: bouquet.id, bouquetName: name, customComposition: null, subtotal: 28 },
       ]);
     }
-    // 2 bouquets de 3 tiges, deux fois
+    // La vente sur place a sorti ses 6 tiges ; la réservation confirmée attend l'atelier
+    expect((await db.manager.findOneByOrFail(Product, { id: product.id })).stockQuantity).toBe(14);
+    await lifecycle.updateStatus(confirmed.id, { status: OrderStatus.PREPARING });
     expect((await db.manager.findOneByOrFail(Product, { id: product.id })).stockQuantity).toBe(8);
   });
 
@@ -744,7 +777,8 @@ postgres('Confirmation sur PostgreSQL', () => {
         ...webOrder(product, 'Affluence'),
         deliveryType: DeliveryType.LIVRAISON, deliveryZone: name, deliveryAddress: '1 rue des Roses',
       };
-      const outcomes = await Promise.allSettled(Array.from({ length: 30 }, () => crowded.create(order)));
+      const outcomes = await Promise.allSettled(Array.from({ length: 30 }, () =>
+        crowded.create({ ...order, clientRequestId: randomUUID() })));
       expect(outcomes.filter((outcome) => outcome.status === 'rejected')).toEqual([]);
     } finally {
       await pool.destroy();
@@ -929,7 +963,7 @@ postgres('Confirmation sur PostgreSQL', () => {
     const { product } = await pendingSale(5);
     const order = await entry.create({
       customerName: 'Client', customerEmail: 'retrait@example.test', customerPhone: '20000000',
-      deliveryType: DeliveryType.MAGASIN, deliveryDate: '2026-12-15',
+      deliveryType: DeliveryType.MAGASIN, clientRequestId: randomUUID(), ...booking(),
       items: [{
         productType: ProductType.CUSTOM, bouquetName: 'Composition', quantity: 1, unitPrice: 5,
         customComposition: [{ productId: product.id, productName: product.name, quantity: 1, unitPrice: 5 }],
@@ -1210,6 +1244,217 @@ postgres('Confirmation sur PostgreSQL', () => {
       await expect(paymentsService().closeRefund(order.id, 'Encore', userId)).rejects.toThrow('à rembourser');
       await paymentsService().voidRefund(order.id, entry.id, 'Erreur', userId);
       expect(await reload(order.id)).toMatchObject({ refundPending: true, refundClosedReason: null });
+    });
+  });
+
+  describe('stock promis pour aujourd’hui', () => {
+    it('ne revend pas les fleurs d’une commande confirmée non préparée', async () => {
+      const product = await db.manager.save(Product, {
+        name: 'Fleur promise', description: '', price: 4, stockQuantity: 3, stockAlertThreshold: 0,
+      });
+      await entry.createWalkIn(
+        {
+          customerName: 'Sur place', customerPhone: '+21620000000', orderSource: OrderSource.MAGASIN,
+          deliveryType: DeliveryType.MAGASIN, deliveryDate: shopDay(),
+          items: [{ productType: ProductType.CUSTOM, bouquetName: 'Une tige', quantity: 1, unitPrice: 4,
+            customComposition: [{ productId: product.id, productName: product.name, quantity: 1, unitPrice: 4 }] }],
+          paymentStatus: PaymentStatus.PENDING, paymentAmount: 0,
+        },
+        randomUUID(),
+      );
+      // Remise « confirmée, pas encore préparée » : la tige retourne en rayon mais reste promise
+      await db.manager.update(Order, { customerName: 'Sur place' }, { stockTakenAt: null });
+      await db.manager.update(Product, product.id, { stockQuantity: 2 });
+      const lines = (quantity: number) => db.transaction((manager) => buildWebOrderLines(
+        manager, [{ ...webOrder(product, 'Web').items[0], quantity }], shopDay(),
+      ));
+
+      await expect(lines(2)).rejects.toThrow('Stock insuffisant');
+      await expect(lines(1)).resolves.toBeDefined();
+    });
+  });
+
+  describe('saisie sûre et cadeau', () => {
+    const fresh = async (name: string) => {
+      const product = await db.manager.save(Product, {
+        name, description: '', price: 4, stockQuantity: 2, stockAlertThreshold: 0,
+      });
+      return { product, order: { ...webOrder(product, name), clientRequestId: randomUUID() } };
+    };
+
+    it('ne crée qu’une commande pour deux envois simultanés du même identifiant', async () => {
+      const { order } = await fresh('Double clic');
+      const [first, second] = await Promise.all([entry.create(order), entry.create(order)]);
+
+      expect(second.id).toBe(first.id);
+      expect(await db.manager.countBy(Order, { customerName: 'Double clic' })).toBe(1);
+      await expect(entry.create({ ...order, customerName: 'Autre' })).rejects.toMatchObject({ status: 409 });
+    });
+
+    it('ne contrôle le stock que pour une commande du jour', async () => {
+      const { order } = await fresh('Plus tard');
+      const many = { ...order, items: [{ ...order.items[0], quantity: 5 }] };
+      await expect(entry.create(many)).resolves.toMatchObject({ stockTakenAt: null });
+    });
+
+    it('exige un destinataire pour un cadeau livré, et un numéro tunisien à joindre', async () => {
+      const { name } = await zone();
+      const { order } = await fresh('Cadeau');
+      const delivery = {
+        ...order, deliveryType: DeliveryType.LIVRAISON, deliveryZone: name, customerPhone: '+33612345678',
+      };
+      await expect(entry.create(delivery)).rejects.toThrow('numéro tunisien');
+
+      const gift = await entry.create({
+        ...delivery, clientRequestId: randomUUID(), isGift: true, recipientName: 'Salma',
+        recipientPhone: '+21622000000', cardMessage: 'Joyeux anniversaire', cardAnonymous: true,
+      });
+      expect(gift).toMatchObject({ isGift: true, recipientName: 'Salma', cardAnonymous: true });
+
+      const retention = new OrderRetentionService(db);
+      await db.manager.update(Order, gift.id, { closedAt: new Date(Date.now() - 89 * 86_400_000) });
+      await retention.eraseRecipients();
+      expect((await db.manager.findOneByOrFail(Order, { id: gift.id })).recipientName).toBe('Salma');
+      await db.manager.update(Order, gift.id, { closedAt: new Date(Date.now() - 91 * 86_400_000) });
+      await retention.eraseRecipients();
+      expect(await db.manager.findOneByOrFail(Order, { id: gift.id })).toMatchObject({
+        recipientName: null, recipientPhone: null, cardMessage: null, deliveryAddress: null,
+        customerName: 'Cadeau',
+      });
+    });
+  });
+
+  describe('créneaux', () => {
+    const inDays = 20;
+    const date = () => addDays(shopDay(), inDays);
+    let small: DeliverySlot;
+    let product: Product;
+
+    beforeAll(async () => {
+      small = await db.manager.save(DeliverySlot, {
+        weekday: weekdayOf(date()), startTime: '14:00', endTime: '18:00', capacity: 10,
+      });
+      product = await db.manager.save(Product, {
+        name: 'Fleur à créneau', description: '', price: 2, stockQuantity: 1000, stockAlertThreshold: 0,
+      });
+    });
+
+    const order = (over: Partial<Parameters<OrderEntryService['create']>[0]> = {}) => ({
+      ...webOrder(product, 'Créneau'), deliveryDate: date(), slotId: small.id, ...over,
+    });
+    const taken = async (day = date()) =>
+      (await slotsService.calendar({ from: day, to: day }))[0].slots.find((slot) => slot.slotId === small.id)!.taken;
+
+    it('trente commandes simultanées sur dix places : dix passent', async () => {
+      const results = await Promise.allSettled(Array.from({ length: 30 }, () => entry.create(order())));
+
+      expect(results.filter(({ status }) => status === 'fulfilled')).toHaveLength(10);
+      for (const result of results) {
+        if (result.status === 'rejected') expect(result.reason).toMatchObject({ status: 409 });
+      }
+      expect(await taken()).toBe(10);
+    }, 30000);
+
+    it('rend la place dès l’annulation', async () => {
+      const [first] = await db.manager.findBy(Order, { slotId: small.id });
+      await lifecycle.updateStatus(first.id, { status: OrderStatus.CANCELLED });
+
+      expect(await taken()).toBe(9);
+      const stored = await entry.create(order());
+      // Relu en base : sans les secondes que PostgreSQL ajoute
+      expect(await db.manager.findOneByOrFail(Order, { id: stored.id })).toMatchObject({
+        slotStart: expect.stringMatching(/^\d{2}:\d{2}$/),
+        slotEnd: expect.stringMatching(/^\d{2}:\d{2}$/),
+        deliveryTime: expect.stringMatching(/^\d{2}:\d{2}$/),
+      });
+    });
+
+    it('refuse une date passée, un créneau inconnu, un autre jour ou un jour fermé', async () => {
+      await expect(entry.create(order({ deliveryDate: '2020-01-01' }))).rejects.toMatchObject({ status: 400 });
+      await expect(entry.create(order({ deliveryDate: addDays(date(), -28) }))).rejects.toMatchObject({ status: 409 });
+      await expect(entry.create(order({ deliveryDate: addDays(date(), 700) }))).rejects.toMatchObject({ status: 409 });
+      await expect(entry.create(order({ slotId: randomUUID() }))).rejects.toMatchObject({ status: 400 });
+      await expect(entry.create(order({ deliveryDate: addDays(date(), 1) }))).rejects.toMatchObject({ status: 400 });
+
+      const next = addDays(date(), 7);
+      const closed = await slotsService.closeDay(next, 'Fête');
+      expect(closed.orders).toEqual([]);
+      await expect(entry.create(order({ deliveryDate: next }))).rejects.toMatchObject({ status: 409 });
+      await slotsService.reopenDay(next);
+      await expect(entry.create(order({ deliveryDate: next }))).resolves.toBeDefined();
+    });
+
+    it('garde une journée fermée quand un créneau s’ajoute, et rend ses capacités à la réouverture', async () => {
+      const day = addDays(date(), 35);
+      await slotsService.setDay(small.id, day, { capacity: 3, note: 'Mariage' });
+      await slotsService.closeDay(day);
+      const added = await slotsService.create({
+        weekday: weekdayOf(day), startTime: '07:00', endTime: '08:00', capacity: 4,
+      });
+
+      await expect(entry.create(order({ deliveryDate: day, slotId: added.id }))).rejects.toMatchObject({ status: 409 });
+      const open = await slotsService.availability({ from: day, to: day, type: DeliveryType.MAGASIN, quantity: 1 });
+      expect(open).toEqual([]);
+
+      await slotsService.reopenDay(day);
+      const [calendar] = await slotsService.calendar({ from: day, to: day });
+      expect(calendar.closed).toBe(false);
+      expect(calendar.slots.find((slot) => slot.slotId === small.id)).toMatchObject({ capacity: 3, exception: true });
+      await db.manager.delete(DeliverySlot, added.id);
+    });
+
+    it('confirme une réservation dont le créneau a été désactivé depuis', async () => {
+      const day = addDays(date(), 21);
+      const draft = await entry.createDraft(
+        {
+          customerName: 'Créneau retiré', customerPhone: '+21620000000', orderSource: OrderSource.PHONE,
+          deliveryType: DeliveryType.MAGASIN, deliveryDate: day, slotId: small.id,
+        },
+        randomUUID(),
+      );
+      await slotsService.update(small.id, { isActive: false });
+      try {
+        await expect(entry.create(order({ deliveryDate: day }))).rejects.toMatchObject({ status: 400 });
+        await expect(
+          lifecycle.reschedule(draft.id, { deliveryDate: day, slotId: small.id }),
+        ).resolves.toBeDefined();
+        await expect(
+          lifecycle.reschedule(draft.id, { deliveryDate: addDays(day, 7), slotId: small.id }),
+        ).rejects.toMatchObject({ status: 400 });
+        await expect(
+          entry.confirmDraftWithItems(draft.id, {
+            items: [{ productType: ProductType.BOUQUET, bouquetName: 'Libre', quantity: 1, unitPrice: 5 }],
+            paymentStatus: PaymentStatus.PENDING, paymentAmount: 0,
+          }),
+        ).resolves.toMatchObject({ status: OrderStatus.CONFIRMED });
+      } finally {
+        await slotsService.update(small.id, { isActive: true });
+      }
+    });
+
+    it('laisse l’admin dépasser après confirmation, et déplacer une commande', async () => {
+      const draft = {
+        customerName: 'Au téléphone', customerPhone: '20000000', deliveryDate: date(), slotId: small.id,
+        deliveryType: DeliveryType.MAGASIN, orderSource: OrderSource.PHONE,
+      };
+      await expect(entry.createDraft(draft, randomUUID())).rejects.toThrow('Confirmez le dépassement');
+      const extra = await entry.createDraft({ ...draft, overbook: true }, randomUUID());
+      expect(await taken()).toBe(11);
+
+      const later = addDays(date(), 14);
+      await lifecycle.reschedule(extra.id, { deliveryDate: later, slotId: small.id });
+      expect(await taken()).toBe(10);
+      expect(await taken(later)).toBe(1);
+    });
+
+    it('montre les créneaux complets sans dire combien il reste au-delà de trois', async () => {
+      const query = { from: date(), to: date(), type: DeliveryType.MAGASIN, quantity: 1 };
+      const full = (await slotsService.availability(query)).find((slot) => slot.slotId === small.id);
+      expect(full).toMatchObject({ available: false, remaining: 0 });
+      const open = (await slotsService.availability({ ...query, from: addDays(date(), 14), to: addDays(date(), 14) }))
+        .find((slot) => slot.slotId === small.id);
+      expect(open).toMatchObject({ available: true });
+      expect(open).not.toHaveProperty('remaining');
     });
   });
 });

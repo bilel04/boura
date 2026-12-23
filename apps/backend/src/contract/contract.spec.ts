@@ -35,6 +35,7 @@ describe('Contrat publié de l’API', () => {
       .map(({ name }) => name)
       .sort();
     expect(sansReponse).toEqual([
+      'DELETE /admin/slots/closures/:date',
       'DELETE /delivery-zones/:id',
       'DELETE /media/:bucket/:path',
       'PATCH /admin/notifications/:id/read',
