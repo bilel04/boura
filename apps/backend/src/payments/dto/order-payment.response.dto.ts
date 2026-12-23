@@ -18,6 +18,7 @@ export class OrderPaymentDto {
   paymentStatus!: PaymentStatus;
 
   notes?: string | null;
+  createdBy?: string | null;
   paidAt!: Date;
   createdAt!: Date;
 }

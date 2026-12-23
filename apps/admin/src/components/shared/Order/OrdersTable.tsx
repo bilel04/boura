@@ -69,6 +69,7 @@ export function OrdersTable() {
       criteria.paymentStatus === "all" ? undefined : criteria.paymentStatus,
     deliveryDateFrom: dateRange?.from,
     deliveryDateTo: dateRange?.to,
+    refundPending: criteria.refundPending,
     page,
     limit: LIMIT,
   };
@@ -92,7 +93,8 @@ export function OrdersTable() {
   const activeCriteriaCount =
     Number(criteria.status !== "all") +
     Number(criteria.paymentStatus !== "all") +
-    Number(criteria.delivery !== null);
+    Number(criteria.delivery !== null) +
+    Number(criteria.refundPending);
   const filtered = Boolean(search || activeCriteriaCount);
 
   function resetFilters() {

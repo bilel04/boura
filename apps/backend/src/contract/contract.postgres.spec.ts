@@ -225,7 +225,21 @@ postgres('Contrat : réponses réelles sur PostgreSQL', () => {
     await call('PATCH', '/admin/orders/{id}/status', {
       params: { id: online.id }, body: { status: 'CONFIRMED', notes: 'Au téléphone' },
     });
-    await call('PATCH', '/admin/orders/{id}/status', { params: { id: online.id }, body: { status: 'CANCELLED' } });
+    await call('PATCH', '/admin/orders/{id}/status', {
+      params: { id: online.id }, body: { status: 'CANCELLED', refundChoice: 'LATER', refundReason: 'Client absent' },
+    });
+    const refund = await call('POST', '/admin/orders/{orderId}/refunds', {
+      params: { orderId: online.id },
+      body: { amount: 2, reason: 'Geste', handedTo: 'Un proche', requestId: '6f0c5a1e-8a53-4c59-9d1c-2a2b8f9a0c11' },
+    });
+    await call('POST', '/admin/orders/{orderId}/refunds/{refundId}/void', {
+      params: { orderId: online.id, refundId: refund.id }, body: { reason: 'Erreur de saisie' },
+    });
+    await call('GET', '/admin/orders/{orderId}/refunds', { params: { orderId: online.id } });
+    await call('POST', '/admin/orders/{orderId}/refunds/close', {
+      params: { orderId: online.id }, body: { reason: 'Accord' },
+    });
+    await call('GET', '/admin/orders', { query: '?refundPending=true' });
 
     await call('GET', '/admin/orders');
     await call('GET', '/admin/orders/daily-payments');

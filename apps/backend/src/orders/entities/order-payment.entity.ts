@@ -75,6 +75,10 @@ export class OrderPayment {
   @Column({ type: 'text', nullable: true })
   notes?: string;
 
+  /** Qui a saisi l'encaissement ; vide pour l'historique. */
+  @Column({ type: 'uuid', name: 'created_by', nullable: true })
+  createdBy?: string | null;
+
   @Column({
     type: 'timestamp',
     name: 'paid_at',

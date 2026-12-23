@@ -182,8 +182,9 @@ export class OrdersAdminController {
   async updateStatus(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() updateStatusDto: UpdateStatusDto,
+    @CurrentUser() user: User,
   ): Promise<Order> {
-    return this.orderLifecycle.updateStatus(id, updateStatusDto);
+    return this.orderLifecycle.updateStatus(id, updateStatusDto, user.id);
   }
 
   // POST /admin/orders/:id/discount
@@ -216,7 +217,8 @@ export class OrdersAdminController {
   confirmDraftWithItems(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: ConfirmDraftWithItemsDto,
+    @CurrentUser() user: User,
   ) {
-    return this.orderEntry.confirmDraftWithItems(id, dto);
+    return this.orderEntry.confirmDraftWithItems(id, dto, user.id);
   }
 }

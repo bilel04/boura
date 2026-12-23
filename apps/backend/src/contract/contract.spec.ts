@@ -40,6 +40,7 @@ describe('Contrat publié de l’API', () => {
       'PATCH /admin/notifications/:id/read',
       'PATCH /admin/notifications/read-all',
       'POST /admin/jobs/:id/retry',
+      'POST /admin/orders/:orderId/refunds/close',
     ]);
   });
 

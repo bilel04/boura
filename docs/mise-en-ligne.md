@@ -100,3 +100,9 @@ Pour une installation qui tournait avec les jetons :
 
 - Migration supprimant `users.token_version`, que la nouvelle API ne fait qu'incrémenter pour ce retour arrière.
 - Retirer des hébergeurs : `REFRESH_TOKEN_SECRET`, `REFRESH_TOKEN_EXPIRATION`, `JWT_EXPIRATION`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` ; dans le site admin, `API_URL`, `NEXT_PUBLIC_APP_URL`, `NEXTAUTH_URL`, `NEXTAUTH_SECRET`, `INTERNAL_API_SECRET`. Supprimer la base Upstash.
+
+## Remboursements (lot 3, C1)
+
+- Jouer les migrations `CreateRefunds` et `RefundCorrections` après une sauvegarde : elles n'ajoutent que des colonnes et une table.
+- Déployer l'API puis l'admin à la suite : l'ancien admin ne sait pas demander le sort de l'argent à l'annulation d'une commande payée, l'API la refuse.
+- **Prévenir la boutique** : des journaux de caisse passés peuvent changer, les encaissements des commandes annulées y reviennent. Si l'argent a été rendu à l'époque, rien ne l'enregistre : un remboursement saisi aujourd'hui serait daté d'aujourd'hui.

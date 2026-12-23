@@ -8,6 +8,8 @@ import type { Schemas } from "@boura/api-types";
 export type Order = Schemas["AdminOrderDto"];
 export type OrderItem = Schemas["OrderLineDto"];
 export type OrderPayment = Schemas["OrderPaymentDto"];
+export type Refund = Schemas["RefundDto"];
+export type CreateRefundDto = Schemas["CreateRefundDto"];
 export type OrdersResponse = Schemas["PaginatedOrdersDto"];
 export type OrderStatusHistory = Schemas["OrderStatusEventDto"];
 
@@ -25,6 +27,7 @@ export interface OrderFilters {
   search?: string;
   deliveryDateFrom?: string;
   deliveryDateTo?: string;
+  refundPending?: boolean;
   page?: number;
   limit?: number;
 }

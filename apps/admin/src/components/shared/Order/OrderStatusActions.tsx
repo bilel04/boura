@@ -15,6 +15,8 @@ import { ArrowRight, Package } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
+import { formatPrice } from "@/lib/format";
+import { refundableCents } from "./OrderRefunds";
 
 const actionLabel: Partial<Record<OrderStatus, string>> = {
   CONFIRMED: "Confirmer la commande",
@@ -30,6 +32,9 @@ export function OrderStatusActions({ order }: { readonly order: Order }) {
   const [statusNotes, setStatusNotes] = useState("");
   const [cancellationNotes, setCancellationNotes] = useState("");
   const [stockDisposition, setStockDisposition] = useState<"RETURN" | "LOSS">();
+  const [refundChoice, setRefundChoice] = useState<"NOW" | "LATER" | "NONE">();
+  const [refundReason, setRefundReason] = useState("");
+  const [refundHandedTo, setRefundHandedTo] = useState("");
   const locked = useRef(false);
   const cancelTrigger = useRef<HTMLButtonElement>(null);
   const available = STATUS_TRANSITIONS[order.status];
@@ -40,12 +45,18 @@ export function OrderStatusActions({ order }: { readonly order: Order }) {
   // Une fois la préparation commencée, rien n'est supposé : l'admin choisit
   const needsStockChoice =
     order.status === "PREPARING" || order.status === "READY";
+  // De l'argent a été reçu : son sort se décide, sans choix par défaut
+  const owed = refundableCents(order);
+  const refundIncomplete = owed > 0 && (!refundChoice || !refundReason.trim());
 
   function closeCancellation() {
     if (locked.current) return;
     setConfirmCancel(false);
     setCancellationNotes("");
     setStockDisposition(undefined);
+    setRefundChoice(undefined);
+    setRefundReason("");
+    setRefundHandedTo("");
     setError("");
   }
 
@@ -61,6 +72,14 @@ export function OrderStatusActions({ order }: { readonly order: Order }) {
         stockDisposition:
           status === "CANCELLED" && needsStockChoice
             ? stockDisposition
+            : undefined,
+        refundChoice: status === "CANCELLED" && owed > 0 ? refundChoice : undefined,
+        refundReason:
+          status === "CANCELLED" && owed > 0 ? refundReason.trim() : undefined,
+        refundAmount: status === "CANCELLED" && owed > 0 ? owed / 100 : undefined,
+        refundHandedTo:
+          status === "CANCELLED" && owed > 0 && refundChoice === "NOW"
+            ? refundHandedTo.trim() || undefined
             : undefined,
       });
       setConfirmCancel(false);
@@ -150,7 +169,7 @@ export function OrderStatusActions({ order }: { readonly order: Order }) {
           <DialogContent
             restoreFocusTo={cancelTrigger}
             showCloseButton={false}
-            className="bg-herbier-canvas p-5 sm:max-w-md"
+            className="max-h-[92dvh] overflow-y-auto bg-herbier-canvas p-5 sm:max-w-md"
           >
             <DialogTitle className="font-heading text-xl text-primary">
               Annuler la commande
@@ -185,6 +204,55 @@ export function OrderStatusActions({ order }: { readonly order: Order }) {
                 ))}
               </fieldset>
             )}
+            {owed > 0 && (
+              <fieldset
+                className="grid gap-1 text-sm"
+                disabled={mutation.isPending}
+              >
+                <legend className="mb-1 font-medium">
+                  {formatPrice(owed / 100)} ont été encaissés. Que devient
+                  l’argent ?
+                </legend>
+                {(
+                  [
+                    ["NOW", "Rendu maintenant, en espèces"],
+                    ["LATER", "À rembourser plus tard"],
+                    ["NONE", "Pas de remboursement"],
+                  ] as const
+                ).map(([value, label]) => (
+                  <label key={value} className="flex min-h-11 items-center gap-2">
+                    <input
+                      type="radio"
+                      name="refundChoice"
+                      value={value}
+                      checked={refundChoice === value}
+                      onChange={() => setRefundChoice(value)}
+                    />
+                    {label}
+                  </label>
+                ))}
+                {refundChoice === "NOW" && (
+                  <label className="mb-2 grid gap-1.5 font-medium">
+                    Remis à, si ce n’est pas l’acheteur (facultatif)
+                    <input
+                      className="min-h-11 w-full rounded-lg border border-herbier-field bg-background px-3 py-2"
+                      maxLength={120}
+                      value={refundHandedTo}
+                      onChange={(event) => setRefundHandedTo(event.target.value)}
+                    />
+                  </label>
+                )}
+                <label className="grid gap-1.5 font-medium">
+                  Motif
+                  <input
+                    className="min-h-11 w-full rounded-lg border border-herbier-field bg-background px-3 py-2"
+                    maxLength={500}
+                    value={refundReason}
+                    onChange={(event) => setRefundReason(event.target.value)}
+                  />
+                </label>
+              </fieldset>
+            )}
             <label className="grid gap-1.5 text-sm font-medium">
               Note d’annulation (facultatif)
               <textarea
@@ -216,7 +284,9 @@ export function OrderStatusActions({ order }: { readonly order: Order }) {
                 variant="destructive"
                 className="min-h-11 rounded-full"
                 disabled={
-                  mutation.isPending || (needsStockChoice && !stockDisposition)
+                  mutation.isPending ||
+                  (needsStockChoice && !stockDisposition) ||
+                  refundIncomplete
                 }
                 onClick={() => void changeStatus("CANCELLED", cancellationNotes)}
               >

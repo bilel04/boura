@@ -1,7 +1,7 @@
-import { orderPaymentsService, ordersService } from "@/services/orders";
-import type { ApplyDiscountDto, CreateDepositDto, CreateOrderPaymentDto, Order, OrderPayment } from "@/types";
+import { orderPaymentsService, ordersService, refundsService } from "@/services/orders";
+import type { ApplyDiscountDto, CreateDepositDto, CreateOrderPaymentDto, CreateRefundDto, Order, OrderPayment, Refund } from "@/types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { dashboardKeys, orderKeys } from "./orders";
+import { dashboardKeys, orderKeys, refundKeys } from "./orders";
 
 export const paymentKeys = {
   all: ["payments"] as const,
@@ -48,5 +48,47 @@ export function useApplyDiscount(orderId: string) {
       queryClient.invalidateQueries({ queryKey: orderKeys.all });
       queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
     },
+  });
+}
+
+export function useOrderRefunds(orderId: string) {
+  return useQuery<Refund[]>({
+    queryKey: refundKeys.byOrder(orderId),
+    queryFn: () => refundsService.getByOrder(orderId),
+    enabled: !!orderId,
+  });
+}
+
+/** Un remboursement change la fiche, les listes, la caisse et le tableau de bord. */
+function useRefreshAfterRefund(orderId: string) {
+  const queryClient = useQueryClient();
+  return () => {
+    queryClient.invalidateQueries({ queryKey: refundKeys.byOrder(orderId) });
+    queryClient.invalidateQueries({ queryKey: orderKeys.all });
+    queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
+  };
+}
+
+export function useRefund(orderId: string) {
+  const refresh = useRefreshAfterRefund(orderId);
+  return useMutation<Refund, Error, CreateRefundDto>({
+    mutationFn: (dto) => refundsService.create(orderId, dto),
+    onSettled: refresh,
+  });
+}
+
+export function useCancelRefund(orderId: string) {
+  const refresh = useRefreshAfterRefund(orderId);
+  return useMutation<Refund, Error, { refundId: string; reason: string }>({
+    mutationFn: ({ refundId, reason }) => refundsService.cancel(orderId, refundId, reason),
+    onSettled: refresh,
+  });
+}
+
+export function useCloseRefund(orderId: string) {
+  const refresh = useRefreshAfterRefund(orderId);
+  return useMutation<void, Error, string>({
+    mutationFn: (reason) => refundsService.close(orderId, reason),
+    onSettled: refresh,
   });
 }

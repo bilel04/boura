@@ -15,6 +15,7 @@ import { useRef, useState } from "react";
 import type { FormEvent, MouseEvent, RefObject } from "react";
 import { toast } from "sonner";
 import { ApplyDiscountModal } from "./ApplyDiscountModal";
+import { OrderRefunds } from "./OrderRefunds";
 import { PAYMENT_METHOD_LABELS } from "./order-payments.helpers";
 import { PaymentSheet } from "./PaymentSheet";
 import { PaymentStatusBadge } from "./PaymentStatusBadget";
@@ -267,7 +268,8 @@ export function OrderPaymentsPanel({ order }: { order: Order }) {
   const canDiscount =
     canPay && order.status !== "DELIVERED" && order.paymentStatus !== "PAID";
   let status = order.paymentStatus;
-  if (!isDraft && !cancelled && remaining === 0) status = "PAID";
+  const refunded = status === "REFUNDED";
+  if (!isDraft && !cancelled && !refunded && remaining === 0) status = "PAID";
   if (!isDraft && !cancelled && remaining > 0 && status === "PAID") {
     status = order.paidAmount > 0 ? "PARTIAL" : "PENDING";
   }
@@ -398,6 +400,7 @@ export function OrderPaymentsPanel({ order }: { order: Order }) {
                 : "Aucun paiement enregistré"}
             </p>
           ))}
+        <OrderRefunds order={order} />
       </div>
       {action === "discount" && (
         <ApplyDiscountModal

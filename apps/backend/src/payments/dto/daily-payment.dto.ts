@@ -2,6 +2,7 @@ import { ApiProperty } from '@nestjs/swagger';
 import { PaymentMethod, PaymentType } from '../../orders/entities/order-payment.entity';
 import { DeliveryType, OrderStatus } from '../../orders/entities/order.entity';
 import { PaymentStatus } from '../../orders/enums/payment-status.enum';
+import { RefundDto } from './refund.response.dto';
 
 export class PaymentHistoryItemDto {
   id!: string;
@@ -54,7 +55,19 @@ export class DailyPaymentItemDto {
   paymentHistory!: PaymentHistoryItemDto[];
 }
 
+export class DailyRefundDto extends RefundDto {
+  orderNumber!: string;
+  customerName!: string;
+}
+
 export class DailyPaymentsSummaryDto {
+  totalRefunded!: number;
+  /** Encaissé moins remboursé. */
+  netCollected!: number;
+  /** Ce que la caisse doit contenir en plus à la fin du jour. */
+  netCash!: number;
+  refunds!: DailyRefundDto[];
+
   date!: string;
   totalOrders!: number;
   totalCollected!: number;

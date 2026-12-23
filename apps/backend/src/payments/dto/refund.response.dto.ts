@@ -1,0 +1,12 @@
+export class RefundDto {
+  id!: string;
+  orderId!: string;
+  amount!: number;
+  reason!: string;
+  handedTo?: string | null;
+  createdBy?: string | null;
+  refundedAt!: Date;
+  voidedAt?: Date | null;
+  voidedBy?: string | null;
+  voidReason?: string | null;
+}

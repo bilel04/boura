@@ -18,12 +18,14 @@ export interface OrderCriteria {
   status: OrderStatus | "all";
   paymentStatus: PaymentStatus | "all";
   delivery: DeliveryDatePreset | null;
+  refundPending: boolean;
 }
 
 export const DEFAULT_ORDER_CRITERIA: OrderCriteria = {
   status: "all",
   paymentStatus: "all",
   delivery: null,
+  refundPending: false,
 };
 
 const dates: { id: DeliveryDatePreset | null; label: string }[] = [
@@ -188,6 +190,17 @@ export function OrderDeliveryFields({
             {label}
           </Button>
         ))}
+        <Button
+          type="button"
+          variant={criteria.refundPending ? "default" : "outline"}
+          aria-pressed={criteria.refundPending}
+          className="min-h-11 rounded-full"
+          onClick={() =>
+            onChange({ ...criteria, refundPending: !criteria.refundPending })
+          }
+        >
+          À rembourser
+        </Button>
       </div>
     </div>
   );

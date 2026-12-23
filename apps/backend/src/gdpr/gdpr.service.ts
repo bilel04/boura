@@ -123,6 +123,7 @@ export class GdprService implements OnModuleInit {
           discount: order.discountAmount,
           final: order.finalAmount,
           paid: order.paidAmount,
+          refunded: order.refundedAmount,
         },
         items:
           order.items?.map((item) => ({

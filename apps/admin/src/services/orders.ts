@@ -5,6 +5,8 @@ import type {
   ConfirmDraftWithItemsDto,
   CreateDraftOrderDto,
   CreateOrderPaymentDto,
+  CreateRefundDto,
+  Refund,
   CreateWalkInOrderDto,
   DailyPaymentsSummary,
   DashboardStats,
@@ -37,6 +39,7 @@ const ENDPOINTS = {
   // Payments
   PAYMENTS: (orderId: string) => `/admin/orders/${orderId}/payments`,
   DEPOSIT: (orderId: string) => `/admin/orders/${orderId}/payments/deposit`,
+  REFUNDS: (orderId: string) => `/admin/orders/${orderId}/refunds`,
 } as const;
 
 // ─── Dashboard ────────────────────────────────────────────────────────────────
@@ -56,6 +59,7 @@ export const ordersService = {
     if (filters.status) params.set("status", filters.status);
     if (filters.paymentStatus) params.set("paymentStatus", filters.paymentStatus);
     if (filters.search) params.set("search", filters.search);
+    if (filters.refundPending) params.set("refundPending", "true");
     if (filters.deliveryDateFrom) params.set("deliveryDateFrom", filters.deliveryDateFrom);
     if (filters.deliveryDateTo) params.set("deliveryDateTo", filters.deliveryDateTo);
     if (filters.page) params.set("page", String(filters.page));
@@ -165,5 +169,23 @@ export const orderPaymentsService = {
       dto,
     );
     return data;
+  },
+};
+
+export const refundsService = {
+  async getByOrder(orderId: string): Promise<Refund[]> {
+    const { data } = await api.get(ENDPOINTS.REFUNDS(orderId));
+    return data;
+  },
+  async create(orderId: string, dto: CreateRefundDto): Promise<Refund> {
+    const { data } = await api.post(ENDPOINTS.REFUNDS(orderId), dto);
+    return data;
+  },
+  async cancel(orderId: string, refundId: string, reason: string): Promise<Refund> {
+    const { data } = await api.post(`${ENDPOINTS.REFUNDS(orderId)}/${refundId}/void`, { reason });
+    return data;
+  },
+  async close(orderId: string, reason: string): Promise<void> {
+    await api.post(`${ENDPOINTS.REFUNDS(orderId)}/close`, { reason });
   },
 };

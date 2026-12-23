@@ -129,6 +129,8 @@ Une table à part, plutôt que des montants négatifs dans `order_payments` : le
 - Annuler une commande payée sans choisir le sort de l'argent est refusé, par l'API comme par l'écran.
 - Les lignes de caisse d'une commande déjà annulée réapparaissent à leur date.
 
+**Précision de développement.** Seule une commande livrée ou annulée se rembourse : sur une commande en cours, le total encaissé resterait « payé ». C4 ouvrira le cas du mandat trop élevé. Une commande « à rembourser » peut être close sans (autre) remboursement, avec un motif. Avec « rendu maintenant », le montant affiché est vérifié avant d'être inscrit en caisse.
+
 **À annoncer à la boutique.** Les journaux passés peuvent changer : des encaissements masqués y reviennent.
 
 ### C2 — Créneaux, capacité et zones
@@ -370,14 +372,14 @@ Un écran que la fleuriste garde ouvert, sur tablette.
 | DC2 | Quels créneaux, combien de bouquets, quel délai de préparation ? | Point de départ, à corriger par la boutique : 9 h–12 h, 14 h–18 h, 18 h–21 h ; 5 bouquets chacun ; 3 h de préparation ; 60 jours à l'avance. | C2 |
 | DC3 | Quand les fleurs sortent-elles du stock ? | **Au début de la préparation.** Aujourd'hui à la confirmation, ce qui bloque une commande pour dans trois semaines. Annuler une commande confirmée n'a alors plus de stock à rendre ; la règle du lot 1 reste la même ensuite. | C3 |
 | DC4 | Un cadeau peut-il être payé à la livraison ? | **Non** : le livreur demanderait l'argent au destinataire. Paiement en boutique, virement ou mandat. | C4 |
-| DC5 | Comment rendre en espèces à un acheteur à l'étranger ? | En boutique, à une personne qu'il désigne par écrit ; son nom est noté. S'il n'a personne sur place : mandat retour, frais déduits, enregistré comme une sortie d'espèces. À écrire dans les CGV. | C1 |
+| DC5 | Comment rendre en espèces à un acheteur à l'étranger ? **Validée le 23 décembre 2026.** | En boutique, à une personne qu'il désigne par écrit ; son nom est noté. S'il n'a personne sur place : mandat retour, frais déduits, enregistré comme une sortie d'espèces. À écrire dans les CGV. | C1 |
 | DC6 | Western Union et MoneyGram acceptent-ils des ventes ? | **À demander aux agences, par écrit, avant de développer C4.** Je n'ai pas trouvé leurs conditions pour la Tunisie. [Celles de Western Union en Autriche](https://www.westernunion.com/at/en/terms-conditions.html) réservent les virements sur compte à un usage personnel. En cas de refus, le reste du lot tient : le virement couvre le même parcours. | C4 |
 | DC7 | Que voit une fleuriste ? | L'atelier seulement, sans montant ni coordonnées. Si l'équipe se limite au gérant, garder l'écran et ignorer le rôle. | C6 |
 | DC8 | Compte ou simple lien pour un livreur extérieur ? | **Compte**, avec une date de fin. Un lien partagé sur WhatsApp donnerait les adresses à quiconque le reçoit. | C7 |
 | DC9 | Le livreur extérieur garde-t-il sa course sur l'argent encaissé ? | Non : il remet tout, et la boutique le paie à part. Sinon, la remise de caisse doit gérer une retenue. | C7 |
 | DC10 | Photo du bouquet à la remise ? | Pas dans ce lot : « Remis à… » suffit, et une photo peut montrer une personne ou un domicile. | — |
 
-**Les plus urgentes : DC5 pour commencer C1, DC6 parce que la réponse dépend de tiers.**
+**La plus urgente : DC6, parce que la réponse dépend de tiers.**
 
 ## 7. Livraison et risques
 
