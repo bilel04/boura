@@ -2,9 +2,8 @@ import { Body, Controller, HttpCode, HttpStatus, Logger, Post } from '@nestjs/co
 import { Public } from 'src/auth/decorators/public.decorator';
 import { ContactDto } from './dto/contact.dto';
 import { EmailService } from './email.service';
-import { ApiOperation } from '@nestjs/swagger/dist/decorators/api-operation.decorator';
-import { ApiResponse } from '@nestjs/swagger/dist/decorators/api-response.decorator';
 import { RateLimit } from '../common/rate-limit/rate-limit';
+import { ApiOperation, ApiResponse } from '@nestjs/swagger';
 
 @Controller('email')
 export class EmailsPublicController {

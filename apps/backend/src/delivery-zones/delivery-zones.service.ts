@@ -127,6 +127,6 @@ export class DeliveryZonesService {
       throw new NotFoundException(`Zone de livraison "${zoneName}" introuvable ou inactive`);
     }
 
-    return Number(zone.price);
+    return zone.price;
   }
 }

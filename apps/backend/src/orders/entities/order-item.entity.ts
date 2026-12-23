@@ -7,6 +7,7 @@ import { Index,
   CreateDateColumn,
 } from 'typeorm';
 import { Order } from './order.entity';
+import { decimalTransformer } from '../../common/decimal.transformer';
 
 export enum ProductType {
   BOUQUET = 'BOUQUET',
@@ -57,10 +58,10 @@ export class OrderItem {
   @Column({ type: 'int', default: 1 })
   quantity!: number;
 
-  @Column({ type: 'decimal', precision: 10, scale: 2, name: 'unit_price' })
+  @Column({ type: 'decimal', precision: 10, scale: 2, name: 'unit_price', transformer: decimalTransformer })
   unitPrice!: number;
 
-  @Column({ type: 'decimal', precision: 10, scale: 2 })
+  @Column({ type: 'decimal', precision: 10, scale: 2, transformer: decimalTransformer })
   subtotal!: number;
 
   @CreateDateColumn({ name: 'created_at' })

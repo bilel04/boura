@@ -8,6 +8,7 @@ import { Index,
 } from 'typeorm';
 import { Order } from './order.entity';
 import { PaymentStatus } from '../enums/payment-status.enum';
+import { decimalTransformer } from '../../common/decimal.transformer';
 
 export enum PaymentMethod {
   CASH = 'CASH',
@@ -35,7 +36,7 @@ export class OrderPayment {
   @JoinColumn({ name: 'order_id' })
   order!: Order;
 
-  @Column({ type: 'decimal', precision: 10, scale: 2, name: 'amount' })
+  @Column({ type: 'decimal', precision: 10, scale: 2, name: 'amount', transformer: decimalTransformer })
   amount!: number;
 
   @Column({
@@ -44,6 +45,7 @@ export class OrderPayment {
     scale: 2,
     name: 'discount_amount',
     default: 0,
+    transformer: decimalTransformer,
   })
   discountAmount!: number;
 

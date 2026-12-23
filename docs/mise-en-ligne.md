@@ -20,6 +20,7 @@ La commande en ligne reste fermée. Rien ici n'a encore été essayé chez les h
 | Package directory | (racine) | `apps/admin` |
 | Commande de build | celle de `netlify.toml` | `pnpm install --frozen-lockfile && pnpm --filter admin build` |
 | Dossier publié | celui de `netlify.toml` | `apps/admin/.next` |
+| Version de Node | 22, fixée par `netlify.toml` | variable `NODE_VERSION` = `22` |
 
 `netlify.toml` ne décrit que le site client : les réglages de l'admin se saisissent dans Netlify.
 

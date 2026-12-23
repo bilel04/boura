@@ -26,8 +26,7 @@ import { BouquetComposition } from './entities/bouquet-composition.entity';
 import { Public } from '../auth/decorators/public.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { Role } from '../users/entities/user.entity';
-import { ApiQuery } from '@nestjs/swagger/dist/decorators/api-query.decorator';
-import { ApiOperation } from '@nestjs/swagger/dist/decorators/api-operation.decorator';
+import { ApiQuery, ApiOperation } from '@nestjs/swagger';
 
 // Slugs de couleurs de la query string (`colors[]=rose`), sans doublons ni valeurs vides.
 // Un slug inconnu ne correspond à aucun bouquet, il n'est pas une erreur : la liste

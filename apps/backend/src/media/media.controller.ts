@@ -57,13 +57,13 @@ export class MediaController {
     );
   }
 
-  @Delete(':bucket/:path(*)')
+  @Delete(':bucket/*path')
   @ApiOperation({ summary: 'Supprimer un fichier' })
   @HttpCode(HttpStatus.NO_CONTENT)
   async deleteFile(
     @Param('bucket') bucket: BucketType,
-    @Param('path') path: string,
+    @Param('path') segments: string[],
   ): Promise<void> {
-    return this.mediaService.deleteFile(bucket, path);
+    return this.mediaService.deleteFile(bucket, segments.join('/'));
   }
 }

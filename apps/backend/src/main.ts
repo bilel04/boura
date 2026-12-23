@@ -7,6 +7,7 @@ import helmet from 'helmet';
 import { AppModule } from './app.module';
 import { GlobalExceptionFilter } from './common/global-exception.filter';
 import { AdminCorsIoAdapter } from './common/adapters/admin-cors-io.adapter';
+import { setQueryParser } from './common/query-parser';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
@@ -25,6 +26,8 @@ async function bootstrap() {
   // choisirait son adresse dans X-Forwarded-For
   const proxyHops = Number(configService.get('TRUST_PROXY_HOPS') ?? 0);
   if (proxyHops > 0) app.set('trust proxy', proxyHops);
+
+  setQueryParser(app);
 
   app.useWebSocketAdapter(new AdminCorsIoAdapter(app, allowedOrigins));
 
