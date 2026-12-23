@@ -19,6 +19,8 @@
     "typeorm": "typeorm-ts-node-commonjs",
     "migration:generate": "npm run typeorm -- migration:generate -d src/typeorm.config.ts",
     "migration:run": "npm run typeorm -- migration:run -d src/typeorm.config.ts",
+    "migration:run:prod": "typeorm migration:run -d dist/typeorm.config.js",
+    "migration:check": "typeorm migration:generate dist/check -d dist/typeorm.config.js --check",
     "migration:revert": "npm run typeorm -- migration:revert -d src/typeorm.config.ts",
     "migration:create": "npm run typeorm -- migration:create",
     "seed": "ts-node src/database/seeds/run-seed.ts"

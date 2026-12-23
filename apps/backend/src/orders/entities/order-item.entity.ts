@@ -1,4 +1,4 @@
-import {
+import { Index,
   Entity,
   PrimaryGeneratedColumn,
   Column,
@@ -14,6 +14,8 @@ export enum ProductType {
 }
 
 @Entity('order_items')
+@Index('IDX_order_items_order_id', ['orderId'])
+@Index('IDX_order_items_bouquet_id', ['bouquetId'])
 export class OrderItem {
   @PrimaryGeneratedColumn('uuid')
   id!: string;

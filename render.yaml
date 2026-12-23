@@ -5,7 +5,9 @@ services:
     region: frankfurt
 
     buildCommand: pnpm install --frozen-lockfile && pnpm --filter backend build
-    startCommand: pnpm --filter backend start:prod
+    # Les migrations passent avant le démarrage : si elles échouent, la nouvelle
+    # version ne démarre pas et l'ancienne reste en service
+    startCommand: pnpm --filter backend migration:run:prod && pnpm --filter backend start:prod
 
     envVars:
       - key: NODE_ENV

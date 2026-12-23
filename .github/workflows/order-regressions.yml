@@ -37,6 +37,13 @@ jobs:
       - run: pnpm -r lint
       - run: pnpm --filter @boura/backend build
       - run: pnpm --filter @boura/backend test --runInBand
+      - name: Base vide, migrations, puis comparaison avec les entités
+        env:
+          DATABASE_URL: postgres://postgres:test@localhost:5432/boura_migrations
+        run: |
+          psql "$BOURA_TEST_DATABASE_URL" -c 'CREATE DATABASE boura_migrations'
+          pnpm --filter @boura/backend migration:run:prod
+          pnpm --filter @boura/backend migration:check
       - run: pnpm --filter @boura/client exec tsc --noEmit
       - run: pnpm --filter @boura/admin exec tsc --noEmit
       - run: pnpm --filter @boura/client exec playwright install --with-deps chromium
