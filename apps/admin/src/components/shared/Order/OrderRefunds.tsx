@@ -1,0 +1,287 @@
+"use client";
+
+import { Button } from "@/components/ui/button";
+import { ApiError } from "@/lib/api/axios";
+import { formatDate, formatPrice } from "@/lib/format";
+import { useCancelRefund, useOrderRefunds, useRefund } from "@/queries/payments";
+import type { Order, Refund } from "@/types";
+import { useRef, useState } from "react";
+import type { FormEvent, RefObject } from "react";
+import { toast } from "sonner";
+import { PaymentSheet } from "./PaymentSheet";
+
+const field =
+  "min-h-11 w-full rounded-lg border border-herbier-field bg-background px-3 py-2";
+
+const shopDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis" });
+
+/** Ce qui peut encore être rendu, en centimes. */
+export function refundableCents(order: Pick<Order, "paidAmount" | "refundedAmount">) {
+  return Math.max(
+    0,
+    Math.round(order.paidAmount * 100) - Math.round((order.refundedAmount ?? 0) * 100),
+  );
+}
+
+function message(error: unknown) {
+  return error instanceof ApiError && error.statusCode > 0 && error.statusCode < 500
+    ? error.message
+    : "La réponse n’est pas arrivée. Réessayez : la même saisie ne sera pas enregistrée deux fois.";
+}
+
+function RefundDialog({
+  order,
+  triggerRef,
+  onClose,
+}: {
+  order: Order;
+  triggerRef: RefObject<HTMLButtonElement | null>;
+  onClose: () => void;
+}) {
+  const available = refundableCents(order);
+  const [amount, setAmount] = useState((available / 100).toFixed(2));
+  const [reason, setReason] = useState("");
+  const [handedTo, setHandedTo] = useState("");
+  const [closes, setCloses] = useState(false);
+  const [error, setError] = useState("");
+  // Une saisie, un identifiant : la renvoyer ne rembourse pas deux fois
+  const [requestId] = useState(() => crypto.randomUUID());
+  const locked = useRef(false);
+  const refund = useRefund(order.id);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (locked.current) return;
+    locked.current = true;
+    setError("");
+    try {
+      await refund.mutateAsync({
+        amount: Math.round(Number(amount) * 100) / 100,
+        reason: reason.trim(),
+        handedTo: handedTo.trim() || undefined,
+        closes: closes || undefined,
+        requestId,
+      });
+      toast.success("Remboursement enregistré");
+      onClose();
+    } catch (cause) {
+      setError(message(cause));
+    } finally {
+      locked.current = false;
+    }
+  }
+
+  return (
+    <PaymentSheet
+      title="Rembourser en espèces"
+      description={`À rendre au plus · ${formatPrice(available / 100)}`}
+      pending={refund.isPending}
+      triggerRef={triggerRef}
+      onClose={() => {
+        if (!locked.current) onClose();
+      }}
+      onSubmit={submit}
+      footer={
+        <Button
+          type="submit"
+          className="min-h-11 w-full rounded-full sm:w-auto"
+          disabled={refund.isPending}
+        >
+          {refund.isPending ? "Enregistrement…" : "Enregistrer le remboursement"}
+        </Button>
+      }
+    >
+      <fieldset disabled={refund.isPending} className="grid gap-3">
+        <legend className="sr-only">Remboursement</legend>
+        <label className="grid gap-1.5 font-medium">
+          Montant rendu (TND)
+          <input
+            className={field}
+            type="number"
+            required
+            min="0.01"
+            max={(available / 100).toFixed(2)}
+            step="0.01"
+            value={amount}
+            onChange={(event) => setAmount(event.target.value)}
+          />
+        </label>
+        <label className="grid gap-1.5 font-medium">
+          Motif
+          <input
+            className={field}
+            required
+            maxLength={500}
+            value={reason}
+            onChange={(event) => setReason(event.target.value)}
+          />
+        </label>
+        <label className="grid gap-1.5 font-medium">
+          Remis à, si ce n’est pas l’acheteur (facultatif)
+          <input
+            className={field}
+            maxLength={120}
+            value={handedTo}
+            onChange={(event) => setHandedTo(event.target.value)}
+          />
+        </label>
+        {order.refundPending && (
+          <label className="flex min-h-11 items-center gap-2">
+            <input
+              type="checkbox"
+              checked={closes}
+              onChange={(event) => setCloses(event.target.checked)}
+            />
+            Rien d’autre ne sera rendu sur cette commande
+          </label>
+        )}
+      </fieldset>
+      {error && (
+        <p role="alert" className="text-destructive">
+          {error}
+        </p>
+      )}
+    </PaymentSheet>
+  );
+}
+
+function RefundRow({ orderId, refund }: { orderId: string; refund: Refund }) {
+  const [correcting, setCorrecting] = useState(false);
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState("");
+  const cancel = useCancelRefund(orderId);
+  // L'API refuse après le jour même : inutile de proposer le bouton
+  const today = shopDay.format(new Date(refund.refundedAt)) === shopDay.format(new Date());
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    try {
+      await cancel.mutateAsync({ refundId: refund.id, reason: reason.trim() });
+      toast.success("Écriture annulée");
+    } catch (cause) {
+      setError(message(cause));
+    }
+  }
+
+  return (
+    <li className="space-y-2 py-3">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="break-words font-medium">{refund.reason}</p>
+          <p className="text-xs text-muted-foreground">
+            {formatDate(refund.refundedAt, "d MMM yyyy · HH:mm")}
+            {refund.handedTo && ` · remis à ${refund.handedTo}`}
+          </p>
+          {refund.voidedAt && (
+            <p className="break-words text-xs text-muted-foreground">
+              Écriture annulée : {refund.voidReason}
+            </p>
+          )}
+        </div>
+        <span
+          className={`shrink-0 font-medium tabular-nums ${refund.voidedAt ? "line-through" : ""}`}
+        >
+          − {formatPrice(refund.amount)}
+        </span>
+      </div>
+      {!refund.voidedAt && today && !correcting && (
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-11 rounded-full"
+          onClick={() => setCorrecting(true)}
+        >
+          Annuler l’écriture
+        </Button>
+      )}
+      {!refund.voidedAt && correcting && (
+        <form onSubmit={submit} className="grid gap-2">
+          <label className="grid gap-1.5 text-sm font-medium">
+            Pourquoi annuler cette écriture ?
+            <input
+              className={field}
+              required
+              maxLength={500}
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+              disabled={cancel.isPending}
+            />
+          </label>
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" className="min-h-11 rounded-full" disabled={cancel.isPending}>
+              Confirmer
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11 rounded-full"
+              onClick={() => setCorrecting(false)}
+              disabled={cancel.isPending}
+            >
+              Garder l’écriture
+            </Button>
+          </div>
+          {error && (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          )}
+        </form>
+      )}
+    </li>
+  );
+}
+
+export function OrderRefunds({ order }: { readonly order: Order }) {
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const refunds = useOrderRefunds(order.id);
+  const canRefund =
+    (order.status === "DELIVERED" || order.status === "CANCELLED") &&
+    refundableCents(order) > 0;
+  const rows = refunds.data ?? [];
+
+  if (!canRefund && rows.length === 0 && !refunds.isError) return null;
+
+  return (
+    <div className="space-y-2 border-t pt-3">
+      {order.refundPending && (
+        <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm font-medium">
+          À rembourser · {formatPrice(refundableCents(order) / 100)}
+        </p>
+      )}
+      {(order.refundedAmount ?? 0) > 0 && (
+        <p className="text-sm font-medium">
+          Remboursé · {formatPrice(order.refundedAmount)}
+        </p>
+      )}
+      {canRefund && (
+        <Button
+          ref={trigger}
+          type="button"
+          variant="outline"
+          className="min-h-11 rounded-full"
+          onClick={() => setOpen(true)}
+        >
+          Rembourser
+        </Button>
+      )}
+      {refunds.isError && (
+        <p role="alert" className="text-sm text-destructive">
+          Les remboursements sont indisponibles.
+        </p>
+      )}
+      {rows.length > 0 && (
+        <ul aria-label="Remboursements" className="divide-y">
+          {rows.map((refund) => (
+            <RefundRow key={refund.id} orderId={order.id} refund={refund} />
+          ))}
+        </ul>
+      )}
+      {open && (
+        <RefundDialog order={order} triggerRef={trigger} onClose={() => setOpen(false)} />
+      )}
+    </div>
+  );
+}

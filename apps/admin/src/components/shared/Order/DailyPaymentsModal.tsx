@@ -38,6 +38,9 @@ function PaymentJournal({ data }: { data: DailyPaymentsSummary }) {
       <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {[
           { label: "Total encaissé", amount: formatPrice(data.totalCollected) },
+          { label: "Remboursé", amount: formatPrice(data.totalRefunded) },
+          { label: "Net", amount: formatPrice(data.netCollected) },
+          { label: "Net en espèces", amount: formatPrice(data.netCash) },
           {
             label: "Commandes payées",
             amount: formatPrice(data.fullyPaid),
@@ -96,6 +99,7 @@ function PaymentJournal({ data }: { data: DailyPaymentsSummary }) {
                 </span>
                 <span className="break-words text-xs text-muted-foreground">
                   {order.orderNumber}
+                  {order.status === "CANCELLED" && " · annulée"}
                 </span>
               </Link>
               <span className="col-start-1 row-start-3 text-xs text-muted-foreground sm:col-start-3 sm:row-start-1 sm:text-sm">
@@ -104,6 +108,35 @@ function PaymentJournal({ data }: { data: DailyPaymentsSummary }) {
               </span>
               <span className="col-start-2 row-start-1 self-center whitespace-nowrap text-right font-semibold tabular-nums sm:col-start-4">
                 {formatPrice(payment.amount)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {data.refunds.length > 0 && (
+        <ul
+          aria-label="Remboursements du jour"
+          className="divide-y rounded-xl border bg-card"
+        >
+          {data.refunds.map((refund) => (
+            <li key={refund.id} className="flex items-start justify-between gap-3 px-3 py-2">
+              <Link
+                href={`/orders/${refund.orderId}`}
+                className="flex min-h-11 min-w-0 flex-col justify-center rounded-md hover:underline"
+              >
+                <span className="break-words font-medium">
+                  {refund.customerName}
+                </span>
+                <span className="break-words text-xs text-muted-foreground">
+                  {receiptTime.format(new Date(refund.refundedAt))} · Remboursement ·{" "}
+                  {refund.orderNumber} · {refund.reason}
+                  {refund.voidedAt && " · écriture annulée"}
+                </span>
+              </Link>
+              <span
+                className={`self-center whitespace-nowrap font-semibold tabular-nums ${refund.voidedAt ? "line-through" : ""}`}
+              >
+                − {formatPrice(refund.amount)}
               </span>
             </li>
           ))}

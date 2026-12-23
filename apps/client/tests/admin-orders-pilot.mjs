@@ -148,6 +148,9 @@ try {
   };
   const journal = {
     date: "2026-12-09", totalCollected: 125.5, fullyPaid: 0, partiallyPaid: 125.5, totalOrders: 1,
+    totalRefunded: 10, netCollected: 115.5, netCash: 70,
+    refunds: [{ id: "refund", orderId: "pilot", orderNumber: order.orderNumber, customerName: order.customerName,
+      amount: 10, reason: "Geste commercial", refundedAt: "2026-12-09T11:00:00Z", voidedAt: null }],
     orders: [{ ...order, paymentLabel: "Partiellement payé", paymentHistory: [
       { id: "deposit", amount: 80, paidAt: "2026-12-09T09:00:00Z", paymentType: "DEPOSIT", paymentMethod: "CASH" },
       { id: "card", amount: 45.5, paidAt: "2026-12-09T10:00:00Z", paymentType: "PAYMENT", paymentMethod: "CARD" },
@@ -285,6 +288,7 @@ try {
       return route.fulfill({ json: {} });
     }
     if (url.pathname.endsWith("/admin/dashboard/stats")) return route.fulfill({ json: stats });
+    if (url.pathname.endsWith("/refunds")) return route.fulfill({ json: [] });
     if (url.pathname.endsWith("/admin/orders/daily-payments")) {
       paymentJournalLoads++;
       if (url.searchParams.get("date") !== journal.date) return route.fulfill({ status: 400, json: { message: "Date incorrecte" } });
@@ -1139,6 +1143,11 @@ try {
   // Préparation commencée : aucun choix par défaut, la confirmation attend
   await expect(cancellation.getByRole("button", { name: "Confirmer l’annulation" })).toBeDisabled();
   await cancellation.getByRole("radio", { name: "Remettre en stock" }).check();
+  // De l'argent a été reçu : son sort et un motif sont exigés
+  await expect(cancellation).toContainText("110,000 TND ont été encaissés");
+  await expect(cancellation.getByRole("button", { name: "Confirmer l’annulation" })).toBeDisabled();
+  await cancellation.getByRole("radio", { name: "À rembourser plus tard" }).check();
+  await cancellation.getByRole("textbox", { name: "Motif" }).fill("Cliente absente");
   await capture(page, "annulation-commande-mobile.png");
   await cancellation.getByRole("button", { name: "Confirmer l’annulation" }).dblclick();
   await expect(cancellation).toBeHidden();
@@ -1148,7 +1157,8 @@ try {
   await expect(statusSection.locator('[aria-current="step"]')).toContainText("Annulation demandée par la cliente");
   expect(statusRequests).toEqual([
     { status: "PREPARING", notes: "Préparer avant 16 h" },
-    { status: "CANCELLED", notes: "Annulation demandée par la cliente", stockDisposition: "RETURN" },
+    { status: "CANCELLED", notes: "Annulation demandée par la cliente", stockDisposition: "RETURN",
+      refundChoice: "LATER", refundReason: "Cliente absente" },
   ]);
 
   await page.setViewportSize({ width: 1280, height: 1000 });
