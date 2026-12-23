@@ -3,7 +3,8 @@ import Link from "next/link";
 import { LegalPage, LegalSection } from "@/components/ui/legal-page";
 
 export const metadata: Metadata = {
-  title: "Livraison | Boura",
+  title: "Livraison",
+  alternates: { canonical: "/livraison" },
   description:
     "Zones, délais, créneaux et frais de livraison de fleurs et bouquets à Djerba — Boura.",
   robots: { index: true, follow: true },

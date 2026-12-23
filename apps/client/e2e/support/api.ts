@@ -170,58 +170,79 @@ export interface MockApi {
   shopInfo: Record<string, string>;
 }
 
+export const SHOP_INFO: Record<string, string> = {
+  phone: "+216 27 273 760",
+  email: "contact@boura.tn",
+  address: "Midoun Center, Midoun\nDjerba, Tunisie",
+  hours: "Lundi - Samedi : 9h - 18h\nDimanche : 10h - 18h",
+  instagram: "https://www.instagram.com/boura_by_cha",
+  facebook: "https://www.facebook.com/EntretienJardinVentePlanteDecor",
+};
+
+/**
+ * Ce que l'API répond aux lectures. `undefined` : la simulation ne connaît pas
+ * cet appel. Sert au navigateur (interception) et au serveur Next.js (server.ts).
+ */
+export function readApi(url: URL, shopInfo = SHOP_INFO): { status: number; body: unknown } | undefined {
+  const path = url.pathname.replace(/^\/api/, "");
+  const ok = (body: unknown) => ({ status: 200, body });
+  const notFound = { status: 404, body: { statusCode: 404, message: "Bouquet introuvable", error: "Not Found" } };
+
+  if (path === "/bouquets/featured") return ok(BOUQUETS.filter((b) => b.isFeatured));
+  if (path === "/bouquets/facets") return ok(FACETS);
+  if (path === "/bouquets") {
+    const query = url.searchParams;
+    const deliverableOnly = query.get("deliverableToday") === "true";
+    const colors = query.getAll("colors[]");
+    const categories = query.getAll("categories[]");
+    const data = BOUQUETS.filter(
+      (b) =>
+        (!deliverableOnly || b.deliverableToday) &&
+        (colors.length === 0 || hasColor(b, colors)) &&
+        (categories.length === 0 || categories.includes(b.categoryId)),
+    );
+    return ok({
+      data,
+      pagination: { page: 1, limit: data.length, total: data.length, totalPages: 1, hasMore: false },
+    });
+  }
+  if (path.startsWith("/bouquets/slug/")) {
+    const slug = path.split("/").pop();
+    // Une panne de l'API, à distinguer d'un bouquet inconnu
+    if (slug === "panne") return { status: 500, body: {} };
+    const found = BOUQUETS.find((b) => b.slug === slug);
+    if (!found) return notFound;
+    // The page of one bouquet also carries its category and colours; the list does not
+    return ok({
+      ...found,
+      category: CATEGORIES.find((c) => c.id === found.categoryId),
+      colors: COLORS.filter((color) => hasColor(found, [color.slug])),
+    });
+  }
+  if (path === "/categories") return ok(CATEGORIES);
+  if (path === "/delivery-zones") return ok(ZONES);
+  if (path === "/shop-info") return ok(shopInfo);
+  if (path === "/settings") return ok({ newBadgeDays: 30 });
+  return undefined;
+}
+
 export async function mockApi(page: Page): Promise<MockApi> {
   const api: MockApi = {
     createdOrders: [],
     unhandled: [],
-    shopInfo: {
-      phone: "+216 27 273 760",
-      email: "contact@boura.tn",
-      address: "Midoun Center, Midoun\nDjerba, Tunisie",
-      hours: "Lundi - Samedi : 9h - 18h\nDimanche : 10h - 18h",
-      instagram: "https://www.instagram.com/boura_by_cha",
-      facebook: "https://www.facebook.com/EntretienJardinVentePlanteDecor",
-    },
+    shopInfo: { ...SHOP_INFO },
   };
   let lastOrder = SAMPLE_ORDER;
 
   await page.route(`${MOCK_API_URL}/**`, async (route: Route) => {
     const request = route.request();
-    const path = new URL(request.url()).pathname.replace(/^\/api/, "");
+    const url = new URL(request.url());
+    const path = url.pathname.replace(/^\/api/, "");
     const key = `${request.method()} ${path}`;
     const json = (body: unknown, status = 200) => route.fulfill({ status, json: body });
 
-    if (key === "GET /bouquets/featured") return json(BOUQUETS.filter((b) => b.isFeatured));
-    if (key === "GET /bouquets/facets") return json(FACETS);
-    if (key === "GET /bouquets") {
-      const query = new URL(request.url()).searchParams;
-      const deliverableOnly = query.get("deliverableToday") === "true";
-      const colors = query.getAll("colors[]");
-      const data = BOUQUETS.filter(
-        (b) =>
-          (!deliverableOnly || b.deliverableToday) && (colors.length === 0 || hasColor(b, colors)),
-      );
-      return json({
-        data,
-        pagination: { page: 1, limit: data.length, total: data.length, totalPages: 1, hasMore: false },
-      });
-    }
-    if (path.startsWith("/bouquets/slug/") && request.method() === "GET") {
-      const found = BOUQUETS.find((b) => b.slug === path.split("/").pop());
-      // The page of one bouquet also carries its category and colours; the list does not
-      const detail = found && {
-        ...found,
-        category: CATEGORIES.find((c) => c.id === found.categoryId),
-        colors: COLORS.filter((color) => hasColor(found, [color.slug])),
-      };
-      return detail
-        ? json(detail)
-        : json({ statusCode: 404, message: "Bouquet introuvable", error: "Not Found" }, 404);
-    }
-    if (key === "GET /categories") return json(CATEGORIES);
-    if (key === "GET /delivery-zones") return json(ZONES);
-    if (key === "GET /shop-info") return json(api.shopInfo);
-    if (key === "GET /settings") return json({ newBadgeDays: 30 });
+    const read = request.method() === "GET" ? readApi(url, api.shopInfo) : undefined;
+    if (read) return json(read.body, read.status);
     if (key === "POST /orders") {
       const dto = request.postDataJSON() as CreateOrderDTO;
       api.createdOrders.push(dto);

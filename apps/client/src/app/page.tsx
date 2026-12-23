@@ -3,12 +3,20 @@ import { FeaturedBouquets } from "@/components/home/featured-bouquets";
 import { QuickCategories } from "@/components/quick-categories";
 import { Container, Section } from "@/components/ui/container";
 import { Reveal } from "@/components/ui/reveal";
+import { bouquetKeys } from "@/lib/api/bouquet-keys";
+import { fetchFeaturedBouquets, fetchSettings, fetchShopInfo, readAt } from "@/lib/api/server";
 import { ORDERING_ENABLED } from "@/lib/features";
+import { jsonLd } from "@/lib/json-ld";
+import { SeedQueries } from "@/lib/seed-queries";
+import { SITE_URL } from "@/lib/seo";
+import type { ShopInfo } from "@/lib/site";
 import { ArrowRight, BadgeCheck, HandHeart, Truck } from "lucide-react";
+import type { Metadata } from "next";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import Image from "next/image";
 import Link from "next/link";
+import { connection } from "next/server";
 
 // The photo the home page has always opened on. A local file in
 // public/images/ takes over as soon as it is dropped there.
@@ -72,52 +80,47 @@ const STEPS = ORDERING_ENABLED
       },
     ];
 
-const jsonLd = {
-  "@context": "https://schema.org",
-  "@type": "LocalBusiness",
-  name: "Boura",
-  image: "https://boura.tn/logo.png",
-  "@id": "https://boura.tn",
-  url: "https://boura.tn",
-  telephone: "+216-27-273-760",
-  priceRange: "$$",
-  address: {
-    "@type": "PostalAddress",
-    addressCountry: "TN",
-    addressRegion: "Tunisie",
-  },
-  geo: {
-    "@type": "GeoCoordinates",
-    latitude: 36.8065,
-    longitude: 10.1815,
-  },
-  openingHoursSpecification: [
-    {
-      "@type": "OpeningHoursSpecification",
-      dayOfWeek: [
-        "Monday",
-        "Tuesday",
-        "Wednesday",
-        "Thursday",
-        "Friday",
-        "Saturday",
-      ],
-      opens: "09:00",
-      closes: "18:00",
-    },
-  ],
-  sameAs: [
-    "https://www.facebook.com/EntretienJardinVentePlanteDecor",
-    "https://www.instagram.com/boura_by_cha",
-  ],
-};
+export const metadata: Metadata = { alternates: { canonical: "/" } };
 
-export default function HomePage() {
+// Sans coordonnées ni horaires structurés tant que la boutique ne les a pas
+// validés : des valeurs fausses seraient reprises par les moteurs de recherche
+function localBusiness(shop: ShopInfo) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "Florist",
+    name: "Boura",
+    image: `${SITE_URL}/web-app-manifest-512x512.png`,
+    logo: `${SITE_URL}/logo.svg`,
+    "@id": SITE_URL,
+    url: SITE_URL,
+    telephone: shop.phone,
+    email: shop.email,
+    priceRange: "$$",
+    address: {
+      "@type": "PostalAddress",
+      streetAddress: shop.address.replace(/\s*\n\s*/g, ", "),
+      addressLocality: "Djerba",
+      addressCountry: "TN",
+    },
+    sameAs: [shop.facebook, shop.instagram],
+  };
+}
+
+export default async function HomePage() {
+  // Rendu à chaque visite : les bouquets mis en avant viennent de l'API
+  await connection();
+  // En cas de panne, le navigateur réessaie : l'accueil reste affiché
+  const [featured, settings, shop] = await Promise.all([
+    fetchFeaturedBouquets().catch(() => undefined),
+    fetchSettings().catch(() => undefined),
+    fetchShopInfo(),
+  ]);
+
   return (
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={jsonLd(localBusiness(shop))}
       />
 
       <Container className="pt-7">
@@ -201,7 +204,15 @@ export default function HomePage() {
         </Reveal>
 
         <Reveal>
-          <FeaturedBouquets />
+          <SeedQueries
+            at={readAt()}
+            entries={[
+              [bouquetKeys.featured(), featured],
+              [["settings"], settings],
+            ]}
+          >
+            <FeaturedBouquets />
+          </SeedQueries>
         </Reveal>
       </Section>
 

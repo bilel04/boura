@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { DataExportDownload } from "./data-export-download";
 
 export const metadata: Metadata = {
-  title: "Télécharger mes données | Boura",
+  title: "Télécharger mes données",
+  alternates: { canonical: "/politique-de-confidentialite/export" },
   robots: { index: false, follow: false },
 };
 
