@@ -49,7 +49,7 @@ for (const [method, path] of [
   ["DELETE", `/delivery-zones/${anyId}`],
   ["GET", "/admin/orders"],
 ]) {
-  await check(`${method} ${path.replace(anyId, ":id")} refusé sans jeton`, async () =>
+  await check(`${method} ${path.replace(anyId, ":id")} refusé sans session`, async () =>
     expectStatus(
       await call(`${api}${path}`, {
         method,
