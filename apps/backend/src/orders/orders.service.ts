@@ -78,7 +78,7 @@ function createStatusEvent(status: OrderStatus, notes?: string): OrderStatusEven
     ...(note ? { note } : {}),
   };
 }
-import { restoreRestockedBouquets } from '../bouquets/restock';
+import { syncBouquetStock } from '../bouquets/stock-status';
 import { uniqueBouquetSlug } from '../bouquets/unique-slug';
 
 // `reference_type` des mouvements de stock liés à une commande
@@ -286,7 +286,8 @@ export class OrdersService {
         deliveryDate: new Date(createOrderDto.deliveryDate),
         deliveryTime: createOrderDto.deliveryTime,
         deliveryNotes: createOrderDto.deliveryNotes,
-        deliveryZone: createOrderDto.deliveryZone,
+        // Colonne obligatoire : un retrait au magasin n'a pas de zone
+        deliveryZone: createOrderDto.deliveryZone ?? '',
         deliveryPrice,
         totalAmount,
         finalAmount: totalAmount + deliveryPrice,
@@ -309,7 +310,7 @@ export class OrdersService {
           customerName: order.customerName,
           totalAmount: order.totalAmount,
           itemCount: createOrderDto.items?.length ?? 0,
-          deliveryZone: order.deliveryZone ?? DeliveryType.MAGASIN,
+          deliveryZone: order.deliveryZone || DeliveryType.MAGASIN,
         }),
       );
 
@@ -642,8 +643,6 @@ export class OrdersService {
     order: Order,
     manager: EntityManager,
   ): Promise<void> {
-    let affectedBouquetIds: string[] = [];
-
     // ── 1. Charger la commande avec ses items ──────────────────────────────
     const fullOrder = await manager.findOne(Order, {
       where: { id: order.id },
@@ -739,7 +738,6 @@ export class OrdersService {
     await manager.insert(StockMovement, movements);
 
     // ── 7. Émettre LOW_STOCK en mémoire — 0 requête supplémentaire ─────────
-    const lowStockProductIds: string[] = [];
     for (const product of products) {
       const deducted = deductions.get(product.id) ?? 0;
       const newQty = Math.max(0, product.stockQuantity - deducted);
@@ -754,33 +752,13 @@ export class OrdersService {
           }),
         );
       }
-      if (newQty < product.stockAlertThreshold) {
-        lowStockProductIds.push(product.id);
-      }
     }
 
-    // ── 8. Masquer les bouquets contenant un produit strictement sous seuil ─
-    if (lowStockProductIds.length > 0) {
-      const rows = await manager.query<{ bouquet_id: string }[]>(
-        `SELECT DISTINCT bouquet_id
-         FROM bouquet_compositions
-         WHERE product_id = ANY($1::uuid[])`,
-        [lowStockProductIds],
-      );
-      affectedBouquetIds = rows.map((r) => r.bouquet_id);
-      if (affectedBouquetIds.length > 0) {
-        await manager.query(
-          `UPDATE bouquets
-           SET is_featured = false, status = 'out_of_stock'
-           WHERE id = ANY($1::uuid[]) AND status <> 'retired'`,
-          [affectedBouquetIds],
-        );
-      }
-    }
-
-    if (affectedBouquetIds.length > 0) {
+    // ── 8. Accorder le statut des bouquets au stock restant ────────────────
+    const { soldOut } = await syncBouquetStock(manager, { productIds });
+    if (soldOut > 0) {
       this.logger.log(
-        `${affectedBouquetIds.length} bouquet(s) masqués (out_of_stock) suite au stock bas — commande ${order.orderNumber}`,
+        `${soldOut} bouquet(s) masqués (out_of_stock) suite au stock bas — commande ${order.orderNumber}`,
       );
     }
 
@@ -831,7 +809,7 @@ export class OrdersService {
       });
     }
 
-    await restoreRestockedBouquets(manager, products.map((product) => product.id));
+    await syncBouquetStock(manager, { productIds: products.map((product) => product.id) });
   }
 
   async createWalkIn(

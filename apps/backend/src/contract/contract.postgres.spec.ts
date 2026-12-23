@@ -170,6 +170,19 @@ postgres('Contrat : réponses réelles sur PostgreSQL', () => {
     await call('GET', '/admin/products/{id}', { params: { id: product.id } });
     await call('GET', '/admin/products/{id}/movements', { params: { id: scarce.id } });
 
+    // Retour au-dessus du seuil : un bouquet en rupture ne se commande pas en ligne, et
+    // les ventes qui suivent repassent sous le seuil (alerte)
+    await call('PATCH', '/admin/products/{id}/stock', {
+      params: { id: scarce.id }, body: { quantity: 2, operation: 'ADD', reason: 'Arrivage' },
+    });
+    // Ni prix saisi ni composition : la réponse n'a pas de prix à donner
+    const unpriced = await call('POST', '/admin/bouquets', {
+      body: { categoryId: category.id, name: 'Sans prix', description: 'Prix donné en boutique', isFeatured: true },
+    });
+    await call('GET', '/admin/bouquets/search', { query: '?q=Sans' });
+    await call('GET', '/bouquets/slug/{slug}', { anonymous: true, params: { slug: unpriced.slug } });
+    await call('GET', '/bouquets/{id}/price', { anonymous: true, params: { id: unpriced.id } });
+
     // ── Commandes ──
     const customer = { customerName: 'Amal Test', customerPhone: '22123456', deliveryDate: '2030-01-15' };
     const delivery = { deliveryType: 'LIVRAISON', deliveryZone: 'Midoun', deliveryAddress: '1 rue des Roses' };
@@ -182,6 +195,11 @@ postgres('Contrat : réponses réelles sur PostgreSQL', () => {
     const online = await call('POST', '/orders', {
       anonymous: true,
       body: { ...customer, ...delivery, customerEmail: 'amal@boura.test', items: [line, custom] },
+    });
+    // Retrait au magasin, comme l'envoie le site : ni zone ni adresse
+    await call('POST', '/orders', {
+      anonymous: true,
+      body: { ...customer, deliveryType: 'MAGASIN', customerEmail: 'retrait@boura.test', items: [line] },
     });
     const draft = await call('POST', '/admin/orders/draft', {
       body: { ...customer, ...delivery, orderSource: 'PHONE', notes: 'Cliente fidèle' },
