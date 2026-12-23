@@ -11,7 +11,7 @@
     "start:dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/main",
-    "lint": "eslint \"{src,test}/**/*.ts\" --max-warnings=121",
+    "lint": "eslint \"{src,test}/**/*.ts\" --max-warnings=117",
     "test": "jest",
     "test:watch": "jest --watch",
     "test:cov": "jest --coverage",

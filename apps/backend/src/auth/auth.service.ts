@@ -59,7 +59,10 @@ export class AuthService {
     };
   }
 
-  async changePassword(userId: string, dto: ChangePasswordDto): Promise<void> {
+  async changePassword(
+    userId: string,
+    dto: ChangePasswordDto,
+  ): Promise<RefreshResponseDto> {
     const user = await this.usersRepository.findOne({ where: { id: userId } });
 
     if (!user) throw new UnauthorizedException('Utilisateur introuvable');
@@ -68,8 +71,21 @@ export class AuthService {
     if (!isValid) throw new BadRequestException('Mot de passe actuel incorrect');
 
     const passwordHash = await bcrypt.hash(dto.newPassword, 10);
-    await this.usersRepository.update(userId, { passwordHash, mustChangePassword: false });
+    await this.usersRepository.update(userId, {
+      passwordHash,
+      mustChangePassword: false,
+      tokenVersion: () => 'token_version + 1',
+    });
     this.logger.log(`Mot de passe changé: ${user.email}`);
+
+    // La session courante reçoit de nouveaux jetons ; toutes les autres tombent
+    const updated = await this.usersRepository.findOneOrFail({
+      where: { id: userId },
+    });
+    return {
+      accessToken: this.generateAccessToken(updated),
+      refreshToken: this.generateRefreshToken(updated),
+    };
   }
 
   async refreshToken(oldRefreshToken: string): Promise<RefreshResponseDto> {
@@ -80,6 +96,10 @@ export class AuthService {
         secret: this.configService.get('REFRESH_TOKEN_SECRET'),
       });
     } catch {
+      throw new UnauthorizedException('Refresh token invalide');
+    }
+
+    if (payload.typ !== 'refresh') {
       throw new UnauthorizedException('Refresh token invalide');
     }
 
@@ -96,14 +116,12 @@ export class AuthService {
     if (!user) {
       throw new UnauthorizedException('Utilisateur introuvable');
     }
+    if (payload.ver !== user.tokenVersion) {
+      throw new UnauthorizedException('Refresh token révoqué');
+    }
 
     // Blacklist old refresh token for the remainder of its lifetime
-    if (payload.exp) {
-      const ttl = payload.exp - Math.floor(Date.now() / 1000);
-      if (ttl > 0) {
-        await this.redisService.set(`blacklist:${payload.jti}`, 1, ttl);
-      }
-    }
+    await this.revoke(payload);
 
     return {
       accessToken: this.generateAccessToken(user),
@@ -111,19 +129,32 @@ export class AuthService {
     };
   }
 
-  async logout(accessToken: string): Promise<void> {
-    let payload: JwtPayload;
-
-    try {
-      payload = this.jwtService.verify<JwtPayload>(accessToken, {
-        secret: this.configService.get('JWT_SECRET'),
-      });
-    } catch {
-      return; // Expiré ou signature invalide — rien à blacklister
+  /** Révoque les deux jetons de la session, sans toucher aux autres. */
+  async logout(
+    userId: string,
+    accessToken: string,
+    refreshToken?: string,
+  ): Promise<void> {
+    const tokens: [string | undefined, string][] = [
+      [accessToken, 'JWT_SECRET'],
+      [refreshToken, 'REFRESH_TOKEN_SECRET'],
+    ];
+    for (const [token, secret] of tokens) {
+      if (!token) continue;
+      let payload: JwtPayload;
+      try {
+        payload = this.jwtService.verify<JwtPayload>(token, {
+          secret: this.configService.get(secret),
+        });
+      } catch {
+        continue; // Expiré ou signature invalide : rien à révoquer
+      }
+      if (payload.sub === userId) await this.revoke(payload);
     }
+  }
 
-    if (!payload?.jti || !payload?.exp) return;
-
+  private async revoke(payload: JwtPayload): Promise<void> {
+    if (!payload.jti || !payload.exp) return;
     const ttl = payload.exp - Math.floor(Date.now() / 1000);
     if (ttl > 0) {
       await this.redisService.set(`blacklist:${payload.jti}`, 1, ttl);
@@ -148,6 +179,8 @@ export class AuthService {
       sub: user.id,
       email: user.email,
       role: user.role,
+      typ: 'access',
+      ver: user.tokenVersion,
       jti: randomUUID(),
     };
 
@@ -162,12 +195,14 @@ export class AuthService {
       sub: user.id,
       email: user.email,
       role: user.role,
+      typ: 'refresh',
+      ver: user.tokenVersion,
       jti: randomUUID(),
     };
 
     return this.jwtService.sign(payload, {
       secret: this.configService.get('REFRESH_TOKEN_SECRET'),
-      expiresIn: this.configService.get('REFRESH_TOKEN_EXPIRATION') || '7d',
+      expiresIn: this.configService.get('REFRESH_TOKEN_EXPIRATION') || '24h',
     });
   }
 }

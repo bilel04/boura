@@ -21,6 +21,7 @@ function makeUser(overrides: Partial<User> = {}): User {
     role: Role.ADMIN,
     passwordHash: '$2b$10$hashedpassword',
     isActive: true,
+    tokenVersion: 0,
     lastLoginAt: new Date(),
     createdAt: new Date(),
     updatedAt: new Date(),
@@ -141,7 +142,7 @@ describe('AuthService', () => {
     it('returns both accessToken and refreshToken (rotation)', async () => {
       mockJwtService.verify.mockReturnValue({
         sub: 'user-uuid', email: 'test@example.com', role: Role.ADMIN,
-        jti: REFRESH_JTI, exp: FUTURE_EXP,
+        typ: 'refresh', ver: 0, jti: REFRESH_JTI, exp: FUTURE_EXP,
       });
       mockRedisService.exists.mockResolvedValue(false);
       mockUsersRepository.findOne.mockResolvedValue(makeUser());
@@ -160,7 +161,7 @@ describe('AuthService', () => {
     it('blacklists the old refresh token in Redis after rotation', async () => {
       mockJwtService.verify.mockReturnValue({
         sub: 'user-uuid', email: 'test@example.com', role: Role.ADMIN,
-        jti: REFRESH_JTI, exp: FUTURE_EXP,
+        typ: 'refresh', ver: 0, jti: REFRESH_JTI, exp: FUTURE_EXP,
       });
       mockRedisService.exists.mockResolvedValue(false);
       mockUsersRepository.findOne.mockResolvedValue(makeUser());
@@ -180,7 +181,7 @@ describe('AuthService', () => {
     it('rejects an already-blacklisted refresh token', async () => {
       mockJwtService.verify.mockReturnValue({
         sub: 'user-uuid', email: 'test@example.com', role: Role.ADMIN,
-        jti: REFRESH_JTI, exp: FUTURE_EXP,
+        typ: 'refresh', ver: 0, jti: REFRESH_JTI, exp: FUTURE_EXP,
       });
       mockRedisService.exists.mockResolvedValue(true); // already blacklisted
 
@@ -194,7 +195,7 @@ describe('AuthService', () => {
     it('rejects when the user no longer exists', async () => {
       mockJwtService.verify.mockReturnValue({
         sub: 'user-uuid', email: 'test@example.com', role: Role.ADMIN,
-        jti: REFRESH_JTI, exp: FUTURE_EXP,
+        typ: 'refresh', ver: 0, jti: REFRESH_JTI, exp: FUTURE_EXP,
       });
       mockRedisService.exists.mockResolvedValue(false);
       mockUsersRepository.findOne.mockResolvedValue(null);
@@ -215,7 +216,7 @@ describe('AuthService', () => {
     it('does not write to Redis if token is already expired (ttl <= 0)', async () => {
       mockJwtService.verify.mockReturnValue({
         sub: 'user-uuid', email: 'test@example.com', role: Role.ADMIN,
-        jti: REFRESH_JTI, exp: PAST_EXP,
+        typ: 'refresh', ver: 0, jti: REFRESH_JTI, exp: PAST_EXP,
       });
       mockRedisService.exists.mockResolvedValue(false);
       mockUsersRepository.findOne.mockResolvedValue(makeUser());
@@ -236,7 +237,7 @@ describe('AuthService', () => {
         jti: ACCESS_JTI, exp: FUTURE_EXP,
       });
 
-      await service.logout('valid-access-token');
+      await service.logout('user-uuid', 'valid-access-token');
 
       expect(mockRedisService.set).toHaveBeenCalledWith(
         `blacklist:${ACCESS_JTI}`,
@@ -250,7 +251,7 @@ describe('AuthService', () => {
     it('is a no-op when the token has no jti', async () => {
       mockJwtService.verify.mockReturnValue({ sub: 'user-uuid', exp: FUTURE_EXP });
 
-      await service.logout('token-without-jti');
+      await service.logout('user-uuid', 'token-without-jti');
 
       expect(mockRedisService.set).not.toHaveBeenCalled();
     });
@@ -258,7 +259,7 @@ describe('AuthService', () => {
     it('is a no-op when the token has no exp', async () => {
       mockJwtService.verify.mockReturnValue({ sub: 'user-uuid', jti: ACCESS_JTI });
 
-      await service.logout('token-without-exp');
+      await service.logout('user-uuid', 'token-without-exp');
 
       expect(mockRedisService.set).not.toHaveBeenCalled();
     });
@@ -268,7 +269,7 @@ describe('AuthService', () => {
         throw new Error('jwt expired');
       });
 
-      await service.logout('already-expired-token');
+      await service.logout('user-uuid', 'already-expired-token');
 
       expect(mockRedisService.set).not.toHaveBeenCalled();
     });
@@ -278,14 +279,14 @@ describe('AuthService', () => {
         throw new Error('invalid signature');
       });
 
-      await expect(service.logout('forged-token')).resolves.not.toThrow();
+      await expect(service.logout('user-uuid', 'forged-token')).resolves.not.toThrow();
       expect(mockRedisService.set).not.toHaveBeenCalled();
     });
 
     it('is a no-op when the token is malformed (verify throws)', async () => {
       mockJwtService.verify.mockImplementation(() => { throw new Error('bad token'); });
 
-      await expect(service.logout('malformed')).resolves.not.toThrow();
+      await expect(service.logout('user-uuid', 'malformed')).resolves.not.toThrow();
       expect(mockRedisService.set).not.toHaveBeenCalled();
     });
   });

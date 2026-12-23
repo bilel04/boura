@@ -13,6 +13,7 @@ import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import { RefreshTokenDto } from './dto/refresh-token.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
+import { LogoutDto } from './dto/logout.dto';
 import { AuthResponseDto, RefreshResponseDto } from './dto/auth-response.dto';
 import { Public } from './decorators/public.decorator';
 import { CurrentUser } from './decorators/current-user.decorator';
@@ -48,10 +49,14 @@ export class AuthController {
   @Post('logout')
   @AnyAuthenticated()
   @HttpCode(HttpStatus.OK)
-  async logout(@Req() req: Request): Promise<{ message: string }> {
+  async logout(
+    @CurrentUser() user: User,
+    @Req() req: Request,
+    @Body() dto: LogoutDto,
+  ): Promise<{ message: string }> {
     const token = req.headers['authorization']?.split(' ')[1];
     if (token) {
-      await this.authService.logout(token);
+      await this.authService.logout(user.id, token, dto.refreshToken);
     }
     return { message: 'Logged out successfully' };
   }
@@ -62,8 +67,8 @@ export class AuthController {
   async changePassword(
     @CurrentUser() user: User,
     @Body() dto: ChangePasswordDto,
-  ): Promise<{ message: string }> {
-    await this.authService.changePassword(user.id, dto);
-    return { message: 'Mot de passe mis à jour avec succès' };
+  ): Promise<RefreshResponseDto & { message: string }> {
+    const tokens = await this.authService.changePassword(user.id, dto);
+    return { message: 'Mot de passe mis à jour avec succès', ...tokens };
   }
 }

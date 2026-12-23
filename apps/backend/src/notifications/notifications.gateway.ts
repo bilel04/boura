@@ -13,6 +13,10 @@ import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { Notification } from './entities/notification.entity';
 import { Role } from 'src/users/entities/user.entity';
+import {
+  JwtPayload,
+  JwtStrategy,
+} from '../auth/strategies/jwt.strategy';
 
 const ADMINS_ROOM = 'admins';
 
@@ -28,6 +32,7 @@ export class NotificationsGateway
   constructor(
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
+    private readonly jwtStrategy: JwtStrategy,
   ) {}
 
   // ─── Connexion ────────────────────────────────────────────────────────────
@@ -39,11 +44,15 @@ export class NotificationsGateway
         client.handshake.headers?.authorization?.replace('Bearer ', '');
       if (!token) throw new Error('Token manquant');
 
-      const payload = this.jwtService.verify(token);
+      // Mêmes contrôles que sur HTTP : type, révocation, version, rôle en base
+      const user = await this.jwtStrategy.validate(
+        null,
+        this.jwtService.verify<JwtPayload>(token as string),
+      );
 
-      if (payload.role !== Role.ADMIN) throw new Error('Accès refusé');
+      if (user.role !== Role.ADMIN) throw new Error('Accès refusé');
       // Stocker l'adminId sur le socket pour usage ultérieur
-      client.data.adminId = payload.id || payload.sub;
+      client.data.adminId = user.id;
       await client.join(ADMINS_ROOM);
       this.logger.log(`Admin connecté : ${client.data.adminId} (${client.id})`);
     } catch (err) {

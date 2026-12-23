@@ -34,6 +34,13 @@ export function registerSessionUpdate(fn: UpdateFn) {
   }
 }
 
+/** À appeler quand l'API a remplacé les jetons hors du renouvellement. */
+export function forgetCachedToken() {
+  _memToken = null;
+  _pending = null;
+  _sessionPromise = null;
+}
+
 export async function getAccessToken(): Promise<string | null> {
   // Memory cache: set during refresh when update() isn't registered yet
   if (_memToken && Date.now() < _memToken.expires - 30_000) {

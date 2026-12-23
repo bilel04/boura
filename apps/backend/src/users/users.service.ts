@@ -109,7 +109,17 @@ export class UsersService {
       updateData.passwordHash = await bcryptjs.hash(password, 10);
     }
 
-    await this.usersRepository.update(id, updateData);
+    // Mot de passe, rôle, e-mail ou désactivation : les sessions ouvertes tombent
+    const revokesSessions =
+      !!password ||
+      (!!rest.role && rest.role !== user.role) ||
+      (!!rest.email && rest.email !== user.email) ||
+      rest.isActive === false;
+
+    await this.usersRepository.update(id, {
+      ...updateData,
+      ...(revokesSessions && { tokenVersion: () => 'token_version + 1' }),
+    });
 
     return this.findOne(id);
   }
@@ -118,7 +128,10 @@ export class UsersService {
     const user = await this.findOne(id);
 
     // Soft delete: mettre is_active à false
-    await this.usersRepository.update(id, { isActive: false });
+    await this.usersRepository.update(id, {
+      isActive: false,
+      tokenVersion: () => 'token_version + 1',
+    });
 
     return {
       message: `Utilisateur ${user.email} désactivé avec succès`,

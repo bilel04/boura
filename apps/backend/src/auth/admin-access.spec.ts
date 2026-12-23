@@ -36,6 +36,8 @@ import { JwtAuthGuard } from "./guards/jwt-auth.guard";
 import { RolesGuard } from "./guards/roles.guard";
 import { JwtStrategy } from "./strategies/jwt.strategy";
 
+const adminId = randomUUID();
+
 describe("Accès HTTP aux parcours admin", () => {
   const id = randomUUID();
   let app: INestApplication<App>;
@@ -71,7 +73,14 @@ describe("Accès HTTP aux parcours admin", () => {
         },
         {
           provide: getRepositoryToken(User),
-          useValue: { findOne: () => ({ isActive: true }) },
+          useValue: {
+            findOne: ({ where }: { where: { id: string } }) => ({
+              id: where.id,
+              isActive: true,
+              tokenVersion: 0,
+              role: where.id === adminId ? Role.ADMIN : Role.FLEURISTE,
+            }),
+          },
         },
         { provide: RedisService, useValue: { exists: () => false } },
         { provide: BouquetsService, useValue: { findAllAdmin: allow } },
@@ -109,16 +118,10 @@ describe("Accès HTTP aux parcours admin", () => {
     );
     await app.init();
     const jwt = module.get(JwtService);
-    admin = jwt.sign({
-      sub: randomUUID(),
-      role: Role.ADMIN,
-      jti: randomUUID(),
-    });
-    florist = jwt.sign({
-      sub: randomUUID(),
-      role: Role.FLEURISTE,
-      jti: randomUUID(),
-    });
+    const token = (sub: string) =>
+      jwt.sign({ sub, typ: "access", ver: 0, jti: randomUUID() });
+    admin = token(adminId);
+    florist = token(randomUUID());
   });
 
   afterAll(async () => {

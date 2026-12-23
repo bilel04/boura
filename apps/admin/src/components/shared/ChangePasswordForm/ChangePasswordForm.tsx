@@ -4,10 +4,11 @@ import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api/axios";
 import { changePasswordSchema } from "@/schemas/auth.schema";
 import type { ChangePasswordInput } from "@/schemas/auth.schema";
-import { changePassword } from "@/services/account";
+import { changePassword, logout } from "@/services/account";
+import type { SessionTokens } from "@/services/account";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { LoaderCircle, TriangleAlert } from "lucide-react";
-import { signOut, useSession } from "next-auth/react";
+import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -20,6 +21,7 @@ export function ChangePasswordForm() {
   const [saved, setSaved] = useState(false);
   const [checking, setChecking] = useState(false);
   const locked = useRef(false);
+  const newTokens = useRef<SessionTokens | null>(null);
   const {
     register,
     handleSubmit,
@@ -38,6 +40,7 @@ export function ChangePasswordForm() {
     setChecking(true);
     setError("");
     try {
+      if (newTokens.current) await update(newTokens.current);
       const session = await update({ verifyPasswordChange: true });
       if (session?.user.mustChangePassword === false) {
         router.replace("/dashboard");
@@ -56,7 +59,10 @@ export function ChangePasswordForm() {
     locked.current = true;
     setError("");
     try {
-      await changePassword({ currentPassword, newPassword });
+      newTokens.current = await changePassword({
+        currentPassword,
+        newPassword,
+      });
       setSaved(true);
       reset();
       await synchronize();
@@ -104,7 +110,7 @@ export function ChangePasswordForm() {
             variant="outline"
             className="min-h-11 rounded-full"
             disabled={checking}
-            onClick={() => signOut({ callbackUrl: "/login" })}
+            onClick={() => logout("/login")}
           >
             Se reconnecter
           </Button>
