@@ -892,7 +892,7 @@ export interface paths {
         put?: never;
         /**
          * Envoyer un message de contact
-         * @description Envoie un email à l'équipe FleurArt et une confirmation au client
+         * @description Enregistre le message ; l'e-mail à la boutique et l'accusé de réception suivent
          */
         post: operations["EmailsPublicController_sendContactEmail"];
         delete?: never;
@@ -901,24 +901,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/media/upload": {
+    "/api/admin/jobs/failed": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["JobsController_findFailed"];
         put?: never;
-        /** Upload un fichier image */
-        post: operations["MediaController_uploadFile"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/media/{bucket}/{path}": {
+    "/api/admin/jobs/{id}/retry": {
         parameters: {
             query?: never;
             header?: never;
@@ -927,24 +926,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post?: never;
-        /** Supprimer un fichier */
-        delete: operations["MediaController_deleteFile"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/admin/dashboard/stats": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["DashboardController_getStats"];
-        put?: never;
-        post?: never;
+        post: operations["JobsController_retry"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1029,6 +1011,56 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["NotificationsController_markAllAsRead"];
+        trace?: never;
+    };
+    "/api/media/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Upload un fichier image */
+        post: operations["MediaController_uploadFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/media/{bucket}/{path}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Supprimer un fichier */
+        delete: operations["MediaController_deleteFile"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/dashboard/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["DashboardController_getStats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/admin/orders/{orderId}/payments": {
@@ -1994,6 +2026,71 @@ export interface components {
             success: boolean;
             message: string;
         };
+        /** @enum {string} */
+        JobType: "ORDER_CONFIRMATION" | "CONTACT_MESSAGE" | "CONTACT_ACKNOWLEDGEMENT" | "DATA_EXPORT_LINK";
+        FailedJobDto: {
+            type: components["schemas"]["JobType"];
+            id: string;
+            reference: string;
+            lastError: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            failedAt: string;
+        };
+        NewOrderPayloadDto: {
+            orderId: string;
+            orderNumber: string;
+            customerName: string;
+            totalAmount: number;
+            itemCount: number;
+            deliveryZone: string | null;
+        };
+        OrderCancelledPayloadDto: {
+            orderId: string;
+            orderNumber: string;
+            customerName: string;
+            totalAmount: number;
+        };
+        LowStockPayloadDto: {
+            productId: string;
+            productName: string;
+            currentStock: number;
+            threshold: number;
+        };
+        DraftOrderConfirmedPayloadDto: {
+            orderId: string;
+            orderNumber: string;
+            customerName: string;
+            totalAmount: number;
+        };
+        EmailFailedPayloadDto: {
+            jobType: components["schemas"]["JobType"];
+            jobId: string;
+            reference: string;
+        };
+        /** @enum {string} */
+        NotificationType: "NEW_ORDER" | "LOW_STOCK" | "ORDER_CANCELLED" | "DRAFT_ORDER_CONFIRMED" | "EMAIL_FAILED";
+        InboxNotificationDto: {
+            type: components["schemas"]["NotificationType"];
+            payload: components["schemas"]["NewOrderPayloadDto"] | components["schemas"]["OrderCancelledPayloadDto"] | components["schemas"]["LowStockPayloadDto"] | components["schemas"]["DraftOrderConfirmedPayloadDto"] | components["schemas"]["EmailFailedPayloadDto"];
+            isRead: boolean;
+            id: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt?: string | null;
+        };
+        NotificationDto: {
+            type: components["schemas"]["NotificationType"];
+            payload: components["schemas"]["NewOrderPayloadDto"] | components["schemas"]["OrderCancelledPayloadDto"] | components["schemas"]["LowStockPayloadDto"] | components["schemas"]["DraftOrderConfirmedPayloadDto"] | components["schemas"]["EmailFailedPayloadDto"];
+            readBy?: string[];
+            id: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt?: string | null;
+        };
         UploadedFileResponseDto: {
             url: string;
             path: string;
@@ -2037,54 +2134,6 @@ export interface components {
             lowStockCount: number;
             weeklySales: components["schemas"]["WeeklySaleDto"][];
             recentOrders: components["schemas"]["RecentOrderDto"][];
-        };
-        NewOrderPayloadDto: {
-            orderId: string;
-            orderNumber: string;
-            customerName: string;
-            totalAmount: number;
-            itemCount: number;
-            deliveryZone: string | null;
-        };
-        OrderCancelledPayloadDto: {
-            orderId: string;
-            orderNumber: string;
-            customerName: string;
-            totalAmount: number;
-        };
-        LowStockPayloadDto: {
-            productId: string;
-            productName: string;
-            currentStock: number;
-            threshold: number;
-        };
-        DraftOrderConfirmedPayloadDto: {
-            orderId: string;
-            orderNumber: string;
-            customerName: string;
-            totalAmount: number;
-        };
-        /** @enum {string} */
-        NotificationType: "NEW_ORDER" | "LOW_STOCK" | "ORDER_CANCELLED" | "DRAFT_ORDER_CONFIRMED";
-        InboxNotificationDto: {
-            type: components["schemas"]["NotificationType"];
-            payload: components["schemas"]["NewOrderPayloadDto"] | components["schemas"]["OrderCancelledPayloadDto"] | components["schemas"]["LowStockPayloadDto"] | components["schemas"]["DraftOrderConfirmedPayloadDto"];
-            isRead: boolean;
-            id: string;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            expiresAt?: string | null;
-        };
-        NotificationDto: {
-            type: components["schemas"]["NotificationType"];
-            payload: components["schemas"]["NewOrderPayloadDto"] | components["schemas"]["OrderCancelledPayloadDto"] | components["schemas"]["LowStockPayloadDto"] | components["schemas"]["DraftOrderConfirmedPayloadDto"];
-            readBy?: string[];
-            id: string;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            expiresAt?: string | null;
         };
         OrderPaymentDto: {
             paymentMethod: components["schemas"]["PaymentMethod"];
@@ -3857,7 +3906,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Message envoyé avec succès */
+            /** @description Message reçu */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -3882,56 +3931,7 @@ export interface operations {
             };
         };
     };
-    MediaController_uploadFile: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "multipart/form-data": {
-                    /** Format: binary */
-                    file: string;
-                    /** @enum {string} */
-                    bucket: "bouquets" | "categories" | "products";
-                    folder?: string;
-                };
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UploadedFileResponseDto"];
-                };
-            };
-        };
-    };
-    MediaController_deleteFile: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                bucket: string;
-                path: string[];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    DashboardController_getStats: {
+    JobsController_findFailed: {
         parameters: {
             query?: never;
             header?: never;
@@ -3945,8 +3945,28 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DashboardStatsDto"];
+                    "application/json": components["schemas"]["FailedJobDto"][];
                 };
+            };
+        };
+    };
+    JobsController_retry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sans contenu */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -4042,6 +4062,74 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    MediaController_uploadFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                    /** @enum {string} */
+                    bucket: "bouquets" | "categories" | "products";
+                    folder?: string;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadedFileResponseDto"];
+                };
+            };
+        };
+    };
+    MediaController_deleteFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bucket: string;
+                path: string[];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DashboardController_getStats: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardStatsDto"];
+                };
             };
         };
     };

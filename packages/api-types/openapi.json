@@ -2635,7 +2635,7 @@
     },
     "/api/email": {
       "post": {
-        "description": "Envoie un email à l'équipe FleurArt et une confirmation au client",
+        "description": "Enregistre le message ; l'e-mail à la boutique et l'accusé de réception suivent",
         "operationId": "EmailsPublicController_sendContactEmail",
         "parameters": [],
         "requestBody": {
@@ -2650,7 +2650,7 @@
         },
         "responses": {
           "200": {
-            "description": "Message envoyé avec succès",
+            "description": "Message reçu",
             "content": {
               "application/json": {
                 "schema": {
@@ -2669,6 +2669,159 @@
         "summary": "Envoyer un message de contact",
         "tags": [
           "EmailsPublic"
+        ]
+      }
+    },
+    "/api/admin/jobs/failed": {
+      "get": {
+        "operationId": "JobsController_findFailed",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FailedJobDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Jobs"
+        ]
+      }
+    },
+    "/api/admin/jobs/{id}/retry": {
+      "post": {
+        "operationId": "JobsController_retry",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Sans contenu"
+          }
+        },
+        "tags": [
+          "Jobs"
+        ]
+      }
+    },
+    "/api/admin/notifications/inbox": {
+      "get": {
+        "operationId": "NotificationsController_inbox",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/InboxNotificationDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Notifications"
+        ]
+      }
+    },
+    "/api/admin/notifications": {
+      "get": {
+        "operationId": "NotificationsController_findUnread",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NotificationDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Notifications"
+        ]
+      }
+    },
+    "/api/admin/notifications/count": {
+      "get": {
+        "operationId": "NotificationsController_countUnread",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Notifications"
+        ]
+      }
+    },
+    "/api/admin/notifications/{id}/read": {
+      "patch": {
+        "operationId": "NotificationsController_markAsRead",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sans contenu"
+          }
+        },
+        "tags": [
+          "Notifications"
+        ]
+      }
+    },
+    "/api/admin/notifications/read-all": {
+      "patch": {
+        "operationId": "NotificationsController_markAllAsRead",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Sans contenu"
+          }
+        },
+        "tags": [
+          "Notifications"
         ]
       }
     },
@@ -2788,112 +2941,6 @@
         },
         "tags": [
           "Dashboard"
-        ]
-      }
-    },
-    "/api/admin/notifications/inbox": {
-      "get": {
-        "operationId": "NotificationsController_inbox",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/InboxNotificationDto"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "Notifications"
-        ]
-      }
-    },
-    "/api/admin/notifications": {
-      "get": {
-        "operationId": "NotificationsController_findUnread",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/NotificationDto"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "Notifications"
-        ]
-      }
-    },
-    "/api/admin/notifications/count": {
-      "get": {
-        "operationId": "NotificationsController_countUnread",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "integer"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "Notifications"
-        ]
-      }
-    },
-    "/api/admin/notifications/{id}/read": {
-      "patch": {
-        "operationId": "NotificationsController_markAsRead",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Sans contenu"
-          }
-        },
-        "tags": [
-          "Notifications"
-        ]
-      }
-    },
-    "/api/admin/notifications/read-all": {
-      "patch": {
-        "operationId": "NotificationsController_markAllAsRead",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "Sans contenu"
-          }
-        },
-        "tags": [
-          "Notifications"
         ]
       }
     },
@@ -6370,6 +6417,295 @@
           "message"
         ]
       },
+      "JobType": {
+        "type": "string",
+        "enum": [
+          "ORDER_CONFIRMATION",
+          "CONTACT_MESSAGE",
+          "CONTACT_ACKNOWLEDGEMENT",
+          "DATA_EXPORT_LINK"
+        ]
+      },
+      "FailedJobDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/JobType"
+              }
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "lastError": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "failedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "reference",
+          "lastError",
+          "createdAt",
+          "failedAt"
+        ]
+      },
+      "NewOrderPayloadDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "totalAmount": {
+            "type": "number"
+          },
+          "itemCount": {
+            "type": "number"
+          },
+          "deliveryZone": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "orderId",
+          "orderNumber",
+          "customerName",
+          "totalAmount",
+          "itemCount",
+          "deliveryZone"
+        ]
+      },
+      "OrderCancelledPayloadDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "totalAmount": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "orderId",
+          "orderNumber",
+          "customerName",
+          "totalAmount"
+        ]
+      },
+      "LowStockPayloadDto": {
+        "type": "object",
+        "properties": {
+          "productId": {
+            "type": "string"
+          },
+          "productName": {
+            "type": "string"
+          },
+          "currentStock": {
+            "type": "number"
+          },
+          "threshold": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "productId",
+          "productName",
+          "currentStock",
+          "threshold"
+        ]
+      },
+      "DraftOrderConfirmedPayloadDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "totalAmount": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "orderId",
+          "orderNumber",
+          "customerName",
+          "totalAmount"
+        ]
+      },
+      "EmailFailedPayloadDto": {
+        "type": "object",
+        "properties": {
+          "jobType": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/JobType"
+              }
+            ]
+          },
+          "jobId": {
+            "type": "string"
+          },
+          "reference": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "jobType",
+          "jobId",
+          "reference"
+        ]
+      },
+      "NotificationType": {
+        "type": "string",
+        "enum": [
+          "NEW_ORDER",
+          "LOW_STOCK",
+          "ORDER_CANCELLED",
+          "DRAFT_ORDER_CONFIRMED",
+          "EMAIL_FAILED"
+        ]
+      },
+      "InboxNotificationDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NotificationType"
+              }
+            ]
+          },
+          "payload": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NewOrderPayloadDto"
+              },
+              {
+                "$ref": "#/components/schemas/OrderCancelledPayloadDto"
+              },
+              {
+                "$ref": "#/components/schemas/LowStockPayloadDto"
+              },
+              {
+                "$ref": "#/components/schemas/DraftOrderConfirmedPayloadDto"
+              },
+              {
+                "$ref": "#/components/schemas/EmailFailedPayloadDto"
+              }
+            ]
+          },
+          "isRead": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "type",
+          "payload",
+          "isRead",
+          "id",
+          "createdAt"
+        ]
+      },
+      "NotificationDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NotificationType"
+              }
+            ]
+          },
+          "payload": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NewOrderPayloadDto"
+              },
+              {
+                "$ref": "#/components/schemas/OrderCancelledPayloadDto"
+              },
+              {
+                "$ref": "#/components/schemas/LowStockPayloadDto"
+              },
+              {
+                "$ref": "#/components/schemas/DraftOrderConfirmedPayloadDto"
+              },
+              {
+                "$ref": "#/components/schemas/EmailFailedPayloadDto"
+              }
+            ]
+          },
+          "readBy": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "id": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "type",
+          "payload",
+          "id",
+          "createdAt"
+        ]
+      },
       "UploadedFileResponseDto": {
         "type": "object",
         "properties": {
@@ -6554,218 +6890,6 @@
           "lowStockCount",
           "weeklySales",
           "recentOrders"
-        ]
-      },
-      "NewOrderPayloadDto": {
-        "type": "object",
-        "properties": {
-          "orderId": {
-            "type": "string"
-          },
-          "orderNumber": {
-            "type": "string"
-          },
-          "customerName": {
-            "type": "string"
-          },
-          "totalAmount": {
-            "type": "number"
-          },
-          "itemCount": {
-            "type": "number"
-          },
-          "deliveryZone": {
-            "type": "string",
-            "nullable": true
-          }
-        },
-        "required": [
-          "orderId",
-          "orderNumber",
-          "customerName",
-          "totalAmount",
-          "itemCount",
-          "deliveryZone"
-        ]
-      },
-      "OrderCancelledPayloadDto": {
-        "type": "object",
-        "properties": {
-          "orderId": {
-            "type": "string"
-          },
-          "orderNumber": {
-            "type": "string"
-          },
-          "customerName": {
-            "type": "string"
-          },
-          "totalAmount": {
-            "type": "number"
-          }
-        },
-        "required": [
-          "orderId",
-          "orderNumber",
-          "customerName",
-          "totalAmount"
-        ]
-      },
-      "LowStockPayloadDto": {
-        "type": "object",
-        "properties": {
-          "productId": {
-            "type": "string"
-          },
-          "productName": {
-            "type": "string"
-          },
-          "currentStock": {
-            "type": "number"
-          },
-          "threshold": {
-            "type": "number"
-          }
-        },
-        "required": [
-          "productId",
-          "productName",
-          "currentStock",
-          "threshold"
-        ]
-      },
-      "DraftOrderConfirmedPayloadDto": {
-        "type": "object",
-        "properties": {
-          "orderId": {
-            "type": "string"
-          },
-          "orderNumber": {
-            "type": "string"
-          },
-          "customerName": {
-            "type": "string"
-          },
-          "totalAmount": {
-            "type": "number"
-          }
-        },
-        "required": [
-          "orderId",
-          "orderNumber",
-          "customerName",
-          "totalAmount"
-        ]
-      },
-      "NotificationType": {
-        "type": "string",
-        "enum": [
-          "NEW_ORDER",
-          "LOW_STOCK",
-          "ORDER_CANCELLED",
-          "DRAFT_ORDER_CONFIRMED"
-        ]
-      },
-      "InboxNotificationDto": {
-        "type": "object",
-        "properties": {
-          "type": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/NotificationType"
-              }
-            ]
-          },
-          "payload": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/NewOrderPayloadDto"
-              },
-              {
-                "$ref": "#/components/schemas/OrderCancelledPayloadDto"
-              },
-              {
-                "$ref": "#/components/schemas/LowStockPayloadDto"
-              },
-              {
-                "$ref": "#/components/schemas/DraftOrderConfirmedPayloadDto"
-              }
-            ]
-          },
-          "isRead": {
-            "type": "boolean"
-          },
-          "id": {
-            "type": "string"
-          },
-          "createdAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "expiresAt": {
-            "format": "date-time",
-            "type": "string",
-            "nullable": true
-          }
-        },
-        "required": [
-          "type",
-          "payload",
-          "isRead",
-          "id",
-          "createdAt"
-        ]
-      },
-      "NotificationDto": {
-        "type": "object",
-        "properties": {
-          "type": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/NotificationType"
-              }
-            ]
-          },
-          "payload": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/NewOrderPayloadDto"
-              },
-              {
-                "$ref": "#/components/schemas/OrderCancelledPayloadDto"
-              },
-              {
-                "$ref": "#/components/schemas/LowStockPayloadDto"
-              },
-              {
-                "$ref": "#/components/schemas/DraftOrderConfirmedPayloadDto"
-              }
-            ]
-          },
-          "readBy": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "id": {
-            "type": "string"
-          },
-          "createdAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "expiresAt": {
-            "format": "date-time",
-            "type": "string",
-            "nullable": true
-          }
-        },
-        "required": [
-          "type",
-          "payload",
-          "id",
-          "createdAt"
         ]
       },
       "OrderPaymentDto": {

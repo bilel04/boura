@@ -1,5 +1,4 @@
 import { shopDay, utcStartOfShopDaySql } from '../common/shop-day';
-import { primaryOrigin } from '../common/origins';
 import {
   BadRequestException,
   Injectable,
@@ -7,27 +6,12 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { EventEmitter2 } from '@nestjs/event-emitter';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DeliveryZonesService } from 'src/delivery-zones/delivery-zones.service';
-import { EmailService } from 'src/email/email.service';
-import {
-  LOW_STOCK_EVENT,
-  LowStockEvent,
-} from 'src/notifications/events/low-stock.event';
-import {
-  ORDER_CANCELLED_EVENT,
-  OrderCancelledEvent,
-} from 'src/notifications/events/order-cancelled.event';
-import {
-  DRAFT_ORDER_CONFIRMED_EVENT,
-  DraftOrderConfirmedEvent,
-} from 'src/notifications/events/order-confirmed.event';
-import {
-  ORDER_CREATED_EVENT,
-  OrderCreatedEvent,
-} from 'src/notifications/events/order-created.event';
+import { enqueue } from '../jobs/enqueue';
+import { JobType } from '../jobs/job.types';
+import { NotificationType } from '../notifications/entities/notification.entity';
+import { NotificationsService, type Notify } from '../notifications/notifications.service';
 import {
   MovementType,
   StockMovement,
@@ -104,11 +88,9 @@ export class OrdersService {
     private readonly ordersRepository: Repository<Order>,
     private readonly deliveryZonesService: DeliveryZonesService,
     private readonly dataSource: DataSource,
-    private readonly eventEmitter: EventEmitter2,
+    private readonly notifications: NotificationsService,
     @InjectRepository(OrderPayment)
     private readonly orderPaymentsRepository: Repository<OrderPayment>,
-    private readonly emailService: EmailService,
-    private readonly configService: ConfigService,
   ) {}
 
   async findAllPaginated(
@@ -209,7 +191,7 @@ export class OrdersService {
   }
 
   async create(createOrderDto: CreateOrderDto): Promise<Order> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.notifications.transaction(async (manager, notify) => {
       let deliveryPrice = 0;
       if (createOrderDto.deliveryType === DeliveryType.LIVRAISON) {
         if (!createOrderDto.deliveryZone) {
@@ -302,17 +284,15 @@ export class OrdersService {
 
       for (const line of lines) line.orderId = savedOrder.id;
       await manager.insert(OrderItem, lines);
-      this.eventEmitter.emit(
-        ORDER_CREATED_EVENT,
-        new OrderCreatedEvent({
-          orderId: order.id,
-          orderNumber: order.orderNumber,
-          customerName: order.customerName,
-          totalAmount: order.totalAmount,
-          itemCount: createOrderDto.items?.length ?? 0,
-          deliveryZone: order.deliveryZone || DeliveryType.MAGASIN,
-        }),
-      );
+      await notify(NotificationType.NEW_ORDER, {
+        orderId: order.id,
+        orderNumber: order.orderNumber,
+        customerName: order.customerName,
+        totalAmount: order.totalAmount,
+        itemCount: createOrderDto.items?.length ?? 0,
+        deliveryZone: order.deliveryZone || DeliveryType.MAGASIN,
+      });
+      await enqueue(manager, JobType.ORDER_CONFIRMATION, { orderId: order.id }, `order-confirmation:${order.id}`);
 
       const finalOrder = await manager.findOne(Order, {
         where: { id: savedOrder.id },
@@ -324,30 +304,6 @@ export class OrdersService {
           `Commande avec ID ${savedOrder.id} introuvable`,
         );
       }
-
-      const clientUrl = primaryOrigin(
-        this.configService.get<string>('FRONTEND_CLIENT_URL'),
-      );
-      const secureUrl = `${clientUrl}/order-confirmation/${finalOrder.orderNumber}?token=${finalOrder.verificationToken}`;
-      this.emailService.sendOrderConfirmation({
-        customerEmail: finalOrder.customerEmail,
-        customerName: finalOrder.customerName,
-        orderNumber: finalOrder.orderNumber,
-        items: finalOrder.items.map(i => ({
-          bouquetName: i.bouquetName,
-          quantity: i.quantity,
-          unitPrice: i.unitPrice,
-          subtotal: i.subtotal,
-        })),
-        totalAmount: finalOrder.totalAmount,
-        deliveryPrice: finalOrder.deliveryPrice,
-        finalAmount: finalOrder.finalAmount,
-        deliveryType: finalOrder.deliveryType,
-        deliveryAddress: finalOrder.deliveryAddress,
-        deliveryDate: finalOrder.deliveryDate,
-        deliveryTime: finalOrder.deliveryTime,
-        secureUrl,
-      }).catch((err: unknown) => this.logger.error('Order confirmation email failed:', err));
 
       this.logger.log(
         `Commande créée: ${finalOrder.orderNumber} - ${finalOrder.totalAmount} TND`,
@@ -465,7 +421,7 @@ export class OrdersService {
     updateStatusDto: UpdateStatusDto,
   ): Promise<Order> {
     const newStatus = updateStatusDto.status;
-    const order = await this.dataSource.transaction(async manager => {
+    await this.notifications.transaction(async (manager, notify) => {
       const current = await manager.findOne(Order, {
         where: { id },
         select: {
@@ -489,7 +445,7 @@ export class OrdersService {
         if ((await manager.count(OrderItem, { where: { orderId: id } })) === 0) {
           throw new BadRequestException('Ajoutez au moins un article avant de confirmer la commande');
         }
-        await this.deductStockForOrder(current, manager);
+        await this.deductStockForOrder(current, manager, notify);
       }
       if (newStatus === OrderStatus.CANCELLED) {
         // Avant préparation les tiges sont intactes ; ensuite, seul l'admin le sait
@@ -513,31 +469,19 @@ export class OrdersService {
           createStatusEvent(newStatus, notes),
         ],
       });
-      return current;
+      const alert = {
+        orderId: current.id,
+        orderNumber: current.orderNumber,
+        customerName: current.customerName,
+        totalAmount: current.totalAmount,
+      };
+      if (newStatus === OrderStatus.CONFIRMED) {
+        await notify(NotificationType.DRAFT_ORDER_CONFIRMED, alert);
+      }
+      if (newStatus === OrderStatus.CANCELLED) {
+        await notify(NotificationType.ORDER_CANCELLED, alert);
+      }
     });
-    if (newStatus === OrderStatus.CONFIRMED) {
-      this.eventEmitter.emit(
-        DRAFT_ORDER_CONFIRMED_EVENT,
-        new DraftOrderConfirmedEvent({
-          orderId: order.id,
-          orderNumber: order.orderNumber,
-          customerName: order.customerName,
-          totalAmount: order.totalAmount,
-        }),
-      );
-    }
-
-    if (newStatus === OrderStatus.CANCELLED) {
-      this.eventEmitter.emit(
-        ORDER_CANCELLED_EVENT,
-        new OrderCancelledEvent({
-          orderId: order.id,
-          orderNumber: order.orderNumber,
-          customerName: order.customerName,
-          totalAmount: order.totalAmount,
-        }),
-      );
-    }
 
     return this.findOne(id);
   }
@@ -642,6 +586,7 @@ export class OrdersService {
   private async deductStockForOrder(
     order: Order,
     manager: EntityManager,
+    notify: Notify,
   ): Promise<void> {
     // ── 1. Charger la commande avec ses items ──────────────────────────────
     const fullOrder = await manager.findOne(Order, {
@@ -737,20 +682,17 @@ export class OrdersService {
 
     await manager.insert(StockMovement, movements);
 
-    // ── 7. Émettre LOW_STOCK en mémoire — 0 requête supplémentaire ─────────
+    // ── 7. Alertes de stock bas — sans relire les produits ─────────────────
     for (const product of products) {
       const deducted = deductions.get(product.id) ?? 0;
       const newQty = Math.max(0, product.stockQuantity - deducted);
       if (newQty <= product.stockAlertThreshold) {
-        this.eventEmitter.emit(
-          LOW_STOCK_EVENT,
-          new LowStockEvent({
-            productId: product.id,
-            productName: product.name,
-            currentStock: newQty,
-            threshold: product.stockAlertThreshold,
-          }),
-        );
+        await notify(NotificationType.LOW_STOCK, {
+          productId: product.id,
+          productName: product.name,
+          currentStock: newQty,
+          threshold: product.stockAlertThreshold,
+        });
       }
     }
 
@@ -820,7 +762,7 @@ export class OrdersService {
       throw new BadRequestException('Ajoutez au moins un article');
     }
     const items = dto.items;
-    return this.dataSource.transaction(async (manager) => {
+    return this.notifications.transaction(async (manager, notify) => {
       // ─── 1. Prix de livraison ──────────────────────────────────────────────
       let deliveryPrice = 0;
       if (dto.deliveryType === DeliveryType.LIVRAISON) {
@@ -925,7 +867,7 @@ export class OrdersService {
       }
 
       // ─── 4. Déduction stock ────────────────────────────────────────────────
-      await this.deductStockForOrder(savedOrder, manager);
+      await this.deductStockForOrder(savedOrder, manager, notify);
 
       // ─── 5. Paiement ───────────────────────────────────────────────────────
       if (receivedCents > 0) {
@@ -948,16 +890,13 @@ export class OrdersService {
         );
       }
 
-      // ─── 6. Event ──────────────────────────────────────────────────────────
-      this.eventEmitter.emit(
-        DRAFT_ORDER_CONFIRMED_EVENT,
-        new DraftOrderConfirmedEvent({
-          orderId: savedOrder.id,
-          orderNumber: savedOrder.orderNumber,
-          customerName: savedOrder.customerName,
-          totalAmount,
-        }),
-      );
+      // ─── 6. Alerte ─────────────────────────────────────────────────────────
+      await notify(NotificationType.DRAFT_ORDER_CONFIRMED, {
+        orderId: savedOrder.id,
+        orderNumber: savedOrder.orderNumber,
+        customerName: savedOrder.customerName,
+        totalAmount,
+      });
 
       return manager.findOneOrFail(Order, {
         where: { id: savedOrder.id },
@@ -970,7 +909,7 @@ export class OrdersService {
     draftId: string,
     dto: ConfirmDraftWithItemsDto,
   ): Promise<Order> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.notifications.transaction(async (manager, notify) => {
       const draft = await manager.findOne(Order, {
         where: { id: draftId },
         select: {
@@ -1079,7 +1018,7 @@ export class OrdersService {
       draft.status = OrderStatus.CONFIRMED;
       draft.totalAmount = totalAmount;
 
-      await this.deductStockForOrder(draft, manager);
+      await this.deductStockForOrder(draft, manager, notify);
 
       if (paymentCents > 0) {
         const paymentType =
@@ -1100,15 +1039,12 @@ export class OrdersService {
         );
       }
 
-      this.eventEmitter.emit(
-        DRAFT_ORDER_CONFIRMED_EVENT,
-        new DraftOrderConfirmedEvent({
-          orderId: draft.id,
-          orderNumber: draft.orderNumber,
-          customerName: draft.customerName,
-          totalAmount,
-        }),
-      );
+      await notify(NotificationType.DRAFT_ORDER_CONFIRMED, {
+        orderId: draft.id,
+        orderNumber: draft.orderNumber,
+        customerName: draft.customerName,
+        totalAmount,
+      });
 
       return manager.findOneOrFail(Order, {
         where: { id: draft.id },

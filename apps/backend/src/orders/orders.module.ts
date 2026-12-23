@@ -11,6 +11,9 @@ import { DeliveryZonesModule } from 'src/delivery-zones/delivery-zones.module';
 import { OrderPayment } from './entities/order-payment.entity';
 import { ProductsModule } from 'src/products/products.module';
 import { EmailsModule } from 'src/email/email.module';
+import { JobsModule } from 'src/jobs/jobs.module';
+import { NotificationsModule } from 'src/notifications/notifications.module';
+import { OrderConfirmationJob } from './order-confirmation.job';
 
 @Module({
   imports: [
@@ -18,9 +21,11 @@ import { EmailsModule } from 'src/email/email.module';
     DeliveryZonesModule,
     ProductsModule,
     EmailsModule,
+    JobsModule,
+    NotificationsModule,
   ],
   controllers: [OrdersPublicController, OrdersAdminController],
-  providers: [OrdersService],
+  providers: [OrdersService, OrderConfirmationJob],
   exports: [TypeOrmModule, OrdersService],
 })
 export class OrdersModule {}

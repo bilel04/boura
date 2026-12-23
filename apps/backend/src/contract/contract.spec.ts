@@ -39,6 +39,7 @@ describe('Contrat publié de l’API', () => {
       'DELETE /media/:bucket/:path',
       'PATCH /admin/notifications/:id/read',
       'PATCH /admin/notifications/read-all',
+      'POST /admin/jobs/:id/retry',
     ]);
   });
 

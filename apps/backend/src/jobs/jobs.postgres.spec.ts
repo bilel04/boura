@@ -1,0 +1,247 @@
+import { randomUUID } from 'node:crypto';
+import { join } from 'node:path';
+import { NotFoundException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { JwtService } from '@nestjs/jwt';
+import { DataSource } from 'typeorm';
+import { ContactService } from '../email/contact.service';
+import { EmailService } from '../email/email.service';
+import { EmailEntity } from '../email/entities/email.entity';
+import { GdprService } from '../gdpr/gdpr.service';
+import { Notification, NotificationType } from '../notifications/entities/notification.entity';
+import { NotificationsGateway } from '../notifications/notifications.gateway';
+import { NotificationsService } from '../notifications/notifications.service';
+import { Order, OrderSource } from '../orders/entities/order.entity';
+import { enqueue } from './enqueue';
+import { Job } from './entities/job.entity';
+import { JobRegistry } from './job-registry';
+import { JobStatus, JobType } from './job.types';
+import { JobsService, RETRY_DELAYS_MS } from './jobs.service';
+
+const url = process.env.BOURA_TEST_DATABASE_URL;
+const postgres = url ? describe : describe.skip;
+
+postgres('File de tâches sur PostgreSQL', () => {
+  const schema = 'test_jobs_' + randomUUID().replace(/-/g, '');
+  const broadcastToAdmins = jest.fn().mockResolvedValue(undefined);
+  const run = jest.fn();
+  let db: DataSource;
+  let registry: JobRegistry;
+  let notifications: NotificationsService;
+
+  const runner = () => new JobsService(db, registry, notifications);
+  const add = (type = JobType.ORDER_CONFIRMATION, payload: object = { orderId: 'o' }, key?: string) =>
+    db.transaction((manager) => enqueue(manager, type, payload as never, key));
+  const only = () => db.getRepository(Job).findOneByOrFail({});
+  const makeDue = () => db.query(`UPDATE jobs SET run_at = now() - interval '1 second' WHERE status = 'PENDING'`);
+  const drain = async (jobs: JobsService) => {
+    while (await jobs.runNext()) {
+      // jusqu'à épuisement
+    }
+  };
+
+  beforeAll(async () => {
+    db = new DataSource({
+      type: 'postgres', url, schema,
+      extra: { options: `-c search_path=${schema},public` },
+      entities: [join(__dirname, '../**/*.entity.ts')],
+    });
+    await db.initialize();
+    await db.query(`CREATE SCHEMA "${schema}"`);
+    await db.synchronize();
+    notifications = new NotificationsService(
+      db.getRepository(Notification), { broadcastToAdmins } as unknown as NotificationsGateway, db,
+    );
+  }, 30000);
+
+  afterAll(async () => {
+    if (db?.isInitialized) {
+      try { await db.query(`DROP SCHEMA "${schema}" CASCADE`); }
+      finally { await db.destroy(); }
+    }
+  });
+
+  beforeEach(async () => {
+    await db.query('DELETE FROM jobs');
+    await db.query('DELETE FROM notifications');
+    jest.clearAllMocks();
+    run.mockReset().mockResolvedValue(undefined);
+    registry = new JobRegistry();
+    for (const type of Object.values(JobType)) {
+      registry.register(type, { run, describe: () => Promise.resolve('Référence') });
+    }
+  });
+
+  it('exige une transaction, et disparaît avec elle', async () => {
+    await expect(enqueue(db.manager, JobType.ORDER_CONFIRMATION, { orderId: 'o' })).rejects.toThrow('transaction');
+    await expect(db.transaction(async (manager) => {
+      await enqueue(manager, JobType.ORDER_CONFIRMATION, { orderId: 'o' });
+      throw new Error('échec');
+    })).rejects.toThrow('échec');
+
+    expect(await db.getRepository(Job).count()).toBe(0);
+  });
+
+  it('ne met pas deux fois la même intention en file', async () => {
+    await add(JobType.ORDER_CONFIRMATION, { orderId: 'o' }, 'clé');
+    await add(JobType.ORDER_CONFIRMATION, { orderId: 'o' }, 'clé');
+
+    expect(await db.getRepository(Job).count()).toBe(1);
+  });
+
+  it('exécute un travail dû une seule fois, et efface l’adresse d’un export réussi', async () => {
+    await add(JobType.DATA_EXPORT_LINK, { email: 'amal@boura.test' });
+    const job = await only();
+
+    await drain(runner());
+    await drain(runner());
+
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(run).toHaveBeenCalledWith({ email: 'amal@boura.test' }, job.id);
+    expect(await only()).toMatchObject({ status: JobStatus.DONE, payload: {}, attempts: 1 });
+  });
+
+  it('reprend après 1, 5, 15, 60 puis 240 minutes, puis abandonne et alerte', async () => {
+    run.mockRejectedValue(new Error('Resend indisponible'));
+    await add();
+    const jobs = runner();
+
+    for (const delay of RETRY_DELAYS_MS) {
+      const before = Date.now();
+      await jobs.runNext();
+      const job = await only();
+      expect(job).toMatchObject({ status: JobStatus.PENDING, lastError: 'Resend indisponible' });
+      expect(Math.abs(job.runAt.getTime() - before - delay)).toBeLessThan(5000);
+      // Pas encore dû
+      expect(await jobs.runNext()).toBe(false);
+      await makeDue();
+    }
+    expect(await db.getRepository(Notification).count()).toBe(0);
+
+    await jobs.runNext();
+    const job = await only();
+    expect(job).toMatchObject({ status: JobStatus.FAILED, attempts: RETRY_DELAYS_MS.length + 1 });
+    expect(await db.getRepository(Notification).find()).toEqual([
+      expect.objectContaining({
+        type: NotificationType.EMAIL_FAILED,
+        payload: { jobId: job.id, jobType: JobType.ORDER_CONFIRMATION, reference: 'Référence' },
+      }),
+    ]);
+    expect(broadcastToAdmins).toHaveBeenCalledTimes(1);
+    expect(await jobs.runNext()).toBe(false);
+
+    // ── « Relancer » ──
+    expect(await jobs.findFailed()).toEqual([
+      expect.objectContaining({ id: job.id, reference: 'Référence', lastError: 'Resend indisponible' }),
+    ]);
+    await expect(jobs.retry(randomUUID())).rejects.toThrow(NotFoundException);
+    run.mockResolvedValue(undefined);
+    await jobs.retry(job.id);
+    await drain(jobs);
+    expect(await only()).toMatchObject({ status: JobStatus.DONE, attempts: 1, lastError: null });
+    expect(await jobs.findFailed()).toEqual([]);
+  });
+
+  it('reprend le travail d’un exécutant arrêté, une fois son verrou expiré', async () => {
+    await add();
+    await db.query(`UPDATE jobs SET status = 'RUNNING', attempts = 1, locked_until = now() + interval '1 minute'`);
+    expect(await runner().runNext()).toBe(false);
+
+    await db.query(`UPDATE jobs SET locked_until = now() - interval '1 second'`);
+    await drain(runner());
+
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(await only()).toMatchObject({ status: JobStatus.DONE, attempts: 2 });
+  });
+
+  it('abandonne un travail qui arrête l’exécutant à chaque essai', async () => {
+    await add();
+    await db.query(
+      `UPDATE jobs SET status = 'RUNNING', attempts = $1, locked_until = now() - interval '1 second'`,
+      [RETRY_DELAYS_MS.length + 1],
+    );
+
+    await drain(runner());
+
+    expect(run).not.toHaveBeenCalled();
+    expect(await only()).toMatchObject({ status: JobStatus.FAILED });
+  });
+
+  it('ne donne jamais le même travail à deux exécutants', async () => {
+    for (let i = 0; i < 12; i += 1) await add(JobType.ORDER_CONFIRMATION, { orderId: String(i) });
+    run.mockImplementation(() => new Promise((resolve) => setTimeout(resolve, 10)));
+
+    await Promise.all([drain(runner()), drain(runner()), drain(runner())]);
+
+    const handled = run.mock.calls.map(([payload]) => (payload as { orderId: string }).orderId);
+    expect(handled).toHaveLength(12);
+    expect(new Set(handled).size).toBe(12);
+  });
+
+  it('supprime les réussites après 7 jours et les échecs après 30', async () => {
+    await db.query(
+      `INSERT INTO jobs (type, payload, status, finished_at)
+       SELECT 'ORDER_CONFIRMATION', '{}', s, now() - make_interval(days => d)
+       FROM (VALUES ('DONE', 8), ('DONE', 6), ('FAILED', 31), ('FAILED', 29)) AS t(s, d)`,
+    );
+
+    await runner().purge();
+
+    const left = await db.getRepository(Job).find({ order: { status: 'ASC' } });
+    expect(left.map((job) => job.status)).toEqual([JobStatus.DONE, JobStatus.FAILED]);
+  });
+
+  it('envoie une seule fois le message de contact quand Resend revient', async () => {
+    const email = new EmailService(new ConfigService({ RESEND_API_KEY: 're_test', ADMIN_EMAIL: 'boutique@boura.test' }));
+    const send = jest.fn().mockResolvedValue({ data: null, error: { name: 'application_error', message: 'coupé' } });
+    Object.assign(email, { resend: { emails: { send } } });
+    registry = new JobRegistry();
+    const contact = new ContactService(db.getRepository(EmailEntity), db, email, registry);
+    contact.onModuleInit();
+    const jobs = runner();
+
+    await contact.receive({ name: 'Amal', email: 'amal@boura.test', subject: 'Question', message: 'Bonjour à tous' } as never);
+    expect(await db.getRepository(EmailEntity).count()).toBe(1);
+    await drain(jobs);
+    expect(send).toHaveBeenCalledTimes(2);
+
+    send.mockReset().mockResolvedValue({ data: { id: '1' }, error: null });
+    await makeDue();
+    await drain(jobs);
+    await drain(jobs);
+
+    expect(send.mock.calls.map(([mail]) => (mail as { to: string }).to).sort()).toEqual(
+      ['amal@boura.test', 'boutique@boura.test'],
+    );
+    expect(await db.getRepository(Job).countBy({ status: JobStatus.DONE })).toBe(2);
+  });
+
+  it('traite pareil une demande d’export pour une adresse inconnue, sans rien envoyer', async () => {
+    await db.getRepository(Order).save(db.getRepository(Order).create({
+      customerName: 'Amal', customerEmail: 'amal@boura.test', customerPhone: '22000000',
+      deliveryDate: new Date('2030-01-15'), deliveryZone: '', deliveryPrice: 0, totalAmount: 1, finalAmount: 1,
+      orderSource: OrderSource.APP,
+    }));
+    const sendDataExportLink = jest.fn().mockResolvedValue(undefined);
+    registry = new JobRegistry();
+    const gdpr = new GdprService(
+      db.getRepository(Order), new JwtService(),
+      new ConfigService({ JWT_SECRET: 's', FRONTEND_CLIENT_URL: 'https://boura.tn' }),
+      { sendDataExportLink } as unknown as EmailService, db, registry,
+    );
+    gdpr.onModuleInit();
+
+    await gdpr.requestExport('amal@boura.test');
+    await gdpr.requestExport('inconnu@boura.test');
+    expect(await db.getRepository(Job).count()).toBe(2);
+    expect(sendDataExportLink).not.toHaveBeenCalled();
+    await drain(runner());
+
+    expect(sendDataExportLink).toHaveBeenCalledTimes(1);
+    const [address, link, minutes] = sendDataExportLink.mock.calls[0] as [string, string, number];
+    expect([address, minutes]).toEqual(['amal@boura.test', 30]);
+    const token = link.split('#token=')[1];
+    await expect(gdpr.exportByToken(token)).resolves.toMatchObject({ totalOrders: 1 });
+    expect((await db.getRepository(Job).find()).map((job) => job.payload)).toEqual([{}, {}]);
+  });
+});

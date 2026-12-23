@@ -1,16 +1,14 @@
-import { Body, Controller, HttpCode, HttpStatus, Logger, Post } from '@nestjs/common';
+import { Body, Controller, HttpCode, HttpStatus, Post } from '@nestjs/common';
 import { Public } from 'src/auth/decorators/public.decorator';
 import { ContactDto } from './dto/contact.dto';
-import { EmailService } from './email.service';
+import { ContactService } from './contact.service';
 import { RateLimit } from '../common/rate-limit/rate-limit';
 import { ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { SuccessMessageDto } from '../common/dto/common.response.dto';
 
 @Controller('email')
 export class EmailsPublicController {
-  private readonly logger = new Logger(EmailsPublicController.name);
-
-  constructor(private readonly emailService: EmailService) {}
+  constructor(private readonly contactService: ContactService) {}
 
   @Public()
   @Post()
@@ -19,11 +17,11 @@ export class EmailsPublicController {
   @ApiOperation({
     summary: 'Envoyer un message de contact',
     description:
-      "Envoie un email à l'équipe FleurArt et une confirmation au client",
+      "Enregistre le message ; l'e-mail à la boutique et l'accusé de réception suivent",
   })
   @ApiResponse({
     status: 200,
-    description: 'Message envoyé avec succès',
+    description: 'Message reçu',
     type: SuccessMessageDto,
   })
   @ApiResponse({
@@ -35,15 +33,11 @@ export class EmailsPublicController {
     description: 'Erreur serveur',
   })
   async sendContactEmail(@Body() dto: ContactDto) {
-    await this.emailService.sendContactEmail(dto);
-    this.emailService.sendContactConfirmation(dto).catch((err: unknown) => {
-      this.logger.error('Failed to send confirmation email', err);
-    });
+    await this.contactService.receive(dto);
 
     return {
       success: true,
-      message:
-        'Votre message a été envoyé avec succès. Nous vous répondrons dans les plus brefs délais.',
+      message: 'Votre message a été reçu. Nous vous répondrons dans les plus brefs délais.',
     };
   }
 }

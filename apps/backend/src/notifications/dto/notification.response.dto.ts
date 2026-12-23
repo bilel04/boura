@@ -1,4 +1,5 @@
 import { ApiExtraModels, ApiProperty, getSchemaPath } from '@nestjs/swagger';
+import { JobType } from '../../jobs/job.types';
 import { NotificationType } from '../entities/notification.entity';
 
 export class NewOrderPayloadDto {
@@ -31,11 +32,21 @@ export class DraftOrderConfirmedPayloadDto {
   totalAmount!: number;
 }
 
+export class EmailFailedPayloadDto {
+  jobId!: string;
+
+  @ApiProperty({ enum: JobType, enumName: 'JobType' })
+  jobType!: JobType;
+
+  reference!: string;
+}
+
 const PAYLOADS = [
   NewOrderPayloadDto,
   OrderCancelledPayloadDto,
   LowStockPayloadDto,
   DraftOrderConfirmedPayloadDto,
+  EmailFailedPayloadDto,
 ];
 
 @ApiExtraModels(...PAYLOADS)
@@ -46,7 +57,12 @@ class NotificationBaseDto {
   type!: NotificationType;
 
   @ApiProperty({ anyOf: PAYLOADS.map((payload) => ({ $ref: getSchemaPath(payload) })) })
-  payload!: NewOrderPayloadDto | OrderCancelledPayloadDto | LowStockPayloadDto | DraftOrderConfirmedPayloadDto;
+  payload!:
+    | NewOrderPayloadDto
+    | OrderCancelledPayloadDto
+    | LowStockPayloadDto
+    | DraftOrderConfirmedPayloadDto
+    | EmailFailedPayloadDto;
 
   createdAt!: Date;
   expiresAt?: Date | null;

@@ -540,7 +540,7 @@ test.describe("ordering closed", () => {
     await page.getByLabel("Message").fill("Bonjour, une question.");
     await page.getByRole("button", { name: "Envoyer le message" }).click();
 
-    await expect(page.getByRole("status")).toContainText("Message envoyé");
+    await expect(page.getByRole("status")).toContainText("Message reçu");
     await expect(page.getByLabel("Nom complet")).toHaveValue("");
   });
 

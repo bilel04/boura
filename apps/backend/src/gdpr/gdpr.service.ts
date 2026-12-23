@@ -1,24 +1,36 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { Injectable, OnModuleInit, UnauthorizedException } from '@nestjs/common';
 import { primaryOrigin } from '../common/origins';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Raw, Repository } from 'typeorm';
+import { DataSource, Raw, Repository } from 'typeorm';
 import { EmailService } from '../email/email.service';
+import { enqueue } from '../jobs/enqueue';
+import { JobRegistry } from '../jobs/job-registry';
+import { JobType } from '../jobs/job.types';
 import { Order } from '../orders/entities/order.entity';
 
 const EXPORT_TOKEN_PURPOSE = 'gdpr-export';
 const EXPORT_TOKEN_TTL_MINUTES = 30;
 
 @Injectable()
-export class GdprService {
+export class GdprService implements OnModuleInit {
   constructor(
     @InjectRepository(Order)
     private readonly orderRepository: Repository<Order>,
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
     private readonly emailService: EmailService,
+    private readonly dataSource: DataSource,
+    private readonly jobRegistry: JobRegistry,
   ) {}
+
+  onModuleInit(): void {
+    this.jobRegistry.register(JobType.DATA_EXPORT_LINK, {
+      run: ({ email }, jobId) => this.sendExportLink(email, jobId),
+      describe: ({ email }) => Promise.resolve(`Export de données · ${email}`),
+    });
+  }
 
   // Secret dérivé : un jeton d'export ne peut pas servir de jeton d'accès, et inversement.
   private get tokenSecret(): string {
@@ -30,7 +42,16 @@ export class GdprService {
     return { customerEmail: Raw((alias) => `LOWER(${alias}) = :email`, { email }) };
   }
 
+  /**
+   * Toute demande est mise en file, l'adresse étant connue ou non : la réponse et
+   * sa durée ne disent rien. L'exécutant décide ensuite s'il y a quelque chose à envoyer.
+   */
   async requestExport(email: string): Promise<void> {
+    await this.dataSource.transaction((manager) => enqueue(manager, JobType.DATA_EXPORT_LINK, { email }));
+  }
+
+  // Le lien naît à l'envoi : il expire vite, et un jeton ne se stocke pas
+  private async sendExportLink(email: string, jobId: string): Promise<void> {
     const hasOrders = await this.orderRepository.exists({ where: this.whereEmail(email) });
     if (!hasOrders) return;
 
@@ -44,8 +65,7 @@ export class GdprService {
     // Jeton dans le fragment : il n'est ni envoyé au serveur web ni journalisé.
     const exportUrl = `${clientUrl}/politique-de-confidentialite/export#token=${token}`;
 
-    // Non attendu : le temps de réponse ne doit pas révéler si l'adresse est connue.
-    void this.emailService.sendDataExportLink(email, exportUrl, EXPORT_TOKEN_TTL_MINUTES);
+    await this.emailService.sendDataExportLink(email, exportUrl, EXPORT_TOKEN_TTL_MINUTES, jobId);
   }
 
   async exportByToken(token: string) {

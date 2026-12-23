@@ -4,12 +4,14 @@ import {
   Entity,
   PrimaryGeneratedColumn,
 } from 'typeorm';
+import type { JobType } from '../../jobs/job.types';
 
 export enum NotificationType {
   NEW_ORDER = 'NEW_ORDER',
   LOW_STOCK = 'LOW_STOCK',
   ORDER_CANCELLED = 'ORDER_CANCELLED',
   DRAFT_ORDER_CONFIRMED = 'DRAFT_ORDER_CONFIRMED',
+  EMAIL_FAILED = 'EMAIL_FAILED',
 }
 
 export interface NewOrderPayload {
@@ -42,12 +44,19 @@ export interface DraftOrderConfirmedPayload {
   totalAmount: number;
 }
 
+export interface EmailFailedPayload {
+  jobId: string;
+  jobType: JobType;
+  reference: string;
+}
+
 // Union type — s'étend avec chaque nouveau NotificationType
 export type NotificationPayload =
   | NewOrderPayload
   | OrderCancelledPayload
   | LowStockPayload
-  | DraftOrderConfirmedPayload;
+  | DraftOrderConfirmedPayload
+  | EmailFailedPayload;
 
 @Entity('notifications')
 export class Notification {

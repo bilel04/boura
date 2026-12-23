@@ -11,8 +11,11 @@ import { PaymentStatus } from './enums/payment-status.enum';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { ConfigService } from '@nestjs/config';
+import { OrderConfirmationJob } from './order-confirmation.job';
+import { Job } from '../jobs/entities/job.entity';
+import { JobRegistry } from '../jobs/job-registry';
+import { JobType } from '../jobs/job.types';
 import { JwtService } from '@nestjs/jwt';
-import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
@@ -40,6 +43,7 @@ postgres('Confirmation sur PostgreSQL', () => {
   const schema = 'test_orders_' + randomUUID().replace(/-/g, '');
   let db: DataSource;
   let service: OrdersService;
+  const broadcastToAdmins = jest.fn().mockResolvedValue(undefined);
 
   beforeAll(async () => {
     db = new DataSource({
@@ -56,9 +60,12 @@ postgres('Confirmation sur PostgreSQL', () => {
         { provide: DataSource, useValue: db },
         { provide: getRepositoryToken(Order), useValue: db.getRepository(Order) },
         { provide: getRepositoryToken(OrderPayment), useValue: db.getRepository(OrderPayment) },
-        { provide: EventEmitter2, useValue: new EventEmitter2() },
-        { provide: ConfigService, useValue: new ConfigService() },
-        { provide: EmailService, useValue: { sendOrderConfirmation: jest.fn().mockResolvedValue(undefined) } },
+        {
+          provide: NotificationsService,
+          useValue: new NotificationsService(
+            db.getRepository(Notification), { broadcastToAdmins } as unknown as NotificationsGateway, db,
+          ),
+        },
         { provide: DeliveryZonesService, useValue: {} },
       ],
     }).compile();
@@ -383,11 +390,12 @@ postgres('Confirmation sur PostgreSQL', () => {
 
   it('conserve les alertes lues non expirées et compte les non lues par compte', async () => {
     const repository = db.getRepository(Notification);
+    await repository.clear();
     const service = new NotificationsService(repository, new NotificationsGateway(
       new JwtService(),
       new ConfigService(),
       {} as JwtStrategy,
-    ));
+    ), db);
     const adminId = randomUUID();
     const otherAdminId = randomUUID();
     const payload = { productId: randomUUID(), productName: 'Pivoine', currentStock: 2, threshold: 5 };
@@ -403,6 +411,65 @@ postgres('Confirmation sur PostgreSQL', () => {
     expect(inbox).not.toContainEqual(expect.objectContaining({ id: expired.id }));
     expect(await service.countUnread(adminId)).toBe(0);
     expect(await service.countUnread(otherAdminId)).toBe(1);
+  });
+
+  const webOrder = (product: Product, customerName: string) => ({
+    customerName, customerEmail: 'client@example.test', customerPhone: '20000000',
+    deliveryType: DeliveryType.MAGASIN, deliveryDate: '2030-01-15',
+    items: [{
+      productType: ProductType.CUSTOM, bouquetName: 'Composition', quantity: 1, unitPrice: product.price,
+      customComposition: [{ productId: product.id, productName: product.name, quantity: 1, unitPrice: product.price }],
+    }],
+  });
+
+  it('ne laisse ni travail ni alerte quand la commande échoue à la toute fin', async () => {
+    const { product } = await pendingSale(5);
+    // Refus au moment du COMMIT, après tout le reste de la transaction
+    await db.query(`CREATE FUNCTION reject_order() RETURNS trigger LANGUAGE plpgsql
+      AS $$ BEGIN IF NEW.customer_name = 'Refusée' THEN RAISE EXCEPTION 'refus tardif'; END IF; RETURN NEW; END $$`);
+    await db.query(`CREATE CONSTRAINT TRIGGER reject_order AFTER INSERT ON orders
+      DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION reject_order()`);
+    const before = { jobs: await db.manager.count(Job), alerts: await db.manager.count(Notification) };
+    broadcastToAdmins.mockClear();
+
+    try {
+      await expect(service.create(webOrder(product, 'Refusée'))).rejects.toThrow('refus tardif');
+    } finally {
+      await db.query('DROP TRIGGER reject_order ON orders');
+      await db.query('DROP FUNCTION reject_order()');
+    }
+
+    expect(await db.manager.count(Job)).toBe(before.jobs);
+    expect(await db.manager.count(Notification)).toBe(before.alerts);
+    expect(broadcastToAdmins).not.toHaveBeenCalled();
+  });
+
+  it('met la confirmation en file avec la commande, puis la compose à l’envoi', async () => {
+    const { product } = await pendingSale(5);
+    const order = await service.create(webOrder(product, 'Cliente'));
+    const job = await db.manager.findOneByOrFail(Job, { dedupeKey: `order-confirmation:${order.id}` });
+    expect(job).toMatchObject({ type: JobType.ORDER_CONFIRMATION, payload: { orderId: order.id }, status: 'PENDING' });
+    expect(broadcastToAdmins).toHaveBeenLastCalledWith(
+      'notification:new', expect.objectContaining({ type: NotificationType.NEW_ORDER }),
+    );
+
+    const sendOrderConfirmation = jest.fn().mockResolvedValue(undefined);
+    const registry = new JobRegistry();
+    new OrderConfirmationJob(
+      db.getRepository(Order), { sendOrderConfirmation } as unknown as EmailService,
+      new ConfigService({ FRONTEND_CLIENT_URL: 'https://boura.tn' }), registry,
+    ).onModuleInit();
+    await registry.get(JobType.ORDER_CONFIRMATION)!.run(job.payload as never, job.id);
+
+    expect(sendOrderConfirmation).toHaveBeenCalledWith(
+      expect.objectContaining({
+        orderNumber: order.orderNumber,
+        finalAmount: product.price,
+        items: [expect.objectContaining({ bouquetName: 'Composition', subtotal: product.price })],
+        secureUrl: `https://boura.tn/order-confirmation/${order.orderNumber}?token=${order.verificationToken}`,
+      }),
+      job.id,
+    );
   });
 
   it('refuse un ancien prix avant la création de la commande', async () => {

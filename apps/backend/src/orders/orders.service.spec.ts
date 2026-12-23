@@ -1,8 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { EventEmitter2 } from '@nestjs/event-emitter';
-import { ConfigService } from '@nestjs/config';
 import { DataSource } from 'typeorm';
 
 import { OrdersService } from './orders.service';
@@ -10,15 +8,8 @@ import { Order, OrderStatus, OrderSource, DeliveryType } from './entities/order.
 import { PaymentStatus } from './enums/payment-status.enum';
 import { OrderPayment } from './entities/order-payment.entity';
 import { DeliveryZonesService } from '../delivery-zones/delivery-zones.service';
-import { EmailService } from '../email/email.service';
-import {
-  ORDER_CANCELLED_EVENT,
-  OrderCancelledEvent,
-} from '../notifications/events/order-cancelled.event';
-import {
-  DRAFT_ORDER_CONFIRMED_EVENT,
-  DraftOrderConfirmedEvent,
-} from '../notifications/events/order-confirmed.event';
+import { NotificationType } from '../notifications/entities/notification.entity';
+import { NotificationsService } from '../notifications/notifications.service';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -94,16 +85,13 @@ const mockDataSource = {
   transaction: jest.fn(),
 };
 
-const mockEventEmitter = {
-  emit: jest.fn(),
-};
+const mockNotify = jest.fn();
 
-const mockEmailService = {
-  sendOrderConfirmation: jest.fn(),
-};
-
-const mockConfigService = {
-  get: jest.fn(),
+// La transaction avec alertes s'appuie sur celle, simulée, de chaque test
+const mockNotifications = {
+  transaction: jest.fn((work: (manager: unknown, notify: jest.Mock) => Promise<unknown>) =>
+    mockDataSource.transaction((manager: unknown) => work(manager, mockNotify)),
+  ),
 };
 
 // ── Suite ─────────────────────────────────────────────────────────────────────
@@ -124,9 +112,7 @@ describe('OrdersService', () => {
         { provide: getRepositoryToken(OrderPayment), useValue: mockOrderPaymentsRepo },
         { provide: DeliveryZonesService, useValue: mockDeliveryZonesService },
         { provide: DataSource, useValue: mockDataSource },
-        { provide: EventEmitter2, useValue: mockEventEmitter },
-        { provide: EmailService, useValue: mockEmailService },
-        { provide: ConfigService, useValue: mockConfigService },
+        { provide: NotificationsService, useValue: mockNotifications },
       ],
     }).compile();
 
@@ -226,50 +212,50 @@ describe('OrdersService', () => {
       },
     );
 
-    it('émet DRAFT_ORDER_CONFIRMED_EVENT lors de DRAFT → CONFIRMED', async () => {
+    it('alerte DRAFT_ORDER_CONFIRMED lors de DRAFT → CONFIRMED', async () => {
       mockOrdersRepo.findOne.mockResolvedValue(makeOrder({ status: OrderStatus.DRAFT }));
       mockOrdersRepo.update.mockResolvedValue(undefined);
 
       await service.updateStatus('order-uuid', { status: OrderStatus.CONFIRMED });
 
-      expect(mockEventEmitter.emit).toHaveBeenCalledWith(
-        DRAFT_ORDER_CONFIRMED_EVENT,
-        expect.any(DraftOrderConfirmedEvent),
+      expect(mockNotify).toHaveBeenCalledWith(
+        NotificationType.DRAFT_ORDER_CONFIRMED,
+        expect.objectContaining({ orderId: 'order-uuid' }),
       );
     });
 
-    it('émet DRAFT_ORDER_CONFIRMED_EVENT lors de PENDING → CONFIRMED', async () => {
+    it('alerte DRAFT_ORDER_CONFIRMED lors de PENDING → CONFIRMED', async () => {
       mockOrdersRepo.findOne.mockResolvedValue(makeOrder({ status: OrderStatus.PENDING }));
       mockOrdersRepo.update.mockResolvedValue(undefined);
 
       await service.updateStatus('order-uuid', { status: OrderStatus.CONFIRMED });
 
-      expect(mockEventEmitter.emit).toHaveBeenCalledWith(
-        DRAFT_ORDER_CONFIRMED_EVENT,
-        expect.any(DraftOrderConfirmedEvent),
+      expect(mockNotify).toHaveBeenCalledWith(
+        NotificationType.DRAFT_ORDER_CONFIRMED,
+        expect.objectContaining({ orderId: 'order-uuid' }),
       );
     });
 
-    it('émet ORDER_CANCELLED_EVENT lors de PENDING → CANCELLED', async () => {
+    it('alerte ORDER_CANCELLED lors de PENDING → CANCELLED', async () => {
       mockOrdersRepo.findOne.mockResolvedValue(makeOrder({ status: OrderStatus.PENDING }));
       mockOrdersRepo.update.mockResolvedValue(undefined);
 
       await service.updateStatus('order-uuid', { status: OrderStatus.CANCELLED });
 
-      expect(mockEventEmitter.emit).toHaveBeenCalledWith(
-        ORDER_CANCELLED_EVENT,
-        expect.any(OrderCancelledEvent),
+      expect(mockNotify).toHaveBeenCalledWith(
+        NotificationType.ORDER_CANCELLED,
+        expect.objectContaining({ orderId: 'order-uuid' }),
       );
     });
 
-    it('n\'émet pas DRAFT_ORDER_CONFIRMED_EVENT pour CONFIRMED → PREPARING', async () => {
+    it('n\'alerte pas DRAFT_ORDER_CONFIRMED pour CONFIRMED → PREPARING', async () => {
       mockOrdersRepo.findOne.mockResolvedValue(makeOrder({ status: OrderStatus.CONFIRMED }));
       mockOrdersRepo.update.mockResolvedValue(undefined);
 
       await service.updateStatus('order-uuid', { status: OrderStatus.PREPARING });
 
-      expect(mockEventEmitter.emit).not.toHaveBeenCalledWith(
-        DRAFT_ORDER_CONFIRMED_EVENT,
+      expect(mockNotify).not.toHaveBeenCalledWith(
+        NotificationType.DRAFT_ORDER_CONFIRMED,
         expect.anything(),
       );
     });

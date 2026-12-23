@@ -77,6 +77,8 @@ node scripts/recette.mjs https://api.boura.tn/api https://boura.tn https://admin
 ## 5. Surveillance et retour arrière
 
 - Surveiller `https://<api>/api/health` avec une alerte par e-mail.
+- L'instance Render ne doit pas se mettre en veille : les e-mails partent d'une file traitée par l'API, qui s'arrêterait avec elle.
+- Les e-mails abandonnés après plusieurs essais apparaissent dans l'admin, sous Réglages, avec « Relancer ».
 - Retour arrière : redéployer la version précédente depuis l'hébergeur.
 - Une migration convertit des données (unités des produits, adresses et statuts des bouquets) et en ajoute au schéma : **sauvegarder la base juste avant** toute mise à jour d'une base qui contient déjà des données.
 - Sur une base existante, **tous les bouquets « en rupture » passent en « Retiré »** : avant cette version, rien ne les distinguait de ceux retirés à la main. Après la mise à jour, filtrer sur « Retiré » dans l'admin et remettre en vente ceux qui étaient en vraie rupture. Sans stock suffisant, ils reviennent « en rupture » et se réactivent au réassort.

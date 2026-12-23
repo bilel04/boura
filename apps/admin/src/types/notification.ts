@@ -5,6 +5,7 @@ export type NewOrderPayload = Schemas["NewOrderPayloadDto"];
 export type OrderCancelledPayload = Schemas["OrderCancelledPayloadDto"];
 export type LowStockPayload = Schemas["LowStockPayloadDto"];
 export type DraftOrderConfirmedPayload = Schemas["DraftOrderConfirmedPayloadDto"];
+export type EmailFailedPayload = Schemas["EmailFailedPayloadDto"];
 export type NotificationPayload = Schemas["NotificationDto"]["payload"];
 export type Notification = Schemas["NotificationDto"];
 export type InboxNotification = Schemas["InboxNotificationDto"];

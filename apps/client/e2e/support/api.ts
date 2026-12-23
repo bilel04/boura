@@ -263,7 +263,7 @@ export async function mockApi(page: Page): Promise<MockApi> {
       return json(lastOrder, 201);
     }
     if (key === `GET /orders/number/${ORDER_NUMBER}` || key === "GET /orders/verify") return json(lastOrder);
-    if (key === "POST /email") return json({ success: true, message: "Message envoyé" });
+    if (key === "POST /email") return json({ success: true, message: "Message reçu" });
 
     api.unhandled.push(key);
     return json({ statusCode: 404, message: `Mock API: ${key}`, error: "Not Found" }, 404);
