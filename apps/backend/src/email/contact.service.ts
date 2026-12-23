@@ -21,16 +21,16 @@ export class ContactService implements OnModuleInit {
 
   onModuleInit(): void {
     this.jobRegistry.register(JobType.CONTACT_MESSAGE, {
-      run: async ({ emailId }, jobId) => {
+      run: async ({ emailId }, { id, queuedAt }) => {
         const message = await this.find(emailId);
-        if (message) await this.emailService.sendContactEmail(message, jobId);
+        if (message) await this.emailService.sendContactEmail(message, queuedAt, id);
       },
       describe: ({ emailId }) => this.describe('Message de contact', emailId),
     });
     this.jobRegistry.register(JobType.CONTACT_ACKNOWLEDGEMENT, {
-      run: async ({ emailId }, jobId) => {
+      run: async ({ emailId }, { id, queuedAt }) => {
         const message = await this.find(emailId);
-        if (message) await this.emailService.sendContactConfirmation(message, jobId);
+        if (message) await this.emailService.sendContactConfirmation(message, queuedAt, id);
       },
       describe: ({ emailId }) => this.describe('Accusé de réception', emailId),
     });

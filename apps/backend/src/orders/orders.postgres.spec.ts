@@ -422,6 +422,47 @@ postgres('Confirmation sur PostgreSQL', () => {
     }],
   });
 
+  // Le travail mis en file, exécuté comme le ferait la file
+  const confirmationJob = () => {
+    const sendOrderConfirmation = jest.fn().mockResolvedValue(undefined);
+    const registry = new JobRegistry();
+    new OrderConfirmationJob(
+      db.getRepository(Order), { sendOrderConfirmation } as unknown as EmailService,
+      new ConfigService({ FRONTEND_CLIENT_URL: 'https://boura.tn' }), registry,
+    ).onModuleInit();
+    const send = (job: Job) => registry.get(JobType.ORDER_CONFIRMATION)!.run(
+      job.payload as never, { id: job.id, queuedAt: job.createdAt },
+    );
+    return { sendOrderConfirmation, send };
+  };
+  const queuedFor = (order: Order) =>
+    db.manager.findOneByOrFail(Job, { dedupeKey: `order-confirmation:${order.id}` });
+
+  it('n’annonce pas la confirmation d’une commande annulée avant l’envoi', async () => {
+    const { product } = await pendingSale(5);
+    const order = await service.create(webOrder(product, 'Annulée'));
+    await service.updateStatus(order.id, { status: OrderStatus.CANCELLED });
+
+    const { sendOrderConfirmation, send } = confirmationJob();
+    await send(await queuedFor(order));
+
+    expect(sendOrderConfirmation).not.toHaveBeenCalled();
+  });
+
+  it('montre la remise accordée avant l’envoi', async () => {
+    const { product } = await pendingSale(5);
+    const order = await service.create(webOrder(product, 'Remisée'));
+    await service.applyDiscount(order.id, { discountAmount: 1 });
+
+    const { sendOrderConfirmation, send } = confirmationJob();
+    await send(await queuedFor(order));
+
+    expect(sendOrderConfirmation).toHaveBeenCalledWith(
+      expect.objectContaining({ totalAmount: product.price, discountAmount: 1, finalAmount: product.price - 1 }),
+      expect.any(String),
+    );
+  });
+
   it('ne laisse ni travail ni alerte quand la commande échoue à la toute fin', async () => {
     const { product } = await pendingSale(5);
     // Refus au moment du COMMIT, après tout le reste de la transaction
@@ -453,18 +494,14 @@ postgres('Confirmation sur PostgreSQL', () => {
       'notification:new', expect.objectContaining({ type: NotificationType.NEW_ORDER }),
     );
 
-    const sendOrderConfirmation = jest.fn().mockResolvedValue(undefined);
-    const registry = new JobRegistry();
-    new OrderConfirmationJob(
-      db.getRepository(Order), { sendOrderConfirmation } as unknown as EmailService,
-      new ConfigService({ FRONTEND_CLIENT_URL: 'https://boura.tn' }), registry,
-    ).onModuleInit();
-    await registry.get(JobType.ORDER_CONFIRMATION)!.run(job.payload as never, job.id);
+    const { sendOrderConfirmation, send } = confirmationJob();
+    await send(job);
 
     expect(sendOrderConfirmation).toHaveBeenCalledWith(
       expect.objectContaining({
         orderNumber: order.orderNumber,
         finalAmount: product.price,
+        discountAmount: 0,
         items: [expect.objectContaining({ bouquetName: 'Composition', subtotal: product.price })],
         secureUrl: `https://boura.tn/order-confirmation/${order.orderNumber}?token=${order.verificationToken}`,
       }),

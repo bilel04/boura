@@ -6,7 +6,7 @@ import { primaryOrigin } from '../common/origins';
 import { EmailService } from '../email/email.service';
 import { JobRegistry } from '../jobs/job-registry';
 import { JobType } from '../jobs/job.types';
-import { Order } from './entities/order.entity';
+import { Order, OrderStatus } from './entities/order.entity';
 
 /** E-mail de confirmation d'une commande en ligne, composé à partir de la commande enregistrée. */
 @Injectable()
@@ -21,7 +21,7 @@ export class OrderConfirmationJob implements OnModuleInit {
 
   onModuleInit(): void {
     this.jobRegistry.register(JobType.ORDER_CONFIRMATION, {
-      run: ({ orderId }, jobId) => this.send(orderId, jobId),
+      run: ({ orderId }, { id }) => this.send(orderId, id),
       describe: async ({ orderId }) => {
         const order = await this.ordersRepository.findOne({ where: { id: orderId } });
         return order
@@ -33,7 +33,11 @@ export class OrderConfirmationJob implements OnModuleInit {
 
   private async send(orderId: string, jobId: string): Promise<void> {
     const order = await this.ordersRepository.findOne({ where: { id: orderId }, relations: ['items'] });
-    if (!order) return;
+    // Annulée avant l'envoi : annoncer une confirmation serait faux
+    if (!order || order.status === OrderStatus.CANCELLED) return;
+
+    // Remises de commande et de paiement : ce qui sépare les lignes du total
+    const discountCents = Math.round((order.totalAmount + order.deliveryPrice - order.finalAmount) * 100);
 
     const clientUrl = primaryOrigin(this.configService.get<string>('FRONTEND_CLIENT_URL'));
     await this.emailService.sendOrderConfirmation(
@@ -49,6 +53,7 @@ export class OrderConfirmationJob implements OnModuleInit {
         })),
         totalAmount: order.totalAmount,
         deliveryPrice: order.deliveryPrice,
+        discountAmount: Math.max(0, discountCents) / 100,
         finalAmount: order.finalAmount,
         deliveryType: order.deliveryType,
         deliveryAddress: order.deliveryAddress,

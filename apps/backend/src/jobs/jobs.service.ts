@@ -27,6 +27,7 @@ interface ClaimedJob {
   type: JobType;
   payload: never;
   attempts: number;
+  queuedAt: Date;
 }
 
 /** L'exécutant de la file, dans le processus de l'API : une tâche à la fois. */
@@ -85,7 +86,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
       }
       const handler = this.registry.get(job.type);
       if (!handler) throw new Error(`Aucun exécutant pour ${job.type}`);
-      await this.withTimeout(handler.run(job.payload, job.id));
+      await this.withTimeout(handler.run(job.payload, { id: job.id, queuedAt: job.queuedAt }));
     } catch (error) {
       await this.fail(job, error as Error);
       return true;
@@ -115,7 +116,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
            FOR UPDATE SKIP LOCKED
            LIMIT 1
          )
-         RETURNING "id", "type", "payload", "attempts"
+         RETURNING "id", "type", "payload", "attempts", "created_at" AS "queuedAt"
        )
        SELECT * FROM "claimed"`,
       [LOCK_SECONDS],
@@ -150,7 +151,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
       return;
     }
 
-    const reference = await this.reference(job.type, job.payload);
+    const reference = this.registry.get(job.type)?.alertLabel ?? (await this.reference(job.type, job.payload));
     await this.notifications.transaction(async (manager, notify) => {
       const { affected } = await manager.update(
         Job,

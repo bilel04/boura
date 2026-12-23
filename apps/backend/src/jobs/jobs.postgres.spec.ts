@@ -97,7 +97,7 @@ postgres('File de tâches sur PostgreSQL', () => {
     await drain(runner());
 
     expect(run).toHaveBeenCalledTimes(1);
-    expect(run).toHaveBeenCalledWith({ email: 'amal@boura.test' }, job.id);
+    expect(run).toHaveBeenCalledWith({ email: 'amal@boura.test' }, { id: job.id, queuedAt: job.createdAt });
     expect(await only()).toMatchObject({ status: JobStatus.DONE, payload: {}, attempts: 1 });
   });
 
@@ -216,7 +216,8 @@ postgres('File de tâches sur PostgreSQL', () => {
     expect(await db.getRepository(Job).countBy({ status: JobStatus.DONE })).toBe(2);
   });
 
-  it('traite pareil une demande d’export pour une adresse inconnue, sans rien envoyer', async () => {
+  const exportSetup = async () => {
+    await db.query('DELETE FROM orders');
     await db.getRepository(Order).save(db.getRepository(Order).create({
       customerName: 'Amal', customerEmail: 'amal@boura.test', customerPhone: '22000000',
       deliveryDate: new Date('2030-01-15'), deliveryZone: '', deliveryPrice: 0, totalAmount: 1, finalAmount: 1,
@@ -230,6 +231,14 @@ postgres('File de tâches sur PostgreSQL', () => {
       { sendDataExportLink } as unknown as EmailService, db, registry,
     );
     gdpr.onModuleInit();
+    return { gdpr, sendDataExportLink };
+  };
+  // Lien et échéance annoncée, tels que composés à chaque essai
+  const links = (mock: jest.Mock) =>
+    (mock.mock.calls as [string, string, Date][]).map(([, link, expiresAt]) => ({ link, expiresAt }));
+
+  it('traite pareil une demande d’export pour une adresse inconnue, sans rien envoyer', async () => {
+    const { gdpr, sendDataExportLink } = await exportSetup();
 
     await gdpr.requestExport('amal@boura.test');
     await gdpr.requestExport('inconnu@boura.test');
@@ -238,10 +247,47 @@ postgres('File de tâches sur PostgreSQL', () => {
     await drain(runner());
 
     expect(sendDataExportLink).toHaveBeenCalledTimes(1);
-    const [address, link, minutes] = sendDataExportLink.mock.calls[0] as [string, string, number];
-    expect([address, minutes]).toEqual(['amal@boura.test', 30]);
+    const [address, link] = sendDataExportLink.mock.calls[0] as [string, string];
+    expect(address).toBe('amal@boura.test');
     const token = link.split('#token=')[1];
     await expect(gdpr.exportByToken(token)).resolves.toMatchObject({ totalOrders: 1 });
     expect((await db.getRepository(Job).find()).map((job) => job.payload)).toEqual([{}, {}]);
+  });
+
+  it('renvoie le même lien à un essai rapproché, un lien neuf quand il vieillit', async () => {
+    const { gdpr, sendDataExportLink } = await exportSetup();
+    sendDataExportLink.mockRejectedValue(new Error('coupé'));
+    const jobs = runner();
+    await gdpr.requestExport('amal@boura.test');
+    await drain(jobs);
+    await new Promise((resolve) => setTimeout(resolve, 1100));
+    await makeDue();
+    await drain(jobs);
+    // Demande vieille de 16 minutes : un lien émis alors expirerait trop tôt
+    await db.query(`UPDATE jobs SET created_at = created_at - interval '16 minutes'`);
+    await makeDue();
+    await drain(jobs);
+
+    const [first, second, later] = links(sendDataExportLink);
+    expect(second).toEqual(first);
+    expect(later.link).not.toBe(first.link);
+    expect(later.expiresAt.getTime() - Date.now()).toBeGreaterThan(14 * 60_000);
+    await expect(gdpr.exportByToken(later.link.split('#token=')[1])).resolves.toMatchObject({ totalOrders: 1 });
+  });
+
+  it('n’écrit pas l’adresse d’un export abandonné dans les alertes', async () => {
+    const { gdpr, sendDataExportLink } = await exportSetup();
+    sendDataExportLink.mockRejectedValue(new Error('coupé'));
+    await gdpr.requestExport('amal@boura.test');
+    await db.query('UPDATE jobs SET attempts = $1', [RETRY_DELAYS_MS.length]);
+    const jobs = runner();
+    await drain(jobs);
+
+    const [alert] = await db.getRepository(Notification).find();
+    expect(alert.payload).toMatchObject({ reference: 'Export de données' });
+    // La liste de Réglages, purgée après 30 jours, garde l'adresse
+    expect(await jobs.findFailed()).toEqual([
+      expect.objectContaining({ reference: 'Export de données · amal@boura.test' }),
+    ]);
   });
 });

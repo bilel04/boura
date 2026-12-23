@@ -1,7 +1,7 @@
 import { ContactDto } from '../dto/contact.dto';
 import { esc } from './esc';
 
-export function contactConfirmationHtml(dto: ContactDto): string {
+export function contactConfirmationHtml(dto: ContactDto, receivedAt: Date): string {
   return `
     <!DOCTYPE html>
     <html>
@@ -34,7 +34,7 @@ export function contactConfirmationHtml(dto: ContactDto): string {
           <div class="highlight-box">
             <h3 style="color: #277475; margin-top: 0;">Récapitulatif de votre message :</h3>
             <p><strong>Sujet :</strong> ${esc(dto.subject)}</p>
-            <p style="margin: 0;"><strong>Date :</strong> ${new Date().toLocaleString('fr-TN', { timeZone: 'Africa/Tunis' })}</p>
+            <p style="margin: 0;"><strong>Date :</strong> ${receivedAt.toLocaleString('fr-TN', { timeZone: 'Africa/Tunis' })}</p>
           </div>
           <p>
             Vous recevrez une réponse de notre part sous <strong>24 à 48 heures</strong>
@@ -63,7 +63,7 @@ export function contactConfirmationHtml(dto: ContactDto): string {
   `;
 }
 
-export function contactConfirmationText(dto: ContactDto): string {
+export function contactConfirmationText(dto: ContactDto, receivedAt: Date): string {
   return `
 MESSAGE BIEN RECU !
 
@@ -74,7 +74,7 @@ Notre équipe le traitera dans les plus brefs délais.
 
 RECAPITULATIF:
 Sujet: ${dto.subject}
-Date: ${new Date().toLocaleString('fr-TN', { timeZone: 'Africa/Tunis' })}
+Date: ${receivedAt.toLocaleString('fr-TN', { timeZone: 'Africa/Tunis' })}
 
 Vous recevrez une réponse sous 24 à 48 heures à l'adresse: ${dto.email}
 

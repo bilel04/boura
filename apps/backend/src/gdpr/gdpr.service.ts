@@ -7,11 +7,13 @@ import { DataSource, Raw, Repository } from 'typeorm';
 import { EmailService } from '../email/email.service';
 import { enqueue } from '../jobs/enqueue';
 import { JobRegistry } from '../jobs/job-registry';
-import { JobType } from '../jobs/job.types';
+import { JobType, type JobRun } from '../jobs/job.types';
 import { Order } from '../orders/entities/order.entity';
 
 const EXPORT_TOKEN_PURPOSE = 'gdpr-export';
 const EXPORT_TOKEN_TTL_MINUTES = 30;
+// Un lien envoyé garde au moins la moitié de sa durée
+const EXPORT_LINK_WINDOW_MS = (EXPORT_TOKEN_TTL_MINUTES / 2) * 60_000;
 
 @Injectable()
 export class GdprService implements OnModuleInit {
@@ -27,8 +29,9 @@ export class GdprService implements OnModuleInit {
 
   onModuleInit(): void {
     this.jobRegistry.register(JobType.DATA_EXPORT_LINK, {
-      run: ({ email }, jobId) => this.sendExportLink(email, jobId),
+      run: ({ email }, job) => this.sendExportLink(email, job),
       describe: ({ email }) => Promise.resolve(`Export de données · ${email}`),
+      alertLabel: 'Export de données',
     });
   }
 
@@ -50,13 +53,19 @@ export class GdprService implements OnModuleInit {
     await this.dataSource.transaction((manager) => enqueue(manager, JobType.DATA_EXPORT_LINK, { email }));
   }
 
-  // Le lien naît à l'envoi : il expire vite, et un jeton ne se stocke pas
-  private async sendExportLink(email: string, jobId: string): Promise<void> {
+  /**
+   * Le lien naît à l'envoi : il expire vite, et un jeton ne se stocke pas. Sa date
+   * d'émission avance par paliers depuis la demande, pour que deux essais rapprochés
+   * composent le même e-mail et ne l'envoient qu'une fois.
+   */
+  private async sendExportLink(email: string, { id, queuedAt }: JobRun): Promise<void> {
     const hasOrders = await this.orderRepository.exists({ where: this.whereEmail(email) });
     if (!hasOrders) return;
 
+    const age = Math.max(0, Date.now() - queuedAt.getTime());
+    const issuedAt = Math.floor((queuedAt.getTime() + age - (age % EXPORT_LINK_WINDOW_MS)) / 1000);
     const token = await this.jwtService.signAsync(
-      { sub: email, purpose: EXPORT_TOKEN_PURPOSE },
+      { sub: email, purpose: EXPORT_TOKEN_PURPOSE, iat: issuedAt },
       { secret: this.tokenSecret, expiresIn: `${EXPORT_TOKEN_TTL_MINUTES}m` },
     );
     const clientUrl = primaryOrigin(
@@ -65,7 +74,8 @@ export class GdprService implements OnModuleInit {
     // Jeton dans le fragment : il n'est ni envoyé au serveur web ni journalisé.
     const exportUrl = `${clientUrl}/politique-de-confidentialite/export#token=${token}`;
 
-    await this.emailService.sendDataExportLink(email, exportUrl, EXPORT_TOKEN_TTL_MINUTES, jobId);
+    const expiresAt = new Date((issuedAt + EXPORT_TOKEN_TTL_MINUTES * 60) * 1000);
+    await this.emailService.sendDataExportLink(email, exportUrl, expiresAt, id);
   }
 
   async exportByToken(token: string) {

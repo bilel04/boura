@@ -1,7 +1,7 @@
 import { ContactDto } from '../dto/contact.dto';
 import { esc } from './esc';
 
-export function contactEmailHtml(dto: ContactDto): string {
+export function contactEmailHtml(dto: ContactDto, receivedAt: Date): string {
   return `
     <!DOCTYPE html>
     <html>
@@ -34,7 +34,7 @@ export function contactEmailHtml(dto: ContactDto): string {
               <tr><td style="padding: 6px 0;"><span class="info-label">Email :</span></td><td><a href="mailto:${esc(dto.email)}">${esc(dto.email)}</a></td></tr>
               ${dto.phone ? `<tr><td style="padding: 6px 0;"><span class="info-label">Téléphone :</span></td><td><a href="tel:${esc(dto.phone)}">${esc(dto.phone)}</a></td></tr>` : ''}
               <tr><td style="padding: 6px 0;"><span class="info-label">Sujet :</span></td><td>${esc(dto.subject)}</td></tr>
-              <tr><td style="padding: 6px 0;"><span class="info-label">Date :</span></td><td>${new Date().toLocaleString('fr-TN', { timeZone: 'Africa/Tunis' })}</td></tr>
+              <tr><td style="padding: 6px 0;"><span class="info-label">Date :</span></td><td>${receivedAt.toLocaleString('fr-TN', { timeZone: 'Africa/Tunis' })}</td></tr>
             </table>
           </div>
           <h3 style="color: #277475; margin-top: 30px;">Message :</h3>
@@ -57,14 +57,14 @@ export function contactEmailHtml(dto: ContactDto): string {
   `;
 }
 
-export function contactEmailText(dto: ContactDto): string {
+export function contactEmailText(dto: ContactDto, receivedAt: Date): string {
   return `
 NOUVEAU MESSAGE DE CONTACT
 
 Nom: ${dto.name}
 Email: ${dto.email}
 ${dto.phone ? `Téléphone: ${dto.phone}\n` : ''}Sujet: ${dto.subject}
-Date: ${new Date().toLocaleString('fr-TN', { timeZone: 'Africa/Tunis' })}
+Date: ${receivedAt.toLocaleString('fr-TN', { timeZone: 'Africa/Tunis' })}
 
 MESSAGE:
 ${dto.message}

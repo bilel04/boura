@@ -16,6 +16,7 @@ export interface OrderConfirmationPayload {
   items: { bouquetName: string; quantity: number; unitPrice: number; subtotal: number }[];
   totalAmount: number;
   deliveryPrice: number;
+  discountAmount: number;
   finalAmount: number;
   deliveryType: DeliveryType;
   deliveryAddress?: string;
@@ -57,15 +58,15 @@ export class EmailService {
     }
   }
 
-  async sendContactEmail(dto: ContactDto, jobId: string): Promise<void> {
+  async sendContactEmail(dto: ContactDto, receivedAt: Date, jobId: string): Promise<void> {
     const adminEmail = this.configService.get<string>('ADMIN_EMAIL');
     await this.deliver({
       from: `${this.fromName} <${this.fromEmail}>`,
       to: adminEmail ?? '',
       replyTo: dto.email,
       subject: `[Contact] ${dto.subject}`,
-      html: contactEmailHtml(dto),
-      text: contactEmailText(dto),
+      html: contactEmailHtml(dto, receivedAt),
+      text: contactEmailText(dto, receivedAt),
     }, jobId);
     this.logger.log(`✅ Contact email sent to ${adminEmail} from ${dto.name} (${dto.email})`);
   }
@@ -81,24 +82,24 @@ export class EmailService {
     this.logger.log(`✅ Order confirmation sent to ${payload.customerEmail} for ${payload.orderNumber}`);
   }
 
-  async sendContactConfirmation(dto: ContactDto, jobId: string): Promise<void> {
+  async sendContactConfirmation(dto: ContactDto, receivedAt: Date, jobId: string): Promise<void> {
     await this.deliver({
       from: `${this.fromName} <${this.fromEmail}>`,
       to: dto.email,
       subject: 'Nous avons bien reçu votre message',
-      html: contactConfirmationHtml(dto),
-      text: contactConfirmationText(dto),
+      html: contactConfirmationHtml(dto, receivedAt),
+      text: contactConfirmationText(dto, receivedAt),
     }, jobId);
     this.logger.log(`✅ Contact confirmation sent to ${dto.email}`);
   }
 
-  async sendDataExportLink(email: string, exportUrl: string, validityMinutes: number, jobId: string): Promise<void> {
+  async sendDataExportLink(email: string, exportUrl: string, expiresAt: Date, jobId: string): Promise<void> {
     await this.deliver({
       from: `${this.fromName} <${this.fromEmail}>`,
       to: email,
       subject: 'Téléchargez vos données personnelles',
-      html: dataExportHtml(exportUrl, validityMinutes),
-      text: dataExportText(exportUrl, validityMinutes),
+      html: dataExportHtml(exportUrl, expiresAt),
+      text: dataExportText(exportUrl, expiresAt),
     }, jobId);
     this.logger.log(`✅ Data export link sent to ${email}`);
   }

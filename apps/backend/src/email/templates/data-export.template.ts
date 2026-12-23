@@ -1,6 +1,9 @@
 import { esc } from './esc';
 
-export function dataExportHtml(exportUrl: string, validityMinutes: number): string {
+const tunisTime = (date: Date) =>
+  date.toLocaleTimeString('fr-TN', { timeZone: 'Africa/Tunis', hour: '2-digit', minute: '2-digit' });
+
+export function dataExportHtml(exportUrl: string, expiresAt: Date): string {
   return `
     <!DOCTYPE html>
     <html>
@@ -32,7 +35,7 @@ export function dataExportHtml(exportUrl: string, validityMinutes: number): stri
           <p style="text-align: center; margin: 30px 0;">
             <a class="button" href="${esc(exportUrl)}">Télécharger mes données</a>
           </p>
-          <p>Ce lien est valable <strong>${validityMinutes} minutes</strong>.</p>
+          <p>Ce lien est valable jusqu'à <strong>${tunisTime(expiresAt)}</strong> (heure de Tunis).</p>
           <p>
             Si vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail :
             aucune donnée ne sera communiquée.
@@ -54,14 +57,14 @@ export function dataExportHtml(exportUrl: string, validityMinutes: number): stri
   `;
 }
 
-export function dataExportText(exportUrl: string, validityMinutes: number): string {
+export function dataExportText(exportUrl: string, expiresAt: Date): string {
   return `
 VOS DONNEES PERSONNELLES
 
 Bonjour,
 
 Vous avez demandé une copie des données associées à cette adresse e-mail.
-Ouvrez le lien ci-dessous pour la télécharger (valable ${validityMinutes} minutes) :
+Ouvrez le lien ci-dessous pour la télécharger (valable jusqu'à ${tunisTime(expiresAt)}, heure de Tunis) :
 
 ${exportUrl}
 
