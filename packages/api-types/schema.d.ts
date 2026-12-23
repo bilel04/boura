@@ -36,22 +36,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/auth/refresh": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["AuthController_refresh"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/auth/me": {
         parameters: {
             query?: never;
@@ -1165,16 +1149,7 @@ export interface components {
             mustChangePassword: boolean;
         };
         AuthResponseDto: {
-            accessToken: string;
-            refreshToken: string;
             user: components["schemas"]["AuthUserDto"];
-        };
-        RefreshTokenDto: {
-            refreshToken: string;
-        };
-        RefreshResponseDto: {
-            accessToken: string;
-            refreshToken: string;
         };
         UserDto: {
             role: components["schemas"]["Role"];
@@ -1190,20 +1165,12 @@ export interface components {
             /** Format: date-time */
             updatedAt?: string;
         };
-        LogoutDto: {
-            refreshToken?: string;
-        };
         MessageDto: {
             message: string;
         };
         ChangePasswordDto: {
             currentPassword: string;
             newPassword: string;
-        };
-        ChangePasswordResponseDto: {
-            message: string;
-            accessToken: string;
-            refreshToken: string;
         };
         CreateUserDto: {
             /** Format: email */
@@ -2261,29 +2228,6 @@ export interface operations {
             };
         };
     };
-    AuthController_refresh: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RefreshTokenDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RefreshResponseDto"];
-                };
-            };
-        };
-    };
     AuthController_getMe: {
         parameters: {
             query?: never;
@@ -2310,11 +2254,7 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["LogoutDto"];
-            };
-        };
+        requestBody?: never;
         responses: {
             200: {
                 headers: {
@@ -2344,7 +2284,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ChangePasswordResponseDto"];
+                    "application/json": components["schemas"]["MessageDto"];
                 };
             };
         };

@@ -11,13 +11,8 @@ import {
 import { Server, Socket } from 'socket.io';
 import { Logger, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { JwtService } from '@nestjs/jwt';
 import { Notification } from './entities/notification.entity';
 import { Role } from 'src/users/entities/user.entity';
-import {
-  JwtPayload,
-  JwtStrategy,
-} from '../auth/strategies/jwt.strategy';
 import { originAllowed, readSessionToken } from '../auth/session-cookie';
 import { SessionsService } from '../auth/sessions.service';
 
@@ -27,9 +22,7 @@ const MAX_TIMER_MS = 2 ** 31 - 1;
 
 interface SocketData {
   adminId: string;
-  /** Selon la façon dont la connexion s'est annoncée. */
-  sessionId?: string;
-  token?: JwtPayload;
+  sessionId: string;
 }
 
 const userRoom = (userId: string) => `user:${userId}`;
@@ -45,9 +38,7 @@ export class NotificationsGateway
   private readonly logger = new Logger(NotificationsGateway.name);
 
   constructor(
-    private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
-    private readonly jwtStrategy: JwtStrategy,
     private readonly sessions: SessionsService,
   ) {}
 
@@ -65,17 +56,10 @@ export class NotificationsGateway
 
   async handleConnection(client: Socket): Promise<void> {
     try {
-      const cookie = readSessionToken(client.handshake.headers?.cookie);
-      const data = cookie
-        ? await this.fromCookie(client, cookie)
-        : await this.fromToken(client);
+      const data = await this.authenticate(client);
       // Stocker l'identité sur le socket pour usage ultérieur
       Object.assign(client.data, data);
-      await client.join([
-        ADMINS_ROOM,
-        userRoom(data.adminId),
-        ...(data.sessionId ? [sessionRoom(data.sessionId)] : []),
-      ]);
+      await client.join([ADMINS_ROOM, userRoom(data.adminId), sessionRoom(data.sessionId)]);
       this.logger.log(`Admin connecté : ${data.adminId} (${client.id})`);
     } catch (err) {
       this.logger.warn(`Connexion rejetée : ${(err as Error).message}`);
@@ -83,30 +67,17 @@ export class NotificationsGateway
     }
   }
 
-  private async fromCookie(client: Socket, cookie: string): Promise<SocketData> {
+  private async authenticate(client: Socket): Promise<SocketData> {
     // CORS ne protège pas une connexion WebSocket : l'origine est vérifiée ici
-    const { origin } = client.handshake.headers;
+    const { origin, cookie } = client.handshake.headers;
     if (!originAllowed(origin, true, this.configService.get('FRONTEND_ADMIN_URL'))) {
       throw new Error('Origine refusée');
     }
-    const session = await this.sessions.resolve(cookie);
+    const token = readSessionToken(cookie);
+    const session = token ? await this.sessions.resolve(token) : null;
     if (session?.user.role !== Role.ADMIN) throw new Error('Accès refusé');
     this.disconnectAt(client, session.expiresAt.getTime());
     return { adminId: session.user.id, sessionId: session.id };
-  }
-
-  private async fromToken(client: Socket): Promise<SocketData> {
-    const token =
-      client.handshake.auth?.token ||
-      client.handshake.headers?.authorization?.replace('Bearer ', '');
-    if (!token) throw new Error('Token manquant');
-
-    // Mêmes contrôles que sur HTTP : type, révocation, version, rôle en base
-    const payload = this.jwtService.verify<JwtPayload>(token as string);
-    const user = await this.jwtStrategy.validate(null, payload);
-    if (user.role !== Role.ADMIN) throw new Error('Accès refusé');
-    if (payload.exp) this.disconnectAt(client, payload.exp * 1000);
-    return { adminId: user.id, token: payload };
   }
 
   /** La connexion ne survit pas à ce qui l'a ouverte. */
@@ -133,8 +104,8 @@ export class NotificationsGateway
     await Promise.all(
       sockets.map(async (socket) => {
         try {
-          const user = await this.currentUser(socket.data as SocketData);
-          if (user.role !== Role.ADMIN) {
+          const session = await this.sessions.find((socket.data as SocketData).sessionId);
+          if (session?.user.role !== Role.ADMIN) {
             throw new UnauthorizedException('Accès refusé');
           }
           socket.emit(event, data);
@@ -145,13 +116,6 @@ export class NotificationsGateway
         }
       }),
     );
-  }
-
-  private async currentUser({ sessionId, token }: SocketData) {
-    if (!sessionId) return this.jwtStrategy.validate(null, token!);
-    const session = await this.sessions.find(sessionId);
-    if (!session) throw new UnauthorizedException('Session expirée');
-    return session.user;
   }
 
   // ─── Events entrants (client → serveur) ───────────────────────────────────

@@ -15,7 +15,6 @@ import { MediaModule } from './media/media.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { OrdersModule } from './orders/orders.module';
 import { ProductsModule } from './products/products.module';
-import { RedisModule } from './redis/redis.module';
 import { dataSourceOptions } from './typeorm.config';
 import { PaymentsModule } from './payments/payments.module';
 import { EmailsModule } from './email/email.module';
@@ -26,7 +25,7 @@ import { ShopInfoModule } from './shop-info/shop-info.module';
 import { APP_GUARD } from '@nestjs/core';
 import { RateLimitGuard } from './common/rate-limit/rate-limit.guard';
 import { RateLimitModule } from './common/rate-limit/rate-limit.module';
-import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
+import { SessionGuard } from './auth/guards/session.guard';
 import { RolesGuard } from './auth/guards/roles.guard';
 
 @Module({
@@ -51,7 +50,6 @@ import { RolesGuard } from './auth/guards/roles.guard';
     BouquetsModule,
     OrdersModule,
     MediaModule,
-    RedisModule,
     DeliveryZonesModule,
     DashboardModule,
     NotificationsModule,
@@ -74,7 +72,7 @@ import { RolesGuard } from './auth/guards/roles.guard';
   providers: [
     // L'ordre compte : débit (avant même l'authentification), authentification, rôle
     { provide: APP_GUARD, useClass: RateLimitGuard },
-    { provide: APP_GUARD, useClass: JwtAuthGuard },
+    { provide: APP_GUARD, useClass: SessionGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
   ],
 })

@@ -13,18 +13,5 @@ export class AuthUserDto {
 }
 
 export class AuthResponseDto {
-  accessToken!: string;
-  refreshToken!: string;
   user!: AuthUserDto;
-}
-
-export class RefreshResponseDto {
-  accessToken!: string;
-  refreshToken!: string;
-}
-
-export class ChangePasswordResponseDto {
-  message!: string;
-  accessToken!: string;
-  refreshToken!: string;
 }

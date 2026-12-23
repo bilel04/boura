@@ -16,7 +16,6 @@ import { OrderConfirmationJob } from './order-confirmation.job';
 import { Job } from '../jobs/entities/job.entity';
 import { JobRegistry } from '../jobs/job-registry';
 import { JobType } from '../jobs/job.types';
-import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
@@ -29,7 +28,6 @@ import { DashboardService } from '../dashboard/dashboard.service';
 import { Notification, NotificationType } from '../notifications/entities/notification.entity';
 import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationsGateway } from '../notifications/notifications.gateway';
-import { JwtStrategy } from '../auth/strategies/jwt.strategy';
 import { SessionsService } from '../auth/sessions.service';
 import { Product } from '../products/entities/product.entity';
 import { StockMovement } from '../products/entities/stock-movements/stock-movements.entity';
@@ -430,9 +428,7 @@ postgres('Confirmation sur PostgreSQL', () => {
     const repository = db.getRepository(Notification);
     await repository.clear();
     const service = new NotificationsService(repository, new NotificationsGateway(
-      new JwtService(),
       new ConfigService(),
-      {} as JwtStrategy,
       {} as SessionsService,
     ), db);
     const adminId = randomUUID();

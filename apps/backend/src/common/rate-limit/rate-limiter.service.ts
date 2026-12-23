@@ -8,7 +8,7 @@ export interface Limit {
 /**
  * Compteurs à fenêtre fixe, en mémoire : l'API n'a qu'une instance, le décompte
  * est atomique et ne dépend d'aucun service. Il repart de zéro au redéploiement.
- * À partager (Redis) le jour où une deuxième instance est ajoutée.
+ * À partager (dans la base) le jour où une deuxième instance est ajoutée.
  */
 @Injectable()
 export class RateLimiterService {

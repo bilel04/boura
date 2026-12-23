@@ -95,8 +95,6 @@ const PASSWORD = 'Motdepasse-1!';
     const { AppModule } = jest.requireActual<typeof import('../app.module')>('../app.module');
     const { setupApp } = jest.requireActual<typeof import('../app.setup')>('../app.setup');
     const module = await Test.createTestingModule({ imports: [AppModule] })
-      .overrideProvider('REDIS_CLIENT')
-      .useValue({ exists: () => Promise.resolve(0), setex: () => Promise.resolve() })
       .compile();
 
     app = module.createNestApplication<NestExpressApplication>({ logger: false });
@@ -184,6 +182,8 @@ const PASSWORD = 'Motdepasse-1!';
   it.each([
     ['désactivé', { isActive: false }],
     ['rétrogradé', { role: 'FLEURISTE' }],
+    ['renommé', { email: 'nouvelle-adresse@boura.test' }],
+    ['dont le mot de passe est réinitialisé', { password: 'Motdepasse-12!' }],
   ])('coupe la requête suivante et le temps réel d’un compte %s', async (_, change) => {
     const manager = await (await account()).open();
     const user = await account();

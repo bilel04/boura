@@ -18,7 +18,6 @@ export const PUBLIC_ROUTES = [
   'GET /settings',
   'GET /shop-info',
   'POST /auth/login',
-  'POST /auth/refresh',
   'POST /email',
   'POST /gdpr/export',
   'POST /gdpr/export/request',

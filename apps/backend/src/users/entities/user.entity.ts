@@ -40,11 +40,6 @@ export class User {
   @Column({ default: false, name: 'must_change_password' })
   mustChangePassword!: boolean;
 
-  /** Copiée dans les jetons : l'incrémenter coupe toutes les sessions du compte. */
-  @Exclude()
-  @Column({ type: 'int', default: 0, name: 'token_version' })
-  tokenVersion!: number;
-
   @Column({ type: 'timestamp', nullable: true, name: 'last_login_at' })
   lastLoginAt?: Date;
 

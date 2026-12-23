@@ -1,8 +1,6 @@
 import type { INestApplication } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
-import { JwtModule, JwtService } from "@nestjs/jwt";
 import { Test } from "@nestjs/testing";
-import { getRepositoryToken } from "@nestjs/typeorm";
 import { randomUUID } from "node:crypto";
 import request from "supertest";
 import type { App } from "supertest/types";
@@ -25,7 +23,6 @@ import { OrderLifecycleService } from "../orders/order-lifecycle.service";
 import { OrderQueriesService } from "../orders/order-queries.service";
 import { ProductsAdminController } from "../products/products.controller";
 import { ProductsService } from "../products/products.service";
-import { RedisService } from "../redis/redis.service";
 import { SessionsService } from "./sessions.service";
 import { SettingsAdminController } from "../settings/settings.controller";
 import { SettingsService } from "../settings/settings.service";
@@ -34,27 +31,26 @@ import {
   ShopInfoPublicController,
 } from "../shop-info/shop-info.controller";
 import { ShopInfoService } from "../shop-info/shop-info.service";
-import { Role, User } from "../users/entities/user.entity";
+import { Role } from "../users/entities/user.entity";
 import { Reflector } from "@nestjs/core";
-import { JwtAuthGuard } from "./guards/jwt-auth.guard";
+import { SessionGuard } from "./guards/session.guard";
 import { RolesGuard } from "./guards/roles.guard";
-import { JwtStrategy } from "./strategies/jwt.strategy";
 
-const adminId = randomUUID();
+const adminUrl = "https://admin.example.test";
 
 describe("Accès HTTP aux parcours admin", () => {
   const id = randomUUID();
   let app: INestApplication<App>;
-  let admin: string;
-  let florist: string;
+  // Ce que le navigateur envoie depuis l'admin, pour chaque compte
+  const session = (role: Role) => ({ Cookie: `boura_session=${role}`, Origin: adminUrl });
+  const admin = session(Role.ADMIN);
+  const florist = session(Role.FLEURISTE);
 
   beforeAll(async () => {
-    const secret = randomUUID();
-    // Les services métier sont isolés. Les contrôleurs, la stratégie et les
-    // gardes traitent les requêtes HTTP réelles de ce scénario.
+    // Les services métier sont isolés. Les contrôleurs et les gardes traitent
+    // les requêtes HTTP réelles de ce scénario.
     const allow = () => ({ available: true });
     const module = await Test.createTestingModule({
-      imports: [JwtModule.register({ secret })],
       controllers: [
         BouquetsAdminController,
         CategoriesAdminController,
@@ -69,25 +65,19 @@ describe("Accès HTTP aux parcours admin", () => {
         ShopInfoPublicController,
       ],
       providers: [
-        JwtAuthGuard,
-        JwtStrategy,
+        SessionGuard,
         {
           provide: ConfigService,
-          useValue: new ConfigService({ JWT_SECRET: secret }),
+          useValue: new ConfigService({ FRONTEND_ADMIN_URL: adminUrl }),
         },
         {
-          provide: getRepositoryToken(User),
+          // L'identifiant du cookie vaut ici le rôle du compte
+          provide: SessionsService,
           useValue: {
-            findOne: ({ where }: { where: { id: string } }) => ({
-              id: where.id,
-              isActive: true,
-              tokenVersion: 0,
-              role: where.id === adminId ? Role.ADMIN : Role.FLEURISTE,
-            }),
+            resolve: (role: Role) =>
+              Promise.resolve({ id: randomUUID(), user: { id: randomUUID(), role } }),
           },
         },
-        { provide: RedisService, useValue: { exists: () => false } },
-        { provide: SessionsService, useValue: {} },
         { provide: BouquetsService, useValue: { findAllAdmin: allow } },
         { provide: CategoriesService, useValue: { findAll: allow } },
         { provide: ColorsService, useValue: { findAll: allow } },
@@ -114,15 +104,10 @@ describe("Accès HTTP aux parcours admin", () => {
     }).compile();
     app = module.createNestApplication();
     app.useGlobalGuards(
-      module.get(JwtAuthGuard),
+      module.get(SessionGuard),
       new RolesGuard(new Reflector()),
     );
     await app.init();
-    const jwt = module.get(JwtService);
-    const token = (sub: string) =>
-      jwt.sign({ sub, typ: "access", ver: 0, jti: randomUUID() });
-    admin = token(adminId);
-    florist = token(randomUUID());
   });
 
   afterAll(async () => {
@@ -152,12 +137,8 @@ describe("Accès HTTP aux parcours admin", () => {
     async (method, path, successStatus) => {
       const server = request(app.getHttpServer());
       await server[method](path).expect(401);
-      await server[method](path)
-        .set("Authorization", `Bearer ${florist}`)
-        .expect(403);
-      await server[method](path)
-        .set("Authorization", `Bearer ${admin}`)
-        .expect(successStatus);
+      await server[method](path).set(florist).expect(403);
+      await server[method](path).set(admin).expect(successStatus);
     },
   );
 
@@ -167,9 +148,7 @@ describe("Accès HTTP aux parcours admin", () => {
     ["get", "/admin/orders/pas-un-identifiant"],
     ["patch", "/admin/orders/pas-un-identifiant/status"],
   ] as const)("%s %s refuse un identifiant de commande mal formé", async (method, path) => {
-    await request(app.getHttpServer())[method](path)
-      .set("Authorization", `Bearer ${admin}`)
-      .expect(400);
+    await request(app.getHttpServer())[method](path).set(admin).expect(400);
   });
 
   it("laisse les coordonnées de la vitrine accessibles sans session", async () => {

@@ -29,15 +29,9 @@ services:
         sync: false
       - key: JWT_SECRET
         sync: false
-      - key: REFRESH_TOKEN_SECRET
-        sync: false
       - key: FRONTEND_CLIENT_URL
         sync: false
       - key: FRONTEND_ADMIN_URL
-        sync: false
-      - key: UPSTASH_REDIS_REST_URL
-        sync: false
-      - key: UPSTASH_REDIS_REST_TOKEN
         sync: false
       - key: SUPABASE_URL
         sync: false

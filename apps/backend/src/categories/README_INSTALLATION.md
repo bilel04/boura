@@ -263,18 +263,20 @@ curl http://localhost:3000/api/categories/mariage
 ### Test 3 : Liste admin
 
 ```bash
-# Login admin
-$TOKEN = "ton-token-admin"
+# Ouvrir une session admin : le cookie est gardé dans cookies.txt
+curl -c cookies.txt -X POST http://localhost:3000/api/auth/login `
+  -H "Content-Type: application/json" `
+  -d '{"email": "admin@exemple.tn", "password": "mot-de-passe"}'
 
 curl http://localhost:3000/api/admin/categories `
-  -H "Authorization: Bearer $TOKEN"
+  -b cookies.txt -H "Origin: http://localhost:3002"
 ```
 
 ### Test 4 : Créer catégorie (admin)
 
 ```bash
 curl -X POST http://localhost:3000/api/admin/categories `
-  -H "Authorization: Bearer $TOKEN" `
+  -b cookies.txt -H "Origin: http://localhost:3002" `
   -H "Content-Type: application/json" `
   -d '{
     "name": "Naissance",
@@ -300,7 +302,7 @@ curl -X POST http://localhost:3000/api/admin/categories `
 
 ```bash
 curl -X POST http://localhost:3000/api/admin/categories `
-  -H "Authorization: Bearer $TOKEN" `
+  -b cookies.txt -H "Origin: http://localhost:3002" `
   -H "Content-Type: application/json" `
   -d '{
     "name": "Fête Spéciale",
@@ -317,7 +319,7 @@ curl -X POST http://localhost:3000/api/admin/categories `
 $CATEGORY_ID = "uuid-de-la-categorie"
 
 curl -X PATCH http://localhost:3000/api/admin/categories/$CATEGORY_ID `
-  -H "Authorization: Bearer $TOKEN" `
+  -b cookies.txt -H "Origin: http://localhost:3002" `
   -H "Content-Type: application/json" `
   -d '{
     "name": "Mariage Premium",
@@ -329,7 +331,7 @@ curl -X PATCH http://localhost:3000/api/admin/categories/$CATEGORY_ID `
 
 ```bash
 curl -X POST http://localhost:3000/api/admin/categories `
-  -H "Authorization: Bearer $TOKEN" `
+  -b cookies.txt -H "Origin: http://localhost:3002" `
   -H "Content-Type: application/json" `
   -d '{
     "name": "Test",
@@ -349,7 +351,7 @@ curl -X POST http://localhost:3000/api/admin/categories `
 
 ```bash
 curl -X DELETE http://localhost:3000/api/admin/categories/$CATEGORY_ID `
-  -H "Authorization: Bearer $TOKEN"
+  -b cookies.txt -H "Origin: http://localhost:3002"
 ```
 
 **Résultat :**
@@ -364,11 +366,13 @@ curl -X DELETE http://localhost:3000/api/admin/categories/$CATEGORY_ID `
 ### Test 9 : RBAC - FLEURISTE
 
 ```bash
-# Login fleuriste
-$FLEURISTE_TOKEN = "token-fleuriste"
+# Ouvrir une session fleuriste
+curl -c fleuriste.txt -X POST http://localhost:3000/api/auth/login `
+  -H "Content-Type: application/json" `
+  -d '{"email": "fleuriste@exemple.tn", "password": "mot-de-passe"}'
 
 curl http://localhost:3000/api/admin/categories `
-  -H "Authorization: Bearer $FLEURISTE_TOKEN"
+  -b fleuriste.txt -H "Origin: http://localhost:3002"
 ```
 
 **Résultat attendu :**

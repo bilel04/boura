@@ -1,11 +1,11 @@
 import {
+  CanActivate,
   ExecutionContext,
   ForbiddenException,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { AuthGuard } from '@nestjs/passport';
 import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
@@ -19,16 +19,14 @@ export type AuthenticatedRequest = Request & {
   sessionId?: string;
 };
 
-/** Accepte la session du cookie ou, le temps de la bascule, l'ancien jeton. */
+/** Une route non publique exige la session du cookie, présentée depuis l'admin. */
 @Injectable()
-export class JwtAuthGuard extends AuthGuard('jwt') {
+export class SessionGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
     private readonly sessions: SessionsService,
     private readonly config: ConfigService,
-  ) {
-    super();
-  }
+  ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     // Vérifier si route est publique
@@ -43,9 +41,7 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
 
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
     const token = readSessionToken(request.headers.cookie);
-    if (!token) {
-      return super.canActivate(context) as Promise<boolean>;
-    }
+    if (!token) throw new UnauthorizedException('Session absente');
 
     const writes = !READS.includes(request.method);
     if (!originAllowed(request.headers.origin, writes, this.config.get('FRONTEND_ADMIN_URL'))) {

@@ -13,7 +13,7 @@ import {
   ApiTags,
   ApiOperation,
   ApiResponse,
-  ApiBearerAuth,
+  ApiCookieAuth,
 } from '@nestjs/swagger';
 import { Public } from '../auth/decorators/public.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -74,7 +74,7 @@ export class DeliveryZonesController {
    */
   @Post()
   @Roles(Role.ADMIN)
-  @ApiBearerAuth()
+  @ApiCookieAuth()
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
     summary: 'Créer une nouvelle zone de livraison',
@@ -98,7 +98,7 @@ export class DeliveryZonesController {
    */
   @Put(':id')
   @Roles(Role.ADMIN)
-  @ApiBearerAuth()
+  @ApiCookieAuth()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Mettre à jour une zone de livraison',
@@ -129,7 +129,7 @@ export class DeliveryZonesController {
    */
   @Delete(':id')
   @Roles(Role.ADMIN)
-  @ApiBearerAuth()
+  @ApiCookieAuth()
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({
     summary: 'Désactiver une zone de livraison',

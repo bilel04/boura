@@ -6,7 +6,6 @@ const complete = {
   ...Object.fromEntries(REQUIRED_IN_PRODUCTION.map((name) => [name, 'x'])),
   NODE_ENV: 'production',
   JWT_SECRET: 'a'.repeat(32),
-  REFRESH_TOKEN_SECRET: 'b'.repeat(32),
   INTERNAL_API_SECRET: 'c'.repeat(32),
   TRUST_PROXY_HOPS: '1',
 };
@@ -23,14 +22,10 @@ describe('Configuration en production', () => {
     );
   });
 
-  it('refuse des secrets courts ou identiques, sans les afficher', () => {
+  it('refuse des secrets courts, sans les afficher', () => {
     const run = () =>
-      validateEnv({
-        ...complete,
-        JWT_SECRET: 'court',
-        REFRESH_TOKEN_SECRET: 'court',
-      });
-    expect(run).toThrow(/JWT_SECRET[\s\S]*REFRESH_TOKEN_SECRET/);
+      validateEnv({ ...complete, JWT_SECRET: 'court', INTERNAL_API_SECRET: 'court' });
+    expect(run).toThrow(/JWT_SECRET[\s\S]*INTERNAL_API_SECRET/);
     expect(run).not.toThrow(/court\b/);
   });
 

@@ -17,12 +17,10 @@ import { LoginThrottleService } from './login-throttle.service';
 import { AuthService } from './auth.service';
 import { ConfigService } from '@nestjs/config';
 import { clearSessionCookie, originAllowed, setSessionCookie } from './session-cookie';
-import type { AuthenticatedRequest } from './guards/jwt-auth.guard';
+import type { AuthenticatedRequest } from './guards/session.guard';
 import { LoginDto } from './dto/login.dto';
-import { RefreshTokenDto } from './dto/refresh-token.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
-import { LogoutDto } from './dto/logout.dto';
-import { AuthResponseDto, RefreshResponseDto } from './dto/auth-response.dto';
+import { AuthResponseDto } from './dto/auth-response.dto';
 import { Public } from './decorators/public.decorator';
 import { CurrentUser } from './decorators/current-user.decorator';
 import { User } from '../users/entities/user.entity';
@@ -30,7 +28,6 @@ import { AnyAuthenticated } from './decorators/any-authenticated.decorator';
 import { ApiOkResponse } from '@nestjs/swagger';
 import { MessageDto } from '../common/dto/common.response.dto';
 import { UserDto } from '../users/dto/user.response.dto';
-import { ChangePasswordResponseDto } from './dto/auth-response.dto';
 
 @Controller('auth')
 export class AuthController {
@@ -67,17 +64,6 @@ export class AuthController {
     }
   }
 
-  @Public()
-  @Post('refresh')
-  @RateLimit('refresh')
-  @HttpCode(HttpStatus.OK)
-  @ApiOkResponse({ type: RefreshResponseDto })
-  async refresh(
-    @Body() refreshTokenDto: RefreshTokenDto,
-  ): Promise<RefreshResponseDto> {
-    return this.authService.refreshToken(refreshTokenDto.refreshToken);
-  }
-
   @Get('me')
   @AnyAuthenticated()
   @ApiOkResponse({ type: UserDto })
@@ -90,34 +76,26 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({ type: MessageDto })
   async logout(
-    @CurrentUser() user: User,
     @Req() req: AuthenticatedRequest,
-    @Body() dto: LogoutDto,
     @Res({ passthrough: true }) res: Response,
-  ): Promise<{ message: string }> {
-    if (req.sessionId) {
-      await this.authService.closeSession(req.sessionId);
-      clearSessionCookie(res);
-    }
-    const token = req.headers['authorization']?.split(' ')[1];
-    if (token) {
-      await this.authService.logout(user.id, token, dto.refreshToken);
-    }
-    return { message: 'Logged out successfully' };
+  ): Promise<MessageDto> {
+    await this.authService.closeSession(req.sessionId!);
+    clearSessionCookie(res);
+    return { message: 'Déconnecté' };
   }
 
   @Patch('change-password')
   @AnyAuthenticated()
   @HttpCode(HttpStatus.OK)
-  @ApiOkResponse({ type: ChangePasswordResponseDto })
+  @ApiOkResponse({ type: MessageDto })
   async changePassword(
     @CurrentUser() user: User,
     @Body() dto: ChangePasswordDto,
     @Res({ passthrough: true }) res: Response,
-  ): Promise<RefreshResponseDto & { message: string }> {
-    const tokens = await this.authService.changePassword(user.id, dto);
+  ): Promise<MessageDto> {
+    await this.authService.changePassword(user.id, dto);
     // Toutes les sessions sont fermées : celle en cours repart avec un nouvel identifiant
     setSessionCookie(res, await this.authService.openSession(user.id));
-    return { message: 'Mot de passe mis à jour avec succès', ...tokens };
+    return { message: 'Mot de passe mis à jour avec succès' };
   }
 }

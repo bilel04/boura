@@ -1,24 +1,21 @@
-import { UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { JwtService } from '@nestjs/jwt';
-import { JwtStrategy } from '../auth/strategies/jwt.strategy';
 import { SessionsService } from '../auth/sessions.service';
 import { Role } from '../users/entities/user.entity';
 import type { Notification } from './entities/notification.entity';
 import { NotificationsGateway } from './notifications.gateway';
 
-async function broadcast(validate: () => Promise<{ role: Role }>) {
+type Session = { user: { role: Role } } | null;
+
+async function broadcast(find: () => Promise<Session>) {
   const socket = {
     id: 's1',
-    data: { token: {} },
+    data: { sessionId: 'session' },
     emit: jest.fn(),
     disconnect: jest.fn(),
   };
   const gateway = new NotificationsGateway(
-    {} as JwtService,
     {} as ConfigService,
-    { validate } as unknown as JwtStrategy,
-    {} as SessionsService,
+    { find } as unknown as SessionsService,
   );
   Object.assign(gateway, {
     server: { in: () => ({ fetchSockets: () => Promise.resolve([socket]) }) },
@@ -29,20 +26,16 @@ async function broadcast(validate: () => Promise<{ role: Role }>) {
 
 describe('Diffusion aux administrateurs', () => {
   it('envoie à un administrateur toujours autorisé', async () => {
-    const socket = await broadcast(() => Promise.resolve({ role: Role.ADMIN }));
+    const socket = await broadcast(() => Promise.resolve({ user: { role: Role.ADMIN } }));
     expect(socket.emit).toHaveBeenCalled();
     expect(socket.disconnect).not.toHaveBeenCalled();
   });
 
   it.each([
-    ['rétrogradé', () => Promise.resolve({ role: Role.FLEURISTE })],
-    [
-      'désactivé ou révoqué',
-      (): Promise<{ role: Role }> =>
-        Promise.reject(new UnauthorizedException()),
-    ],
-  ])('coupe un compte %s sans rien lui envoyer', async (_, validate) => {
-    const socket = await broadcast(validate);
+    ['rétrogradé', () => Promise.resolve({ user: { role: Role.FLEURISTE } })],
+    ['dont la session est fermée', () => Promise.resolve(null)],
+  ])('coupe un compte %s sans rien lui envoyer', async (_, find) => {
+    const socket = await broadcast(find);
     expect(socket.emit).not.toHaveBeenCalled();
     expect(socket.disconnect).toHaveBeenCalledWith(true);
   });
@@ -56,7 +49,7 @@ describe('Diffusion aux administrateurs', () => {
   });
 });
 
-describe('Expiration du jeton', () => {
+describe('Expiration de la session', () => {
   afterEach(() => jest.useRealTimers());
 
   async function connect() {
@@ -65,27 +58,27 @@ describe('Expiration du jeton', () => {
     const client = {
       id: 's1',
       data: {},
-      handshake: { auth: { token: 'jeton' } },
+      handshake: { headers: { origin: 'https://admin.example.test', cookie: 'boura_session=jeton' } },
       join: jest.fn(),
       disconnect: jest.fn(),
       once: jest.fn((event: string, run: () => void) => {
         listeners[event] = run;
       }),
     };
-    const exp = Date.now() / 1000 + 900;
     const gateway = new NotificationsGateway(
-      { verify: () => ({ exp }) } as unknown as JwtService,
-      {} as ConfigService,
+      new ConfigService({ FRONTEND_ADMIN_URL: 'https://admin.example.test' }),
       {
-        validate: () => Promise.resolve({ id: 'a1', role: Role.ADMIN }),
-      } as unknown as JwtStrategy,
-      {} as SessionsService,
+        resolve: () =>
+          Promise.resolve({
+            id: 's', expiresAt: new Date(Date.now() + 900_000), user: { id: 'a1', role: Role.ADMIN },
+          }),
+      } as unknown as SessionsService,
     );
     await gateway.handleConnection(client as never);
     return { client, listeners };
   }
 
-  it('coupe la connexion quand le jeton échoit, pas avant', async () => {
+  it('coupe la connexion quand la session échoit, pas avant', async () => {
     const { client } = await connect();
     jest.advanceTimersByTime(899_000);
     expect(client.disconnect).not.toHaveBeenCalled();

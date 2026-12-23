@@ -6,7 +6,6 @@ const FIFTEEN_MINUTES = 15 * 60;
 
 export const RATE_LIMITS = {
   general: { limit: 300, windowSeconds: 60 },
-  refresh: { limit: 60, windowSeconds: FIFTEEN_MINUTES },
   contact: { limit: 5, windowSeconds: FIFTEEN_MINUTES },
   gdpr: { limit: 5, windowSeconds: FIFTEEN_MINUTES },
   order: { limit: 10, windowSeconds: 5 * 60 },
@@ -14,7 +13,7 @@ export const RATE_LIMITS = {
   loginAddress: { limit: 20, windowSeconds: FIFTEEN_MINUTES },
 } satisfies Record<string, Limit>;
 
-export type RateLimitName = 'refresh' | 'contact' | 'gdpr' | 'order';
+export type RateLimitName = 'contact' | 'gdpr' | 'order';
 
 export const RATE_LIMIT_KEY = 'rateLimit';
 /** Remplace la limite générale. `false` : la route compte elle-même (connexion). */

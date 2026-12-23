@@ -85,7 +85,7 @@ export class UsersService {
 
     const savedUser = await this.usersRepository.save(user);
 
-    // Relu : seule une entité chargée masque l'empreinte et la version des jetons
+    // Relu : seule une entité chargée masque l'empreinte du mot de passe
     return this.findOne(savedUser.id);
   }
 
@@ -119,10 +119,7 @@ export class UsersService {
       (!!rest.email && rest.email !== user.email) ||
       rest.isActive === false;
 
-    await this.usersRepository.update(id, {
-      ...updateData,
-      ...(revokesSessions && { tokenVersion: () => 'token_version + 1' }),
-    });
+    await this.usersRepository.update(id, updateData);
     if (revokesSessions) await this.sessions.revokeAll(id);
 
     return this.findOne(id);
@@ -132,10 +129,7 @@ export class UsersService {
     const user = await this.findOne(id);
 
     // Soft delete: mettre is_active à false
-    await this.usersRepository.update(id, {
-      isActive: false,
-      tokenVersion: () => 'token_version + 1',
-    });
+    await this.usersRepository.update(id, { isActive: false });
     await this.sessions.revokeAll(id);
 
     return {
