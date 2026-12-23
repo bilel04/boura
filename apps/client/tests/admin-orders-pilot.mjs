@@ -1027,7 +1027,7 @@ try {
   await expect(balanceAmount).toHaveText("0,000 TND");
   await statuses.getByRole("radio", { name: "Payé", exact: true }).press("ArrowLeft");
   await expect(partial).toBeChecked();
-  await cashier.getByLabel("Moyen de paiement").selectOption("CARD");
+  await cashier.getByLabel("Moyen de paiement").selectOption("VIREMENT");
   await cashier.getByLabel("Montant reçu (TND)").fill("30");
   const units = cashier.getByRole("group", { name: "Unité de la remise" });
   const discountInput = cashier.getByLabel("Valeur de la remise");
@@ -1041,7 +1041,7 @@ try {
   await cashier.getByRole("button", { name: "Retour", exact: true }).click();
   await expect(cashier.locator("aside")).toContainText("1 × Lys royal");
   await next.click();
-  await expect(cashier.getByLabel("Moyen de paiement")).toHaveValue("CARD");
+  await expect(cashier.getByLabel("Moyen de paiement")).toHaveValue("VIREMENT");
   await expect(cashier.getByLabel("Montant reçu (TND)")).toHaveValue("30");
   await expect(partial).toBeChecked();
   await expect(units.getByRole("radio", { name: "%", exact: true })).toBeChecked();
@@ -1074,7 +1074,7 @@ try {
   expect(walkInRequests[0]).toMatchObject({
     orderSource: "MAGASIN", deliveryType: "LIVRAISON", deliveryZone: "Houmt Souk", deliveryDate: date,
     items: [{ bouquetId: bouquet.id, quantity: 1, unitPrice: 75 }],
-    paymentStatus: "PARTIAL", paymentAmount: 30, paymentMethod: "CARD", discountAmount: 8,
+    paymentStatus: "PARTIAL", paymentAmount: 30, paymentMethod: "VIREMENT", discountAmount: 8,
   });
 
   await page.setViewportSize({ width: 390, height: 844 });
@@ -1106,7 +1106,7 @@ try {
   const cash = paymentDialog.getByRole("radio", { name: "Espèces", exact: true });
   await cash.focus();
   await page.keyboard.press("ArrowRight");
-  await expect(paymentDialog.getByRole("radio", { name: "Carte", exact: true })).toBeChecked();
+  await expect(paymentDialog.getByRole("radio", { name: "Virement", exact: true })).toBeChecked();
   await capture(page, "paiement-fiche-mobile.png");
   await page.setViewportSize({ width: 1280, height: 960 });
   await expect.poll(() => paymentDialog.evaluate(element => {
@@ -1121,9 +1121,9 @@ try {
   await expect(paymentTrigger).toBeFocused();
   await expect(paymentPanel).toContainText("57,500 TND");
   await paymentPanel.getByText("Historique des paiements (2)").click();
-  await expect(paymentPanel).toContainText("Paiement · Carte");
+  await expect(paymentPanel).toContainText("Paiement · Virement");
   expect(paymentRequests).toHaveLength(1);
-  expect(paymentRequests[0]).toMatchObject({ amount: 30, paymentMethod: "CARD", paymentStatus: "PARTIAL" });
+  expect(paymentRequests[0]).toMatchObject({ amount: 30, paymentMethod: "VIREMENT", paymentStatus: "PARTIAL" });
 
   const cancelOrder = statusSection.getByRole("button", { name: "Annuler la commande", exact: true });
   await cancelOrder.click();
