@@ -6,6 +6,7 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import * as bcryptjs from 'bcryptjs';
+import { SessionsService } from '../auth/sessions.service';
 import { User } from './entities/user.entity';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
@@ -15,6 +16,7 @@ export class UsersService {
   constructor(
     @InjectRepository(User)
     private usersRepository: Repository<User>,
+    private readonly sessions: SessionsService,
   ) {}
 
   async findAll(): Promise<User[]> {
@@ -121,6 +123,7 @@ export class UsersService {
       ...updateData,
       ...(revokesSessions && { tokenVersion: () => 'token_version + 1' }),
     });
+    if (revokesSessions) await this.sessions.revokeAll(id);
 
     return this.findOne(id);
   }
@@ -133,6 +136,7 @@ export class UsersService {
       isActive: false,
       tokenVersion: () => 'token_version + 1',
     });
+    await this.sessions.revokeAll(id);
 
     return {
       message: `Utilisateur ${user.email} désactivé avec succès`,

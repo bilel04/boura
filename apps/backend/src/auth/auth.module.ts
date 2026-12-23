@@ -7,10 +7,12 @@ import { LoginThrottleService } from './login-throttle.service';
 import { AuthController } from './auth.controller';
 import { JwtStrategy } from './strategies/jwt.strategy';
 import { UsersModule } from '../users/users.module';
+import { SessionsModule } from './sessions.module';
 
 @Module({
   imports: [
     UsersModule, // Import TypeORM User entity
+    SessionsModule,
     PassportModule.register({ defaultStrategy: 'jwt' }),
     JwtModule.registerAsync({
       imports: [ConfigModule],
@@ -25,6 +27,6 @@ import { UsersModule } from '../users/users.module';
   ],
   controllers: [AuthController],
   providers: [AuthService, JwtStrategy, LoginThrottleService],
-  exports: [JwtStrategy, PassportModule],
+  exports: [JwtStrategy, PassportModule, SessionsModule],
 })
 export class AuthModule {}

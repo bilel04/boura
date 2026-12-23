@@ -4,6 +4,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { HealthController } from './health/health.controller';
 import { validateEnv } from './config/env.validation';
 import { AuthModule } from './auth/auth.module';
+import { SessionsModule } from './auth/sessions.module';
 import { BouquetsModule } from './bouquets/bouquets.module';
 import { CategoriesModule } from './categories/categories.module';
 import { ColorsModule } from './colors/colors.module';
@@ -43,6 +44,7 @@ import { RolesGuard } from './auth/guards/roles.guard';
       autoLoadEntities: true, // Important pour auto-découverte
     }),
     AuthModule,
+    SessionsModule,
     CategoriesModule,
     ColorsModule,
     ProductsModule,

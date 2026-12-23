@@ -11,6 +11,7 @@ import { ChangePasswordDto } from './dto/change-password.dto';
 import { AuthResponseDto, RefreshResponseDto } from './dto/auth-response.dto';
 import { JwtPayload } from './strategies/jwt.strategy';
 import { RedisService } from '../redis/redis.service';
+import { SessionsService } from './sessions.service';
 
 
 @Injectable()
@@ -23,7 +24,17 @@ export class AuthService {
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
     private readonly redisService: RedisService,
+    private readonly sessions: SessionsService,
   ) {}
+
+  /** Ouvre une session et rend l'identifiant que portera le cookie. */
+  openSession(userId: string): Promise<string> {
+    return this.sessions.create(userId);
+  }
+
+  async closeSession(sessionId: string): Promise<void> {
+    await this.sessions.revoke(sessionId);
+  }
 
   async login(loginDto: LoginDto): Promise<AuthResponseDto> {
     const { email, password } = loginDto;
@@ -76,6 +87,7 @@ export class AuthService {
       mustChangePassword: false,
       tokenVersion: () => 'token_version + 1',
     });
+    await this.sessions.revokeAll(userId);
     this.logger.log(`Mot de passe changé: ${user.email}`);
 
     // La session courante reçoit de nouveaux jetons ; toutes les autres tombent

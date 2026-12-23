@@ -26,6 +26,7 @@ import { OrderQueriesService } from "../orders/order-queries.service";
 import { ProductsAdminController } from "../products/products.controller";
 import { ProductsService } from "../products/products.service";
 import { RedisService } from "../redis/redis.service";
+import { SessionsService } from "./sessions.service";
 import { SettingsAdminController } from "../settings/settings.controller";
 import { SettingsService } from "../settings/settings.service";
 import {
@@ -86,6 +87,7 @@ describe("Accès HTTP aux parcours admin", () => {
           },
         },
         { provide: RedisService, useValue: { exists: () => false } },
+        { provide: SessionsService, useValue: {} },
         { provide: BouquetsService, useValue: { findAllAdmin: allow } },
         { provide: CategoriesService, useValue: { findAll: allow } },
         { provide: ColorsService, useValue: { findAll: allow } },

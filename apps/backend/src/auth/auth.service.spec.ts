@@ -9,6 +9,7 @@ jest.mock('bcryptjs', () => ({ compare: jest.fn() }));
 
 import { AuthService } from './auth.service';
 import { RedisService } from '../redis/redis.service';
+import { SessionsService } from './sessions.service';
 import { Role, User } from '../users/entities/user.entity';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -81,6 +82,7 @@ describe('AuthService', () => {
         { provide: JwtService, useValue: mockJwtService },
         { provide: ConfigService, useValue: mockConfigService },
         { provide: RedisService, useValue: mockRedisService },
+        { provide: SessionsService, useValue: {} },
       ],
     }).compile();
 

@@ -2,6 +2,7 @@ import { UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { JwtStrategy } from '../auth/strategies/jwt.strategy';
+import { SessionsService } from '../auth/sessions.service';
 import { Role } from '../users/entities/user.entity';
 import type { Notification } from './entities/notification.entity';
 import { NotificationsGateway } from './notifications.gateway';
@@ -17,6 +18,7 @@ async function broadcast(validate: () => Promise<{ role: Role }>) {
     {} as JwtService,
     {} as ConfigService,
     { validate } as unknown as JwtStrategy,
+    {} as SessionsService,
   );
   Object.assign(gateway, {
     server: { in: () => ({ fetchSockets: () => Promise.resolve([socket]) }) },
@@ -77,6 +79,7 @@ describe('Expiration du jeton', () => {
       {
         validate: () => Promise.resolve({ id: 'a1', role: Role.ADMIN }),
       } as unknown as JwtStrategy,
+      {} as SessionsService,
     );
     await gateway.handleConnection(client as never);
     return { client, listeners };

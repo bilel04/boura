@@ -30,6 +30,7 @@ import { Notification, NotificationType } from '../notifications/entities/notifi
 import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationsGateway } from '../notifications/notifications.gateway';
 import { JwtStrategy } from '../auth/strategies/jwt.strategy';
+import { SessionsService } from '../auth/sessions.service';
 import { Product } from '../products/entities/product.entity';
 import { StockMovement } from '../products/entities/stock-movements/stock-movements.entity';
 import { OrderPayment, PaymentMethod, PaymentType } from './entities/order-payment.entity';
@@ -432,6 +433,7 @@ postgres('Confirmation sur PostgreSQL', () => {
       new JwtService(),
       new ConfigService(),
       {} as JwtStrategy,
+      {} as SessionsService,
     ), db);
     const adminId = randomUUID();
     const otherAdminId = randomUUID();

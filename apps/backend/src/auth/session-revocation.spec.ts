@@ -6,6 +6,7 @@ import { Repository } from 'typeorm';
 import { RedisService } from '../redis/redis.service';
 import { Role, User } from '../users/entities/user.entity';
 import { AuthService } from './auth.service';
+import { SessionsService } from './sessions.service';
 import { JwtStrategy } from './strategies/jwt.strategy';
 
 // Le même secret des deux côtés : seul le champ `typ` sépare alors les jetons
@@ -46,7 +47,7 @@ describe('Révocation des sessions', () => {
       exists: async (key: string) => blacklist.has(key),
       set: async (key: string) => void blacklist.add(key),
     } as unknown as RedisService;
-    auth = new AuthService(users, jwt, config, redis);
+    auth = new AuthService(users, jwt, config, redis, { revokeAll: async () => {} } as unknown as SessionsService);
     strategy = new JwtStrategy(config, users, redis);
   });
 
