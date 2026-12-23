@@ -12,10 +12,6 @@ import { enqueue } from '../jobs/enqueue';
 import { JobType } from '../jobs/job.types';
 import { NotificationType } from '../notifications/entities/notification.entity';
 import { NotificationsService, type Notify } from '../notifications/notifications.service';
-import {
-  MovementType,
-  StockMovement,
-} from 'src/products/entities/stock-movements/stock-movements.entity';
 import { Between, DataSource, EntityManager, In, Repository } from 'typeorm';
 import { BouquetComposition } from '../bouquets/entities/bouquet-composition.entity';
 import { Bouquet, BouquetStatus } from '../bouquets/entities/bouquet.entity';
@@ -62,11 +58,9 @@ function createStatusEvent(status: OrderStatus, notes?: string): OrderStatusEven
     ...(note ? { note } : {}),
   };
 }
-import { syncBouquetStock } from '../bouquets/stock-status';
+import { StockService } from '../stock/stock.service';
+import { orderStockNeeds } from './order-stock';
 import { uniqueBouquetSlug } from '../bouquets/unique-slug';
-
-// `reference_type` des mouvements de stock liés à une commande
-const ORDER_STOCK_REFERENCE = 'ORDER';
 
 @Injectable()
 export class OrdersService {
@@ -91,6 +85,7 @@ export class OrdersService {
     private readonly notifications: NotificationsService,
     @InjectRepository(OrderPayment)
     private readonly orderPaymentsRepository: Repository<OrderPayment>,
+    private readonly stock: StockService,
   ) {}
 
   async findAllPaginated(
@@ -459,7 +454,7 @@ export class OrdersService {
         if (started && updateStatusDto.stockDisposition === 'LOSS') {
           notes = [notes, 'Stock non remis (perte)'].filter(Boolean).join(' — ');
         } else {
-          await this.returnStockForOrder(current, manager);
+          await this.stock.returnForOrder(manager, current);
         }
       }
       await manager.update(Order, id, {
@@ -580,178 +575,13 @@ export class OrdersService {
     return savedBouquet;
   }
 
-  // ─── Déduction stock — extraite en méthode privée ─────────────────────────
-  // Réutilisable proprement, séparée de la logique de transition
-
+  /** Sort du stock les tiges d'une commande confirmée. */
   private async deductStockForOrder(
     order: Order,
     manager: EntityManager,
     notify: Notify,
   ): Promise<void> {
-    // ── 1. Charger la commande avec ses items ──────────────────────────────
-    const fullOrder = await manager.findOne(Order, {
-      where: { id: order.id },
-      relations: ['items'],
-    });
-
-    if (!fullOrder?.items?.length) return;
-
-    // ── 2. Batch load : tous les bouquets + compositions en 1 requête ──────
-    const bouquetIds = fullOrder.items
-      .filter((i) => i.productType === ProductType.BOUQUET && i.bouquetId)
-      .map((i) => i.bouquetId!);
-
-    const bouquetMap = new Map<string, Bouquet>();
-    if (bouquetIds.length) {
-      const bouquets = await manager.find(Bouquet, {
-        where: { id: In(bouquetIds) },
-        relations: ['compositions'],
-      });
-      for (const b of bouquets) bouquetMap.set(b.id, b);
-    }
-
-    // ── 3. Calculer les déductions cumulées par produit (en mémoire) ───────
-    const deductions = new Map<string, number>();
-
-    for (const item of fullOrder.items) {
-      if (item.productType === ProductType.BOUQUET && item.bouquetId) {
-        const bouquet = bouquetMap.get(item.bouquetId);
-        if (!bouquet) throw new BadRequestException('Bouquet manquant lors de la confirmation');
-        for (const comp of bouquet.compositions) {
-          deductions.set(
-            comp.productId,
-            (deductions.get(comp.productId) ?? 0) +
-              comp.quantity * item.quantity,
-          );
-        }
-      } else if (
-        item.productType === ProductType.CUSTOM &&
-        item.customComposition?.length
-      ) {
-        for (const comp of item.customComposition) {
-          deductions.set(
-            comp.productId,
-            (deductions.get(comp.productId) ?? 0) + comp.quantity * item.quantity,
-          );
-        }
-      }
-    }
-
-    if (!deductions.size) return;
-
-    // ── 4. Batch load : tous les produits concernés en 1 requête ──────────
-    const productIds = [...deductions.keys()];
-    const products = await manager.find(Product, {
-      where: { id: In(productIds) },
-      order: { id: 'ASC' },
-      lock: { mode: 'pessimistic_write' },
-    });
-    if (products.length !== productIds.length || products.some(p => p.stockQuantity < deductions.get(p.id)!)) {
-      throw new BadRequestException('Stock insuffisant pour confirmer la commande');
-    }
-    const productMap = new Map<string, Product>(
-      products.map((p) => [p.id, p]),
-    );
-
-    // ── 5. Bulk UPDATE via unnest — 0 interpolation dans le SQL ──────────
-    const productIdArray = [...deductions.keys()];
-    const quantityArray = [...deductions.values()];
-
-    await manager.query(
-      `UPDATE products
-       SET stock_quantity = stock_quantity - d.qty
-       FROM unnest($1::uuid[], $2::numeric[]) AS d(id, qty)
-       WHERE products.id = d.id`,
-      [productIdArray, quantityArray],
-    );
-
-    // ── 6. Bulk INSERT des mouvements de stock en 1 requête ────────────────
-    const movements = [...deductions.entries()].map(([productId, qty]) => {
-      const product = productMap.get(productId);
-      return manager.create(StockMovement, {
-        productId,
-        movementType: 'OUT' as MovementType,
-        quantity: qty,
-        previousQuantity: product?.stockQuantity ?? 0,
-        newQuantity: Math.max(0, (product?.stockQuantity ?? 0) - qty),
-        reason: `Commande ${order.orderNumber} confirmée`,
-        referenceType: ORDER_STOCK_REFERENCE,
-        referenceId: order.id,
-      });
-    });
-
-    await manager.insert(StockMovement, movements);
-
-    // ── 7. Alertes de stock bas — sans relire les produits ─────────────────
-    for (const product of products) {
-      const deducted = deductions.get(product.id) ?? 0;
-      const newQty = Math.max(0, product.stockQuantity - deducted);
-      if (newQty <= product.stockAlertThreshold) {
-        await notify(NotificationType.LOW_STOCK, {
-          productId: product.id,
-          productName: product.name,
-          currentStock: newQty,
-          threshold: product.stockAlertThreshold,
-        });
-      }
-    }
-
-    // ── 8. Accorder le statut des bouquets au stock restant ────────────────
-    const { soldOut } = await syncBouquetStock(manager, { productIds });
-    if (soldOut > 0) {
-      this.logger.log(
-        `${soldOut} bouquet(s) masqués (out_of_stock) suite au stock bas — commande ${order.orderNumber}`,
-      );
-    }
-
-    this.logger.log(
-      `Stock déduit pour commande ${order.orderNumber} (transition -> CONFIRMED)`,
-    );
-  }
-
-  /**
-   * Rend au stock ce que la commande en a réellement sorti, d'après ses
-   * mouvements : la composition d'un bouquet a pu changer depuis.
-   */
-  private async returnStockForOrder(
-    order: Order,
-    manager: EntityManager,
-  ): Promise<void> {
-    const rows = await manager.query<{ product_id: string; quantity: string }[]>(
-      `SELECT product_id,
-              SUM(CASE WHEN movement_type = 'OUT' THEN quantity ELSE -quantity END) AS quantity
-       FROM stock_movements
-       WHERE reference_type = $1 AND reference_id = $2
-       GROUP BY product_id
-       HAVING SUM(CASE WHEN movement_type = 'OUT' THEN quantity ELSE -quantity END) > 0`,
-      [ORDER_STOCK_REFERENCE, order.id],
-    );
-    if (!rows?.length) return;
-
-    const quantities = new Map(rows.map((row) => [row.product_id, Number(row.quantity)]));
-    const products = await manager.find(Product, {
-      where: { id: In([...quantities.keys()]) },
-      order: { id: 'ASC' },
-      lock: { mode: 'pessimistic_write' },
-    });
-
-    for (const product of products) {
-      const quantity = quantities.get(product.id)!;
-      const newQuantity = product.stockQuantity + quantity;
-      await manager.update(Product, product.id, { stockQuantity: newQuantity });
-      await manager.insert(StockMovement, {
-        productId: product.id,
-        movementType: 'IN',
-        quantity,
-        previousQuantity: product.stockQuantity,
-        newQuantity,
-        reason: `Commande ${order.orderNumber} annulée`,
-        referenceType: ORDER_STOCK_REFERENCE,
-        referenceId: order.id,
-      });
-    }
-
-    await syncBouquetStock(manager, { productIds: products.map((product) => product.id) });
+    await this.stock.takeForOrder(manager, order, await orderStockNeeds(manager, order.id), notify);
   }
 
   async createWalkIn(

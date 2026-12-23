@@ -4,6 +4,7 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 
 import { OrdersService } from './orders.service';
+import { StockService } from '../stock/stock.service';
 import { Order, OrderStatus, OrderSource, DeliveryType } from './entities/order.entity';
 import { PaymentStatus } from './enums/payment-status.enum';
 import { OrderPayment } from './entities/order-payment.entity';
@@ -108,6 +109,7 @@ describe('OrdersService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         OrdersService,
+        StockService,
         { provide: getRepositoryToken(Order), useValue: mockOrdersRepo },
         { provide: getRepositoryToken(OrderPayment), useValue: mockOrderPaymentsRepo },
         { provide: DeliveryZonesService, useValue: mockDeliveryZonesService },

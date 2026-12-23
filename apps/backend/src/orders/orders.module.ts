@@ -13,6 +13,7 @@ import { ProductsModule } from 'src/products/products.module';
 import { EmailsModule } from 'src/email/email.module';
 import { JobsModule } from 'src/jobs/jobs.module';
 import { NotificationsModule } from 'src/notifications/notifications.module';
+import { StockModule } from '../stock/stock.module';
 import { OrderConfirmationJob } from './order-confirmation.job';
 
 @Module({
@@ -23,6 +24,7 @@ import { OrderConfirmationJob } from './order-confirmation.job';
     EmailsModule,
     JobsModule,
     NotificationsModule,
+    StockModule,
   ],
   controllers: [OrdersPublicController, OrdersAdminController],
   providers: [OrdersService, OrderConfirmationJob],

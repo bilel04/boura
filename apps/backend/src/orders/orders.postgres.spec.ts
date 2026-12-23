@@ -35,6 +35,7 @@ import { OrderItem, ProductType } from './entities/order-item.entity';
 import { DeliveryType, Order, OrderSource, OrderStatus } from './entities/order.entity';
 import { OrdersService } from './orders.service';
 import { syncBouquetStock } from '../bouquets/stock-status';
+import { StockService } from '../stock/stock.service';
 
 const url = process.env.BOURA_TEST_DATABASE_URL;
 const postgres = url ? describe : describe.skip;
@@ -44,6 +45,9 @@ postgres('Confirmation sur PostgreSQL', () => {
   let db: DataSource;
   let service: OrdersService;
   const broadcastToAdmins = jest.fn().mockResolvedValue(undefined);
+  const productsService = () => new ProductsService(
+    db.getRepository(Product), db.getRepository(StockMovement), db, new StockService(db),
+  );
 
   beforeAll(async () => {
     db = new DataSource({
@@ -57,6 +61,7 @@ postgres('Confirmation sur PostgreSQL', () => {
     const module = await Test.createTestingModule({
       providers: [
         OrdersService,
+        StockService,
         { provide: DataSource, useValue: db },
         { provide: getRepositoryToken(Order), useValue: db.getRepository(Order) },
         { provide: getRepositoryToken(OrderPayment), useValue: db.getRepository(OrderPayment) },
@@ -323,7 +328,7 @@ postgres('Confirmation sur PostgreSQL', () => {
   });
 
   it('rapproche la quantité et le journal des réapprovisionnements concurrents', async () => {
-    const products = new ProductsService(db.getRepository(Product), db.getRepository(StockMovement), db);
+    const products = productsService();
     const admin = await db.manager.save(User, {
       email: 'stock@example.test', name: 'Gestion du stock', passwordHash: 'test',
     });
@@ -561,6 +566,40 @@ postgres('Confirmation sur PostgreSQL', () => {
     expect(await db.manager.countBy(StockMovement, { productId: product.id })).toBe(0);
   });
 
+  it('journalise le stock initial et chaque ajustement, avec son auteur', async () => {
+    const products = productsService();
+    const admin = await db.manager.save(User, {
+      email: `journal-${randomUUID()}@example.test`, name: 'Gestion', passwordHash: 'test',
+    });
+    const product = await products.create({
+      name: 'Oeillet', price: 1, stockQuantity: 5, maxStock: 20, isAvailable: true,
+    });
+    await products.updateStock(product.id, { quantity: 8, operation: 'SET', reason: 'Inventaire' }, admin.id);
+    await products.updateStock(product.id, { quantity: 2, operation: 'SUBTRACT' }, admin.id);
+    // Quantité inchangée : rien à journaliser
+    await products.updateStock(product.id, { quantity: 6, operation: 'SET' }, admin.id);
+
+    const movements = await db.manager.find(StockMovement, {
+      where: { productId: product.id }, order: { createdAt: 'ASC' },
+    });
+    expect(movements.map((m) => [m.movementType, m.quantity, m.previousQuantity, m.newQuantity, m.reason ?? null, m.createdById ?? null]))
+      .toEqual([
+        ['IN', 5, 0, 5, 'Stock initial à la création', null],
+        ['ADJUSTMENT', 3, 5, 8, 'Inventaire', admin.id],
+        ['OUT', 2, 8, 6, null, admin.id],
+      ]);
+  });
+
+  it('alerte quand une confirmation laisse un produit sous son seuil', async () => {
+    const { order, product } = await pendingSale(5);
+    await db.manager.update(Product, product.id, { stockAlertThreshold: 3 });
+    await service.updateStatus(order.id, { status: OrderStatus.CONFIRMED });
+    const alerts = await db.manager.findBy(Notification, { type: NotificationType.LOW_STOCK });
+    expect(alerts.map((alert) => alert.payload)).toContainEqual(
+      { productId: product.id, productName: 'Rose', currentStock: 3, threshold: 3 },
+    );
+  });
+
   function catalogService() {
     return new BouquetsService(
       db.getRepository(Bouquet), db.getRepository(BouquetComposition),
@@ -571,7 +610,7 @@ postgres('Confirmation sur PostgreSQL', () => {
 
   // Un bouquet de six tiges et un produit à 100 tiges en stock
   async function sixStemBouquet(name: string) {
-    const products = new ProductsService(db.getRepository(Product), db.getRepository(StockMovement), db);
+    const products = productsService();
     const catalog = catalogService();
     const category = await db.manager.save(db.manager.create(Category, { name: `Catégorie ${randomUUID()}` }));
     const product = await products.create({
