@@ -8,7 +8,7 @@ import {
   ConnectedSocket,
 } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
-import { Logger } from '@nestjs/common';
+import { Logger, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { Notification } from './entities/notification.entity';
@@ -19,6 +19,11 @@ import {
 } from '../auth/strategies/jwt.strategy';
 
 const ADMINS_ROOM = 'admins';
+
+interface SocketData {
+  adminId: string;
+  token: JwtPayload;
+}
 
 @WebSocketGateway({ namespace: '/api/notifications' })
 export class NotificationsGateway
@@ -45,16 +50,14 @@ export class NotificationsGateway
       if (!token) throw new Error('Token manquant');
 
       // Mêmes contrôles que sur HTTP : type, révocation, version, rôle en base
-      const user = await this.jwtStrategy.validate(
-        null,
-        this.jwtService.verify<JwtPayload>(token as string),
-      );
+      const payload = this.jwtService.verify<JwtPayload>(token as string);
+      const user = await this.jwtStrategy.validate(null, payload);
 
       if (user.role !== Role.ADMIN) throw new Error('Accès refusé');
       // Stocker l'adminId sur le socket pour usage ultérieur
-      client.data.adminId = user.id;
+      Object.assign(client.data, { adminId: user.id, token: payload });
       await client.join(ADMINS_ROOM);
-      this.logger.log(`Admin connecté : ${client.data.adminId} (${client.id})`);
+      this.logger.log(`Admin connecté : ${user.id} (${client.id})`);
     } catch (err) {
       this.logger.warn(`Connexion rejetée : ${(err as Error).message}`);
       client.disconnect();
@@ -67,8 +70,30 @@ export class NotificationsGateway
 
   // ─── Broadcast ────────────────────────────────────────────────────────────
 
-  broadcastToAdmins(event: string, data: Notification): void {
-    this.server.to(ADMINS_ROOM).emit(event, data);
+  /**
+   * La connexion survit à une désactivation ou à un changement de rôle : les
+   * droits sont revérifiés avant chaque envoi.
+   */
+  async broadcastToAdmins(event: string, data: Notification): Promise<void> {
+    const sockets = await this.server.in(ADMINS_ROOM).fetchSockets();
+    await Promise.all(
+      sockets.map(async (socket) => {
+        try {
+          const user = await this.jwtStrategy.validate(
+            null,
+            (socket.data as SocketData).token,
+          );
+          if (user.role !== Role.ADMIN) {
+            throw new UnauthorizedException('Accès refusé');
+          }
+          socket.emit(event, data);
+        } catch (err) {
+          this.logger.warn(`Envoi refusé : ${(err as Error).message}`);
+          // Une panne de la base ne doit pas couper les administrateurs
+          if (err instanceof UnauthorizedException) socket.disconnect(true);
+        }
+      }),
+    );
   }
 
   // ─── Events entrants (client → serveur) ───────────────────────────────────

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { REQUIRED_IN_PRODUCTION, validateEnv } from './env.validation';
 
 const complete = {
@@ -30,6 +32,17 @@ describe('Configuration en production', () => {
       });
     expect(run).toThrow(/JWT_SECRET[\s\S]*REFRESH_TOKEN_SECRET/);
     expect(run).not.toThrow(/court\b/);
+  });
+
+  it('refuse les secrets d’exemple publiés dans le dépôt', () => {
+    const example = readFileSync(
+      join(__dirname, '../../../../.env.example'),
+      'utf8',
+    );
+    const published = /^JWT_SECRET=(.+)$/m.exec(example)![1];
+    expect(() =>
+      validateEnv({ ...complete, JWT_SECRET: published }),
+    ).toThrow(/JWT_SECRET : valeur d'exemple/);
   });
 
   it('ne demande rien en développement', () => {

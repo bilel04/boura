@@ -1,4 +1,5 @@
 import { NestFactory, Reflector } from '@nestjs/core';
+import { parseOrigins } from './common/origins';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { ClassSerializerInterceptor, Logger, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -14,9 +15,6 @@ async function bootstrap() {
   app.useLogger(new Logger('Bootstrap'));
 
   const configService = app.get(ConfigService);
-
-  const parseOrigins = (value: string | undefined) =>
-    (value ?? '').split(',').map((o) => o.trim()).filter(Boolean);
 
   const allowedOrigins = [
     ...parseOrigins(configService.get('FRONTEND_ADMIN_URL')),

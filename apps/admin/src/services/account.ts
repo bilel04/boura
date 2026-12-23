@@ -28,19 +28,25 @@ export async function changePassword(
   };
 }
 
-/** Révoque les jetons côté API, puis ferme la session même si l'appel échoue. */
+const REVOCATION_TIMEOUT_MS = 5000;
+
+async function revokeTokens() {
+  // Renouveler d'abord si besoin : c'est la paire courante qu'il faut révoquer
+  await getAccessToken();
+  const session = await getSession();
+  if (session) {
+    await api.post("/auth/logout", { refreshToken: session.refreshToken });
+  }
+}
+
+/** Révoque les jetons côté API, puis ferme la session même sans réponse. */
 export async function logout(callbackUrl: string) {
   try {
-    // Renouveler d'abord si besoin : c'est la paire courante qu'il faut révoquer
-    await getAccessToken();
-    const session = await getSession();
-    if (session) {
-      await api.post(
-        "/auth/logout",
-        { refreshToken: session.refreshToken },
-        { timeout: 5000 },
-      );
-    }
+    // Le délai couvre aussi le renouvellement, qui n'a pas le sien
+    await Promise.race([
+      revokeTokens(),
+      new Promise((resolve) => setTimeout(resolve, REVOCATION_TIMEOUT_MS)),
+    ]);
   } catch {
     // La déconnexion locale a lieu quoi qu'il arrive
   }

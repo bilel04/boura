@@ -34,7 +34,10 @@ export function validateEnv(
   ).map((name) => `${name} : absente`);
 
   for (const name of SECRETS) {
-    if (value(name) && value(name).length < MIN_SECRET_LENGTH) {
+    // Les exemples de .env.example sont publics : n'importe qui signerait avec
+    if (value(name).startsWith('your-')) {
+      problems.push(`${name} : valeur d'exemple à remplacer`);
+    } else if (value(name) && value(name).length < MIN_SECRET_LENGTH) {
       problems.push(`${name} : ${MIN_SECRET_LENGTH} caractères au moins`);
     }
   }
