@@ -21,7 +21,7 @@ import { OrderItem } from './entities/order-item.entity';
 import { DeliveryType, Order, OrderSource, OrderStatus } from './entities/order.entity';
 import { PaymentStatus } from './enums/payment-status.enum';
 import { takeOrderStock } from './order-stock';
-import { confirmationAmounts, walkInAmounts } from './sale-amounts';
+import { confirmationAmounts, walkInAmounts } from './order-amounts';
 import { insertSaleLines } from './sale-lines';
 import { createStatusEvent } from './status-history';
 import { buildWebOrderLines } from './web-order-lines';

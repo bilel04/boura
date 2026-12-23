@@ -21,7 +21,8 @@ import { OrderPaymentsController } from "../payments/payments.controller";
 import { PaymentsService } from "../payments/payments.service";
 import { OrdersAdminController } from "../orders/orders.controller";
 import { OrderEntryService } from "../orders/order-entry.service";
-import { OrdersService } from "../orders/orders.service";
+import { OrderLifecycleService } from "../orders/order-lifecycle.service";
+import { OrderQueriesService } from "../orders/order-queries.service";
 import { ProductsAdminController } from "../products/products.controller";
 import { ProductsService } from "../products/products.service";
 import { RedisService } from "../redis/redis.service";
@@ -92,12 +93,8 @@ describe("Accès HTTP aux parcours admin", () => {
         { provide: CashJournalService, useValue: { getDailyPayments: allow } },
         { provide: NotificationsService, useValue: { inbox: allow } },
         { provide: OrderEntryService, useValue: { createDraft: allow, createWalkIn: allow, confirmDraftWithItems: allow } },
-        {
-          provide: OrdersService,
-          useValue: {
-            findAllPaginated: allow,
-          },
-        },
+        { provide: OrderQueriesService, useValue: { findAllPaginated: allow } },
+        { provide: OrderLifecycleService, useValue: {} },
         {
           provide: PaymentsService,
           useValue: { recordDeposit: allow, recordPayment: allow },

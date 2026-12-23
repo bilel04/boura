@@ -704,22 +704,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/admin/orders/stats": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["OrdersAdminController_getStats"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/admin/orders/daily-payments": {
         parameters: {
             query?: never;
@@ -1811,16 +1795,6 @@ export interface components {
             page: number;
             limit: number;
             totalPages: number;
-        };
-        OrderStatsTodayDto: {
-            count: number;
-            revenue: number;
-        };
-        OrderStatsDto: {
-            today: components["schemas"]["OrderStatsTodayDto"];
-            pending: number;
-            preparing: number;
-            ready: number;
         };
         /** @enum {string} */
         PaymentMethod: "CASH" | "CARD" | "VIREMENT" | "CHEQUE";
@@ -3560,25 +3534,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaginatedOrdersDto"];
-                };
-            };
-        };
-    };
-    OrdersAdminController_getStats: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OrderStatsDto"];
                 };
             };
         };

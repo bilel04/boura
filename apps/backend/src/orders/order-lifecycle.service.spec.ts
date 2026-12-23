@@ -3,7 +3,8 @@ import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 
-import { OrdersService } from './orders.service';
+import { OrderLifecycleService } from './order-lifecycle.service';
+import { OrderQueriesService } from './order-queries.service';
 import { StockService } from '../stock/stock.service';
 import { Order, OrderStatus, OrderSource, DeliveryType } from './entities/order.entity';
 import { PaymentStatus } from './enums/payment-status.enum';
@@ -45,17 +46,12 @@ function makeQb(overrides: Partial<Record<string, jest.Mock>> = {}) {
   const qb: Record<string, jest.Mock> = {
     addSelect: jest.fn().mockReturnThis(),
     leftJoinAndSelect: jest.fn().mockReturnThis(),
-    innerJoinAndSelect: jest.fn().mockReturnThis(),
     orderBy: jest.fn().mockReturnThis(),
-    addOrderBy: jest.fn().mockReturnThis(),
     skip: jest.fn().mockReturnThis(),
     take: jest.fn().mockReturnThis(),
     where: jest.fn().mockReturnThis(),
     andWhere: jest.fn().mockReturnThis(),
-    select: jest.fn().mockReturnThis(),
     getManyAndCount: jest.fn().mockResolvedValue([[], 0]),
-    getRawOne: jest.fn().mockResolvedValue({ total: '0' }),
-    getMany: jest.fn().mockResolvedValue([]),
     ...overrides,
   };
   return qb;
@@ -65,8 +61,6 @@ function makeQb(overrides: Partial<Record<string, jest.Mock>> = {}) {
 
 const mockOrdersRepo = {
   findOne: jest.fn(),
-  find: jest.fn(),
-  count: jest.fn(),
   update: jest.fn(),
   createQueryBuilder: jest.fn(),
 };
@@ -86,8 +80,8 @@ const mockNotifications = {
 
 // ── Suite ─────────────────────────────────────────────────────────────────────
 
-describe('OrdersService', () => {
-  let service: OrdersService;
+describe('OrderLifecycleService', () => {
+  let service: OrderLifecycleService;
 
   beforeEach(async () => {
     jest.clearAllMocks();
@@ -97,7 +91,8 @@ describe('OrdersService', () => {
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
-        OrdersService,
+        OrderLifecycleService,
+        OrderQueriesService,
         StockService,
         { provide: getRepositoryToken(Order), useValue: mockOrdersRepo },
         { provide: DataSource, useValue: mockDataSource },
@@ -105,30 +100,7 @@ describe('OrdersService', () => {
       ],
     }).compile();
 
-    service = module.get<OrdersService>(OrdersService);
-  });
-
-  // ── findOne() ──────────────────────────────────────────────────────────────
-
-  describe('findOne()', () => {
-    it('retourne la commande avec ses items', async () => {
-      const order = makeOrder({ items: [] });
-      mockOrdersRepo.findOne.mockResolvedValue(order);
-
-      const result = await service.findOne('order-uuid');
-
-      expect(result).toEqual(order);
-      const query = mockOrdersRepo.createQueryBuilder.mock.results[0].value;
-      expect(query.addSelect).toHaveBeenCalledWith('order.statusHistory');
-      expect(query.leftJoinAndSelect).toHaveBeenCalledWith('order.items', 'items');
-      expect(query.where).toHaveBeenCalledWith('order.id = :id', { id: 'order-uuid' });
-    });
-
-    it('lève NotFoundException si la commande est introuvable', async () => {
-      mockOrdersRepo.findOne.mockResolvedValue(null);
-
-      await expect(service.findOne('bad-uuid')).rejects.toThrow(NotFoundException);
-    });
+    service = module.get<OrderLifecycleService>(OrderLifecycleService);
   });
 
   // ── updateStatus() — machine à états ──────────────────────────────────────
@@ -352,79 +324,6 @@ describe('OrdersService', () => {
       await expect(
         service.applyDiscount('bad-uuid', { discountAmount: 10 }),
       ).rejects.toThrow(NotFoundException);
-    });
-  });
-
-  // ── getStats() ─────────────────────────────────────────────────────────────
-
-  describe('getStats()', () => {
-    it('calcule les stats', async () => {
-      const qb = makeQb({ getRawOne: jest.fn().mockResolvedValue({ total: '350.50' }) });
-      mockOrdersRepo.createQueryBuilder.mockReturnValue(qb);
-      mockOrdersRepo.count
-        .mockResolvedValueOnce(5)   // ordersToday
-        .mockResolvedValueOnce(3)   // pending
-        .mockResolvedValueOnce(1)   // preparing
-        .mockResolvedValueOnce(2);  // ready
-
-      const result = await service.getStats();
-
-      expect(result.today.count).toBe(5);
-      expect(result.today.revenue).toBe(350.5);
-      expect(result.pending).toBe(3);
-      expect(result.preparing).toBe(1);
-      expect(result.ready).toBe(2);
-    });
-
-    it('retourne revenue = 0 si la raw query retourne null', async () => {
-      const qb = makeQb({ getRawOne: jest.fn().mockResolvedValue(null) });
-      mockOrdersRepo.createQueryBuilder.mockReturnValue(qb);
-      mockOrdersRepo.count.mockResolvedValue(0);
-
-      const result = await service.getStats();
-
-      expect(result.today.revenue).toBe(0);
-    });
-  });
-
-  // ── findByOrderNumberWithToken() ───────────────────────────────────────────
-
-  describe('findByOrderNumberWithToken()', () => {
-    it('retourne la commande si numéro et token correspondent', async () => {
-      const order = makeOrder();
-      mockOrdersRepo.findOne.mockResolvedValue(order);
-
-      const result = await service.findByOrderNumberWithToken('BOU-001', 'tok');
-
-      // La vue publique ne porte que les champs publiés : les paiements n'en font pas partie
-      expect(result).toEqual({ ...order, payments: undefined });
-      expect(mockOrdersRepo.findOne).toHaveBeenCalledWith({
-        where: { orderNumber: 'BOU-001', verificationToken: 'tok' },
-        relations: ['items'],
-      });
-    });
-
-    it('retourne null si le token ne correspond pas', async () => {
-      mockOrdersRepo.findOne.mockResolvedValue(null);
-
-      const result = await service.findByOrderNumberWithToken('BOU-001', 'mauvais-token');
-
-      expect(result).toBeNull();
-    });
-  });
-
-  // ── findByOrderNumberAndEmail() ────────────────────────────────────────────
-
-  describe('findByOrderNumberAndEmail()', () => {
-    it('normalise l\'email (trim + lowercase) avant la requête', async () => {
-      mockOrdersRepo.findOne.mockResolvedValue(makeOrder());
-
-      await service.findByOrderNumberAndEmail('BOU-001', '  Jean@Example.com  ');
-
-      expect(mockOrdersRepo.findOne).toHaveBeenCalledWith({
-        where: { orderNumber: 'BOU-001', customerEmail: 'jean@example.com' },
-        relations: ['items'],
-      });
     });
   });
 });

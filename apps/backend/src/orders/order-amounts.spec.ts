@@ -1,4 +1,4 @@
-import { confirmationAmounts, walkInAmounts } from './sale-amounts';
+import { confirmationAmounts, discountAmounts, walkInAmounts } from './order-amounts';
 
 const items = [{ quantity: 3, unitPrice: 0.1 }, { quantity: 1, unitPrice: 19.7 }];
 
@@ -31,5 +31,18 @@ describe('montants d’une confirmation', () => {
   it('ne rend pas un total négatif quand la remise dépasse la vente', () => {
     expect(confirmationAmounts({ ...sale, discountAmount: 30, paymentAmount: 0 }))
       .toMatchObject({ finalCents: 0, paidCents: 500 });
+  });
+});
+
+describe('montants d’une remise', () => {
+  // Total 100, remise de 10 déjà accordée, puis 5 remis sur un paiement
+  const order = { finalAmount: 85, discountAmount: 10, paidAmount: 70 };
+
+  it('remplace la remise précédente en gardant celles des paiements', () => {
+    expect(discountAmounts(order, 25)).toEqual({ discountCents: 2500, finalCents: 7000, paidCents: 7000 });
+  });
+
+  it('ne descend pas sous l’encaissement', () => {
+    expect(() => discountAmounts(order, 25.01)).toThrow('dépasse le reste à payer');
   });
 });

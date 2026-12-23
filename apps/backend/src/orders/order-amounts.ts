@@ -1,6 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 
-/** Montants d'une vente saisie en boutique, calculés en centimes. */
+/** Montants des commandes, calculés en centimes. */
 interface Line {
   quantity: number;
   unitPrice: number;
@@ -46,4 +46,23 @@ export function confirmationAmounts(sale: {
     throw new BadRequestException('Le montant encaissé dépasse le solde de la commande');
   }
   return { totalCents, finalCents, paymentCents, paidCents: previousCents + paymentCents };
+}
+
+/**
+ * Remise accordée après la saisie. Le total final courant intègre déjà les
+ * remises faites sur des paiements ; la nouvelle remplace la précédente sans
+ * descendre sous ce qui est déjà encaissé.
+ */
+export function discountAmounts(order: {
+  finalAmount: number;
+  discountAmount: number;
+  paidAmount: number;
+}, discountAmount: number): { discountCents: number; finalCents: number; paidCents: number } {
+  const baseCents = Math.round((order.finalAmount + order.discountAmount) * 100);
+  const paidCents = cents(order.paidAmount);
+  const discountCents = cents(discountAmount);
+  if (discountCents > Math.max(0, baseCents - paidCents)) {
+    throw new BadRequestException('La remise dépasse le reste à payer');
+  }
+  return { discountCents, finalCents: baseCents - discountCents, paidCents };
 }

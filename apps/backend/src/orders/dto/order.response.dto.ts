@@ -91,15 +91,3 @@ export class PaginatedOrdersDto {
   limit!: number;
   totalPages!: number;
 }
-
-export class OrderStatsTodayDto {
-  count!: number;
-  revenue!: number;
-}
-
-export class OrderStatsDto {
-  today!: OrderStatsTodayDto;
-  pending!: number;
-  preparing!: number;
-  ready!: number;
-}

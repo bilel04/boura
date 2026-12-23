@@ -1,0 +1,123 @@
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { DataSource } from 'typeorm';
+import { NotificationType } from '../notifications/entities/notification.entity';
+import { NotificationsService } from '../notifications/notifications.service';
+import { StockService } from '../stock/stock.service';
+import { ApplyDiscountDto } from './dto/apply-discount.dto';
+import { UpdateStatusDto } from './dto/update-status.dto';
+import { OrderItem } from './entities/order-item.entity';
+import { Order, OrderStatus } from './entities/order.entity';
+import { PaymentStatus } from './enums/payment-status.enum';
+import { discountAmounts } from './order-amounts';
+import { OrderQueriesService } from './order-queries.service';
+import { takeOrderStock } from './order-stock';
+import { canTransition, preparationStarted } from './order-transitions';
+import { createStatusEvent } from './status-history';
+
+/** La vie d'une commande enregistrée : ses changements de statut et sa remise. */
+@Injectable()
+export class OrderLifecycleService {
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly notifications: NotificationsService,
+    private readonly stock: StockService,
+    private readonly queries: OrderQueriesService,
+  ) {}
+
+  async updateStatus(
+    id: string,
+    updateStatusDto: UpdateStatusDto,
+  ): Promise<Order> {
+    const newStatus = updateStatusDto.status;
+    await this.notifications.transaction(async (manager, notify) => {
+      const current = await manager.findOne(Order, {
+        where: { id },
+        select: {
+          id: true,
+          orderNumber: true,
+          customerName: true,
+          totalAmount: true,
+          status: true,
+          statusHistory: true,
+        },
+        loadEagerRelations: false,
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!current) throw new NotFoundException(`Commande ${id} introuvable`);
+      if (!canTransition(current.status, newStatus)) {
+        throw new BadRequestException(`Transition de ${current.status} vers ${newStatus} non autorisée`);
+      }
+      let notes = updateStatusDto.notes;
+      if (newStatus === OrderStatus.CONFIRMED) {
+        // Une réservation sans article ne réserve aucun stock et vaut zéro
+        if ((await manager.count(OrderItem, { where: { orderId: id } })) === 0) {
+          throw new BadRequestException('Ajoutez au moins un article avant de confirmer la commande');
+        }
+        await takeOrderStock(this.stock, manager, current, notify);
+      }
+      if (newStatus === OrderStatus.CANCELLED) {
+        // Avant préparation les tiges sont intactes ; ensuite, seul l'admin le sait
+        const started = preparationStarted(current.status);
+        if (started && !updateStatusDto.stockDisposition) {
+          throw new BadRequestException(
+            'La préparation a commencé : indiquez si le stock est remis ou perdu',
+          );
+        }
+        if (started && updateStatusDto.stockDisposition === 'LOSS') {
+          notes = [notes, 'Stock non remis (perte)'].filter(Boolean).join(' — ');
+        } else {
+          await this.stock.returnForOrder(manager, current);
+        }
+      }
+      await manager.update(Order, id, {
+        status: newStatus,
+        statusHistory: [
+          ...(current.statusHistory ?? []),
+          createStatusEvent(newStatus, notes),
+        ],
+      });
+      const alert = {
+        orderId: current.id,
+        orderNumber: current.orderNumber,
+        customerName: current.customerName,
+        totalAmount: current.totalAmount,
+      };
+      if (newStatus === OrderStatus.CONFIRMED) {
+        await notify(NotificationType.DRAFT_ORDER_CONFIRMED, alert);
+      }
+      if (newStatus === OrderStatus.CANCELLED) {
+        await notify(NotificationType.ORDER_CANCELLED, alert);
+      }
+    });
+
+    return this.queries.findOne(id);
+  }
+
+  async applyDiscount(id: string, dto: ApplyDiscountDto): Promise<Order> {
+    return this.dataSource.transaction(async (manager) => {
+      const order = await manager.findOne(Order, {
+        where: { id }, loadEagerRelations: false, lock: { mode: 'pessimistic_write' },
+      });
+      if (!order) throw new NotFoundException(`Commande ${id} introuvable`);
+      if (
+        order.status === OrderStatus.DRAFT ||
+        order.status === OrderStatus.CANCELLED ||
+        order.status === OrderStatus.DELIVERED ||
+        order.paymentStatus === PaymentStatus.PAID
+      ) {
+        throw new BadRequestException('La remise est indisponible pour cette commande');
+      }
+
+      const { discountCents, finalCents, paidCents } = discountAmounts(order, dto.discountAmount);
+      const paymentStatus = finalCents === paidCents ? PaymentStatus.PAID : order.paymentStatus;
+      await manager.update(Order, id, {
+        discountAmount: discountCents / 100,
+        discountNotes: dto.discountNotes ?? '',
+        finalAmount: finalCents / 100,
+        paymentStatus,
+      });
+
+      return manager.findOneOrFail(Order, { where: { id }, relations: ['items'] });
+    });
+  }
+}

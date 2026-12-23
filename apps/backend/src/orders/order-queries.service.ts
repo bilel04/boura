@@ -1,0 +1,114 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { FindAllOrdersDto } from './dto/find-all-orders.dto';
+import type { PublicOrderDto } from './dto/order.response.dto';
+import { PaginatedResponseDto } from './dto/paginated-orders.dto';
+import { Order } from './entities/order.entity';
+import { toPublicOrder } from './public-order';
+
+/** Liste, détail et suivi public des commandes. Lecture seule. */
+@Injectable()
+export class OrderQueriesService {
+  constructor(
+    @InjectRepository(Order)
+    private readonly ordersRepository: Repository<Order>,
+  ) {}
+
+  async findAllPaginated(
+    dto: FindAllOrdersDto,
+  ): Promise<PaginatedResponseDto<Order>> {
+    const {
+      status,
+      paymentStatus,
+      search,
+      deliveryDateFrom,
+      deliveryDateTo,
+      page = 1,
+      limit = 10,
+    } = dto;
+    const skip = (page - 1) * limit;
+
+    const qb = this.ordersRepository
+      .createQueryBuilder('order')
+      .leftJoinAndSelect('order.items', 'items')
+      .orderBy('order.createdAt', 'DESC')
+      .skip(skip)
+      .take(limit);
+
+    if (status) {
+      qb.andWhere('order.status = :status', { status });
+    }
+
+    if (paymentStatus) {
+      qb.andWhere('order.paymentStatus = :paymentStatus', { paymentStatus });
+    }
+
+    if (deliveryDateFrom) {
+      qb.andWhere('order.deliveryDate >= :deliveryDateFrom', {
+        deliveryDateFrom,
+      });
+    }
+
+    if (deliveryDateTo) {
+      qb.andWhere('order.deliveryDate <= :deliveryDateTo', { deliveryDateTo });
+    }
+
+    if (search?.trim()) {
+      qb.andWhere(
+        '(order.orderNumber ILIKE :search OR order.customerEmail ILIKE :search OR order.customerName ILIKE :search)',
+        { search: `%${search.trim()}%` },
+      );
+    }
+
+    const [data, total] = await qb.getManyAndCount();
+
+    return new PaginatedResponseDto(data, total, page, limit);
+  }
+
+  async findOne(id: string): Promise<Order> {
+    const order = await this.ordersRepository
+      .createQueryBuilder('order')
+      .addSelect('order.statusHistory')
+      .leftJoinAndSelect('order.items', 'items')
+      .where('order.id = :id', { id })
+      .getOne();
+
+    if (!order) {
+      throw new NotFoundException(`Commande avec ID ${id} introuvable`);
+    }
+
+    return order;
+  }
+
+  async findByOrderNumberWithToken(
+    orderNumber: string,
+    verificationToken: string,
+  ): Promise<PublicOrderDto | null> {
+    const order = await this.ordersRepository.findOne({
+      where: {
+        orderNumber: orderNumber,
+        verificationToken: verificationToken,
+      },
+      relations: ['items'],
+    });
+    return order && toPublicOrder(order);
+  }
+
+  /**
+   * Récupérer commande par numéro + email (ALTERNATIVE)
+   */
+  async findByOrderNumberAndEmail(
+    orderNumber: string,
+    email: string,
+  ): Promise<PublicOrderDto | null> {
+    const order = await this.ordersRepository.findOne({
+      where: {
+        orderNumber: orderNumber,
+        customerEmail: email.toLowerCase().trim(),
+      },
+      relations: ['items'],
+    });
+    return order && toPublicOrder(order);
+  }
+}

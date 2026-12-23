@@ -2189,27 +2189,6 @@
         ]
       }
     },
-    "/api/admin/orders/stats": {
-      "get": {
-        "operationId": "OrdersAdminController_getStats",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OrderStatsDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "OrdersAdmin"
-        ]
-      }
-    },
     "/api/admin/orders/daily-payments": {
       "get": {
         "operationId": "OrdersAdminController_getDailyPayments",
@@ -5702,44 +5681,6 @@
           "page",
           "limit",
           "totalPages"
-        ]
-      },
-      "OrderStatsTodayDto": {
-        "type": "object",
-        "properties": {
-          "count": {
-            "type": "number"
-          },
-          "revenue": {
-            "type": "number"
-          }
-        },
-        "required": [
-          "count",
-          "revenue"
-        ]
-      },
-      "OrderStatsDto": {
-        "type": "object",
-        "properties": {
-          "today": {
-            "$ref": "#/components/schemas/OrderStatsTodayDto"
-          },
-          "pending": {
-            "type": "number"
-          },
-          "preparing": {
-            "type": "number"
-          },
-          "ready": {
-            "type": "number"
-          }
-        },
-        "required": [
-          "today",
-          "pending",
-          "preparing",
-          "ready"
         ]
       },
       "PaymentMethod": {

@@ -35,7 +35,8 @@ import { StockMovement } from '../products/entities/stock-movements/stock-moveme
 import { OrderPayment, PaymentMethod, PaymentType } from './entities/order-payment.entity';
 import { OrderItem, ProductType } from './entities/order-item.entity';
 import { DeliveryType, Order, OrderSource, OrderStatus } from './entities/order.entity';
-import { OrdersService } from './orders.service';
+import { OrderLifecycleService } from './order-lifecycle.service';
+import { OrderQueriesService } from './order-queries.service';
 import { OrderEntryService } from './order-entry.service';
 import { syncBouquetStock } from '../bouquets/stock-status';
 import { StockService } from '../stock/stock.service';
@@ -46,7 +47,8 @@ const postgres = url ? describe : describe.skip;
 postgres('Confirmation sur PostgreSQL', () => {
   const schema = 'test_orders_' + randomUUID().replace(/-/g, '');
   let db: DataSource;
-  let service: OrdersService;
+  let lifecycle: OrderLifecycleService;
+  let queries: OrderQueriesService;
   let entry: OrderEntryService;
   const broadcastToAdmins = jest.fn().mockResolvedValue(undefined);
   const paymentsService = () => new PaymentsService(
@@ -90,8 +92,9 @@ postgres('Confirmation sur PostgreSQL', () => {
     await db.synchronize();
     const module = await Test.createTestingModule({
       providers: [
-        OrdersService,
         OrderEntryService,
+        OrderLifecycleService,
+        OrderQueriesService,
         StockService,
         { provide: PaymentsService, useFactory: paymentsService },
         { provide: DataSource, useValue: db },
@@ -105,7 +108,8 @@ postgres('Confirmation sur PostgreSQL', () => {
         { provide: DeliveryZonesService, useValue: new DeliveryZonesService(db.getRepository(DeliveryZone)) },
       ],
     }).compile();
-    service = module.get(OrdersService);
+    lifecycle = module.get(OrderLifecycleService);
+    queries = module.get(OrderQueriesService);
     entry = module.get(OrderEntryService);
   }, 30000);
 
@@ -181,7 +185,7 @@ postgres('Confirmation sur PostgreSQL', () => {
     expect(deposit.paymentType).toBe(PaymentType.DEPOSIT);
     const reserved = await db.manager.findOneByOrFail(Order, { id: draft.id });
     expect(reserved.status).toBe(OrderStatus.DRAFT);
-    const reservationHistory = (await service.findOne(draft.id)).statusHistory;
+    const reservationHistory = (await queries.findOne(draft.id)).statusHistory;
     expect(reservationHistory).toEqual([
       { status: OrderStatus.DRAFT, changedAt: expect.any(String) },
     ]);
@@ -198,7 +202,7 @@ postgres('Confirmation sur PostgreSQL', () => {
     await expect(entry.confirmDraftWithItems(draft.id, {
       ...confirmation, paymentAmount: 31,
     })).rejects.toThrow('dépasse le solde');
-    expect((await service.findOne(draft.id)).statusHistory).toEqual(reservationHistory);
+    expect((await queries.findOne(draft.id)).statusHistory).toEqual(reservationHistory);
 
     const attempts = await Promise.allSettled([
       entry.confirmDraftWithItems(draft.id, confirmation),
@@ -209,7 +213,7 @@ postgres('Confirmation sur PostgreSQL', () => {
     expect(sale.orderSource).toBe(OrderSource.PHONE);
     expect(sale.deliveryType).toBe(DeliveryType.MAGASIN);
     expect(sale.status).toBe(OrderStatus.CONFIRMED);
-    expect((await service.findOne(draft.id)).statusHistory).toEqual([
+    expect((await queries.findOne(draft.id)).statusHistory).toEqual([
       ...(reservationHistory ?? []),
       { status: OrderStatus.CONFIRMED, changedAt: expect.any(String) },
     ]);
@@ -301,10 +305,10 @@ postgres('Confirmation sur PostgreSQL', () => {
       }],
     });
     expect(order.statusHistory).toBeUndefined();
-    const tracked = await service.findByOrderNumberWithToken(order.orderNumber, order.verificationToken);
+    const tracked = await queries.findByOrderNumberWithToken(order.orderNumber, order.verificationToken);
     expect(tracked).not.toBeNull();
     expect(tracked).not.toHaveProperty('statusHistory');
-    expect((await service.findOne(order.id)).statusHistory).toEqual([
+    expect((await queries.findOne(order.id)).statusHistory).toEqual([
       { status: OrderStatus.PENDING, changedAt: expect.any(String) },
     ]);
   });
@@ -339,7 +343,7 @@ postgres('Confirmation sur PostgreSQL', () => {
 
     const order = await entry.createWalkIn(dto, adminId);
     expect(order.status).toBe(OrderStatus.CONFIRMED);
-    expect((await service.findOne(order.id)).statusHistory).toEqual([
+    expect((await queries.findOne(order.id)).statusHistory).toEqual([
       { status: OrderStatus.CONFIRMED, changedAt: expect.any(String) },
     ]);
     expect(Number(order.finalAmount)).toBe(25);
@@ -474,7 +478,7 @@ postgres('Confirmation sur PostgreSQL', () => {
   it('n’annonce pas la confirmation d’une commande annulée avant l’envoi', async () => {
     const { product } = await pendingSale(5);
     const order = await entry.create(webOrder(product, 'Annulée'));
-    await service.updateStatus(order.id, { status: OrderStatus.CANCELLED });
+    await lifecycle.updateStatus(order.id, { status: OrderStatus.CANCELLED });
 
     const { sendOrderConfirmation, send } = confirmationJob();
     await send(await queuedFor(order));
@@ -485,7 +489,7 @@ postgres('Confirmation sur PostgreSQL', () => {
   it('montre la remise accordée avant l’envoi', async () => {
     const { product } = await pendingSale(5);
     const order = await entry.create(webOrder(product, 'Remisée'));
-    await service.applyDiscount(order.id, { discountAmount: 1 });
+    await lifecycle.applyDiscount(order.id, { discountAmount: 1 });
 
     const { sendOrderConfirmation, send } = confirmationJob();
     await send(await queuedFor(order));
@@ -558,26 +562,26 @@ postgres('Confirmation sur PostgreSQL', () => {
 
   it('deux confirmations concurrentes ne débitent le stock qu’une fois', async () => {
     const { order, product } = await pendingSale(5);
-    const confirm = () => service.updateStatus(order.id, {
+    const confirm = () => lifecycle.updateStatus(order.id, {
       status: OrderStatus.CONFIRMED,
       notes: '  Confirmation par téléphone  ',
     });
     const outcomes = await Promise.allSettled([confirm(), confirm()]);
     expect(outcomes.filter(result => result.status === 'fulfilled')).toHaveLength(1);
-    expect((await service.findOne(order.id)).statusHistory).toEqual([
+    expect((await queries.findOne(order.id)).statusHistory).toEqual([
       {
         status: OrderStatus.CONFIRMED,
         changedAt: expect.any(String),
         note: 'Confirmation par téléphone',
       },
     ]);
-    await service.updateStatus(order.id, { status: OrderStatus.PREPARING, notes: '  ' });
-    expect((await service.findOne(order.id)).statusHistory).toEqual([
+    await lifecycle.updateStatus(order.id, { status: OrderStatus.PREPARING, notes: '  ' });
+    expect((await queries.findOne(order.id)).statusHistory).toEqual([
       expect.objectContaining({ status: OrderStatus.CONFIRMED, note: 'Confirmation par téléphone' }),
       { status: OrderStatus.PREPARING, changedAt: expect.any(String) },
     ]);
-    const byToken = await service.findByOrderNumberWithToken(order.orderNumber, order.verificationToken);
-    const byEmail = await service.findByOrderNumberAndEmail(order.orderNumber, order.customerEmail);
+    const byToken = await queries.findByOrderNumberWithToken(order.orderNumber, order.verificationToken);
+    const byEmail = await queries.findByOrderNumberAndEmail(order.orderNumber, order.customerEmail);
     expect(byToken).not.toBeNull();
     expect(byEmail).not.toBeNull();
     expect(byToken).not.toHaveProperty('statusHistory');
@@ -588,7 +592,7 @@ postgres('Confirmation sur PostgreSQL', () => {
 
   it('une pénurie conserve le statut, le stock et le journal', async () => {
     const { order, product } = await pendingSale(1);
-    await expect(service.updateStatus(order.id, { status: OrderStatus.CONFIRMED })).rejects.toThrow('Stock insuffisant');
+    await expect(lifecycle.updateStatus(order.id, { status: OrderStatus.CONFIRMED })).rejects.toThrow('Stock insuffisant');
     expect(await db.manager.findOneByOrFail(Order, { id: order.id })).toMatchObject({ status: OrderStatus.PENDING });
     expect(await db.manager.findOneByOrFail(Product, { id: product.id })).toMatchObject({ stockQuantity: 1 });
     expect(await db.manager.countBy(StockMovement, { productId: product.id })).toBe(0);
@@ -621,7 +625,7 @@ postgres('Confirmation sur PostgreSQL', () => {
   it('alerte quand une confirmation laisse un produit sous son seuil', async () => {
     const { order, product } = await pendingSale(5);
     await db.manager.update(Product, product.id, { stockAlertThreshold: 3 });
-    await service.updateStatus(order.id, { status: OrderStatus.CONFIRMED });
+    await lifecycle.updateStatus(order.id, { status: OrderStatus.CONFIRMED });
     const alerts = await db.manager.findBy(Notification, { type: NotificationType.LOW_STOCK });
     expect(alerts.map((alert) => alert.payload)).toContainEqual(
       { productId: product.id, productName: 'Rose', currentStock: 3, threshold: 3 },
@@ -745,6 +749,32 @@ postgres('Confirmation sur PostgreSQL', () => {
     }
   }, 30000);
 
+  it('filtre la liste par statut, paiement, date de livraison et recherche, page par page', async () => {
+    const marker = `Liste ${randomUUID().slice(0, 8)}`;
+    const save = (suffix: string, extra: Partial<Order>) => db.manager.save(db.manager.create(Order, {
+      customerName: `${marker} ${suffix}`, customerEmail: `${suffix}@liste.test`, customerPhone: '20000000',
+      deliveryDate: new Date('2031-03-01'), deliveryType: DeliveryType.MAGASIN,
+      deliveryZone: '', deliveryPrice: 0, totalAmount: 10, finalAmount: 10, ...extra,
+    }));
+    const first = await save('a', { createdAt: new Date('2031-01-01T10:00:00Z') });
+    await save('b', {
+      createdAt: new Date('2031-01-02T10:00:00Z'), status: OrderStatus.CONFIRMED,
+      paymentStatus: PaymentStatus.PAID, deliveryDate: new Date('2031-03-05'),
+    });
+    const names = async (filters: Record<string, unknown>) =>
+      (await queries.findAllPaginated({ search: marker, ...filters })).data.map((o) => o.customerName.slice(-1));
+
+    expect(await names({})).toEqual(['b', 'a']);
+    expect(await names({ status: OrderStatus.CONFIRMED })).toEqual(['b']);
+    expect(await names({ paymentStatus: PaymentStatus.PENDING })).toEqual(['a']);
+    expect(await names({ deliveryDateFrom: '2031-03-02' })).toEqual(['b']);
+    expect(await names({ deliveryDateTo: '2031-03-02' })).toEqual(['a']);
+    expect(await names({ search: first.orderNumber.toLowerCase() })).toEqual(['a']);
+    expect(await names({ search: ' A@LISTE.test ' })).toEqual(['a']);
+    expect(await queries.findAllPaginated({ search: marker, page: 2, limit: 1 }))
+      .toMatchObject({ total: 2, page: 2, limit: 1, totalPages: 2, data: [{ id: first.id }] });
+  });
+
   function catalogService() {
     return new BouquetsService(
       db.getRepository(Bouquet), db.getRepository(BouquetComposition),
@@ -786,7 +816,7 @@ postgres('Confirmation sur PostgreSQL', () => {
     await catalog.removeComposition(bouquet.id, product.id);
     await catalog.addComposition(bouquet.id, { productId: product.id, quantity: 20 });
 
-    const cancel = () => service.updateStatus(order.id, { status: OrderStatus.CANCELLED });
+    const cancel = () => lifecycle.updateStatus(order.id, { status: OrderStatus.CANCELLED });
     const outcomes = await Promise.allSettled([cancel(), cancel()]);
     expect(outcomes.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
     expect(await stock()).toBe(100);
@@ -804,17 +834,17 @@ postgres('Confirmation sur PostgreSQL', () => {
     const lost = await sell();
     const kept = await sell();
     for (const order of [lost, kept]) {
-      await service.updateStatus(order.id, { status: OrderStatus.PREPARING });
+      await lifecycle.updateStatus(order.id, { status: OrderStatus.PREPARING });
     }
-    await expect(service.updateStatus(lost.id, { status: OrderStatus.CANCELLED }))
+    await expect(lifecycle.updateStatus(lost.id, { status: OrderStatus.CANCELLED }))
       .rejects.toThrow('remis ou perdu');
     expect(await stock()).toBe(88);
 
-    await service.updateStatus(lost.id, { status: OrderStatus.CANCELLED, stockDisposition: 'LOSS' });
+    await lifecycle.updateStatus(lost.id, { status: OrderStatus.CANCELLED, stockDisposition: 'LOSS' });
     expect(await stock()).toBe(88);
-    expect((await service.findOne(lost.id)).statusHistory?.at(-1)?.note).toBe('Stock non remis (perte)');
+    expect((await queries.findOne(lost.id)).statusHistory?.at(-1)?.note).toBe('Stock non remis (perte)');
 
-    await service.updateStatus(kept.id, { status: OrderStatus.CANCELLED, stockDisposition: 'RETURN' });
+    await lifecycle.updateStatus(kept.id, { status: OrderStatus.CANCELLED, stockDisposition: 'RETURN' });
     expect(await stock()).toBe(94);
   });
 
@@ -960,7 +990,7 @@ postgres('Confirmation sur PostgreSQL', () => {
     await db.manager.update(Product, product.id, { stockAlertThreshold: 96 });
     const order = await sell();
     expect(await statusOf(bouquet)).toBe(BouquetStatus.ON_ORDER);
-    await service.updateStatus(order.id, { status: OrderStatus.CANCELLED });
+    await lifecycle.updateStatus(order.id, { status: OrderStatus.CANCELLED });
     expect(await statusOf(bouquet)).toBe(BouquetStatus.ON_ORDER);
 
     await products.updateStock(product.id, { quantity: 0, operation: 'SET' }, admin.id);
@@ -980,13 +1010,13 @@ postgres('Confirmation sur PostgreSQL', () => {
     const order = await db.manager.findOneByOrFail(Order, { id });
 
     for (const found of [
-      await service.findByOrderNumberWithToken(order.orderNumber, order.verificationToken),
-      await service.findByOrderNumberAndEmail(order.orderNumber, 'suivi@example.test'),
+      await queries.findByOrderNumberWithToken(order.orderNumber, order.verificationToken),
+      await queries.findByOrderNumberAndEmail(order.orderNumber, 'suivi@example.test'),
     ]) {
       expect(found?.items).toHaveLength(1);
       expect(JSON.stringify(found)).not.toMatch(/Client à rappeler|Geste commercial|createdBy/);
     }
-    expect((await service.findOne(id)).notes).toBe('Client à rappeler');
+    expect((await queries.findOne(id)).notes).toBe('Client à rappeler');
   });
 
   it('deux bouquets de même nom reçoivent deux adresses sans perdre les accents', async () => {
@@ -1004,9 +1034,9 @@ postgres('Confirmation sur PostgreSQL', () => {
       deliveryType: DeliveryType.MAGASIN, orderSource: OrderSource.PHONE,
       notes: '  Rappeler avant midi ',
     }, randomUUID());
-    expect((await service.findOne(draft.id)).notes).toBe('Rappeler avant midi');
-    await expect(service.updateStatus(draft.id, { status: OrderStatus.CONFIRMED }))
+    expect((await queries.findOne(draft.id)).notes).toBe('Rappeler avant midi');
+    await expect(lifecycle.updateStatus(draft.id, { status: OrderStatus.CONFIRMED }))
       .rejects.toThrow('au moins un article');
-    expect((await service.findOne(draft.id)).status).toBe(OrderStatus.DRAFT);
+    expect((await queries.findOne(draft.id)).status).toBe(OrderStatus.DRAFT);
   });
 });

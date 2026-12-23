@@ -228,7 +228,6 @@ postgres('Contrat : réponses réelles sur PostgreSQL', () => {
     await call('PATCH', '/admin/orders/{id}/status', { params: { id: online.id }, body: { status: 'CANCELLED' } });
 
     await call('GET', '/admin/orders');
-    await call('GET', '/admin/orders/stats');
     await call('GET', '/admin/orders/daily-payments');
     for (const id of [online.id, draft.id, walkIn.id]) {
       await call('GET', '/admin/orders/{id}', { params: { id } });

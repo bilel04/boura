@@ -7,7 +7,8 @@ import {
   OrdersPublicController,
 } from './orders.controller';
 import { OrderEntryService } from './order-entry.service';
-import { OrdersService } from './orders.service';
+import { OrderLifecycleService } from './order-lifecycle.service';
+import { OrderQueriesService } from './order-queries.service';
 import { DeliveryZonesModule } from 'src/delivery-zones/delivery-zones.module';
 import { ProductsModule } from 'src/products/products.module';
 import { EmailsModule } from 'src/email/email.module';
@@ -29,7 +30,7 @@ import { OrderConfirmationJob } from './order-confirmation.job';
     PaymentsModule,
   ],
   controllers: [OrdersPublicController, OrdersAdminController],
-  providers: [OrdersService, OrderEntryService, OrderConfirmationJob],
-  exports: [TypeOrmModule, OrdersService],
+  providers: [OrderEntryService, OrderLifecycleService, OrderQueriesService, OrderConfirmationJob],
+  exports: [TypeOrmModule],
 })
 export class OrdersModule {}
