@@ -1332,7 +1332,13 @@ postgres('Confirmation sur PostgreSQL', () => {
       await lifecycle.updateStatus(first.id, { status: OrderStatus.CANCELLED });
 
       expect(await taken()).toBe(9);
-      await expect(entry.create(order())).resolves.toMatchObject({ slotStart: expect.any(String) });
+      const stored = await entry.create(order());
+      // Relu en base : sans les secondes que PostgreSQL ajoute
+      expect(await db.manager.findOneByOrFail(Order, { id: stored.id })).toMatchObject({
+        slotStart: expect.stringMatching(/^\d{2}:\d{2}$/),
+        slotEnd: expect.stringMatching(/^\d{2}:\d{2}$/),
+        deliveryTime: expect.stringMatching(/^\d{2}:\d{2}$/),
+      });
     });
 
     it('refuse une date passée, un créneau inconnu, un autre jour ou un jour fermé', async () => {

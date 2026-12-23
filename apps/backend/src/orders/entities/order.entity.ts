@@ -48,6 +48,12 @@ export enum OrderSource {
   INSTAGRAM = 'INSTAGRAM',
 }
 
+/** PostgreSQL rend `09:00:00` ; l'API parle en `HH:MM`. */
+const HOUR_MINUTE = {
+  to: (value: string | null | undefined) => value,
+  from: (value: string | null) => value?.slice(0, 5) ?? null,
+};
+
 @Entity('orders')
 @Index('IDX_orders_created_at', ['createdAt'])
 @Index('IDX_orders_status_created_at', ['status', 'createdAt'])
@@ -121,7 +127,7 @@ export class Order {
   @Column({ type: 'date', name: 'delivery_date' })
   deliveryDate!: Date;
 
-  @Column({ type: 'time', name: 'delivery_time', nullable: true })
+  @Column({ type: 'time', name: 'delivery_time', nullable: true, transformer: HOUR_MINUTE })
   deliveryTime?: string;
 
   /** Créneau réservé. Les heures sont copiées : modifier la semaine type ne change pas une promesse. */
@@ -132,10 +138,10 @@ export class Order {
   @JoinColumn({ name: 'slot_id' })
   slot?: DeliverySlot;
 
-  @Column({ type: 'time', name: 'slot_start', nullable: true })
+  @Column({ type: 'time', name: 'slot_start', nullable: true, transformer: HOUR_MINUTE })
   slotStart?: string | null;
 
-  @Column({ type: 'time', name: 'slot_end', nullable: true })
+  @Column({ type: 'time', name: 'slot_end', nullable: true, transformer: HOUR_MINUTE })
   slotEnd?: string | null;
 
   @Column({ type: 'text', name: 'delivery_notes', nullable: true })
