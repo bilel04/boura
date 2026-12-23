@@ -105,8 +105,7 @@ export default config;
 {
   "compilerOptions": {
     "paths": {
-      "@/*": ["./src/*"],
-      "@boura/shared": ["../../packages/shared/src"]
+      "@/*": ["./src/*"]
     }
   }
 }
@@ -130,34 +129,11 @@ packages:
   - 'packages/*'
 ```
 
-### Étape 8 : Créer packages/shared (si n'existe pas)
+### Étape 8 : Types de l'API
 
-```bash
-mkdir -p packages/shared/src/types
-
-cat > packages/shared/package.json << 'EOF'
-{
-  "name": "@boura/shared",
-  "version": "0.1.0",
-  "private": true,
-  "main": "./src/index.ts",
-  "types": "./src/index.ts"
-}
-EOF
-
-cat > packages/shared/src/index.ts << 'EOF'
-export * from './types';
-EOF
-
-cat > packages/shared/src/types/index.ts << 'EOF'
-export interface User {
-  id: string;
-  email: string;
-  name: string;
-  role: 'ADMIN' | 'FLEURISTE';
-}
-EOF
-```
+Les types des réponses et des requêtes viennent du paquet `@boura/api-types`, généré
+depuis le backend (voir le README). Ajouter à `apps/client/package.json`, dans
+`devDependencies`, `"@boura/api-types": "workspace:*"`, puis lancer `pnpm install`.
 
 ### Étape 9 : Update Root package.json
 

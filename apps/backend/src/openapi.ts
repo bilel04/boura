@@ -6,11 +6,6 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module';
 
 /**
- * Écrit la description de l'API dans `packages/api-types`. En mode `preview`,
- * aucun service n'est instancié : ni base, ni Redis, ni port ouvert. À lancer
- * après compilation, le module Swagger complétant les types à ce moment-là.
- */
-/**
  * Deux classes de même nom n'ont qu'un schéma : la seconde écrase la première, et le
  * contrat devient faux sans aucune erreur.
  */
@@ -24,6 +19,11 @@ function assertUniqueNames(root: string) {
   if (duplicates.length) throw new Error(`Classes DTO homonymes : ${duplicates.join(', ')}`);
 }
 
+/**
+ * Écrit la description de l'API dans `packages/api-types`. En mode `preview`,
+ * aucun service n'est instancié : ni base, ni Redis, ni port ouvert. À lancer
+ * après compilation, le module Swagger complétant les types à ce moment-là.
+ */
 async function generate() {
   const app = await NestFactory.create(AppModule, { preview: true, logger: ['error'] });
   app.setGlobalPrefix('api');
