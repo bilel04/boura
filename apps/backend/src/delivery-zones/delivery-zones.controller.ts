@@ -21,6 +21,7 @@ import { Role } from '../users/entities/user.entity';
 import { DeliveryZonesService } from './delivery-zones.service';
 import { CreateDeliveryZoneDto, UpdateDeliveryZoneDto } from './dto/delivery-zone.dto';
 import { DeliveryZone } from './entities/delivery-zone.entity';
+import { DeliveryZoneDto } from './dto/delivery-zone.response.dto';
 // // 
 @ApiTags('delivery-zones')
 @Controller('delivery-zones')
@@ -40,7 +41,7 @@ export class DeliveryZonesController {
   @ApiResponse({
     status: 200,
     description: 'Liste des zones récupérée avec succès',
-    type: [DeliveryZone],
+    type: [DeliveryZoneDto],
   })
   async findAll(): Promise<DeliveryZone[]> {
     return this.deliveryZonesService.findAll();
@@ -58,7 +59,7 @@ export class DeliveryZonesController {
   @ApiResponse({
     status: 200,
     description: 'Zone trouvée',
-    type: DeliveryZone,
+    type: DeliveryZoneDto,
   })
   @ApiResponse({
     status: 404,
@@ -82,7 +83,7 @@ export class DeliveryZonesController {
   @ApiResponse({
     status: 201,
     description: 'Zone créée avec succès',
-    type: DeliveryZone,
+    type: DeliveryZoneDto,
   })
   @ApiResponse({
     status: 409,
@@ -106,7 +107,7 @@ export class DeliveryZonesController {
   @ApiResponse({
     status: 200,
     description: 'Zone mise à jour avec succès',
-    type: DeliveryZone,
+    type: DeliveryZoneDto,
   })
   @ApiResponse({
     status: 404,

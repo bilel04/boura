@@ -26,6 +26,7 @@ import { Color } from '../colors/entities/color.entity';
 import { isBeforeSameDayCutoff } from './same-day';
 import { SettingsService } from '../settings/settings.service';
 import { SettingKey } from '../settings/settings.definitions';
+import { syncBouquetStock } from './stock-status';
 import {
   POPULARITY_ORDERS_COUNT_SQL,
   POPULARITY_SINCE_PARAM,
@@ -670,6 +671,7 @@ export class BouquetsService {
           productId: line.productId,
           quantity: line.quantity,
         })));
+        await syncBouquetStock(manager, { bouquetIds: [saved.id] });
       }
       return saved.id;
     });
@@ -800,6 +802,7 @@ export class BouquetsService {
     });
 
     const saved = await this.compositionsRepository.save(composition);
+    await syncBouquetStock(this.compositionsRepository.manager, { bouquetIds: [bouquetId] });
 
     return saved;
   }
@@ -822,6 +825,7 @@ export class BouquetsService {
     }
 
     await this.compositionsRepository.remove(composition);
+    await syncBouquetStock(this.compositionsRepository.manager, { bouquetIds: [bouquetId] });
 
     return {
       message: `Produit "${composition.product.name}" retiré du bouquet`,

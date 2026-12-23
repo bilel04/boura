@@ -34,6 +34,7 @@
     "zustand": "^5.0.12"
   },
   "devDependencies": {
+    "@boura/api-types": "workspace:*",
     "@netlify/plugin-nextjs": "^5.15.9",
     "@playwright/test": "1.63.0",
     "@tailwindcss/postcss": "^4",

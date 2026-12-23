@@ -151,7 +151,7 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
     (sum, item) => sum + Math.round(item.quantity * item.unitPrice * 100),
     0,
   );
-  const delivery = Math.round(Number(zone?.price ?? 0) * 100);
+  const delivery = Math.round((zone?.price ?? 0) * 100);
   const gross = subtotal + delivery;
   const discountAmount =
     discountUnit === "%"

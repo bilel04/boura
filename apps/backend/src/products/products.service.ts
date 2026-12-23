@@ -34,7 +34,7 @@ const SORT_COLUMN_WHITELIST: Record<string, string> = {
   stock_quantity: 'product.stockQuantity',
   created_at: 'product.createdAt',
 };
-import { restoreRestockedBouquets } from '../bouquets/restock';
+import { syncBouquetStock } from '../bouquets/stock-status';
 
 @Injectable()
 export class ProductsService {
@@ -176,6 +176,7 @@ export class ProductsService {
     await this.findOne(id); // Vérifier existence
 
     await this.productsRepository.update(id, updateProductDto);
+    if (updateProductDto.stockAlertThreshold != null) await this.syncBouquets(id);
 
     return this.findOne(id);
   }
@@ -199,7 +200,7 @@ export class ProductsService {
     createdById: string,
   ): Promise<Product> {
     const { quantity, operation, reason, maxStock, stockAlertThreshold, price, expectedQuantity } = updateStockDto;
-    const { product, newStock } = await this.productsRepository.manager.transaction(async (manager) => {
+    const newStock = await this.productsRepository.manager.transaction(async (manager) => {
       const product = await manager.findOne(Product, {
         where: { id }, lock: { mode: 'pessimistic_write' },
       });
@@ -259,25 +260,25 @@ export class ProductsService {
           createdById,
         });
       }
-      return { product, newStock };
+      return newStock;
     });
 
     this.logger.log(
       `Stock mis à jour: produit ${id} - ${operation} ${quantity} → stock: ${newStock}`,
     );
 
-    if (newStock >= (stockAlertThreshold ?? product.stockAlertThreshold)) {
-      await this.restoreBouquetsIfEligible(id);
-    }
+    await this.syncBouquets(id);
 
     return this.findOne(id);
   }
 
-  private async restoreBouquetsIfEligible(productId: string): Promise<void> {
-    const restored = await restoreRestockedBouquets(this.dataSource, [productId]);
-    if (restored > 0) {
+  private async syncBouquets(productId: string): Promise<void> {
+    const { soldOut, restored } = await syncBouquetStock(this.dataSource, {
+      productIds: [productId],
+    });
+    if (soldOut + restored > 0) {
       this.logger.log(
-        `${restored} bouquet(s) remis AVAILABLE après réapprovisionnement produit ${productId}`,
+        `Produit ${productId} : ${soldOut} bouquet(s) en rupture, ${restored} remis en vente`,
       );
     }
   }

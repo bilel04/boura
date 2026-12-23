@@ -25,9 +25,6 @@
     "paths": {
       "@/*": [
         "./src/*"
-      ],
-      "@boura/shared": [
-        "../../packages/shared/src"
       ]
     },
     "noUnusedLocals": true,

@@ -1,13 +1,8 @@
+import type { Schemas } from '@boura/api-types';
 import { get } from '@/lib/api/client';
 import { useQuery } from '@tanstack/react-query';
 
-export interface DeliveryZone {
-  id: string;
-  name: string;
-  price: number;
-  description: string;
-  isActive: boolean;
-}
+export type DeliveryZone = Schemas['DeliveryZoneDto'];
 
 /**
  * Hook pour récupérer les zones de livraison actives
@@ -33,5 +28,5 @@ export function findZoneByName(zones: DeliveryZone[] | undefined, name: string):
 export function getDeliveryPrice(zones: DeliveryZone[] | undefined, zoneName: string | undefined): number {
   if (!zoneName || !zones) return 0;
   const zone = findZoneByName(zones, zoneName);
-  return zone ? Number(zone.price) : 0;
+  return zone ? zone.price : 0;
 }

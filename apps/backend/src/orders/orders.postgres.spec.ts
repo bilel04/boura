@@ -31,7 +31,7 @@ import { OrderPayment, PaymentMethod, PaymentType } from './entities/order-payme
 import { OrderItem, ProductType } from './entities/order-item.entity';
 import { DeliveryType, Order, OrderSource, OrderStatus } from './entities/order.entity';
 import { OrdersService } from './orders.service';
-import { restoreRestockedBouquets } from '../bouquets/restock';
+import { syncBouquetStock } from '../bouquets/stock-status';
 
 const url = process.env.BOURA_TEST_DATABASE_URL;
 const postgres = url ? describe : describe.skip;
@@ -263,7 +263,7 @@ postgres('Confirmation sur PostgreSQL', () => {
     expect(order.statusHistory).toBeUndefined();
     const tracked = await service.findByOrderNumberWithToken(order.orderNumber, order.verificationToken);
     expect(tracked).not.toBeNull();
-    expect(tracked?.statusHistory).toBeUndefined();
+    expect(tracked).not.toHaveProperty('statusHistory');
     expect((await service.findOne(order.id)).statusHistory).toEqual([
       { status: OrderStatus.PENDING, changedAt: expect.any(String) },
     ]);
@@ -443,8 +443,8 @@ postgres('Confirmation sur PostgreSQL', () => {
     const byEmail = await service.findByOrderNumberAndEmail(order.orderNumber, order.customerEmail);
     expect(byToken).not.toBeNull();
     expect(byEmail).not.toBeNull();
-    expect(byToken?.statusHistory).toBeUndefined();
-    expect(byEmail?.statusHistory).toBeUndefined();
+    expect(byToken).not.toHaveProperty('statusHistory');
+    expect(byEmail).not.toHaveProperty('statusHistory');
     expect(await db.manager.findOneByOrFail(Product, { id: product.id })).toMatchObject({ stockQuantity: 3 });
     expect(await db.manager.countBy(StockMovement, { productId: product.id })).toBe(1);
   });
@@ -594,15 +594,92 @@ postgres('Confirmation sur PostgreSQL', () => {
     await retirement.startTransaction();
     try {
       await retirement.manager.update(Bouquet, bouquet.id, { status: BouquetStatus.RETIRED });
-      const restock = restoreRestockedBouquets(db, [product.id]);
+      const restock = syncBouquetStock(db, { productIds: [product.id] });
       await new Promise((resolve) => setTimeout(resolve, 200));
       await retirement.commitTransaction();
-      expect(await restock).toBe(0);
+      expect(await restock).toEqual({ soldOut: 0, restored: 0 });
     } finally {
       await retirement.release();
     }
     expect((await db.manager.findOneByOrFail(Bouquet, { id: bouquet.id })).status)
       .toBe(BouquetStatus.RETIRED);
+  });
+
+  it('une commande en ligne à retirer au magasin n’a pas besoin de zone', async () => {
+    const { product } = await pendingSale(5);
+    const order = await service.create({
+      customerName: 'Client', customerEmail: 'retrait@example.test', customerPhone: '20000000',
+      deliveryType: DeliveryType.MAGASIN, deliveryDate: '2026-12-15',
+      items: [{
+        productType: ProductType.CUSTOM, bouquetName: 'Composition', quantity: 1, unitPrice: 5,
+        customComposition: [{ productId: product.id, productName: product.name, quantity: 1, unitPrice: 5 }],
+      }],
+    });
+    expect(order.deliveryZone).toBe('');
+  });
+
+  const statusOf = async ({ id }: { id: string }) =>
+    (await db.manager.findOneByOrFail(Bouquet, { id })).status;
+
+  it('le statut suit le stock et le seuil saisis à la main', async () => {
+    const { products, product, bouquet } = await sixStemBouquet('Saisie');
+    const admin = await db.manager.save(User, {
+      email: `saisie-${randomUUID()}@example.test`, name: 'Gestion', passwordHash: 'test',
+    });
+    await db.manager.update(Bouquet, bouquet.id, { isFeatured: true });
+
+    await products.updateStock(product.id, { quantity: 0, operation: 'SET' }, admin.id);
+    expect(await db.manager.findOneByOrFail(Bouquet, { id: bouquet.id }))
+      .toMatchObject({ status: BouquetStatus.OUT_OF_STOCK, isFeatured: false });
+    await products.updateStock(product.id, { quantity: 40, operation: 'ADD' }, admin.id);
+    expect(await statusOf(bouquet)).toBe(BouquetStatus.AVAILABLE);
+
+    // Le seuil se change depuis la fiche produit comme depuis la mise à jour du stock
+    await products.update(product.id, { stockAlertThreshold: 50 });
+    expect(await statusOf(bouquet)).toBe(BouquetStatus.OUT_OF_STOCK);
+    await products.update(product.id, { stockAlertThreshold: 10 });
+    expect(await statusOf(bouquet)).toBe(BouquetStatus.AVAILABLE);
+    await products.updateStock(
+      product.id, { quantity: 0, operation: 'ADD', stockAlertThreshold: 60 }, admin.id,
+    );
+    expect(await statusOf(bouquet)).toBe(BouquetStatus.OUT_OF_STOCK);
+  });
+
+  it('le statut suit la composition, dès la création', async () => {
+    const { catalog, category, product, bouquet } = await sixStemBouquet('Composition');
+    await catalog.removeComposition(bouquet.id, product.id);
+    await catalog.addComposition(bouquet.id, { productId: product.id, quantity: 200 });
+    expect(await statusOf(bouquet)).toBe(BouquetStatus.OUT_OF_STOCK);
+    await catalog.removeComposition(bouquet.id, product.id);
+    expect(await statusOf(bouquet)).toBe(BouquetStatus.AVAILABLE);
+
+    const tooLarge = await catalog.create({
+      categoryId: category.id, name: 'Trop grand', description: 'Plus de tiges que le stock',
+      price: 30, status: BouquetStatus.AVAILABLE,
+      compositions: [{ productId: product.id, quantity: 101 }],
+    });
+    expect(tooLarge.status).toBe(BouquetStatus.OUT_OF_STOCK);
+  });
+
+  it('un bouquet sur commande ou retiré garde son statut quand le stock bouge', async () => {
+    const { catalog, products, product, bouquet, sell } = await sixStemBouquet('Sur commande');
+    const admin = await db.manager.save(User, {
+      email: `commande-${randomUUID()}@example.test`, name: 'Gestion', passwordHash: 'test',
+    });
+    await catalog.update(bouquet.id, { status: BouquetStatus.ON_ORDER });
+
+    // La vente fait passer le stock sous le seuil, son annulation le rend
+    await db.manager.update(Product, product.id, { stockAlertThreshold: 96 });
+    const order = await sell();
+    expect(await statusOf(bouquet)).toBe(BouquetStatus.ON_ORDER);
+    await service.updateStatus(order.id, { status: OrderStatus.CANCELLED });
+    expect(await statusOf(bouquet)).toBe(BouquetStatus.ON_ORDER);
+
+    await products.updateStock(product.id, { quantity: 0, operation: 'SET' }, admin.id);
+    expect(await statusOf(bouquet)).toBe(BouquetStatus.ON_ORDER);
+    await catalog.update(bouquet.id, { status: BouquetStatus.RETIRED });
+    await products.updateStock(product.id, { quantity: 200, operation: 'ADD' }, admin.id);
+    expect(await statusOf(bouquet)).toBe(BouquetStatus.RETIRED);
   });
 
   it('le suivi public ne montre ni la note interne ni son auteur', async () => {

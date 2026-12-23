@@ -1,35 +1,19 @@
 
+import type { Schemas, paths } from "@boura/api-types";
 import { api } from "@/lib/api/axios";
 import type {
     CreateInventoryItemDto,
     UpdateInventoryItemDto
 } from "@/schemas/inventory.schema";
-import type { InventoryItem, InventoryStats, PaginatedInventory, StockMovement, UnitType, InventoryFilters } from "@/types/inventory";
+import type { InventoryItem, InventoryStats, PaginatedInventory, StockMovement } from "@/types/inventory";
 
 // ─── Request / Response types (aligned with NestJS backend) ─────────────────
 
-export interface QueryProductsParams {
-  page?: number;
-  limit?: number;
-  search?: string;
-  minPrice?: number;
-  maxPrice?: number;
-  available?: boolean;
-  lowStock?: boolean;
-  stockStatus?: InventoryFilters["stockStatus"];
-  unit?: UnitType;
-  sortBy?: string;
-  order?: "ASC" | "DESC";
-}
+export type QueryProductsParams = NonNullable<
+  paths["/api/admin/products"]["get"]["parameters"]["query"]
+>;
 
-export interface UpdateStockPayload {
-  quantity: number;
-  operation: "SET" | "ADD" | "SUBTRACT";
-  maxStock?: number | null;
-  stockAlertThreshold?: number;
-  expectedQuantity?: number;
-  price?: number;
-}
+export type UpdateStockPayload = Schemas["UpdateStockDto"];
 
 // ─── Base path ───────────────────────────────────────────────────────────────
 

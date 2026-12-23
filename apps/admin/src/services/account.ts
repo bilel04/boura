@@ -1,3 +1,4 @@
+import type { Schemas } from "@boura/api-types";
 import { api } from "@/lib/api/axios";
 import { forgetCachedToken, getAccessToken } from "@/lib/api/session-refresh";
 import type { ChangePasswordInput } from "@/schemas/auth.schema";
@@ -16,10 +17,7 @@ export interface SessionTokens {
 export async function changePassword(
   values: Pick<ChangePasswordInput, "currentPassword" | "newPassword">,
 ): Promise<SessionTokens> {
-  const { data } = await api.patch<{
-    accessToken: string;
-    refreshToken: string;
-  }>("/auth/change-password", values);
+  const { data } = await api.patch<Schemas["ChangePasswordResponseDto"]>("/auth/change-password", values);
   forgetCachedToken();
   return {
     accessToken: data.accessToken,

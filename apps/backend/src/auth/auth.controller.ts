@@ -23,6 +23,10 @@ import { Public } from './decorators/public.decorator';
 import { CurrentUser } from './decorators/current-user.decorator';
 import { User } from '../users/entities/user.entity';
 import { AnyAuthenticated } from './decorators/any-authenticated.decorator';
+import { ApiOkResponse } from '@nestjs/swagger';
+import { MessageDto } from '../common/dto/common.response.dto';
+import { UserDto } from '../users/dto/user.response.dto';
+import { ChangePasswordResponseDto } from './dto/auth-response.dto';
 
 @Controller('auth')
 export class AuthController {
@@ -35,6 +39,7 @@ export class AuthController {
   @Post('login')
   @RateLimit(false) // compté par LoginThrottleService, sur les échecs seulement
   @HttpCode(HttpStatus.OK)
+  @ApiOkResponse({ type: AuthResponseDto })
   async login(
     @Body() loginDto: LoginDto,
     @Req() req: Request,
@@ -55,6 +60,7 @@ export class AuthController {
   @Post('refresh')
   @RateLimit('refresh')
   @HttpCode(HttpStatus.OK)
+  @ApiOkResponse({ type: RefreshResponseDto })
   async refresh(
     @Body() refreshTokenDto: RefreshTokenDto,
   ): Promise<RefreshResponseDto> {
@@ -63,6 +69,7 @@ export class AuthController {
 
   @Get('me')
   @AnyAuthenticated()
+  @ApiOkResponse({ type: UserDto })
   async getMe(@CurrentUser() user: User): Promise<User> {
     return this.authService.getMe(user.id);
   }
@@ -70,6 +77,7 @@ export class AuthController {
   @Post('logout')
   @AnyAuthenticated()
   @HttpCode(HttpStatus.OK)
+  @ApiOkResponse({ type: MessageDto })
   async logout(
     @CurrentUser() user: User,
     @Req() req: Request,
@@ -85,6 +93,7 @@ export class AuthController {
   @Patch('change-password')
   @AnyAuthenticated()
   @HttpCode(HttpStatus.OK)
+  @ApiOkResponse({ type: ChangePasswordResponseDto })
   async changePassword(
     @CurrentUser() user: User,
     @Body() dto: ChangePasswordDto,

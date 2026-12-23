@@ -4,6 +4,7 @@ import { ContactDto } from './dto/contact.dto';
 import { EmailService } from './email.service';
 import { RateLimit } from '../common/rate-limit/rate-limit';
 import { ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { SuccessMessageDto } from '../common/dto/common.response.dto';
 
 @Controller('email')
 export class EmailsPublicController {
@@ -23,13 +24,7 @@ export class EmailsPublicController {
   @ApiResponse({
     status: 200,
     description: 'Message envoyé avec succès',
-    schema: {
-      type: 'object',
-      properties: {
-        success: { type: 'boolean', example: true },
-        message: { type: 'string', example: 'Message envoyé avec succès' },
-      },
-    },
+    type: SuccessMessageDto,
   })
   @ApiResponse({
     status: 400,

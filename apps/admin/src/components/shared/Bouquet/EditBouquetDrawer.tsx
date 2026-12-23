@@ -29,18 +29,15 @@ interface EditBouquetDrawerProps {
   readonly onClose: () => void;
 }
 
-// Les colonnes decimal arrivent en chaînes, et les champs vides en null
+// Les champs vides arrivent en null
 function toFormValues(bouquet: Bouquet): CreateBouquetInput {
   return {
     name: bouquet.name,
     description: bouquet.description,
     categoryId: bouquet.categoryId,
     colorIds: bouquet.colors?.map((color) => color.id) ?? [],
-    price: bouquet.price == null ? undefined : Number(bouquet.price),
-    compareAtPrice:
-      bouquet.compareAtPrice == null
-        ? undefined
-        : Number(bouquet.compareAtPrice),
+    price: bouquet.price ?? undefined,
+    compareAtPrice: bouquet.compareAtPrice ?? undefined,
     badge: bouquet.badge ?? "",
     status: bouquet.status,
     sameDayDelivery: bouquet.sameDayDelivery === true,

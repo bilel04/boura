@@ -1,0 +1,61 @@
+import { ApiExtraModels, ApiProperty, getSchemaPath } from '@nestjs/swagger';
+import { NotificationType } from '../entities/notification.entity';
+
+export class NewOrderPayloadDto {
+  orderId!: string;
+  orderNumber!: string;
+  customerName!: string;
+  totalAmount!: number;
+  itemCount!: number;
+  deliveryZone!: string | null;
+}
+
+export class OrderCancelledPayloadDto {
+  orderId!: string;
+  orderNumber!: string;
+  customerName!: string;
+  totalAmount!: number;
+}
+
+export class LowStockPayloadDto {
+  productId!: string;
+  productName!: string;
+  currentStock!: number;
+  threshold!: number;
+}
+
+export class DraftOrderConfirmedPayloadDto {
+  orderId!: string;
+  orderNumber!: string;
+  customerName!: string;
+  totalAmount!: number;
+}
+
+const PAYLOADS = [
+  NewOrderPayloadDto,
+  OrderCancelledPayloadDto,
+  LowStockPayloadDto,
+  DraftOrderConfirmedPayloadDto,
+];
+
+@ApiExtraModels(...PAYLOADS)
+class NotificationBaseDto {
+  id!: string;
+
+  @ApiProperty({ enum: NotificationType, enumName: 'NotificationType' })
+  type!: NotificationType;
+
+  @ApiProperty({ anyOf: PAYLOADS.map((payload) => ({ $ref: getSchemaPath(payload) })) })
+  payload!: NewOrderPayloadDto | OrderCancelledPayloadDto | LowStockPayloadDto | DraftOrderConfirmedPayloadDto;
+
+  createdAt!: Date;
+  expiresAt?: Date | null;
+}
+
+export class NotificationDto extends NotificationBaseDto {
+  readBy?: string[];
+}
+
+export class InboxNotificationDto extends NotificationBaseDto {
+  isRead!: boolean;
+}

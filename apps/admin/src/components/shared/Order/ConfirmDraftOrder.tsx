@@ -129,7 +129,7 @@ function Confirmation({
   const [discountMode, setDiscountMode] =
     useState<(typeof discountOptions)[number]["value"]>("amount");
   const [discount, setDiscount] = useState(
-    String(Number(order.discountAmount) || ""),
+    String(order.discountAmount || ""),
   );
   const [partialAmount, setPartialAmount] = useState("");
   const [notes, setNotes] = useState("");
@@ -141,14 +141,14 @@ function Confirmation({
     defaultValues: {
       items: (order.items ?? []).map((item) => ({
         productType: item.productType,
-        bouquetId: item.bouquetId,
+        bouquetId: item.bouquetId ?? undefined,
         bouquetName: item.bouquetName,
-        thumbnail: item.bouquetImage,
+        thumbnail: item.bouquetImage ?? undefined,
         quantity: item.quantity,
-        unitPrice: Number(item.unitPrice),
+        unitPrice: item.unitPrice,
         customComposition: item.customComposition?.map((product) => ({
           ...product,
-          unitPrice: Number(product.unitPrice),
+          unitPrice: product.unitPrice,
         })),
       })),
     },
@@ -160,8 +160,8 @@ function Confirmation({
     (sum, item) => sum + Math.round(item.unitPrice * item.quantity * 100),
     0,
   );
-  const delivery = Math.round(Number(order.deliveryPrice ?? 0) * 100);
-  const previouslyPaid = Math.round(Number(order.paidAmount ?? 0) * 100);
+  const delivery = Math.round((order.deliveryPrice ?? 0) * 100);
+  const previouslyPaid = Math.round((order.paidAmount ?? 0) * 100);
   const beforeDiscount = subtotal + delivery;
   const discountAmount =
     discountMode === "percent"

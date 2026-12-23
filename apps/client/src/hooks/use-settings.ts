@@ -1,10 +1,9 @@
+import type { Schemas } from "@boura/api-types";
 import { useQuery } from "@tanstack/react-query";
 import { get } from "@/lib/api/client";
 
 /** Réglages publics réglés dans l'admin (`GET /settings`). */
-export interface PublicSettings {
-  newBadgeDays?: number;
-}
+export type PublicSettings = Schemas["PublicSettingsDto"];
 
 export function useSettings() {
   return useQuery({

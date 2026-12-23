@@ -3,6 +3,9 @@ import { Public } from '../auth/decorators/public.decorator';
 import { RateLimit } from '../common/rate-limit/rate-limit';
 import { DownloadExportDto, RequestExportDto } from './dto/gdpr-export.dto';
 import { GdprService } from './gdpr.service';
+import { ApiOkResponse } from '@nestjs/swagger';
+import { SuccessMessageDto } from '../common/dto/common.response.dto';
+import { GdprExportDto } from './dto/gdpr-export.response.dto';
 
 @Controller('gdpr')
 @RateLimit('gdpr')
@@ -13,6 +16,7 @@ export class GdprController {
   @Public()
   @Post('export/request')
   @HttpCode(HttpStatus.OK)
+  @ApiOkResponse({ type: SuccessMessageDto })
   async requestExport(@Body() dto: RequestExportDto) {
     await this.gdprService.requestExport(dto.email.trim().toLowerCase());
     return {
@@ -25,6 +29,7 @@ export class GdprController {
   @Public()
   @Post('export')
   @HttpCode(HttpStatus.OK)
+  @ApiOkResponse({ type: GdprExportDto })
   async exportData(@Body() dto: DownloadExportDto) {
     return this.gdprService.exportByToken(dto.token);
   }

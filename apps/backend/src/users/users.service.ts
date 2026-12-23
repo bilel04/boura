@@ -25,6 +25,7 @@ export class UsersService {
         'name',
         'role',
         'isActive',
+        'mustChangePassword',
         'lastLoginAt',
         'createdAt',
         'updatedAt',
@@ -42,6 +43,7 @@ export class UsersService {
         'name',
         'role',
         'isActive',
+        'mustChangePassword',
         'lastLoginAt',
         'createdAt',
         'updatedAt',
@@ -81,9 +83,8 @@ export class UsersService {
 
     const savedUser = await this.usersRepository.save(user);
 
-    // Retourner sans password_hash
-    const { passwordHash: passwordH, ...result } = savedUser;
-    return result as User;
+    // Relu : seule une entité chargée masque l'empreinte et la version des jetons
+    return this.findOne(savedUser.id);
   }
 
   async update(id: string, updateUserDto: UpdateUserDto): Promise<User> {

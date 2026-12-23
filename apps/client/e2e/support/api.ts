@@ -34,6 +34,8 @@ function bouquet(
     isAvailable: true,
     categoryId,
     compositions: [],
+    sameDayDelivery: false,
+    deliverableToday: false,
     price,
     effectivePrice: price,
     createdAt: DATE,
@@ -115,8 +117,8 @@ export const FACETS: BouquetFacets = {
 };
 
 export const ZONES: DeliveryZone[] = [
-  { id: "z1", name: "Houmt Souk", price: 7, description: "Centre", isActive: true },
-  { id: "z2", name: "Midoun", price: 10, description: "Est de l'île", isActive: true },
+  { id: "z1", name: "Houmt Souk", price: 7, description: "Centre", isActive: true, createdAt: DATE },
+  { id: "z2", name: "Midoun", price: 10, description: "Est de l'île", isActive: true, createdAt: DATE },
 ];
 
 export const ORDER_NUMBER = "BOU-20260115-001";
@@ -127,6 +129,17 @@ function order(dto: CreateOrderDTO): Order {
   const deliveryPrice = ZONES.find((z) => z.name === dto.deliveryZone)?.price ?? 0;
   return {
     ...dto,
+    items: dto.items.map((item, index) => ({
+      ...item,
+      id: `i${index + 1}`,
+      orderId: "o1",
+      subtotal: item.quantity * item.unitPrice,
+      createdAt: DATE,
+    })),
+    orderSource: "APP",
+    discountAmount: 0,
+    paidAmount: 0,
+    depositAmount: 0,
     id: "o1",
     orderNumber: ORDER_NUMBER,
     verificationToken: ORDER_TOKEN,

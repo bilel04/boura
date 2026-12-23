@@ -1,33 +1,11 @@
-export type BouquetStatus = 'available' | 'on_order' | 'out_of_stock' | 'retired';
+import type { Schemas } from '@boura/api-types';
+import type { BouquetStatus } from './bouquet';
 
 export const PAGE_SIZE_CATEGORY = 12;
 
-export interface Category {
-  id: string;
-  name: string;
-  slug: string;
-  description?: string;
-  imageUrl?: string;
-  displayOrder: number;
-  isActive: boolean;
-  createdAt: string;
-  updatedAt?: string;
-  bouquetCount: number;
-}
-
-export interface BouquetSummary {
-  id: string;
-  name: string;
-  status: BouquetStatus;
-  price?: number;
-  thumbnailUrl?: string;
-}
-
-export interface DeactivateCheck {
-  canDeactivate: boolean;
-  bouquetCount: number;
-  message: string;
-}
+export type Category = Schemas['CategoryWithCountDto'];
+export type BouquetSummary = Schemas['BouquetSummaryDto'];
+export type DeactivateCheck = Schemas['DeactivateCheckDto'];
 
 export type CategorySortKey =
   | 'name:ASC'

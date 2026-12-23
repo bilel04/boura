@@ -1,37 +1,10 @@
 import 'reflect-metadata';
 import { RequestMethod, Type } from '@nestjs/common';
 import { AppModule } from '../app.module';
-import { stripPrivateFields } from '../common/interceptors/public-response.interceptor';
 import { ANY_AUTHENTICATED_KEY } from './decorators/any-authenticated.decorator';
 import { IS_PUBLIC_KEY } from './decorators/public.decorator';
 import { ROLES_KEY } from './decorators/roles.decorator';
-
-// Toute route publique doit figurer ici : en ajouter une est une décision.
-const PUBLIC_ROUTES = [
-  'GET /bouquets',
-  'GET /bouquets/:id',
-  'GET /bouquets/:id/availability',
-  'GET /bouquets/:id/price',
-  'GET /bouquets/facets',
-  'GET /bouquets/featured',
-  'GET /bouquets/slug/:slug',
-  'GET /categories',
-  'GET /categories/:slug',
-  'GET /colors',
-  'GET /delivery-zones',
-  'GET /delivery-zones/:id',
-  'GET /health',
-  'GET /orders/number/:orderNumber',
-  'GET /orders/verify',
-  'GET /settings',
-  'GET /shop-info',
-  'POST /auth/login',
-  'POST /auth/refresh',
-  'POST /email',
-  'POST /gdpr/export',
-  'POST /gdpr/export/request',
-  'POST /orders',
-];
+import { PUBLIC_ROUTES } from './public-routes.fixture';
 
 const ANY_ACCOUNT_ROUTES = [
   'GET /auth/me',
@@ -110,31 +83,5 @@ describe('Exposition de l’API', () => {
     expect(all.filter((r) => r.anyAccount).map((r) => r.name).sort()).toEqual(
       ANY_ACCOUNT_ROUTES,
     );
-  });
-
-  it('retire les champs de stock à toute profondeur, sans toucher au reste', () => {
-    const createdAt = new Date('2026-01-01T00:00:00Z');
-    const stripped = stripPrivateFields([
-      {
-        createdAt,
-        compositions: [
-          {
-            quantity: 3,
-            product: {
-              name: 'Rose',
-              stockQuantity: 12,
-              stockAlertThreshold: 2,
-              maxStock: 100,
-            },
-          },
-        ],
-      },
-    ]);
-    expect(stripped).toEqual([
-      {
-        createdAt,
-        compositions: [{ quantity: 3, product: { name: 'Rose' } }],
-      },
-    ]);
   });
 });

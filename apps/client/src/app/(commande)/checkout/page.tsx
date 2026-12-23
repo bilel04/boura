@@ -214,7 +214,7 @@ export default function CheckoutPage() {
               const bouquet = await bouquetsService.getBouquetBySlug(item.slug);
               const price = bouquet.effectivePrice ?? bouquet.price;
               if (price == null) throw new Error("Prix indisponible");
-              return [item.bouquetId, Number(price)] as const;
+              return [item.bouquetId, price] as const;
             }));
             updatePrices(Object.fromEntries(prices));
             setSubmitError("Les prix du panier ont été actualisés. Vérifiez le total puis confirmez à nouveau.");

@@ -19,6 +19,8 @@ import {
 } from '../auth/strategies/jwt.strategy';
 
 const ADMINS_ROOM = 'admins';
+// Au-delà, `setTimeout` se déclenche aussitôt
+const MAX_TIMER_MS = 2 ** 31 - 1;
 
 interface SocketData {
   adminId: string;
@@ -57,11 +59,22 @@ export class NotificationsGateway
       // Stocker l'adminId sur le socket pour usage ultérieur
       Object.assign(client.data, { adminId: user.id, token: payload });
       await client.join(ADMINS_ROOM);
+      this.disconnectAtExpiry(client, payload);
       this.logger.log(`Admin connecté : ${user.id} (${client.id})`);
     } catch (err) {
       this.logger.warn(`Connexion rejetée : ${(err as Error).message}`);
       client.disconnect();
     }
+  }
+
+  /** La connexion ne survit pas à son jeton : l'admin revient avec un jeton neuf. */
+  private disconnectAtExpiry(client: Socket, { exp }: JwtPayload): void {
+    if (!exp) return;
+    const timer = setTimeout(
+      () => client.disconnect(true),
+      Math.min(exp * 1000 - Date.now(), MAX_TIMER_MS),
+    );
+    client.once('disconnect', () => clearTimeout(timer));
   }
 
   handleDisconnect(client: Socket): void {

@@ -5,6 +5,7 @@
   "description": "Backend API Boura - E-commerce fleuristerie",
   "scripts": {
     "build": "nest build",
+    "api:spec": "nest build && node dist/openapi.js",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "start": "nest start",
     "dev": "nest start --watch",

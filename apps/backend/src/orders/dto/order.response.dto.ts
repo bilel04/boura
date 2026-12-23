@@ -1,0 +1,105 @@
+import { ApiProperty } from '@nestjs/swagger';
+import { ProductType } from '../entities/order-item.entity';
+import { DeliveryType, OrderSource, OrderStatus } from '../entities/order.entity';
+import { PaymentStatus } from '../enums/payment-status.enum';
+
+export class OrderCompositionLineDto {
+  productId!: string;
+  productName!: string;
+  quantity!: number;
+  unitPrice!: number;
+}
+
+export class OrderLineDto {
+  id!: string;
+  orderId!: string;
+
+  @ApiProperty({ enum: ProductType, enumName: 'ProductType' })
+  productType!: ProductType;
+
+  bouquetId?: string | null;
+  bouquetName!: string;
+  bouquetImage?: string | null;
+  customComposition?: OrderCompositionLineDto[] | null;
+  quantity!: number;
+  unitPrice!: number;
+  subtotal!: number;
+  createdAt!: Date;
+}
+
+export class OrderStatusEventDto {
+  @ApiProperty({ enum: OrderStatus, enumName: 'OrderStatus' })
+  status!: OrderStatus;
+
+  changedAt!: string;
+  note?: string;
+}
+
+/** Commande vue par son client : ni notes internes ni auteur. */
+export class PublicOrderDto {
+  id!: string;
+  orderNumber!: string;
+  verificationToken!: string;
+  customerName!: string;
+  customerEmail!: string;
+  customerPhone!: string;
+
+  @ApiProperty({ enum: DeliveryType, enumName: 'DeliveryType' })
+  deliveryType!: DeliveryType;
+
+  deliveryAddress?: string | null;
+
+  @ApiProperty({ type: String, format: 'date' })
+  deliveryDate!: Date;
+
+  deliveryTime?: string | null;
+  deliveryNotes?: string | null;
+  deliveryZone?: string;
+  deliveryPrice!: number;
+  totalAmount!: number;
+
+  @ApiProperty({ enum: OrderStatus, enumName: 'OrderStatus' })
+  status!: OrderStatus;
+
+  @ApiProperty({ enum: PaymentStatus, enumName: 'PaymentStatus' })
+  paymentStatus!: PaymentStatus;
+
+  discountAmount!: number;
+  finalAmount!: number;
+  paidAmount!: number;
+  depositAmount!: number;
+
+  @ApiProperty({ enum: OrderSource, enumName: 'OrderSource' })
+  orderSource!: OrderSource;
+
+  items!: OrderLineDto[];
+  createdAt!: Date;
+  updatedAt?: Date;
+}
+
+export class AdminOrderDto extends PublicOrderDto {
+  notes?: string | null;
+  discountNotes?: string | null;
+  createdBy?: string | null;
+  statusHistory?: OrderStatusEventDto[];
+}
+
+export class PaginatedOrdersDto {
+  data!: AdminOrderDto[];
+  total!: number;
+  page!: number;
+  limit!: number;
+  totalPages!: number;
+}
+
+export class OrderStatsTodayDto {
+  count!: number;
+  revenue!: number;
+}
+
+export class OrderStatsDto {
+  today!: OrderStatsTodayDto;
+  pending!: number;
+  preparing!: number;
+  ready!: number;
+}

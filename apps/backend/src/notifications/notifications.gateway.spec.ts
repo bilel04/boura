@@ -53,3 +53,47 @@ describe('Diffusion aux administrateurs', () => {
     expect(socket.disconnect).not.toHaveBeenCalled();
   });
 });
+
+describe('Expiration du jeton', () => {
+  afterEach(() => jest.useRealTimers());
+
+  async function connect() {
+    jest.useFakeTimers({ now: new Date('2026-12-15T10:00:00Z') });
+    const listeners: Record<string, () => void> = {};
+    const client = {
+      id: 's1',
+      data: {},
+      handshake: { auth: { token: 'jeton' } },
+      join: jest.fn(),
+      disconnect: jest.fn(),
+      once: jest.fn((event: string, run: () => void) => {
+        listeners[event] = run;
+      }),
+    };
+    const exp = Date.now() / 1000 + 900;
+    const gateway = new NotificationsGateway(
+      { verify: () => ({ exp }) } as unknown as JwtService,
+      {} as ConfigService,
+      {
+        validate: () => Promise.resolve({ id: 'a1', role: Role.ADMIN }),
+      } as unknown as JwtStrategy,
+    );
+    await gateway.handleConnection(client as never);
+    return { client, listeners };
+  }
+
+  it('coupe la connexion quand le jeton échoit, pas avant', async () => {
+    const { client } = await connect();
+    jest.advanceTimersByTime(899_000);
+    expect(client.disconnect).not.toHaveBeenCalled();
+    jest.advanceTimersByTime(1_000);
+    expect(client.disconnect).toHaveBeenCalledWith(true);
+  });
+
+  it('oublie l’échéance d’une connexion déjà fermée', async () => {
+    const { client, listeners } = await connect();
+    listeners.disconnect();
+    jest.advanceTimersByTime(900_000);
+    expect(client.disconnect).not.toHaveBeenCalled();
+  });
+});
