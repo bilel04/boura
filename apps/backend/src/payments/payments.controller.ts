@@ -12,7 +12,7 @@ import {
   CreateOrderPaymentDto,
   CreateDepositDto,
 } from './dto/order-payments.dto';
-import { OrderPaymentsService } from './order-payment.service';
+import { PaymentsService } from './payments.service';
 import { Role } from 'src/users/entities/user.entity';
 import { ApiCreatedResponse, ApiOkResponse } from '@nestjs/swagger';
 import { OrderPaymentDto } from './dto/order-payment.response.dto';
@@ -20,7 +20,7 @@ import { OrderPaymentDto } from './dto/order-payment.response.dto';
 @Controller('admin/orders/:orderId/payments')
 @Roles(Role.ADMIN)
 export class OrderPaymentsController {
-  constructor(private readonly paymentsService: OrderPaymentsService) {}
+  constructor(private readonly paymentsService: PaymentsService) {}
 
   // GET /admin/orders/:orderId/payments
   @Get()

@@ -3,7 +3,7 @@ import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 
-import { OrderPaymentsService } from './order-payment.service';
+import { PaymentsService } from './payments.service';
 import {
   OrderPayment,
   PaymentMethod,
@@ -58,22 +58,22 @@ const mockPaymentsRepository = { find: jest.fn() };
 
 // ── Suite ─────────────────────────────────────────────────────────────────────
 
-describe('OrderPaymentsService', () => {
-  let service: OrderPaymentsService;
+describe('PaymentsService', () => {
+  let service: PaymentsService;
 
   beforeEach(async () => {
     jest.clearAllMocks();
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
-        OrderPaymentsService,
+        PaymentsService,
         { provide: getRepositoryToken(OrderPayment), useValue: mockPaymentsRepository },
         { provide: getRepositoryToken(Order), useValue: mockOrdersRepository },
         { provide: DataSource, useValue: mockDataSource },
       ],
     }).compile();
 
-    service = module.get<OrderPaymentsService>(OrderPaymentsService);
+    service = module.get<PaymentsService>(PaymentsService);
   });
 
   // ── recordDeposit ──────────────────────────────────────────────────────────

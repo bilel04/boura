@@ -5,9 +5,9 @@ import { DataSource } from 'typeorm';
 
 import { OrdersService } from './orders.service';
 import { StockService } from '../stock/stock.service';
+import { PaymentsService } from '../payments/payments.service';
 import { Order, OrderStatus, OrderSource, DeliveryType } from './entities/order.entity';
 import { PaymentStatus } from './enums/payment-status.enum';
-import { OrderPayment } from './entities/order-payment.entity';
 import { DeliveryZonesService } from '../delivery-zones/delivery-zones.service';
 import { NotificationType } from '../notifications/entities/notification.entity';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -73,11 +73,6 @@ const mockOrdersRepo = {
   createQueryBuilder: jest.fn(),
 };
 
-const mockOrderPaymentsRepo = {
-  find: jest.fn(),
-  createQueryBuilder: jest.fn(),
-};
-
 const mockDeliveryZonesService = {
   calculateDeliveryPrice: jest.fn(),
 };
@@ -111,7 +106,7 @@ describe('OrdersService', () => {
         OrdersService,
         StockService,
         { provide: getRepositoryToken(Order), useValue: mockOrdersRepo },
-        { provide: getRepositoryToken(OrderPayment), useValue: mockOrderPaymentsRepo },
+        { provide: PaymentsService, useValue: {} },
         { provide: DeliveryZonesService, useValue: mockDeliveryZonesService },
         { provide: DataSource, useValue: mockDataSource },
         { provide: NotificationsService, useValue: mockNotifications },
@@ -369,25 +364,6 @@ describe('OrdersService', () => {
   });
 
   // ── getStats() ─────────────────────────────────────────────────────────────
-
-  describe('getDailyPayments()', () => {
-    it.each([[110, 110, 0], [0, 0, 0], [110, 90, 20]])(
-      'sépare le montant du jour du solde cumulé (%i, %i)',
-      async (finalAmount, paidAmount, remainingAmount) => {
-        const order = makeOrder({ finalAmount, paidAmount, totalAmount: 110 });
-        mockOrderPaymentsRepo.createQueryBuilder.mockReturnValue(makeQb({
-          getMany: jest.fn().mockResolvedValue([{
-            order, orderId: order.id, amount: 80, paidAt: new Date(),
-            paymentType: 'PAYMENT', paymentStatus: 'PAID', discountAmount: 5,
-          }]),
-        }));
-        const result = await service.getDailyPayments('2026-10-01');
-        expect(result.totalCollected).toBe(75);
-        expect(result.orders[0].paymentHistory[0].amount).toBe(75);
-        expect(result.orders[0]).toMatchObject({ finalAmount, remainingAmount });
-      },
-    );
-  });
 
   describe('getStats()', () => {
     it('calcule les stats', async () => {

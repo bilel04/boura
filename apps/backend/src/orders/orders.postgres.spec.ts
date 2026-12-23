@@ -5,7 +5,8 @@ import { CategoriesService } from '../categories/categories.service';
 import { Category } from '../categories/entities/category.entity';
 import { Color } from '../colors/entities/color.entity';
 import { Setting } from '../settings/entities/setting.entity';
-import { OrderPaymentsService } from '../order-payments/order-payment.service';
+import { PaymentsService } from '../payments/payments.service';
+import { CashJournalService } from '../payments/cash-journal.service';
 import { SettingsService } from '../settings/settings.service';
 import { PaymentStatus } from './enums/payment-status.enum';
 import { randomUUID } from 'node:crypto';
@@ -45,6 +46,10 @@ postgres('Confirmation sur PostgreSQL', () => {
   let db: DataSource;
   let service: OrdersService;
   const broadcastToAdmins = jest.fn().mockResolvedValue(undefined);
+  const paymentsService = () => new PaymentsService(
+    db.getRepository(OrderPayment), db.getRepository(Order), db,
+  );
+  const cashJournal = () => new CashJournalService(db.getRepository(OrderPayment));
   const productsService = () => new ProductsService(
     db.getRepository(Product), db.getRepository(StockMovement), db, new StockService(db),
   );
@@ -62,9 +67,9 @@ postgres('Confirmation sur PostgreSQL', () => {
       providers: [
         OrdersService,
         StockService,
+        { provide: PaymentsService, useFactory: paymentsService },
         { provide: DataSource, useValue: db },
         { provide: getRepositoryToken(Order), useValue: db.getRepository(Order) },
-        { provide: getRepositoryToken(OrderPayment), useValue: db.getRepository(OrderPayment) },
         {
           provide: NotificationsService,
           useValue: new NotificationsService(
@@ -142,11 +147,7 @@ postgres('Confirmation sur PostgreSQL', () => {
       customerName: 'Client test', customerPhone: '20000000', deliveryDate: '2026-12-15',
       deliveryType: DeliveryType.MAGASIN, orderSource: OrderSource.PHONE,
     }, randomUUID());
-    const payments = new OrderPaymentsService(
-      db.getRepository(OrderPayment),
-      db.getRepository(Order),
-      db,
-    );
+    const payments = paymentsService();
     const deposit = await payments.recordDeposit(draft.id, {
       amount: 20, paymentMethod: PaymentMethod.CASH,
     });
@@ -212,8 +213,8 @@ postgres('Confirmation sur PostgreSQL', () => {
     expect(history.map(({ amount, paymentType }) => [Number(amount), paymentType])).toEqual([
       [20, PaymentType.DEPOSIT], [30, PaymentType.PAYMENT],
     ]);
-    const journalDeposit = await service.getDailyPayments('2026-12-13');
-    const journalBalance = await service.getDailyPayments('2026-12-14');
+    const journalDeposit = await cashJournal().getDailyPayments('2026-12-13');
+    const journalBalance = await cashJournal().getDailyPayments('2026-12-14');
     expect(journalDeposit.totalCollected).toBe(20);
     expect(journalDeposit.orders).toMatchObject([{ id: draft.id, paymentLabel: 'Acompte' }]);
     expect(journalBalance.totalCollected).toBe(30);
@@ -382,7 +383,7 @@ postgres('Confirmation sur PostgreSQL', () => {
     })));
 
     const snapshot = await new DashboardService(db).getStats(new Date('2026-12-17T23:30:00Z'));
-    const journal = await service.getDailyPayments('2026-12-18');
+    const journal = await cashJournal().getDailyPayments('2026-12-18');
     expect(snapshot.today).toMatchObject({ date: '2026-12-18', count: 1, orderDelta: 0, revenue: 25 });
     expect(snapshot.toDeliverToday).toBe(1);
     expect(snapshot.weeklySales).toHaveLength(7);
@@ -598,6 +599,47 @@ postgres('Confirmation sur PostgreSQL', () => {
     expect(alerts.map((alert) => alert.payload)).toContainEqual(
       { productId: product.id, productName: 'Rose', currentStock: 3, threshold: 3 },
     );
+  });
+
+  it('un paiement avec remise garde les frais de livraison d’une commande en ligne', async () => {
+    const order = await db.manager.save(db.manager.create(Order, {
+      customerName: 'Livrée', customerEmail: 'livree@example.test', customerPhone: '20000000',
+      deliveryDate: new Date(), deliveryType: DeliveryType.LIVRAISON,
+      deliveryZone: 'Midoun', deliveryPrice: 7, totalAmount: 30, finalAmount: 37,
+    }));
+    await paymentsService().recordPayment(order.id, {
+      amount: 20, discountAmount: 3, paymentMethod: PaymentMethod.CASH, paymentStatus: PaymentStatus.PARTIAL,
+    });
+    expect(await db.manager.findOneByOrFail(Order, { id: order.id })).toMatchObject({
+      paidAmount: 17, finalAmount: 34, paymentStatus: PaymentStatus.PARTIAL,
+    });
+  });
+
+  it('une vente ou une confirmation sans encaissement ne crée aucun reçu', async () => {
+    const { product } = await pendingSale(5);
+    const sale = await service.createWalkIn({
+      customerName: 'Sans argent', customerPhone: '20000000', deliveryType: DeliveryType.MAGASIN,
+      deliveryDate: '2026-12-15', orderSource: OrderSource.MAGASIN,
+      items: [{ productType: ProductType.CUSTOM, bouquetName: 'Composition', quantity: 1, unitPrice: 9,
+        customComposition: [{ productId: product.id, productName: product.name, quantity: 1, unitPrice: 5 }] }],
+      paymentAmount: 0, paymentStatus: PaymentStatus.PENDING,
+    }, randomUUID());
+    expect(sale).toMatchObject({ paidAmount: 0, depositAmount: 0, paymentStatus: PaymentStatus.PENDING });
+    expect(await db.manager.countBy(OrderPayment, { orderId: sale.id })).toBe(0);
+
+    // Un acompte déjà versé reste compté quand la confirmation n'encaisse rien de plus
+    const draft = await service.createDraft({
+      customerName: 'Acompte', customerPhone: '20000000', deliveryDate: '2026-12-15',
+      deliveryType: DeliveryType.MAGASIN, orderSource: OrderSource.PHONE,
+    }, randomUUID());
+    await paymentsService().recordDeposit(draft.id, { amount: 4 });
+    const confirmed = await service.confirmDraftWithItems(draft.id, {
+      items: [{ productType: ProductType.CUSTOM, bouquetName: 'Composition', quantity: 1, unitPrice: 9,
+        customComposition: [{ productId: product.id, productName: product.name, quantity: 1, unitPrice: 5 }] }],
+      paymentAmount: 0, paymentStatus: PaymentStatus.PENDING,
+    });
+    expect(confirmed).toMatchObject({ paidAmount: 4, depositAmount: 4, paymentStatus: PaymentStatus.PARTIAL });
+    expect(await db.manager.countBy(OrderPayment, { orderId: draft.id })).toBe(1);
   });
 
   function catalogService() {

@@ -16,8 +16,9 @@ import { DashboardController } from "../dashboard/dashboard.controller";
 import { DashboardService } from "../dashboard/dashboard.service";
 import { NotificationsController } from "../notifications/notifications.controller";
 import { NotificationsService } from "../notifications/notifications.service";
-import { OrderPaymentsController } from "../order-payments/order-payment.controller";
-import { OrderPaymentsService } from "../order-payments/order-payment.service";
+import { CashJournalService } from "../payments/cash-journal.service";
+import { OrderPaymentsController } from "../payments/payments.controller";
+import { PaymentsService } from "../payments/payments.service";
 import { OrdersAdminController } from "../orders/orders.controller";
 import { OrdersService } from "../orders/orders.service";
 import { ProductsAdminController } from "../products/products.controller";
@@ -87,6 +88,7 @@ describe("Accès HTTP aux parcours admin", () => {
         { provide: CategoriesService, useValue: { findAll: allow } },
         { provide: ColorsService, useValue: { findAll: allow } },
         { provide: DashboardService, useValue: { getStats: allow } },
+        { provide: CashJournalService, useValue: { getDailyPayments: allow } },
         { provide: NotificationsService, useValue: { inbox: allow } },
         {
           provide: OrdersService,
@@ -97,7 +99,7 @@ describe("Accès HTTP aux parcours admin", () => {
           },
         },
         {
-          provide: OrderPaymentsService,
+          provide: PaymentsService,
           useValue: { recordDeposit: allow, recordPayment: allow },
         },
         {

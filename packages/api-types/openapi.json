@@ -2825,6 +2825,117 @@
         ]
       }
     },
+    "/api/admin/orders/{orderId}/payments": {
+      "get": {
+        "operationId": "OrderPaymentsController_findByOrder",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OrderPaymentDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "OrderPayments"
+        ]
+      },
+      "post": {
+        "operationId": "OrderPaymentsController_recordPayment",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateOrderPaymentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderPaymentDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "OrderPayments"
+        ]
+      }
+    },
+    "/api/admin/orders/{orderId}/payments/deposit": {
+      "post": {
+        "operationId": "OrderPaymentsController_recordDeposit",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateDepositDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderPaymentDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "OrderPayments"
+        ]
+      }
+    },
     "/api/media/upload": {
       "post": {
         "operationId": "MediaController_uploadFile",
@@ -2941,117 +3052,6 @@
         },
         "tags": [
           "Dashboard"
-        ]
-      }
-    },
-    "/api/admin/orders/{orderId}/payments": {
-      "get": {
-        "operationId": "OrderPaymentsController_findByOrder",
-        "parameters": [
-          {
-            "name": "orderId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/OrderPaymentDto"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "OrderPayments"
-        ]
-      },
-      "post": {
-        "operationId": "OrderPaymentsController_recordPayment",
-        "parameters": [
-          {
-            "name": "orderId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateOrderPaymentDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OrderPaymentDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "OrderPayments"
-        ]
-      }
-    },
-    "/api/admin/orders/{orderId}/payments/deposit": {
-      "post": {
-        "operationId": "OrderPaymentsController_recordDeposit",
-        "parameters": [
-          {
-            "name": "orderId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateDepositDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OrderPaymentDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "OrderPayments"
         ]
       }
     },
@@ -6706,6 +6706,128 @@
           "createdAt"
         ]
       },
+      "OrderPaymentDto": {
+        "type": "object",
+        "properties": {
+          "paymentMethod": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PaymentMethod"
+              }
+            ]
+          },
+          "paymentType": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PaymentType"
+              }
+            ]
+          },
+          "paymentStatus": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PaymentStatus"
+              }
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "orderId": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "discountAmount": {
+            "type": "number"
+          },
+          "notes": {
+            "type": "string",
+            "nullable": true
+          },
+          "paidAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "paymentMethod",
+          "paymentType",
+          "paymentStatus",
+          "id",
+          "orderId",
+          "amount",
+          "discountAmount",
+          "paidAt",
+          "createdAt"
+        ]
+      },
+      "CreateOrderPaymentDto": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "number",
+            "minimum": 0.01
+          },
+          "discountAmount": {
+            "type": "number",
+            "minimum": 0
+          },
+          "paymentMethod": {
+            "type": "string",
+            "enum": [
+              "CASH",
+              "CARD",
+              "VIREMENT",
+              "CHEQUE"
+            ]
+          },
+          "paymentStatus": {
+            "type": "string",
+            "enum": [
+              "PAID",
+              "PARTIAL"
+            ]
+          },
+          "notes": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "paymentMethod",
+          "paymentStatus"
+        ]
+      },
+      "CreateDepositDto": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "number",
+            "minimum": 0.01
+          },
+          "paymentMethod": {
+            "type": "string",
+            "enum": [
+              "CASH",
+              "CARD",
+              "VIREMENT",
+              "CHEQUE"
+            ]
+          },
+          "notes": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount"
+        ]
+      },
       "UploadedFileResponseDto": {
         "type": "object",
         "properties": {
@@ -6890,128 +7012,6 @@
           "lowStockCount",
           "weeklySales",
           "recentOrders"
-        ]
-      },
-      "OrderPaymentDto": {
-        "type": "object",
-        "properties": {
-          "paymentMethod": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/PaymentMethod"
-              }
-            ]
-          },
-          "paymentType": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/PaymentType"
-              }
-            ]
-          },
-          "paymentStatus": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/PaymentStatus"
-              }
-            ]
-          },
-          "id": {
-            "type": "string"
-          },
-          "orderId": {
-            "type": "string"
-          },
-          "amount": {
-            "type": "number"
-          },
-          "discountAmount": {
-            "type": "number"
-          },
-          "notes": {
-            "type": "string",
-            "nullable": true
-          },
-          "paidAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "createdAt": {
-            "format": "date-time",
-            "type": "string"
-          }
-        },
-        "required": [
-          "paymentMethod",
-          "paymentType",
-          "paymentStatus",
-          "id",
-          "orderId",
-          "amount",
-          "discountAmount",
-          "paidAt",
-          "createdAt"
-        ]
-      },
-      "CreateOrderPaymentDto": {
-        "type": "object",
-        "properties": {
-          "amount": {
-            "type": "number",
-            "minimum": 0.01
-          },
-          "discountAmount": {
-            "type": "number",
-            "minimum": 0
-          },
-          "paymentMethod": {
-            "type": "string",
-            "enum": [
-              "CASH",
-              "CARD",
-              "VIREMENT",
-              "CHEQUE"
-            ]
-          },
-          "paymentStatus": {
-            "type": "string",
-            "enum": [
-              "PAID",
-              "PARTIAL"
-            ]
-          },
-          "notes": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "amount",
-          "paymentMethod",
-          "paymentStatus"
-        ]
-      },
-      "CreateDepositDto": {
-        "type": "object",
-        "properties": {
-          "amount": {
-            "type": "number",
-            "minimum": 0.01
-          },
-          "paymentMethod": {
-            "type": "string",
-            "enum": [
-              "CASH",
-              "CARD",
-              "VIREMENT",
-              "CHEQUE"
-            ]
-          },
-          "notes": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "amount"
         ]
       },
       "RequestExportDto": {

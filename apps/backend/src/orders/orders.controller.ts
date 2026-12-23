@@ -26,7 +26,8 @@ import { CreateDraftOrderDto } from './dto/create-draft.dto';
 import { ApplyDiscountDto } from './dto/apply-discount.dto';
 import { ConfirmDraftWithItemsDto } from './dto/confirm-draft-with-items.dto';
 import { CreateWalkInOrderDto } from './dto/create-walk-in-order.dto';
-import { DailyPaymentsSummaryDto } from './dto/daily-payment.dto';
+import { CashJournalService } from '../payments/cash-journal.service';
+import { DailyPaymentsSummaryDto } from '../payments/dto/daily-payment.dto';
 import { OrderingEnabledGuard } from '../common/ordering-enabled.guard';
 import { RateLimit } from '../common/rate-limit/rate-limit';
 import { ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiParam, ApiQuery } from '@nestjs/swagger';
@@ -129,7 +130,10 @@ export class OrdersPublicController {
 @Controller('admin/orders')
 @Roles(Role.ADMIN)
 export class OrdersAdminController {
-  constructor(private readonly ordersService: OrdersService) {}
+  constructor(
+    private readonly ordersService: OrdersService,
+    private readonly cashJournal: CashJournalService,
+  ) {}
 
   @Get()
   @ApiOperation({ summary: 'Liste paginée des commandes avec filtres' })
@@ -165,7 +169,7 @@ export class OrdersAdminController {
   async getDailyPayments(
     @Query('date') date?: string,
   ): Promise<DailyPaymentsSummaryDto> {
-    return this.ordersService.getDailyPayments(date);
+    return this.cashJournal.getDailyPayments(date);
   }
 
   @Get(':id')

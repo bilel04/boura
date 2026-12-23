@@ -1,4 +1,3 @@
-import { shopDay, utcStartOfShopDaySql } from '../common/shop-day';
 import {
   BadRequestException,
   Injectable,
@@ -31,11 +30,6 @@ import { PaginatedResponseDto } from './dto/paginated-orders.dto';
 import { UpdateStatusDto } from './dto/update-status.dto';
 import { OrderItem, ProductType } from './entities/order-item.entity';
 import {
-  OrderPayment,
-  PaymentMethod,
-  PaymentType,
-} from './entities/order-payment.entity';
-import {
   DeliveryType,
   Order,
   OrderSource,
@@ -43,10 +37,6 @@ import {
   type OrderStatusEvent,
 } from './entities/order.entity';
 import { PaymentStatus } from './enums/payment-status.enum';
-import {
-  DailyPaymentItemDto,
-  DailyPaymentsSummaryDto,
-} from './dto/daily-payment.dto';
 import type { PublicOrderDto } from './dto/order.response.dto';
 import { toPublicOrder } from './public-order';
 
@@ -60,6 +50,8 @@ function createStatusEvent(status: OrderStatus, notes?: string): OrderStatusEven
 }
 import { StockService } from '../stock/stock.service';
 import { orderStockNeeds } from './order-stock';
+import { paymentStatusFor } from '../payments/payment-amounts';
+import { PaymentsService } from '../payments/payments.service';
 import { uniqueBouquetSlug } from '../bouquets/unique-slug';
 
 @Injectable()
@@ -83,8 +75,7 @@ export class OrdersService {
     private readonly deliveryZonesService: DeliveryZonesService,
     private readonly dataSource: DataSource,
     private readonly notifications: NotificationsService,
-    @InjectRepository(OrderPayment)
-    private readonly orderPaymentsRepository: Repository<OrderPayment>,
+    private readonly payments: PaymentsService,
     private readonly stock: StockService,
   ) {}
 
@@ -382,8 +373,6 @@ export class OrdersService {
       order.totalAmount = totalAmount + deliveryPrice;
       order.finalAmount = totalAmount + deliveryPrice;
       order.discountAmount = 0;
-      order.depositAmount = 0;
-      order.paidAmount = 0;
       order.status = OrderStatus.DRAFT;
       order.statusHistory = [createStatusEvent(order.status)];
       order.paymentStatus = PaymentStatus.PENDING;
@@ -619,9 +608,7 @@ export class OrdersService {
       if (receivedCents > finalCents) {
         throw new BadRequestException('Le montant encaissé dépasse le total de la commande');
       }
-      const paymentStatus = receivedCents === finalCents
-        ? PaymentStatus.PAID
-        : receivedCents > 0 ? PaymentStatus.PARTIAL : PaymentStatus.PENDING;
+      const paymentStatus = paymentStatusFor(receivedCents, finalCents);
       if (finalCents > 0 && dto.paymentStatus !== paymentStatus) {
         throw new BadRequestException('Le montant encaissé ne correspond pas au statut du paiement');
       }
@@ -642,8 +629,6 @@ export class OrdersService {
         totalAmount,
         finalAmount: finalCents / 100,
         discountAmount: discountCents / 100,
-        depositAmount: 0,
-        paidAmount: receivedCents / 100,
         notes: dto.notes ?? '',
         status: OrderStatus.CONFIRMED,
         statusHistory: [createStatusEvent(OrderStatus.CONFIRMED)],
@@ -700,25 +685,13 @@ export class OrdersService {
       await this.deductStockForOrder(savedOrder, manager, notify);
 
       // ─── 5. Paiement ───────────────────────────────────────────────────────
-      if (receivedCents > 0) {
-        // Le type est déterminé côté serveur selon le statut : PAID → PAYMENT, sinon DEPOSIT
-        const paymentType =
-          paymentStatus === PaymentStatus.PAID
-            ? PaymentType.PAYMENT
-            : PaymentType.DEPOSIT;
-
-        await manager.save(
-          manager.create(OrderPayment, {
-            orderId: savedOrder.id,
-            amount: receivedCents / 100,
-            discountAmount: 0, // La remise de commande est déjà déduite du total.
-            paymentMethod: dto.paymentMethod ?? PaymentMethod.CASH,
-            paymentType,
-            paymentStatus,
-            notes: dto.paymentNotes,
-          }),
-        );
-      }
+      await this.payments.collectAtSale(manager, savedOrder.id, {
+        amountCents: receivedCents,
+        totalPaidCents: receivedCents,
+        status: paymentStatus,
+        method: dto.paymentMethod,
+        notes: dto.paymentNotes,
+      });
 
       // ─── 6. Alerte ─────────────────────────────────────────────────────────
       await notify(NotificationType.DRAFT_ORDER_CONFIRMED, {
@@ -824,12 +797,7 @@ export class OrdersService {
         );
       }
       const paidCents = previousCents + paymentCents;
-      let paymentStatus = PaymentStatus.PENDING;
-      if (paidCents >= finalCents) {
-        paymentStatus = PaymentStatus.PAID;
-      } else if (paidCents > 0) {
-        paymentStatus = PaymentStatus.PARTIAL;
-      }
+      const paymentStatus = paymentStatusFor(paidCents, finalCents);
 
       await manager.update(Order, draft.id, {
         status: OrderStatus.CONFIRMED,
@@ -840,7 +808,6 @@ export class OrdersService {
         totalAmount,
         finalAmount: finalCents / 100,
         discountAmount,
-        paidAmount: paidCents / 100,
         paymentStatus,
       });
 
@@ -850,24 +817,13 @@ export class OrdersService {
 
       await this.deductStockForOrder(draft, manager, notify);
 
-      if (paymentCents > 0) {
-        const paymentType =
-          paymentStatus === PaymentStatus.PAID
-            ? PaymentType.PAYMENT
-            : PaymentType.DEPOSIT;
-
-        await manager.save(
-          manager.create(OrderPayment, {
-            orderId: draft.id,
-            amount: paymentCents / 100,
-            discountAmount: 0, // La remise de commande est déjà déduite du total.
-            paymentMethod: dto.paymentMethod ?? PaymentMethod.CASH,
-            paymentType,
-            paymentStatus,
-            notes: dto.paymentNotes,
-          }),
-        );
-      }
+      await this.payments.collectAtSale(manager, draft.id, {
+        amountCents: paymentCents,
+        totalPaidCents: paidCents,
+        status: paymentStatus,
+        method: dto.paymentMethod,
+        notes: dto.paymentNotes,
+      });
 
       await notify(NotificationType.DRAFT_ORDER_CONFIRMED, {
         orderId: draft.id,
@@ -882,139 +838,4 @@ export class OrdersService {
       });
     });
   }
-
-  async getDailyPayments(date?: string): Promise<DailyPaymentsSummaryDto> {
-    const dateStr = date ?? shopDay();
-    const parsed = new Date(`${dateStr}T00:00:00Z`);
-    if (
-      typeof dateStr !== 'string' ||
-      !/^\d{4}-\d{2}-\d{2}$/.test(dateStr) ||
-      Number.isNaN(parsed.getTime()) ||
-      parsed.toISOString().slice(0, 10) !== dateStr
-    ) {
-      throw new BadRequestException('La date doit être au format AAAA-MM-JJ');
-    }
-
-    // Les encaissements sont rattachés au jour de la boutique, indépendamment de la livraison.
-
-    const payments = await this.orderPaymentsRepository
-      .createQueryBuilder('payment')
-      .innerJoinAndSelect('payment.order', 'order')
-      .where(`payment.paid_at >= ${utcStartOfShopDaySql(':shopDate')}`, { shopDate: dateStr })
-      .andWhere(`payment.paid_at < ${utcStartOfShopDaySql('CAST(:shopDate AS date) + 1')}`)
-      .andWhere('order.status != :cancelled', {
-        cancelled: OrderStatus.CANCELLED,
-      })
-      .orderBy('payment.paid_at', 'DESC')
-      .addOrderBy('payment.id', 'DESC')
-      .getMany();
-
-    // ─── Grouper les paiements par order_id ────────────────────────────────
-    // Une commande peut avoir plusieurs paiements (acompte + solde)
-
-    const byOrder = new Map<
-      string,
-      {
-        order: Order;
-        payments: OrderPayment[];
-      }
-    >();
-
-    for (const payment of payments) {
-      const existing = byOrder.get(payment.orderId);
-      if (existing) {
-        existing.payments.push(payment);
-      } else {
-        byOrder.set(payment.orderId, {
-          order: payment.order,
-          payments: [payment],
-        });
-      }
-    }
-
-    // ─── Mapper chaque groupe order → DailyPaymentItemDto ─────────────────
-
-    const mappedOrders: DailyPaymentItemDto[] = [];
-
-    for (const { order, payments: orderPayments } of byOrder.values()) {
-      // Trier par date pour avoir le plus récent en dernier
-      const sorted = [...orderPayments].sort(
-        (a, b) => new Date(a.paidAt).getTime() - new Date(b.paidAt).getTime(),
-      );
-
-      // Dernier paiement → détermine le label
-      const lastPayment = sorted.at(-1)!;
-
-      let paymentLabel: string;
-      if (lastPayment.paymentType === PaymentType.DEPOSIT) {
-        paymentLabel = 'Acompte';
-      } else if (lastPayment.paymentStatus === PaymentStatus.PARTIAL) {
-        paymentLabel = 'Partiellement payé';
-      } else {
-        paymentLabel = 'Payé';
-      }
-
-      // Somme des montants encaissés sur cette commande
-      const paidCents = orderPayments.reduce(
-        (sum, payment) => sum + Math.round(payment.amount * 100)
-          - Math.round((payment.discountAmount ?? 0) * 100),
-        0,
-      );
-
-      const finalAmount =
-        (order.finalAmount ?? order.totalAmount);
-      const remainingAmount = Math.max(0, finalAmount - order.paidAmount);
-
-      mappedOrders.push({
-        id: order.id,
-        orderNumber: order.orderNumber,
-        customerName: order.customerName,
-        customerPhone: order.customerPhone,
-        status: order.status,
-        paymentStatus: lastPayment.paymentStatus,
-        paymentMethod: lastPayment.paymentMethod,
-        paymentType: lastPayment.paymentType,
-        totalAmount: order.totalAmount,
-        finalAmount,
-        paidAmount: paidCents / 100,
-        depositAmount: order.depositAmount,
-        remainingAmount,
-        paymentLabel,
-        deliveryType: order.deliveryType,
-        deliveryDate: order.deliveryDate,
-        // Historique complet des paiements de la commande
-        paymentHistory: orderPayments.map((p) => ({
-          id: p.id,
-          amount: p.amount - (p.discountAmount ?? 0),
-          paymentMethod: p.paymentMethod,
-          paymentType: p.paymentType,
-          paymentStatus: p.paymentStatus,
-          notes: p.notes,
-          paidAt: p.paidAt,
-        })),
-      });
-    }
-
-    // ─── Résumé ────────────────────────────────────────────────────────────
-
-    const fullyPaid = mappedOrders
-      .filter((o) => o.paymentLabel === 'Payé')
-      .reduce((sum, o) => sum + Math.round(o.paidAmount * 100), 0);
-
-    const partiallyPaid = mappedOrders
-      .filter((o) => o.paymentLabel !== 'Payé')
-      .reduce((sum, o) => sum + Math.round(o.paidAmount * 100), 0);
-
-    const result: DailyPaymentsSummaryDto = {
-      date: dateStr,
-      totalOrders: mappedOrders.length,
-      totalCollected: (fullyPaid + partiallyPaid) / 100,
-      fullyPaid: fullyPaid / 100,
-      partiallyPaid: partiallyPaid / 100,
-      orders: mappedOrders,
-    };
-
-    return result;
-  }
-
 }
