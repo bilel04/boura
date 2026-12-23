@@ -246,6 +246,15 @@ postgres('Contrat : réponses réelles sur PostgreSQL', () => {
     await call('PATCH', '/admin/notifications/{id}/read', { params: { id: inbox[0].id } });
     await call('PATCH', '/admin/notifications/read-all');
 
+    // ── Envois en échec ──
+    const [failed] = await app.get(DataSource).query(
+      `INSERT INTO jobs (type, payload, status, attempts, last_error, finished_at)
+       VALUES ('CONTACT_MESSAGE', '{"emailId": "00000000-0000-0000-0000-000000000000"}', 'FAILED', 6, 'refusé', now())
+       RETURNING id`,
+    );
+    expect(await call('GET', '/admin/jobs/failed')).toHaveLength(1);
+    await call('POST', '/admin/jobs/{id}/retry', { params: { id: failed.id } });
+
     // ── Vues de l'admin ──
     await call('GET', '/admin/bouquets');
     await call('GET', '/admin/bouquets/search', { query: '?q=Dou' });

@@ -15,6 +15,7 @@ import type { ShopInfo, ShopInfoKey } from "@/types/shop-info";
 import { AlertTriangle, CheckCircle2, Loader2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
+import { FailedEmails } from "./FailedEmails";
 import { useUnsavedSettings } from "./SettingsNavigation";
 import { SettingsSkeleton } from "./SettingsSkeleton";
 import { ShopInfoFields, shopFieldError } from "./ShopInfoForm";
@@ -347,6 +348,7 @@ function SettingsForm({
             setShopDraft((draft) => ({ ...draft, [key]: value }));
           }}
         />
+        <FailedEmails />
       </fieldset>
 
       <div

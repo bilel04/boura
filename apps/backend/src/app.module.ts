@@ -16,9 +16,9 @@ import { OrdersModule } from './orders/orders.module';
 import { ProductsModule } from './products/products.module';
 import { RedisModule } from './redis/redis.module';
 import { dataSourceOptions } from './typeorm.config';
-import { EventEmitterModule } from '@nestjs/event-emitter';
 import { OrderPaymentsModule } from './order-payments/order-payment.module';
 import { EmailsModule } from './email/email.module';
+import { JobsModule } from './jobs/jobs.module';
 import { GdprModule } from './gdpr/gdpr.module';
 import { SettingsModule } from './settings/settings.module';
 import { ShopInfoModule } from './shop-info/shop-info.module';
@@ -36,7 +36,6 @@ import { RolesGuard } from './auth/guards/roles.guard';
       validate: validateEnv,
       envFilePath: '../../.env', // Pointe vers racine monorepo
     }),
-    EventEmitterModule.forRoot(),
     RateLimitModule,
     // TypeORM avec config externalisée
     TypeOrmModule.forRoot({
@@ -56,6 +55,7 @@ import { RolesGuard } from './auth/guards/roles.guard';
     NotificationsModule,
     OrderPaymentsModule,
     EmailsModule,
+    JobsModule,
     GdprModule,
     SettingsModule,
     ShopInfoModule,

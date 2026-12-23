@@ -1,12 +1,13 @@
 import { formatPrice } from "@/lib/format";
 import type {
   DraftOrderConfirmedPayload,
+  EmailFailedPayload,
   LowStockPayload,
   NewOrderPayload,
   Notification,
   OrderCancelledPayload,
 } from "@/types/notification";
-import { AlertTriangle, CheckCircle, Package, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle, MailWarning, Package, XCircle } from "lucide-react";
 
 const labels = {
   NEW_ORDER: {
@@ -28,6 +29,11 @@ const labels = {
     title: "Stock faible",
     Icon: AlertTriangle,
     color: "text-tertiary",
+  },
+  EMAIL_FAILED: {
+    title: "E-mail non envoyé",
+    Icon: MailWarning,
+    color: "text-destructive",
   },
 };
 
@@ -60,6 +66,17 @@ export function describeNotification(
       ],
       href: `/inventory?search=${encodeURIComponent(stock.productName)}`,
       action: "Voir le produit",
+    };
+  }
+
+  if (type === "EMAIL_FAILED") {
+    const failure = payload as EmailFailedPayload;
+    return {
+      ...labels.EMAIL_FAILED,
+      summary: failure.reference,
+      fields: [["Envoi", failure.reference]],
+      href: "/settings",
+      action: "Voir dans Réglages",
     };
   }
 

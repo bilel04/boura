@@ -164,7 +164,7 @@ export default function ContactPage() {
               >
                 <CheckCircle className="mt-0.5 size-5 shrink-0 text-green-600" />
                 <div>
-                  <p className="font-semibold">Message envoyé !</p>
+                  <p className="font-semibold">Message reçu !</p>
                   <p className="mt-0.5 text-green-700">Nous vous répondrons dans les 24h.</p>
                 </div>
               </div>

@@ -60,6 +60,10 @@ export function orderConfirmationHtml(p: OrderConfirmationPayload): string {
             <td style="color: #555; padding: 6px 0;">Frais de livraison</td>
             <td style="text-align: right; padding: 6px 0;">${p.deliveryPrice.toFixed(3)} TND</td>
           </tr>` : ''}
+          ${p.discountAmount > 0 ? `<tr>
+            <td style="color: #555; padding: 6px 0;">Remise</td>
+            <td style="text-align: right; padding: 6px 0;">-${p.discountAmount.toFixed(3)} TND</td>
+          </tr>` : ''}
           <tr style="border-top: 1px solid #e0e0e0;">
             <td style="font-weight: bold; font-size: 16px; padding: 10px 0 6px;">Total</td>
             <td style="text-align: right; font-weight: bold; font-size: 16px; color: #277475; padding: 10px 0 6px;">${p.finalAmount.toFixed(3)} TND</td>
@@ -108,7 +112,7 @@ ARTICLES:
 ${itemLines}
 
 Total articles : ${p.totalAmount.toFixed(3)} TND
-${isLivraison ? `Livraison : ${p.deliveryPrice.toFixed(3)} TND\n` : ''}Total : ${p.finalAmount.toFixed(3)} TND
+${isLivraison ? `Livraison : ${p.deliveryPrice.toFixed(3)} TND\n` : ''}${p.discountAmount > 0 ? `Remise : -${p.discountAmount.toFixed(3)} TND\n` : ''}Total : ${p.finalAmount.toFixed(3)} TND
 
 ${isLivraison ? 'LIVRAISON' : 'RETRAIT EN MAGASIN'}
 ${isLivraison && p.deliveryAddress ? `Adresse : ${p.deliveryAddress}\n` : ''}Date : ${deliveryDateStr}
