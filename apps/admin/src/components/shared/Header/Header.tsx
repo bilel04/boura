@@ -25,7 +25,9 @@ export function AdminHeader() {
     pathname === "/inventory" ||
     pathname === "/bouquets" ||
     pathname === "/categories" ||
-    pathname === "/colors"
+    pathname === "/colors" ||
+    pathname === "/slots" ||
+    pathname === "/zones"
   )
     return null;
 

@@ -134,6 +134,7 @@ function Confirmation({
   const [partialAmount, setPartialAmount] = useState("");
   const [notes, setNotes] = useState("");
   const [error, setError] = useState("");
+  const [overbook, setOverbook] = useState(false);
   const locked = useRef(false);
   const { mutateAsync, isPending } = useConfirmDraftWithItems(order.id);
   const form = useForm<WalkInItemsFormValues>({
@@ -216,6 +217,7 @@ function Confirmation({
               ? "PARTIAL"
               : "PENDING",
         discountAmount: discountAmount / 100,
+        overbook: overbook || undefined,
         paymentNotes: payment > 0 ? notes.trim() || undefined : undefined,
       });
       toast.success("Commande confirmée");
@@ -298,6 +300,12 @@ function Confirmation({
               className="min-w-0 space-y-4"
             >
               <fieldset disabled={isPending} className="grid min-w-0 gap-4">
+                {order.slotId && (
+                  <label className="flex min-h-11 items-center gap-2 text-sm">
+                    <input type="checkbox" checked={overbook} onChange={(event) => setOverbook(event.target.checked)} />
+                    Dépasser la capacité du créneau s’il est complet
+                  </label>
+                )}
                 <legend className="sr-only">Paiement</legend>
                 <fieldset className="min-w-0">
                   <legend className="mb-1.5 font-medium">

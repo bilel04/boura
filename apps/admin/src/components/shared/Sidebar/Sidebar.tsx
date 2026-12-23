@@ -4,7 +4,7 @@ import { logout } from "@/services/account";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCurrentUser } from "@/lib/session";
-import {
+import { CalendarClock, MapPin,
   LayoutDashboard,
   ScrollText,
   Flower2,
@@ -26,6 +26,8 @@ const NAV_ITEMS: { href: string; icon: LucideIcon; label: string; adminOnly?: bo
   { href: "/categories", icon: Tag, label: "Catégories" },
   { href: "/colors", icon: Palette, label: "Couleurs" },
   { href: "/inventory", icon: Package, label: "Produits" },
+  { href: "/slots", icon: CalendarClock, label: "Créneaux", adminOnly: true },
+  { href: "/zones", icon: MapPin, label: "Zones", adminOnly: true },
   { href: "/settings", icon: Settings, label: "Réglages", adminOnly: true },
 ];
 

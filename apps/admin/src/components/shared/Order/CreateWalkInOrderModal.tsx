@@ -29,10 +29,12 @@ import { Check, ChevronLeft, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import type { FormEvent, ReactNode, RefObject } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, type UseFormReturn } from "react-hook-form";
 import { toast } from "sonner";
 import { PAYMENT_METHOD_LABELS } from "./order-payments.helpers";
 import { OrderChoice } from "./OrderChoice";
+import { GiftFields, orderExtras, type GiftValues } from "./GiftFields";
+import { SlotPicker } from "./SlotPicker";
 import { Step3Items } from "./Step3Items";
 
 const steps = ["Client et origine", "Livraison", "Articles", "Paiement"];
@@ -117,6 +119,7 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
   const [error, setError] = useState("");
   const [verifySale, setVerifySale] = useState(false);
   const submitting = useRef(false);
+  const [overbook, setOverbook] = useState(false);
   const { mutateAsync, isPending } = useCreateWalkInOrder();
   const zones = useDeliveryZones();
   const today = formatDate(new Date(), "yyyy-MM-dd");
@@ -200,7 +203,7 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                   "customerEmail",
                   "orderSource",
                 ]
-              : ["deliveryType", "deliveryZone", "deliveryDate"],
+              : ["deliveryType", "deliveryZone", "deliveryDate", "recipientName", "recipientPhone", "cardMessage"],
             { shouldFocus: true },
           );
     if (!valid) return;
@@ -246,6 +249,7 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
           ? order.deliveryNotes || undefined
           : undefined,
         notes: order.notes || undefined,
+        ...orderExtras(order, overbook),
         items: items.map(({ thumbnail, ...item }) => ({
           ...item,
           bouquetImage: thumbnail,
@@ -553,6 +557,15 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                             })}
                           />
                         </Field>
+                        <SlotPicker
+                          date={orderForm.watch("deliveryDate")}
+                          type={order.deliveryType}
+                          value={orderForm.watch("slotId") ?? ""}
+                          overbook={overbook}
+                          onChange={(slotId) => orderForm.setValue("slotId", slotId)}
+                          onOverbook={setOverbook}
+                        />
+                        <GiftFields form={orderForm as unknown as UseFormReturn<GiftValues>} />
                         <Field label="Notes internes (facultatif)">
                           <textarea
                             className={inputClass}

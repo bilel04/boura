@@ -124,6 +124,8 @@ try {
       { key: "popularityMinOrders", group: "catalogue", value: 5, source: "default", fallbackValue: 5, min: 0, max: 10000 },
       { key: "popularityWindowDays", group: "catalogue", value: 90, source: "default", fallbackValue: 90, min: 1, max: 365 },
       { key: "sameDayCutoffHour", group: "livraison", value: 14, source: "database", fallbackValue: 12, min: 0, max: 23 },
+      { key: "prepHours", group: "livraison", value: 3, source: "default", fallbackValue: 3, min: 0, max: 72 },
+      { key: "bookingHorizonDays", group: "livraison", value: 60, source: "default", fallbackValue: 60, min: 1, max: 365 },
     ],
     popularity: { countedOrders: 10, windowDays: 90, minOrders: 5 },
   };

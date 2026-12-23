@@ -29,15 +29,9 @@ export function ApplyDiscountModal({
   const locked = useRef(false);
   const { mutateAsync, isPending } = useApplyDiscount(order.id);
 
-  // Les commandes du site stockent les articles seuls dans totalAmount.
-  const webOrder = order.orderSource === "APP" && !order.createdBy;
   const items = Math.max(
     0,
-    Math.round(
-      (order.totalAmount -
-        (webOrder ? 0 : (order.deliveryPrice ?? 0))) *
-        100,
-    ),
+    Math.round((order.totalAmount - (order.deliveryPrice ?? 0)) * 100),
   );
   const base = Math.round(
     (order.finalAmount + order.discountAmount) * 100,
