@@ -4,7 +4,7 @@ import { DeliveryType } from '../entities/order.entity';
 import { CreateDraftOrderDto } from './create-draft.dto';
 import { CreateOrderDto } from './create-order.dto';
 
-const errorsOn = async (dto: typeof CreateOrderDto | typeof CreateDraftOrderDto, recipientName: unknown) =>
+const errorsOn = async (dto: new () => object, recipientName: unknown) =>
   (await validate(plainToInstance(dto, {
     isGift: true, deliveryType: DeliveryType.MAGASIN, recipientName,
   }))).map(({ property }) => property);

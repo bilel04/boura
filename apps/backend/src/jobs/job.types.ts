@@ -3,6 +3,8 @@ export enum JobType {
   CONTACT_MESSAGE = 'CONTACT_MESSAGE',
   CONTACT_ACKNOWLEDGEMENT = 'CONTACT_ACKNOWLEDGEMENT',
   DATA_EXPORT_LINK = 'DATA_EXPORT_LINK',
+  PAYMENT_REQUEST = 'PAYMENT_REQUEST',
+  PAYMENT_EXPIRY = 'PAYMENT_EXPIRY',
 }
 
 export enum JobStatus {
@@ -12,12 +14,17 @@ export enum JobStatus {
   FAILED = 'FAILED',
 }
 
+export type PaymentRequestKind = 'INSTRUCTIONS' | 'REMINDER' | 'REJECTED';
+
 /** Des identifiants seulement ; la demande d'export n'a que l'adresse à donner. */
 export interface JobPayloads {
   [JobType.ORDER_CONFIRMATION]: { orderId: string };
   [JobType.CONTACT_MESSAGE]: { emailId: string };
   [JobType.CONTACT_ACKNOWLEDGEMENT]: { emailId: string };
   [JobType.DATA_EXPORT_LINK]: { email: string };
+  /** `dueAt` écarte un travail dont l'échéance a changé depuis. */
+  [JobType.PAYMENT_REQUEST]: { orderId: string; kind: PaymentRequestKind; dueAt: string };
+  [JobType.PAYMENT_EXPIRY]: { orderId: string; dueAt: string };
 }
 
 export interface JobRun {

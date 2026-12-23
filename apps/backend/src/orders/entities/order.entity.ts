@@ -20,6 +20,8 @@ import { decimalTransformer } from '../../common/decimal.transformer';
 export enum OrderStatus {
   DRAFT = 'DRAFT',
   PENDING = 'PENDING',
+  /** Paiement d'avance attendu : la place est réservée jusqu'à l'échéance. */
+  AWAITING_PAYMENT = 'AWAITING_PAYMENT',
   CONFIRMED = 'CONFIRMED',
   PREPARING = 'PREPARING',
   READY = 'READY',
@@ -33,6 +35,14 @@ export interface OrderStatusEvent {
   note?: string;
   /** Compte qui a fait le changement ; absent pour le site. */
   by?: string;
+}
+
+/** Comment le client a choisi de payer sur le site. Vide pour une saisie de l'équipe. */
+export enum PaymentChoice {
+  CASH = 'CASH',
+  SHOP = 'SHOP',
+  BANK_TRANSFER = 'BANK_TRANSFER',
+  MONEY_TRANSFER = 'MONEY_TRANSFER',
 }
 
 export enum DeliveryType {
@@ -180,6 +190,13 @@ export class Order {
     select: false,
   })
   statusHistory?: OrderStatusEvent[];
+
+  @Column({ type: 'varchar', length: 20, name: 'payment_choice', nullable: true })
+  paymentChoice?: PaymentChoice | null;
+
+  /** Passé cette heure, une commande toujours impayée est annulée. */
+  @Column({ name: 'payment_due_at', type: 'timestamptz', nullable: true })
+  paymentDueAt?: Date | null;
 
   // Statut de paiement
   @Column({

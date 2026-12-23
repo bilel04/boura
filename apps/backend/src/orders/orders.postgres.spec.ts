@@ -35,13 +35,14 @@ import { OrderPayment, PaymentMethod, PaymentType } from './entities/order-payme
 import { OrderRefund } from './entities/order-refund.entity';
 import { shopDay } from '../common/shop-day';
 import { OrderItem, ProductType } from './entities/order-item.entity';
-import { DeliveryType, Order, OrderSource, OrderStatus } from './entities/order.entity';
+import { DeliveryType, Order, OrderSource, OrderStatus, PaymentChoice } from './entities/order.entity';
 import { OrderLifecycleService } from './order-lifecycle.service';
 import { OrderQueriesService } from './order-queries.service';
 import { OrderEntryService } from './order-entry.service';
 import { OrderRetentionService } from './order-retention.service';
 import { buildWebOrderLines } from './web-order-lines';
 import { SlotsService } from '../slots/slots.service';
+import { PaymentDetailsService } from '../payments/payment-details.service';
 import { DeliverySlot } from '../slots/entities/delivery-slot.entity';
 import { addDays, weekdayOf } from '../slots/slot-rules';
 import { syncBouquetStock } from '../bouquets/stock-status';
@@ -78,6 +79,8 @@ postgres('Confirmation sur PostgreSQL', () => {
         OrderEntryService,
         StockService,
         { provide: SlotsService, useValue: new SlotsService(source, new SettingsService(source.getRepository(Setting))) },
+        { provide: SettingsService, useValue: new SettingsService(source.getRepository(Setting)) },
+        { provide: PaymentDetailsService, useValue: new PaymentDetailsService(source.getRepository(Setting)) },
         { provide: DataSource, useValue: source },
         { provide: PaymentsService, useValue: {} },
         {
@@ -119,6 +122,8 @@ postgres('Confirmation sur PostgreSQL', () => {
         StockService,
         { provide: SlotsService, useValue: new SlotsService(db, new SettingsService(db.getRepository(Setting))) },
         { provide: PaymentsService, useFactory: paymentsService },
+        { provide: SettingsService, useFactory: () => new SettingsService(db.getRepository(Setting)) },
+        { provide: PaymentDetailsService, useFactory: () => new PaymentDetailsService(db.getRepository(Setting)) },
         { provide: DataSource, useValue: db },
         { provide: getRepositoryToken(Order), useValue: db.getRepository(Order) },
         {
@@ -712,7 +717,7 @@ postgres('Confirmation sur PostgreSQL', () => {
     const { product } = await pendingSale(5);
     const delivery = { deliveryType: DeliveryType.LIVRAISON, deliveryZone: name, deliveryAddress: '1 rue des Roses' };
     const web = await entry.create({
-      clientRequestId: randomUUID(), ...webOrder(product, 'Livrée'), ...delivery });
+      ...webOrder(product, 'Livrée'), ...delivery });
     expect(web).toMatchObject({ deliveryPrice: 7.5, totalAmount: 12.5, finalAmount: 12.5 });
 
     const base = { customerName: 'Cliente', customerPhone: '20000000', deliveryDate: '2026-12-15', ...delivery };
@@ -1308,6 +1313,7 @@ postgres('Confirmation sur PostgreSQL', () => {
       const gift = await entry.create({
         ...delivery, clientRequestId: randomUUID(), isGift: true, recipientName: 'Salma',
         recipientPhone: '+21622000000', cardMessage: 'Joyeux anniversaire', cardAnonymous: true,
+        paymentChoice: PaymentChoice.SHOP,
       });
       expect(gift).toMatchObject({ isGift: true, recipientName: 'Salma', cardAnonymous: true });
 

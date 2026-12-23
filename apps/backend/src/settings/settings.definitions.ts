@@ -64,6 +64,14 @@ export const SETTING_DEFINITIONS = {
     max: 168,
     public: true,
   },
+  paymentHours: {
+    group: 'livraison',
+    env: 'PAYMENT_HOURS',
+    default: 48,
+    min: 2,
+    max: 720,
+    public: false,
+  },
   bookingHorizonDays: {
     group: 'livraison',
     env: 'BOOKING_HORIZON_DAYS',

@@ -31,6 +31,8 @@ export function toPublicOrder(order: Order): PublicOrderDto {
     totalAmount: order.totalAmount,
     status: order.status,
     paymentStatus: order.paymentStatus,
+    paymentChoice: order.paymentChoice,
+    paymentDueAt: order.paymentDueAt,
     discountAmount: order.discountAmount,
     finalAmount: order.finalAmount,
     paidAmount: order.paidAmount,

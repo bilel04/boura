@@ -38,5 +38,14 @@ export class OrderRetentionService implements OnApplicationBootstrap, OnModuleDe
               OR delivery_address IS NOT NULL OR delivery_notes IS NOT NULL)`,
       [RECIPIENT_RETENTION_DAYS],
     );
+    // L'expéditeur d'un mandat n'est pas toujours l'acheteur : même délai
+    await this.dataSource.query(
+      `UPDATE money_transfers t
+       SET sender_name = NULL, country = NULL, reference = NULL
+       FROM orders o
+       WHERE o.id = t.order_id AND o.closed_at < (now() AT TIME ZONE 'UTC') - make_interval(days => $1)
+         AND (t.sender_name IS NOT NULL OR t.country IS NOT NULL OR t.reference IS NOT NULL)`,
+      [RECIPIENT_RETENTION_DAYS],
+    );
   }
 }

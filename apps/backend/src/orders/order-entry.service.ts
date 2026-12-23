@@ -23,7 +23,12 @@ import { OrderItem } from './entities/order-item.entity';
 import { orderFingerprint } from './order-fingerprint';
 import { isTunisian } from '../common/phone';
 import { shopDay } from '../common/shop-day';
-import { DeliveryType, Order, OrderSource, OrderStatus } from './entities/order.entity';
+import { DeliveryType, Order, OrderSource, OrderStatus, PaymentChoice } from './entities/order.entity';
+import { assertChoiceAllowed } from './payment-choice';
+import { PaymentDetailsService } from '../payments/payment-details.service';
+import { paymentDueAt } from '../payments/payment-due';
+import { schedulePayment } from '../payments/payment-schedule';
+import { SettingsService } from '../settings/settings.service';
 import { PaymentStatus } from './enums/payment-status.enum';
 import { takeOrderStock } from './order-stock';
 import { confirmationAmounts, walkInAmounts } from './order-amounts';
@@ -61,6 +66,8 @@ export class OrderEntryService {
     private readonly stock: StockService,
     private readonly payments: PaymentsService,
     private readonly slots: SlotsService,
+    private readonly paymentDetails: PaymentDetailsService,
+    private readonly settings: SettingsService,
   ) {}
 
   async create(createOrderDto: CreateOrderDto): Promise<Order> {
@@ -75,6 +82,14 @@ export class OrderEntryService {
     ) {
       throw new BadRequestException('Pour une livraison, indiquez un numéro tunisien à joindre');
     }
+    const paymentChoice = createOrderDto.paymentChoice ?? PaymentChoice.CASH;
+    const prepaid = paymentChoice !== PaymentChoice.CASH;
+    assertChoiceAllowed(
+      paymentChoice,
+      { deliveryType: createOrderDto.deliveryType, isGift: gift.isGift },
+      await this.paymentDetails.get(),
+    );
+    const { paymentHours } = await this.settings.getAll();
     return this.notifications.transaction(async (manager, notify) => {
       // Deux envois du même identifiant passent l'un après l'autre
       await manager.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [clientRequestId]);
@@ -104,6 +119,15 @@ export class OrderEntryService {
         },
         { web: true, sameDayAllowed, rules },
       );
+      const paymentDue = prepaid
+        ? paymentDueAt(createOrderDto.deliveryDate, slot.slotStart, { paymentHours, prepHours: rules.prepHours })
+        : null;
+      if (prepaid && !paymentDue) {
+        throw new ConflictException(
+          'Ce créneau est trop proche pour un paiement d’avance. Choisissez-en un autre, ou payez à la remise',
+        );
+      }
+      const status = prepaid ? OrderStatus.AWAITING_PAYMENT : OrderStatus.PENDING;
       const totalAmount =
         Math.round((lines.reduce((sum, line) => sum + line.subtotal, 0) + deliveryPrice) * 100) / 100;
 
@@ -126,8 +150,10 @@ export class OrderEntryService {
         ...gift,
         clientRequestId,
         clientRequestHash: fingerprint,
-        status: OrderStatus.PENDING,
-        statusHistory: [createStatusEvent(OrderStatus.PENDING)],
+        status,
+        statusHistory: [createStatusEvent(status)],
+        paymentChoice,
+        paymentDueAt: paymentDue,
         paymentStatus: PaymentStatus.PENDING,
         orderSource: OrderSource.APP,
         createdBy: null,
@@ -145,7 +171,9 @@ export class OrderEntryService {
         itemCount: createOrderDto.items?.length ?? 0,
         deliveryZone: order.deliveryZone || DeliveryType.MAGASIN,
       });
-      await enqueue(manager, JobType.ORDER_CONFIRMATION, { orderId: order.id }, `order-confirmation:${order.id}`);
+      // « Commande confirmée » n'est dit qu'une fois payée quand le paiement est attendu d'avance
+      if (paymentDue) await schedulePayment(manager, order.id, paymentDue, 'INSTRUCTIONS');
+      else await enqueue(manager, JobType.ORDER_CONFIRMATION, { orderId: order.id }, `order-confirmation:${order.id}`);
 
       const finalOrder = await manager.findOne(Order, {
         where: { id: savedOrder.id },

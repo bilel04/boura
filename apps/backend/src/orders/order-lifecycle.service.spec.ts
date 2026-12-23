@@ -7,6 +7,7 @@ import { OrderLifecycleService } from './order-lifecycle.service';
 import { OrderQueriesService } from './order-queries.service';
 import { StockService } from '../stock/stock.service';
 import { SlotsService } from '../slots/slots.service';
+import { SettingsService } from '../settings/settings.service';
 import { PaymentsService } from '../payments/payments.service';
 import { Order, OrderStatus, OrderSource, DeliveryType } from './entities/order.entity';
 import { PaymentStatus } from './enums/payment-status.enum';
@@ -97,6 +98,7 @@ describe('OrderLifecycleService', () => {
         OrderQueriesService,
         StockService,
         { provide: SlotsService, useValue: {} },
+        { provide: SettingsService, useValue: {} },
         { provide: getRepositoryToken(Order), useValue: mockOrdersRepo },
         { provide: DataSource, useValue: mockDataSource },
         { provide: NotificationsService, useValue: mockNotifications },

@@ -261,6 +261,38 @@ postgres('Contrat : réponses réelles sur PostgreSQL', () => {
     });
     await call('GET', '/admin/orders', { query: '?refundPending=true' });
 
+    // ── Paiement d'avance par mandat ──
+    await call('PATCH', '/admin/payment-details', { body: { beneficiary: 'Boura SARL', rib: '00 000 0000000000000 00' } });
+    await call('GET', '/admin/payment-details');
+    await call('GET', '/payment-options');
+    const prepaid = await call('POST', '/orders', {
+      anonymous: true,
+      body: {
+        ...customer, slotId: slot.id, clientRequestId: randomUUID(), deliveryType: 'MAGASIN',
+        customerEmail: 'mandat@boura.test', paymentChoice: 'MONEY_TRANSFER', items: [line],
+      },
+    });
+    const link = { orderNumber: prepaid.orderNumber };
+    await call('POST', '/orders/number/{orderNumber}/transfer', {
+      anonymous: true, params: link,
+      body: { token: prepaid.verificationToken, service: 'WESTERN_UNION', reference: '1234567890', senderName: 'Marie' },
+    });
+    await call('GET', '/orders/number/{orderNumber}/payment', {
+      anonymous: true, params: link, query: `?token=${prepaid.verificationToken}`,
+    });
+    const [declared] = await call('GET', '/admin/orders/{orderId}/transfers', { params: { orderId: prepaid.id } });
+    await call('POST', '/admin/orders/{orderId}/transfers/{transferId}/reject', {
+      params: { orderId: prepaid.id, transferId: declared.id }, body: { reason: 'Référence inconnue' },
+    });
+    await call('POST', '/orders/number/{orderNumber}/transfer', {
+      anonymous: true, params: link,
+      body: { token: prepaid.verificationToken, service: 'MONEYGRAM', reference: '87654321', senderName: 'Marie' },
+    });
+    const pending = (await call('GET', '/admin/orders/{orderId}/transfers', { params: { orderId: prepaid.id } })).at(-1);
+    await call('POST', '/admin/orders/{orderId}/transfers/{transferId}/collect', {
+      params: { orderId: prepaid.id, transferId: pending.id }, body: { amount: prepaid.finalAmount },
+    });
+
     await call('GET', '/admin/orders');
     await call('GET', '/admin/orders/daily-payments');
     for (const id of [online.id, draft.id, walkIn.id]) {
@@ -272,7 +304,7 @@ postgres('Contrat : réponses réelles sur PostgreSQL', () => {
     // ── Notifications ──
     const inbox = await call('GET', '/admin/notifications/inbox');
     expect([...new Set(inbox.map((item: Json) => item.type))].sort()).toEqual(
-      ['DRAFT_ORDER_CONFIRMED', 'LOW_STOCK', 'NEW_ORDER', 'ORDER_CANCELLED'],
+      ['DRAFT_ORDER_CONFIRMED', 'LOW_STOCK', 'NEW_ORDER', 'ORDER_CANCELLED', 'PAYMENT_DECLARED'],
     );
     await call('GET', '/admin/notifications');
     await call('GET', '/admin/notifications/count');

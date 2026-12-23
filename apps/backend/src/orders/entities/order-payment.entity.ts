@@ -15,6 +15,8 @@ export enum PaymentMethod {
   CARD = 'CARD',
   VIREMENT = 'VIREMENT',
   CHEQUE = 'CHEQUE',
+  WESTERN_UNION = 'WESTERN_UNION',
+  MONEYGRAM = 'MONEYGRAM',
 }
 
 export enum PaymentType {

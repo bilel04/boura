@@ -22,7 +22,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { ProductType } from '../entities/order-item.entity';
-import { DeliveryType } from '../entities/order.entity';
+import { DeliveryType, PaymentChoice } from '../entities/order.entity';
 import { DATE_PATTERN } from '../../slots/dto/slot.dto';
 import { BuyerPhone, LocalPhone, LowerEmail } from '../../common/phone';
 
@@ -108,6 +108,11 @@ export class OrderItemDto {
 export class PublicOrderItemDto extends OmitType(OrderItemDto, ['saveBouquet'] as const) {}
 
 export class CreateOrderDto {
+  /** Sans choix, espèces à la remise. L'API refuse ce qui n'est pas proposé. */
+  @IsOptional()
+  @IsEnum(PaymentChoice, { message: 'Moyen de paiement inconnu' })
+  paymentChoice?: PaymentChoice;
+
   /** Créé par le site à l'ouverture du tunnel. */
   @IsUUID()
   clientRequestId!: string;

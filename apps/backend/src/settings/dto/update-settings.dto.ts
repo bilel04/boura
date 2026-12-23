@@ -7,6 +7,7 @@ const newBadgeDays = SETTING_DEFINITIONS.newBadgeDays;
 const sameDayCutoffHour = SETTING_DEFINITIONS.sameDayCutoffHour;
 const prepHours = SETTING_DEFINITIONS.prepHours;
 const bookingHorizonDays = SETTING_DEFINITIONS.bookingHorizonDays;
+const paymentHours = SETTING_DEFINITIONS.paymentHours;
 
 /**
  * Chaque champ est optionnel. `null` rétablit la valeur de repli (variable
@@ -48,4 +49,10 @@ export class UpdateSettingsDto {
   @Min(bookingHorizonDays.min, { message: `Minimum ${bookingHorizonDays.min} jour` })
   @Max(bookingHorizonDays.max, { message: `Maximum ${bookingHorizonDays.max} jours` })
   bookingHorizonDays?: number | null;
+
+  @IsOptional()
+  @IsInt({ message: 'Entier attendu' })
+  @Min(paymentHours.min, { message: `Minimum ${paymentHours.min} heures` })
+  @Max(paymentHours.max, { message: `Maximum ${paymentHours.max} heures` })
+  paymentHours?: number | null;
 }

@@ -1093,6 +1093,118 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/payment-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PaymentOptionsController_options"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/payment-details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PaymentDetailsController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["PaymentDetailsController_update"];
+        trace?: never;
+    };
+    "/api/orders/number/{orderNumber}/payment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["OrderPaymentLinkController_info"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orders/number/{orderNumber}/transfer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["OrderPaymentLinkController_declare"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/orders/{orderId}/transfers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["OrderTransfersController_findByOrder"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/orders/{orderId}/transfers/{transferId}/collect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["OrderTransfersController_collect"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/orders/{orderId}/transfers/{transferId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["OrderTransfersController_reject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/slots": {
         parameters: {
             query?: never;
@@ -1808,7 +1920,7 @@ export interface components {
             bookingHorizonDays?: number;
         };
         /** @enum {string} */
-        SettingKey: "popularityMinOrders" | "popularityWindowDays" | "newBadgeDays" | "sameDayCutoffHour" | "prepHours" | "bookingHorizonDays";
+        SettingKey: "popularityMinOrders" | "popularityWindowDays" | "newBadgeDays" | "sameDayCutoffHour" | "prepHours" | "paymentHours" | "bookingHorizonDays";
         /** @enum {string} */
         SettingGroup: "catalogue" | "livraison";
         /** @enum {string} */
@@ -1838,6 +1950,7 @@ export interface components {
             sameDayCutoffHour?: number | null;
             prepHours?: number | null;
             bookingHorizonDays?: number | null;
+            paymentHours?: number | null;
         };
         CustomCompositionItemDto: {
             /** Format: uuid */
@@ -1858,6 +1971,8 @@ export interface components {
             unitPrice: number;
         };
         CreateOrderDto: {
+            /** @enum {string} */
+            paymentChoice?: "CASH" | "SHOP" | "BANK_TRANSFER" | "MONEY_TRANSFER";
             /** Format: uuid */
             clientRequestId: string;
             customerName: string;
@@ -1882,9 +1997,11 @@ export interface components {
         /** @enum {string} */
         DeliveryType: "MAGASIN" | "LIVRAISON";
         /** @enum {string} */
-        OrderStatus: "DRAFT" | "PENDING" | "CONFIRMED" | "PREPARING" | "READY" | "DELIVERED" | "CANCELLED";
+        OrderStatus: "DRAFT" | "PENDING" | "AWAITING_PAYMENT" | "CONFIRMED" | "PREPARING" | "READY" | "DELIVERED" | "CANCELLED";
         /** @enum {string} */
         PaymentStatus: "PENDING" | "PARTIAL" | "PAID" | "FAILED" | "REFUNDED" | "CANCELLED";
+        /** @enum {string} */
+        PaymentChoice: "CASH" | "SHOP" | "BANK_TRANSFER" | "MONEY_TRANSFER";
         /** @enum {string} */
         OrderSource: "APP" | "PHONE" | "MAGASIN" | "FACEBOOK" | "INSTAGRAM";
         /** @enum {string} */
@@ -1915,6 +2032,7 @@ export interface components {
             deliveryDate: string;
             status: components["schemas"]["OrderStatus"];
             paymentStatus: components["schemas"]["PaymentStatus"];
+            paymentChoice?: components["schemas"]["PaymentChoice"] | null;
             orderSource: components["schemas"]["OrderSource"];
             id: string;
             orderNumber: string;
@@ -1936,6 +2054,8 @@ export interface components {
             deliveryZone?: string;
             deliveryPrice: number;
             totalAmount: number;
+            /** Format: date-time */
+            paymentDueAt?: string | null;
             discountAmount: number;
             finalAmount: number;
             paidAmount: number;
@@ -1958,6 +2078,7 @@ export interface components {
             deliveryDate: string;
             status: components["schemas"]["OrderStatus"];
             paymentStatus: components["schemas"]["PaymentStatus"];
+            paymentChoice?: components["schemas"]["PaymentChoice"] | null;
             orderSource: components["schemas"]["OrderSource"];
             id: string;
             orderNumber: string;
@@ -1979,6 +2100,8 @@ export interface components {
             deliveryZone?: string;
             deliveryPrice: number;
             totalAmount: number;
+            /** Format: date-time */
+            paymentDueAt?: string | null;
             discountAmount: number;
             finalAmount: number;
             paidAmount: number;
@@ -2028,7 +2151,7 @@ export interface components {
             voidReason?: string | null;
         };
         /** @enum {string} */
-        PaymentMethod: "CASH" | "CARD" | "VIREMENT" | "CHEQUE";
+        PaymentMethod: "CASH" | "CARD" | "VIREMENT" | "CHEQUE" | "WESTERN_UNION" | "MONEYGRAM";
         /** @enum {string} */
         PaymentType: "DEPOSIT" | "PAYMENT";
         PaymentHistoryItemDto: {
@@ -2075,7 +2198,7 @@ export interface components {
         };
         UpdateStatusDto: {
             /** @enum {string} */
-            status: "DRAFT" | "PENDING" | "CONFIRMED" | "PREPARING" | "READY" | "DELIVERED" | "CANCELLED";
+            status: "DRAFT" | "PENDING" | "AWAITING_PAYMENT" | "CONFIRMED" | "PREPARING" | "READY" | "DELIVERED" | "CANCELLED";
             notes?: string;
             /** @enum {string} */
             stockDisposition?: "RETURN" | "LOSS";
@@ -2167,7 +2290,7 @@ export interface components {
             /** @enum {string} */
             paymentStatus: "PENDING" | "PARTIAL" | "PAID" | "FAILED" | "REFUNDED" | "CANCELLED";
             /** @enum {string} */
-            paymentMethod?: "CASH" | "CARD" | "VIREMENT" | "CHEQUE";
+            paymentMethod?: "CASH" | "CARD" | "VIREMENT" | "CHEQUE" | "WESTERN_UNION" | "MONEYGRAM";
             discountAmount?: number;
             paymentNotes?: string;
         };
@@ -2177,7 +2300,7 @@ export interface components {
             /** @enum {string} */
             paymentStatus: "PENDING" | "PARTIAL" | "PAID" | "FAILED" | "REFUNDED" | "CANCELLED";
             /** @enum {string} */
-            paymentMethod?: "CASH" | "CARD" | "VIREMENT" | "CHEQUE";
+            paymentMethod?: "CASH" | "CARD" | "VIREMENT" | "CHEQUE" | "WESTERN_UNION" | "MONEYGRAM";
             discountAmount?: number;
             paymentNotes?: string;
             overbook?: boolean;
@@ -2264,7 +2387,7 @@ export interface components {
             message: string;
         };
         /** @enum {string} */
-        JobType: "ORDER_CONFIRMATION" | "CONTACT_MESSAGE" | "CONTACT_ACKNOWLEDGEMENT" | "DATA_EXPORT_LINK";
+        JobType: "ORDER_CONFIRMATION" | "CONTACT_MESSAGE" | "CONTACT_ACKNOWLEDGEMENT" | "DATA_EXPORT_LINK" | "PAYMENT_REQUEST" | "PAYMENT_EXPIRY";
         FailedJobDto: {
             type: components["schemas"]["JobType"];
             id: string;
@@ -2307,7 +2430,7 @@ export interface components {
             reference: string;
         };
         /** @enum {string} */
-        NotificationType: "NEW_ORDER" | "LOW_STOCK" | "ORDER_CANCELLED" | "DRAFT_ORDER_CONFIRMED" | "EMAIL_FAILED";
+        NotificationType: "NEW_ORDER" | "LOW_STOCK" | "ORDER_CANCELLED" | "DRAFT_ORDER_CONFIRMED" | "EMAIL_FAILED" | "PAYMENT_DECLARED" | "PAYMENT_OVERDUE";
         InboxNotificationDto: {
             type: components["schemas"]["NotificationType"];
             payload: components["schemas"]["NewOrderPayloadDto"] | components["schemas"]["OrderCancelledPayloadDto"] | components["schemas"]["LowStockPayloadDto"] | components["schemas"]["DraftOrderConfirmedPayloadDto"] | components["schemas"]["EmailFailedPayloadDto"];
@@ -2347,7 +2470,7 @@ export interface components {
             amount: number;
             discountAmount?: number;
             /** @enum {string} */
-            paymentMethod: "CASH" | "CARD" | "VIREMENT" | "CHEQUE";
+            paymentMethod: "CASH" | "CARD" | "VIREMENT" | "CHEQUE" | "WESTERN_UNION" | "MONEYGRAM";
             /** @enum {string} */
             paymentStatus: "PAID" | "PARTIAL";
             notes?: string;
@@ -2355,7 +2478,7 @@ export interface components {
         CreateDepositDto: {
             amount: number;
             /** @enum {string} */
-            paymentMethod?: "CASH" | "CARD" | "VIREMENT" | "CHEQUE";
+            paymentMethod?: "CASH" | "CARD" | "VIREMENT" | "CHEQUE" | "WESTERN_UNION" | "MONEYGRAM";
             notes?: string;
         };
         RefundDto: {
@@ -2384,6 +2507,59 @@ export interface components {
             reason: string;
         };
         CloseRefundDto: {
+            reason: string;
+        };
+        PaymentOptionsDto: {
+            bankTransfer: boolean;
+            moneyTransfer: boolean;
+        };
+        PaymentDetailsDto: {
+            beneficiary: string;
+            rib: string;
+        };
+        UpdatePaymentDetailsDto: {
+            beneficiary?: string | null;
+            rib?: string | null;
+        };
+        /** @enum {string} */
+        TransferStatus: "DECLARED" | "COLLECTED" | "REJECTED";
+        OrderPaymentInfoDto: {
+            choice: components["schemas"]["PaymentChoice"];
+            transferStatus?: components["schemas"]["TransferStatus"];
+            awaiting: boolean;
+            /** Format: date-time */
+            dueAt?: string | null;
+            amountDue: number;
+            beneficiary?: string;
+            rib?: string;
+        };
+        DeclareTransferDto: {
+            token: string;
+            /** @enum {string} */
+            service: "WESTERN_UNION" | "MONEYGRAM";
+            reference: string;
+            senderName: string;
+            country?: string;
+        };
+        /** @enum {string} */
+        TransferService: "WESTERN_UNION" | "MONEYGRAM";
+        TransferDto: {
+            service: components["schemas"]["TransferService"];
+            status: components["schemas"]["TransferStatus"];
+            id: string;
+            reference?: string | null;
+            senderName?: string | null;
+            country?: string | null;
+            rejectionReason?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            handledAt?: string | null;
+        };
+        CollectTransferDto: {
+            amount: number;
+        };
+        RejectTransferDto: {
             reason: string;
         };
         AvailableSlotDto: {
@@ -2548,6 +2724,14 @@ export interface components {
             unitPrice: number;
             subtotal: number;
         };
+        GdprTransferDto: {
+            service: components["schemas"]["TransferService"];
+            status: components["schemas"]["TransferStatus"];
+            senderName: string | null;
+            country: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
         GdprOrderDto: {
             status: components["schemas"]["OrderStatus"];
             paymentStatus: components["schemas"]["PaymentStatus"];
@@ -2558,6 +2742,7 @@ export interface components {
             delivery: components["schemas"]["GdprDeliveryDto"];
             amounts: components["schemas"]["GdprAmountsDto"];
             items: components["schemas"]["GdprItemDto"][];
+            moneyTransfers: components["schemas"]["GdprTransferDto"][];
             notes: string | null;
             /** Format: date-time */
             createdAt: string;
@@ -3860,7 +4045,7 @@ export interface operations {
         parameters: {
             query?: {
                 /** @description Filtrer par statut */
-                status?: "DRAFT" | "PENDING" | "CONFIRMED" | "PREPARING" | "READY" | "DELIVERED" | "CANCELLED";
+                status?: "DRAFT" | "PENDING" | "AWAITING_PAYMENT" | "CONFIRMED" | "PREPARING" | "READY" | "DELIVERED" | "CANCELLED";
                 /** @description Filtrer par statut de paiement */
                 paymentStatus?: "PENDING" | "PARTIAL" | "PAID" | "FAILED" | "REFUNDED" | "CANCELLED";
                 /** @description Seulement les commandes à rembourser */
@@ -4582,12 +4767,193 @@ export interface operations {
             };
         };
     };
+    PaymentOptionsController_options: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentOptionsDto"];
+                };
+            };
+        };
+    };
+    PaymentDetailsController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentDetailsDto"];
+                };
+            };
+        };
+    };
+    PaymentDetailsController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePaymentDetailsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentDetailsDto"];
+                };
+            };
+        };
+    };
+    OrderPaymentLinkController_info: {
+        parameters: {
+            query: {
+                token: string;
+            };
+            header?: never;
+            path: {
+                orderNumber: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderPaymentInfoDto"];
+                };
+            };
+        };
+    };
+    OrderPaymentLinkController_declare: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderNumber: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeclareTransferDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrderTransfersController_findByOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransferDto"][];
+                };
+            };
+        };
+    };
+    OrderTransfersController_collect: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+                transferId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CollectTransferDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransferDto"];
+                };
+            };
+        };
+    };
+    OrderTransfersController_reject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+                transferId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectTransferDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransferDto"];
+                };
+            };
+        };
+    };
     SlotsPublicController_availability: {
         parameters: {
             query: {
                 type: "MAGASIN" | "LIVRAISON";
                 quantity: number;
                 bouquets?: string;
+                prepaid?: "true" | "false";
                 from: string;
                 to: string;
             };

@@ -2054,6 +2054,7 @@
               "enum": [
                 "DRAFT",
                 "PENDING",
+                "AWAITING_PAYMENT",
                 "CONFIRMED",
                 "PREPARING",
                 "READY",
@@ -3102,6 +3103,277 @@
         ]
       }
     },
+    "/api/payment-options": {
+      "get": {
+        "operationId": "PaymentOptionsController_options",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentOptionsDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "PaymentOptions"
+        ]
+      }
+    },
+    "/api/admin/payment-details": {
+      "get": {
+        "operationId": "PaymentDetailsController_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "PaymentDetails"
+        ]
+      },
+      "patch": {
+        "operationId": "PaymentDetailsController_update",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePaymentDetailsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "PaymentDetails"
+        ]
+      }
+    },
+    "/api/orders/number/{orderNumber}/payment": {
+      "get": {
+        "operationId": "OrderPaymentLinkController_info",
+        "parameters": [
+          {
+            "name": "orderNumber",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "token",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderPaymentInfoDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "OrderPaymentLink"
+        ]
+      }
+    },
+    "/api/orders/number/{orderNumber}/transfer": {
+      "post": {
+        "operationId": "OrderPaymentLinkController_declare",
+        "parameters": [
+          {
+            "name": "orderNumber",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeclareTransferDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "OrderPaymentLink"
+        ]
+      }
+    },
+    "/api/admin/orders/{orderId}/transfers": {
+      "get": {
+        "operationId": "OrderTransfersController_findByOrder",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TransferDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "OrderTransfers"
+        ]
+      }
+    },
+    "/api/admin/orders/{orderId}/transfers/{transferId}/collect": {
+      "post": {
+        "operationId": "OrderTransfersController_collect",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "transferId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CollectTransferDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransferDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "OrderTransfers"
+        ]
+      }
+    },
+    "/api/admin/orders/{orderId}/transfers/{transferId}/reject": {
+      "post": {
+        "operationId": "OrderTransfersController_reject",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "transferId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectTransferDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransferDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "OrderTransfers"
+        ]
+      }
+    },
     "/api/slots": {
       "get": {
         "operationId": "SlotsPublicController_availability",
@@ -3134,6 +3406,18 @@
             "in": "query",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "prepaid",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
             }
           },
           {
@@ -5450,6 +5734,7 @@
           "newBadgeDays",
           "sameDayCutoffHour",
           "prepHours",
+          "paymentHours",
           "bookingHorizonDays"
         ]
       },
@@ -5590,6 +5875,12 @@
             "nullable": true,
             "minimum": 1,
             "maximum": 365
+          },
+          "paymentHours": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 2,
+            "maximum": 720
           }
         }
       },
@@ -5670,6 +5961,15 @@
       "CreateOrderDto": {
         "type": "object",
         "properties": {
+          "paymentChoice": {
+            "type": "string",
+            "enum": [
+              "CASH",
+              "SHOP",
+              "BANK_TRANSFER",
+              "MONEY_TRANSFER"
+            ]
+          },
           "clientRequestId": {
             "type": "string",
             "format": "uuid"
@@ -5761,6 +6061,7 @@
         "enum": [
           "DRAFT",
           "PENDING",
+          "AWAITING_PAYMENT",
           "CONFIRMED",
           "PREPARING",
           "READY",
@@ -5777,6 +6078,15 @@
           "FAILED",
           "REFUNDED",
           "CANCELLED"
+        ]
+      },
+      "PaymentChoice": {
+        "type": "string",
+        "enum": [
+          "CASH",
+          "SHOP",
+          "BANK_TRANSFER",
+          "MONEY_TRANSFER"
         ]
       },
       "OrderSource": {
@@ -5906,6 +6216,14 @@
               }
             ]
           },
+          "paymentChoice": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PaymentChoice"
+              }
+            ]
+          },
           "orderSource": {
             "allOf": [
               {
@@ -5981,6 +6299,11 @@
           },
           "totalAmount": {
             "type": "number"
+          },
+          "paymentDueAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
           },
           "discountAmount": {
             "type": "number"
@@ -6086,6 +6409,14 @@
               }
             ]
           },
+          "paymentChoice": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PaymentChoice"
+              }
+            ]
+          },
           "orderSource": {
             "allOf": [
               {
@@ -6161,6 +6492,11 @@
           },
           "totalAmount": {
             "type": "number"
+          },
+          "paymentDueAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
           },
           "discountAmount": {
             "type": "number"
@@ -6359,7 +6695,9 @@
           "CASH",
           "CARD",
           "VIREMENT",
-          "CHEQUE"
+          "CHEQUE",
+          "WESTERN_UNION",
+          "MONEYGRAM"
         ]
       },
       "PaymentType": {
@@ -6577,6 +6915,7 @@
             "enum": [
               "DRAFT",
               "PENDING",
+              "AWAITING_PAYMENT",
               "CONFIRMED",
               "PREPARING",
               "READY",
@@ -6916,7 +7255,9 @@
               "CASH",
               "CARD",
               "VIREMENT",
-              "CHEQUE"
+              "CHEQUE",
+              "WESTERN_UNION",
+              "MONEYGRAM"
             ]
           },
           "discountAmount": {
@@ -6968,7 +7309,9 @@
               "CASH",
               "CARD",
               "VIREMENT",
-              "CHEQUE"
+              "CHEQUE",
+              "WESTERN_UNION",
+              "MONEYGRAM"
             ]
           },
           "discountAmount": {
@@ -7146,7 +7489,9 @@
           "ORDER_CONFIRMATION",
           "CONTACT_MESSAGE",
           "CONTACT_ACKNOWLEDGEMENT",
-          "DATA_EXPORT_LINK"
+          "DATA_EXPORT_LINK",
+          "PAYMENT_REQUEST",
+          "PAYMENT_EXPIRY"
         ]
       },
       "FailedJobDto": {
@@ -7318,7 +7663,9 @@
           "LOW_STOCK",
           "ORDER_CANCELLED",
           "DRAFT_ORDER_CONFIRMED",
-          "EMAIL_FAILED"
+          "EMAIL_FAILED",
+          "PAYMENT_DECLARED",
+          "PAYMENT_OVERDUE"
         ]
       },
       "InboxNotificationDto": {
@@ -7511,7 +7858,9 @@
               "CASH",
               "CARD",
               "VIREMENT",
-              "CHEQUE"
+              "CHEQUE",
+              "WESTERN_UNION",
+              "MONEYGRAM"
             ]
           },
           "paymentStatus": {
@@ -7544,7 +7893,9 @@
               "CASH",
               "CARD",
               "VIREMENT",
-              "CHEQUE"
+              "CHEQUE",
+              "WESTERN_UNION",
+              "MONEYGRAM"
             ]
           },
           "notes": {
@@ -7651,6 +8002,219 @@
           "reason": {
             "type": "string",
             "maxLength": 500
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "PaymentOptionsDto": {
+        "type": "object",
+        "properties": {
+          "bankTransfer": {
+            "type": "boolean"
+          },
+          "moneyTransfer": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "bankTransfer",
+          "moneyTransfer"
+        ]
+      },
+      "PaymentDetailsDto": {
+        "type": "object",
+        "properties": {
+          "beneficiary": {
+            "type": "string"
+          },
+          "rib": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "beneficiary",
+          "rib"
+        ]
+      },
+      "UpdatePaymentDetailsDto": {
+        "type": "object",
+        "properties": {
+          "beneficiary": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 100
+          },
+          "rib": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 60
+          }
+        }
+      },
+      "TransferStatus": {
+        "type": "string",
+        "enum": [
+          "DECLARED",
+          "COLLECTED",
+          "REJECTED"
+        ]
+      },
+      "OrderPaymentInfoDto": {
+        "type": "object",
+        "properties": {
+          "choice": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PaymentChoice"
+              }
+            ]
+          },
+          "transferStatus": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TransferStatus"
+              }
+            ]
+          },
+          "awaiting": {
+            "type": "boolean"
+          },
+          "dueAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "amountDue": {
+            "type": "number"
+          },
+          "beneficiary": {
+            "type": "string"
+          },
+          "rib": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "choice",
+          "awaiting",
+          "amountDue"
+        ]
+      },
+      "DeclareTransferDto": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "service": {
+            "type": "string",
+            "enum": [
+              "WESTERN_UNION",
+              "MONEYGRAM"
+            ]
+          },
+          "reference": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9 -]{5,39}$"
+          },
+          "senderName": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "country": {
+            "type": "string",
+            "maxLength": 60
+          }
+        },
+        "required": [
+          "token",
+          "service",
+          "reference",
+          "senderName"
+        ]
+      },
+      "TransferService": {
+        "type": "string",
+        "enum": [
+          "WESTERN_UNION",
+          "MONEYGRAM"
+        ]
+      },
+      "TransferDto": {
+        "type": "object",
+        "properties": {
+          "service": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TransferService"
+              }
+            ]
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TransferStatus"
+              }
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "reference": {
+            "type": "string",
+            "nullable": true
+          },
+          "senderName": {
+            "type": "string",
+            "nullable": true
+          },
+          "country": {
+            "type": "string",
+            "nullable": true
+          },
+          "rejectionReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "handledAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "service",
+          "status",
+          "id",
+          "createdAt"
+        ]
+      },
+      "CollectTransferDto": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "number",
+            "minimum": 0.01,
+            "maximum": 1000000
+          }
+        },
+        "required": [
+          "amount"
+        ]
+      },
+      "RejectTransferDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 300
           }
         },
         "required": [
@@ -8310,6 +8874,44 @@
           "subtotal"
         ]
       },
+      "GdprTransferDto": {
+        "type": "object",
+        "properties": {
+          "service": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TransferService"
+              }
+            ]
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TransferStatus"
+              }
+            ]
+          },
+          "senderName": {
+            "type": "string",
+            "nullable": true
+          },
+          "country": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "service",
+          "status",
+          "senderName",
+          "country",
+          "createdAt"
+        ]
+      },
       "GdprOrderDto": {
         "type": "object",
         "properties": {
@@ -8360,6 +8962,12 @@
               "$ref": "#/components/schemas/GdprItemDto"
             }
           },
+          "moneyTransfers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GdprTransferDto"
+            }
+          },
           "notes": {
             "type": "string",
             "nullable": true
@@ -8379,6 +8987,7 @@
           "delivery",
           "amounts",
           "items",
+          "moneyTransfers",
           "notes",
           "createdAt"
         ]

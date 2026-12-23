@@ -15,6 +15,7 @@ import {
 import { OrderRefund } from '../orders/entities/order-refund.entity';
 import { Order, OrderStatus } from '../orders/entities/order.entity';
 import { shopDay } from '../common/shop-day';
+import { confirmPaidOrder } from './confirm-paid-order';
 import { paymentStatusFor } from './payment-amounts';
 import { CreateRefundDto } from './dto/refund.dto';
 import { PaymentStatus } from '../orders/enums/payment-status.enum';
@@ -162,6 +163,9 @@ export class PaymentsService {
         finalAmount: newFinalAmount,
         paymentStatus,
       });
+      if (paymentStatus === PaymentStatus.PAID && order.status === OrderStatus.AWAITING_PAYMENT) {
+        await confirmPaidOrder(manager, orderId, userId);
+      }
 
       this.logger.log(
         `Paiement enregistré — commande ${order.orderNumber} — montant: ${dto.amount} TND — remise: ${dto.discountAmount ?? 0} TND — final_amount: ${newFinalAmount} TND — statut: ${paymentStatus}`,
@@ -251,6 +255,34 @@ export class PaymentsService {
     await manager.update(Order, orderId, { paidAmount: sale.totalPaidCents / 100 });
   }
 
+  /**
+   * Mandat retiré à l'agence, sur une commande déjà verrouillée. Le montant reçu
+   * est inscrit tel quel : trop ou sur une commande annulée, l'écart est à rendre.
+   */
+  async collectTransfer(
+    manager: EntityManager, order: Order, amountCents: number, method: PaymentMethod, userId: string,
+  ): Promise<OrderPayment> {
+    const paidCents = cents(order.paidAmount) + amountCents;
+    const status = paymentStatusFor(paidCents, cents(order.finalAmount));
+    const payment = await this.write(manager, {
+      orderId: order.id,
+      amount: amountCents / 100,
+      discountAmount: 0,
+      paymentMethod: method,
+      paymentType: status === PaymentStatus.PAID ? PaymentType.PAYMENT : PaymentType.DEPOSIT,
+      paymentStatus: status,
+      createdBy: userId,
+    });
+    const cancelled = order.status === OrderStatus.CANCELLED;
+    await manager.update(Order, order.id, {
+      paidAmount: paidCents / 100,
+      paymentStatus: status,
+      ...(cancelled || paidCents > cents(order.finalAmount) ? { refundPending: true } : {}),
+    });
+    if (status === PaymentStatus.PAID) await confirmPaidOrder(manager, order.id, userId);
+    return payment;
+  }
+
   // ─── Rembourser ──────────────────────────────────────────────────────────────
 
   async findRefunds(orderId: string): Promise<OrderRefund[]> {
@@ -271,7 +303,13 @@ export class PaymentsService {
         return existing;
       }
       if (order.status !== OrderStatus.DELIVERED && order.status !== OrderStatus.CANCELLED) {
-        throw new BadRequestException('Seule une commande livrée ou annulée se rembourse');
+        // En cours de route, seul le trop-perçu se rend
+        const excess = refundableCents(order) - cents(order.finalAmount);
+        if (excess <= 0 || cents(dto.amount) > excess) {
+          throw new BadRequestException(excess > 0
+            ? `Seul le trop-perçu se rembourse avant la remise (${(excess / 100).toFixed(2)} TND)`
+            : 'Seule une commande livrée ou annulée se rembourse');
+        }
       }
       return this.writeRefund(manager, order, {
         amountCents: cents(dto.amount),
@@ -306,9 +344,13 @@ export class PaymentsService {
     // Une commande livrée payée en partie doit encore son solde : elle n'est pas « remboursée »
     const settled = entry.cancelling || order.status === OrderStatus.CANCELLED
       || paymentStatusFor(cents(order.paidAmount), cents(order.finalAmount)) === PaymentStatus.PAID;
+    // Le trop-perçu d'une commande en cours est rendu quand il ne reste que son prix
+    const excessReturned = order.status !== OrderStatus.CANCELLED
+      && cents(order.paidAmount) > cents(order.finalAmount)
+      && cents(order.paidAmount) - refundedCents <= cents(order.finalAmount);
     await manager.update(Order, order.id, {
       refundedAmount: refundedCents / 100,
-      refundPending: order.refundPending && !nothingLeft && !entry.closes,
+      refundPending: order.refundPending && !nothingLeft && !entry.closes && !excessReturned,
       // Le reste à payer ne bouge pas : un remboursement n'efface pas un encaissement
       ...(nothingLeft && settled ? { paymentStatus: PaymentStatus.REFUNDED } : {}),
     });
