@@ -38,7 +38,7 @@ export const ordersService = {
    */
 
   async getOrderByNumberWithToken(orderNumber: string, token: string) {
-    const response = await apiClient.get(
+    const response = await apiClient.get<Order>(
       ENDPOINTS.ORDER_BY_NUMBER_WITH_TOKEN(orderNumber, token),
     );
     return response.data;
@@ -48,7 +48,7 @@ export const ordersService = {
    * Verifier une commande par email (pour vérification avant confirmation)
    */
   async verifyOrder(orderNumber: string, email: string) {
-    const response = await apiClient.get(
+    const response = await apiClient.get<Order>(
       ENDPOINTS.VERIFY_ORDER(orderNumber, email),
     );
     return response.data;

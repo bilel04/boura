@@ -1,3 +1,4 @@
+import type { Schemas } from '@boura/api-types';
 import { MetadataRoute } from 'next';
 import { ORDERING_ENABLED } from '@/lib/features';
 
@@ -6,23 +7,16 @@ const BASE_URL = 'https://boura.tn';
 // Rebuilt hourly so new bouquets appear without a deployment.
 export const revalidate = 3600;
 
-interface SitemapBouquet {
-  id: string;
-  slug?: string;
-  updatedAt?: string;
-  createdAt: string;
-}
-
 // The sitemap must still be served when the API is down or not yet reachable
 // at build time, so a failed fetch only drops the bouquet entries.
-async function fetchBouquets(): Promise<SitemapBouquet[]> {
+async function fetchBouquets(): Promise<Schemas['PublicBouquetDto'][]> {
   try {
     const response = await fetch(
       `${process.env.NEXT_PUBLIC_API_URL}/bouquets?page=1&limit=500`,
       { signal: AbortSignal.timeout(5000) },
     );
     if (!response.ok) return [];
-    const body = await response.json();
+    const body = (await response.json()) as Schemas['PaginatedPublicBouquetsDto'];
     return Array.isArray(body?.data) ? body.data : [];
   } catch {
     return [];

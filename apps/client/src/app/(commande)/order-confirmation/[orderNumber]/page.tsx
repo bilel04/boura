@@ -1,7 +1,7 @@
 "use client";
 
 import { useOrderByNumberWithToken } from "@/hooks/use-orders";
-import { DeliveryType, OrderItem, OrderStatus, PaymentStatus } from "@/lib/api/types";
+import { DeliveryType, OrderStatus, PaymentStatus } from "@/lib/api/types";
 import { formatDate, formatPrice } from "@/lib/format";
 import {
   AlertCircle,
@@ -240,9 +240,9 @@ export default function OrderConfirmationPage() {
           </h2>
 
           <div className="space-y-4">
-            {order.items.map((item: OrderItem) => (
+            {order.items.map((item) => (
               <div
-                key={item.bouquetId}
+                key={item.id}
                 className="flex justify-between items-center py-3 border-b border-current last:border-0"
               >
                 <div className="relative w-20 h-20 flex-shrink-0 rounded-lg overflow-hidden bg-gray-100">

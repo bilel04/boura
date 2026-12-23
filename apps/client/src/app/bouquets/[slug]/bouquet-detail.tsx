@@ -212,7 +212,7 @@ export function BouquetDetail({ slug }: { slug: string }) {
                   </div>
                 )}
 
-                {bouquet.compositions?.length > 0 && (
+                {bouquet.compositions && bouquet.compositions.length > 0 && (
                   <div className="rounded-2xl bg-soft p-5">
                     <h2 className="mb-3 text-[15px] font-semibold">Composition</h2>
                     <ul className="space-y-1.5 text-muted-foreground">

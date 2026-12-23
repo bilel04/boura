@@ -25,10 +25,6 @@ export function getCompareAtPrice(
   bouquet: Pick<Bouquet, 'compareAtPrice'>,
   price: number,
 ): number | undefined {
-  if (bouquet.compareAtPrice === null || bouquet.compareAtPrice === undefined) {
-    return undefined;
-  }
-  // Les colonnes decimal arrivent en chaînes.
-  const compareAt = Number(bouquet.compareAtPrice);
-  return price > 0 && compareAt > price ? compareAt : undefined;
+  const compareAt = bouquet.compareAtPrice;
+  return compareAt != null && price > 0 && compareAt > price ? compareAt : undefined;
 }
