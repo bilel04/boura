@@ -5,10 +5,14 @@ import {
   Patch,
   Body,
   Req,
+  Res,
+  UnauthorizedException,
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
+import { RateLimit } from '../common/rate-limit/rate-limit';
+import { LoginThrottleService } from './login-throttle.service';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import { RefreshTokenDto } from './dto/refresh-token.dto';
@@ -22,17 +26,34 @@ import { AnyAuthenticated } from './decorators/any-authenticated.decorator';
 
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
+  constructor(
+    private readonly authService: AuthService,
+    private readonly loginThrottle: LoginThrottleService,
+  ) {}
 
   @Public()
   @Post('login')
+  @RateLimit(false) // compté par LoginThrottleService, sur les échecs seulement
   @HttpCode(HttpStatus.OK)
-  async login(@Body() loginDto: LoginDto): Promise<AuthResponseDto> {
-    return this.authService.login(loginDto);
+  async login(
+    @Body() loginDto: LoginDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<AuthResponseDto> {
+    const release = this.loginThrottle.reserve(req, res, loginDto.email);
+    try {
+      const session = await this.authService.login(loginDto);
+      release();
+      return session;
+    } catch (error) {
+      if (!(error instanceof UnauthorizedException)) release();
+      throw error;
+    }
   }
 
   @Public()
   @Post('refresh')
+  @RateLimit('refresh')
   @HttpCode(HttpStatus.OK)
   async refresh(
     @Body() refreshTokenDto: RefreshTokenDto,

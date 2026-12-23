@@ -31,6 +31,7 @@ import { ConfirmDraftWithItemsDto } from './dto/confirm-draft-with-items.dto';
 import { CreateWalkInOrderDto } from './dto/create-walk-in-order.dto';
 import { DailyPaymentsSummaryDto } from './dto/daily-payment.dto';
 import { OrderingEnabledGuard } from '../common/ordering-enabled.guard';
+import { RateLimit } from '../common/rate-limit/rate-limit';
 
 // ========================================
 // ROUTES PUBLIQUES (Frontend Client)
@@ -42,6 +43,7 @@ export class OrdersPublicController {
   @Public()
   @UseGuards(OrderingEnabledGuard)
   @Post()
+  @RateLimit('order')
   @HttpCode(HttpStatus.CREATED)
   async create(@Body() createOrderDto: CreateOrderDto): Promise<Order> {
     return this.ordersService.create(createOrderDto);
@@ -93,6 +95,7 @@ export class OrdersPublicController {
    */
   @Public()
   @Get('verify')
+  @RateLimit('order')
   @ApiOperation({ summary: 'Vérifier commande avec email' })
   @ApiQuery({ name: 'orderNumber', example: 'BOU-20260404-768' })
   @ApiQuery({ name: 'email', example: 'client@example.com' })

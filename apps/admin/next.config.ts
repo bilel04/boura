@@ -7,7 +7,7 @@ import { parseEnv } from "node:util";
 // This app takes its own variables only, not the backend's secrets.
 // Variables already set (hosting dashboard, test runner) are left alone.
 const ROOT_ENV = join(process.cwd(), "../../.env");
-const SHARED_PREFIXES = ["NEXT_PUBLIC_","NEXTAUTH_","GOOGLE_","API_URL"];
+const SHARED_PREFIXES = ["NEXT_PUBLIC_","NEXTAUTH_","GOOGLE_","API_URL","INTERNAL_API_SECRET"];
 
 if (existsSync(ROOT_ENV)) {
   for (const [key, value] of Object.entries(parseEnv(readFileSync(ROOT_ENV, "utf8")))) {

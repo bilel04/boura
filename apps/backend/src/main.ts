@@ -1,4 +1,5 @@
 import { NestFactory, Reflector } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { ClassSerializerInterceptor, Logger, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import helmet from 'helmet';
@@ -7,7 +8,9 @@ import { GlobalExceptionFilter } from './common/global-exception.filter';
 import { AdminCorsIoAdapter } from './common/adapters/admin-cors-io.adapter';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule, { bufferLogs: true });
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    bufferLogs: true,
+  });
   app.useLogger(new Logger('Bootstrap'));
 
   const configService = app.get(ConfigService);
@@ -19,6 +22,11 @@ async function bootstrap() {
     ...parseOrigins(configService.get('FRONTEND_ADMIN_URL')),
     ...parseOrigins(configService.get('FRONTEND_CLIENT_URL')),
   ];
+
+  // Nombre exact de proxys devant l'API, jamais `true` : sans cela un visiteur
+  // choisirait son adresse dans X-Forwarded-For
+  const proxyHops = Number(configService.get('TRUST_PROXY_HOPS') ?? 0);
+  if (proxyHops > 0) app.set('trust proxy', proxyHops);
 
   app.useWebSocketAdapter(new AdminCorsIoAdapter(app, allowedOrigins));
 
