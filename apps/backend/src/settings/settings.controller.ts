@@ -1,7 +1,5 @@
-import { Body, Controller, Get, Patch, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Patch } from '@nestjs/common';
 import { Public } from '../auth/decorators/public.decorator';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { Role } from '../users/entities/user.entity';
 import { AdminSettings, SettingsService } from './settings.service';
@@ -26,7 +24,6 @@ export class SettingsPublicController {
 // ROUTES ADMIN (Backoffice)
 // ========================================
 @Controller('admin/settings')
-@UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(Role.ADMIN)
 export class SettingsAdminController {
   constructor(private readonly settingsService: SettingsService) {}

@@ -31,7 +31,9 @@ import {
 } from "../shop-info/shop-info.controller";
 import { ShopInfoService } from "../shop-info/shop-info.service";
 import { Role, User } from "../users/entities/user.entity";
+import { Reflector } from "@nestjs/core";
 import { JwtAuthGuard } from "./guards/jwt-auth.guard";
+import { RolesGuard } from "./guards/roles.guard";
 import { JwtStrategy } from "./strategies/jwt.strategy";
 
 describe("Accès HTTP aux parcours admin", () => {
@@ -101,7 +103,10 @@ describe("Accès HTTP aux parcours admin", () => {
       ],
     }).compile();
     app = module.createNestApplication();
-    app.useGlobalGuards(module.get(JwtAuthGuard));
+    app.useGlobalGuards(
+      module.get(JwtAuthGuard),
+      new RolesGuard(new Reflector()),
+    );
     await app.init();
     const jwt = module.get(JwtService);
     admin = jwt.sign({

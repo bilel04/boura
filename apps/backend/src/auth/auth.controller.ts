@@ -5,7 +5,6 @@ import {
   Patch,
   Body,
   Req,
-  UseGuards,
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
@@ -15,10 +14,10 @@ import { LoginDto } from './dto/login.dto';
 import { RefreshTokenDto } from './dto/refresh-token.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { AuthResponseDto, RefreshResponseDto } from './dto/auth-response.dto';
-import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { Public } from './decorators/public.decorator';
 import { CurrentUser } from './decorators/current-user.decorator';
 import { User } from '../users/entities/user.entity';
+import { AnyAuthenticated } from './decorators/any-authenticated.decorator';
 
 @Controller('auth')
 export class AuthController {
@@ -41,13 +40,13 @@ export class AuthController {
   }
 
   @Get('me')
-  @UseGuards(JwtAuthGuard)
+  @AnyAuthenticated()
   async getMe(@CurrentUser() user: User): Promise<User> {
     return this.authService.getMe(user.id);
   }
 
   @Post('logout')
-  @UseGuards(JwtAuthGuard)
+  @AnyAuthenticated()
   @HttpCode(HttpStatus.OK)
   async logout(@Req() req: Request): Promise<{ message: string }> {
     const token = req.headers['authorization']?.split(' ')[1];
@@ -58,7 +57,7 @@ export class AuthController {
   }
 
   @Patch('change-password')
-  @UseGuards(JwtAuthGuard)
+  @AnyAuthenticated()
   @HttpCode(HttpStatus.OK)
   async changePassword(
     @CurrentUser() user: User,

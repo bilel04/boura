@@ -3,14 +3,13 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { Product } from './entities/product.entity';
 import {
   ProductsAdminController,
-  ProductsPublicController,
 } from './products.controller';
 import { ProductsService } from './products.service';
 import { StockMovement } from './entities/stock-movements/stock-movements.entity';
 
 @Module({
   imports: [TypeOrmModule.forFeature([Product, StockMovement])],
-  controllers: [ProductsPublicController, ProductsAdminController],
+  controllers: [ ProductsAdminController],
   providers: [ProductsService],
   exports: [TypeOrmModule, ProductsService],
 })

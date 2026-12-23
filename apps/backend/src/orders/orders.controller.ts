@@ -18,8 +18,6 @@ import { CreateOrderDto } from './dto/create-order.dto';
 import { UpdateStatusDto } from './dto/update-status.dto';
 import { Order, OrderStatus } from './entities/order.entity';
 import { Public } from '../auth/decorators/public.decorator';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { Role, User } from '../users/entities/user.entity';
 import { ApiOperation } from '@nestjs/swagger/dist/decorators/api-operation.decorator';
@@ -123,7 +121,6 @@ export class OrdersPublicController {
 // ROUTES ADMIN (Backoffice)
 // ========================================
 @Controller('admin/orders')
-@UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(Role.ADMIN)
 export class OrdersAdminController {
   constructor(private readonly ordersService: OrdersService) {}

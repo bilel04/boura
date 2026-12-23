@@ -22,6 +22,10 @@ import { EmailsModule } from './email/email.module';
 import { GdprModule } from './gdpr/gdpr.module';
 import { SettingsModule } from './settings/settings.module';
 import { ShopInfoModule } from './shop-info/shop-info.module';
+import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
+import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
+import { RolesGuard } from './auth/guards/roles.guard';
+import { PublicResponseInterceptor } from './common/interceptors/public-response.interceptor';
 
 @Module({
   imports: [
@@ -64,7 +68,10 @@ import { ShopInfoModule } from './shop-info/shop-info.module';
   controllers: [AppController],
   providers: [
     AppService,
-    /* { provide: APP_GUARD, useClass: RateLimitGuard }, */
+    // L'ordre compte : authentification, puis rôle
+    { provide: APP_GUARD, useClass: JwtAuthGuard },
+    { provide: APP_GUARD, useClass: RolesGuard },
+    { provide: APP_INTERCEPTOR, useClass: PublicResponseInterceptor },
   ],
 })
 export class AppModule implements NestModule {

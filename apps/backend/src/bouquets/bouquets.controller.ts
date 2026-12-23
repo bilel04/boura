@@ -7,7 +7,6 @@ import {
   Body,
   Param,
   Query,
-  UseGuards,
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
@@ -25,8 +24,6 @@ import { AddCompositionDto } from './dto/add-composition.dto';
 import { Bouquet, BouquetStatus } from './entities/bouquet.entity';
 import { BouquetComposition } from './entities/bouquet-composition.entity';
 import { Public } from '../auth/decorators/public.decorator';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { Role } from '../users/entities/user.entity';
 import { ApiQuery } from '@nestjs/swagger/dist/decorators/api-query.decorator';
@@ -206,7 +203,6 @@ export class BouquetsPublicController {
 // ROUTES ADMIN (Backoffice)
 // ========================================
 @Controller('admin/bouquets')
-@UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(Role.ADMIN)
 export class BouquetsAdminController {
   constructor(private readonly bouquetsService: BouquetsService) {}

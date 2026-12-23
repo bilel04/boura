@@ -7,7 +7,6 @@ import {
   Body,
   Param,
   Query,
-  UseGuards,
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
@@ -17,9 +16,6 @@ import { UpdateProductDto } from './dto/update-product.dto';
 import { UpdateStockDto } from './dto/update-stock.dto';
 import { QueryProductsDto } from './dto/query-products.dto';
 import { Product } from './entities/product.entity';
-import { Public } from '../auth/decorators/public.decorator';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { Role } from '../users/entities/user.entity';
 import { ProductStatsDto } from './dto/product-stats.dto';
@@ -27,30 +23,9 @@ import { StockMovement } from './entities/stock-movements/stock-movements.entity
 import { CurrentUser } from 'src/common/decorators/current-user.decorator';
 
 // ========================================
-// ROUTES PUBLIQUES (Frontend Client)
-// ========================================
-@Controller('products')
-export class ProductsPublicController {
-  constructor(private readonly productsService: ProductsService) {}
-
-  @Public()
-  @Get()
-  async findAll(@Query() query: QueryProductsDto): Promise<PaginatedProducts> {
-    return this.productsService.findAll(query);
-  }
-
-  @Public()
-  @Get(':id')
-  async findOne(@Param('id') id: string): Promise<Product> {
-    return this.productsService.findOne(id);
-  }
-}
-
-// ========================================
 // ROUTES ADMIN (Backoffice)
 // ========================================
 @Controller('admin/products')
-@UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(Role.ADMIN)
 export class ProductsAdminController {
   constructor(private readonly productsService: ProductsService) {}
