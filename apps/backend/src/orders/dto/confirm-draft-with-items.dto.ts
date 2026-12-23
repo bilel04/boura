@@ -8,6 +8,7 @@ import {
   IsString,
   Min,
   ValidateNested,
+  IsBoolean,
 } from 'class-validator';
 import { PaymentMethod } from '../entities/order-payment.entity';
 import { PaymentStatus } from '../enums/payment-status.enum';
@@ -39,4 +40,9 @@ export class ConfirmDraftWithItemsDto {
   @IsString()
   @IsOptional()
   paymentNotes?: string;
+
+  /** Accepte de dépasser la capacité du créneau. */
+  @IsOptional()
+  @IsBoolean()
+  overbook?: boolean;
 }

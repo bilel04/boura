@@ -6,6 +6,7 @@ import {
   Delete,
   Body,
   Param,
+  ParseUUIDPipe,
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
@@ -65,7 +66,7 @@ export class DeliveryZonesController {
     status: 404,
     description: 'Zone introuvable',
   })
-  async findOne(@Param('id') id: string): Promise<DeliveryZone> {
+  async findOne(@Param('id', ParseUUIDPipe) id: string): Promise<DeliveryZone> {
     return this.deliveryZonesService.findOne(id);
   }
 
@@ -118,7 +119,7 @@ export class DeliveryZonesController {
     description: 'Conflit de nom',
   })
   async update(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() updateDto: UpdateDeliveryZoneDto,
   ): Promise<DeliveryZone> {
     return this.deliveryZonesService.update(id, updateDto);
@@ -143,7 +144,20 @@ export class DeliveryZonesController {
     status: 404,
     description: 'Zone introuvable',
   })
-  async remove(@Param('id') id: string): Promise<void> {
+  async remove(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
     return this.deliveryZonesService.remove(id);
+  }
+}
+
+/** Le back-office voit aussi les zones désactivées. */
+@Controller('admin/delivery-zones')
+@Roles(Role.ADMIN)
+export class DeliveryZonesAdminController {
+  constructor(private readonly deliveryZonesService: DeliveryZonesService) {}
+
+  @Get()
+  @ApiResponse({ status: 200, type: [DeliveryZoneDto] })
+  findAll(): Promise<DeliveryZone[]> {
+    return this.deliveryZonesService.findAllIncludingInactive();
   }
 }

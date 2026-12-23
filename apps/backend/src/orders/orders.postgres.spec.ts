@@ -39,6 +39,9 @@ import { DeliveryType, Order, OrderSource, OrderStatus } from './entities/order.
 import { OrderLifecycleService } from './order-lifecycle.service';
 import { OrderQueriesService } from './order-queries.service';
 import { OrderEntryService } from './order-entry.service';
+import { SlotsService } from '../slots/slots.service';
+import { DeliverySlot } from '../slots/entities/delivery-slot.entity';
+import { addDays, weekdayOf } from '../slots/slot-rules';
 import { syncBouquetStock } from '../bouquets/stock-status';
 import { StockService } from '../stock/stock.service';
 
@@ -49,8 +52,15 @@ postgres('Confirmation sur PostgreSQL', () => {
   const schema = 'test_orders_' + randomUUID().replace(/-/g, '');
   let db: DataSource;
   let lifecycle: OrderLifecycleService;
+  let slotsService: SlotsService;
   let queries: OrderQueriesService;
   let entry: OrderEntryService;
+  const webSlots = new Map<number, string>();
+  /** Une date ouverte à la réservation en ligne, avec son créneau. */
+  const booking = (inDays = 2) => {
+    const deliveryDate = addDays(shopDay(), inDays);
+    return { deliveryDate, slotId: webSlots.get(weekdayOf(deliveryDate))! };
+  };
   const broadcastToAdmins = jest.fn().mockResolvedValue(undefined);
   const paymentsService = () => new PaymentsService(
     db.getRepository(OrderPayment), db.getRepository(Order), db,
@@ -65,6 +75,7 @@ postgres('Confirmation sur PostgreSQL', () => {
       providers: [
         OrderEntryService,
         StockService,
+        { provide: SlotsService, useValue: new SlotsService(source, new SettingsService(source.getRepository(Setting))) },
         { provide: DataSource, useValue: source },
         { provide: PaymentsService, useValue: {} },
         {
@@ -91,12 +102,20 @@ postgres('Confirmation sur PostgreSQL', () => {
     await db.initialize();
     await db.query(`CREATE SCHEMA "${schema}"`);
     await db.synchronize();
+    // Un créneau par jour, assez large pour toutes les commandes en ligne des tests
+    for (let weekday = 0; weekday < 7; weekday++) {
+      const slot = await db.manager.save(DeliverySlot, {
+        weekday, startTime: '09:00', endTime: '12:00', capacity: 1000,
+      });
+      webSlots.set(weekday, slot.id);
+    }
     const module = await Test.createTestingModule({
       providers: [
         OrderEntryService,
         OrderLifecycleService,
         OrderQueriesService,
         StockService,
+        { provide: SlotsService, useValue: new SlotsService(db, new SettingsService(db.getRepository(Setting))) },
         { provide: PaymentsService, useFactory: paymentsService },
         { provide: DataSource, useValue: db },
         { provide: getRepositoryToken(Order), useValue: db.getRepository(Order) },
@@ -112,6 +131,7 @@ postgres('Confirmation sur PostgreSQL', () => {
     lifecycle = module.get(OrderLifecycleService);
     queries = module.get(OrderQueriesService);
     entry = module.get(OrderEntryService);
+    slotsService = module.get(SlotsService);
   }, 30000);
 
   afterAll(async () => {
@@ -299,7 +319,7 @@ postgres('Confirmation sur PostgreSQL', () => {
     const { product } = await pendingSale(5);
     const order = await entry.create({
       customerName: 'Client', customerEmail: 'client@example.test', customerPhone: '20000000',
-      deliveryType: DeliveryType.MAGASIN, deliveryZone: '', deliveryDate: '2026-12-15',
+      deliveryType: DeliveryType.MAGASIN, deliveryZone: '', ...booking(),
       items: [{
         productType: ProductType.CUSTOM, bouquetName: 'Composition', quantity: 1, unitPrice: 5,
         customComposition: [{ productId: product.id, productName: product.name, quantity: 1, unitPrice: 5 }],
@@ -454,7 +474,7 @@ postgres('Confirmation sur PostgreSQL', () => {
 
   const webOrder = (product: Product, customerName: string) => ({
     customerName, customerEmail: 'client@example.test', customerPhone: '20000000',
-    deliveryType: DeliveryType.MAGASIN, deliveryDate: '2030-01-15',
+    deliveryType: DeliveryType.MAGASIN, ...booking(),
     items: [{
       productType: ProductType.CUSTOM, bouquetName: 'Composition', quantity: 1, unitPrice: product.price,
       customComposition: [{ productId: product.id, productName: product.name, quantity: 1, unitPrice: product.price }],
@@ -553,7 +573,7 @@ postgres('Confirmation sur PostgreSQL', () => {
     const before = await db.manager.count(Order);
     await expect(entry.create({
       customerName: 'Client', customerEmail: 'client@example.test', customerPhone: '20000000',
-      deliveryType: DeliveryType.MAGASIN, deliveryDate: '2026-12-05',
+      deliveryType: DeliveryType.MAGASIN, ...booking(),
       items: [{
         productType: ProductType.CUSTOM, bouquetName: 'Composition', quantity: 1, unitPrice: 4,
         customComposition: [{ productId: product.id, productName: product.name, quantity: 1, unitPrice: 4 }],
@@ -929,7 +949,7 @@ postgres('Confirmation sur PostgreSQL', () => {
     const { product } = await pendingSale(5);
     const order = await entry.create({
       customerName: 'Client', customerEmail: 'retrait@example.test', customerPhone: '20000000',
-      deliveryType: DeliveryType.MAGASIN, deliveryDate: '2026-12-15',
+      deliveryType: DeliveryType.MAGASIN, ...booking(),
       items: [{
         productType: ProductType.CUSTOM, bouquetName: 'Composition', quantity: 1, unitPrice: 5,
         customComposition: [{ productId: product.id, productName: product.name, quantity: 1, unitPrice: 5 }],
@@ -1210,6 +1230,86 @@ postgres('Confirmation sur PostgreSQL', () => {
       await expect(paymentsService().closeRefund(order.id, 'Encore', userId)).rejects.toThrow('à rembourser');
       await paymentsService().voidRefund(order.id, entry.id, 'Erreur', userId);
       expect(await reload(order.id)).toMatchObject({ refundPending: true, refundClosedReason: null });
+    });
+  });
+
+  describe('créneaux', () => {
+    const inDays = 20;
+    const date = () => addDays(shopDay(), inDays);
+    let small: DeliverySlot;
+    let product: Product;
+
+    beforeAll(async () => {
+      small = await db.manager.save(DeliverySlot, {
+        weekday: weekdayOf(date()), startTime: '14:00', endTime: '18:00', capacity: 10,
+      });
+      product = await db.manager.save(Product, {
+        name: 'Fleur à créneau', description: '', price: 2, stockQuantity: 1000, stockAlertThreshold: 0,
+      });
+    });
+
+    const order = (over: Partial<Parameters<OrderEntryService['create']>[0]> = {}) => ({
+      ...webOrder(product, 'Créneau'), deliveryDate: date(), slotId: small.id, ...over,
+    });
+    const taken = async (day = date()) =>
+      (await slotsService.calendar({ from: day, to: day }))[0].slots.find((slot) => slot.slotId === small.id)!.taken;
+
+    it('trente commandes simultanées sur dix places : dix passent', async () => {
+      const results = await Promise.allSettled(Array.from({ length: 30 }, () => entry.create(order())));
+
+      expect(results.filter(({ status }) => status === 'fulfilled')).toHaveLength(10);
+      for (const result of results) {
+        if (result.status === 'rejected') expect(result.reason).toMatchObject({ status: 409 });
+      }
+      expect(await taken()).toBe(10);
+    }, 30000);
+
+    it('rend la place dès l’annulation', async () => {
+      const [first] = await db.manager.findBy(Order, { slotId: small.id });
+      await lifecycle.updateStatus(first.id, { status: OrderStatus.CANCELLED });
+
+      expect(await taken()).toBe(9);
+      await expect(entry.create(order())).resolves.toMatchObject({ slotStart: expect.any(String) });
+    });
+
+    it('refuse une date passée, un créneau inconnu, un autre jour ou un jour fermé', async () => {
+      await expect(entry.create(order({ deliveryDate: '2020-01-01' }))).rejects.toMatchObject({ status: 400 });
+      await expect(entry.create(order({ deliveryDate: addDays(date(), -28) }))).rejects.toMatchObject({ status: 409 });
+      await expect(entry.create(order({ deliveryDate: addDays(date(), 700) }))).rejects.toMatchObject({ status: 409 });
+      await expect(entry.create(order({ slotId: randomUUID() }))).rejects.toMatchObject({ status: 400 });
+      await expect(entry.create(order({ deliveryDate: addDays(date(), 1) }))).rejects.toMatchObject({ status: 400 });
+
+      const next = addDays(date(), 7);
+      const closed = await slotsService.closeDay(next, 'Fête');
+      expect(closed.orders).toEqual([]);
+      await expect(entry.create(order({ deliveryDate: next }))).rejects.toMatchObject({ status: 409 });
+      await slotsService.reopenDay(next);
+      await expect(entry.create(order({ deliveryDate: next }))).resolves.toBeDefined();
+    });
+
+    it('laisse l’admin dépasser après confirmation, et déplacer une commande', async () => {
+      const draft = {
+        customerName: 'Au téléphone', customerPhone: '20000000', deliveryDate: date(), slotId: small.id,
+        deliveryType: DeliveryType.MAGASIN, orderSource: OrderSource.PHONE,
+      };
+      await expect(entry.createDraft(draft, randomUUID())).rejects.toThrow('Confirmez le dépassement');
+      const extra = await entry.createDraft({ ...draft, overbook: true }, randomUUID());
+      expect(await taken()).toBe(11);
+
+      const later = addDays(date(), 14);
+      await lifecycle.reschedule(extra.id, { deliveryDate: later, slotId: small.id });
+      expect(await taken()).toBe(10);
+      expect(await taken(later)).toBe(1);
+    });
+
+    it('montre les créneaux complets sans dire combien il reste au-delà de trois', async () => {
+      const query = { from: date(), to: date(), type: DeliveryType.MAGASIN, quantity: 1 };
+      const full = (await slotsService.availability(query)).find((slot) => slot.slotId === small.id);
+      expect(full).toMatchObject({ available: false, remaining: 0 });
+      const open = (await slotsService.availability({ ...query, from: addDays(date(), 14), to: addDays(date(), 14) }))
+        .find((slot) => slot.slotId === small.id);
+      expect(open).toMatchObject({ available: true });
+      expect(open).not.toHaveProperty('remaining');
     });
   });
 });

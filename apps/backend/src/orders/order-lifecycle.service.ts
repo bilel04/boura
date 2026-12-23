@@ -5,6 +5,8 @@ import { DataSource } from 'typeorm';
 import { NotificationType } from '../notifications/entities/notification.entity';
 import { NotificationsService } from '../notifications/notifications.service';
 import { StockService } from '../stock/stock.service';
+import { SlotsService } from '../slots/slots.service';
+import { RescheduleOrderDto } from './dto/reschedule-order.dto';
 import { ApplyDiscountDto } from './dto/apply-discount.dto';
 import { UpdateStatusDto } from './dto/update-status.dto';
 import { OrderItem } from './entities/order-item.entity';
@@ -25,6 +27,7 @@ export class OrderLifecycleService {
     private readonly stock: StockService,
     private readonly queries: OrderQueriesService,
     private readonly payments: PaymentsService,
+    private readonly slots: SlotsService,
   ) {}
 
   async updateStatus(
@@ -131,6 +134,40 @@ export class OrderLifecycleService {
       }
     });
 
+    return this.queries.findOne(id);
+  }
+
+  /** Déplace une commande : le nouveau créneau est pris et l'ancien rendu d'un seul geste. */
+  async reschedule(id: string, dto: RescheduleOrderDto): Promise<Order> {
+    await this.dataSource.transaction(async (manager) => {
+      const order = await manager.findOne(Order, {
+        where: { id },
+        select: { id: true, status: true, deliveryType: true },
+        loadEagerRelations: false,
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!order) throw new NotFoundException(`Commande ${id} introuvable`);
+      if (order.status === OrderStatus.DELIVERED || order.status === OrderStatus.CANCELLED) {
+        throw new BadRequestException('Cette commande est terminée : elle ne se déplace plus');
+      }
+      const items = await manager.find(OrderItem, { where: { orderId: id }, select: { id: true, quantity: true } });
+      const slot = await this.slots.reserve(
+        manager,
+        {
+          slotId: dto.slotId,
+          date: dto.deliveryDate,
+          type: order.deliveryType,
+          quantity: items.reduce((sum, item) => sum + item.quantity, 0),
+          excludeOrderId: id,
+        },
+        { web: false, overbook: dto.overbook },
+      );
+      await manager.update(Order, id, {
+        deliveryDate: dto.deliveryDate as unknown as Date,
+        deliveryTime: slot.slotStart,
+        ...slot,
+      });
+    });
     return this.queries.findOne(id);
   }
 

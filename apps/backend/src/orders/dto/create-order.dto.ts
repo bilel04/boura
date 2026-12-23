@@ -19,6 +19,7 @@ import {
 } from 'class-validator';
 import { ProductType } from '../entities/order-item.entity';
 import { DeliveryType } from '../entities/order.entity';
+import { DATE_PATTERN } from '../../slots/dto/slot.dto';
 
 export class SaveBouquetDto {
   @IsString()
@@ -112,12 +113,12 @@ export class CreateOrderDto {
   @IsOptional()
   deliveryAddress?: string;
 
-  @IsDateString()
+  @Matches(DATE_PATTERN, { message: 'Date attendue au format AAAA-MM-JJ' })
+  @IsDateString({ strict: true }, { message: 'Cette date n’existe pas' })
   deliveryDate!: string;
 
-  @IsString()
-  @IsOptional()
-  deliveryTime?: string;
+  @IsUUID(undefined, { message: 'Choisissez un créneau' })
+  slotId!: string;
 
   @IsString()
   @IsOptional()

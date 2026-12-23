@@ -736,6 +736,22 @@ export interface paths {
         patch: operations["OrdersAdminController_updateStatus"];
         trace?: never;
     };
+    "/api/admin/orders/{id}/schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["OrdersAdminController_reschedule"];
+        trace?: never;
+    };
     "/api/admin/orders/{id}/discount": {
         parameters: {
             query?: never;
@@ -844,6 +860,22 @@ export interface paths {
          * @description Réservé aux administrateurs. Soft delete (isActive = false)
          */
         delete: operations["DeliveryZonesController_remove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/delivery-zones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["DeliveryZonesAdminController_findAll"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1055,6 +1087,134 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["OrderRefundsController_close"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/slots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SlotsPublicController_availability"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/slots/week": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SlotsPublicController_week"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/slots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SlotsAdminController_list"];
+        put?: never;
+        post: operations["SlotsAdminController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/slots/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SlotsAdminController_calendar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/slots/closures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SlotsAdminController_closeDay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/slots/closures/{date}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["SlotsAdminController_reopenDay"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/slots/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["SlotsAdminController_update"];
+        trace?: never;
+    };
+    "/api/admin/slots/{id}/days/{date}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["SlotsAdminController_setDay"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1644,9 +1804,11 @@ export interface components {
             popularityWindowDays?: number;
             newBadgeDays?: number;
             sameDayCutoffHour?: number;
+            prepHours?: number;
+            bookingHorizonDays?: number;
         };
         /** @enum {string} */
-        SettingKey: "popularityMinOrders" | "popularityWindowDays" | "newBadgeDays" | "sameDayCutoffHour";
+        SettingKey: "popularityMinOrders" | "popularityWindowDays" | "newBadgeDays" | "sameDayCutoffHour" | "prepHours" | "bookingHorizonDays";
         /** @enum {string} */
         SettingGroup: "catalogue" | "livraison";
         /** @enum {string} */
@@ -1674,6 +1836,8 @@ export interface components {
             popularityWindowDays?: number | null;
             newBadgeDays?: number | null;
             sameDayCutoffHour?: number | null;
+            prepHours?: number | null;
+            bookingHorizonDays?: number | null;
         };
         CustomCompositionItemDto: {
             /** Format: uuid */
@@ -1702,7 +1866,8 @@ export interface components {
             deliveryType: "MAGASIN" | "LIVRAISON";
             deliveryAddress?: string;
             deliveryDate: string;
-            deliveryTime?: string;
+            /** Format: uuid */
+            slotId: string;
             deliveryNotes?: string;
             deliveryZone?: string;
             items: components["schemas"]["PublicOrderItemDto"][];
@@ -1752,6 +1917,9 @@ export interface components {
             customerPhone: string;
             deliveryAddress?: string | null;
             deliveryTime?: string | null;
+            slotId?: string | null;
+            slotStart?: string | null;
+            slotEnd?: string | null;
             deliveryNotes?: string | null;
             deliveryZone?: string;
             deliveryPrice: number;
@@ -1786,6 +1954,9 @@ export interface components {
             customerPhone: string;
             deliveryAddress?: string | null;
             deliveryTime?: string | null;
+            slotId?: string | null;
+            slotStart?: string | null;
+            slotEnd?: string | null;
             deliveryNotes?: string | null;
             deliveryZone?: string;
             deliveryPrice: number;
@@ -1891,6 +2062,12 @@ export interface components {
             refundAmount?: number;
             refundHandedTo?: string;
         };
+        RescheduleOrderDto: {
+            deliveryDate: string;
+            /** Format: uuid */
+            slotId: string;
+            overbook?: boolean;
+        };
         ApplyDiscountDto: {
             discountAmount: number;
             discountNotes?: string;
@@ -1924,6 +2101,9 @@ export interface components {
             deliveryAddress?: string;
             deliveryDate: string;
             deliveryTime?: string;
+            /** Format: uuid */
+            slotId?: string;
+            overbook?: boolean;
             deliveryNotes?: string;
             deliveryZone?: string;
             items?: components["schemas"]["OrderItemDto"][];
@@ -1941,6 +2121,9 @@ export interface components {
             deliveryAddress?: string;
             deliveryDate: string;
             deliveryTime?: string;
+            /** Format: uuid */
+            slotId?: string;
+            overbook?: boolean;
             deliveryNotes?: string;
             deliveryZone?: string;
             items?: components["schemas"]["OrderItemDto"][];
@@ -1964,6 +2147,7 @@ export interface components {
             paymentMethod?: "CASH" | "CARD" | "VIREMENT" | "CHEQUE";
             discountAmount?: number;
             paymentNotes?: string;
+            overbook?: boolean;
         };
         DeliveryZoneDto: {
             id: string;
@@ -2168,6 +2352,82 @@ export interface components {
         };
         CloseRefundDto: {
             reason: string;
+        };
+        AvailableSlotDto: {
+            date: string;
+            slotId: string;
+            startTime: string;
+            endTime: string;
+            available: boolean;
+            remaining?: number;
+        };
+        WeekSlotDto: {
+            weekday: number;
+            startTime: string;
+            endTime: string;
+            allowsDelivery: boolean;
+            allowsPickup: boolean;
+        };
+        SlotDto: {
+            id: string;
+            weekday: number;
+            startTime: string;
+            endTime: string;
+            capacity: number;
+            allowsDelivery: boolean;
+            allowsPickup: boolean;
+            isActive: boolean;
+        };
+        CreateSlotDto: {
+            weekday: number;
+            startTime: string;
+            endTime: string;
+            capacity: number;
+            allowsDelivery?: boolean;
+            allowsPickup?: boolean;
+            isActive?: boolean;
+        };
+        CalendarSlotDto: {
+            slotId: string;
+            startTime: string;
+            endTime: string;
+            capacity: number;
+            taken: number;
+            exception: boolean;
+            note?: string | null;
+            allowsDelivery: boolean;
+            allowsPickup: boolean;
+        };
+        CalendarDayDto: {
+            date: string;
+            slots: components["schemas"]["CalendarSlotDto"][];
+        };
+        CloseDayDto: {
+            date: string;
+            note?: string;
+        };
+        ClosedDayOrderDto: {
+            id: string;
+            orderNumber: string;
+            customerName: string;
+            customerPhone: string;
+            startTime?: string | null;
+        };
+        ClosedDayDto: {
+            date: string;
+            orders: components["schemas"]["ClosedDayOrderDto"][];
+        };
+        UpdateSlotDto: {
+            startTime?: string;
+            endTime?: string;
+            capacity?: number;
+            allowsDelivery?: boolean;
+            allowsPickup?: boolean;
+            isActive?: boolean;
+        };
+        SetSlotDayDto: {
+            capacity: number | null;
+            note?: string;
         };
         UploadedFileResponseDto: {
             url: string;
@@ -3656,6 +3916,31 @@ export interface operations {
             };
         };
     };
+    OrdersAdminController_reschedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RescheduleOrderDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminOrderDto"];
+                };
+            };
+        };
+    };
     OrdersAdminController_applyDiscount: {
         parameters: {
             query?: never;
@@ -3896,6 +4181,25 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    DeliveryZonesAdminController_findAll: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryZoneDto"][];
+                };
             };
         };
     };
@@ -4234,6 +4538,206 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    SlotsPublicController_availability: {
+        parameters: {
+            query: {
+                type: "MAGASIN" | "LIVRAISON";
+                quantity: number;
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvailableSlotDto"][];
+                };
+            };
+        };
+    };
+    SlotsPublicController_week: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeekSlotDto"][];
+                };
+            };
+        };
+    };
+    SlotsAdminController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlotDto"][];
+                };
+            };
+        };
+    };
+    SlotsAdminController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateSlotDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlotDto"];
+                };
+            };
+        };
+    };
+    SlotsAdminController_calendar: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarDayDto"][];
+                };
+            };
+        };
+    };
+    SlotsAdminController_closeDay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CloseDayDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClosedDayDto"];
+                };
+            };
+        };
+    };
+    SlotsAdminController_reopenDay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                date: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SlotsAdminController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateSlotDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlotDto"];
+                };
+            };
+        };
+    };
+    SlotsAdminController_setDay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                date: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetSlotDayDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarDayDto"];
+                };
             };
         };
     };

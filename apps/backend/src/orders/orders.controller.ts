@@ -17,6 +17,7 @@ import { OrderEntryService } from './order-entry.service';
 import { OrderLifecycleService } from './order-lifecycle.service';
 import { OrderQueriesService } from './order-queries.service';
 import { CreateOrderDto } from './dto/create-order.dto';
+import { RescheduleOrderDto } from './dto/reschedule-order.dto';
 import { UpdateStatusDto } from './dto/update-status.dto';
 import { Order, OrderStatus } from './entities/order.entity';
 import { Public } from '../auth/decorators/public.decorator';
@@ -185,6 +186,15 @@ export class OrdersAdminController {
     @CurrentUser() user: User,
   ): Promise<Order> {
     return this.orderLifecycle.updateStatus(id, updateStatusDto, user.id);
+  }
+
+  @Patch(':id/schedule')
+  @ApiOkResponse({ type: AdminOrderDto })
+  reschedule(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: RescheduleOrderDto,
+  ): Promise<Order> {
+    return this.orderLifecycle.reschedule(id, dto);
   }
 
   // POST /admin/orders/:id/discount

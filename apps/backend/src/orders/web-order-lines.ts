@@ -13,7 +13,7 @@ import { OrderItem, ProductType } from './entities/order-item.entity';
 export async function buildWebOrderLines(
   manager: EntityManager,
   items: OrderItemDto[],
-): Promise<OrderItem[]> {
+): Promise<{ lines: OrderItem[]; sameDayAllowed: boolean }> {
   const bouquetIds = items.flatMap(item => item.bouquetId ? [item.bouquetId] : []);
   const productIds = items.flatMap(item =>
     item.customComposition?.map(component => component.productId) ?? [],
@@ -36,7 +36,11 @@ export async function buildWebOrderLines(
     demand.set(product.id, required);
   };
 
-  return items.map(item => {
+  const sameDayAllowed = items.every(
+    item => item.productType === ProductType.BOUQUET && bouquetMap.get(item.bouquetId!)?.sameDayDelivery,
+  );
+
+  const lines = items.map(item => {
     let price = 0;
     let name = item.bouquetName;
     let composition: CustomCompositionItemDto[] | undefined;
@@ -67,4 +71,5 @@ export async function buildWebOrderLines(
       quantity: item.quantity, unitPrice, subtotal: unitPrice * item.quantity,
     });
   });
+  return { lines, sameDayAllowed };
 }

@@ -2260,6 +2260,46 @@
         ]
       }
     },
+    "/api/admin/orders/{id}/schedule": {
+      "patch": {
+        "operationId": "OrdersAdminController_reschedule",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RescheduleOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminOrderDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "OrdersAdmin"
+        ]
+      }
+    },
     "/api/admin/orders/{id}/discount": {
       "post": {
         "operationId": "OrdersAdminController_applyDiscount",
@@ -2580,6 +2620,30 @@
         "summary": "Désactiver une zone de livraison",
         "tags": [
           "delivery-zones"
+        ]
+      }
+    },
+    "/api/admin/delivery-zones": {
+      "get": {
+        "operationId": "DeliveryZonesAdminController_findAll",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DeliveryZoneDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "DeliveryZonesAdmin"
         ]
       }
     },
@@ -3035,6 +3099,329 @@
         },
         "tags": [
           "OrderRefunds"
+        ]
+      }
+    },
+    "/api/slots": {
+      "get": {
+        "operationId": "SlotsPublicController_availability",
+        "parameters": [
+          {
+            "name": "type",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "MAGASIN",
+                "LIVRAISON"
+              ]
+            }
+          },
+          {
+            "name": "quantity",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "type": "number"
+            }
+          },
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AvailableSlotDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "SlotsPublic"
+        ]
+      }
+    },
+    "/api/slots/week": {
+      "get": {
+        "operationId": "SlotsPublicController_week",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WeekSlotDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "SlotsPublic"
+        ]
+      }
+    },
+    "/api/admin/slots": {
+      "get": {
+        "operationId": "SlotsAdminController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SlotDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "SlotsAdmin"
+        ]
+      },
+      "post": {
+        "operationId": "SlotsAdminController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSlotDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SlotDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "SlotsAdmin"
+        ]
+      }
+    },
+    "/api/admin/slots/calendar": {
+      "get": {
+        "operationId": "SlotsAdminController_calendar",
+        "parameters": [
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CalendarDayDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "SlotsAdmin"
+        ]
+      }
+    },
+    "/api/admin/slots/closures": {
+      "post": {
+        "operationId": "SlotsAdminController_closeDay",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CloseDayDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClosedDayDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "SlotsAdmin"
+        ]
+      }
+    },
+    "/api/admin/slots/closures/{date}": {
+      "delete": {
+        "operationId": "SlotsAdminController_reopenDay",
+        "parameters": [
+          {
+            "name": "date",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "SlotsAdmin"
+        ]
+      }
+    },
+    "/api/admin/slots/{id}": {
+      "patch": {
+        "operationId": "SlotsAdminController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSlotDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SlotDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "SlotsAdmin"
+        ]
+      }
+    },
+    "/api/admin/slots/{id}/days/{date}": {
+      "put": {
+        "operationId": "SlotsAdminController_setDay",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "date",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetSlotDayDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarDayDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "SlotsAdmin"
         ]
       }
     },
@@ -5038,6 +5425,12 @@
           },
           "sameDayCutoffHour": {
             "type": "number"
+          },
+          "prepHours": {
+            "type": "number"
+          },
+          "bookingHorizonDays": {
+            "type": "number"
           }
         }
       },
@@ -5047,7 +5440,9 @@
           "popularityMinOrders",
           "popularityWindowDays",
           "newBadgeDays",
-          "sameDayCutoffHour"
+          "sameDayCutoffHour",
+          "prepHours",
+          "bookingHorizonDays"
         ]
       },
       "SettingGroup": {
@@ -5175,6 +5570,18 @@
             "nullable": true,
             "minimum": 0,
             "maximum": 23
+          },
+          "prepHours": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 168
+          },
+          "bookingHorizonDays": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 1,
+            "maximum": 365
           }
         }
       },
@@ -5274,8 +5681,9 @@
           "deliveryDate": {
             "type": "string"
           },
-          "deliveryTime": {
-            "type": "string"
+          "slotId": {
+            "type": "string",
+            "format": "uuid"
           },
           "deliveryNotes": {
             "type": "string"
@@ -5297,6 +5705,7 @@
           "customerPhone",
           "deliveryType",
           "deliveryDate",
+          "slotId",
           "items"
         ]
       },
@@ -5490,6 +5899,18 @@
             "type": "string",
             "nullable": true
           },
+          "slotId": {
+            "type": "string",
+            "nullable": true
+          },
+          "slotStart": {
+            "type": "string",
+            "nullable": true
+          },
+          "slotEnd": {
+            "type": "string",
+            "nullable": true
+          },
           "deliveryNotes": {
             "type": "string",
             "nullable": true
@@ -5632,6 +6053,18 @@
             "nullable": true
           },
           "deliveryTime": {
+            "type": "string",
+            "nullable": true
+          },
+          "slotId": {
+            "type": "string",
+            "nullable": true
+          },
+          "slotStart": {
+            "type": "string",
+            "nullable": true
+          },
+          "slotEnd": {
             "type": "string",
             "nullable": true
           },
@@ -6089,6 +6522,25 @@
           "status"
         ]
       },
+      "RescheduleOrderDto": {
+        "type": "object",
+        "properties": {
+          "deliveryDate": {
+            "type": "string"
+          },
+          "slotId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "overbook": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "deliveryDate",
+          "slotId"
+        ]
+      },
       "ApplyDiscountDto": {
         "type": "object",
         "properties": {
@@ -6203,6 +6655,13 @@
           "deliveryTime": {
             "type": "string"
           },
+          "slotId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "overbook": {
+            "type": "boolean"
+          },
           "deliveryNotes": {
             "type": "string"
           },
@@ -6267,6 +6726,13 @@
           },
           "deliveryTime": {
             "type": "string"
+          },
+          "slotId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "overbook": {
+            "type": "boolean"
           },
           "deliveryNotes": {
             "type": "string"
@@ -6376,6 +6842,9 @@
           },
           "paymentNotes": {
             "type": "string"
+          },
+          "overbook": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -7051,6 +7520,302 @@
         },
         "required": [
           "reason"
+        ]
+      },
+      "AvailableSlotDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "slotId": {
+            "type": "string"
+          },
+          "startTime": {
+            "type": "string"
+          },
+          "endTime": {
+            "type": "string"
+          },
+          "available": {
+            "type": "boolean"
+          },
+          "remaining": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "date",
+          "slotId",
+          "startTime",
+          "endTime",
+          "available"
+        ]
+      },
+      "WeekSlotDto": {
+        "type": "object",
+        "properties": {
+          "weekday": {
+            "type": "number"
+          },
+          "startTime": {
+            "type": "string"
+          },
+          "endTime": {
+            "type": "string"
+          },
+          "allowsDelivery": {
+            "type": "boolean"
+          },
+          "allowsPickup": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "weekday",
+          "startTime",
+          "endTime",
+          "allowsDelivery",
+          "allowsPickup"
+        ]
+      },
+      "SlotDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "weekday": {
+            "type": "number"
+          },
+          "startTime": {
+            "type": "string"
+          },
+          "endTime": {
+            "type": "string"
+          },
+          "capacity": {
+            "type": "number"
+          },
+          "allowsDelivery": {
+            "type": "boolean"
+          },
+          "allowsPickup": {
+            "type": "boolean"
+          },
+          "isActive": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "weekday",
+          "startTime",
+          "endTime",
+          "capacity",
+          "allowsDelivery",
+          "allowsPickup",
+          "isActive"
+        ]
+      },
+      "CreateSlotDto": {
+        "type": "object",
+        "properties": {
+          "weekday": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 6
+          },
+          "startTime": {
+            "type": "string"
+          },
+          "endTime": {
+            "type": "string"
+          },
+          "capacity": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "allowsDelivery": {
+            "type": "boolean"
+          },
+          "allowsPickup": {
+            "type": "boolean"
+          },
+          "isActive": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "weekday",
+          "startTime",
+          "endTime",
+          "capacity"
+        ]
+      },
+      "CalendarSlotDto": {
+        "type": "object",
+        "properties": {
+          "slotId": {
+            "type": "string"
+          },
+          "startTime": {
+            "type": "string"
+          },
+          "endTime": {
+            "type": "string"
+          },
+          "capacity": {
+            "type": "number"
+          },
+          "taken": {
+            "type": "number"
+          },
+          "exception": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "allowsDelivery": {
+            "type": "boolean"
+          },
+          "allowsPickup": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "slotId",
+          "startTime",
+          "endTime",
+          "capacity",
+          "taken",
+          "exception",
+          "allowsDelivery",
+          "allowsPickup"
+        ]
+      },
+      "CalendarDayDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "slots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CalendarSlotDto"
+            }
+          }
+        },
+        "required": [
+          "date",
+          "slots"
+        ]
+      },
+      "CloseDayDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "date"
+        ]
+      },
+      "ClosedDayOrderDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "customerPhone": {
+            "type": "string"
+          },
+          "startTime": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "orderNumber",
+          "customerName",
+          "customerPhone"
+        ]
+      },
+      "ClosedDayDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "orders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClosedDayOrderDto"
+            }
+          }
+        },
+        "required": [
+          "date",
+          "orders"
+        ]
+      },
+      "UpdateSlotDto": {
+        "type": "object",
+        "properties": {
+          "startTime": {
+            "type": "string"
+          },
+          "endTime": {
+            "type": "string"
+          },
+          "capacity": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "allowsDelivery": {
+            "type": "boolean"
+          },
+          "allowsPickup": {
+            "type": "boolean"
+          },
+          "isActive": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SetSlotDayDto": {
+        "type": "object",
+        "properties": {
+          "capacity": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "capacity"
         ]
       },
       "UploadedFileResponseDto": {

@@ -13,6 +13,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { paymentStatusFor } from '../payments/payment-amounts';
 import { PaymentsService } from '../payments/payments.service';
 import { StockService } from '../stock/stock.service';
+import { SlotsService } from '../slots/slots.service';
 import { ConfirmDraftWithItemsDto } from './dto/confirm-draft-with-items.dto';
 import { CreateDraftOrderDto } from './dto/create-draft.dto';
 import { CreateOrderDto } from './dto/create-order.dto';
@@ -26,6 +27,9 @@ import { insertSaleLines } from './sale-lines';
 import { createStatusEvent } from './status-history';
 import { buildWebOrderLines } from './web-order-lines';
 
+const quantityOf = (items: { quantity: number }[]) =>
+  items.reduce((sum, item) => sum + item.quantity, 0);
+
 /** Les quatre façons de saisir une commande : en ligne, réservation, sur place, confirmation. */
 @Injectable()
 export class OrderEntryService {
@@ -37,12 +41,25 @@ export class OrderEntryService {
     private readonly notifications: NotificationsService,
     private readonly stock: StockService,
     private readonly payments: PaymentsService,
+    private readonly slots: SlotsService,
   ) {}
 
   async create(createOrderDto: CreateOrderDto): Promise<Order> {
+    // Lus avant la transaction : une seconde connexion pendant celle-ci bloquerait le pool
+    const rules = await this.slots.bookingRules();
     return this.notifications.transaction(async (manager, notify) => {
       const deliveryPrice = await this.deliveryPriceFor(manager, createOrderDto);
-      const lines = await buildWebOrderLines(manager, createOrderDto.items);
+      const { lines, sameDayAllowed } = await buildWebOrderLines(manager, createOrderDto.items);
+      const slot = await this.slots.reserve(
+        manager,
+        {
+          slotId: createOrderDto.slotId,
+          date: createOrderDto.deliveryDate,
+          type: createOrderDto.deliveryType,
+          quantity: quantityOf(createOrderDto.items),
+        },
+        { web: true, sameDayAllowed, rules },
+      );
       const totalAmount = lines.reduce((sum, line) => sum + line.subtotal, 0);
 
       // 2. Créer la commande
@@ -53,7 +70,8 @@ export class OrderEntryService {
         deliveryType: createOrderDto.deliveryType,
         deliveryAddress: createOrderDto.deliveryAddress,
         deliveryDate: new Date(createOrderDto.deliveryDate),
-        deliveryTime: createOrderDto.deliveryTime,
+        deliveryTime: slot.slotStart,
+        ...slot,
         deliveryNotes: createOrderDto.deliveryNotes,
         // Colonne obligatoire : un retrait au magasin n'a pas de zone
         deliveryZone: createOrderDto.deliveryZone ?? '',
@@ -105,6 +123,8 @@ export class OrderEntryService {
       // ─── 1. Prix de livraison ────────────────────────────────────────────────
       const deliveryPrice = await this.deliveryPriceFor(manager, dto);
 
+      const slot = await this.bookForAdmin(manager, dto);
+
       // ─── 2. Créer la commande DRAFT ──────────────────────────────────────────
       // Pas de vérification stock — les items ne sont pas encore choisis
       // Pas de déduction stock — elle se fera à la transition DRAFT -> CONFIRMED
@@ -123,7 +143,8 @@ export class OrderEntryService {
       order.deliveryType = dto.deliveryType;
       order.deliveryAddress = dto.deliveryAddress ?? '';
       order.deliveryDate = new Date(dto.deliveryDate);
-      order.deliveryTime = dto.deliveryTime || undefined;
+      order.deliveryTime = slot?.slotStart ?? (dto.deliveryTime || undefined);
+      Object.assign(order, slot);
       order.deliveryNotes = dto.deliveryNotes ?? '';
       order.deliveryZone = dto.deliveryZone ?? '';
       order.deliveryPrice = deliveryPrice;
@@ -182,6 +203,7 @@ export class OrderEntryService {
       }
 
       const totalAmount = grossCents / 100;
+      const slot = await this.bookForAdmin(manager, dto);
 
       const order = manager.create(Order, {
         customerName: dto.customerName,
@@ -190,7 +212,8 @@ export class OrderEntryService {
         deliveryType: dto.deliveryType,
         deliveryAddress: dto.deliveryAddress ?? '',
         deliveryDate: new Date(dto.deliveryDate),
-        deliveryTime: dto.deliveryTime || undefined,
+        deliveryTime: slot?.slotStart ?? (dto.deliveryTime || undefined),
+        ...slot,
         deliveryNotes: dto.deliveryNotes ?? '',
         deliveryZone: dto.deliveryZone ?? '',
         deliveryPrice,
@@ -255,6 +278,9 @@ export class OrderEntryService {
           paidAmount: true,
           orderNumber: true,
           customerName: true,
+          slotId: true,
+          deliveryDate: true,
+          deliveryType: true,
         },
         loadEagerRelations: false,
         lock: { mode: 'pessimistic_write' },
@@ -262,6 +288,20 @@ export class OrderEntryService {
       if (!draft) throw new NotFoundException(`Commande ${draftId} introuvable`);
       if (draft.status !== OrderStatus.DRAFT) {
         throw new BadRequestException(`La commande n'est pas en statut DRAFT`);
+      }
+
+      if (draft.slotId) {
+        await this.slots.reserve(
+          manager,
+          {
+            slotId: draft.slotId,
+            date: String(draft.deliveryDate),
+            type: draft.deliveryType,
+            quantity: quantityOf(dto.items),
+            excludeOrderId: draft.id,
+          },
+          { web: false, overbook: dto.overbook },
+        );
       }
 
       await manager
@@ -319,6 +359,20 @@ export class OrderEntryService {
         relations: ['items'],
       });
     });
+  }
+
+  private bookForAdmin(manager: EntityManager, dto: CreateDraftOrderDto) {
+    if (!dto.slotId) return undefined;
+    return this.slots.reserve(
+      manager,
+      {
+        slotId: dto.slotId,
+        date: dto.deliveryDate.slice(0, 10),
+        type: dto.deliveryType,
+        quantity: quantityOf(dto.items ?? []),
+      },
+      { web: false, overbook: dto.overbook },
+    );
   }
 
   private async deliveryPriceFor(

@@ -108,6 +108,8 @@ describe('SettingsService', () => {
         popularityWindowDays: 90,
         newBadgeDays: 30,
         sameDayCutoffHour: 14,
+        prepHours: 3,
+        bookingHorizonDays: 60,
       });
     });
 
@@ -135,7 +137,7 @@ describe('SettingsService', () => {
     it("n'expose que les réglages publics", async () => {
       stored.newBadgeDays = '14';
       stored.popularityMinOrders = '3';
-      await expect(service.getPublic()).resolves.toEqual({ newBadgeDays: 14 });
+      await expect(service.getPublic()).resolves.toEqual({ newBadgeDays: 14, prepHours: 3, bookingHorizonDays: 60 });
     });
   });
 

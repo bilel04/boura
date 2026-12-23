@@ -53,6 +53,9 @@ export class PublicOrderDto {
   deliveryDate!: Date;
 
   deliveryTime?: string | null;
+  slotId?: string | null;
+  slotStart?: string | null;
+  slotEnd?: string | null;
   deliveryNotes?: string | null;
   deliveryZone?: string;
   deliveryPrice!: number;

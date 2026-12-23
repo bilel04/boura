@@ -7,6 +7,8 @@ export class PublicSettingsDto {
   popularityWindowDays?: number;
   newBadgeDays?: number;
   sameDayCutoffHour?: number;
+  prepHours?: number;
+  bookingHorizonDays?: number;
 }
 
 export class SettingViewDto {

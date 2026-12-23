@@ -3,11 +3,14 @@ import { Index,
   PrimaryGeneratedColumn,
   Column,
   OneToMany,
+  ManyToOne,
+  JoinColumn,
   CreateDateColumn,
   UpdateDateColumn,
   BeforeInsert,
 } from 'typeorm';
 import { OrderItem } from './order-item.entity';
+import { DeliverySlot } from '../../slots/entities/delivery-slot.entity';
 import * as crypto from 'crypto';
 import { OrderPayment } from './order-payment.entity';
 import { PaymentStatus } from '../enums/payment-status.enum';
@@ -46,6 +49,7 @@ export enum OrderSource {
 @Index('IDX_orders_created_at', ['createdAt'])
 @Index('IDX_orders_status_created_at', ['status', 'createdAt'])
 @Index('IDX_orders_delivery_date', ['deliveryDate'])
+@Index('IDX_orders_slot_date', ['slotId', 'deliveryDate'])
 export class Order {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
@@ -83,6 +87,20 @@ export class Order {
 
   @Column({ type: 'time', name: 'delivery_time', nullable: true })
   deliveryTime?: string;
+
+  /** Créneau réservé. Les heures sont copiées : modifier la semaine type ne change pas une promesse. */
+  @Column({ type: 'uuid', name: 'slot_id', nullable: true })
+  slotId?: string | null;
+
+  @ManyToOne(() => DeliverySlot, { nullable: true })
+  @JoinColumn({ name: 'slot_id' })
+  slot?: DeliverySlot;
+
+  @Column({ type: 'time', name: 'slot_start', nullable: true })
+  slotStart?: string | null;
+
+  @Column({ type: 'time', name: 'slot_end', nullable: true })
+  slotEnd?: string | null;
 
   @Column({ type: 'text', name: 'delivery_notes', nullable: true })
   deliveryNotes?: string;

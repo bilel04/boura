@@ -2,6 +2,8 @@ import { Type } from 'class-transformer';
 import {
   ArrayMinSize,
   IsArray,
+  IsBoolean,
+  IsUUID,
   IsDateString,
   IsEmail,
   IsEnum,
@@ -14,6 +16,7 @@ import {
 } from 'class-validator';
 import { DeliveryType, OrderSource } from '../entities/order.entity';
 import { OrderItemDto } from './create-order.dto';
+import { TIME_PATTERN } from '../../slots/dto/slot.dto';
 
 export class CreateDraftOrderDto {
   // ─── Coordonnées client ────────────────────────────────────────────────────
@@ -40,12 +43,23 @@ export class CreateDraftOrderDto {
   @IsOptional()
   deliveryAddress?: string;
 
-  @IsDateString()
+  @IsDateString({ strict: true })
   deliveryDate!: string; // date de livraison prévue — requis même en DRAFT
 
-  @IsString()
+  /** Heure libre, pour une commande sans créneau. Vide : aucune. */
   @IsOptional()
+  @ValidateIf((o: { deliveryTime?: string }) => o.deliveryTime !== '')
+  @Matches(TIME_PATTERN, { message: 'Heure attendue au format HH:MM' })
   deliveryTime?: string;
+
+  @IsOptional()
+  @IsUUID()
+  slotId?: string;
+
+  /** Accepte de dépasser la capacité du créneau. */
+  @IsOptional()
+  @IsBoolean()
+  overbook?: boolean;
 
   @IsString()
   @IsOptional()
