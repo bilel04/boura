@@ -267,8 +267,8 @@ export class OrdersService {
             const product = productMap.get(part.productId);
             if (!product) throw new BadRequestException('Un composant est indisponible');
             checkStock(product, part.quantity * item.quantity);
-            price += Number(product.price) * part.quantity;
-            return { productId: product.id, productName: product.name, quantity: part.quantity, unitPrice: Number(product.price) };
+            price += product.price * part.quantity;
+            return { productId: product.id, productName: product.name, quantity: part.quantity, unitPrice: product.price };
           });
         }
         const unitPrice = Number(price.toFixed(2));
@@ -342,12 +342,12 @@ export class OrdersService {
         items: finalOrder.items.map(i => ({
           bouquetName: i.bouquetName,
           quantity: i.quantity,
-          unitPrice: Number(i.unitPrice),
-          subtotal: Number(i.subtotal),
+          unitPrice: i.unitPrice,
+          subtotal: i.subtotal,
         })),
-        totalAmount: Number(finalOrder.totalAmount),
-        deliveryPrice: Number(finalOrder.deliveryPrice),
-        finalAmount: Number(finalOrder.finalAmount),
+        totalAmount: finalOrder.totalAmount,
+        deliveryPrice: finalOrder.deliveryPrice,
+        finalAmount: finalOrder.finalAmount,
         deliveryType: finalOrder.deliveryType,
         deliveryAddress: finalOrder.deliveryAddress,
         deliveryDate: finalOrder.deliveryDate,
@@ -379,8 +379,8 @@ export class OrdersService {
       }
 
       // Le total final courant intègre déjà les éventuelles remises sur paiements.
-      const baseCents = Math.round((Number(order.finalAmount) + Number(order.discountAmount)) * 100);
-      const paidCents = Math.round(Number(order.paidAmount) * 100);
+      const baseCents = Math.round((order.finalAmount + order.discountAmount) * 100);
+      const paidCents = Math.round(order.paidAmount * 100);
       const discountCents = Math.round(dto.discountAmount * 100);
       if (discountCents > Math.max(0, baseCents - paidCents)) {
         throw new BadRequestException('La remise dépasse le reste à payer');
@@ -1072,11 +1072,11 @@ export class OrdersService {
         (sum, item) => sum + Math.round(item.quantity * item.unitPrice * 100),
         0,
       );
-      const discountAmount = dto.discountAmount ?? Number(draft.discountAmount);
-      const totalCents = itemsSubtotalCents + Math.round(Number(draft.deliveryPrice) * 100);
+      const discountAmount = dto.discountAmount ?? draft.discountAmount;
+      const totalCents = itemsSubtotalCents + Math.round(draft.deliveryPrice * 100);
       const totalAmount = totalCents / 100;
       const finalCents = Math.max(0, totalCents - Math.round(discountAmount * 100));
-      const previousCents = Math.round(Number(draft.paidAmount) * 100);
+      const previousCents = Math.round(draft.paidAmount * 100);
       const paymentCents = Math.round(dto.paymentAmount * 100);
       if (paymentCents > Math.max(0, finalCents - previousCents)) {
         throw new BadRequestException(
@@ -1219,14 +1219,14 @@ export class OrdersService {
 
       // Somme des montants encaissés sur cette commande
       const paidCents = orderPayments.reduce(
-        (sum, payment) => sum + Math.round(Number(payment.amount) * 100)
-          - Math.round(Number(payment.discountAmount ?? 0) * 100),
+        (sum, payment) => sum + Math.round(payment.amount * 100)
+          - Math.round((payment.discountAmount ?? 0) * 100),
         0,
       );
 
       const finalAmount =
-        Number(order.finalAmount ?? order.totalAmount);
-      const remainingAmount = Math.max(0, finalAmount - Number(order.paidAmount));
+        (order.finalAmount ?? order.totalAmount);
+      const remainingAmount = Math.max(0, finalAmount - order.paidAmount);
 
       mappedOrders.push({
         id: order.id,
@@ -1237,10 +1237,10 @@ export class OrdersService {
         paymentStatus: lastPayment.paymentStatus,
         paymentMethod: lastPayment.paymentMethod,
         paymentType: lastPayment.paymentType,
-        totalAmount: Number(order.totalAmount),
+        totalAmount: order.totalAmount,
         finalAmount,
         paidAmount: paidCents / 100,
-        depositAmount: Number(order.depositAmount),
+        depositAmount: order.depositAmount,
         remainingAmount,
         paymentLabel,
         deliveryType: order.deliveryType,
@@ -1248,7 +1248,7 @@ export class OrdersService {
         // Historique complet des paiements de la commande
         paymentHistory: orderPayments.map((p) => ({
           id: p.id,
-          amount: Number(p.amount) - Number(p.discountAmount ?? 0),
+          amount: p.amount - (p.discountAmount ?? 0),
           paymentMethod: p.paymentMethod,
           paymentType: p.paymentType,
           paymentStatus: p.paymentStatus,

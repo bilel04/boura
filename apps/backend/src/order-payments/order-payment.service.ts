@@ -75,7 +75,7 @@ export class OrderPaymentsService {
 
       const remainingCents = Math.max(
         0,
-        Math.round((Number(order.finalAmount) - Number(order.paidAmount)) * 100),
+        Math.round((order.finalAmount - order.paidAmount) * 100),
       );
       const settlementCents = Math.round(dto.amount * 100);
       const discountCents = Math.round((dto.discountAmount ?? 0) * 100);

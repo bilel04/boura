@@ -132,10 +132,10 @@ async function seedBouquets() {
 
   // Calculer prix
   const totalPrice =
-    compositions[0].quantity * Number(roseRouge.price) +
-    compositions[1].quantity * Number(roseBlanche.price) +
-    compositions[2].quantity * Number(gypsophile.price) +
-    compositions[3].quantity * Number(eucalyptus.price);
+    compositions[0].quantity * roseRouge.price +
+    compositions[1].quantity * roseBlanche.price +
+    compositions[2].quantity * gypsophile.price +
+    compositions[3].quantity * eucalyptus.price;
 
   console.log(`💰 Prix total calculé: ${totalPrice.toFixed(2)} TND`);
   console.log('');

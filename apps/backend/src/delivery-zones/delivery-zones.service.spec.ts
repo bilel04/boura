@@ -4,6 +4,7 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 
 import { DeliveryZonesService } from './delivery-zones.service';
 import { DeliveryZone } from './entities/delivery-zone.entity';
+import { decimalTransformer } from '../common/decimal.transformer';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -237,7 +238,7 @@ describe('DeliveryZonesService', () => {
     });
 
     it('retourne un number (pas un string) même si la DB stocke en decimal', async () => {
-      mockRepo.findOne.mockResolvedValue(makeZone({ price: '7.50' as unknown as number }));
+      mockRepo.findOne.mockResolvedValue(makeZone({ price: decimalTransformer.from('7.50') as number }));
 
       const price = await service.calculateDeliveryPrice('Houmet Souk');
 

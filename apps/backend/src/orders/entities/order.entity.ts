@@ -11,6 +11,7 @@ import { OrderItem } from './order-item.entity';
 import * as crypto from 'crypto';
 import { OrderPayment } from './order-payment.entity';
 import { PaymentStatus } from '../enums/payment-status.enum';
+import { decimalTransformer } from '../../common/decimal.transformer';
 
 export enum OrderStatus {
   DRAFT = 'DRAFT',
@@ -96,13 +97,12 @@ export class Order {
     precision: 10,
     scale: 2,
     name: 'delivery_price',
-    // PostgreSQL rend les décimaux en texte : « 10 » + « 7.50 » concaténerait
-    transformer: { to: (value: number) => value, from: Number },
+    transformer: decimalTransformer,
   })
   deliveryPrice!: number;
 
   // Montant
-  @Column({ type: 'decimal', precision: 10, scale: 2, name: 'total_amount' })
+  @Column({ type: 'decimal', precision: 10, scale: 2, name: 'total_amount', transformer: decimalTransformer })
   totalAmount!: number;
 
   // Statut
@@ -136,6 +136,7 @@ export class Order {
     scale: 2,
     name: 'discount_amount',
     default: 0,
+    transformer: decimalTransformer,
   })
   discountAmount!: number;
 
@@ -152,6 +153,7 @@ export class Order {
     scale: 2,
     name: 'final_amount',
     default: 0,
+    transformer: decimalTransformer,
   })
   finalAmount!: number;
 
@@ -161,6 +163,7 @@ export class Order {
     scale: 2,
     name: 'paid_amount',
     default: 0,
+    transformer: decimalTransformer,
   })
   paidAmount!: number;
 
@@ -170,6 +173,7 @@ export class Order {
     scale: 2,
     name: 'deposit_amount',
     default: 0,
+    transformer: decimalTransformer,
   })
   depositAmount!: number;
 

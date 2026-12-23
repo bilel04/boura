@@ -19,6 +19,7 @@ import { BouquetComposition } from './bouquet-composition.entity';
 import { slugify } from '../../common/utils/slugify';
 import { DEFAULT_SAME_DAY_CUTOFF_HOUR, isBeforeSameDayCutoff } from '../same-day';
 import { Color } from '../../colors/entities/color.entity';
+import { decimalTransformer } from '../../common/decimal.transformer';
 
 export enum BouquetStatus {
   AVAILABLE = 'available',
@@ -51,7 +52,7 @@ export class Bouquet {
   @Column({ type: 'text' })
   description!: string;
 
-  @Column({ type: 'decimal', precision: 10, scale: 2, nullable: true })
+  @Column({ type: 'decimal', precision: 10, scale: 2, nullable: true, transformer: decimalTransformer })
   price?: number; // Null = calculé automatiquement
 
   // Prix d'origine, affiché barré. Strictement supérieur à `price`, et seulement
@@ -62,6 +63,7 @@ export class Bouquet {
     scale: 2,
     nullable: true,
     name: 'compare_at_price',
+    transformer: decimalTransformer,
   })
   compareAtPrice?: number | null;
 
@@ -175,10 +177,10 @@ export class Bouquet {
   }
 
   // Prix saisi, sinon somme des compositions, sinon 0. Même règle que
-  // effectivePriceSql ; les colonnes decimal arrivent en chaînes, d'où Number().
+  // effectivePriceSql.
   get calculated_price(): number {
     if (this.price !== null && this.price !== undefined) {
-      return Number(this.price);
+      return this.price;
     }
 
     if (!this.compositions || this.compositions.length === 0) {
@@ -186,7 +188,7 @@ export class Bouquet {
     }
 
     return this.compositions.reduce((total, comp) => {
-      return total + Number(comp.product?.price ?? 0) * comp.quantity;
+      return total + (comp.product?.price ?? 0) * comp.quantity;
     }, 0);
   }
 }
