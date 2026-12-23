@@ -4,11 +4,11 @@ import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api/axios";
 import { changePasswordSchema } from "@/schemas/auth.schema";
 import type { ChangePasswordInput } from "@/schemas/auth.schema";
+import { currentUserKey, fetchCurrentUser } from "@/lib/session";
 import { changePassword, logout } from "@/services/account";
-import type { SessionTokens } from "@/services/account";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { LoaderCircle, TriangleAlert } from "lucide-react";
-import { useSession } from "next-auth/react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -16,12 +16,11 @@ import { PasswordField } from "../PasswordField";
 
 export function ChangePasswordForm() {
   const router = useRouter();
-  const { update } = useSession();
+  const queryClient = useQueryClient();
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   const [checking, setChecking] = useState(false);
   const locked = useRef(false);
-  const newTokens = useRef<SessionTokens | null>(null);
   const {
     register,
     handleSubmit,
@@ -40,9 +39,9 @@ export function ChangePasswordForm() {
     setChecking(true);
     setError("");
     try {
-      if (newTokens.current) await update(newTokens.current);
-      const session = await update({ verifyPasswordChange: true });
-      if (session?.user.mustChangePassword === false) {
+      const user = await fetchCurrentUser();
+      if (user?.mustChangePassword === false) {
+        queryClient.setQueryData(currentUserKey, user);
         router.replace("/dashboard");
       } else {
         setError("La session n’a pas pu être actualisée.");
@@ -59,10 +58,7 @@ export function ChangePasswordForm() {
     locked.current = true;
     setError("");
     try {
-      newTokens.current = await changePassword({
-        currentPassword,
-        newPassword,
-      });
+      await changePassword({ currentPassword, newPassword });
       setSaved(true);
       reset();
       await synchronize();
@@ -110,7 +106,7 @@ export function ChangePasswordForm() {
             variant="outline"
             className="min-h-11 rounded-full"
             disabled={checking}
-            onClick={() => logout("/login")}
+            onClick={() => logout()}
           >
             Se reconnecter
           </Button>

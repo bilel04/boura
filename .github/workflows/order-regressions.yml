@@ -57,11 +57,6 @@ jobs:
       - name: Compiler l'admin, puis vérifier et capturer le pilote commandes
         env:
           NEXT_PUBLIC_API_URL: http://localhost:3002/fixture-api
-          NEXT_PUBLIC_APP_URL: http://localhost:3002
-          NEXTAUTH_URL: http://localhost:3002
-          NEXTAUTH_SECRET: local-ci-fixture-only
-          API_URL: http://127.0.0.1:3998/api
-          INTERNAL_API_SECRET: local-ci-fixture-only
         run: |
           pnpm --filter @boura/admin build
           pnpm --filter @boura/admin start > "$RUNNER_TEMP/boura-admin.log" 2>&1 &

@@ -2,11 +2,14 @@
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ApiError } from "@/lib/api/axios";
+import { currentUserKey } from "@/lib/session";
 import { LOGIN_ERRORS, loginSchema } from "@/schemas/auth.schema";
+import { login } from "@/services/account";
 import type { LoginDto } from "@/schemas/auth.schema";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { LoaderCircle, LockKeyhole, TriangleAlert } from "lucide-react";
-import { getSession, signIn } from "next-auth/react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -25,6 +28,7 @@ function loginError(code: string) {
 
 export function LoginForm() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [error, setError] = useState<string | null>(null);
   const submitting = useRef(false);
   const {
@@ -41,24 +45,18 @@ export function LoginForm() {
     submitting.current = true;
     setError(null);
     try {
-      const result = await signIn("credentials", {
-        ...values,
-        redirect: false,
-      });
-      if (!result?.ok || result.error) {
-        setError(result?.error ?? LOGIN_ERRORS.unavailable);
-        return;
-      }
-      const session = await getSession();
-      if (!session?.user) {
-        setError(LOGIN_ERRORS.unavailable);
-        return;
-      }
-      router.replace(
-        session.user.mustChangePassword ? "/change-password" : "/dashboard",
+      const user = await login(values);
+      queryClient.setQueryData(currentUserKey, user);
+      router.replace(user.mustChangePassword ? "/change-password" : "/dashboard");
+    } catch (failure) {
+      const status = failure instanceof ApiError ? failure.statusCode : 0;
+      setError(
+        status === 429
+          ? LOGIN_ERRORS.rateLimited
+          : status === 400 || status === 401
+            ? LOGIN_ERRORS.invalid
+            : LOGIN_ERRORS.unavailable,
       );
-    } catch {
-      setError(LOGIN_ERRORS.unavailable);
     } finally {
       submitting.current = false;
     }

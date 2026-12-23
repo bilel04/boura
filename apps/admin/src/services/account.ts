@@ -1,52 +1,41 @@
 import type { Schemas } from "@boura/api-types";
-import { api } from "@/lib/api/axios";
-import { forgetCachedToken, getAccessToken } from "@/lib/api/session-refresh";
-import type { ChangePasswordInput } from "@/schemas/auth.schema";
-import { getSession, signOut } from "next-auth/react";
+import { toast } from "sonner";
+import { api, ApiError } from "@/lib/api/axios";
+import { type CurrentUser, fetchCurrentUser } from "@/lib/session";
+import type { ChangePasswordInput, LoginDto } from "@/schemas/auth.schema";
 
-export interface SessionTokens {
-  accessToken: string;
-  refreshToken: string;
-  accessTokenExpires: number;
+/** L'API pose le cookie de session ; la lecture du compte prouve qu'il est revenu. */
+export async function login(values: LoginDto): Promise<CurrentUser> {
+  await api.post<Schemas["AuthResponseDto"]>("/auth/login", values);
+  const user = await fetchCurrentUser();
+  if (!user) {
+    console.error("Cookie de session refusé : l'admin et l'API doivent partager le même domaine.");
+    throw new Error("Session non ouverte");
+  }
+  return user;
 }
 
-/**
- * L'API coupe toutes les sessions du compte et renvoie une paire neuve, à
- * enregistrer dans la session avant toute autre requête.
- */
+/** L'API ferme toutes les sessions du compte et en rouvre une pour ce navigateur. */
 export async function changePassword(
   values: Pick<ChangePasswordInput, "currentPassword" | "newPassword">,
-): Promise<SessionTokens> {
-  const { data } = await api.patch<Schemas["ChangePasswordResponseDto"]>("/auth/change-password", values);
-  forgetCachedToken();
-  return {
-    accessToken: data.accessToken,
-    refreshToken: data.refreshToken,
-    accessTokenExpires: Date.now() + 15 * 60 * 1000,
-  };
+): Promise<void> {
+  await api.patch("/auth/change-password", values);
 }
 
-const REVOCATION_TIMEOUT_MS = 5000;
+const LOGOUT_TIMEOUT_MS = 5000;
 
-async function revokeTokens() {
-  // Renouveler d'abord si besoin : c'est la paire courante qu'il faut révoquer
-  await getAccessToken();
-  const session = await getSession();
-  if (session) {
-    await api.post("/auth/logout", { refreshToken: session.refreshToken });
-  }
-}
-
-/** Révoque les jetons côté API, puis ferme la session même sans réponse. */
-export async function logout(callbackUrl: string) {
+/** Seule l'API peut effacer le cookie : sans réponse, la session reste ouverte, et il faut le dire. */
+export async function logout() {
   try {
-    // Le délai couvre aussi le renouvellement, qui n'a pas le sien
-    await Promise.race([
-      revokeTokens(),
-      new Promise((resolve) => setTimeout(resolve, REVOCATION_TIMEOUT_MS)),
-    ]);
-  } catch {
-    // La déconnexion locale a lieu quoi qu'il arrive
+    await api.post("/auth/logout", {}, { timeout: LOGOUT_TIMEOUT_MS });
+  } catch (error) {
+    // 401 : la session n'existait déjà plus
+    if (!(error instanceof ApiError && error.statusCode === 401)) {
+      toast.error("Déconnexion impossible : le serveur ne répond pas. Réessayez.");
+      return;
+    }
   }
-  await signOut({ callbackUrl });
+  // Rechargement complet : rien de la session ne reste en mémoire
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+  window.location.assign("/login");
 }

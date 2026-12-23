@@ -117,12 +117,29 @@ console.log("Admin");
 await check("en-têtes de sécurité", async () =>
   expectHeaders(await call(`${admin}/login`), ["'nonce-", "'strict-dynamic'", "frame-ancestors 'none'"]),
 );
-await check("page protégée renvoyée vers la connexion", async () => {
-  const response = await call(`${admin}/orders`);
-  const problem = expectStatus(response, 302, 307);
-  if (problem) return problem;
-  return response.headers.get("location")?.includes("/login") ? undefined : "redirection hors /login";
+// La session est un cookie : l'API ne doit l'accepter que de l'admin
+const adminOrigin = new URL(admin).origin;
+await check("API ouverte à l'admin, cookie compris", async () => {
+  const response = await call(`${api}/auth/me`, {
+    method: "OPTIONS",
+    headers: { origin: adminOrigin, "access-control-request-method": "GET" },
+  });
+  const allowed = response.headers.get("access-control-allow-origin");
+  if (allowed !== adminOrigin) return `origine autorisée : ${allowed ?? "aucune"} (voir FRONTEND_ADMIN_URL)`;
+  return response.headers.get("access-control-allow-credentials") === "true" ? undefined : "cookies refusés";
 });
+// Cookie factice : l'origine est refusée avant même de le lire
+await check("cookie refusé depuis le site", async () =>
+  expectStatus(
+    await call(`${api}/auth/me`, { headers: { origin: new URL(site).origin, cookie: "__Host-boura_session=recette" } }),
+    403,
+  ),
+);
+// SameSite : le navigateur n'envoie le cookie que si les deux partagent leur domaine
+const domain = (url) => new URL(url).hostname.split(".").slice(-2).join(".");
+await check("admin et API sur le même domaine", async () =>
+  domain(api) === domain(admin) ? undefined : `${domain(admin)} et ${domain(api)} : la connexion échouerait`,
+);
 
 console.log(failures ? `\n${failures} contrôle(s) en échec` : "\nTous les contrôles passent");
 process.exit(failures ? 1 : 0);

@@ -1,6 +1,5 @@
 "use client";
 
-import { getAccessToken } from "@/lib/api/session-refresh";
 import { notificationKeys } from "@/queries/notifications";
 import { useNotificationsStore } from "@/stores/notif-store";
 import type { Notification } from "@/types/notification";
@@ -25,15 +24,10 @@ export function useNotifications(adminId: string) {
         queryKey: notificationKeys.forAdmin(adminId),
       });
 
-    async function connect() {
-      const token = await getAccessToken().catch(() => null);
-      if (!token || !mounted) return;
+    function connect() {
       socket = io(`${process.env.NEXT_PUBLIC_API_URL}/notifications`, {
-        // Relu à chaque connexion : après une expiration, il faut un jeton neuf
-        auth: (send) =>
-          void getAccessToken()
-            .catch(() => null)
-            .then((current) => send({ token: current })),
+        // Le cookie de session accompagne la connexion
+        withCredentials: true,
         transports: ["websocket"],
         reconnectionAttempts: 5,
         reconnectionDelay: 2000,
@@ -42,7 +36,7 @@ export function useNotifications(adminId: string) {
         connectedAt = Date.now();
         void refresh();
       });
-      // Une coupure décidée par le serveur (jeton échu) ne relance rien d'elle-même.
+      // Une coupure décidée par le serveur (session close) ne relance rien d'elle-même.
       // Cinq coupures rapprochées : le compte est refusé, inutile d'insister.
       socket.on("disconnect", (reason) => {
         if (reason !== "io server disconnect" || !mounted) return;
@@ -57,7 +51,7 @@ export function useNotifications(adminId: string) {
         void refresh();
       });
     }
-    void connect();
+    connect();
 
     return () => {
       mounted = false;

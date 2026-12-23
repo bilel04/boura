@@ -4,13 +4,12 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogTrigger } from "@/components/ui/dialog";
 import { useNotificationCount } from "@/queries/notifications";
 import { Bell } from "lucide-react";
-import { useSession } from "next-auth/react";
+import { useCurrentUser } from "@/lib/session";
 import { useState } from "react";
 import { NotificationPanel } from "./NotificationPanel";
 
 export function NotificationBell() {
-  const { data } = useSession();
-  const admin = data?.user;
+  const { data: admin } = useCurrentUser();
   if (!admin || admin.role !== "ADMIN" || admin.mustChangePassword) return null;
   return <AdminNotificationBell key={admin.id} adminId={admin.id} />;
 }

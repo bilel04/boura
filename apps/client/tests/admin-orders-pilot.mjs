@@ -1,6 +1,5 @@
 // Browser acceptance of the admin pilot, using the workspace's existing Playwright installation.
 import { chromium, expect } from "@playwright/test";
-import { createServer } from "node:http";
 import { mkdir } from "node:fs/promises";
 
 const origin = "http://localhost:3002";
@@ -64,42 +63,34 @@ const listOrders = [
 ];
 let firstPasswordChanged = false;
 let passwordWrites = 0;
-let sessionChecks = 0;
 const firstEmail = "premiere@example.test";
 const floristEmail = "fleuriste@example.test";
-const authApi = createServer(async (req, res) => {
-  function respond(status, json) {
-    res.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(json));
-  }
-
-  if (req.url === "/api/auth/me" && req.method === "GET" && req.headers.authorization === "Bearer first-access") {
-    sessionChecks++;
-    respond(200, { id: "first", mustChangePassword: !firstPasswordChanged });
-    return;
-  }
-  if (req.url !== "/api/auth/login" || req.method !== "POST") {
-    respond(404, { message: "Route inconnue" });
-    return;
-  }
-  let body = "";
-  for await (const chunk of req) body += chunk;
-  const { email, password } = JSON.parse(body);
-  if (password === "rate-limited") {
-    respond(429, { message: "Trop de requêtes" });
-    return;
-  }
-  if (password === "wrong-password") {
-    respond(401, { message: "Identifiants invalides" });
-    return;
-  }
-  const first = email === firstEmail;
-  respond(200, {
-    user: { id: first ? "first" : "test", email, name: "Équipe démo", role: email === floristEmail ? "FLEURISTE" : "ADMIN",
-      mustChangePassword: first && !firstPasswordChanged },
-    accessToken: first ? "first-access" : "test-access", refreshToken: "test-refresh",
-  });
-});
-await new Promise(resolve => authApi.listen(3998, "127.0.0.1", resolve));
+// Fausse connexion : chaque page garde son compte. Le vrai cookie, son origine et sa
+// révocation sont vérifiés par les tests de l'API.
+function fakeAuth() {
+  let user = null;
+  const handle = async route => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname.endsWith("/auth/me")) {
+      if (!user) return route.fulfill({ status: 401, json: { message: "Session expirée" } });
+      return route.fulfill({ json: { ...user, mustChangePassword: user.id === "first" && !firstPasswordChanged } });
+    }
+    if (pathname.endsWith("/auth/logout")) {
+      if (handle.unavailable) return route.fulfill({ status: 503, json: { message: "Service indisponible" } });
+      user = null;
+      return route.fulfill({ json: { message: "Déconnecté" } });
+    }
+    if (!pathname.endsWith("/auth/login")) return route.fallback();
+    const { email, password } = route.request().postDataJSON();
+    if (password === "rate-limited") return route.fulfill({ status: 429, json: { message: "Trop de requêtes" } });
+    if (password === "wrong-password") return route.fulfill({ status: 401, json: { message: "Identifiants invalides" } });
+    const first = email === firstEmail;
+    user = { id: first ? "first" : "test", email, name: "Équipe démo", role: email === floristEmail ? "FLEURISTE" : "ADMIN" };
+    return route.fulfill({ json: { user: { ...user, mustChangePassword: first && !firstPasswordChanged } } });
+  };
+  handle.expire = () => { user = null; };
+  return handle;
+}
 const browser = await chromium.launch();
 // Tout blocage par la politique de sécurité du contenu fait échouer le parcours
 const cspViolations = [];
@@ -473,6 +464,8 @@ try {
     }
     return route.fulfill({ json: data });
   });
+  const pageAuth = fakeAuth();
+  await page.route("**/fixture-api/auth/**", pageAuth);
   await page.goto(origin + "/login");
   await page.locator("#email").fill("admin@example.test");
   await page.locator("#password").fill("Demo-password-123!");
@@ -1515,7 +1508,7 @@ try {
     }
     const body = route.request().postDataJSON();
     passwordWrites++;
-    expect(route.request().headers().authorization).toBe("Bearer first-access");
+    expect(route.request().headers().authorization).toBeUndefined();
     if (body.currentPassword !== "Temporary-123!") {
       return route.fulfill({ status: 400, json: { message: "Mot de passe actuel incorrect" } });
     }
@@ -1523,6 +1516,8 @@ try {
     firstPasswordChanged = true;
     return route.fulfill({ json: { message: "Mot de passe mis à jour" } });
   });
+  const authPageAuth = fakeAuth();
+  await authPage.route("**/fixture-api/auth/**", authPageAuth);
   await authPage.goto(origin + "/orders");
   await authPage.waitForURL("**/login");
   const brand = authPage.getByRole("img", { name: "Boura by Cha", exact: true });
@@ -1601,7 +1596,6 @@ try {
   await save.click();
   await authPage.waitForURL("**/dashboard");
   expect(passwordWrites).toBe(2);
-  expect(sessionChecks).toBe(1);
   await authPage.close();
 
   await page.setViewportSize({ width: 390, height: 844 });
@@ -1747,6 +1741,8 @@ try {
     if (pathname.endsWith("/admin/settings") || pathname.endsWith("/admin/shop-info")) floristSettingsRequests++;
     return route.fulfill({ json: pathname.endsWith("/dashboard/stats") ? stats : [] });
   });
+  const floristAuth = fakeAuth();
+  await florist.route("**/fixture-api/auth/**", floristAuth);
   await florist.goto(origin + "/login");
   await florist.getByLabel("E-mail", { exact: true }).fill(floristEmail);
   await florist.getByLabel("Mot de passe", { exact: true }).fill("Password-123!");
@@ -1759,6 +1755,29 @@ try {
   await expect(florist.getByRole("link", { name: "Retour au tableau de bord" })).toBeVisible();
   expect(floristSettingsRequests).toBe(0);
   await capture(florist, "reglages-acces-refuse.png");
+
+  // Sans réponse de l'API, le cookie reste : la déconnexion ne doit pas faire semblant
+  floristAuth.unavailable = true;
+  await florist.getByRole("button", { name: "logout" }).click();
+  await expect(florist.getByText("Déconnexion impossible", { exact: false })).toBeVisible();
+  await expect(florist).toHaveURL(/\/settings$/);
+  floristAuth.unavailable = false;
+  await florist.getByRole("button", { name: "logout" }).click();
+  await florist.waitForURL("**/login");
+  await florist.goto(origin + "/dashboard");
+  await florist.waitForURL("**/login");
+
+  // Une session fermée par le serveur ramène à la connexion au premier refus
+  await florist.getByLabel("E-mail", { exact: true }).fill(floristEmail);
+  await florist.getByLabel("Mot de passe", { exact: true }).fill("Password-123!");
+  await florist.getByRole("button", { name: "Se connecter" }).click();
+  await florist.waitForURL("**/dashboard");
+  // Attendre les données : le refus doit venir de la requête suivante
+  await expect(florist.getByText("3 de plus qu’hier", { exact: true })).toBeVisible();
+  floristAuth.expire();
+  await florist.route("**/fixture-api/admin/**", route => route.fulfill({ status: 401, json: { message: "Session expirée" } }));
+  await florist.getByRole("link", { name: "Bouquets", exact: true }).click();
+  await florist.waitForURL("**/login");
   await florist.close();
 
   expect(cspViolations).toEqual([]);
@@ -1777,5 +1796,4 @@ try {
   await probe.close();
 } finally {
   await browser.close();
-  authApi.close();
 }
