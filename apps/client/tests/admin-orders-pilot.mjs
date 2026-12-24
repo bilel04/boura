@@ -65,6 +65,7 @@ let firstPasswordChanged = false;
 let passwordWrites = 0;
 const firstEmail = "premiere@example.test";
 const floristEmail = "fleuriste@example.test";
+const courierEmail = "livreur@example.test";
 // Fausse connexion : chaque page garde son compte. Le vrai cookie, son origine et sa
 // révocation sont vérifiés par les tests de l'API.
 function fakeAuth() {
@@ -85,7 +86,7 @@ function fakeAuth() {
     if (password === "rate-limited") return route.fulfill({ status: 429, json: { message: "Trop de requêtes" } });
     if (password === "wrong-password") return route.fulfill({ status: 401, json: { message: "Identifiants invalides" } });
     const first = email === firstEmail;
-    user = { id: first ? "first" : "test", email, name: "Équipe démo", role: email === floristEmail ? "FLEURISTE" : "ADMIN" };
+    user = { id: first ? "first" : "test", email, name: "Équipe démo", role: { [floristEmail]: "FLEURISTE", [courierEmail]: "COURIER" }[email] ?? "ADMIN" };
     return route.fulfill({ json: { user: { ...user, mustChangePassword: first && !firstPasswordChanged } } });
   };
   handle.expire = () => { user = null; };
@@ -151,7 +152,7 @@ try {
   };
   const journal = {
     date: "2026-12-09", totalCollected: 125.5, fullyPaid: 0, partiallyPaid: 125.5, totalOrders: 1,
-    totalRefunded: 10, netCollected: 115.5, netCash: 70,
+    totalRefunded: 10, netCollected: 115.5, netCash: 70, withCouriers: 0, handovers: [],
     cashBoxes: [{ shop: "MIDOUN", cashIn: 80, refunded: 10, netCash: 70 }, { shop: "HOUMT_SOUK", cashIn: 0, refunded: 0, netCash: 0 }],
     refunds: [{ id: "refund", orderId: "pilot", orderNumber: order.orderNumber, customerName: order.customerName,
       amount: 10, reason: "Geste commercial", refundedAt: "2026-12-09T11:00:00Z", voidedAt: null }],
@@ -2320,6 +2321,247 @@ try {
     await save.click();
     await expect(email).toBeFocused();
     await admin.close();
+  }
+
+  // ── C7 : tournées et caisse des livreurs ──
+  {
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis" }).format(new Date());
+    const signIn = async (page, email, landing) => {
+      await page.goto(origin + "/login");
+      await page.getByLabel("E-mail", { exact: true }).fill(email);
+      await page.getByLabel("Mot de passe", { exact: true }).fill("Password-123!");
+      await page.getByRole("button", { name: "Se connecter" }).click();
+      await page.waitForURL(landing);
+    };
+
+    // Le livreur sur son téléphone : une coupure ne perd ni la remise ni l'argent
+    const courier = await openPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
+    const stop = (id, number, extra) => ({
+      id, orderNumber: `BR-7-${number}`, status: "ASSIGNED", date: today, slotStart: "09:00", slotEnd: "12:00",
+      shop: "MIDOUN", cancelled: false, ready: true, blocked: null, name: "Sonia Jlassi", bouquets: 1, amountDue: 68,
+      address: "12 rue des Oliviers", zone: "Midoun", landmark: "Portail bleu", phone: "+21622123456",
+      deliveredTo: null, collected: 0, failureReason: null, closedAt: null, ...extra,
+    });
+    const closed = { address: null, zone: null, landmark: null, phone: null, amountDue: 0 };
+    const stops = [
+      stop("d1", "018"),
+      stop("d2", "021", { name: "Amal Démo", amountDue: 0 }),
+      stop("d3", "014", { ...closed, name: "Ines Démo", cancelled: true }),
+    ];
+    let cashHeld = 0;
+    let offline = false;
+    const sent = [];
+    await courier.route("**/fixture-api/**", route => {
+      const { pathname } = new URL(route.request().url());
+      if (pathname.endsWith("/courier/tour")) return route.fulfill({ json: { date: today, cashHeld, stops } });
+      const action = /\/courier\/deliveries\/(\w+)\/(\w+)$/.exec(pathname);
+      if (!action) return route.fulfill({ status: 403, json: { message: "Accès refusé" } });
+      const [, id, kind] = action;
+      const body = route.request().postDataJSON();
+      sent.push({ id, kind, ...body });
+      if (offline) return route.abort("internetdisconnected");
+      if (id === "d2") {
+        return route.fulfill({ status: 409, json: { message: "La commande a été annulée : ne la remettez pas. La boutique est prévenue." } });
+      }
+      const target = stops.find(entry => entry.id === id);
+      if (kind === "depart") target.status = "OUT";
+      if (kind === "deliver") {
+        Object.assign(target, closed, { status: "DELIVERED", deliveredTo: body.deliveredTo, collected: body.collected, closedAt: body.at });
+        cashHeld += body.collected;
+      }
+      return route.fulfill({ json: target });
+    });
+    await courier.route("**/fixture-api/auth/**", fakeAuth());
+    await signIn(courier, courierEmail, "**/tour");
+    const first = courier.getByRole("article", { name: "Arrêt 018" });
+    await expect(first).toContainText("À encaisser en espèces");
+    await expect(first.getByRole("link", { name: "Appeler" })).toHaveAttribute("href", "tel:+21622123456");
+    await expect(courier.getByRole("article", { name: "Arrêt 014" })).toContainText("Annulée : ne la remettez pas.");
+    await capture(courier, "c7-tournee.png", true);
+    await courier.getByRole("article", { name: "Arrêt 014" }).getByRole("button", { name: "J’ai vu" }).click();
+    await expect(courier.getByRole("article", { name: "Arrêt 014" })).toHaveCount(0);
+    await first.getByRole("button", { name: "Je pars" }).click();
+    await first.getByRole("button", { name: "Remis à…" }).click();
+    await first.getByRole("button", { name: "Confirmer la remise" }).click();
+    await expect(first.getByText("Indiquez qui a reçu le bouquet")).toBeVisible();
+    await expect(first.getByText("Cochez la somme reçue")).toBeVisible();
+    offline = true;
+    await first.getByLabel("Remis à").fill("Sonia Jlassi");
+    await first.getByLabel(/J’ai reçu/).check();
+    await first.getByRole("button", { name: "Confirmer la remise" }).click();
+    await expect(courier.getByText("Hors ligne", { exact: true })).toBeVisible();
+    await expect(courier.getByRole("status").filter({ hasText: "En attente d’envoi : la remise de la n° 018" })).toBeVisible();
+    await expect(first).toContainText("Remis à Sonia Jlassi");
+    await expect(courier.getByText("À remettre à la boutique")).toBeVisible();
+    await capture(courier, "c7-hors-ligne.png", true);
+    // La page rechargée garde la remise, et la renvoie avec le même identifiant
+    await courier.reload();
+    await expect(first).toContainText("Remis à Sonia Jlassi");
+    offline = false;
+    await courier.evaluate(() => window.dispatchEvent(new Event("online")));
+    await expect(courier.getByRole("status").filter({ hasText: "En attente d’envoi" })).toHaveCount(0);
+    const deliveries = sent.filter(entry => entry.id === "d1" && entry.kind === "deliver");
+    expect(deliveries.length).toBeGreaterThan(1);
+    expect(new Set(deliveries.map(entry => entry.actionId)).size).toBe(1);
+    expect(deliveries.at(-1)).toMatchObject({ deliveredTo: "Sonia Jlassi", collected: 68 });
+    expect(cashHeld).toBe(68);
+    const second = courier.getByRole("article", { name: "Arrêt 021" });
+    // Départ et remise faits hors ligne sur une commande annulée entre-temps
+    offline = true;
+    await second.getByRole("button", { name: "Je pars" }).click();
+    await second.getByRole("button", { name: "Remis à…" }).click();
+    await second.getByLabel("Remis à").fill("Amal");
+    await second.getByRole("button", { name: "Confirmer la remise" }).click();
+    offline = false;
+    await courier.evaluate(() => window.dispatchEvent(new Event("online")));
+    const refusal = courier.getByRole("alert").filter({ hasText: "Refusé : la remise de la n° 021" });
+    await expect(refusal).toContainText("annulée");
+    // La remise est envoyée malgré le départ refusé : la boutique en est prévenue
+    expect(sent.filter(entry => entry.id === "d2" && entry.kind === "deliver").length).toBeGreaterThan(0);
+    await refusal.getByRole("button", { name: "J’ai vu" }).click();
+    await expect(refusal).toHaveCount(0);
+    // Un livreur n'a que sa tournée
+    await courier.goto(origin + "/cash");
+    await courier.waitForURL("**/tour");
+    await courier.close();
+
+    // Affectation : cocher, ordonner, enregistrer d'un seul geste
+    const boss = await openPage({ viewport: { width: 1440, height: 1000 } });
+    const entry = (id, number, extra) => ({
+      id, orderNumber: `BR-7-${number}`, slotStart: "09:00", name: "Sonia Jlassi", zone: "Midoun", bouquets: 1,
+      amountDue: 68, isGift: false, status: "READY", delivery: null, ...extra,
+    });
+    const orders = [entry("o18", "018"), entry("o21", "021", { name: "Amal Démo", amountDue: 0, status: "PREPARING" })];
+    const saved = [];
+    const handovers = [];
+    let owed = 143;
+    let stale = true;
+    let loadFails = true;
+    let paymentId = "p1";
+    let moreMoney = true;
+    const couriers = [{ id: "karim", name: "Karim", accessEndsOn: null, available: true }];
+    const account = { id: "karim", email: "karim@example.test", name: "Karim", role: "COURIER", shop: "MIDOUN", isActive: true, mustChangePassword: false, createdAt: "2026-12-01T09:00:00Z" };
+    await boss.route("**/fixture-api/**", route => {
+      const { pathname, searchParams } = new URL(route.request().url());
+      const method = route.request().method();
+      if (pathname.endsWith("/admin/tours")) {
+        if (method === "PUT") {
+          const dto = route.request().postDataJSON();
+          saved.push(dto);
+          dto.orderIds.forEach((id, position) => {
+            orders.find(order => order.id === id).delivery = {
+              id: `d-${id}`, courierId: dto.courierId, courierName: "Karim", status: "ASSIGNED", position,
+              failureReason: null, failureNote: null, closedAt: null,
+            };
+          });
+        }
+        return route.fulfill({ json: {
+          date: searchParams.get("date") ?? today, shop: "MIDOUN", couriers, orders, slots: [{ start: "09:00", end: "12:00" }],
+        } });
+      }
+      if (pathname.endsWith("/admin/tours/couriers/karim/load")) {
+        return loadFails
+          ? route.fulfill({ status: 500, json: { message: "Panne" } })
+          : route.fulfill({ json: { pendingDeliveries: 2, cashHeld: owed } });
+      }
+      if (pathname.endsWith("/admin/cash-handovers/pending")) {
+        return route.fulfill({ json: owed ? [{ courierId: "karim", courierName: "Karim", total: owed, payments: [
+          { id: paymentId, orderId: "o18", orderNumber: "BR-7-018", amount: owed, paidAt: `${today}T08:42:00Z` },
+        ] }] : [] });
+      }
+      if (pathname.endsWith("/admin/cash-handovers")) {
+        const dto = route.request().postDataJSON();
+        handovers.push(dto);
+        if (stale) {
+          stale = false;
+          owed = 211;
+          return route.fulfill({ status: 409, json: { message: "Le total a changé : un encaissement a été ajouté ou la remise est déjà enregistrée" } });
+        }
+        // Une première remise passe, et la même somme est aussitôt encaissée de nouveau
+        if (moreMoney) {
+          moreMoney = false;
+          paymentId = "p2";
+        } else owed = 0;
+        return route.fulfill({ json: {} });
+      }
+      if (pathname.endsWith("/daily-payments")) {
+        return route.fulfill({ json: {
+          date: today, totalCollected: 143, fullyPaid: 143, partiallyPaid: 0, totalOrders: 0, totalRefunded: 0,
+          netCollected: 143, netCash: 0, withCouriers: owed, cashBoxes: [], refunds: [], orders: [], handovers: [],
+        } });
+      }
+      if (pathname.endsWith("/admin/users")) return route.fulfill({ json: [account] });
+      return route.fulfill({ json: [] });
+    });
+    await boss.route("**/fixture-api/auth/**", fakeAuth());
+    await signIn(boss, "gerant@example.test", "**/dashboard");
+    await boss.goto(origin + "/tours");
+    const free = boss.getByRole("region", { name: "À affecter" });
+    const tour = boss.getByRole("region", { name: "Tournée" });
+    await free.getByLabel(/n° 018/).check();
+    await free.getByLabel(/n° 021/).check();
+    await tour.getByRole("button", { name: "Monter la n° 021" }).click();
+    await capture(boss, "c7-affectation.png", true);
+    await tour.getByRole("button", { name: "Affecter à Karim" }).click();
+    await expect(boss.getByText("Tournée enregistrée")).toBeVisible();
+    expect(saved).toEqual([{ courierId: "karim", date: today, shop: "MIDOUN", slotStart: "09:00", orderIds: ["o21", "o18"], previous: [] }]);
+    await expect(tour.getByRole("list", { name: "Arrêts" }).getByRole("listitem")).toHaveCount(2);
+
+    // Un livreur qui ne peut plus répondre : sa commande se reprend d'ici
+    orders[0].delivery = { ...orders[0].delivery, courierId: "ex", courierName: "Yassine", status: "OUT", stranded: true };
+    await boss.reload();
+    await expect(free).toContainText("Chez Yassine, qui ne peut plus répondre");
+    await free.getByLabel(/n° 018/).check();
+    await expect(tour.getByRole("button", { name: "Affecter à Karim" })).toBeEnabled();
+
+    // Caisse : l'écart s'explique, et un total périmé est refusé
+    await boss.goto(origin + "/cash");
+    const handover = boss.getByRole("article", { name: "Remise de Karim" });
+    const counted = handover.getByLabel("Montant compté (TND)");
+    const record = handover.getByRole("button", { name: "Enregistrer la remise" });
+    await record.click();
+    await expect(handover.getByText("Saisissez le montant compté")).toBeVisible();
+    await counted.fill("138,000");
+    await record.click();
+    await expect(handover.getByText("Expliquez l’écart")).toBeVisible();
+    await handover.getByLabel("Note sur l’écart").fill("Billet manquant");
+    await capture(boss, "c7-remise.png", true);
+    await record.click();
+    const confirm = boss.getByRole("dialog", { name: "Enregistrer la remise ?" });
+    await expect(confirm).toContainText("138,000");
+    await confirm.getByRole("button", { name: "Enregistrer" }).click();
+    await expect(handover.getByRole("alert").filter({ hasText: "Le total a changé" }).first()).toBeVisible();
+    await expect(handover).toContainText("211,000");
+    await counted.fill("211");
+    await record.click();
+    await confirm.getByRole("button", { name: "Enregistrer" }).click();
+    await expect(counted).toHaveValue("");
+    // Même montant, autres sommes : c'est une autre remise
+    await counted.fill("211");
+    await record.click();
+    await confirm.getByRole("button", { name: "Enregistrer" }).click();
+    await expect(boss.getByText("Tout est rentré")).toBeVisible();
+    expect(handovers[1].requestId).not.toBe(handovers[2].requestId);
+    handovers.pop();
+    expect(handovers.map(({ expectedAmount, countedAmount, note }) => [expectedAmount, countedAmount, note])).toEqual([
+      [143, 138, "Billet manquant"], [211, 211, undefined],
+    ]);
+    expect(handovers[0].requestId).not.toBe(handovers[1].requestId);
+
+    // Couper un livreur : une lecture en panne ne vaut pas « rien chez lui »
+    owed = 143;
+    await boss.goto(origin + "/team");
+    await boss.getByRole("button", { name: "Ouvrir le compte de Karim" }).click();
+    const sheet = boss.getByRole("dialog", { name: "Karim" });
+    await sheet.getByRole("button", { name: "Couper l’accès" }).click();
+    await expect(sheet.getByText("Impossible de vérifier ses livraisons et son argent.")).toBeVisible();
+    loadFails = false;
+    await sheet.getByRole("button", { name: "Garder l’accès" }).click();
+    await sheet.getByRole("button", { name: "Couper l’accès" }).click();
+    await expect(sheet).toContainText("2 livraisons à faire et 143,000");
+    await expect(sheet.getByRole("button", { name: "Couper quand même" })).toBeVisible();
+    await capture(boss, "c7-coupure.png");
+    await boss.close();
   }
 
   expect(cspViolations).toEqual([]);

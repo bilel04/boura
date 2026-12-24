@@ -8,6 +8,8 @@ import { Index,
   CreateDateColumn,
 } from 'typeorm';
 import { Order } from './order.entity';
+import { CashHandover } from '../../payments/entities/cash-handover.entity';
+import { User } from '../../users/entities/user.entity';
 import { PaymentStatus } from '../enums/payment-status.enum';
 import { decimalTransformer } from '../../common/decimal.transformer';
 
@@ -28,6 +30,7 @@ export enum PaymentType {
 @Entity('order_payments')
 @Index('IDX_order_payments_order_id', ['orderId'])
 @Index('IDX_order_payments_paid_at', ['paidAt'])
+@Index('IDX_order_payments_with_courier', ['courierId'], { where: '"courier_id" IS NOT NULL AND "handover_id" IS NULL' })
 export class OrderPayment {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
@@ -81,6 +84,21 @@ export class OrderPayment {
   /** La caisse où l'argent est entré. */
   @Column({ type: 'varchar', length: 20, default: Shop.MIDOUN })
   shop!: Shop;
+
+  /** Encaissé par un livreur : l'argent est chez lui jusqu'à la remise de caisse. */
+  @Column({ type: 'uuid', name: 'courier_id', nullable: true })
+  courierId?: string | null;
+
+  @ManyToOne(() => User, { nullable: true })
+  @JoinColumn({ name: 'courier_id' })
+  courier?: User;
+
+  @Column({ type: 'uuid', name: 'handover_id', nullable: true })
+  handoverId?: string | null;
+
+  @ManyToOne(() => CashHandover, { nullable: true })
+  @JoinColumn({ name: 'handover_id' })
+  handover?: CashHandover;
 
   /** Qui a saisi l'encaissement ; vide pour l'historique. */
   @Column({ type: 'uuid', name: 'created_by', nullable: true })

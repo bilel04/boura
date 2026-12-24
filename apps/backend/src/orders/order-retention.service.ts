@@ -38,6 +38,15 @@ export class OrderRetentionService implements OnApplicationBootstrap, OnModuleDe
               OR delivery_address IS NOT NULL OR delivery_notes IS NOT NULL)`,
       [RECIPIENT_RETENTION_DAYS],
     );
+    // La personne qui a ouvert la porte non plus n'a rien demandé
+    await this.dataSource.query(
+      `UPDATE deliveries d
+       SET delivered_to = NULL, failure_note = NULL
+       FROM orders o
+       WHERE o.id = d.order_id AND o.closed_at < (now() AT TIME ZONE 'UTC') - make_interval(days => $1)
+         AND (d.delivered_to IS NOT NULL OR d.failure_note IS NOT NULL)`,
+      [RECIPIENT_RETENTION_DAYS],
+    );
     // L'expéditeur d'un mandat n'est pas toujours l'acheteur : même délai
     await this.dataSource.query(
       `UPDATE money_transfers t

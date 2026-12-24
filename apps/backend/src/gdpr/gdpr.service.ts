@@ -1,4 +1,5 @@
 import { MoneyTransfer } from '../payments/entities/money-transfer.entity';
+import { Delivery } from '../deliveries/entities/delivery.entity';
 import { Injectable, OnModuleInit, UnauthorizedException } from '@nestjs/common';
 import { primaryOrigin } from '../common/origins';
 import { ConfigService } from '@nestjs/config';
@@ -103,6 +104,11 @@ export class GdprService implements OnModuleInit {
       order: { createdAt: 'ASC' },
     });
 
+    const deliveries = await this.orderRepository.manager.find(Delivery, {
+      where: { orderId: In(orders.map((order) => order.id)) },
+      order: { createdAt: 'ASC' },
+    });
+
     return {
       exportedAt: new Date().toISOString(),
       email,
@@ -123,6 +129,7 @@ export class GdprService implements OnModuleInit {
           time: order.deliveryTime ?? null,
           notes: order.deliveryNotes ?? null,
           zone: order.deliveryZone ?? null,
+          receivedBy: deliveries.find((delivery) => delivery.orderId === order.id && delivery.deliveredTo)?.deliveredTo ?? null,
         },
         gift: order.isGift
           ? {

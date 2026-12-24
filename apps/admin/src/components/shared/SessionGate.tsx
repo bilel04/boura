@@ -14,8 +14,9 @@ function redirectFor(user: CurrentUser | null, pathname: string): string | null 
   if (!user) return onLogin ? null : "/login";
   if (user.mustChangePassword) return onChangePassword ? null : "/change-password";
   if (onLogin || onChangePassword) return homeFor(user.role);
-  // L'API refuse tout le reste à une fleuriste : autant ne pas y aller
-  return user.role === "ADMIN" || pathname === "/workshop" ? null : "/workshop";
+  // L'API refuse tout le reste à une fleuriste et à un livreur : autant ne pas y aller
+  const home = homeFor(user.role);
+  return user.role === "ADMIN" || pathname === home ? null : home;
 }
 
 /**

@@ -229,6 +229,7 @@ function PaymentRow({ payment }: { payment: OrderPayment }) {
         <p className="font-medium">
           {payment.paymentType === "DEPOSIT" ? "Acompte" : "Paiement"} ·{" "}
           {PAYMENT_METHOD_LABELS[payment.paymentMethod]}
+          {payment.courierId && (payment.handoverId ? " · reçu par le livreur" : " · chez le livreur")}
         </p>
         <p className="text-xs text-muted-foreground">
           {formatDate(payment.paidAt, "d MMM yyyy · HH:mm")}

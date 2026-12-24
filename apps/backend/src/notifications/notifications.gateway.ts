@@ -19,6 +19,13 @@ import { SessionsService } from '../auth/sessions.service';
 const ADMINS_ROOM = 'admins';
 // Les fleuristes : des signaux sans donnée, jamais les alertes
 const WORKSHOP_ROOM = 'workshop';
+// Les livreurs : le même genre de signal, sur leur propre canal
+const COURIERS_ROOM = 'couriers';
+const ROOMS: Record<Role, string> = {
+  [Role.ADMIN]: ADMINS_ROOM,
+  [Role.FLEURISTE]: WORKSHOP_ROOM,
+  [Role.COURIER]: COURIERS_ROOM,
+};
 // Au-delà, `setTimeout` se déclenche aussitôt
 const MAX_TIMER_MS = 2 ** 31 - 1;
 
@@ -61,8 +68,7 @@ export class NotificationsGateway
       const data = await this.authenticate(client);
       // Stocker l'identité sur le socket pour usage ultérieur
       Object.assign(client.data, data);
-      const room = data.role === Role.ADMIN ? ADMINS_ROOM : WORKSHOP_ROOM;
-      await client.join([room, userRoom(data.adminId), sessionRoom(data.sessionId)]);
+      await client.join([ROOMS[data.role], userRoom(data.adminId), sessionRoom(data.sessionId)]);
       this.logger.log(`Compte connecté : ${data.adminId} (${client.id})`);
     } catch (err) {
       this.logger.warn(`Connexion rejetée : ${(err as Error).message}`);
@@ -106,9 +112,12 @@ export class NotificationsGateway
     await this.broadcast([ADMINS_ROOM], [Role.ADMIN], event, data);
   }
 
-  /** L'écran de l'atelier relit ses commandes. */
+  /** Les écrans de l'atelier et des tournées relisent leurs commandes. */
   async broadcastWorkshopChanged(): Promise<void> {
-    await this.broadcast([ADMINS_ROOM, WORKSHOP_ROOM], [Role.ADMIN, Role.FLEURISTE], 'workshop:changed');
+    await Promise.all([
+      this.broadcast([ADMINS_ROOM, WORKSHOP_ROOM], [Role.ADMIN, Role.FLEURISTE], 'workshop:changed'),
+      this.broadcast([COURIERS_ROOM], [Role.COURIER], 'tours:changed'),
+    ]);
   }
 
   private async broadcast(rooms: string[], roles: Role[], event: string, data?: Notification): Promise<void> {

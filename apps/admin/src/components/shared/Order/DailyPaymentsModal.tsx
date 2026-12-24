@@ -42,6 +42,7 @@ function PaymentJournal({ data }: { data: DailyPaymentsSummary }) {
           { label: "Remboursé", amount: formatPrice(data.totalRefunded) },
           { label: "Net", amount: formatPrice(data.netCollected) },
           { label: "Net en espèces", amount: formatPrice(data.netCash) },
+          { label: "Chez les livreurs", amount: formatPrice(data.withCouriers) },
           {
             label: "Commandes payées",
             amount: formatPrice(data.fullyPaid),
@@ -82,6 +83,22 @@ function PaymentJournal({ data }: { data: DailyPaymentsSummary }) {
           </li>
         ))}
       </ul>
+      {data.handovers.length > 0 && (
+        <ul aria-label="Remises des livreurs" className="divide-y rounded-xl border bg-card">
+          {data.handovers.map((handover) => (
+            <li key={handover.id} className="flex items-start justify-between gap-3 px-3 py-2">
+              <span className="min-w-0">
+                <span className="block break-words font-medium">Remise de {handover.courierName}</span>
+                <span className="block break-words text-xs text-muted-foreground">
+                  {receiptTime.format(new Date(handover.receivedAt))} · caisse {SHOP_LABELS[handover.shop]} · reçu par {handover.receivedByName}
+                  {handover.gap !== 0 && ` · écart ${formatPrice(handover.gap)} : ${handover.note}`}
+                </span>
+              </span>
+              <span className="self-center whitespace-nowrap font-semibold tabular-nums">{formatPrice(handover.countedAmount)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
       {receipts.length === 0 ? (
         <p className="rounded-xl border bg-card p-6 text-center">
           Aucun paiement enregistré pour cette journée.
@@ -116,7 +133,8 @@ function PaymentJournal({ data }: { data: DailyPaymentsSummary }) {
               </Link>
               <span className="col-start-1 row-start-3 text-xs text-muted-foreground sm:col-start-3 sm:row-start-1 sm:text-sm">
                 {payment.paymentType === "DEPOSIT" ? "Acompte" : "Paiement"} ·{" "}
-                {PAYMENT_METHOD_LABELS[payment.paymentMethod]} · {SHOP_LABELS[payment.shop]}
+                {PAYMENT_METHOD_LABELS[payment.paymentMethod]} ·{" "}
+                {payment.courierName ? `reçu par ${payment.courierName}` : SHOP_LABELS[payment.shop]}
               </span>
               <span className="col-start-2 row-start-1 self-center whitespace-nowrap text-right font-semibold tabular-nums sm:col-start-4">
                 {formatPrice(payment.amount)}

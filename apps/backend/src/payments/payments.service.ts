@@ -7,7 +7,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, DeepPartial, EntityManager, Repository } from 'typeorm';
+import { DataSource, DeepPartial, EntityManager, In, Repository } from 'typeorm';
 import {
   OrderPayment,
   PaymentMethod,
@@ -288,6 +288,36 @@ export class PaymentsService {
     });
     if (status === PaymentStatus.PAID) await confirmPaidOrder(manager, order.id, userId);
     return payment;
+  }
+
+  // ─── Livreurs ────────────────────────────────────────────────────────────────
+
+  /**
+   * Le solde exact, reçu à la porte : il reste chez le livreur jusqu'à sa remise.
+   * La commande est déjà verrouillée, et le montant vérifié par l'appelant.
+   */
+  async collectByCourier(manager: EntityManager, order: Order, amountCents: number, courierId: string): Promise<void> {
+    await this.write(manager, {
+      orderId: order.id,
+      // La caisse ne sera connue qu'à la remise : le journal ne compte pas cette ligne
+      shop: order.shop,
+      amount: amountCents / 100,
+      discountAmount: 0,
+      paymentMethod: PaymentMethod.CASH,
+      paymentType: PaymentType.PAYMENT,
+      paymentStatus: PaymentStatus.PAID,
+      courierId,
+      createdBy: courierId,
+    });
+    await manager.update(Order, order.id, {
+      paidAmount: (cents(order.paidAmount) + amountCents) / 100,
+      paymentStatus: PaymentStatus.PAID,
+    });
+  }
+
+  /** Les reçus que solde une remise de caisse. */
+  async settle(manager: EntityManager, paymentIds: string[], handoverId: string): Promise<void> {
+    await manager.update(OrderPayment, { id: In(paymentIds) }, { handoverId });
   }
 
   // ─── Rembourser ──────────────────────────────────────────────────────────────

@@ -1,13 +1,16 @@
 import { SHOPS } from '../common/shop';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { shopDay, utcStartOfShopDaySql } from '../common/shop-day';
 import { OrderPayment, PaymentMethod, PaymentType } from '../orders/entities/order-payment.entity';
 import { OrderRefund } from '../orders/entities/order-refund.entity';
 import { Order, OrderStatus } from '../orders/entities/order.entity';
 import { PaymentStatus } from '../orders/enums/payment-status.enum';
 import { toRefundDto } from './to-refund-dto';
+import { User } from '../users/entities/user.entity';
+import { CashHandover } from './entities/cash-handover.entity';
+import { toHandoverDto } from './handovers.service';
 import { DailyPaymentItemDto, DailyPaymentsSummaryDto } from './dto/daily-payment.dto';
 
 /** Ce qui a été encaissé un jour donné, à l'heure de la boutique. Lecture seule. */
@@ -39,6 +42,8 @@ export class CashJournalService {
     const payments = await this.orderPaymentsRepository
       .createQueryBuilder('payment')
       .innerJoinAndSelect('payment.order', 'order')
+      .leftJoin('payment.courier', 'courier')
+      .addSelect(['courier.id', 'courier.name'])
       .where(`payment.paid_at >= ${utcStartOfShopDaySql(':shopDate')}`, { shopDate: dateStr })
       .andWhere(`payment.paid_at < ${utcStartOfShopDaySql('CAST(:shopDate AS date) + 1')}`)
       .orderBy('payment.paid_at', 'DESC')
@@ -131,6 +136,8 @@ export class CashJournalService {
           paymentStatus: p.paymentStatus,
           notes: p.notes,
           paidAt: p.paidAt,
+          courierName: p.courier?.name ?? null,
+          handedOver: p.courierId ? !!p.handoverId : null,
         })),
       });
     }
@@ -158,27 +165,42 @@ export class CashJournalService {
     const refundedCents = refunds
       .filter((refund) => !refund.voidedAt)
       .reduce((sum, refund) => sum + Math.round(refund.amount * 100), 0);
-    const cashInCents = payments
-      // Un mandat est retiré en espèces à l'agence
-      .filter((payment) => CASH_METHODS.includes(payment.paymentMethod))
-      .reduce((sum, p) => sum + Math.round(p.amount * 100) - Math.round((p.discountAmount ?? 0) * 100), 0);
+    // Ce qu'un livreur encaisse n'entre dans aucune caisse : sa remise, elle, y entre
+    const handovers = await this.refundsRepository.manager
+      .createQueryBuilder(CashHandover, 'handover')
+      .where(`handover.received_at >= ${utcStartOfShopDaySql(':shopDate')}`, { shopDate: dateStr })
+      .andWhere(`handover.received_at < ${utcStartOfShopDaySql('CAST(:shopDate AS date) + 1')}`)
+      .orderBy('handover.received_at', 'DESC')
+      .getMany();
+    const people = handovers.flatMap((handover) => [handover.courierId, handover.receivedBy]);
+    const users = people.length
+      ? await this.refundsRepository.manager.find(User, { where: { id: In(people) }, select: { id: true, name: true } })
+      : [];
+    const names = new Map(users.map((user) => [user.id, user.name]));
 
     const cashBoxes = SHOPS.map((shop) => {
       const cashIn = payments
-        .filter((payment) => payment.shop === shop && CASH_METHODS.includes(payment.paymentMethod))
-        .reduce((sum, p) => sum + Math.round(p.amount * 100) - Math.round((p.discountAmount ?? 0) * 100), 0);
+        // Un mandat est retiré en espèces à l'agence
+        .filter((payment) => !payment.courierId && payment.shop === shop && CASH_METHODS.includes(payment.paymentMethod))
+        .reduce((sum, p) => sum + Math.round(p.amount * 100) - Math.round((p.discountAmount ?? 0) * 100), 0)
+        + handovers
+          .filter((handover) => handover.shop === shop)
+          .reduce((sum, handover) => sum + Math.round(handover.countedAmount * 100), 0);
       const refunded = refunds
         .filter((refund) => refund.shop === shop && !refund.voidedAt)
         .reduce((sum, refund) => sum + Math.round(refund.amount * 100), 0);
       // Une caisse peut finir négative : le remboursement sort parfois de l'autre boutique
       return { shop, cashIn: cashIn / 100, refunded: refunded / 100, netCash: (cashIn - refunded) / 100 };
     });
+    const netCashCents = cashBoxes.reduce((sum, box) => sum + Math.round(box.netCash * 100), 0);
 
     const result: DailyPaymentsSummaryDto = {
       cashBoxes,
       totalRefunded: refundedCents / 100,
       netCollected: (fullyPaid + partiallyPaid - refundedCents) / 100,
-      netCash: (cashInCents - refundedCents) / 100,
+      netCash: netCashCents / 100,
+      withCouriers: await this.withCouriers(dateStr),
+      handovers: handovers.map((handover) => toHandoverDto(handover, names)),
       refunds: refunds.map((refund) => ({
         ...toRefundDto(refund),
         orderNumber: refund.order.orderNumber,
@@ -193,5 +215,19 @@ export class CashJournalService {
     };
 
     return result;
+  }
+
+  /** Espèces encaissées par les livreurs et pas encore remises à la fin de ce jour. */
+  private async withCouriers(date: string): Promise<number> {
+    const end = utcStartOfShopDaySql('CAST($1 AS date) + 1');
+    const [row] = await this.refundsRepository.manager.query<{ total: string }[]>(
+      `SELECT COALESCE(SUM(p.amount - COALESCE(p.discount_amount, 0)), 0) AS total
+       FROM order_payments p
+       LEFT JOIN cash_handovers h ON h.id = p.handover_id
+       WHERE p.courier_id IS NOT NULL AND p.paid_at < ${end}
+         AND (h.id IS NULL OR h.received_at >= ${end})`,
+      [date],
+    );
+    return Number(row.total);
   }
 }
