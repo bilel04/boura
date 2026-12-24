@@ -1,43 +1,56 @@
-# Plan d'implémentation des maquettes
+# Plan de développement
 
-Rédigé le 24 décembre 2026. Complète la [spec du lot 3](spec-lot3-commande.md) : elle dit **ce que** fait l'application, ce plan dit **dans quel ordre** les maquettes y entrent et ce que l'API doit gagner pour elles.
+Mis à jour le 24 décembre 2026. Ce plan réunit les quatre lots d'origine et les maquettes du 23 décembre : il dit ce qui est fait, ce qui reste et dans quel ordre. Le détail d'une tâche reste dans la spec de son lot ; pour C5 à C9, ce plan s'y ajoute et l'emporte en cas d'écart.
 
-Sources : les planches LS0 à LS8 du canvas « Boura Admin » et leurs cinq documents, comparés au code de `feat/lot3-c4`.
+Sources : specs [lot 1](spec-lot1-mise-en-ligne.md), [lot 2](spec-lot2-socle.md) et [lot 3](spec-lot3-commande.md) ; planches LS0 à LS8 du canvas « Boura Admin » et leurs cinq documents, comparés au code de `feat/lot3-c4`.
 
 ## 1. Vue d'ensemble
 
-| Étape | Contenu | Maquettes | Spec | Taille | Dépend de |
-|---|---|---|---|---|---|
-| M0 | Correctifs préalables | — | — | Petite | PR 92 fusionnée |
-| M1 | Tunnel de commande et suivi | B1, B2 | C5, début de C8 | Grande | M0, D1, D2 |
-| M2 | Fiche commande de l'admin | A1, A2, A3, A7, A8 | — | Moyenne | M0 |
-| M3 | Atelier et équipe | B3, B7 | C6, fin de C7 | Grande | M0, D1, D3, D4 |
-| M4 | Tournées et caisse des livreurs | B4, B5, B6 | C7 | Grande | M2, M3, D2 |
-| M5 | Messages au client | B8 | C8 | Moyenne | M1, M2, M4, D5 |
-| M6 | Réglages et page Livraison | A4, A5, A6, A9, A10 | — | Moyenne | M0, D6, D7 |
-| M7 | Ouverture | — | C9 | Moyenne | M1 à M5, et A10 |
+| Lot | Contenu | État |
+|---|---|---|
+| 1. Mettre la vitrine en ligne | T1 à T10 | Code fusionné. Reste la mise en ligne elle-même, selon [mise-en-ligne.md](mise-en-ligne.md) |
+| 2. Refaire le socle | S1 à S7 | Terminé |
+| 3. Refaire la commande, puis l'ouvrir | C1 à C12 | **En cours** : C1 à C3 fusionnées, C4 en pull request, huit tâches à faire |
+| 4. Développer les ventes | V1 à V7 | À faire, ni spec ni maquette |
 
-Une branche et une pull request par étape.
+**Attention aux numéros.** Claude Design a rangé ses maquettes en « lots 1 à 5 ». Ce ne sont pas ceux du projet : ces cinq groupes entrent tous dans le **lot 3**.
+
+### Ce qui reste du lot 3, dans l'ordre
+
+C5 à C9 viennent de la spec. C10 à C12 viennent des maquettes et des vérifications du code.
+
+| Ordre | Tâche | Contenu | Maquettes (groupe Claude Design) | Taille | Dépend de |
+|---|---|---|---|---|---|
+| 1 | C10 | Correctifs préalables | — | Petite | C4 fusionnée |
+| 2 | C5 | Tunnel de commande et suivi | B1, B2 (1) | Grande | C10, D1, D2 |
+| 3 | C11 | Fiche commande de l'admin | A1, A2, A3, A7, A8 (4) | Moyenne | C10 |
+| 4 | C6 | Atelier et équipe | B3 (2), B7 (5) | Grande | C10, D1, D3, D4 |
+| 5 | C7 | Tournées et caisse des livreurs | B4, B5, B6 (3) | Grande | C11, C6, D2 |
+| 6 | C8 | Messages au client | B8 (5) | Moyenne | C5, C11, C7, D5 |
+| 7 | C12 | Réglages et page Livraison | A4, A5, A6, A9, A10 (4) | Moyenne | C10, D6, D7 |
+| 8 | C9 | Ouverture | — | Moyenne | C5 à C8, C11, et A10 |
+
+Une branche et une pull request par tâche.
 
 **Pourquoi cet ordre**
-- M1 passe en premier : sans tunnel, rien n'entre dans le reste de la chaîne.
-- M2 vient avant M4 et M5 : l'affectation et le bouton WhatsApp s'ajoutent à la nouvelle carte de la fiche commande.
-- L'écran Équipe (B7) avance de C7 à M3 : l'atelier ne sert à rien si l'on ne peut pas créer le compte de la fleuriste. Le rôle Livreur s'y ajoute en M4.
-- M6 améliore des écrans qui fonctionnent déjà. Si le temps manque, il passe après l'ouverture, **sauf A10**, dont les textes engagent la boutique.
+- C5 passe tôt : sans tunnel, rien n'entre dans le reste de la chaîne.
+- C11 vient avant C7 et C8 : l'affectation et le bouton WhatsApp s'ajoutent à la nouvelle carte de la fiche commande.
+- L'écran Équipe (B7) avance de C7 à C6 : l'atelier ne sert à rien si l'on ne peut pas créer le compte de la fleuriste. Le rôle Livreur s'y ajoute en C7.
+- C12 améliore des écrans qui fonctionnent déjà. Si le temps manque, elle passe après l'ouverture, **sauf A10**, dont les textes engagent la boutique.
 
-## 2. Décisions à prendre
+## 2. Décisions à prendre pour le lot 3
 
 | # | Question | Proposition | Bloque |
 |---|---|---|---|
-| D1 | Tout est préparé au même endroit. Combien de temps faut-il pour porter un bouquet à Houmt Souk ? Les maquettes n'en tiennent pas compte. | Un réglage « transport vers Houmt Souk », ajouté au délai de préparation et retiré de l'heure limite de l'atelier. | M1, M3 |
-| D2 | La boutique de Houmt Souk encaisse-t-elle ? Le suivi propose d'y payer, mais le journal ne connaît qu'une caisse. | Si oui, noter la boutique sur chaque encaissement et chaque remise, dès M1. Sinon, écrire « à la boutique de Midoun ». | M1, M4 |
-| D3 | Quelle note la fleuriste voit-elle ? La maquette montre la note interne, qui peut contenir un téléphone ou un montant. | Un champ séparé « Consigne pour l'atelier ». La note interne reste réservée à l'admin. | M3 |
-| D4 | Format et imprimante des cartes ? | A6 à défaut, sur une imprimante ordinaire. | M3 (impression) |
-| D5 | Prévenir le client quand sa commande change de créneau ? Rien ne part aujourd'hui, sauf si l'échéance de paiement avance. | Oui, un message : la date est une promesse. L'appel reste conseillé pour le jour même. | M5 |
+| D1 | Tout est préparé au même endroit. Combien de temps faut-il pour porter un bouquet à Houmt Souk ? Les maquettes n'en tiennent pas compte. | Un réglage « transport vers Houmt Souk », ajouté au délai de préparation et retiré de l'heure limite de l'atelier. | C5, C6 |
+| D2 | La boutique de Houmt Souk encaisse-t-elle ? Le suivi propose d'y payer, mais le journal ne connaît qu'une caisse. | Si oui, noter la boutique sur chaque encaissement et chaque remise, dès C5. Sinon, écrire « à la boutique de Midoun ». | C5, C7 |
+| D3 | Quelle note la fleuriste voit-elle ? La maquette montre la note interne, qui peut contenir un téléphone ou un montant. | Un champ séparé « Consigne pour l'atelier ». La note interne reste réservée à l'admin. | C6 |
+| D4 | Format et imprimante des cartes ? | A6 à défaut, sur une imprimante ordinaire. | C6 (impression) |
+| D5 | Prévenir le client quand sa commande change de créneau ? Rien ne part aujourd'hui, sauf si l'échéance de paiement avance. | Oui, un message : la date est une promesse. L'appel reste conseillé pour le jour même. | C8 |
 | D6 | La page Livraison annonce des frais de seconde présentation, sans montant ; la tournée n'en prévoit pas. | Retirer la mention tant qu'aucun montant n'est fixé. | A10 |
 | D7 | La page cite Aghir et Sidi Mahrez, absents des zones tarifées de la maquette. | Les ajouter avec un tarif, ou les retirer du texte. | A10 |
 
-**À fournir :** adresse, téléphone, horaires et date d'ouverture de Houmt Souk (M1) ; réponse écrite de Western Union et MoneyGram (DC6, avant M7). Sans cette réponse, laisser le bénéficiaire vide masque le mandat.
+**À fournir :** adresse, téléphone, horaires et date d'ouverture de Houmt Souk (C5) ; réponse écrite de Western Union et MoneyGram (DC6, avant C9). Sans cette réponse, laisser le bénéficiaire vide masque le mandat.
 
 **Retenu sans question, sauf avis contraire**
 
@@ -51,9 +64,9 @@ Une branche et une pull request par étape.
 | Couper un livreur en course ou avec de l'argent | Avertit, sans bloquer |
 | Acceptation des CGV | Exigée à l'écran, non enregistrée : reporté |
 
-## 3. Étapes
+## 3. Lot 3 : détail des tâches restantes
 
-### M0 — Correctifs préalables
+### C10 — Correctifs préalables
 
 Constatés dans le code, à corriger avant d'ajouter des écrans.
 
@@ -64,7 +77,7 @@ Constatés dans le code, à corriger avant d'ajouter des écrans.
 
 *Acceptation :* deux admins qui se retirent mutuellement leurs droits au même instant : il en reste un. Aucun jeton de suivi dans une adresse demandée au serveur.
 
-### M1 — Tunnel de commande et suivi
+### C5 — Tunnel de commande et suivi
 
 **API**
 1. **Boutique de retrait** sur la commande, obligatoire pour un retrait. Houmt Souk a son interrupteur : fermée, elle n'est pas proposée. Les coordonnées de boutique passent d'une à deux.
@@ -76,12 +89,12 @@ Constatés dans le code, à corriger avant d'ajouter des écrans.
 1. Découper `checkout/page.tsx` (934 lignes) en quatre étapes et un état commun, gardé dans `sessionStorage`.
 2. Garder l'identifiant d'envoi **avec** le brouillon. Il est recréé à chaque rechargement, ce qui peut doubler une commande. Il change seulement si le contenu change après un refus.
 3. Composants de base d'abord : `ChoiceCard`, `Alert`, `PhoneField`, `OpenDaysCalendar`, `SlotPicker`, `StepProgress`. Puis les écrans.
-4. Suivi : consignes et échéance selon le moyen de paiement, saisie et correction du mandat, écrans de fin. « Remis à… » reste masqué jusqu'à M4, le remboursement jusqu'à M5.
+4. Suivi : consignes et échéance selon le moyen de paiement, saisie et correction du mandat, écrans de fin. « Remis à… » reste masqué jusqu'à C7, le remboursement jusqu'à C8.
 5. Reprendre les couleurs de `globals.css`, avec les bords de champ et les erreurs foncés demandés par la maquette pour le contraste.
 
 *Acceptation :* celle de C5, plus : retrait à Houmt Souk visible dans l'admin ; frais de zone modifiés pendant la saisie signalés avant l'envoi ; recharger puis envoyer ne crée qu'une commande.
 
-### M2 — Fiche commande de l'admin
+### C11 — Fiche commande de l'admin
 
 1. **A1.** Carte « à faire maintenant » : statut, créneau, somme, action suivante. Le détail est replié, l'annulation en bas.
 2. **A8.** Avec un mandat attendu, « Encaisser le mandat » devient l'action principale. « Confirmer sans paiement » devient un lien.
@@ -91,7 +104,7 @@ Constatés dans le code, à corriger avant d'ajouter des écrans.
 
 Pas de changement d'API prévu. *Acceptation :* la pilote de commandes de l'admin passe, avec ses textes mis à jour ; aucune écriture de caisse ne change.
 
-### M3 — Atelier et équipe
+### C6 — Atelier et équipe
 
 **API**
 1. Une lecture dédiée à l'atelier, construite champ par champ : ni montant, ni téléphone, ni e-mail, ni adresse.
@@ -108,7 +121,7 @@ Pas de changement d'API prévu. *Acceptation :* la pilote de commandes de l'admi
 
 *Acceptation :* celle de C6, plus : commencer, revenir, recommencer ne sort les tiges qu'une fois ; un accès terminé hier est refusé sur une session encore ouverte ; la réponse de l'atelier est testée champ par champ.
 
-### M4 — Tournées et caisse des livreurs
+### C7 — Tournées et caisse des livreurs
 
 1. Rôle `COURIER`, tables `deliveries` et `cash_handovers`, comme dans la spec C7.
 2. **B4** : affecter et ordonner. Une commande non prête peut être affectée, mais « Je pars » attend qu'elle le soit. Un arrêt parti ne bouge plus.
@@ -121,16 +134,16 @@ Pas de changement d'API prévu. *Acceptation :* la pilote de commandes de l'admi
 
 *Acceptation :* celle de C7, dont l'égalité entre journal, caisse et sommes chez les livreurs.
 
-### M5 — Messages au client
+### C8 — Messages au client
 
-1. E-mails manquants : commande reçue, en route, livrée, annulée, remboursée, créneau déplacé (D5). Ils passent par la file de tâches et relisent l'état avant l'envoi.
+1. E-mails manquants : commande reçue, en route, livrée, annulée, remboursée, créneau déplacé (D5). Ils passent par la file de tâches et relisent l'état avant l'envoi. Leurs gabarits suivent les modèles demandés à Claude Design ; sans eux, le gabarit actuel est réutilisé.
 2. **B8** : « Prévenir sur WhatsApp » quand la commande n'a pas d'e-mail. L'API fournit le texte, pour qu'e-mail et WhatsApp disent la même chose. Aucune trace d'envoi : l'admin ne peut pas la connaître.
 3. Bénéficiaire ou RIB vide : le message est bloqué s'il doit contenir des consignes de paiement.
 4. Le suivi affiche le remboursement.
 
 *Acceptation :* celle de C8, plus : le texte WhatsApp ne contient jamais la référence d'un mandat.
 
-### M6 — Réglages et page Livraison
+### C12 — Réglages et page Livraison
 
 1. **A4.** Deux vues, jauges, et la liste des commandes **avant** de fermer un jour, ce qui demande une petite lecture côté API.
 2. **A5.** Zones en lecture, modifiées dans un volet, désactivées avec confirmation.
@@ -138,11 +151,27 @@ Pas de changement d'API prévu. *Acceptation :* la pilote de commandes de l'admi
 4. **A9.** Sections repliées, un seul bouton, e-mails en échec signalés en tête.
 5. **A10.** Prix et heures d'abord, créneaux regroupés, moyens de paiement cités, y compris dans le pied de page.
 
-### M7 — Ouverture
+### C9 — Ouverture
 
-La liste de C9, avec deux ajouts : un retrait à Houmt Souk et une journée d'atelier complète, sur la vraie tablette et la vraie imprimante.
+La liste de C9 dans la spec, avec deux ajouts : un retrait à Houmt Souk et une journée d'atelier complète, sur la vraie tablette et la vraie imprimante.
 
-## 4. Règles communes
+## 4. Lot 4 : développer les ventes
+
+À commencer après l'ouverture : les vraies commandes diront ce qui compte. Chaque tâche demandera une courte spec, et des maquettes pour les écrans. L'ordre est une proposition.
+
+| Ordre | Tâche | Contenu | Remarque |
+|---|---|---|---|
+| 1 | V1 Fêtes et précommandes | Capacité, délai et sélection propres à une fête | S'appuie sur les créneaux de C2. À prévoir assez tôt avant la Saint-Valentin, le 14 février |
+| 2 | V2 Messages de contact | Boîte de réception dans l'admin | Aujourd'hui, ils n'arrivent que par e-mail |
+| 3 | V3 Composer son bouquet | Choix des fleurs par le client | L'API sait déjà enregistrer une composition ; manquent l'écran et ses règles |
+| 4 | V4 Statistiques | Ventes, bouquets, zones, créneaux | Utile après quelques semaines de commandes |
+| 5 | V5 Fiche client | Historique et préférences | Données personnelles : durée de conservation à fixer d'abord |
+| 6 | V6 Anglais et arabe | Site en trois langues | L'arabe s'écrit de droite à gauche : toutes les pages sont à revoir |
+| 7 | V7 Lettre d'information | Inscription et désinscription | Demande un consentement distinct |
+
+La recherche guidée et le compte client, restés ouverts dans l'epic E5 de la [roadmap](roadmap.md), se décideront avec ce lot.
+
+## 5. Règles communes
 
 - **Textes :** ceux des documents, au mot près, sauf « Email invalide » du lot 5, à écrire « Adresse e-mail invalide » comme dans le tunnel.
 - **États :** chaque écran livre son chargement, son état vide et son erreur dans la même pull request.
@@ -150,6 +179,6 @@ La liste de C9, avec deux ajouts : un retrait à Houmt Souk et une journée d'at
 - **Tests :** règles d'argent, de places et de droits sur un vrai PostgreSQL, y compris en simultané ; `api-exposure` liste les routes de chaque rôle ; parcours navigateur à 390 px et au clavier.
 - **Charte :** `globals.css` fait foi, pas l'ancienne charte verte.
 
-## 5. Manque aux maquettes
+## 6. Manque aux maquettes
 
 La carte des parcours (LS0) signale quatre cas sans écran. Aucun ne bloque l'ouverture ; tous passent par un appel à la boutique : changer de moyen de paiement, signaler un virement fait, signaler un bouquet abîmé, refuser une course.
