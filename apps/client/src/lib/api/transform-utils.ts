@@ -6,7 +6,7 @@ import { getCompareAtPrice, isNewBouquet } from '@/lib/promotion';
  * dont le prix vient des compositions. 0 quand aucun prix n'est connu.
  */
 export function getBouquetPrice(bouquet: Bouquet): number {
-  return Number(bouquet.effectivePrice ?? bouquet.price ?? 0);
+  return bouquet.effectivePrice ?? bouquet.price ?? 0;
 }
 
 /**

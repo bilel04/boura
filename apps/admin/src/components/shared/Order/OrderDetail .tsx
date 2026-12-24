@@ -1,301 +1,258 @@
 "use client";
 
+import { SHOP_LABELS } from "@/components/shared/ShopSelect";
+import { Header } from "@/components/shared/Header/Header";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/api/axios";
-import { PaymentStatusBadge } from "./PaymentStatusBadget";
 import { formatPrice } from "@/lib/format";
-import { STATUS_TRANSITIONS } from "@/lib/order-status.config";
 import { useOrder } from "@/queries/orders";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
-import {
-  AlertTriangle,
-  ArrowLeft,
-  Mail,
-  MapPin,
-  Package,
-  Phone,
-  RefreshCw,
-  SearchX,
-  User,
-} from "lucide-react";
-import dynamic from "next/dynamic";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { AlertTriangle, ChevronRight, Package, SearchX } from "lucide-react";
+import { CustomerMessage } from "./CustomerMessage";
+import { MoveOrder } from "./MoveOrder";
 import { OrderPaymentsPanel } from "./OrderPaymentsPanel";
+import { OrderStatusActions } from "./OrderStatusActions";
 import { OrderStatusTimeline } from "./OrderStatusTimeline";
-import { OrderStatusBadge } from "./StatusBadge";
-
-const UpdateStatusModal = dynamic(
-  () => import("./UpdateStatusModal").then((mod) => mod.UpdateStatusModal),
-  {
-    ssr: false,
-  },
-);
+import { CancelOrder } from "./CancelOrder";
+import { OrderNow } from "./OrderNow";
+import { WorkshopNote } from "./WorkshopNote";
+import { awaitsMandate, OrderTransfers } from "./OrderTransfers";
 
 interface OrderDetailProps {
   readonly orderId: string;
+  /** Message WhatsApp à proposer à l'ouverture, après une réservation. */
+  readonly initialMessage?: string;
 }
 
-export function OrderDetail({ orderId }: OrderDetailProps) {
-  const router = useRouter();
-  const [modalOpen, setModalOpen] = useState(false);
+export function OrderDetail({ orderId, initialMessage }: OrderDetailProps) {
+  const [message, setMessage] = useState<string | null>(initialMessage ?? null);
   const { data: order, isLoading, isError, error, refetch } = useOrder(orderId);
 
-  if (isLoading) return <OrderDetailSkeleton />;
+  function closeMessage() {
+    setMessage(null);
+    // Un rechargement ne rouvre pas le dialogue
+    if (initialMessage) window.history.replaceState(window.history.state, "", `/orders/${orderId}`);
+  }
+
+  if (isLoading)
+    return (
+      <>
+        <Header title="Commande" backHref="/orders" />
+        <main className="bg-herbier-canvas px-4 pt-2 sm:px-6">
+          <OrderDetailSkeleton />
+        </main>
+      </>
+    );
 
   if (isError || !order) {
     const is404 = error instanceof ApiError && error.statusCode === 404;
     return (
-      <div
-        className="flex flex-col items-center justify-center py-24 text-center gap-4"
-        style={{ animation: "fade-in-up 0.4s ease-out both" }}
-      >
-        <div className="rounded-full bg-muted p-5">
-          {is404 ? (
-            <SearchX className="h-8 w-8 text-muted-foreground" />
-          ) : (
-            <AlertTriangle className="h-8 w-8 text-destructive" />
-          )}
-        </div>
-        <div className="space-y-1">
-          <p className="text-base font-semibold text-foreground">
-            {is404 ? "Commande introuvable" : "Impossible de charger la commande"}
-          </p>
-          <p className="text-sm text-muted-foreground max-w-xs">
-            {is404
-              ? "Vérifiez que l'URL est correcte ou que la commande existe."
-              : "Une erreur est survenue. Vérifiez votre connexion et réessayez."}
-          </p>
-        </div>
-        {!is404 && <Button onClick={() => void refetch()}>Réessayer</Button>}
-        <Button
-          variant="outline"
-          onClick={() => router.push("/orders")}
+      <>
+        <Header title="Commande" backHref="/orders" />
+        <main
+          className="flex flex-col items-center justify-center gap-4 bg-herbier-canvas px-4 py-24 text-center"
+          style={{ animation: "fade-in-up 0.4s ease-out both" }}
         >
-          <ArrowLeft className="mr-2 h-4 w-4" />
-          Retour
-        </Button>
-      </div>
+          <div className="rounded-full bg-muted p-5">
+            {is404 ? (
+              <SearchX className="h-8 w-8 text-muted-foreground" />
+            ) : (
+              <AlertTriangle className="h-8 w-8 text-destructive" />
+            )}
+          </div>
+          <div className="space-y-1">
+            <p className="text-base font-semibold text-foreground">
+              {is404
+                ? "Commande introuvable"
+                : "Impossible de charger la commande"}
+            </p>
+            <p className="text-sm text-muted-foreground max-w-xs">
+              {is404
+                ? "Vérifiez que l'URL est correcte ou que la commande existe."
+                : "Une erreur est survenue. Vérifiez votre connexion et réessayez."}
+            </p>
+          </div>
+          {!is404 && <Button onClick={() => void refetch()}>Réessayer</Button>}
+        </main>
+      </>
     );
   }
 
-  const canChangeStatus = STATUS_TRANSITIONS[order.status].length > 0;
+  const isDraft = order.status === "DRAFT";
+  const mandate = awaitsMandate(order);
+  const count = order.items?.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
 
   return (
     <>
-      {/* Header */}
-      <div
-        className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
-        style={{ animation: "fade-in-up 0.35s ease-out both" }}
-      >
-        <div className="flex items-center gap-3">
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => router.push("/orders")}
-            aria-label="Retour aux commandes"
-            className="min-h-11 min-w-11 shrink-0"
-          >
-            <ArrowLeft className="h-4 w-4" />
-          </Button>
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="font-heading text-2xl font-semibold text-primary sm:text-3xl">
-                Commande #{order.orderNumber}
-              </h1>
-              <OrderStatusBadge status={order.status} />
-              <PaymentStatusBadge status={order.paymentStatus} />
-            </div>
-            <p className="mt-0.5 text-sm text-muted-foreground">
-              Passée le{" "}
-              {format(new Date(order.createdAt), "d MMMM yyyy à HH:mm", {
-                locale: fr,
-              })}
-            </p>
-          </div>
+      <Header
+        title={`Commande ${order.orderNumber}`}
+        backHref="/orders"
+        date={order.createdAt}
+      />
+      <main className="grid min-w-0 gap-3 bg-herbier-canvas px-4 pt-2 pb-6 sm:px-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-4">
+        <section
+          aria-label="Suivi de commande"
+          className="rounded-2xl border bg-card p-4 lg:col-span-2"
+        >
+          <OrderNow order={order} />
+          {/* Un mandat attendu monte sous la somme : c'est l'action à faire */}
+          {mandate && <OrderTransfers order={order} />}
+          <OrderStatusActions key={order.id} order={order} />
+          {!mandate && <OrderTransfers order={order} />}
+          <CustomerMessage order={order} open={message} onOpen={() => setMessage("")} onClose={closeMessage} />
+          {!isDraft && (
+            <details className="group mt-2 border-t">
+              <summary className="flex min-h-11 cursor-pointer items-center justify-between text-sm font-medium">
+                Suivi
+                <ChevronRight aria-hidden className="size-4 transition-transform group-open:rotate-90" />
+              </summary>
+              <OrderStatusTimeline order={order} />
+            </details>
+          )}
+        </section>
+
+        <div className="min-w-0 self-start lg:col-start-2 lg:row-span-2 lg:row-start-2">
+          <OrderPaymentsPanel order={order} />
         </div>
 
-        {order.status === "DRAFT" ? (
-          <Button asChild className="min-h-11 w-full rounded-full sm:w-auto">
-            <Link href={`/orders/${encodeURIComponent(order.id)}/confirm`}>
-              <Package aria-hidden className="size-4" />
-              Choisir les articles et confirmer
-            </Link>
-          </Button>
-        ) : (
-          canChangeStatus && (
-            <Button
-              onClick={() => setModalOpen(true)}
-              className="w-full sm:w-auto hover:bg-primary-container transition-colors"
-            >
-              <RefreshCw className="mr-2 h-4 w-4" />
-              Changer le statut
-            </Button>
-          )
-        )}
-      </div>
+        <section
+          aria-label="Client et livraison"
+          className="grid min-w-0 self-start divide-y rounded-2xl border bg-card sm:grid-cols-2 sm:divide-x sm:divide-y-0 lg:col-start-1 lg:row-start-2"
+        >
+          <div className="min-w-0 space-y-1.5 p-4 text-sm">
+            <h2 className="font-heading text-lg text-primary">Client</h2>
+            <p className="break-words font-semibold">{order.customerName}</p>
+            {order.customerEmail && (
+              <p className="break-all text-muted-foreground">{order.customerEmail}</p>
+            )}
+            {order.customerPhone && <p>{order.customerPhone}</p>}
+          </div>
+          <div className="min-w-0 space-y-1.5 p-4 text-sm">
+            <h2 className="font-heading text-lg text-primary">Livraison</h2>
+            <p className="font-semibold">
+              {order.deliveryType === "MAGASIN" ? "Retrait en magasin" : "Livraison à domicile"}
+            </p>
+            <details>
+              <summary className="flex min-h-11 cursor-pointer items-center break-words text-primary underline">
+                {order.deliveryAddress || `Préparée à ${SHOP_LABELS[order.shop]}`}
+              </summary>
+              <p>Préparée à {SHOP_LABELS[order.shop]}</p>
+              {order.deliveryZone && <p className="break-words">{order.deliveryZone}</p>}
+              {order.deliveryDate && (
+                <p>
+                  {format(new Date(order.deliveryDate), "d MMMM yyyy", { locale: fr })}
+                  {order.slotStart && order.slotEnd
+                    ? `, de ${order.slotStart} à ${order.slotEnd}`
+                    : order.deliveryTime && ` à ${order.deliveryTime}`}
+                </p>
+              )}
+            </details>
+            {order.isGift && (
+              <div className="space-y-1 rounded-xl bg-[var(--secondary-container)] p-3">
+                <p className="font-semibold">Cadeau{order.cardAnonymous && " · sans nom de l’acheteur"}</p>
+                {order.recipientName && <p className="break-words">Pour {order.recipientName}</p>}
+                {order.recipientPhone && (
+                  <a className="block underline" href={`tel:${order.recipientPhone}`}>
+                    {order.recipientPhone}
+                  </a>
+                )}
+                {order.cardMessage && <p className="whitespace-pre-wrap break-words">« {order.cardMessage} »</p>}
+              </div>
+            )}
+            {order.deliveryNotes && (
+              <p className="break-words text-muted-foreground">
+                Note : {order.deliveryNotes}
+              </p>
+            )}
+            {order.notes && (
+              <p className="break-words text-muted-foreground">
+                Note interne : {order.notes}
+              </p>
+            )}
+            {!["DELIVERED", "CANCELLED"].includes(order.status) && (
+              <WorkshopNote key={`${order.id}-${order.workshopNote ?? ""}`} order={order} />
+            )}
+            {!["DRAFT", "DELIVERED", "CANCELLED"].includes(order.status) && (
+              <MoveOrder key={`${order.id}-${order.slotId}-${order.deliveryDate}`} order={order}
+                onMoved={() => setMessage("MOVED")} />
+            )}
+          </div>
+        </section>
 
-      <OrderPaymentsPanel order={order} />
-      <div className="grid gap-6 lg:grid-cols-3">
-        {/* Colonne gauche — articles + livraison */}
-        <div className="space-y-6 lg:col-span-2">
-          {/* Articles */}
-          <div
-            className="rounded-xl border bg-card"
-            style={{ animation: "fade-in-up 0.4s ease-out 0.05s both" }}
-          >
-            <div className="flex items-center gap-2 border-b px-4 py-3">
-              <Package className="h-4 w-4 text-muted-foreground" />
-              <h2 className="font-semibold text-sm">
-                Articles ({order.items?.length ?? 0})
-              </h2>
-            </div>
-
-            {order.items && order.items.length > 0 ? (
-              <div className="divide-y">
+        <section
+          aria-labelledby="order-items"
+          className="min-w-0 self-start rounded-2xl border bg-card lg:col-start-1 lg:row-start-3"
+        >
+          <details className="group">
+          <summary className="flex min-h-11 cursor-pointer flex-wrap items-baseline gap-x-2 px-4 py-3">
+            <h2 id="order-items" className="font-heading text-lg text-primary">Articles</h2>
+            <span className="text-sm text-muted-foreground">
+              {count} article{count > 1 ? "s" : ""} · {formatPrice(order.totalAmount)}
+              {order.deliveryPrice ? " avec livraison" : ""}
+            </span>
+            <ChevronRight aria-hidden className="ml-auto size-4 self-center transition-transform group-open:rotate-90" />
+          </summary>
+          {order.items?.length ? (
+            <>
+              <ul className="divide-y px-4">
                 {order.items.map((item) => (
-                  <div
+                  <li
                     key={item.id}
-                    className="flex items-center gap-4 px-4 py-3"
+                    className="flex flex-wrap items-center gap-2.5 py-3"
                   >
                     {item.bouquetImage ? (
                       <img
                         src={item.bouquetImage}
-                        alt={item.bouquetName}
-                        className="h-14 w-14 rounded-lg object-cover shrink-0 border"
+                        alt=""
+                        className="hidden size-11 shrink-0 rounded-xl object-cover sm:block"
                       />
                     ) : (
-                      <div className="h-14 w-14 rounded-lg bg-muted shrink-0 flex items-center justify-center">
-                        <Package className="h-5 w-5 text-muted-foreground" />
+                      <div className="hidden size-11 shrink-0 place-items-center rounded-t-full rounded-b-lg bg-[var(--secondary-container)] text-primary sm:grid">
+                        <Package aria-hidden className="size-5" />
                       </div>
                     )}
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium truncate">
+                    <div className="min-w-0 flex-1">
+                      <p className="break-words text-sm font-semibold">
                         {item.bouquetName}
                       </p>
                       <p className="text-xs text-muted-foreground">
-                        {formatPrice(item.unitPrice)} × {item.quantity}
+                        {item.quantity} × {formatPrice(item.unitPrice)}
                       </p>
                     </div>
-                    <span className="text-sm font-semibold shrink-0">
+                    <strong className="text-sm tabular-nums">
                       {formatPrice(item.subtotal)}
-                    </span>
-                  </div>
+                    </strong>
+                  </li>
                 ))}
-              </div>
-            ) : (
-              // Commande DRAFT sans articles
-              <div className="flex flex-col items-center justify-center py-8 text-center text-muted-foreground">
-                <Package className="h-8 w-8 mb-2 opacity-30" />
-                <p className="text-sm">Aucun article sélectionné</p>
-                <p className="text-xs mt-1">
-                  Le client choisira son bouquet ultérieurement
-                </p>
-              </div>
-            )}
-
-            {order.items && order.items.length > 0 && (
-              <div className="border-t px-4 py-3 flex justify-between items-center">
-                <span className="text-sm font-medium">Total</span>
-                <span className="text-base font-bold">
-                  {formatPrice(order.totalAmount)}
-                </span>
-              </div>
-            )}
-          </div>
-
-          {/* Livraison */}
-          <div
-            className="rounded-xl border bg-card"
-            style={{ animation: "fade-in-up 0.4s ease-out 0.1s both" }}
-          >
-            <div className="flex items-center gap-2 border-b px-4 py-3">
-              <MapPin className="h-4 w-4 text-muted-foreground" />
-              <h2 className="font-semibold text-sm">
-                Informations de livraison
-              </h2>
-            </div>
-            <div className="px-4 py-4 space-y-2">
-              <p className="text-sm">
-                Type :{" "}
-                {order.deliveryType === "MAGASIN"
-                  ? "Retrait en magasin"
-                  : "Livraison à domicile"}
-              </p>
-              {order.deliveryAddress && (
-                <p className="text-sm">{order.deliveryAddress}</p>
-              )}
-              {order.deliveryZone && (
-                <p className="text-sm">{order.deliveryZone}</p>
-              )}
-              {order.deliveryDate && (
-                <p className="text-sm text-muted-foreground">
-                  Date :{" "}
-                  {format(new Date(order.deliveryDate), "d MMMM yyyy", {
-                    locale: fr,
-                  })}
-                  {order.deliveryTime && ` à ${order.deliveryTime}`}
-                </p>
-              )}
-              {order.deliveryNotes && (
-                <p className="text-xs text-muted-foreground italic">
-                  Note : {order.deliveryNotes}
-                </p>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Colonne droite — client + timeline + paiements */}
-        <div className="space-y-6">
-          {/* Client */}
-          <div
-            className="rounded-xl border bg-card"
-            style={{ animation: "fade-in-up 0.4s ease-out 0.08s both" }}
-          >
-            <div className="flex items-center gap-2 border-b px-4 py-3">
-              <User className="h-4 w-4 text-muted-foreground" />
-              <h2 className="font-semibold text-sm">Client</h2>
-            </div>
-            <div className="px-4 py-4 space-y-3">
-              <p className="text-sm font-medium">{order.customerName}</p>
-              {order.customerEmail && (
-                <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <Mail className="h-3.5 w-3.5 shrink-0" />
-                  <span className="truncate">{order.customerEmail}</span>
+              </ul>
+              {Boolean(order.deliveryPrice) && (
+                <div className="flex justify-between gap-2 border-t px-4 py-2 text-sm">
+                  <span>Livraison</span>
+                  <span className="tabular-nums">{formatPrice(order.deliveryPrice ?? 0)}</span>
                 </div>
               )}
-              <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Phone className="h-3.5 w-3.5 shrink-0" />
-                <span>{order.customerPhone}</span>
+              <div className="flex justify-between gap-2 border-t px-4 py-3">
+                <span className="font-heading text-lg">Total</span>
+                <strong className="tabular-nums">
+                  {formatPrice(order.totalAmount)}
+                </strong>
               </div>
+            </>
+          ) : (
+            <div className="p-4 text-center">
+              <p className="text-sm text-muted-foreground">
+                Aucun article sélectionné
+              </p>
             </div>
-          </div>
+          )}
+          </details>
+        </section>
 
-          {/* Timeline */}
-          <div
-            className="rounded-xl border bg-card"
-            style={{ animation: "fade-in-up 0.4s ease-out 0.14s both" }}
-          >
-            <div className="flex items-center gap-2 border-b px-4 py-3">
-              <RefreshCw className="h-4 w-4 text-muted-foreground" />
-              <h2 className="font-semibold text-sm">Suivi de commande</h2>
-            </div>
-            <div className="px-4 py-4">
-              <OrderStatusTimeline order={order} />
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <UpdateStatusModal
-        order={order}
-        open={modalOpen}
-        onClose={() => setModalOpen(false)}
-      />
+        <CancelOrder key={order.id} order={order} />
+      </main>
     </>
   );
 }

@@ -1,3 +1,4 @@
+import { Header } from "@/components/shared/Header/Header";
 import { Suspense } from "react";
 import { ErrorBoundary } from "react-error-boundary";
 import { InventoryView } from "@/components/shared/Inventory/InventoryView";
@@ -11,12 +12,19 @@ export const metadata = {
 
 export default function InventoryPage() {
   return (
-    <main className="min-w-0 bg-herbier-canvas p-4 sm:p-6">
-      <ErrorBoundary FallbackComponent={InventoryFallback}>
-        <Suspense fallback={<InventorySkeleton />}>
-          <InventoryView />
-        </Suspense>
-      </ErrorBoundary>
-    </main>
+    <ErrorBoundary FallbackComponent={InventoryFallback}>
+      <Suspense
+        fallback={
+          <>
+            <Header title="Produits" />
+            <main className="bg-herbier-canvas px-4 pt-2 sm:px-6">
+              <InventorySkeleton />
+            </main>
+          </>
+        }
+      >
+        <InventoryView />
+      </Suspense>
+    </ErrorBoundary>
   );
 }

@@ -1,9 +1,9 @@
 import 'reflect-metadata';
 import { ExecutionContext, RequestMethod } from '@nestjs/common';
-import { METHOD_METADATA, GUARDS_METADATA, PATH_METADATA } from '@nestjs/common/constants';
+import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
 import { Reflector } from '@nestjs/core';
 import { IS_PUBLIC_KEY } from '../auth/decorators/public.decorator';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { ROLES_KEY } from '../auth/decorators/roles.decorator';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Role } from '../users/entities/user.entity';
 import { SettingsAdminController, SettingsPublicController } from './settings.controller';
@@ -29,12 +29,9 @@ describe('Contrôleurs de réglages — contrôle d\'accès', () => {
     ['PATCH', SettingsAdminController.prototype.update],
   ] as const;
 
-  it('protège le contrôleur admin par le JWT puis par les rôles', () => {
+  it('réserve le contrôleur admin au rôle ADMIN', () => {
     expect(Reflect.getMetadata(PATH_METADATA, SettingsAdminController)).toBe('admin/settings');
-    expect(Reflect.getMetadata(GUARDS_METADATA, SettingsAdminController)).toEqual([
-      JwtAuthGuard,
-      RolesGuard,
-    ]);
+    expect(Reflect.getMetadata(ROLES_KEY, SettingsAdminController)).toEqual([Role.ADMIN]);
   });
 
   it.each(adminRoutes)('%s /admin/settings est refusé à un fleuriste', (_method, handler) => {

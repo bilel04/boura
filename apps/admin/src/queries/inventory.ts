@@ -45,7 +45,7 @@ export function useProductSearch(q: string) {
         search: q,
         page: pageParam as number,
         limit: 10,
-        available: true,
+        available: "true",
       }),
     initialPageParam: 1,
     getNextPageParam: (lastPage) =>

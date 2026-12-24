@@ -1,14 +1,14 @@
+import { createHash } from 'node:crypto';
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
 import { Resend } from 'resend';
 import { ContactDto } from './dto/contact.dto';
-import { EmailEntity } from './entities/email.entity';
 import { contactEmailHtml, contactEmailText } from './templates/contact-email.template';
 import { contactConfirmationHtml, contactConfirmationText } from './templates/contact-confirmation.template';
 import { orderConfirmationHtml, orderConfirmationText } from './templates/order-confirmation.template';
 import { dataExportHtml, dataExportText } from './templates/data-export.template';
+import { PAYMENT_SUBJECTS, PaymentRequestPayload, paymentRequestHtml, paymentRequestText } from './templates/payment-request.template';
+import { OrderMessagePayload, orderMessageHtml, orderMessageText } from './templates/order-message.template';
 import { DeliveryType } from 'src/orders/entities/order.entity';
 
 export interface OrderConfirmationPayload {
@@ -16,8 +16,9 @@ export interface OrderConfirmationPayload {
   customerName: string;
   orderNumber: string;
   items: { bouquetName: string; quantity: number; unitPrice: number; subtotal: number }[];
-  totalAmount: number;
+  itemsAmount: number;
   deliveryPrice: number;
+  discountAmount: number;
   finalAmount: number;
   deliveryType: DeliveryType;
   deliveryAddress?: string;
@@ -33,11 +34,7 @@ export class EmailService {
   private readonly fromEmail: string;
   private readonly fromName: string;
 
-  constructor(
-    private readonly configService: ConfigService,
-    @InjectRepository(EmailEntity)
-    private readonly emailRepository: Repository<EmailEntity>,
-  ) {
+  constructor(private readonly configService: ConfigService) {
     const apiKey = this.configService.get<string>('RESEND_API_KEY');
     this.resend = new Resend(apiKey ?? 'missing_key');
     this.fromEmail = this.configService.get<string>('RESEND_FROM_EMAIL') ?? '';
@@ -50,72 +47,84 @@ export class EmailService {
     }
   }
 
-  async sendContactEmail(dto: ContactDto): Promise<void> {
+  /**
+   * Lève en cas d'échec : la file de tâches rejoue. La clé empêche un second envoi
+   * du même e-mail ; elle suit son contenu, Resend refusant qu'une clé en change.
+   */
+  private async deliver(email: Parameters<Resend['emails']['send']>[0], jobId: string): Promise<void> {
+    const content = createHash('sha256').update(JSON.stringify(email)).digest('hex').slice(0, 32);
+    // Resend signale un refus (clé invalide, domaine non vérifié) dans sa réponse, sans lever
+    const response = await this.resend.emails.send(email, { idempotencyKey: `${jobId}/${content}` });
+    if (response?.error) {
+      throw new Error(`${response.error.name}: ${response.error.message}`);
+    }
+  }
+
+  async sendContactEmail(dto: ContactDto, receivedAt: Date, jobId: string): Promise<void> {
     const adminEmail = this.configService.get<string>('ADMIN_EMAIL');
-
-    await this.emailRepository.save({
-      name: dto.name,
-      email: dto.email,
-      phoneNumber: dto.phone ?? '',
-      subject: dto.subject,
-      message: dto.message,
-    });
-
-    await this.resend.emails.send({
+    await this.deliver({
       from: `${this.fromName} <${this.fromEmail}>`,
       to: adminEmail ?? '',
       replyTo: dto.email,
       subject: `[Contact] ${dto.subject}`,
-      html: contactEmailHtml(dto),
-      text: contactEmailText(dto),
-    });
-
+      html: contactEmailHtml(dto, receivedAt),
+      text: contactEmailText(dto, receivedAt),
+    }, jobId);
     this.logger.log(`✅ Contact email sent to ${adminEmail} from ${dto.name} (${dto.email})`);
   }
 
-  async sendOrderConfirmation(payload: OrderConfirmationPayload): Promise<void> {
-    try {
-      await this.resend.emails.send({
-        from: `${this.fromName} <${this.fromEmail}>`,
-        to: payload.customerEmail,
-        subject: `Confirmation de commande ${payload.orderNumber}`,
-        html: orderConfirmationHtml(payload),
-        text: orderConfirmationText(payload),
-      });
-      this.logger.log(`✅ Order confirmation sent to ${payload.customerEmail} for ${payload.orderNumber}`);
-    } catch (error) {
-      this.logger.error(`❌ Failed to send order confirmation for ${payload.orderNumber}:`, error);
-    }
+  async sendOrderConfirmation(payload: OrderConfirmationPayload, jobId: string): Promise<void> {
+    await this.deliver({
+      from: `${this.fromName} <${this.fromEmail}>`,
+      to: payload.customerEmail,
+      subject: `Confirmation de commande ${payload.orderNumber}`,
+      html: orderConfirmationHtml(payload),
+      text: orderConfirmationText(payload),
+    }, jobId);
+    this.logger.log(`✅ Order confirmation sent to ${payload.customerEmail} for ${payload.orderNumber}`);
   }
 
-  async sendContactConfirmation(dto: ContactDto): Promise<void> {
-    try {
-      await this.resend.emails.send({
-        from: `${this.fromName} <${this.fromEmail}>`,
-        to: dto.email,
-        subject: 'Nous avons bien reçu votre message',
-        html: contactConfirmationHtml(dto),
-        text: contactConfirmationText(dto),
-      });
-
-      this.logger.log(`✅ Contact confirmation sent to ${dto.email}`);
-    } catch (error) {
-      this.logger.error('❌ Failed to send contact confirmation:', error);
-    }
+  async sendPaymentRequest(payload: PaymentRequestPayload, jobId: string): Promise<void> {
+    await this.deliver({
+      from: `${this.fromName} <${this.fromEmail}>`,
+      to: payload.customerEmail,
+      subject: `${PAYMENT_SUBJECTS[payload.kind]} ${payload.orderNumber}`,
+      html: paymentRequestHtml(payload),
+      text: paymentRequestText(payload),
+    }, jobId);
+    this.logger.log(`✅ Payment request (${payload.kind}) sent for ${payload.orderNumber}`);
   }
 
-  async sendDataExportLink(email: string, exportUrl: string, validityMinutes: number): Promise<void> {
-    try {
-      await this.resend.emails.send({
-        from: `${this.fromName} <${this.fromEmail}>`,
-        to: email,
-        subject: 'Téléchargez vos données personnelles',
-        html: dataExportHtml(exportUrl, validityMinutes),
-        text: dataExportText(exportUrl, validityMinutes),
-      });
-      this.logger.log(`✅ Data export link sent to ${email}`);
-    } catch (error) {
-      this.logger.error('❌ Failed to send data export link:', error);
-    }
+  async sendOrderMessage(payload: OrderMessagePayload, jobId: string): Promise<void> {
+    await this.deliver({
+      from: `${this.fromName} <${this.fromEmail}>`,
+      to: payload.customerEmail,
+      subject: `${payload.title} ${payload.orderNumber}`,
+      html: orderMessageHtml(payload),
+      text: orderMessageText(payload),
+    }, jobId);
+    this.logger.log(`✅ Order message « ${payload.title} » sent for ${payload.orderNumber}`);
+  }
+
+  async sendContactConfirmation(dto: ContactDto, receivedAt: Date, jobId: string): Promise<void> {
+    await this.deliver({
+      from: `${this.fromName} <${this.fromEmail}>`,
+      to: dto.email,
+      subject: 'Nous avons bien reçu votre message',
+      html: contactConfirmationHtml(dto, receivedAt),
+      text: contactConfirmationText(dto, receivedAt),
+    }, jobId);
+    this.logger.log(`✅ Contact confirmation sent to ${dto.email}`);
+  }
+
+  async sendDataExportLink(email: string, exportUrl: string, expiresAt: Date, jobId: string): Promise<void> {
+    await this.deliver({
+      from: `${this.fromName} <${this.fromEmail}>`,
+      to: email,
+      subject: 'Téléchargez vos données personnelles',
+      html: dataExportHtml(exportUrl, expiresAt),
+      text: dataExportText(exportUrl, expiresAt),
+    }, jobId);
+    this.logger.log(`✅ Data export link sent to ${email}`);
   }
 }

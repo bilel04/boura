@@ -34,6 +34,8 @@ function bouquet(
     isAvailable: true,
     categoryId,
     compositions: [],
+    sameDayDelivery: false,
+    deliverableToday: false,
     price,
     effectivePrice: price,
     createdAt: DATE,
@@ -115,26 +117,45 @@ export const FACETS: BouquetFacets = {
 };
 
 export const ZONES: DeliveryZone[] = [
-  { id: "z1", name: "Houmt Souk", price: 7, description: "Centre", isActive: true },
-  { id: "z2", name: "Midoun", price: 10, description: "Est de l'île", isActive: true },
+  { id: "z1", name: "Houmt Souk", price: 7, description: "Centre", shop: "MIDOUN", isActive: true, createdAt: DATE },
+  { id: "z2", name: "Midoun", price: 10, description: "Est de l'île", shop: "MIDOUN", isActive: true, createdAt: DATE },
 ];
+
+export const SLOT_ID = "5e3f6c1a-0000-4000-8000-000000000001";
+const SLOT = { startTime: "09:00", endTime: "12:00", allowsDelivery: true, allowsPickup: true };
 
 export const ORDER_NUMBER = "BOU-20260115-001";
 export const ORDER_TOKEN = "e2e-token";
 
 function order(dto: CreateOrderDTO): Order {
-  const totalAmount = dto.items.reduce((sum, i) => sum + i.quantity * i.unitPrice, 0);
   const deliveryPrice = ZONES.find((z) => z.name === dto.deliveryZone)?.price ?? 0;
+  const totalAmount = dto.items.reduce((sum, i) => sum + i.quantity * i.unitPrice, deliveryPrice);
   return {
     ...dto,
+    isGift: dto.isGift ?? false,
+    cardAnonymous: dto.cardAnonymous ?? false,
+    items: dto.items.map((item, index) => ({
+      ...item,
+      id: `i${index + 1}`,
+      orderId: "o1",
+      subtotal: item.quantity * item.unitPrice,
+      createdAt: DATE,
+    })),
+    orderSource: "APP",
+    slotStart: SLOT.startTime,
+    slotEnd: SLOT.endTime,
+    discountAmount: 0,
+    paidAmount: 0,
+    depositAmount: 0,
     id: "o1",
     orderNumber: ORDER_NUMBER,
     verificationToken: ORDER_TOKEN,
-    status: OrderStatus.PENDING,
+    shop: dto.shop ?? "MIDOUN",
+    status: dto.paymentChoice && dto.paymentChoice !== "CASH" ? OrderStatus.AWAITING_PAYMENT : OrderStatus.PENDING,
     paymentStatus: PaymentStatus.PENDING,
     totalAmount,
     deliveryPrice,
-    finalAmount: totalAmount + deliveryPrice,
+    finalAmount: totalAmount,
     createdAt: DATE,
     updatedAt: DATE,
   };
@@ -148,7 +169,8 @@ export const SAMPLE_ORDER = order({
   deliveryAddress: "12 rue des Jasmins",
   deliveryZone: "Houmt Souk",
   deliveryDate: "2026-02-14",
-  deliveryTime: "09:00-12:00",
+  slotId: SLOT_ID,
+  clientRequestId: "5e3f6c1a-0000-4000-8000-000000000002",
   items: [
     {
       productType: "BOUQUET",
@@ -164,72 +186,128 @@ export const SAMPLE_ORDER = order({
 export interface MockApi {
   /** Bodies of the orders the page submitted. */
   createdOrders: CreateOrderDTO[];
+  /** Money transfers the page declared. */
+  transfers: unknown[];
   /** Calls the mock had no answer for; a test should end with none. */
   unhandled: string[];
   /** What GET /shop-info answers; a test may change it before loading a page. */
   shopInfo: Record<string, string>;
+  /** A test sets it to refuse the next order with a 409 carrying this code. */
+  refuseNextOrder?: string;
+}
+
+export const SHOP_INFO: Record<string, string> = {
+  phone: "+216 27 273 760",
+  email: "contact@boura.tn",
+  address: "Midoun Center, Midoun\nDjerba, Tunisie",
+  hours: "Lundi - Samedi : 9h - 18h\nDimanche : 10h - 18h",
+  instagram: "https://www.instagram.com/boura_by_cha",
+  facebook: "https://www.facebook.com/EntretienJardinVentePlanteDecor",
+};
+
+/**
+ * Ce que l'API répond aux lectures. `undefined` : la simulation ne connaît pas
+ * cet appel. Sert au navigateur (interception) et au serveur Next.js (server.ts).
+ */
+export function readApi(url: URL, shopInfo = SHOP_INFO): { status: number; body: unknown } | undefined {
+  const path = url.pathname.replace(/^\/api/, "");
+  const ok = (body: unknown) => ({ status: 200, body });
+  const notFound = { status: 404, body: { statusCode: 404, message: "Bouquet introuvable", error: "Not Found" } };
+
+  if (path === "/bouquets/featured") return ok(BOUQUETS.filter((b) => b.isFeatured));
+  if (path === "/bouquets/facets") return ok(FACETS);
+  if (path === "/bouquets") {
+    const query = url.searchParams;
+    const deliverableOnly = query.get("deliverableToday") === "true";
+    const colors = query.getAll("colors[]");
+    const categories = query.getAll("categories[]");
+    const data = BOUQUETS.filter(
+      (b) =>
+        (!deliverableOnly || b.deliverableToday) &&
+        (colors.length === 0 || hasColor(b, colors)) &&
+        (categories.length === 0 || categories.includes(b.categoryId)),
+    );
+    return ok({
+      data,
+      pagination: { page: 1, limit: data.length, total: data.length, totalPages: 1, hasMore: false },
+    });
+  }
+  if (path.startsWith("/bouquets/slug/")) {
+    const slug = path.split("/").pop();
+    // Une panne de l'API, à distinguer d'un bouquet inconnu
+    if (slug === "panne") return { status: 500, body: {} };
+    const found = BOUQUETS.find((b) => b.slug === slug);
+    if (!found) return notFound;
+    // The page of one bouquet also carries its category and colours; the list does not
+    return ok({
+      ...found,
+      category: CATEGORIES.find((c) => c.id === found.categoryId),
+      colors: COLORS.filter((color) => hasColor(found, [color.slug])),
+    });
+  }
+  if (path === "/categories") return ok(CATEGORIES);
+  if (path === "/delivery-zones") return ok(ZONES);
+  if (path === "/slots/week") return ok([1, 2, 3, 4, 5, 6, 0].map((weekday) => ({ weekday, ...SLOT })));
+  if (path === "/slots") {
+    const from = url.searchParams.get("from")!;
+    const to = url.searchParams.get("to")!;
+    const days = [];
+    for (let day = new Date(`${from}T12:00:00Z`); day.toISOString().slice(0, 10) <= to; day.setUTCDate(day.getUTCDate() + 1)) {
+      days.push({ date: day.toISOString().slice(0, 10), slotId: SLOT_ID, startTime: SLOT.startTime, endTime: SLOT.endTime, available: true });
+    }
+    return ok(days);
+  }
+  if (path === "/payment-options") {
+    const due = url.searchParams.get("slotId") ? { dueAt: new Date(Date.now() + 36 * 3_600_000).toISOString() } : {};
+    return ok({ bankTransfer: true, moneyTransfer: true, paymentHours: 36, ...due });
+  }
+  if (path === "/shop-info") return ok(shopInfo);
+  if (path === "/settings") return ok({ newBadgeDays: 30 });
+  return undefined;
 }
 
 export async function mockApi(page: Page): Promise<MockApi> {
   const api: MockApi = {
     createdOrders: [],
+    transfers: [],
     unhandled: [],
-    shopInfo: {
-      phone: "+216 27 273 760",
-      email: "contact@boura.tn",
-      address: "Midoun Center, Midoun\nDjerba, Tunisie",
-      hours: "Lundi - Samedi : 9h - 18h\nDimanche : 10h - 18h",
-      instagram: "https://www.instagram.com/boura_by_cha",
-      facebook: "https://www.facebook.com/EntretienJardinVentePlanteDecor",
-    },
+    shopInfo: { ...SHOP_INFO },
   };
   let lastOrder = SAMPLE_ORDER;
 
   await page.route(`${MOCK_API_URL}/**`, async (route: Route) => {
     const request = route.request();
-    const path = new URL(request.url()).pathname.replace(/^\/api/, "");
+    const url = new URL(request.url());
+    const path = url.pathname.replace(/^\/api/, "");
     const key = `${request.method()} ${path}`;
     const json = (body: unknown, status = 200) => route.fulfill({ status, json: body });
 
-    if (key === "GET /bouquets/featured") return json(BOUQUETS.filter((b) => b.isFeatured));
-    if (key === "GET /bouquets/facets") return json(FACETS);
-    if (key === "GET /bouquets") {
-      const query = new URL(request.url()).searchParams;
-      const deliverableOnly = query.get("deliverableToday") === "true";
-      const colors = query.getAll("colors[]");
-      const data = BOUQUETS.filter(
-        (b) =>
-          (!deliverableOnly || b.deliverableToday) && (colors.length === 0 || hasColor(b, colors)),
-      );
-      return json({
-        data,
-        pagination: { page: 1, limit: data.length, total: data.length, totalPages: 1, hasMore: false },
-      });
-    }
-    if (path.startsWith("/bouquets/slug/") && request.method() === "GET") {
-      const found = BOUQUETS.find((b) => b.slug === path.split("/").pop());
-      // The page of one bouquet also carries its category and colours; the list does not
-      const detail = found && {
-        ...found,
-        category: CATEGORIES.find((c) => c.id === found.categoryId),
-        colors: COLORS.filter((color) => hasColor(found, [color.slug])),
-      };
-      return detail
-        ? json(detail)
-        : json({ statusCode: 404, message: "Bouquet introuvable", error: "Not Found" }, 404);
-    }
-    if (key === "GET /categories") return json(CATEGORIES);
-    if (key === "GET /delivery-zones") return json(ZONES);
-    if (key === "GET /shop-info") return json(api.shopInfo);
-    if (key === "GET /settings") return json({ newBadgeDays: 30 });
+    const read = request.method() === "GET" ? readApi(url, api.shopInfo) : undefined;
+    if (read) return json(read.body, read.status);
     if (key === "POST /orders") {
       const dto = request.postDataJSON() as CreateOrderDTO;
       api.createdOrders.push(dto);
+      const code = api.refuseNextOrder;
+      if (code) {
+        api.refuseNextOrder = undefined;
+        return json({ statusCode: 409, message: ["Refus"], error: "Conflict", code }, 409);
+      }
       lastOrder = order(dto);
       return json(lastOrder, 201);
     }
     if (key === `GET /orders/number/${ORDER_NUMBER}` || key === "GET /orders/verify") return json(lastOrder);
-    if (key === "POST /email") return json({ success: true, message: "Message envoyé" });
+    if (key === `GET /orders/number/${ORDER_NUMBER}/payment`) {
+      const transfer = api.transfers.length > 0;
+      return json({
+        choice: lastOrder.paymentChoice, awaiting: true, dueAt: new Date(Date.now() + 36 * 3_600_000).toISOString(),
+        amountDue: lastOrder.finalAmount, beneficiary: "Boura Test", ...(transfer && { transferStatus: "DECLARED" }),
+      });
+    }
+    if (key === `POST /orders/number/${ORDER_NUMBER}/transfer`) {
+      api.transfers.push(request.postDataJSON());
+      return route.fulfill({ status: 204 });
+    }
+    if (key === "POST /email") return json({ success: true, message: "Message reçu" });
 
     api.unhandled.push(key);
     return json({ statusCode: 404, message: `Mock API: ${key}`, error: "Not Found" }, 404);

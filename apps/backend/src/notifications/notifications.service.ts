@@ -1,90 +1,61 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
-import { OnEvent } from '@nestjs/event-emitter';
+import { DataSource, EntityManager, Repository } from 'typeorm';
 import {
   Notification,
   NotificationType,
   NotificationPayload,
 } from './entities/notification.entity';
-import {
-  OrderCreatedEvent,
-  ORDER_CREATED_EVENT,
-} from './events/order-created.event';
-import {
-  OrderCancelledEvent,
-  ORDER_CANCELLED_EVENT,
-} from './events/order-cancelled.event';
-import { LowStockEvent, LOW_STOCK_EVENT } from './events/low-stock.event';
-import {
-  DraftOrderConfirmedEvent,
-  DRAFT_ORDER_CONFIRMED_EVENT,
-} from './events/order-confirmed.event';
-
 import { NotificationsGateway } from './notifications.gateway';
+
+export type Notify = (type: NotificationType, payload: NotificationPayload) => Promise<void>;
 
 @Injectable()
 export class NotificationsService {
+  private readonly logger = new Logger(NotificationsService.name);
+
   constructor(
     @InjectRepository(Notification)
     private readonly notificationsRepository: Repository<Notification>,
     private readonly gateway: NotificationsGateway,
+    private readonly dataSource: DataSource,
   ) {}
 
-  // ─── Listener EventEmitter2 ───────────────────────────────────────────────
-  // Remplacer @OnEvent par @EventPattern (Kafka) le moment venu
-
-  @OnEvent(ORDER_CREATED_EVENT, { async: true })
-  async handleOrderCreated(event: OrderCreatedEvent): Promise<void> {
-    const notification = await this.persist(
-      NotificationType.NEW_ORDER,
-      event.payload,
-    );
-    this.gateway.broadcastToAdmins('notification:new', notification);
+  /** Après une écriture validée : un écran d'atelier qui ne reçoit rien relit de toute façon. */
+  workshopChanged(): void {
+    this.gateway.broadcastWorkshopChanged().catch(() => undefined);
   }
 
-  @OnEvent(ORDER_CANCELLED_EVENT, { async: true })
-  async handleOrderCancelled(event: OrderCancelledEvent): Promise<void> {
-    const notification = await this.persist(
-      NotificationType.ORDER_CANCELLED,
-      event.payload,
+  // ─── Écriture ─────────────────────────────────────────────────────────────
+
+  /**
+   * Transaction métier avec ses alertes : elles sont enregistrées avec elle, et
+   * diffusées seulement une fois l'enregistrement acquis.
+   */
+  async transaction<T>(work: (manager: EntityManager, notify: Notify) => Promise<T>): Promise<T> {
+    const recorded: Notification[] = [];
+    const result = await this.dataSource.transaction((manager) =>
+      work(manager, async (type, payload) => {
+        const repository = manager.getRepository(Notification);
+        recorded.push(
+          await repository.save(
+            repository.create({
+              type,
+              payload,
+              readBy: [],
+              expiresAt: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000), // expire au bout de 2 jours
+            }),
+          ),
+        );
+      }),
     );
-    this.gateway.broadcastToAdmins('notification:new', notification);
-  }
-
-  @OnEvent(LOW_STOCK_EVENT, { async: true })
-  async handleLowStock(event: LowStockEvent): Promise<void> {
-    const notification = await this.persist(
-      NotificationType.LOW_STOCK,
-      event.payload,
-    );
-    this.gateway.broadcastToAdmins('notification:new', notification);
-  }
-
-  @OnEvent(DRAFT_ORDER_CONFIRMED_EVENT, { async: true })
-  async handleDraftOrderConfirmed(
-    event: DraftOrderConfirmedEvent,
-  ): Promise<void> {
-    const notification = await this.persist(
-      NotificationType.DRAFT_ORDER_CONFIRMED,
-      event.payload,
-    );
-    this.gateway.broadcastToAdmins('notification:new', notification);
-  }
-
-  // ─── Persister ────────────────────────────────────────────────────────────
-
-  private async persist(
-    type: NotificationType,
-    payload: NotificationPayload,
-  ): Promise<Notification> {
-    const notification = this.notificationsRepository.create({
-      type,
-      payload,
-      readBy: [],
-      expiresAt: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000), // expire au bout de 2 jours
-    });
-    return this.notificationsRepository.save(notification);
+    // Une diffusion perdue n'est pas grave : l'alerte reste dans la liste
+    for (const notification of recorded) {
+      this.gateway
+        .broadcastToAdmins('notification:new', notification)
+        .catch((error: unknown) => this.logger.warn(`Diffusion impossible : ${String(error)}`));
+    }
+    return result;
   }
 
   // ─── Requêtes ─────────────────────────────────────────────────────────────

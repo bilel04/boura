@@ -1,0 +1,136 @@
+import { OrderRefund } from './entities/order-refund.entity';
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository, IsNull } from 'typeorm';
+import { FindAllOrdersDto } from './dto/find-all-orders.dto';
+import type { PublicOrderDto } from './dto/order.response.dto';
+import { PaginatedResponseDto } from './dto/paginated-orders.dto';
+import { Order, OrderStatus } from './entities/order.entity';
+import { Delivery, DeliveryStatus } from '../deliveries/entities/delivery.entity';
+import { tokenMatches } from './tracking-token.vault';
+import { toPublicOrder } from './public-order';
+import { trackingExpired } from './tracking-access';
+
+/** Liste, détail et suivi public des commandes. Lecture seule. */
+@Injectable()
+export class OrderQueriesService {
+  constructor(
+    @InjectRepository(Order)
+    private readonly ordersRepository: Repository<Order>,
+  ) {}
+
+  async findAllPaginated(
+    dto: FindAllOrdersDto,
+  ): Promise<PaginatedResponseDto<Order>> {
+    const {
+      status,
+      paymentStatus,
+      refundPending,
+      search,
+      deliveryDateFrom,
+      deliveryDateTo,
+      page = 1,
+      limit = 10,
+    } = dto;
+    const skip = (page - 1) * limit;
+
+    const qb = this.ordersRepository
+      .createQueryBuilder('order')
+      .leftJoinAndSelect('order.items', 'items')
+      .orderBy('order.createdAt', 'DESC')
+      .skip(skip)
+      .take(limit);
+
+    if (status) {
+      qb.andWhere('order.status = :status', { status });
+    }
+
+    if (paymentStatus) {
+      qb.andWhere('order.paymentStatus = :paymentStatus', { paymentStatus });
+    }
+
+    if (refundPending) {
+      qb.andWhere('order.refundPending = true');
+    }
+
+    if (deliveryDateFrom) {
+      qb.andWhere('order.deliveryDate >= :deliveryDateFrom', {
+        deliveryDateFrom,
+      });
+    }
+
+    if (deliveryDateTo) {
+      qb.andWhere('order.deliveryDate <= :deliveryDateTo', { deliveryDateTo });
+    }
+
+    if (search?.trim()) {
+      qb.andWhere(
+        '(order.orderNumber ILIKE :search OR order.customerEmail ILIKE :search OR order.customerName ILIKE :search)',
+        { search: `%${search.trim()}%` },
+      );
+    }
+
+    const [data, total] = await qb.getManyAndCount();
+
+    return new PaginatedResponseDto(data, total, page, limit);
+  }
+
+  async findOne(id: string): Promise<Order> {
+    const order = await this.ordersRepository
+      .createQueryBuilder('order')
+      .addSelect('order.statusHistory')
+      .leftJoinAndSelect('order.items', 'items')
+      .where('order.id = :id', { id })
+      .getOne();
+
+    if (!order) {
+      throw new NotFoundException(`Commande avec ID ${id} introuvable`);
+    }
+
+    return order;
+  }
+
+  async findByOrderNumberWithToken(
+    orderNumber: string,
+    verificationToken: string,
+  ): Promise<PublicOrderDto | null> {
+    if (!orderNumber) return null;
+    // Cherchée par son numéro seul : le jeton enregistré peut être chiffré
+    const order = await this.ordersRepository.findOne({
+      where: { orderNumber },
+      relations: ['items'],
+    });
+    return order && tokenMatches(order.verificationToken, verificationToken) && !trackingExpired(order)
+      ? this.publicView(order)
+      : null;
+  }
+
+  /**
+   * Récupérer commande par numéro + email (ALTERNATIVE)
+   */
+  async findByOrderNumberAndEmail(
+    orderNumber: string,
+    email: string,
+  ): Promise<PublicOrderDto | null> {
+    const order = await this.ordersRepository.findOne({
+      where: {
+        orderNumber: orderNumber,
+        customerEmail: email.toLowerCase().trim(),
+      },
+      relations: ['items'],
+    });
+    return order && !trackingExpired(order) ? this.publicView(order) : null;
+  }
+
+  private async publicView(order: Order): Promise<PublicOrderDto> {
+    const delivery = order.status === OrderStatus.DELIVERED
+      ? await this.ordersRepository.manager.findOne(Delivery, {
+          where: { orderId: order.id, status: DeliveryStatus.DELIVERED },
+        })
+      : null;
+    const refunds = await this.ordersRepository.manager.find(OrderRefund, {
+      where: { orderId: order.id, voidedAt: IsNull() }, order: { refundedAt: 'ASC' },
+    });
+    return toPublicOrder(order, delivery, refunds);
+  }
+}

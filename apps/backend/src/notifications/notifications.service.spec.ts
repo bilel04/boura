@@ -7,10 +7,7 @@ import {
   NotificationType,
 } from './entities/notification.entity';
 import { NotificationsGateway } from './notifications.gateway';
-import { OrderCreatedEvent } from './events/order-created.event';
-import { OrderCancelledEvent } from './events/order-cancelled.event';
-import { LowStockEvent } from './events/low-stock.event';
-import { DraftOrderConfirmedEvent } from './events/order-confirmed.event';
+import { DataSource } from 'typeorm';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -57,6 +54,10 @@ const mockNotificationsRepo = {
   createQueryBuilder: jest.fn(),
 };
 
+const mockDataSource = {
+  transaction: jest.fn(),
+};
+
 const mockGateway = {
   broadcastToAdmins: jest.fn(),
 };
@@ -74,6 +75,7 @@ describe('NotificationsService', () => {
         NotificationsService,
         { provide: getRepositoryToken(Notification), useValue: mockNotificationsRepo },
         { provide: NotificationsGateway, useValue: mockGateway },
+        { provide: DataSource, useValue: mockDataSource },
       ],
     }).compile();
 
@@ -85,127 +87,56 @@ describe('NotificationsService', () => {
     mockNotificationsRepo.save.mockResolvedValue(savedNotif);
   });
 
-  // ── handleOrderCreated() ───────────────────────────────────────────────────
+  // ── transaction() ──────────────────────────────────────────────────────────
 
-  describe('handleOrderCreated()', () => {
-    const event = new OrderCreatedEvent({
-      orderId: 'order-uuid',
-      orderNumber: 'BOU-001',
-      customerName: 'Jean',
-      totalAmount: 100,
-      itemCount: 2,
-      deliveryZone: 'Houmet Souk',
-    });
+  describe('transaction()', () => {
+    const payload = { productId: 'p', productName: 'Rose', currentStock: 1, threshold: 5 };
+    const repository = {
+      create: jest.fn((data: unknown) => data),
+      save: jest.fn((data: object) => Promise.resolve({ id: 'notif-uuid', ...data })),
+    };
 
-    it('persiste une notification de type NEW_ORDER', async () => {
-      await service.handleOrderCreated(event);
-
-      expect(mockNotificationsRepo.create).toHaveBeenCalledWith(
-        expect.objectContaining({ type: NotificationType.NEW_ORDER }),
-      );
-      expect(mockNotificationsRepo.save).toHaveBeenCalledTimes(1);
-    });
-
-    it('broadcast la notification aux admins via le gateway', async () => {
-      const notif = makeNotification({ type: NotificationType.NEW_ORDER });
-      mockNotificationsRepo.save.mockResolvedValue(notif);
-
-      await service.handleOrderCreated(event);
-
-      expect(mockGateway.broadcastToAdmins).toHaveBeenCalledWith('notification:new', notif);
-    });
-
-    it('persiste le payload de l\'event', async () => {
-      await service.handleOrderCreated(event);
-
-      expect(mockNotificationsRepo.create).toHaveBeenCalledWith(
-        expect.objectContaining({ payload: event.payload }),
+    beforeEach(() => {
+      mockGateway.broadcastToAdmins.mockResolvedValue(undefined);
+      mockDataSource.transaction.mockImplementation((work: (manager: unknown) => Promise<unknown>) =>
+        work({ getRepository: () => repository }),
       );
     });
 
-    it('définit expiresAt à 2 jours dans le futur', async () => {
-      const before = Date.now();
-      await service.handleOrderCreated(event);
-      const after = Date.now();
+    it('enregistre l’alerte, puis la diffuse une fois la transaction terminée', async () => {
+      const result = await service.transaction(async (_, notify) => {
+        await notify(NotificationType.LOW_STOCK, payload);
+        expect(mockGateway.broadcastToAdmins).not.toHaveBeenCalled();
+        return 'ok';
+      });
 
-      const createCall = mockNotificationsRepo.create.mock.calls[0][0];
-      const expiresAt: Date = createCall.expiresAt;
-
-      const twodays = 2 * 24 * 60 * 60 * 1000;
-      expect(expiresAt.getTime()).toBeGreaterThanOrEqual(before + twodays - 100);
-      expect(expiresAt.getTime()).toBeLessThanOrEqual(after + twodays + 100);
-    });
-  });
-
-  // ── handleOrderCancelled() ─────────────────────────────────────────────────
-
-  describe('handleOrderCancelled()', () => {
-    const event = new OrderCancelledEvent({
-      orderId: 'order-uuid',
-      orderNumber: 'BOU-001',
-      customerName: 'Jean',
-      totalAmount: 100,
-    });
-
-    it('persiste une notification de type ORDER_CANCELLED', async () => {
-      await service.handleOrderCancelled(event);
-
-      expect(mockNotificationsRepo.create).toHaveBeenCalledWith(
-        expect.objectContaining({ type: NotificationType.ORDER_CANCELLED }),
+      expect(result).toBe('ok');
+      expect(repository.save).toHaveBeenCalledWith(
+        expect.objectContaining({ type: NotificationType.LOW_STOCK, payload, readBy: [] }),
       );
-    });
-
-    it('broadcast aux admins après persistance', async () => {
-      await service.handleOrderCancelled(event);
-
       expect(mockGateway.broadcastToAdmins).toHaveBeenCalledWith(
         'notification:new',
-        expect.any(Object),
-      );
-    });
-  });
-
-  // ── handleLowStock() ───────────────────────────────────────────────────────
-
-  describe('handleLowStock()', () => {
-    const event = new LowStockEvent({
-      productId: 'prod-uuid',
-      productName: 'Rose Rouge',
-      currentStock: 3,
-      threshold: 10,
-    });
-
-    it('persiste une notification de type LOW_STOCK', async () => {
-      await service.handleLowStock(event);
-
-      expect(mockNotificationsRepo.create).toHaveBeenCalledWith(
-        expect.objectContaining({ type: NotificationType.LOW_STOCK }),
+        expect.objectContaining({ id: 'notif-uuid' }),
       );
     });
 
-    it('broadcast aux admins', async () => {
-      await service.handleLowStock(event);
+    it('ne diffuse rien quand la transaction échoue', async () => {
+      await expect(
+        service.transaction(async (_, notify) => {
+          await notify(NotificationType.LOW_STOCK, payload);
+          throw new Error('échec');
+        }),
+      ).rejects.toThrow('échec');
 
-      expect(mockGateway.broadcastToAdmins).toHaveBeenCalledTimes(1);
-    });
-  });
-
-  // ── handleDraftOrderConfirmed() ────────────────────────────────────────────
-
-  describe('handleDraftOrderConfirmed()', () => {
-    const event = new DraftOrderConfirmedEvent({
-      orderId: 'order-uuid',
-      orderNumber: 'BOU-001',
-      customerName: 'Jean',
-      totalAmount: 200,
+      expect(mockGateway.broadcastToAdmins).not.toHaveBeenCalled();
     });
 
-    it('persiste une notification de type DRAFT_ORDER_CONFIRMED', async () => {
-      await service.handleDraftOrderConfirmed(event);
+    it('n’échoue pas quand la diffusion échoue', async () => {
+      mockGateway.broadcastToAdmins.mockRejectedValue(new Error('socket'));
 
-      expect(mockNotificationsRepo.create).toHaveBeenCalledWith(
-        expect.objectContaining({ type: NotificationType.DRAFT_ORDER_CONFIRMED }),
-      );
+      await expect(
+        service.transaction((_, notify) => notify(NotificationType.LOW_STOCK, payload)),
+      ).resolves.toBeUndefined();
     });
   });
 

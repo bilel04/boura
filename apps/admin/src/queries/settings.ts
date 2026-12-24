@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { settingsService } from "@/services/settings";
+import { paymentDetailsService, settingsService } from "@/services/settings";
+import type { PaymentDetails } from "@/types";
 import type { AdminSettings, UpdateSettingsDto } from "@/types/settings";
 
 export const settingsKeys = {
@@ -21,6 +22,22 @@ export function useUpdateSettings() {
     mutationFn: (dto) => settingsService.update(dto),
     onSuccess: (updated) => {
       queryClient.setQueryData(settingsKeys.all, updated);
+    },
+  });
+}
+
+const paymentDetailsKey = ["payment-details"] as const;
+
+export function usePaymentDetails() {
+  return useQuery<PaymentDetails>({ queryKey: paymentDetailsKey, queryFn: () => paymentDetailsService.get() });
+}
+
+export function useUpdatePaymentDetails() {
+  const queryClient = useQueryClient();
+  return useMutation<PaymentDetails, Error, Partial<PaymentDetails>>({
+    mutationFn: (dto) => paymentDetailsService.update(dto),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(paymentDetailsKey, updated);
     },
   });
 }

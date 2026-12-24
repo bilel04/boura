@@ -2,12 +2,13 @@ import {
   Injectable,
   NotFoundException,
   ConflictException,
-  BadRequestException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { EntityManager, Repository } from 'typeorm';
 import * as bcryptjs from 'bcryptjs';
-import { User } from './entities/user.entity';
+import { SessionsService } from '../auth/sessions.service';
+import { Role, User } from './entities/user.entity';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 
@@ -16,6 +17,7 @@ export class UsersService {
   constructor(
     @InjectRepository(User)
     private usersRepository: Repository<User>,
+    private readonly sessions: SessionsService,
   ) {}
 
   async findAll(): Promise<User[]> {
@@ -26,6 +28,9 @@ export class UsersService {
         'name',
         'role',
         'isActive',
+        'shop',
+        'accessEndsOn',
+        'mustChangePassword',
         'lastLoginAt',
         'createdAt',
         'updatedAt',
@@ -43,6 +48,9 @@ export class UsersService {
         'name',
         'role',
         'isActive',
+        'shop',
+        'accessEndsOn',
+        'mustChangePassword',
         'lastLoginAt',
         'createdAt',
         'updatedAt',
@@ -57,7 +65,7 @@ export class UsersService {
   }
 
   async create(createUserDto: CreateUserDto): Promise<User> {
-    const { email, password, name, role, isActive } = createUserDto;
+    const { email, password, name, role, isActive, shop, accessEndsOn } = createUserDto;
 
     // Vérifier si email existe déjà
     const existingUser = await this.usersRepository.findOne({
@@ -78,17 +86,27 @@ export class UsersService {
       name,
       role,
       isActive: isActive,
+      shop,
+      // Un admin n'a pas de fin d'accès : personne ne doit pouvoir se verrouiller dehors
+      accessEndsOn: role === Role.ADMIN ? null : accessEndsOn,
+      mustChangePassword: true,
     });
 
     const savedUser = await this.usersRepository.save(user);
 
-    // Retourner sans password_hash
-    const { passwordHash: passwordH, ...result } = savedUser;
-    return result as User;
+    // Relu : seule une entité chargée masque l'empreinte du mot de passe
+    return this.findOne(savedUser.id);
   }
 
-  async update(id: string, updateUserDto: UpdateUserDto): Promise<User> {
+  async update(id: string, updateUserDto: UpdateUserDto, actorId: string): Promise<User> {
     const user = await this.findOne(id);
+    // L'adresse peut écrire l'identifiant autrement (majuscules) : seul celui de la base compte
+    const userId = user.id;
+    const deactivates = updateUserDto.isActive === false;
+    const changesRole = !!updateUserDto.role && updateUserDto.role !== user.role;
+    if (userId === actorId && (deactivates || changesRole)) {
+      throw new ForbiddenException('Vous ne pouvez ni désactiver votre compte ni changer votre rôle');
+    }
 
     // Si email change, vérifier qu'il n'existe pas déjà
     if (updateUserDto.email && updateUserDto.email !== user.email) {
@@ -105,25 +123,66 @@ export class UsersService {
 
     const { password, ...rest } = updateUserDto;
     const updateData: Partial<User> = { ...rest };
+    if ((updateUserDto.role ?? user.role) === Role.ADMIN) updateData.accessEndsOn = null;
 
     if (password) {
       updateData.passwordHash = await bcryptjs.hash(password, 10);
+      // Choisi par un autre : à remplacer à la prochaine connexion
+      if (userId !== actorId) updateData.mustChangePassword = true;
     }
 
-    await this.usersRepository.update(id, updateData);
+    // Mot de passe, rôle, e-mail ou désactivation : les sessions ouvertes tombent
+    const revokesSessions =
+      !!password ||
+      changesRole ||
+      (!!rest.email && rest.email !== user.email) ||
+      deactivates;
 
-    return this.findOne(id);
+    if (revokesSessions) {
+      await this.sessions.revokeAll(userId, async (manager) => {
+        if (deactivates || (changesRole && updateUserDto.role !== Role.ADMIN)) {
+          await this.keepAnAdmin(manager, userId);
+        }
+        await manager.update(User, userId, { ...updateData, tokenVersion: () => 'token_version + 1' });
+      });
+    } else {
+      await this.usersRepository.update(userId, updateData);
+    }
+
+    return this.findOne(userId);
   }
 
-  async remove(id: string): Promise<{ message: string }> {
+  async remove(id: string, actorId: string): Promise<{ message: string }> {
     const user = await this.findOne(id);
+    const userId = user.id;
+    if (userId === actorId) {
+      throw new ForbiddenException('Vous ne pouvez pas désactiver votre compte');
+    }
 
     // Soft delete: mettre is_active à false
-    await this.usersRepository.update(id, { isActive: false });
+    await this.sessions.revokeAll(userId, async (manager) => {
+      await this.keepAnAdmin(manager, userId);
+      await manager.update(User, userId, { isActive: false, tokenVersion: () => 'token_version + 1' });
+    });
 
     return {
       message: `Utilisateur ${user.email} désactivé avec succès`,
     };
+  }
+
+  /**
+   * Verrouille les admins actifs jusqu'à la fin de la transaction : de deux
+   * retraits simultanés, le second relit la liste après le premier.
+   */
+  private async keepAnAdmin(manager: EntityManager, leavingId: string): Promise<void> {
+    const admins = await manager.find(User, {
+      where: { role: Role.ADMIN, isActive: true },
+      order: { id: 'ASC' },
+      lock: { mode: 'pessimistic_write' },
+    });
+    if (admins.length === 1 && admins[0].id === leavingId) {
+      throw new ConflictException('Impossible de retirer le dernier administrateur actif');
+    }
   }
 
   // Helper pour Auth module (déjà utilisé)

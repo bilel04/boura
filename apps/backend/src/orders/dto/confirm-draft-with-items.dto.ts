@@ -1,18 +1,18 @@
+import { Shop } from '../../common/shop';
+import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import {
-  ArrayMinSize,
-  IsArray,
-  IsEnum,
-  IsNumber,
-  IsOptional,
-  IsString,
-  Min,
-  ValidateNested,
-} from 'class-validator';
+import { ArrayMinSize, IsArray, IsEnum, IsNumber, IsOptional, IsString, Min, ValidateNested, IsBoolean } from 'class-validator';
+import { PaymentMethod } from '../entities/order-payment.entity';
 import { PaymentStatus } from '../enums/payment-status.enum';
 import { OrderItemDto } from './create-order.dto';
 
 export class ConfirmDraftWithItemsDto {
+  /** La caisse qui encaisse ; celle de la commande à défaut. */
+  @IsOptional()
+  @IsEnum(Shop)
+  @ApiProperty({ enum: Shop, enumName: 'Shop', required: false })
+  shop?: Shop;
+
   @IsArray()
   @ArrayMinSize(1)
   @ValidateNested({ each: true })
@@ -26,6 +26,10 @@ export class ConfirmDraftWithItemsDto {
   @IsEnum(PaymentStatus)
   paymentStatus!: PaymentStatus;
 
+  @IsOptional()
+  @IsEnum(PaymentMethod)
+  paymentMethod?: PaymentMethod;
+
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   @IsOptional()
@@ -34,4 +38,9 @@ export class ConfirmDraftWithItemsDto {
   @IsString()
   @IsOptional()
   paymentNotes?: string;
+
+  /** Accepte de dépasser la capacité du créneau. */
+  @IsOptional()
+  @IsBoolean()
+  overbook?: boolean;
 }

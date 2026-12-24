@@ -6,18 +6,24 @@ import {
   Delete,
   Body,
   Param,
+  ParseUUIDPipe,
   HttpCode,
   HttpStatus,
-  UseGuards,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiCookieAuth,
+} from '@nestjs/swagger';
+import { Public } from '../auth/decorators/public.decorator';
+import { Roles } from '../auth/decorators/roles.decorator';
+import { Role } from '../users/entities/user.entity';
 import { DeliveryZonesService } from './delivery-zones.service';
 import { CreateDeliveryZoneDto, UpdateDeliveryZoneDto } from './dto/delivery-zone.dto';
 import { DeliveryZone } from './entities/delivery-zone.entity';
-// import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-// import { RolesGuard } from '../auth/guards/roles.guard';
-// import { Roles } from '../auth/decorators/roles.decorator';
-
+import { DeliveryZoneDto } from './dto/delivery-zone.response.dto';
+// // 
 @ApiTags('delivery-zones')
 @Controller('delivery-zones')
 export class DeliveryZonesController {
@@ -26,6 +32,7 @@ export class DeliveryZonesController {
   /**
    * Liste toutes les zones de livraison actives (PUBLIC)
    */
+  @Public()
   @Get()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
@@ -35,7 +42,7 @@ export class DeliveryZonesController {
   @ApiResponse({
     status: 200,
     description: 'Liste des zones récupérée avec succès',
-    type: [DeliveryZone],
+    type: [DeliveryZoneDto],
   })
   async findAll(): Promise<DeliveryZone[]> {
     return this.deliveryZonesService.findAll();
@@ -44,6 +51,7 @@ export class DeliveryZonesController {
   /**
    * Récupère une zone par ID (PUBLIC)
    */
+  @Public()
   @Get(':id')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
@@ -52,13 +60,13 @@ export class DeliveryZonesController {
   @ApiResponse({
     status: 200,
     description: 'Zone trouvée',
-    type: DeliveryZone,
+    type: DeliveryZoneDto,
   })
   @ApiResponse({
     status: 404,
     description: 'Zone introuvable',
   })
-  async findOne(@Param('id') id: string): Promise<DeliveryZone> {
+  async findOne(@Param('id', ParseUUIDPipe) id: string): Promise<DeliveryZone> {
     return this.deliveryZonesService.findOne(id);
   }
 
@@ -66,9 +74,8 @@ export class DeliveryZonesController {
    * Créer une nouvelle zone (ADMIN ONLY)
    */
   @Post()
-  // @UseGuards(JwtAuthGuard, RolesGuard)
-  // @Roles('admin')
-  // @ApiBearerAuth()
+  @Roles(Role.ADMIN)
+  @ApiCookieAuth()
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
     summary: 'Créer une nouvelle zone de livraison',
@@ -77,7 +84,7 @@ export class DeliveryZonesController {
   @ApiResponse({
     status: 201,
     description: 'Zone créée avec succès',
-    type: DeliveryZone,
+    type: DeliveryZoneDto,
   })
   @ApiResponse({
     status: 409,
@@ -91,9 +98,8 @@ export class DeliveryZonesController {
    * Mettre à jour une zone (ADMIN ONLY)
    */
   @Put(':id')
-  // @UseGuards(JwtAuthGuard, RolesGuard)
-  // @Roles('admin')
-  // @ApiBearerAuth()
+  @Roles(Role.ADMIN)
+  @ApiCookieAuth()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Mettre à jour une zone de livraison',
@@ -102,7 +108,7 @@ export class DeliveryZonesController {
   @ApiResponse({
     status: 200,
     description: 'Zone mise à jour avec succès',
-    type: DeliveryZone,
+    type: DeliveryZoneDto,
   })
   @ApiResponse({
     status: 404,
@@ -113,7 +119,7 @@ export class DeliveryZonesController {
     description: 'Conflit de nom',
   })
   async update(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() updateDto: UpdateDeliveryZoneDto,
   ): Promise<DeliveryZone> {
     return this.deliveryZonesService.update(id, updateDto);
@@ -123,9 +129,8 @@ export class DeliveryZonesController {
    * Désactiver une zone (ADMIN ONLY)
    */
   @Delete(':id')
-  // @UseGuards(JwtAuthGuard, RolesGuard)
-  // @Roles('admin')
-  // @ApiBearerAuth()
+  @Roles(Role.ADMIN)
+  @ApiCookieAuth()
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({
     summary: 'Désactiver une zone de livraison',
@@ -139,7 +144,20 @@ export class DeliveryZonesController {
     status: 404,
     description: 'Zone introuvable',
   })
-  async remove(@Param('id') id: string): Promise<void> {
+  async remove(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
     return this.deliveryZonesService.remove(id);
+  }
+}
+
+/** Le back-office voit aussi les zones désactivées. */
+@Controller('admin/delivery-zones')
+@Roles(Role.ADMIN)
+export class DeliveryZonesAdminController {
+  constructor(private readonly deliveryZonesService: DeliveryZonesService) {}
+
+  @Get()
+  @ApiResponse({ status: 200, type: [DeliveryZoneDto] })
+  findAll(): Promise<DeliveryZone[]> {
+    return this.deliveryZonesService.findAllIncludingInactive();
   }
 }

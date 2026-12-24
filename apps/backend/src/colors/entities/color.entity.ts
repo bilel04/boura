@@ -5,6 +5,7 @@ import {
   CreateDateColumn,
   UpdateDateColumn,
   BeforeInsert,
+  ManyToMany,
 } from 'typeorm';
 import { slugify } from '../../common/utils/slugify';
 
@@ -13,6 +14,8 @@ import { slugify } from '../../common/utils/slugify';
  * et le code hexadécimal se modifient, le `slug` reste stable parce qu'il sert de
  * valeur au filtre `colors[]` de GET /bouquets.
  */
+import { Bouquet } from '../../bouquets/entities/bouquet.entity';
+
 @Entity('colors')
 export class Color {
   @PrimaryGeneratedColumn('uuid')
@@ -39,6 +42,13 @@ export class Color {
 
   @UpdateDateColumn({ name: 'updated_at' })
   updatedAt?: Date;
+
+  // Une couleur portée par un bouquet ne peut pas être supprimée
+  @ManyToMany(() => Bouquet, (bouquet) => bouquet.colors, {
+    onDelete: 'RESTRICT',
+    onUpdate: 'NO ACTION',
+  })
+  bouquets?: Bouquet[];
 
   @BeforeInsert()
   generateSlug() {

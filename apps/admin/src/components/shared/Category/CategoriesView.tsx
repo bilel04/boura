@@ -14,6 +14,7 @@ import type { Category, CategorySortKey, ViewMode } from "@/types/category";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
+import { CatalogHeader } from "../CatalogControls";
 import { CatalogAvailabilityDialog } from "../CatalogAvailabilityDialog";
 import { CategoriesList } from "./CategoriesList";
 import { CategoriesSkeleton } from "./CategoriesSkeleton";
@@ -127,153 +128,150 @@ export function CategoriesView() {
   }
 
   return (
-    <div className="space-y-5">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-heading text-3xl text-primary">Catégories</h1>
-        <Button
-          type="button"
-          className="min-h-11 rounded-full"
-          onClick={() => setCreateOpen(true)}
-        >
-          Nouvelle catégorie
-        </Button>
-      </header>
-      <div className="flex flex-wrap items-center gap-3">
-        <Input
-          aria-label="Rechercher une catégorie"
-          placeholder="Rechercher une catégorie…"
-          value={filters.search}
-          onChange={(event) => {
-            setFilters({ ...filters, search: event.target.value });
-            setLimit(PAGE_SIZE_CATEGORY);
-          }}
-          className="min-h-11 border-herbier-field sm:max-w-xs"
-        />
-        <label className="flex min-h-11 items-center gap-2 text-sm">
-          Tri
-          <select
-            value={filters.sort}
-            className="min-h-11 rounded-lg border border-herbier-field bg-background px-2"
+    <>
+      <CatalogHeader
+        title="Catégories"
+        action="Nouvelle catégorie"
+        onCreate={() => setCreateOpen(true)}
+      />
+      <main className="min-w-0 space-y-3 bg-herbier-canvas px-4 pt-2 pb-[calc(5rem+env(safe-area-inset-bottom))] sm:px-6 lg:pb-6">
+        <div className="flex flex-wrap items-center gap-2">
+          <Input
+            aria-label="Rechercher une catégorie"
+            placeholder="Rechercher une catégorie…"
+            value={filters.search}
             onChange={(event) => {
-              setFilters({
-                ...filters,
-                sort: event.target.value as CategorySortKey,
-              });
+              setFilters({ ...filters, search: event.target.value });
               setLimit(PAGE_SIZE_CATEGORY);
             }}
-          >
-            {sorts.map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <div
-          className="flex gap-2"
-          role="group"
-          aria-label="Affichage des catégories"
-        >
-          {(["grid", "list"] as const).map((mode) => (
-            <Button
-              type="button"
-              key={mode}
-              aria-pressed={viewMode === mode}
-              variant={viewMode === mode ? "default" : "outline"}
-              className="min-h-11 rounded-full"
-              onClick={() => setViewMode(mode)}
-            >
-              {mode === "grid" ? "Grille" : "Liste"}
-            </Button>
-          ))}
-        </div>
-      </div>
-      {query.isPending ? (
-        <CategoriesSkeleton viewMode={viewMode} />
-      ) : query.isError ? (
-        <div className="rounded-xl border bg-card p-8 text-center">
-          <p role="alert">Impossible de charger les catégories.</p>
-          <Button
-            type="button"
-            className="mt-3 min-h-11 rounded-full"
-            variant="outline"
-            onClick={() => query.refetch()}
-          >
-            Réessayer
-          </Button>
-        </div>
-      ) : categories.length === 0 ? (
-        <div className="rounded-xl border bg-card p-8 text-center">
-          <h2 className="font-heading text-xl">
-            {hasFilters ? "Aucun résultat" : "Aucune catégorie"}
-          </h2>
-          <Button
-            type="button"
-            className="mt-3 min-h-11 rounded-full"
-            variant="outline"
-            onClick={hasFilters ? reset : () => setCreateOpen(true)}
-          >
-            {hasFilters ? "Réinitialiser les filtres" : "Créer une catégorie"}
-          </Button>
-        </div>
-      ) : (
-        <>
-          <CategoriesList
-            categories={categories.slice(0, limit)}
-            mode={viewMode}
-            onEdit={setEdit}
-            onSelect={setSelected}
-            onAvailability={requestAvailability}
-            checkingId={checkingId}
+            className="min-h-11 w-full border-herbier-field sm:min-w-48 sm:flex-1"
           />
-          <p className="text-sm text-muted-foreground">
-            {categories.length} catégorie{categories.length > 1 ? "s" : ""}
-          </p>
-          {categories.length > limit && (
+          <label className="flex min-h-11 items-center gap-2 text-sm">
+            Tri
+            <select
+              value={filters.sort}
+              className="min-h-11 rounded-lg border border-herbier-field bg-background px-2"
+              onChange={(event) => {
+                setFilters({
+                  ...filters,
+                  sort: event.target.value as CategorySortKey,
+                });
+                setLimit(PAGE_SIZE_CATEGORY);
+              }}
+            >
+              {sorts.map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div
+            className="flex w-full gap-1 rounded-xl bg-secondary-fixed p-1 sm:w-auto"
+            role="group"
+            aria-label="Affichage des catégories"
+          >
+            {(["grid", "list"] as const).map((mode) => (
+              <Button
+                type="button"
+                key={mode}
+                aria-pressed={viewMode === mode}
+                variant="ghost"
+                className="min-h-11 flex-1 rounded-lg aria-pressed:border-primary aria-pressed:bg-card aria-pressed:text-primary sm:flex-none"
+                onClick={() => setViewMode(mode)}
+              >
+                {mode === "grid" ? "Grille" : "Liste"}
+              </Button>
+            ))}
+          </div>
+        </div>
+        {query.isPending ? (
+          <CategoriesSkeleton viewMode={viewMode} />
+        ) : query.isError ? (
+          <div className="rounded-xl border bg-card p-8 text-center">
+            <p role="alert">Impossible de charger les catégories.</p>
             <Button
               type="button"
+              className="mt-3 min-h-11 rounded-full"
               variant="outline"
-              className="min-h-11 rounded-full"
-              onClick={() => setLimit((value) => value + PAGE_SIZE_CATEGORY)}
+              onClick={() => query.refetch()}
             >
-              Afficher plus de catégories
+              Réessayer
             </Button>
-          )}
-        </>
-      )}
-      {target && (
-        <CatalogAvailabilityDialog
-          kind="category"
-          name={target.name}
-          activate={!target.isActive}
-          pending={pending}
-          error={actionError || undefined}
-          onClose={() => {
-            if (!locked.current) setTarget(null);
-          }}
-          onConfirm={confirmAvailability}
-          onShowBouquets={
-            linkedBouquets
-              ? () => {
-                  setSelected(target);
-                  setTarget(null);
-                }
-              : undefined
-          }
-        />
-      )}
-      {createOpen && (
-        <CreateCategoryDrawer open onClose={() => setCreateOpen(false)} />
-      )}
-      {edit && (
-        <EditCategoryDrawer category={edit} onClose={() => setEdit(null)} />
-      )}
-      {selected && (
-        <CategoryBouquetsModal
-          category={selected}
-          onClose={() => setSelected(null)}
-        />
-      )}
-    </div>
+          </div>
+        ) : categories.length === 0 ? (
+          <div className="rounded-xl border bg-card p-8 text-center">
+            <h2 className="font-heading text-xl">
+              {hasFilters ? "Aucun résultat" : "Aucune catégorie"}
+            </h2>
+            <Button
+              type="button"
+              className="mt-3 min-h-11 rounded-full"
+              variant="outline"
+              onClick={hasFilters ? reset : () => setCreateOpen(true)}
+            >
+              {hasFilters ? "Réinitialiser les filtres" : "Créer une catégorie"}
+            </Button>
+          </div>
+        ) : (
+          <>
+            <CategoriesList
+              categories={categories.slice(0, limit)}
+              mode={viewMode}
+              onEdit={setEdit}
+              onSelect={setSelected}
+              onAvailability={requestAvailability}
+              checkingId={checkingId}
+            />
+            <p className="text-sm text-muted-foreground">
+              {categories.length} catégorie{categories.length > 1 ? "s" : ""}
+            </p>
+            {categories.length > limit && (
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11 rounded-full"
+                onClick={() => setLimit((value) => value + PAGE_SIZE_CATEGORY)}
+              >
+                Afficher plus de catégories
+              </Button>
+            )}
+          </>
+        )}
+        {target && (
+          <CatalogAvailabilityDialog
+            kind="category"
+            name={target.name}
+            activate={!target.isActive}
+            pending={pending}
+            error={actionError || undefined}
+            onClose={() => {
+              if (!locked.current) setTarget(null);
+            }}
+            onConfirm={confirmAvailability}
+            onShowBouquets={
+              linkedBouquets
+                ? () => {
+                    setSelected(target);
+                    setTarget(null);
+                  }
+                : undefined
+            }
+          />
+        )}
+        {createOpen && (
+          <CreateCategoryDrawer open onClose={() => setCreateOpen(false)} />
+        )}
+        {edit && (
+          <EditCategoryDrawer category={edit} onClose={() => setEdit(null)} />
+        )}
+        {selected && (
+          <CategoryBouquetsModal
+            category={selected}
+            onClose={() => setSelected(null)}
+          />
+        )}
+      </main>
+    </>
   );
 }

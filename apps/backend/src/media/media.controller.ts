@@ -3,25 +3,23 @@ import {
   Post,
   Delete,
   UseInterceptors,
-  UseGuards,
   UploadedFile,
   Body,
   Param,
   HttpCode,
   HttpStatus,
+  BadRequestException,
+  ParseEnumPipe,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { ApiTags, ApiConsumes, ApiBody, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { RolesGuard } from '../auth/guards/roles.guard';
+import { ApiCookieAuth, ApiBody, ApiConsumes, ApiCreatedResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { Role } from '../users/entities/user.entity';
 import { MediaService } from './media.service';
 import { UploadFileDto, UploadedFileResponseDto, BucketType } from './dto/upload-file.dto';
 
 @ApiTags('media')
-@ApiBearerAuth()
-@UseGuards(JwtAuthGuard, RolesGuard)
+@ApiCookieAuth()
 @Roles(Role.ADMIN)
 @Controller('media')
 export class MediaController {
@@ -49,7 +47,9 @@ export class MediaController {
       required: ['file', 'bucket'],
     },
   })
-  @UseInterceptors(FileInterceptor('file'))
+  // Coupe l'envoi avant de tout garder en mémoire ; la limite de 5 Mo reste dite par le service
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 6 * 1024 * 1024, files: 1 } }))
+  @ApiCreatedResponse({ type: UploadedFileResponseDto })
   async uploadFile(
     @UploadedFile() file: Express.Multer.File,
     @Body() uploadFileDto: UploadFileDto,
@@ -61,13 +61,19 @@ export class MediaController {
     );
   }
 
-  @Delete(':bucket/:path(*)')
+  @Delete(':bucket/*path')
   @ApiOperation({ summary: 'Supprimer un fichier' })
   @HttpCode(HttpStatus.NO_CONTENT)
   async deleteFile(
-    @Param('bucket') bucket: BucketType,
-    @Param('path') path: string,
+    // La clé du stockage ouvre tous les buckets : seuls ceux des photos sont acceptés
+    @Param('bucket', new ParseEnumPipe(BucketType)) bucket: BucketType,
+    @Param('path') segments: string[],
   ): Promise<void> {
+    // Les segments arrivent décodés : « ..%2F » en devient un seul qui contient « / »
+    const path = segments.join('/');
+    if (path.split(/[/\\]/).some((part) => ['', '.', '..'].includes(part))) {
+      throw new BadRequestException('Chemin de fichier invalide');
+    }
     return this.mediaService.deleteFile(bucket, path);
   }
 }

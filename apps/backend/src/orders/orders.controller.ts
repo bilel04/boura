@@ -12,41 +12,54 @@ import {
   Query,
   ForbiddenException,
   ParseUUIDPipe,
+  Headers,
 } from '@nestjs/common';
-import { OrdersService } from './orders.service';
+import { OrderEntryService } from './order-entry.service';
+import { OrderLifecycleService } from './order-lifecycle.service';
+import { OrderQueriesService } from './order-queries.service';
 import { CreateOrderDto } from './dto/create-order.dto';
+import { RescheduleOrderDto } from './dto/reschedule-order.dto';
 import { UpdateStatusDto } from './dto/update-status.dto';
+import { WorkshopNoteDto } from './dto/workshop.dto';
 import { Order, OrderStatus } from './entities/order.entity';
 import { Public } from '../auth/decorators/public.decorator';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { Role, User } from '../users/entities/user.entity';
-import { ApiOperation } from '@nestjs/swagger/dist/decorators/api-operation.decorator';
-import { ApiParam } from '@nestjs/swagger/dist/decorators/api-param.decorator';
-import { ApiQuery } from '@nestjs/swagger/dist/decorators/api-query.decorator';
 import { FindAllOrdersDto } from './dto/find-all-orders.dto';
 import { CurrentUser } from 'src/auth/decorators/current-user.decorator';
 import { CreateDraftOrderDto } from './dto/create-draft.dto';
 import { ApplyDiscountDto } from './dto/apply-discount.dto';
 import { ConfirmDraftWithItemsDto } from './dto/confirm-draft-with-items.dto';
 import { CreateWalkInOrderDto } from './dto/create-walk-in-order.dto';
-import { DailyPaymentsSummaryDto } from './dto/daily-payment.dto';
+import { CashJournalService } from '../payments/cash-journal.service';
+import { DailyPaymentsSummaryDto } from '../payments/dto/daily-payment.dto';
 import { OrderingEnabledGuard } from '../common/ordering-enabled.guard';
+import { RateLimit } from '../common/rate-limit/rate-limit';
+import { TRACKING_TOKEN_HEADER } from '../common/tracking-token';
+import { ApiCreatedResponse, ApiHeader, ApiOkResponse, ApiOperation, ApiParam, ApiQuery } from '@nestjs/swagger';
+import { AdminOrderDto, PaginatedOrdersDto, PublicOrderDto } from './dto/order.response.dto';
+import { toPublicOrder } from './public-order';
+import { OrderMessageJob } from './order-message.job';
+import { OrderMessagesDto } from './dto/order-messages.dto';
 
 // ========================================
 // ROUTES PUBLIQUES (Frontend Client)
 // ========================================
 @Controller('orders')
 export class OrdersPublicController {
-  constructor(private readonly ordersService: OrdersService) {}
+  constructor(
+    private readonly orderQueries: OrderQueriesService,
+    private readonly orderEntry: OrderEntryService,
+  ) {}
 
   @Public()
   @UseGuards(OrderingEnabledGuard)
   @Post()
+  @RateLimit('order')
   @HttpCode(HttpStatus.CREATED)
-  async create(@Body() createOrderDto: CreateOrderDto): Promise<Order> {
-    return this.ordersService.create(createOrderDto);
+  @ApiCreatedResponse({ type: PublicOrderDto })
+  async create(@Body() createOrderDto: CreateOrderDto): Promise<PublicOrderDto> {
+    return toPublicOrder(await this.orderEntry.create(createOrderDto));
   }
 
   @Public()
@@ -60,15 +73,15 @@ export class OrdersPublicController {
     description: 'Numéro de commande',
     example: 'BOU-20220404-768',
   })
-  @ApiQuery({
-    name: 'token',
+  @ApiHeader({
+    name: TRACKING_TOKEN_HEADER,
     description: 'Token de vérification (reçu par email)',
-    example: 'a3f5d8c9e2b1...',
     required: true,
   })
+  @ApiOkResponse({ type: PublicOrderDto })
   async findByOrderNumber(
     @Param('orderNumber') orderNumber: string,
-    @Query('token') token: string,
+    @Headers(TRACKING_TOKEN_HEADER) token: string,
   ) {
     if (!token) {
       throw new ForbiddenException(
@@ -76,7 +89,7 @@ export class OrdersPublicController {
       );
     }
 
-    const order = await this.ordersService.findByOrderNumberWithToken(
+    const order = await this.orderQueries.findByOrderNumberWithToken(
       orderNumber,
       token,
     );
@@ -95,9 +108,11 @@ export class OrdersPublicController {
    */
   @Public()
   @Get('verify')
+  @RateLimit('order')
   @ApiOperation({ summary: 'Vérifier commande avec email' })
   @ApiQuery({ name: 'orderNumber', example: 'BOU-20260404-768' })
   @ApiQuery({ name: 'email', example: 'client@example.com' })
+  @ApiOkResponse({ type: PublicOrderDto })
   async verifyOrder(
     @Query('orderNumber') orderNumber: string,
     @Query('email') email: string,
@@ -106,7 +121,7 @@ export class OrdersPublicController {
       throw new ForbiddenException('Numéro de commande et email requis');
     }
 
-    const order = await this.ordersService.findByOrderNumberAndEmail(
+    const order = await this.orderQueries.findByOrderNumberAndEmail(
       orderNumber,
       email,
     );
@@ -123,10 +138,15 @@ export class OrdersPublicController {
 // ROUTES ADMIN (Backoffice)
 // ========================================
 @Controller('admin/orders')
-@UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(Role.ADMIN)
 export class OrdersAdminController {
-  constructor(private readonly ordersService: OrdersService) {}
+  constructor(
+    private readonly orderQueries: OrderQueriesService,
+    private readonly orderLifecycle: OrderLifecycleService,
+    private readonly orderEntry: OrderEntryService,
+    private readonly cashJournal: CashJournalService,
+    private readonly orderMessages: OrderMessageJob,
+  ) {}
 
   @Get()
   @ApiOperation({ summary: 'Liste paginée des commandes avec filtres' })
@@ -138,16 +158,10 @@ export class OrdersAdminController {
   })
   @ApiQuery({ name: 'page', required: false, type: Number, example: 1 })
   @ApiQuery({ name: 'limit', required: false, type: Number, example: 10 })
+  @ApiOkResponse({ type: PaginatedOrdersDto })
   findAllPaginatedOrders(@Query() dto: FindAllOrdersDto) {
-    return this.ordersService.findAllPaginated(dto);
+    return this.orderQueries.findAllPaginated(dto);
   }
-
-  @Get('stats')
-  async getStats(): Promise<any> {
-    return this.ordersService.getStats();
-  }
-
-  // ─── Ajouter dans OrdersAdminController ──────────────────────────────────────
 
   /**
    * GET /admin/orders/daily-payments
@@ -156,52 +170,86 @@ export class OrdersAdminController {
    * Retourne les paiements du jour J (ou d'une date spécifique)
    */
   @Get('daily-payments')
+  @ApiOkResponse({ type: DailyPaymentsSummaryDto })
   async getDailyPayments(
     @Query('date') date?: string,
   ): Promise<DailyPaymentsSummaryDto> {
-    return this.ordersService.getDailyPayments(date);
+    return this.cashJournal.getDailyPayments(date);
   }
 
   @Get(':id')
-  async findOne(@Param('id') id: string): Promise<Order> {
-    return this.ordersService.findOne(id);
+  @ApiOkResponse({ type: AdminOrderDto })
+  async findOne(@Param('id', ParseUUIDPipe) id: string): Promise<Order> {
+    return this.orderQueries.findOne(id);
+  }
+
+  /** Les textes à envoyer soi-même à un client sans adresse e-mail. */
+  @Get(':id/messages')
+  @ApiOkResponse({ type: OrderMessagesDto })
+  messages(@Param('id', ParseUUIDPipe) id: string): Promise<OrderMessagesDto> {
+    return this.orderMessages.preview(id);
   }
 
   @Patch(':id/status')
+  @ApiOkResponse({ type: AdminOrderDto })
   async updateStatus(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() updateStatusDto: UpdateStatusDto,
+    @CurrentUser() user: User,
   ): Promise<Order> {
-    return this.ordersService.updateStatus(id, updateStatusDto);
+    return this.orderLifecycle.updateStatus(id, updateStatusDto, user.id);
+  }
+
+  @Patch(':id/workshop-note')
+  @ApiOkResponse({ type: AdminOrderDto })
+  setWorkshopNote(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: WorkshopNoteDto,
+  ): Promise<Order> {
+    return this.orderLifecycle.setWorkshopNote(id, dto.note);
+  }
+
+  @Patch(':id/schedule')
+  @ApiOkResponse({ type: AdminOrderDto })
+  reschedule(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: RescheduleOrderDto,
+  ): Promise<Order> {
+    return this.orderLifecycle.reschedule(id, dto);
   }
 
   // POST /admin/orders/:id/discount
   @Post(':id/discount')
+  @ApiCreatedResponse({ type: AdminOrderDto })
   applyDiscount(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: ApplyDiscountDto,
   ) {
-    return this.ordersService.applyDiscount(id, dto);
+    return this.orderLifecycle.applyDiscount(id, dto);
   }
 
   @Post('draft')
+  @ApiCreatedResponse({ type: AdminOrderDto })
   createDraft(@Body() dto: CreateDraftOrderDto, @CurrentUser('id') user: User) {
-    return this.ordersService.createDraft(dto, user.id);
+    return this.orderEntry.createDraft(dto, user.id);
   }
 
   @Post('walk-in')
+  @ApiCreatedResponse({ type: AdminOrderDto })
   createWalkIn(
     @Body() dto: CreateWalkInOrderDto,
     @CurrentUser('id') user: User,
   ) {
-    return this.ordersService.createWalkIn(dto, user.id);
+    return this.orderEntry.createWalkIn(dto, user.id);
   }
 
   @Post(':id/confirm-with-items')
+  @ApiCreatedResponse({ type: AdminOrderDto })
   confirmDraftWithItems(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: ConfirmDraftWithItemsDto,
+    @CurrentUser() user: User,
   ) {
-    return this.ordersService.confirmDraftWithItems(id, dto);
+    return this.orderEntry.confirmDraftWithItems(id, dto, user.id);
   }
 }

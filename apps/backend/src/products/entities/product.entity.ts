@@ -1,4 +1,3 @@
-import { Transform } from 'class-transformer';
 import {
   Entity,
   PrimaryGeneratedColumn,
@@ -6,6 +5,7 @@ import {
   CreateDateColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import { decimalTransformer } from '../../common/decimal.transformer';
 
 @Entity('products')
 export class Product {
@@ -18,8 +18,7 @@ export class Product {
   @Column({ type: 'text' })
   description?: string;
 
-  @Column({ type: 'decimal', precision: 10, scale: 2 })
-  @Transform(({ value }) => parseFloat(value))
+  @Column({ type: 'decimal', precision: 10, scale: 2, transformer: decimalTransformer })
   price!: number;
 
   @Column({ type: 'int', default: 0, name: 'stock_quantity' })
@@ -31,7 +30,7 @@ export class Product {
   @Column({ type: 'int', default: 10, name: 'stock_alert_threshold' })
   stockAlertThreshold!: number;
 
-  @Column({ default: 'piece' })
+  @Column({ default: 'PIECE' })
   unit!: string;
 
   @Column({ type: 'jsonb', nullable: true })

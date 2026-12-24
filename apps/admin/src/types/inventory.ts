@@ -1,3 +1,5 @@
+import type { Schemas } from "@boura/api-types";
+
 export type InventoryCategory =
   | "all"
   | "fresh_flowers"
@@ -11,47 +13,13 @@ export type SortOption = "stock_level" | "name" | "price";
 
 export type SortOrder = "ASC" | "DESC";
 
-// ─── Aligned with NestJS Product entity ──────────────────────────────────────
-
-export type StockOperation = "SET" | "ADD" | "SUBTRACT";
+export type StockOperation = Schemas["UpdateStockDto"]["operation"];
 
 export type UnitType = "TIGE" | "BOUQUET" | "PIECE" | "PAPIER";
 
-/**
- * Mirrors the NestJS Product entity fields (camelCase after TypeORM mapping)
- */
-export interface InventoryItem {
-  id: string;
-  name: string;
-  description?: string;
-  category: Exclude<InventoryCategory, "all">;
-  stockQuantity: number;
-  stockAlertThreshold: number;
-  maxStock?: number | null;
-  price: number;
-  isAvailable: boolean;
-  status: StockStatus;
-  unit: UnitType | "piece" | "stem" | "bunch";
-  createdAt: string;
-  updatedAt: string;
-}
-
-/**
- * Mirrors PaginatedProducts from NestJS ProductsService
- */
-export interface PaginatedInventory {
-  data: InventoryItem[];
-  total: number;
-  page: number;
-  limit: number;
-  totalPages: number;
-}
-
-export interface InventoryStats {
-  totalValue: number;
-  lowStockCount: number;
-  totalItems: number;
-}
+export type InventoryItem = Schemas["ProductDto"];
+export type PaginatedInventory = Schemas["PaginatedProductsDto"];
+export type InventoryStats = Schemas["ProductStatsDto"];
 
 export interface InventoryFilters {
   sortBy: SortOption;
@@ -103,14 +71,7 @@ export function inventoryUnitLabel(unit: InventoryItem["unit"]) {
   if (unit === "piece") return INVENTORY_UNITS.PIECE;
   if (unit === "stem") return INVENTORY_UNITS.TIGE;
   if (unit === "bunch") return INVENTORY_UNITS.BOUQUET;
-  return INVENTORY_UNITS[unit] ?? unit;
+  return INVENTORY_UNITS[unit as UnitType] ?? unit;
 }
 
-export interface StockMovement {
-  id: string;
-  movementType: "IN" | "OUT" | "ADJUSTMENT";
-  previousQuantity: number;
-  newQuantity: number;
-  reason?: string;
-  createdAt: string;
-}
+export type StockMovement = Schemas["StockMovementDto"];

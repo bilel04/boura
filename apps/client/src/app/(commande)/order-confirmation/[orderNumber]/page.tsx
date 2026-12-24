@@ -1,40 +1,58 @@
 "use client";
 
 import { useOrderByNumberWithToken } from "@/hooks/use-orders";
-import { DeliveryType, OrderItem, OrderStatus, PaymentStatus } from "@/lib/api/types";
+import { DeliveryType, OrderStatus, PaymentStatus } from "@/lib/api/types";
 import { formatDate, formatPrice } from "@/lib/format";
-import {
-  AlertCircle,
-  CheckCircle,
-  CreditCard,
-  FileEdit,
-  Mail,
-  Package,
-  Phone,
-  Truck,
-  XCircle,
-} from "lucide-react";
+import { AlertCircle, CheckCircle, Clock, FileEdit, XCircle } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { OrderTimeline } from "@/components/order/order-timeline";
-import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { useEffect } from "react";
+import { PaymentPanel } from "@/components/order/payment-panel";
+import { usePaymentInfo } from "@/hooks/use-payment-info";
+import { useShopInfo } from "@/hooks/use-shop-info";
+import { phoneHref } from "@/lib/site";
+import { useParams, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { readTrackingToken, trackingPath } from "@/lib/tracking-link";
 import { PageShell } from "@/components/ui/page-shell";
 import { Container } from "@/components/ui/container";
+
+// L'heure de la boutique, quel que soit le fuseau du visiteur
+const handoverDay = new Intl.DateTimeFormat("fr-FR", { timeZone: "Africa/Tunis", weekday: "long", day: "numeric", month: "long" });
+const handoverTime = new Intl.DateTimeFormat("fr-FR", { timeZone: "Africa/Tunis", hour: "2-digit", minute: "2-digit" });
 
 export default function OrderConfirmationPage() {
   const params = useParams();
   const router = useRouter();
-  const searchParams = useSearchParams();
   const orderNumber = params.orderNumber as string;
-  const token = searchParams.get("token");
+  // Le fragment n'existe que dans le navigateur, et l'adresse n'est à jour qu'après le rendu
+  const [token, setToken] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!token) {
-      // Proposer de vérifier avec email
-      router.push(`/order-verify?orderNumber=${orderNumber}`);
-    }
-  }, [token, orderNumber, router]);
+    let known: string | null = null;
+    const read = () => {
+      const value = readTrackingToken(window.location);
+      // Une ancre de la page (« Aller au contenu ») remplace le fragment : le jeton revient
+      if (!value && known) {
+        window.history.replaceState(window.history.state, "", trackingPath(orderNumber, known));
+        return;
+      }
+      if (!value) {
+        // Proposer de vérifier avec email
+        router.push(`/order-verify?orderNumber=${orderNumber}`);
+        return;
+      }
+      known = value;
+      setToken(value);
+      // Un ancien lien passe au nouveau format, pour ne plus être renvoyé au serveur
+      if (window.location.search) {
+        window.history.replaceState(window.history.state, "", trackingPath(orderNumber, value));
+      }
+    };
+    read();
+    window.addEventListener("hashchange", read);
+    return () => window.removeEventListener("hashchange", read);
+  }, [orderNumber, router]);
 
   const {
     data: order,
@@ -47,7 +65,16 @@ export default function OrderConfirmationPage() {
     window.scrollTo(0, 0);
   }, []);
 
-  if (isLoading) {
+  const shopInfo = useShopInfo();
+  const prepaid = Boolean(order?.paymentChoice && order.paymentChoice !== "CASH");
+  const paid = order?.paymentStatus === PaymentStatus.PAID;
+  // L'état du paiement suit celui de la commande : relu quand elle change
+  const payment = usePaymentInfo(orderNumber, token || "", order?.status === OrderStatus.AWAITING_PAYMENT && prepaid);
+  const shopAddress = order?.shop === "HOUMT_SOUK"
+    ? shopInfo.houmtSoukAddress || "Boura Houmt Souk. Appelez la boutique pour l’adresse."
+    : shopInfo.address;
+
+  if (!token || isLoading) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
@@ -81,157 +108,96 @@ export default function OrderConfirmationPage() {
   }
   const isCancelled = order.status === OrderStatus.CANCELLED;
   const isDraft = order.status === OrderStatus.DRAFT;
-
-
-  const orderHeader = isCancelled ? (
-    <div className="bg-white rounded-lg shadow-sm p-8 mb-6 text-center">
-      <XCircle className="w-16 h-16 text-red-500 mx-auto mb-4" />
-      <h1
-        className="text-3xl font-bold text-gray-900 mb-2 font-heading"
-      >
-        Commande annulée
-      </h1>
-      <p className="text-gray-600 mb-4">
-        Cette commande a été annulée. Contactez-nous si vous avez des questions.
-      </p>
-      <div className="inline-block bg-gray-100 px-4 py-2 rounded-lg">
-        <p className="text-sm text-gray-600">Numéro de commande</p>
-        <p className="text-xl font-bold text-gray-500">{order.orderNumber}</p>
-      </div>
-    </div>
-  ) : isDraft ? (
-    <div className="bg-white rounded-lg shadow-sm p-8 mb-6 text-center">
-      <FileEdit className="w-16 h-16 text-gray-400 mx-auto mb-4" />
-      <h1
-        className="text-3xl font-bold text-gray-900 mb-2 font-heading"
-      >
-        Commande en brouillon
-      </h1>
-      <p className="text-gray-600 mb-4">
-        Cette commande est en cours de traitement. Nous vous contacterons prochainement.
-      </p>
-      <div className="inline-block bg-gray-100 px-4 py-2 rounded-lg">
-        <p className="text-sm text-gray-600">Numéro de commande</p>
-        <p className="text-xl font-bold text-brand">{order.orderNumber}</p>
-      </div>
-    </div>
-  ) : (
-    <div className="bg-white rounded-lg shadow-sm p-8 mb-6 text-center">
-      <CheckCircle className="w-16 h-16 text-green-500 mx-auto mb-4" />
-      <h1
-        className="text-3xl font-bold text-gray-900 mb-2 font-heading"
-      >
-        Merci pour votre commande !
-      </h1>
-      <p className="text-gray-600 mb-4">
-        Votre commande a été enregistrée avec succès.
-      </p>
-      <div className="inline-block bg-gray-100 px-4 py-2 rounded-lg">
-        <p className="text-sm text-gray-600">Numéro de commande</p>
-        <p className="text-xl font-bold text-brand">
-          {order.orderNumber}
-        </p>
-      </div>
-    </div>
-  );
+  const delivery = order.deliveryType === DeliveryType.LIVRAISON;
+  const awaiting = order.status === OrderStatus.AWAITING_PAYMENT;
+  const title = isCancelled
+    ? "Commande annulée"
+    : isDraft
+      ? "Commande en brouillon"
+      : awaiting
+        ? "En attente de votre paiement"
+        : order.status === OrderStatus.DELIVERED
+          ? delivery ? "Commande livrée" : "Commande retirée"
+          : order.status === OrderStatus.PENDING ? "Merci pour votre commande !" : "Commande confirmée";
+  const lead = isCancelled
+    ? "Cette commande a été annulée. Contactez-nous si vous avez des questions."
+    : isDraft
+      ? "Cette commande est en cours de traitement. Nous vous contacterons prochainement."
+      : awaiting
+        ? "Votre créneau est réservé jusqu’à l’échéance."
+        : order.status === OrderStatus.DELIVERED
+          ? "Merci, et à bientôt chez Boura."
+          : paid ? "Votre paiement est reçu." : "Votre commande a été enregistrée.";
+  const Icon = isCancelled ? XCircle : isDraft ? FileEdit : awaiting ? Clock : CheckCircle;
 
   return (
-    <PageShell className="py-12">
-      <Container className="max-w-4xl">
-        {/* Header — adapté selon le statut */}
-        {orderHeader}
-
-        {/* Order Details */}
-        <div className="bg-white rounded-lg shadow-sm p-6 md:p-8 mb-6">
-          <h2 className="text-xl font-bold text-gray-900 mb-6">
-            Détails de la commande
-          </h2>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {/* Informations client */}
-            <div>
-              <div className="flex items-center gap-2 mb-3">
-                <Package className="w-5 h-5 text-brand" />
-                <h3 className="font-semibold text-gray-900">
-                  Informations client
-                </h3>
-              </div>
-              <div className="space-y-1 text-sm text-gray-600">
-                <p>{order.customerName}</p>
-                <p className="flex items-center gap-1">
-                  <Mail className="w-4 h-4" />
-                  {order.customerEmail}
-                </p>
-                <p className="flex items-center gap-1">
-                  <Phone className="w-4 h-4" />
-                  {order.customerPhone}
-                </p>
-              </div>
-            </div>
-
-            {/* Adresse de livraison */}
-            <div>
-              <div className="flex items-center gap-2 mb-3">
-                <Truck className="w-5 h-5 text-brand" />
-                <h3 className="font-semibold text-gray-900">
-                  {order.deliveryType === DeliveryType.LIVRAISON
-                    ? "Adresse de livraison"
-                    : "Retrait en magasin"}
-                </h3>
-              </div>
-              <div className="space-y-1 text-sm text-gray-600">
-                {order.deliveryType === DeliveryType.LIVRAISON ? (
-                  <p>{order.deliveryAddress}</p>
-                ) : (
-                  <p>Venez récupérer votre commande en magasin</p>
-                )}
-                <p className="font-semibold">
-                  Date:{" "}
-                  <b>
-                    {formatDate(order.deliveryDate)} à{" "}
-                    {order.deliveryTime
-                      ? order.deliveryTime
-                      : "heure à confirmer"}
-                  </b>
-                </p>
-              </div>
-            </div>
-
-            {/* Paiement */}
-            <div>
-              <div className="flex items-center gap-2 mb-3">
-                <CreditCard className="w-5 h-5 text-brand" />
-                <h3 className="font-semibold text-gray-900">
-                  Paiement en espèces
-                </h3>
-              </div>
-              <p className="text-xs text-gray-500 mt-1">
-                Statut:{" "}
-                {order.paymentStatus === PaymentStatus.PENDING
-                  ? "En attente"
-                  : "Payé"}
-              </p>
-            </div>
-
-            {/* Statut commande */}
-            <div>
-              <div className="flex items-center gap-2 mb-3">
-                <CheckCircle className="w-5 h-5 text-brand" />
-                <h3 className="font-semibold text-gray-900">
-                  Statut de la commande
-                </h3>
-              </div>
-              <OrderTimeline status={order.status} />
-            </div>
-          </div>
-
-          {order.deliveryNotes && (
-            <div className="mt-6 pt-6 border-t border-current">
-              <h3 className="font-semibold text-gray-900 mb-2">Notes</h3>
-              <p className="text-sm text-gray-600">{order.deliveryNotes}</p>
-            </div>
-          )}
+    <PageShell>
+      <Container className="max-w-2xl">
+        <div className="mb-6 text-center">
+          <Icon aria-hidden className={`mx-auto mb-3 size-12 ${isCancelled ? "text-red-700" : "text-brand"}`} />
+          <h1 className="font-heading text-3xl font-semibold text-brand-dark">{title}</h1>
+          <p className="mt-2 text-muted-foreground">{lead}</p>
+          <p className="mt-3 text-sm text-subtle">Numéro de commande</p>
+          <p className="font-semibold">{order.orderNumber}</p>
         </div>
+
+        {awaiting && payment.data && (
+          <PaymentPanel
+            orderNumber={order.orderNumber}
+            token={token}
+            info={payment.data}
+            paid={order.paidAmount}
+            total={order.finalAmount}
+            shopAddress={shopAddress}
+          />
+        )}
+        {awaiting && payment.isError && (
+          <p role="alert" className="mb-6 text-red-700">Les consignes de paiement ne se chargent pas. Actualisez la page ou appelez la boutique.</p>
+        )}
+
+        {!isCancelled && !isDraft && (
+          <div className="mb-6">
+            <OrderTimeline status={order.status} prepaid={prepaid} deliveryType={order.deliveryType} />
+          </div>
+        )}
+
+        <div className="mb-6 rounded-lg border border-border bg-surface p-4">
+          <h2 className="font-semibold">{delivery ? "Livraison" : "Retrait en magasin"}</h2>
+          <p className="first-letter:uppercase">
+            {formatDate(order.deliveryDate)}
+            {order.slotStart && order.slotEnd
+              ? `, de ${order.slotStart} à ${order.slotEnd}`
+              : ` à ${order.deliveryTime || "heure à confirmer"}`}
+          </p>
+          <p className="whitespace-pre-line">
+            {delivery ? order.deliveryAddress : shopAddress}
+          </p>
+          {order.isGift && order.recipientName && <p>Pour {order.recipientName}</p>}
+          {order.cardMessage && <p>Carte : « {order.cardMessage} »</p>}
+          {order.deliveryNotes && <p>{order.deliveryNotes}</p>}
+          <h2 className="mt-3 font-semibold">Vos coordonnées</h2>
+          <p className="break-words">{order.customerName} · {order.customerEmail} · {order.customerPhone}</p>
+        </div>
+
+        {order.handedOver && (
+          <div className="mb-6 rounded-lg border border-border bg-surface p-4">
+            <h2 className="font-semibold">Remise</h2>
+            <p className="break-words">Remis à {order.handedOver.to}</p>
+            <p className="first-letter:uppercase">
+              {handoverDay.format(new Date(order.handedOver.at))} à {handoverTime.format(new Date(order.handedOver.at))}
+            </p>
+          </div>
+        )}
+
+        {(Boolean(order.refunds?.length) || order.refundDue) && (
+          <div className="mb-6 rounded-lg border border-border bg-surface p-4">
+            <h2 className="font-semibold">Remboursement</h2>
+            {order.refunds?.map((refund) => (
+              <p key={refund.at}>{formatPrice(refund.amount)} rendus le {handoverDay.format(new Date(refund.at))}</p>
+            ))}
+            {order.refundDue && <p>La boutique doit encore vous rembourser : elle vous appelle.</p>}
+          </div>
+        )}
 
         {/* Order Items */}
         <div className="bg-white rounded-lg shadow-sm p-6 md:p-8 mb-6">
@@ -240,9 +206,9 @@ export default function OrderConfirmationPage() {
           </h2>
 
           <div className="space-y-4">
-            {order.items.map((item: OrderItem) => (
+            {order.items.map((item) => (
               <div
-                key={item.bouquetId}
+                key={item.id}
                 className="flex justify-between items-center py-3 border-b border-current last:border-0"
               >
                 <div className="relative w-20 h-20 flex-shrink-0 rounded-lg overflow-hidden bg-gray-100">
@@ -287,7 +253,7 @@ export default function OrderConfirmationPage() {
             <div className="flex justify-between text-sm">
               <span className="text-gray-600">Sous-total</span>
               <span className="font-semibold">
-                {formatPrice(order.totalAmount)}
+                {formatPrice(order.totalAmount - order.deliveryPrice)}
               </span>
             </div>
             <div className="flex justify-between text-sm">
@@ -307,43 +273,9 @@ export default function OrderConfirmationPage() {
           </div>
         </div>
 
-        {/* Next Steps — masqué pour les commandes annulées */}
-        {isCancelled ? (
-          <div className="bg-red-50 border border-red-200 rounded-lg p-6 mb-6">
-            <h3 className="font-semibold text-red-700 mb-3">
-              Commande annulée
-            </h3>
-            <p className="text-sm text-red-600">
-              Si vous pensez qu&apos;il s&apos;agit d&apos;une erreur ou souhaitez passer une nouvelle commande, n&apos;hésitez pas à nous contacter.
-            </p>
-          </div>
-        ) : (
-          <div className="bg-brand/10 rounded-lg p-6 mb-6">
-            <h3 className="font-semibold text-brand mb-3">
-              Prochaines étapes
-            </h3>
-            <ul className="space-y-2 text-sm text-gray-700">
-              <li className="flex items-start gap-2">
-                <CheckCircle className="w-5 h-5 text-brand flex-shrink-0 mt-0.5" />
-                <span>
-                  Vous recevrez un email de confirmation à {order.customerEmail}
-                </span>
-              </li>
-              <li className="flex items-start gap-2">
-                <CheckCircle className="w-5 h-5 text-brand flex-shrink-0 mt-0.5" />
-                <span>
-                  Nous vous contacterons pour confirmer les détails de livraison
-                </span>
-              </li>
-              <li className="flex items-start gap-2">
-                <CheckCircle className="w-5 h-5 text-brand flex-shrink-0 mt-0.5" />
-                <span>
-                  Votre bouquet sera préparé avec soin par nos fleuristes
-                </span>
-              </li>
-            </ul>
-          </div>
-        )}
+        <p className="mb-6 text-center">
+          <a href={phoneHref(shopInfo.phone)} className="text-brand-dark underline">Appeler la boutique · {shopInfo.phone}</a>
+        </p>
 
         {/* Actions */}
         <div className="flex flex-col sm:flex-row gap-4">

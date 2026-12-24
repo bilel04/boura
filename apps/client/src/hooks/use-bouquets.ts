@@ -1,3 +1,4 @@
+import { bouquetKeys } from "@/lib/api/bouquet-keys";
 import bouquetsService from "@/lib/api/bouquets-service";
 import type {
   Bouquet,
@@ -11,19 +12,7 @@ import {
   UseQueryOptions,
 } from "@tanstack/react-query";
 
-// Query keys (pour cache management)
-export const bouquetKeys = {
-  all: ["bouquets"] as const,
-  lists: () => [...bouquetKeys.all, "list"] as const,
-  list: (params?: GetBouquetsParams) =>
-    [...bouquetKeys.lists(), params] as const,
-  facets: (params?: GetBouquetFacetsParams) =>
-    [...bouquetKeys.all, "facets", params] as const,
-  featured: () => [...bouquetKeys.all, "featured"] as const,
-  details: () => [...bouquetKeys.all, "detail"] as const,
-  detail: (id: string) => [...bouquetKeys.details(), id] as const,
-  bySlug: (slug: string) => [...bouquetKeys.details(), "slug", slug] as const,
-};
+export { bouquetKeys };
 
 /**
  * Hook pour récupérer tous les bouquets

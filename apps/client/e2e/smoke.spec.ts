@@ -54,8 +54,8 @@ test.describe("public pages", () => {
 
     // Champetre: 65 TND instead of 85, with the free-text badge from the admin
     const card = page.getByRole("link", { name: /Champetre/ });
-    await expect(card.locator("s")).toContainText("85,00 TND");
-    await expect(card.getByText("−20,00 TND")).toBeVisible();
+    await expect(card.locator("s")).toContainText("85,000 TND");
+    await expect(card.getByText("−20,000 TND")).toBeVisible();
     await expect(card.getByText("Vase offert")).toBeVisible();
 
     // Neither a saving nor a badge on a bouquet without a promotion
@@ -244,11 +244,8 @@ test.describe("public pages", () => {
   });
 
   test("the list sorts on recent bouquets while there are too few orders", async ({ page }) => {
-    const list = page.waitForRequest((request) => /\/bouquets\?/.test(request.url()));
     await page.goto("/bouquets");
 
-    // The list asks for `popular` without waiting; the API sorts it as `newest`
-    expect(new URL((await list).url()).searchParams.get("sortBy")).toBe("popular");
     await expect(page.getByRole("combobox", { name: "Trier les bouquets" })).toHaveText("Plus récents");
     // The choices exist only once the menu is open: "Popularité" is not among them
     await page.getByRole("combobox", { name: "Trier les bouquets" }).click();
@@ -304,12 +301,15 @@ test.describe("public pages", () => {
       (url) => url.pathname === "/api/bouquets/facets",
       (route) => route.fulfill({ json: { ...FACETS, popularEnabled: true } }),
     );
-    const list = page.waitForRequest((request) => /\/bouquets\?/.test(request.url()));
+    const browserLists: string[] = [];
+    page.on("request", (request) => {
+      if (/\/api\/bouquets\?/.test(request.url())) browserLists.push(request.url());
+    });
     await page.goto("/bouquets");
 
-    // The list asks for popularity from the start, so it loads once
-    expect(new URL((await list).url()).searchParams.get("sortBy")).toBe("popular");
+    // The server already asked for popularity, so the browser loads nothing
     await expect(page.getByRole("combobox", { name: "Trier les bouquets" })).toHaveText("Popularité");
+    expect(browserLists).toEqual([]);
 
     // The visitor's own choice then wins
     const newest = page.waitForRequest(
@@ -330,20 +330,61 @@ test.describe("public pages", () => {
   });
 
   test("an unknown bouquet says so", async ({ page }) => {
-    await page.goto("/bouquets/inconnu");
+    const response = await page.goto("/bouquets/inconnu");
+    expect(response?.status()).toBe(404);
 
     await expect(page.getByRole("heading", { name: "Bouquet introuvable" })).toBeVisible();
+  });
+
+  test("an API failure is an error, not a missing bouquet", async ({ request }) => {
+    const response = await request.get("/bouquets/panne");
+
+    expect(response.status()).toBe(500);
+  });
+
+  test("each page has its own title and canonical address", async ({ request }) => {
+    const head = async (path: string) => {
+      const html = await (await request.get(path)).text();
+      return {
+        title: html.match(/<title>(.*?)<\/title>/)?.[1],
+        canonical: html.match(/<link rel="canonical" href="(.*?)"/)?.[1],
+      };
+    };
+    const [first, second] = BOUQUETS;
+
+    expect(await head(`/bouquets/${first.slug}`)).toEqual({
+      title: `${first.name} | Boura`,
+      canonical: `https://boura.tn/bouquets/${first.slug}`,
+    });
+    expect((await head(`/bouquets/${second.slug}`)).title).toBe(`${second.name} | Boura`);
+    expect((await head("/contact")).canonical).toBe("https://boura.tn/contact");
+  });
+
+  test.describe("without JavaScript", () => {
+    test.use({ javaScriptEnabled: false });
+
+    test("the bouquet page and the catalogue still show their content", async ({ page }) => {
+      const bouquet = BOUQUETS[0];
+      await page.goto(`/bouquets/${bouquet.slug}`);
+      await expect(page.getByRole("heading", { level: 1, name: bouquet.name })).toBeVisible();
+      await expect(page.getByText(bouquet.description)).toBeVisible();
+      await expect(page.getByText("89,000 TND")).toBeVisible();
+      await expect(page.getByRole("img", { name: bouquet.name })).toBeAttached();
+
+      await page.goto("/bouquets");
+      for (const { name } of BOUQUETS) {
+        await expect(page.getByRole("heading", { name })).toBeAttached();
+      }
+    });
   });
 
   test("a category link filters the catalogue by slug", async ({ page }) => {
     // Name and slug differ for this one: "Fête des Mères" / "fete-des-meres".
     const category = CATEGORIES[2];
-    const filtered = page.waitForRequest((request) =>
-      decodeURIComponent(request.url()).includes(`categories[]=${category.id}`),
-    );
     await page.goto(`/bouquets?category=${category.slug}`);
 
-    await filtered;
+    await expect(page.getByRole("checkbox", { name: "Fête des Mères (0)" })).toBeChecked();
+    await expect(page.getByText("Aucun bouquet ne correspond")).toBeVisible();
   });
 
   test("no page links to a missing route", async ({ page, request }) => {
@@ -359,6 +400,30 @@ test.describe("public pages", () => {
     }
   });
 
+  test("the delivery page lists prices, hours and the payment means really offered", async ({ page }) => {
+    await page.goto("/livraison");
+    const zones = page.getByRole("region", { name: "Zones et frais" });
+
+    await expect(zones.getByRole("listitem").filter({ hasText: "Midoun" })).toContainText("10,000 TND");
+    await expect(zones.getByRole("link", { name: "Appelez-nous." })).toHaveAttribute("href", "tel:+21627273760");
+    await expect(page.getByRole("region", { name: "Créneaux et délais" })).toContainText("Tous les jours :");
+    await expect(page.getByText("Paiement : espèces à la remise, en boutique, virement ou mandat.")).toBeVisible();
+    await expect(page.getByText(/frais supplémentaires/)).toHaveCount(0);
+  });
+
+  test("a data export link downloads the file, or asks for a new link", async ({ page }) => {
+    await page.route("**/api/gdpr/export", (route) => route.fulfill({ json: { totalOrders: 1 } }));
+    await page.goto("/politique-de-confidentialite/export#token=jeton");
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Télécharger mes données" }).click();
+
+    expect((await download).suggestedFilename()).toBe("mes-donnees-boura.json");
+    await expect(page.getByRole("heading", { name: "Fichier téléchargé" })).toBeVisible();
+
+    await page.goto("/politique-de-confidentialite/export");
+    await expect(page.getByRole("link", { name: "Recevoir un nouveau lien" })).toBeVisible();
+  });
+
   test("categories page lists every category", async ({ page }) => {
     await page.goto("/categories");
 
@@ -366,8 +431,8 @@ test.describe("public pages", () => {
       await expect(page.getByRole("heading", { name: category.name })).toBeVisible();
     }
 
-    await expect(page.getByText("3 bouquets · dès 65,00 TND")).toBeVisible();
-    await expect(page.getByText("1 bouquet · dès 120,00 TND")).toBeVisible();
+    await expect(page.getByText("3 bouquets · dès 65,000 TND")).toBeVisible();
+    await expect(page.getByText("1 bouquet · dès 120,000 TND")).toBeVisible();
     // The third category has no available bouquet: no count line at all.
     await expect(page.getByText(/\d+ bouquets? ·|^\d+ bouquets?$/)).toHaveCount(2);
   });
@@ -448,6 +513,15 @@ test.describe("ordering open", () => {
     await expect(page).toHaveURL(/\/bouquets$/);
   });
 
+  test("the footer lists the payment means the shop offers", async ({ page }) => {
+    await page.goto("/cgv");
+    const footer = page.getByRole("contentinfo");
+
+    for (const mean of ["Paiement à la livraison", "En boutique", "Virement bancaire", "Mandat"]) {
+      await expect(footer.getByText(mean, { exact: true })).toBeVisible();
+    }
+  });
+
   test("header links to the cart and to order tracking", async ({ page }) => {
     await page.goto("/cgv");
     const header = page.getByRole("banner");
@@ -460,13 +534,24 @@ test.describe("ordering open", () => {
 test.describe("ordering closed", () => {
   test.skip(ORDERING_OPEN, "ordering is open in this run");
 
-  for (const path of ["/panier", "/checkout", "/order-verify", "/order-confirmation/BOU-1"]) {
+  for (const path of ["/panier", "/checkout"]) {
     test(`${path} redirects to the announcement`, async ({ page }) => {
       await page.goto(path);
 
       await expect(page).toHaveURL(/\/commande-en-ligne$/);
     });
   }
+
+  // Orders already placed keep their tracking once ordering is closed again
+  test("the tracking pages stay reachable", async ({ page }) => {
+    await page.goto("/order-verify");
+    await expect(page.getByRole("heading", { level: 1, name: "Vérifier ma commande" })).toBeVisible();
+
+    // Without its token the confirmation page sends to the e-mail check, not to the announcement
+    await page.goto("/order-confirmation/BOU-1");
+    await expect(page).toHaveURL(/\/order-verify\?orderNumber=BOU-1$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Vérifier ma commande" })).toBeVisible();
+  });
 
   test("header has no cart and no order tracking", async ({ page }) => {
     await page.goto("/cgv");
@@ -499,8 +584,30 @@ test.describe("ordering closed", () => {
     await page.getByLabel("Message").fill("Bonjour, une question.");
     await page.getByRole("button", { name: "Envoyer le message" }).click();
 
-    await expect(page.getByRole("status")).toContainText("Message envoyé");
+    await expect(page.getByRole("status")).toContainText("Message reçu");
     await expect(page.getByLabel("Nom complet")).toHaveValue("");
+  });
+
+  test("an undelivered message is reported, with another way to reach the shop", async ({ page }) => {
+    await page.route("**/api/email", (route) =>
+      route.fulfill({
+        status: 503,
+        headers: { "Access-Control-Allow-Origin": "*" },
+        json: { statusCode: 503, message: ["Une erreur interne est survenue"] },
+      }),
+    );
+    await page.goto("/contact");
+    await page.getByLabel("Nom complet").fill("Amel Test");
+    await page.getByLabel("Email").fill("amel@example.com");
+    await page.getByLabel("Sujet").fill("Question");
+    await page.getByLabel("Message").fill("Bonjour, une question.");
+    await page.getByRole("button", { name: "Envoyer le message" }).click();
+
+    const alert = page.getByRole("main").getByRole("alert");
+    await expect(alert).toContainText("n'a pas pu être envoyé");
+    await expect(alert.getByRole("link", { name: /Appelez/ })).toHaveAttribute("href", "tel:+21627273760");
+    await expect(alert.getByRole("link", { name: /WhatsApp/ })).toHaveAttribute("href", /wa\.me\/21627273760/);
+    await expect(page.getByLabel("Message")).toHaveValue("Bonjour, une question.");
   });
 
   test("the shop details come from the API, not from the code", async ({ page, api }) => {

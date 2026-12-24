@@ -46,6 +46,8 @@ const mockCompositionsRepo = {
   create: jest.fn(),
   save: jest.fn(),
   remove: jest.fn(),
+  // Recalcul du statut après un changement de composition
+  manager: { query: jest.fn().mockResolvedValue([]) },
 };
 
 const mockProductsRepo = { findOne: jest.fn() };
@@ -84,6 +86,7 @@ describe('BouquetsService', () => {
     mockBouquetsRepo.manager.transaction.mockImplementation(cb => cb({
       create: (_entity: typeof Bouquet, data: object) => mockBouquetsRepo.create(data),
       save: mockBouquetsRepo.save,
+      query: jest.fn().mockResolvedValue([]),
     }));
     mockBouquetsRepo.findOne.mockResolvedValue(makeBouquet());
     mockBouquetsRepo.update.mockResolvedValue(undefined);
@@ -383,12 +386,12 @@ describe('BouquetsService', () => {
   // ── remove() ──────────────────────────────────────────────────────────────
 
   describe('remove()', () => {
-    it('masque le bouquet (out_of_stock, retiré des coups de cœur)', async () => {
+    it('retire le bouquet de la vente et des coups de cœur', async () => {
       await service.remove('bouquet-uuid');
 
       expect(mockBouquetsRepo.update).toHaveBeenCalledWith('bouquet-uuid', {
         isFeatured: false,
-        status: BouquetStatus.OUT_OF_STOCK,
+        status: BouquetStatus.RETIRED,
       });
     });
 
@@ -414,6 +417,7 @@ describe('BouquetsService', () => {
       await service.addComposition('bouquet-uuid', { productId: 'prod-uuid', quantity: 2 });
 
       expect(mockCompositionsRepo.save).toHaveBeenCalled();
+      expect(mockCompositionsRepo.manager.query.mock.calls[0][1]).toEqual([[], ['bouquet-uuid']]);
     });
 
     it('lève ConflictException si le produit est déjà dans le bouquet', async () => {
@@ -443,6 +447,7 @@ describe('BouquetsService', () => {
       await service.removeComposition('bouquet-uuid', 'prod-uuid');
 
       expect(mockCompositionsRepo.remove).toHaveBeenCalled();
+      expect(mockCompositionsRepo.manager.query.mock.calls[0][1]).toEqual([[], ['bouquet-uuid']]);
     });
 
     it('lève NotFoundException si la composition est introuvable', async () => {

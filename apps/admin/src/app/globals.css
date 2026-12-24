@@ -377,3 +377,21 @@
          hover:bg-surface-container transition-all flex items-center justify-center
          gap-2 text-sm;
 }
+
+/* Keep prior feedback behind dialogs with actions at the bottom. */
+body:has([data-dialog-over-toasts]) [data-sonner-toaster] {
+  z-index: 49;
+}
+
+/* Atelier : à l'impression, seule la carte ou la fiche sort de l'imprimante. */
+@media screen {
+  .print-area { display: none; }
+}
+@page carte {
+  size: 85mm 55mm;
+  margin: 4mm;
+}
+@media print {
+  body > *:not(.print-area) { display: none !important; }
+  .print-card { page: carte; color: #000; }
+}

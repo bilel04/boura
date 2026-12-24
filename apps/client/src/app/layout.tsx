@@ -36,7 +36,7 @@ export const metadata: Metadata = {
 
   // Title configuration
   title: {
-    default: "Boura - Fleuriste en Ligne Tunisie | Livraison de Bouquets Frais",
+    default: "Boura - Fleuriste à Djerba | Livraison de bouquets frais",
     template: "%s | Boura",
   },
 
@@ -45,12 +45,12 @@ export const metadata: Metadata = {
 
   // Keywords
   keywords: [
-    "fleuriste tunisie",
-    "bouquet fleurs tunisie",
-    "livraison fleurs tunisie",
-    "fleurs mariage tunisie",
-    "roses tunisie",
-    "fleuriste en ligne",
+    "fleuriste djerba",
+    "bouquet fleurs djerba",
+    "livraison fleurs djerba",
+    "fleurs mariage djerba",
+    "fleuriste midoun",
+    "roses djerba",
     "commander fleurs",
     "bouquet anniversaire",
     "fleurs saint valentin",
@@ -110,9 +110,8 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     locale: "fr_TN",
-    url: "https://boura.tn",
     siteName: "Boura",
-    title: "Boura - Fleuriste en Ligne Tunisie",
+    title: "Boura - Fleuriste à Djerba",
     description: SHORT_DESCRIPTION,
     images: [
       {
@@ -129,7 +128,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     site: "@boura",
     creator: "@boura",
-    title: "Boura - Fleuriste en Ligne Tunisie",
+    title: "Boura - Fleuriste à Djerba",
     description: SHORT_DESCRIPTION,
     images: ["/og-image.jpg"],
   },
@@ -142,11 +141,6 @@ export const metadata: Metadata = {
 
   // Category
   category: "E-commerce",
-
-  // Canonical
-  alternates: {
-    canonical: "/",
-  },
 };
 
 export const viewport: Viewport = {

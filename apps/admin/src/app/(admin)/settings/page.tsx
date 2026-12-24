@@ -1,18 +1,18 @@
+"use client";
+
 import { SettingsView } from "@/components/shared/Settings/SettingsView";
 import { Button } from "@/components/ui/button";
-import { authOptions } from "@/lib/auth";
+import { useCurrentUser } from "@/lib/session";
 import { LockKeyhole } from "lucide-react";
-import { getServerSession } from "next-auth";
 import Link from "next/link";
-import { redirect } from "next/navigation";
 
-export default async function SettingsPage() {
-  const session = await getServerSession(authOptions);
-  if (!session?.user) redirect("/login");
+export default function SettingsPage() {
+  const { data: user } = useCurrentUser();
+  if (!user) return null;
 
   return (
     <div className="min-w-0 bg-herbier-canvas p-4 sm:p-6">
-      {session.user.role === "ADMIN" ? (
+      {user.role === "ADMIN" ? (
         <SettingsView />
       ) : (
         <section className="mx-auto max-w-lg space-y-4 rounded-xl border bg-card p-6 text-center">

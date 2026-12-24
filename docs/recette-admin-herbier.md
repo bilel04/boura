@@ -12,6 +12,8 @@ Utiliser une base de test avec 12 roses et un bouquet de trois roses, vendu 25,0
 | Réservation depuis l’admin | Créer un retrait sans heure, origine Téléphone, puis saisir 20,000 TND d’acompte. Le stock reste à 12 roses. |
 | Confirmation | Ajouter deux bouquets au tarif de 25,000 TND. Revenir à l’étape des articles et vérifier la quantité. Le total est de 50,000 TND et le solde de 30,000 TND. Une double confirmation doit produire une seule confirmation et une seule sortie de six roses. |
 | Encaissement | Encaisser 30,000 TND par carte depuis la fiche. La commande passe à Payé, le solde est nul et le stock reste à six roses. Le journal conserve l’acompte et le solde. Sur deux jours, chaque encaissement figure à la date de la boutique, heure de Tunis. |
+| Création sans réponse | Simuler en environnement de test la perte de la réponse après l’enregistrement d’une réservation. L’action « Vérifier dans les commandes » ouvre la liste actualisée, où la réservation figure une seule fois. |
+| Acompte refusé après création | Ouvrir la fiche depuis le message d’erreur et vérifier le journal avant de retenter l’encaissement. La réservation existe déjà. |
 | Séparation des rôles | Rejouer l’accès direct à `/settings` en FLEURISTE. La page affiche « Accès réservé ». Les opérations admin du tableau ci-dessous répondent 403. |
 
 ## Accès vérifiés par la CI
@@ -49,6 +51,6 @@ Sur les couleurs du thème clair, le contraste vert profond sur rose poudré att
 
 ## Validation en boutique
 
-- Sur une tablette réelle, rejouer le parcours en portrait et en paysage. Vérifier la lecture des cartes, l’accès aux boutons avec le clavier virtuel affiché et le retour à l’étape précédente.
+- Sur la tablette de la boutique, utiliser le compte et les données de test pour rejouer le parcours Réservation → Confirmation → Encaissement en portrait puis en paysage. Vérifier la lecture des cartes, l’accès aux boutons avec le clavier virtuel affiché et le retour à l’étape précédente.
 - Sur ordinateur, ouvrir Réservation et Vente sur place au clavier. Vérifier le focus visible et le retour au déclencheur avec Échap. Dans la page de confirmation, vérifier le focus sur le titre lors de chaque changement d’étape. Comparer les captures aux maquettes et vérifier le contraste des états de formulaire.
-- Mesurer du premier clic sur « Créer une réservation » à l’affichage de la fiche après l’acompte. Reporter la durée, l’appareil et les écarts observés. Comparer au relevé initial si l’équipe en dispose.
+- Mesurer du premier clic sur « Créer une réservation » à l’affichage de la fiche après l’acompte. Reporter dans la PR la version testée, l’appareil, le navigateur, le résultat dans chaque orientation, la durée et les écarts observés. Comparer au relevé initial si l’équipe en dispose.

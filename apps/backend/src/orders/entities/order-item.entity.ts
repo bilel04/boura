@@ -1,4 +1,4 @@
-import {
+import { Index,
   Entity,
   PrimaryGeneratedColumn,
   Column,
@@ -7,6 +7,7 @@ import {
   CreateDateColumn,
 } from 'typeorm';
 import { Order } from './order.entity';
+import { decimalTransformer } from '../../common/decimal.transformer';
 
 export enum ProductType {
   BOUQUET = 'BOUQUET',
@@ -14,6 +15,8 @@ export enum ProductType {
 }
 
 @Entity('order_items')
+@Index('IDX_order_items_order_id', ['orderId'])
+@Index('IDX_order_items_bouquet_id', ['bouquetId'])
 export class OrderItem {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
@@ -55,10 +58,10 @@ export class OrderItem {
   @Column({ type: 'int', default: 1 })
   quantity!: number;
 
-  @Column({ type: 'decimal', precision: 10, scale: 2, name: 'unit_price' })
+  @Column({ type: 'decimal', precision: 10, scale: 2, name: 'unit_price', transformer: decimalTransformer })
   unitPrice!: number;
 
-  @Column({ type: 'decimal', precision: 10, scale: 2 })
+  @Column({ type: 'decimal', precision: 10, scale: 2, transformer: decimalTransformer })
   subtotal!: number;
 
   @CreateDateColumn({ name: 'created_at' })

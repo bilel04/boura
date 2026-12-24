@@ -6,52 +6,58 @@ import {
   Delete,
   Body,
   Param,
-  UseGuards,
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
 import { UsersService } from './users.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { RolesGuard } from '../auth/guards/roles.guard';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { Role } from './entities/user.entity';
 import { User } from './entities/user.entity';
+import { ApiCreatedResponse, ApiOkResponse } from '@nestjs/swagger';
+import { MessageDto } from '../common/dto/common.response.dto';
+import { UserDto } from './dto/user.response.dto';
 
 @Controller('admin/users')
-@UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(Role.ADMIN) // Toutes les routes réservées aux ADMIN
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
   @Get()
+  @ApiOkResponse({ type: [UserDto] })
   async findAll(): Promise<User[]> {
     return this.usersService.findAll();
   }
 
   @Get(':id')
+  @ApiOkResponse({ type: UserDto })
   async findOne(@Param('id') id: string): Promise<User> {
     return this.usersService.findOne(id);
   }
 
   @Post()
   @HttpCode(HttpStatus.CREATED)
+  @ApiCreatedResponse({ type: UserDto })
   async create(@Body() createUserDto: CreateUserDto): Promise<User> {
     return this.usersService.create(createUserDto);
   }
 
   @Patch(':id')
+  @ApiOkResponse({ type: UserDto })
   async update(
     @Param('id') id: string,
     @Body() updateUserDto: UpdateUserDto,
+    @CurrentUser() actor: User,
   ): Promise<User> {
-    return this.usersService.update(id, updateUserDto);
+    return this.usersService.update(id, updateUserDto, actor.id);
   }
 
   @Delete(':id')
   @HttpCode(HttpStatus.OK)
-  async remove(@Param('id') id: string): Promise<{ message: string }> {
-    return this.usersService.remove(id);
+  @ApiOkResponse({ type: MessageDto })
+  async remove(@Param('id') id: string, @CurrentUser() actor: User): Promise<{ message: string }> {
+    return this.usersService.remove(id, actor.id);
   }
 }

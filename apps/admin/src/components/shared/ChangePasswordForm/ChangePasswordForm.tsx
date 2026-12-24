@@ -4,9 +4,11 @@ import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api/axios";
 import { changePasswordSchema } from "@/schemas/auth.schema";
 import type { ChangePasswordInput } from "@/schemas/auth.schema";
-import { changePassword } from "@/services/account";
+import { currentUserKey, fetchCurrentUser } from "@/lib/session";
+import { changePassword, logout } from "@/services/account";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { signOut, useSession } from "next-auth/react";
+import { LoaderCircle, TriangleAlert } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -14,7 +16,7 @@ import { PasswordField } from "../PasswordField";
 
 export function ChangePasswordForm() {
   const router = useRouter();
-  const { update } = useSession();
+  const queryClient = useQueryClient();
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   const [checking, setChecking] = useState(false);
@@ -37,8 +39,9 @@ export function ChangePasswordForm() {
     setChecking(true);
     setError("");
     try {
-      const session = await update({ verifyPasswordChange: true });
-      if (session?.user.mustChangePassword === false) {
+      const user = await fetchCurrentUser();
+      if (user?.mustChangePassword === false) {
+        queryClient.setQueryData(currentUserKey, user);
         router.replace("/dashboard");
       } else {
         setError("La session n’a pas pu être actualisée.");
@@ -73,7 +76,7 @@ export function ChangePasswordForm() {
   return (
     <>
       <header className="space-y-1">
-        <h1 className="font-heading text-3xl text-primary">
+        <h1 className="font-heading text-2xl text-primary lg:text-[2rem]">
           Nouveau mot de passe
         </h1>
         <p className="text-sm text-muted-foreground">
@@ -103,14 +106,23 @@ export function ChangePasswordForm() {
             variant="outline"
             className="min-h-11 rounded-full"
             disabled={checking}
-            onClick={() => signOut({ callbackUrl: "/login" })}
+            onClick={() => logout()}
           >
             Se reconnecter
           </Button>
         </div>
       ) : (
-        <form onSubmit={handleSubmit(submit)} noValidate className="grid gap-4">
-          <fieldset disabled={isSubmitting} className="grid gap-4">
+        <form onSubmit={handleSubmit(submit)} noValidate className="grid gap-3">
+          {error && (
+            <p
+              role="alert"
+              className="flex items-start gap-2 rounded-lg bg-error-container p-3 text-sm text-on-error-container"
+            >
+              <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+              {error}
+            </p>
+          )}
+          <fieldset disabled={isSubmitting} className="grid gap-3">
             <legend className="sr-only">Changement de mot de passe</legend>
             <PasswordField
               id="currentPassword"
@@ -124,7 +136,7 @@ export function ChangePasswordForm() {
               label="Nouveau mot de passe"
               autoComplete="new-password"
               registration={register("newPassword")}
-              hint="Au moins 8 caractères."
+              hint="Au moins 12 caractères, avec majuscule, minuscule, chiffre et caractère spécial."
               error={errors.newPassword?.message}
             />
             <PasswordField
@@ -135,19 +147,17 @@ export function ChangePasswordForm() {
               error={errors.confirmPassword?.message}
             />
           </fieldset>
-          {error && (
-            <p
-              role="alert"
-              className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
-            >
-              {error}
-            </p>
-          )}
           <Button
             type="submit"
             disabled={isSubmitting}
             className="min-h-11 rounded-full"
           >
+            {isSubmitting && (
+              <LoaderCircle
+                aria-hidden
+                className="size-4 motion-safe:animate-spin"
+              />
+            )}
             {isSubmitting
               ? "Enregistrement en cours…"
               : "Enregistrer et continuer"}

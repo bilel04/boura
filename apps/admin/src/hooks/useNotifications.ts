@@ -1,6 +1,5 @@
 "use client";
 
-import { getAccessToken } from "@/lib/api/session-refresh";
 import { notificationKeys } from "@/queries/notifications";
 import { useNotificationsStore } from "@/stores/notif-store";
 import type { Notification } from "@/types/notification";
@@ -17,31 +16,46 @@ export function useNotifications(adminId: string) {
   useEffect(() => {
     let mounted = true;
     let socket: Socket | undefined;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    let connectedAt = 0;
+    let quickCuts = 0;
     const refresh = () =>
       queryClient.invalidateQueries({
         queryKey: notificationKeys.forAdmin(adminId),
       });
 
-    async function connect() {
-      const token = await getAccessToken().catch(() => null);
-      if (!token || !mounted) return;
+    function connect() {
       socket = io(`${process.env.NEXT_PUBLIC_API_URL}/notifications`, {
-        auth: { token },
+        // Le cookie de session accompagne la connexion
+        withCredentials: true,
         transports: ["websocket"],
         reconnectionAttempts: 5,
         reconnectionDelay: 2000,
       });
-      socket.on("connect", refresh);
+      socket.on("connect", () => {
+        connectedAt = Date.now();
+        void refresh();
+      });
+      // Une coupure décidée par le serveur (session close) ne relance rien d'elle-même.
+      // Cinq coupures rapprochées : le compte est refusé, inutile d'insister.
+      socket.on("disconnect", (reason) => {
+        if (reason !== "io server disconnect" || !mounted) return;
+        quickCuts = Date.now() - connectedAt < 30_000 ? quickCuts + 1 : 0;
+        if (quickCuts < 5) {
+          retry = setTimeout(() => socket?.connect(), quickCuts * 2000);
+        }
+      });
       socket.on("notification:new", (notification: Notification) => {
         if (!mounted) return;
         addNew(notification);
         void refresh();
       });
     }
-    void connect();
+    connect();
 
     return () => {
       mounted = false;
+      clearTimeout(retry);
       socket?.disconnect();
       clear();
     };

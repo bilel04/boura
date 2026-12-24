@@ -1,12 +1,14 @@
 import { formatPrice } from "@/lib/format";
 import type {
+  DeliveryAlertPayload,
   DraftOrderConfirmedPayload,
+  EmailFailedPayload,
   LowStockPayload,
   NewOrderPayload,
   Notification,
   OrderCancelledPayload,
 } from "@/types/notification";
-import { AlertTriangle, CheckCircle, Package, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle, MailWarning, Package, Truck, Wallet, XCircle } from "lucide-react";
 
 const labels = {
   NEW_ORDER: {
@@ -24,10 +26,35 @@ const labels = {
     Icon: CheckCircle,
     color: "text-primary",
   },
+  PAYMENT_DECLARED: {
+    title: "Mandat annoncé",
+    Icon: Wallet,
+    color: "text-primary",
+  },
+  PAYMENT_OVERDUE: {
+    title: "Paiement en retard",
+    Icon: AlertTriangle,
+    color: "text-destructive",
+  },
+  DELIVERY_FAILED: {
+    title: "Livraison manquée",
+    Icon: Truck,
+    color: "text-destructive",
+  },
+  DELIVERY_REFUSED: {
+    title: "Remise refusée",
+    Icon: AlertTriangle,
+    color: "text-destructive",
+  },
   LOW_STOCK: {
     title: "Stock faible",
     Icon: AlertTriangle,
     color: "text-tertiary",
+  },
+  EMAIL_FAILED: {
+    title: "E-mail non envoyé",
+    Icon: MailWarning,
+    color: "text-destructive",
   },
 };
 
@@ -60,6 +87,32 @@ export function describeNotification(
       ],
       href: `/inventory?search=${encodeURIComponent(stock.productName)}`,
       action: "Voir le produit",
+    };
+  }
+
+  if (type === "EMAIL_FAILED") {
+    const failure = payload as EmailFailedPayload;
+    return {
+      ...labels.EMAIL_FAILED,
+      summary: failure.reference,
+      fields: [["Envoi", failure.reference]],
+      href: "/settings",
+      action: "Voir dans Réglages",
+    };
+  }
+
+  if (type === "DELIVERY_FAILED" || type === "DELIVERY_REFUSED") {
+    const delivery = payload as DeliveryAlertPayload;
+    return {
+      ...labels[type],
+      summary: `${delivery.orderNumber} · ${delivery.courierName}`,
+      fields: [
+        ["Commande", delivery.orderNumber],
+        ["Livreur", delivery.courierName],
+        ["Détail", delivery.detail],
+      ],
+      href: `/orders/${encodeURIComponent(delivery.orderId)}`,
+      action: "Voir la commande",
     };
   }
 

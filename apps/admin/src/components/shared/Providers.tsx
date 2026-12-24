@@ -1,8 +1,5 @@
 "use client";
 
-import { SessionProvider, useSession } from "next-auth/react";
-import { useEffect } from "react";
-import type { Session } from "next-auth";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "@/lib/query-client";
 import { SettingsNavigationProvider } from "./Settings/SettingsNavigation";
@@ -10,30 +7,19 @@ import { Sidebar } from "./Sidebar/Sidebar";
 import { SidebarProvider } from "./Sidebar/SidebarContext";
 import { useNotifications } from "@/hooks/useNotifications";
 import { NotificationToastContainer } from "./Notification/NotificationToast";
-import { registerSessionUpdate } from "@/lib/api/session-refresh";
-
-// Registers NextAuth's update() so the client-side refresh in session-refresh.ts
-// can persist new tokens to the cookie after a successful /auth/refresh call.
-function SessionSync() {
-  const { update } = useSession();
-  useEffect(() => {
-    registerSessionUpdate(async (data) => { await update(data); });
-  }, [update]);
-  return null;
-}
+import { useCurrentUser } from "@/lib/session";
+import { SessionGate } from "./SessionGate";
 
 function AppShell({ children }: { readonly children: React.ReactNode }) {
-  const { status } = useSession();
-
-  const isAuthenticated = status === "authenticated";
+  const { data: user } = useCurrentUser();
+  const showSidebar = Boolean(user && !user.mustChangePassword);
 
   return (
     <SidebarProvider>
-      <SessionSync />
       <div className="flex min-h-screen w-full overflow-x-hidden">
-        {isAuthenticated && <Sidebar />}
+        {showSidebar && <Sidebar />}
         <main
-          className={`flex-1 min-w-0 overflow-x-hidden ${isAuthenticated ? "lg:ml-64" : ""}`}
+          className={`flex-1 min-w-0 overflow-x-hidden ${showSidebar ? "lg:ml-64" : ""}`}
         >
           {children}
         </main>
@@ -43,8 +29,7 @@ function AppShell({ children }: { readonly children: React.ReactNode }) {
 }
 
 function NotificationsLayer() {
-  const { data } = useSession();
-  const admin = data?.user;
+  const { data: admin } = useCurrentUser();
   if (!admin || admin.role !== "ADMIN" || admin.mustChangePassword) return null;
   return <NotificationsLayerInner key={admin.id} adminId={admin.id} />;
 }
@@ -54,20 +39,15 @@ function NotificationsLayerInner({ adminId }: { adminId: string }) {
   return <NotificationToastContainer adminId={adminId} />;
 }
 
-interface ProvidersProps {
-  readonly children: React.ReactNode;
-  readonly session: Session | null;
-}
-
-export function Providers({ children, session }: ProvidersProps) {
+export function Providers({ children }: { readonly children: React.ReactNode }) {
   return (
-    <SessionProvider session={session} refetchOnWindowFocus={false}>
-      <QueryClientProvider client={queryClient}>
-        <SettingsNavigationProvider>
+    <QueryClientProvider client={queryClient}>
+      <SettingsNavigationProvider>
+        <SessionGate>
           <AppShell>{children}</AppShell>
-          <NotificationsLayer />
-        </SettingsNavigationProvider>
-      </QueryClientProvider>
-    </SessionProvider>
+        </SessionGate>
+        <NotificationsLayer />
+      </SettingsNavigationProvider>
+    </QueryClientProvider>
   );
 }

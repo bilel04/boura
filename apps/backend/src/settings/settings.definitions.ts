@@ -56,6 +56,30 @@ export const SETTING_DEFINITIONS = {
     max: 23,
     public: false,
   },
+  prepHours: {
+    group: 'livraison',
+    env: 'PREP_HOURS',
+    default: 3,
+    min: 0,
+    max: 168,
+    public: true,
+  },
+  paymentHours: {
+    group: 'livraison',
+    env: 'PAYMENT_HOURS',
+    default: 48,
+    min: 2,
+    max: 720,
+    public: false,
+  },
+  bookingHorizonDays: {
+    group: 'livraison',
+    env: 'BOOKING_HORIZON_DAYS',
+    default: 60,
+    min: 1,
+    max: 365,
+    public: true,
+  },
 } as const satisfies Record<string, SettingDefinition>;
 
 export type SettingKey = keyof typeof SETTING_DEFINITIONS;

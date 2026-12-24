@@ -7,7 +7,7 @@ import { parseEnv } from "node:util";
 // This app takes its own variables only, not the backend's secrets.
 // Variables already set (hosting dashboard, test runner) are left alone.
 const ROOT_ENV = join(process.cwd(), "../../.env");
-const SHARED_PREFIXES = ["NEXT_PUBLIC_","NEXTAUTH_","GOOGLE_","API_URL"];
+const SHARED_PREFIXES = ["NEXT_PUBLIC_", "SUPABASE_URL"];
 
 if (existsSync(ROOT_ENV)) {
   for (const [key, value] of Object.entries(parseEnv(readFileSync(ROOT_ENV, "utf8")))) {
@@ -17,15 +17,41 @@ if (existsSync(ROOT_ENV)) {
   }
 }
 
+// Les photos viennent du projet Supabase de l'API, dont l'adresse est lue à la compilation
+const supabaseUrl = process.env.SUPABASE_URL;
+if (!supabaseUrl && process.env.NETLIFY) {
+  throw new Error("SUPABASE_URL manque : aucune photo ne s'afficherait");
+}
+const storage = supabaseUrl ? new URL(supabaseUrl) : undefined;
+const storagePattern = storage && {
+  protocol: storage.protocol === "http:" ? ("http" as const) : ("https" as const),
+  hostname: storage.hostname,
+  port: storage.port,
+};
+
 const nextConfig: NextConfig = {
   env: {
-    NEXTAUTH_URL: process.env.NEXTAUTH_URL,
+    // Lue par proxy.ts pour la politique de sécurité, comme pour les photos ci-dessous
+    SUPABASE_URL: process.env.SUPABASE_URL ?? "",
   },
   allowedDevOrigins: ['192.168.1.20'],
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          // Les pages reçoivent de proxy.ts une politique plus stricte, qui remplace celle-ci
+          { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+        ],
+      },
+    ];
+  },
   images: {
     remotePatterns: [
       { protocol: "http", hostname: "localhost" },
-      { protocol: "https", hostname: "your-supabase-url.supabase.co" },
       {
         protocol: "https",
         hostname: "images.unsplash.com",
@@ -38,10 +64,7 @@ const nextConfig: NextConfig = {
         protocol: "https",
         hostname: "res.cloudinary.com",
       },
-      {
-        protocol: "https",
-        hostname: "oimhvxwdydxqwbmqavob.supabase.co",
-      },
+      ...(storagePattern ? [storagePattern] : []),
     ],
   },
 };

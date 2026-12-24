@@ -24,6 +24,13 @@ export const ORDER_STATUS_CONFIG: Record<
     textColor: "text-yellow-800",
     dotColor: "bg-yellow-400",
   },
+  AWAITING_PAYMENT: {
+    label: "Paiement attendu",
+    color: "amber",
+    bgColor: "bg-amber-100",
+    textColor: "text-amber-900",
+    dotColor: "bg-amber-500",
+  },
   CONFIRMED: {
     label: "Confirmée",
     color: "blue",
@@ -65,6 +72,7 @@ export const ORDER_STATUS_CONFIG: Record<
 export const STATUS_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
   DRAFT: ["CONFIRMED", "CANCELLED"],
   PENDING: ["CONFIRMED", "CANCELLED"],
+  AWAITING_PAYMENT: ["CONFIRMED", "CANCELLED"],
   CONFIRMED: ["PREPARING", "CANCELLED"],
   PREPARING: ["READY", "CANCELLED"],
   READY: ["DELIVERED", "CANCELLED"],
@@ -75,6 +83,7 @@ export const STATUS_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
 export const STATUS_ORDER: OrderStatus[] = [
   "DRAFT",
   "PENDING",
+  "AWAITING_PAYMENT",
   "CONFIRMED",
   "PREPARING",
   "READY",

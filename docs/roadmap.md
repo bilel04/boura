@@ -5,7 +5,7 @@
 | **Statut** | Validée le 5 octobre 2026 — décisions au § 6 |
 | **Périmètre** | `apps/client` principalement, un garde dans `apps/backend` |
 | **Date** | 5 octobre 2026 |
-| **Documents liés** | [spec-mode-vitrine.md](spec-mode-vitrine.md) · [spec-refonte-design-client.md](spec-refonte-design-client.md) · [todo-refonte-client.md](todo-refonte-client.md) · [spec-catalogue-backend.md](spec-catalogue-backend.md) |
+| **Documents liés** | [spec-mode-vitrine.md](spec-mode-vitrine.md) · [spec-refonte-design-client.md](spec-refonte-design-client.md) · [todo-refonte-client.md](todo-refonte-client.md) · [spec-catalogue-backend.md](spec-catalogue-backend.md) · [spec-lot1-mise-en-ligne.md](spec-lot1-mise-en-ligne.md) · [spec-lot2-socle.md](spec-lot2-socle.md) · [spec-lot3-commande.md](spec-lot3-commande.md) · [plan-developpement.md](plan-developpement.md) |
 
 ## 1. Objectif
 

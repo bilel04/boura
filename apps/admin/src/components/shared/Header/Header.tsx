@@ -1,73 +1,120 @@
 "use client";
 
-import Link from "next/link";
-import { useSession } from "next-auth/react";
-import { usePathname } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { Menu, Settings } from "lucide-react";
+import { ArrowLeft, Menu, Settings } from "lucide-react";
+import { useCurrentUser } from "@/lib/session";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import type { ReactNode } from "react";
 import { NotificationBell } from "../Notification/NotificationBell";
 import { useSidebar } from "../Sidebar/SidebarContext";
 
-interface HeaderProps {
-  title: string;
-  subtitle?: string;
-}
+const boutiqueDate = new Intl.DateTimeFormat("fr-FR", {
+  timeZone: "Africa/Tunis",
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+});
 
-export function Header({ title, subtitle }: HeaderProps) {
+export function AdminHeader() {
   const pathname = usePathname();
-  const { data: session } = useSession();
-  const settings = pathname === "/settings";
-  const dashboard = pathname === "/dashboard";
-  const { isOpen, toggle } = useSidebar();
-  const today = new Date().toLocaleDateString("fr-FR", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
 
-  // Capitalize first letter
-  const todayFormatted = today.charAt(0).toUpperCase() + today.slice(1);
+  if (
+    /^\/orders(?:\/[^/]+)?$/.test(pathname) ||
+    pathname === "/inventory" ||
+    pathname === "/bouquets" ||
+    pathname === "/categories" ||
+    pathname === "/colors" ||
+    pathname === "/slots" ||
+    pathname === "/zones" ||
+    pathname === "/workshop" ||
+    pathname === "/tour" ||
+    pathname === "/tours" ||
+    pathname === "/cash" ||
+    pathname === "/team"
+  )
+    return null;
 
   return (
-    <header className="bg-surface-container-lowest border-b border-outline-variant sticky top-0 z-10">
-      <div className="px-4 lg:px-8 py-4 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          {/* Burger — mobile uniquement */}
-          <button
-            onClick={toggle}
-            className="lg:hidden min-h-11 min-w-11 inline-grid place-items-center rounded-lg text-on-surface-variant hover:bg-surface-container transition-colors"
-            aria-label="Ouvrir le menu"
-            aria-controls="admin-sidebar"
-            aria-expanded={isOpen}
-          >
-            <Menu className="w-5 h-5" />
-          </button>
+    <Header title={pathname === "/dashboard" ? "Tableau de bord" : undefined} />
+  );
+}
 
-          {dashboard && (
+interface HeaderProps {
+  title?: string;
+  actions?: ReactNode;
+  backHref?: string;
+  date?: string;
+}
+
+export function Header({ title, actions, backHref, date }: HeaderProps) {
+  const pathname = usePathname();
+  const { data: user } = useCurrentUser();
+  const { isOpen, toggle } = useSidebar();
+  const today = boutiqueDate.format(date ? new Date(date) : new Date());
+  const showSettings =
+    !title &&
+    pathname !== "/settings" &&
+    user?.role === "ADMIN" &&
+    !user.mustChangePassword;
+
+  return (
+    <header
+      className={`sticky top-0 z-10 ${title ? "bg-herbier-canvas" : "border-b border-outline-variant bg-surface-container-lowest"}`}
+    >
+      <div className="flex min-h-16 items-center justify-between gap-2 px-4 py-2 sm:px-6 lg:gap-4 lg:py-3">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+          {backHref ? (
+            <Button
+              asChild
+              variant="ghost"
+              className="min-h-11 shrink-0 rounded-full px-2.5 text-primary"
+            >
+              <Link href={backHref} aria-label="Retour aux commandes">
+                <ArrowLeft aria-hidden className="size-5" />
+                <span className="hidden lg:inline">Commandes</span>
+              </Link>
+            </Button>
+          ) : (
+            <button
+              type="button"
+              onClick={toggle}
+              className="inline-grid size-11 shrink-0 place-items-center rounded-lg border bg-card text-primary hover:bg-muted lg:hidden"
+              aria-label="Ouvrir le menu"
+              aria-controls="admin-sidebar"
+              aria-expanded={isOpen}
+            >
+              <Menu aria-hidden className="size-5" />
+            </button>
+          )}
+          {title && (
             <div>
-              <h1 className="text-lg sm:text-xl font-bold text-on-surface font-headline">
+              <h1 className="break-words font-heading text-xl leading-tight font-semibold text-primary sm:text-3xl">
                 {title}
               </h1>
-              {subtitle && (
-                <p className="text-xs sm:text-sm text-on-surface-variant mt-0.5">{subtitle}</p>
-              )}
+              <p
+                className="text-xs text-muted-foreground first-letter:uppercase sm:text-sm"
+                suppressHydrationWarning
+              >
+                {today}
+              </p>
             </div>
           )}
         </div>
 
-        <div className="flex items-center gap-3">
-          {/* Date */}
-          <div className="text-right hidden md:block">
-            <p className="text-sm font-medium text-on-surface">
-              {todayFormatted}
+        <div className="flex shrink-0 items-center gap-3">
+          {!title && (
+            <p
+              className="hidden text-sm font-medium text-on-surface first-letter:uppercase md:block"
+              suppressHydrationWarning
+            >
+              {today}
             </p>
-          </div>
-
-          {/* Notifications */}
+          )}
+          {actions}
           <NotificationBell />
-
-          {!settings && session?.user?.role === "ADMIN" && !session.user.mustChangePassword && (
+          {showSettings && (
             <Button asChild variant="outline" className="size-11 rounded-full">
               <Link href="/settings" aria-label="Ouvrir les réglages">
                 <Settings aria-hidden className="size-5" />

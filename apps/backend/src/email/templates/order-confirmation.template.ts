@@ -1,8 +1,9 @@
+import { DeliveryType } from '../../orders/entities/order.entity';
 import { OrderConfirmationPayload } from '../email.service';
 import { esc } from './esc';
 
 export function orderConfirmationHtml(p: OrderConfirmationPayload): string {
-  const isLivraison = p.deliveryType === 'LIVRAISON';
+  const isLivraison = p.deliveryType === DeliveryType.LIVRAISON;
   const deliveryDateStr = new Date(p.deliveryDate).toLocaleDateString('fr-TN', {
     weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
   });
@@ -11,8 +12,8 @@ export function orderConfirmationHtml(p: OrderConfirmationPayload): string {
     <tr>
       <td style="padding: 10px; border-bottom: 1px solid #f0f0f0;">${esc(item.bouquetName)}</td>
       <td style="padding: 10px; border-bottom: 1px solid #f0f0f0; text-align: center;">${item.quantity}</td>
-      <td style="padding: 10px; border-bottom: 1px solid #f0f0f0; text-align: right;">${Number(item.unitPrice).toFixed(3)} TND</td>
-      <td style="padding: 10px; border-bottom: 1px solid #f0f0f0; text-align: right;">${Number(item.subtotal).toFixed(3)} TND</td>
+      <td style="padding: 10px; border-bottom: 1px solid #f0f0f0; text-align: right;">${item.unitPrice.toFixed(3)} TND</td>
+      <td style="padding: 10px; border-bottom: 1px solid #f0f0f0; text-align: right;">${item.subtotal.toFixed(3)} TND</td>
     </tr>
   `).join('');
 
@@ -53,15 +54,19 @@ export function orderConfirmationHtml(p: OrderConfirmationPayload): string {
         <table style="width: 100%; border-collapse: collapse;">
           <tr>
             <td style="color: #555; padding: 6px 0;">Sous-total articles</td>
-            <td style="text-align: right; padding: 6px 0;">${Number(p.totalAmount).toFixed(3)} TND</td>
+            <td style="text-align: right; padding: 6px 0;">${p.itemsAmount.toFixed(3)} TND</td>
           </tr>
           ${isLivraison ? `<tr>
             <td style="color: #555; padding: 6px 0;">Frais de livraison</td>
-            <td style="text-align: right; padding: 6px 0;">${Number(p.deliveryPrice).toFixed(3)} TND</td>
+            <td style="text-align: right; padding: 6px 0;">${p.deliveryPrice.toFixed(3)} TND</td>
+          </tr>` : ''}
+          ${p.discountAmount > 0 ? `<tr>
+            <td style="color: #555; padding: 6px 0;">Remise</td>
+            <td style="text-align: right; padding: 6px 0;">-${p.discountAmount.toFixed(3)} TND</td>
           </tr>` : ''}
           <tr style="border-top: 1px solid #e0e0e0;">
             <td style="font-weight: bold; font-size: 16px; padding: 10px 0 6px;">Total</td>
-            <td style="text-align: right; font-weight: bold; font-size: 16px; color: #277475; padding: 10px 0 6px;">${Number(p.finalAmount).toFixed(3)} TND</td>
+            <td style="text-align: right; font-weight: bold; font-size: 16px; color: #277475; padding: 10px 0 6px;">${p.finalAmount.toFixed(3)} TND</td>
           </tr>
         </table>
       </div>
@@ -93,10 +98,10 @@ export function orderConfirmationHtml(p: OrderConfirmationPayload): string {
 }
 
 export function orderConfirmationText(p: OrderConfirmationPayload): string {
-  const isLivraison = p.deliveryType === 'LIVRAISON';
+  const isLivraison = p.deliveryType === DeliveryType.LIVRAISON;
   const deliveryDateStr = new Date(p.deliveryDate).toLocaleDateString('fr-TN');
   const itemLines = p.items
-    .map(i => `  - ${i.bouquetName} x${i.quantity} -> ${Number(i.subtotal).toFixed(3)} TND`)
+    .map(i => `  - ${i.bouquetName} x${i.quantity} -> ${i.subtotal.toFixed(3)} TND`)
     .join('\n');
 
   return `Commande confirmée — ${p.orderNumber}
@@ -106,8 +111,8 @@ Bonjour ${p.customerName},
 ARTICLES:
 ${itemLines}
 
-Total articles : ${Number(p.totalAmount).toFixed(3)} TND
-${isLivraison ? `Livraison : ${Number(p.deliveryPrice).toFixed(3)} TND\n` : ''}Total : ${Number(p.finalAmount).toFixed(3)} TND
+Total articles : ${p.itemsAmount.toFixed(3)} TND
+${isLivraison ? `Livraison : ${p.deliveryPrice.toFixed(3)} TND\n` : ''}${p.discountAmount > 0 ? `Remise : -${p.discountAmount.toFixed(3)} TND\n` : ''}Total : ${p.finalAmount.toFixed(3)} TND
 
 ${isLivraison ? 'LIVRAISON' : 'RETRAIT EN MAGASIN'}
 ${isLivraison && p.deliveryAddress ? `Adresse : ${p.deliveryAddress}\n` : ''}Date : ${deliveryDateStr}

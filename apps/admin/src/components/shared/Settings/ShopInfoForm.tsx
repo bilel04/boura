@@ -32,6 +32,9 @@ const FIELDS: ShopField[] = [
     max: 500,
     help: "Texte affiché sur la page publique Boura 2.",
   },
+  { key: "houmtSoukAddress", label: "Houmt Souk : adresse", multiline: true, max: 200 },
+  { key: "houmtSoukPhone", label: "Houmt Souk : téléphone", type: "tel", max: 30 },
+  { key: "houmtSoukHours", label: "Houmt Souk : horaires", multiline: true, max: 200 },
 ];
 
 type ShopDraft = Partial<ShopInfo>;
@@ -42,7 +45,7 @@ export function shopFieldError(key: ShopInfoKey, value: string) {
   const max = FIELDS.find((field) => field.key === key)?.max;
   if (max && [...raw].length > max) return `Maximum ${max} caractères.`;
   if (
-    key === "phone" &&
+    (key === "phone" || key === "houmtSoukPhone") &&
     !/^(?:\+216|00216|216)?\d{8}$/.test(raw.replace(/[\s.-]/g, ""))
   ) {
     return "Saisissez un numéro tunisien à 8 chiffres.";
@@ -50,7 +53,7 @@ export function shopFieldError(key: ShopInfoKey, value: string) {
   if (key === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(raw)) {
     return "Adresse e-mail incomplète ou invalide.";
   }
-  if ((key === "address" || key === "hours") && [...raw].length < 3)
+  if (/address|hours/i.test(key) && key !== "email" && [...raw].length < 3)
     return "Saisissez au moins 3 caractères.";
   if (
     key === "instagram" &&
@@ -76,15 +79,18 @@ export function ShopInfoFields({
   onChange: (key: ShopInfoKey, value: string) => void;
 }) {
   return (
-    <section className="space-y-4 rounded-xl border bg-card p-4 sm:p-6">
-      <div>
-        <h2 className="font-heading text-xl text-primary">
-          Coordonnées de la boutique
-        </h2>
-        <p className="text-sm text-muted-foreground">
-          Affichées sur la vitrine. Un champ vide rétablit sa valeur par défaut.
-        </p>
-      </div>
+    <>
+      <p className="text-sm text-muted-foreground">
+        Affichées sur la vitrine. Un champ vide rétablit sa valeur par défaut.
+      </p>
+      <label className="flex min-h-11 items-center gap-2 font-medium">
+        <input
+          type="checkbox"
+          checked={(draft.houmtSoukActive ?? info.houmtSoukActive) === "true"}
+          onChange={(event) => onChange("houmtSoukActive", String(event.target.checked))}
+        />
+        Proposer la boutique de Houmt Souk sur le site (adresse et téléphone requis)
+      </label>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {FIELDS.map(({ key, label, help, multiline, type }) => {
           const id = `shop-${key}`;
@@ -131,6 +137,6 @@ export function ShopInfoFields({
           );
         })}
       </div>
-    </section>
+    </>
   );
 }

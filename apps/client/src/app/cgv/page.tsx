@@ -3,14 +3,15 @@ import Link from "next/link";
 import { ORDERING_ENABLED } from "@/lib/features";
 
 export const metadata: Metadata = {
-  title: "Conditions Générales de Vente | Boura",
+  title: "Conditions Générales de Vente",
+  alternates: { canonical: "/cgv" },
   description:
     "Conditions générales de vente du site boura.tn — fleurs, bouquets et compositions florales livrés à Djerba, Tunisie.",
   // Terms of sale are not offered for indexing while nothing is sold online.
   robots: { index: ORDERING_ENABLED, follow: true },
 };
 
-const LAST_UPDATED = "25 juin 2026";
+const LAST_UPDATED = "24 décembre 2026";
 
 const articles = [
   { id: "art-1", title: "Art. 1 — Identification du Vendeur" },
@@ -251,12 +252,12 @@ export default function CgvPage() {
                 ))}
               </ol>
               <p className="mt-5 text-gray-700 leading-relaxed">
-                La validation vaut conclusion du contrat. Le Vendeur adresse au
-                Client une{" "}
-                <span className="font-semibold">
-                  confirmation de commande par email
-                </span>{" "}
-                récapitulant l&rsquo;ensemble des éléments.
+                La validation vaut conclusion du contrat. Le Vendeur accuse
+                réception de la commande, puis la{" "}
+                <span className="font-semibold">confirme</span> après
+                vérification (disponibilité et, le cas échéant, paiement
+                d&rsquo;avance), par e-mail récapitulant les éléments. Sans
+                adresse e-mail, le Client est prévenu par téléphone ou WhatsApp.
               </p>
             </section>
 
@@ -280,26 +281,47 @@ export default function CgvPage() {
                     <span className="font-medium">
                       Paiement à la livraison (espèces)
                     </span>{" "}
-                    — le Client règle le montant total au livreur lors de la
-                    remise du produit.
-                  </span>
-                </Bullet>
-                <Bullet>
-                  <span>
-                    <span className="font-medium">Virement bancaire</span> —
-                    les coordonnées bancaires (RIB) sont communiquées au Client
-                    après la commande. La préparation débute à réception
-                    effective du virement.
+                    — le montant total est réglé au livreur à la remise.
+                    Indisponible pour un cadeau livré à un tiers.
                   </span>
                 </Bullet>
                 <Bullet>
                   <span>
                     <span className="font-medium">Paiement en boutique</span> —
-                    le Client règle directement à la boutique Boura, Midoun
-                    Center, Midoun, Djerba.
+                    à la boutique Boura, Midoun Center, ou à celle choisie pour
+                    le retrait.
+                  </span>
+                </Bullet>
+                <Bullet>
+                  <span>
+                    <span className="font-medium">Virement bancaire</span> — les
+                    coordonnées bancaires (RIB) sont communiquées après la
+                    commande. La préparation débute à réception effective du
+                    virement.
+                  </span>
+                </Bullet>
+                <Bullet>
+                  <span>
+                    <span className="font-medium">
+                      Mandat Western Union ou MoneyGram
+                    </span>{" "}
+                    — le Client envoie le montant au bénéficiaire indiqué, puis
+                    saisit la référence sur la page de suivi de sa commande.
                   </span>
                 </Bullet>
               </ul>
+              <p className="mt-4 text-gray-700 leading-relaxed">
+                Seuls les moyens affichés au moment de la commande sont
+                proposés. Un paiement d&rsquo;avance doit parvenir avant
+                l&rsquo;échéance indiquée au Client ; à défaut, la commande est
+                annulée et le créneau libéré.
+              </p>
+              <p className="mt-3 text-gray-700 leading-relaxed">
+                <span className="font-medium">Remboursement.</span> Il se fait en
+                espèces, en boutique, au Client ou à la personne qu&rsquo;il
+                désigne par écrit, dont le nom est noté. Si personne ne peut se
+                présenter, il est envoyé par mandat, frais d&rsquo;envoi déduits.
+              </p>
               <p className="mt-4 text-sm text-gray-500 bg-gray-50 rounded-lg px-4 py-3">
                 Le Vendeur ne collecte aucune donnée de carte bancaire. Aucun
                 paiement par carte en ligne n&rsquo;est proposé sur ce site.

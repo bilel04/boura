@@ -9,7 +9,6 @@ export class AdminCorsIoAdapter extends IoAdapter {
     super(app);
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   override createIOServer(port: number, options: any = {}): any {
     return super.createIOServer(port, {
       ...options,

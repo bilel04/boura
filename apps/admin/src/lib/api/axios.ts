@@ -1,6 +1,4 @@
 import axios from "axios";
-import { signOut } from "next-auth/react";
-import { getAccessToken } from "./session-refresh";
 
 export interface ApiErrorResponse {
   statusCode: number;
@@ -9,7 +7,7 @@ export interface ApiErrorResponse {
   method: string;
   message: string | string[];
   error: string;
-  details?: any;
+  details?: unknown;
 }
 
 export class ApiError extends Error {
@@ -30,14 +28,6 @@ export const api = axios.create({
   baseURL: API_BASE_URL,
   timeout: 10000,
   withCredentials: true,
-});
-
-api.interceptors.request.use(async (config) => {
-  const token = await getAccessToken();
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
-  return config;
 });
 
 api.interceptors.response.use(
@@ -65,22 +55,17 @@ api.interceptors.response.use(
     const apiError = new ApiError(status, messages, data.error, data.path);
 
     switch (status) {
-      case 401: {
-        if (globalThis.window === undefined) break;
-
-        if (error.config._retry) {
-          await signOut({ redirect: false });
-          globalThis.window.location.href = "/login";
-        } else {
-          error.config._retry = true;
-          const token = await getAccessToken();
-          if (token) {
-            error.config.headers.Authorization = `Bearer ${token}`;
-            return api(error.config);
-          }
+      // Session close ou expirée : retour à la connexion, mémoire vidée. La
+      // connexion et la lecture du compte traitent elles-mêmes leur refus.
+      case 401:
+        if (
+          globalThis.window !== undefined &&
+          !["/auth/login", "/auth/me"].includes(error.config.url) &&
+          !globalThis.window.location.pathname.startsWith("/login")
+        ) {
+          globalThis.window.location.assign("/login");
         }
         break;
-      }
 
       case 403:
         console.warn("Accès refusé:", messages);

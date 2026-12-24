@@ -6,21 +6,41 @@ import {
   OrdersAdminController,
   OrdersPublicController,
 } from './orders.controller';
-import { OrdersService } from './orders.service';
+import { OrderEntryService } from './order-entry.service';
+import { OrderLifecycleService } from './order-lifecycle.service';
+import { OrderQueriesService } from './order-queries.service';
 import { DeliveryZonesModule } from 'src/delivery-zones/delivery-zones.module';
-import { OrderPayment } from './entities/order-payment.entity';
 import { ProductsModule } from 'src/products/products.module';
 import { EmailsModule } from 'src/email/email.module';
+import { JobsModule } from 'src/jobs/jobs.module';
+import { NotificationsModule } from 'src/notifications/notifications.module';
+import { PaymentsModule } from '../payments/payments.module';
+import { StockModule } from '../stock/stock.module';
+import { SlotsModule } from '../slots/slots.module';
+import { OrderConfirmationJob } from './order-confirmation.job';
+import { OrderMessageJob } from './order-message.job';
+import { PaymentExpiryJob, PaymentRequestJob } from './payment-jobs';
+import { SettingsModule } from '../settings/settings.module';
+import { OrderRetentionService } from './order-retention.service';
+import { TrackingTokenService } from './tracking-token.service';
+import { WorkshopController } from './workshop.controller';
+import { WorkshopService } from './workshop.service';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Order, DeliveryZone, OrderPayment]),
+    TypeOrmModule.forFeature([Order, DeliveryZone]),
     DeliveryZonesModule,
     ProductsModule,
     EmailsModule,
+    JobsModule,
+    NotificationsModule,
+    StockModule,
+    PaymentsModule,
+    SlotsModule,
+    SettingsModule,
   ],
-  controllers: [OrdersPublicController, OrdersAdminController],
-  providers: [OrdersService],
-  exports: [TypeOrmModule, OrdersService],
+  controllers: [OrdersPublicController, OrdersAdminController, WorkshopController],
+  providers: [OrderEntryService, OrderLifecycleService, OrderQueriesService, OrderConfirmationJob, OrderMessageJob, PaymentRequestJob, PaymentExpiryJob, OrderRetentionService, TrackingTokenService, WorkshopService],
+  exports: [TypeOrmModule],
 })
 export class OrdersModule {}

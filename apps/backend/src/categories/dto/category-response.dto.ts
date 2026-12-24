@@ -1,83 +1,40 @@
-import {
-  IsString,
-  IsOptional,
-  IsNumber,
-  IsBoolean,
-  IsDate,
-  IsEnum,
-  IsUrl,
-} from 'class-validator';
+import { ApiProperty } from '@nestjs/swagger';
 import { BouquetStatus } from '../../bouquets/entities/bouquet.entity';
 
-export class CategoryWithCountDto {
-  @IsString()
+export class CategoryDto {
   id!: string;
-
-  @IsString()
   name!: string;
-
-  @IsString()
-  @IsOptional()
   slug?: string;
-
-  @IsString()
-  @IsOptional()
-  description?: string;
-
-  @IsUrl()
-  @IsOptional()
-  imageUrl?: string;
-
-  @IsNumber()
+  description?: string | null;
+  imageUrl?: string | null;
   displayOrder!: number;
-
-  @IsBoolean()
   isActive!: boolean;
-
-  @IsDate()
   createdAt!: Date;
-
-  @IsDate()
-  @IsOptional()
   updatedAt?: Date;
+}
 
-  @IsNumber()
+export class CategoryWithCountDto extends CategoryDto {
   bouquetCount!: number;
 }
 
 // Catégorie publique : le compteur et le prix ne portent que sur les bouquets disponibles
 export class PublicCategoryDto extends CategoryWithCountDto {
-  @IsNumber()
-  @IsOptional()
   minPrice!: number | null;
 }
 
 export class BouquetSummaryDto {
-  @IsString()
   id!: string;
-
-  @IsString()
   name!: string;
 
-  @IsEnum(BouquetStatus)
+  @ApiProperty({ enum: BouquetStatus, enumName: 'BouquetStatus' })
   status!: BouquetStatus;
 
-  @IsNumber()
-  @IsOptional()
   price?: number;
-
-  @IsUrl()
-  @IsOptional()
   thumbnailUrl?: string;
 }
 
 export class DeactivateCheckDto {
-  @IsBoolean()
   canDeactivate!: boolean;
-
-  @IsNumber()
   bouquetCount!: number;
-
-  @IsString()
   message!: string;
 }

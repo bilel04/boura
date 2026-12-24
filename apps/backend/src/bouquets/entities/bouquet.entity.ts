@@ -19,11 +19,15 @@ import { BouquetComposition } from './bouquet-composition.entity';
 import { slugify } from '../../common/utils/slugify';
 import { DEFAULT_SAME_DAY_CUTOFF_HOUR, isBeforeSameDayCutoff } from '../same-day';
 import { Color } from '../../colors/entities/color.entity';
+import { decimalTransformer } from '../../common/decimal.transformer';
 
 export enum BouquetStatus {
   AVAILABLE = 'available',
   ON_ORDER = 'on_order',
+  // Calculé d'après le stock des produits, jamais saisi par l'admin
   OUT_OF_STOCK = 'out_of_stock',
+  // Retiré de la vente par l'admin : ni le stock ni le réassort n'y touchent
+  RETIRED = 'retired',
 }
 
 @Entity('bouquets')
@@ -48,7 +52,7 @@ export class Bouquet {
   @Column({ type: 'text' })
   description!: string;
 
-  @Column({ type: 'decimal', precision: 10, scale: 2, nullable: true })
+  @Column({ type: 'decimal', precision: 10, scale: 2, nullable: true, transformer: decimalTransformer })
   price?: number; // Null = calculé automatiquement
 
   // Prix d'origine, affiché barré. Strictement supérieur à `price`, et seulement
@@ -59,6 +63,7 @@ export class Bouquet {
     scale: 2,
     nullable: true,
     name: 'compare_at_price',
+    transformer: decimalTransformer,
   })
   compareAtPrice?: number | null;
 
@@ -71,11 +76,22 @@ export class Bouquet {
   sameDayDelivery!: boolean;
 
   // Un bouquet peut porter plusieurs couleurs (table `bouquet_colors`). Chargées à la demande.
-  @ManyToMany(() => Color)
+  @ManyToMany(() => Color, (color) => color.bouquets, {
+    onDelete: 'CASCADE',
+    onUpdate: 'NO ACTION',
+  })
   @JoinTable({
     name: 'bouquet_colors',
-    joinColumn: { name: 'bouquet_id', referencedColumnName: 'id' },
-    inverseJoinColumn: { name: 'color_id', referencedColumnName: 'id' },
+    joinColumn: {
+      name: 'bouquet_id',
+      referencedColumnName: 'id',
+      foreignKeyConstraintName: 'FK_bouquet_colors_bouquet',
+    },
+    inverseJoinColumn: {
+      name: 'color_id',
+      referencedColumnName: 'id',
+      foreignKeyConstraintName: 'FK_bouquet_colors_color',
+    },
   })
   colors?: Color[];
 
@@ -161,10 +177,10 @@ export class Bouquet {
   }
 
   // Prix saisi, sinon somme des compositions, sinon 0. Même règle que
-  // effectivePriceSql ; les colonnes decimal arrivent en chaînes, d'où Number().
+  // effectivePriceSql.
   get calculated_price(): number {
     if (this.price !== null && this.price !== undefined) {
-      return Number(this.price);
+      return this.price;
     }
 
     if (!this.compositions || this.compositions.length === 0) {
@@ -172,7 +188,7 @@ export class Bouquet {
     }
 
     return this.compositions.reduce((total, comp) => {
-      return total + Number(comp.product?.price ?? 0) * comp.quantity;
+      return total + (comp.product?.price ?? 0) * comp.quantity;
     }, 0);
   }
 }

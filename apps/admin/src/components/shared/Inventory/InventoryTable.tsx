@@ -11,7 +11,9 @@ import { formatDate, formatPrice } from "@/lib/format";
 import { useStockMovements } from "@/queries/inventory";
 import { inventoryUnitLabel } from "@/types/inventory";
 import type { InventoryItem } from "@/types/inventory";
-import { useState } from "react";
+import { History, Pencil, Plus } from "lucide-react";
+import { useRef, useState } from "react";
+import type { RefObject } from "react";
 import { StockBar } from "./StockBar";
 import { UpdateStockDrawer } from "./UpdateStockDrawer";
 
@@ -25,9 +27,11 @@ const movementLabels = {
 function StockHistory({
   item,
   onClose,
+  triggerRef,
 }: {
   item: InventoryItem;
   onClose: () => void;
+  triggerRef: RefObject<HTMLButtonElement | null>;
 }) {
   const movements = useStockMovements(item.id);
   return (
@@ -39,6 +43,7 @@ function StockHistory({
     >
       <DialogContent
         showCloseButton={false}
+        restoreFocusTo={triggerRef}
         className="max-h-[92dvh] overflow-auto bg-herbier-canvas p-5 sm:max-w-lg"
       >
         <div className="flex items-start justify-between gap-3">
@@ -125,35 +130,40 @@ function ProductActions({
   onAction,
 }: {
   item: InventoryItem;
-  onAction: (action: Action) => void;
+  onAction: (action: Action, trigger: HTMLButtonElement) => void;
 }) {
   return (
     <div className="flex flex-wrap gap-2 lg:justify-end">
       <Button
         type="button"
-        className="min-h-11 rounded-full"
-        onClick={() => onAction("restock")}
+        variant="outline"
+        className="mr-auto min-h-11 rounded-full border-primary px-3 text-primary lg:mr-0"
+        onClick={(event) => onAction("restock", event.currentTarget)}
         aria-label={`Réapprovisionner ${item.name}`}
       >
-        Réapprovisionner
+        <Plus aria-hidden className="size-4" /> Réapprovisionner
       </Button>
       <Button
         type="button"
         variant="outline"
-        className="min-h-11 rounded-full"
-        onClick={() => onAction("update")}
+        size="icon"
+        className="size-11 rounded-lg text-primary"
+        onClick={(event) => onAction("update", event.currentTarget)}
         aria-label={`Modifier le stock de ${item.name}`}
+        title="Modifier le stock"
       >
-        Modifier
+        <Pencil aria-hidden className="size-4" />
       </Button>
       <Button
         type="button"
-        variant="ghost"
-        className="min-h-11 rounded-full"
-        onClick={() => onAction("history")}
+        variant="outline"
+        size="icon"
+        className="size-11 rounded-lg text-primary"
+        onClick={(event) => onAction("history", event.currentTarget)}
         aria-label={`Voir les mouvements de ${item.name}`}
+        title="Mouvements de stock"
       >
-        Mouvements
+        <History aria-hidden className="size-4" />
       </Button>
     </div>
   );
@@ -177,7 +187,14 @@ function ProductName({ item }: { item: InventoryItem }) {
   );
 }
 
-export function InventoryTable({ items }: { items: InventoryItem[] }) {
+export function InventoryTable({
+  items,
+  total,
+}: {
+  items: InventoryItem[];
+  total: number;
+}) {
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const [dialog, setDialog] = useState<{
     item: InventoryItem;
     action: Action;
@@ -188,6 +205,15 @@ export function InventoryTable({ items }: { items: InventoryItem[] }) {
       : dialog?.item;
   const close = () => setDialog(null);
 
+  function open(
+    item: InventoryItem,
+    action: Action,
+    trigger: HTMLButtonElement,
+  ) {
+    triggerRef.current = trigger;
+    setDialog({ item, action });
+  }
+
   return (
     <>
       <ul
@@ -197,7 +223,7 @@ export function InventoryTable({ items }: { items: InventoryItem[] }) {
         {items.map((item) => (
           <li
             key={item.id}
-            className="min-w-0 space-y-3 rounded-xl border bg-card p-4"
+            className="min-w-0 space-y-2 rounded-xl border bg-card p-3.5"
           >
             <div className="flex justify-between gap-3">
               <ProductName item={item} />
@@ -211,14 +237,14 @@ export function InventoryTable({ items }: { items: InventoryItem[] }) {
             </p>
             <ProductActions
               item={item}
-              onAction={(action) => setDialog({ item, action })}
+              onAction={(action, trigger) => open(item, action, trigger)}
             />
           </li>
         ))}
       </ul>
       <div className="hidden overflow-x-auto rounded-xl border bg-card lg:block">
         <table className="w-full text-left text-sm">
-          <thead className="border-b bg-muted">
+          <thead className="border-b text-xs text-muted-foreground">
             <tr>
               {[
                 "Produit",
@@ -230,7 +256,7 @@ export function InventoryTable({ items }: { items: InventoryItem[] }) {
                 <th
                   scope="col"
                   key={label}
-                  className="p-4 font-medium last:text-right"
+                  className="px-3 py-3 font-medium last:text-right"
                 >
                   {label}
                 </th>
@@ -240,34 +266,45 @@ export function InventoryTable({ items }: { items: InventoryItem[] }) {
           <tbody className="divide-y">
             {items.map((item) => (
               <tr key={item.id}>
-                <td className="p-4">
+                <td className="px-3 py-2.5">
                   <ProductName item={item} />
                 </td>
-                <td className="p-4">
+                <td className="px-3 py-2.5">
                   <StockBar item={item} />
                 </td>
-                <td className="whitespace-nowrap p-4 tabular-nums">
+                <td className="whitespace-nowrap px-3 py-2.5 tabular-nums">
                   {formatPrice(item.price)}
                 </td>
-                <td className="whitespace-nowrap p-4 tabular-nums">
+                <td className="whitespace-nowrap px-3 py-2.5 font-semibold tabular-nums">
                   {formatPrice(item.price * item.stockQuantity)}
                 </td>
-                <td className="p-4">
+                <td className="px-3 py-2.5">
                   <ProductActions
                     item={item}
-                    onAction={(action) => setDialog({ item, action })}
+                    onAction={(action, trigger) => open(item, action, trigger)}
                   />
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
+        <p className="border-t px-3 py-2.5 text-sm text-muted-foreground">
+          {total} produit{total > 1 ? "s" : ""}
+        </p>
       </div>
+      <p className="text-sm text-muted-foreground lg:hidden">
+        {total} produit{total > 1 ? "s" : ""}
+      </p>
       {item && dialog?.action === "history" && (
-        <StockHistory item={item} onClose={close} />
+        <StockHistory item={item} onClose={close} triggerRef={triggerRef} />
       )}
       {item && dialog && dialog.action !== "history" && (
-        <UpdateStockDrawer item={item} mode={dialog.action} onClose={close} />
+        <UpdateStockDrawer
+          item={item}
+          mode={dialog.action}
+          onClose={close}
+          triggerRef={triggerRef}
+        />
       )}
     </>
   );

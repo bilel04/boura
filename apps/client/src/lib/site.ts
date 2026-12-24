@@ -1,3 +1,4 @@
+import type { Schemas } from "@boura/api-types";
 /**
  * Coordonnées par défaut de la boutique. Les valeurs en vigueur viennent de
  * l'API (`useShopInfo`), modifiables depuis l'admin ; ces valeurs servent
@@ -13,15 +14,11 @@ export const SITE = {
   facebook: "https://www.facebook.com/EntretienJardinVentePlanteDecor",
 } as const;
 
-export interface ShopInfo {
-  openingAnnouncement?: string;
-  phone: string;
-  email: string;
-  address: string;
-  hours: string;
-  instagram: string;
-  facebook: string;
-}
+type ShopInfoDto = Schemas["ShopInfoDto"];
+
+/** Coordonnées réglées dans l'admin ; les valeurs de repli n'ont ni annonce ni seconde boutique. */
+type Optional = "openingAnnouncement" | "houmtSoukActive" | "houmtSoukAddress" | "houmtSoukPhone" | "houmtSoukHours";
+export type ShopInfo = Omit<ShopInfoDto, Optional> & Partial<Pick<ShopInfoDto, Optional>>;
 
 /** `+216 27 273 760` → `tel:+21627273760`. */
 export function phoneHref(phone: string = SITE.phone) {

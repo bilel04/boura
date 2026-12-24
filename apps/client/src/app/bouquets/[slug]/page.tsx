@@ -1,263 +1,90 @@
-"use client";
-
-import { PurchaseAction } from "@/components/commerce/purchase-action";
-import { ErrorState } from "@/components/errors/error-state";
-import { useBouquetBySlug } from "@/hooks/use-bouquets";
-import { useNewBadgeDays } from "@/hooks/use-settings";
-import { ApiError } from "@/lib/api/client";
-import { PriceBlock, PromotionBadges } from "@/components/cards/promotion";
+import { bouquetKeys } from "@/lib/api/bouquet-keys";
+import { fetchBouquetBySlug, fetchSettings, fetchShopInfo, readAt } from "@/lib/api/server";
 import { getBouquetPrice } from "@/lib/api/transform-utils";
-import { getCompareAtPrice, isNewBouquet } from "@/lib/promotion";
-import { cn } from "@/lib/utils";
-import { ChevronRight, Flower2, HeartHandshake, Truck } from "lucide-react";
-import Image from "next/image";
-import Link from "next/link";
-import { use, useState } from "react";
-import { Container } from "@/components/ui/container";
-import { PageShell } from "@/components/ui/page-shell";
+import type { Bouquet } from "@/lib/api/types";
+import { jsonLd } from "@/lib/json-ld";
+import { SeedQueries } from "@/lib/seed-queries";
+import { pageMetadata, SITE_URL } from "@/lib/seo";
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { cache } from "react";
+import { BouquetDetail } from "./bouquet-detail";
 
-// Engagements affichés sur tout le site (D9 de la roadmap)
-const ASSURANCES = [
-  { icon: Truck, label: "Livraison à Djerba, 7j/7" },
-  { icon: HeartHandshake, label: "Satisfait ou relivré" },
-  { icon: Flower2, label: "Composé à la main, avec des fleurs fraîches" },
-];
+type Props = { params: Promise<{ slug: string }> };
 
-function DetailSkeleton() {
-  return (
-    <div
-      className="grid gap-10 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-14"
-      aria-busy="true"
-    >
-      <div className="aspect-4/5 animate-pulse rounded-2xl bg-soft" />
-      <div className="space-y-4 pt-2">
-        <div className="h-4 w-24 animate-pulse rounded bg-soft" />
-        <div className="h-12 w-2/3 animate-pulse rounded bg-soft" />
-        <div className="h-8 w-1/3 animate-pulse rounded bg-soft" />
-        <div className="h-28 animate-pulse rounded-2xl bg-soft" />
-      </div>
-    </div>
-  );
+// Une seule requête pour les métadonnées et pour la page
+const getBouquet = cache(fetchBouquetBySlug);
+
+const summary = (text: string) => {
+  const flat = text.replace(/\s+/g, " ").trim();
+  return flat.length > 160 ? `${flat.slice(0, 157).trimEnd()}…` : flat;
+};
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const bouquet = await getBouquet((await params).slug);
+  if (!bouquet) return { title: "Bouquet introuvable" };
+
+  return pageMetadata({
+    title: bouquet.name,
+    description: summary(bouquet.description),
+    path: `/bouquets/${bouquet.slug ?? bouquet.id}`,
+    image: bouquet.images?.main,
+  });
 }
 
-export default function BouquetPage({
-  params,
-}: {
-  params: Promise<{ slug: string }>;
-}) {
-  const { slug } = use(params);
-  const { data: bouquet, isLoading, error, refetch } = useBouquetBySlug(slug, {
-    retry: false,
-  });
-  const [selectedImage, setSelectedImage] = useState<string | null>(null);
-  const newBadgeDays = useNewBadgeDays();
+function productData(bouquet: Bouquet) {
+  const price = getBouquetPrice(bouquet);
+  const url = `${SITE_URL}/bouquets/${bouquet.slug ?? bouquet.id}`;
+  const availability =
+    bouquet.status === "on_order"
+      ? "PreOrder"
+      : bouquet.isAvailable
+        ? "InStock"
+        : "OutOfStock";
 
-  const images = bouquet
-    ? [bouquet.images?.main, ...(bouquet.images?.gallery ?? [])].filter(
-        (src): src is string => !!src,
-      )
-    : [];
-  const currentImage = selectedImage ?? images[0];
-  const isNotFound = error instanceof ApiError && error.statusCode === 404;
-  const price = bouquet ? getBouquetPrice(bouquet) : 0;
+  return {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: bouquet.name,
+    description: summary(bouquet.description),
+    image: bouquet.images?.main ? [new URL(bouquet.images.main, SITE_URL).href] : undefined,
+    url,
+    // Sans prix connu, pas d'offre : un prix à zéro serait faux
+    offers: price
+      ? {
+          "@type": "Offer",
+          price: price.toFixed(3),
+          priceCurrency: "TND",
+          availability: `https://schema.org/${availability}`,
+          url,
+        }
+      : undefined,
+  };
+}
+
+export default async function BouquetPage({ params }: Props) {
+  const { slug } = await params;
+  const bouquet = await getBouquet(slug);
+  if (!bouquet) notFound();
+
+  const [settings, shop] = await Promise.all([
+    fetchSettings().catch(() => undefined),
+    fetchShopInfo().catch(() => undefined),
+  ]);
 
   return (
-    <PageShell>
-      <Container>
-        <nav
-          aria-label="Fil d'Ariane"
-          className="flex flex-wrap items-center gap-2 pt-6 text-sm text-subtle"
-        >
-          <Link href="/" className="transition-colors hover:text-brand-dark">
-            Accueil
-          </Link>
-          <ChevronRight aria-hidden className="size-3.5" />
-          <Link
-            href="/bouquets"
-            className="transition-colors hover:text-brand-dark"
-          >
-            Nos Bouquets
-          </Link>
-          {bouquet && (
-            <>
-              <ChevronRight aria-hidden className="size-3.5" />
-              <span aria-current="page" className="text-foreground">
-                {bouquet.name}
-              </span>
-            </>
-          )}
-        </nav>
-
-        <div className="pt-6 pb-16">
-          {isLoading && <DetailSkeleton />}
-
-          {error && !isLoading && isNotFound && (
-            <ErrorState
-              title="Bouquet introuvable"
-              message="Ce bouquet n'existe pas ou n'est plus proposé."
-              showRetry={false}
-            />
-          )}
-
-          {error && !isLoading && !isNotFound && (
-            <ErrorState
-              title="Impossible de charger ce bouquet"
-              message="Une erreur est survenue lors du chargement. Veuillez réessayer."
-              onRetry={() => refetch()}
-            />
-          )}
-
-          {bouquet && (
-            <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-14">
-              <div>
-                <div className="relative aspect-4/5 overflow-hidden rounded-2xl bg-soft">
-                  {currentImage ? (
-                    <Image
-                      src={currentImage}
-                      alt={bouquet.name}
-                      fill
-                      priority
-                      sizes="(min-width: 1024px) 50vw, 100vw"
-                      className="object-cover"
-                    />
-                  ) : (
-                    <div className="absolute inset-0 flex items-center justify-center">
-                      <Flower2 aria-hidden className="size-16 text-rose-light" />
-                    </div>
-                  )}
-                  <PromotionBadges
-                    isFeatured={bouquet.isFeatured}
-                    isNew={isNewBouquet(bouquet.createdAt, newBadgeDays)}
-                    badge={bouquet.badge?.trim() || undefined}
-                    deliverableToday={bouquet.deliverableToday === true}
-                    className="absolute top-4 left-4"
-                  />
-                </div>
-
-                {images.length > 1 && (
-                  <div className="mt-4 grid grid-cols-5 gap-3">
-                    {images.map((src, index) => (
-                      <button
-                        key={src}
-                        type="button"
-                        onClick={() => setSelectedImage(src)}
-                        aria-label={`Voir la photo ${index + 1}`}
-                        aria-pressed={src === currentImage}
-                        className={cn(
-                          "relative aspect-square cursor-pointer overflow-hidden rounded-xl border-2 transition-colors",
-                          src === currentImage
-                            ? "border-brand"
-                            : "border-transparent hover:border-border",
-                        )}
-                      >
-                        <Image
-                          src={src}
-                          alt=""
-                          fill
-                          sizes="120px"
-                          className="object-cover"
-                        />
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              <div className="flex flex-col gap-6 lg:sticky lg:top-4">
-                <div>
-                  {bouquet.category && (
-                    <Link
-                      href={`/bouquets?category=${bouquet.category.slug}`}
-                      className="text-[13px] font-semibold tracking-widest text-gold-dark uppercase hover:underline"
-                    >
-                      {bouquet.category.name}
-                    </Link>
-                  )}
-                  <h1 className="mt-1.5 font-heading text-[clamp(2rem,4vw,3rem)] leading-[1.08] font-semibold text-brand-dark">
-                    {bouquet.name}
-                  </h1>
-
-                  {price ? (
-                    <PriceBlock
-                      price={price}
-                      compareAtPrice={getCompareAtPrice(bouquet, price)}
-                      size="detail"
-                      className="mt-4"
-                    />
-                  ) : (
-                    <p className="mt-4 text-2xl font-semibold text-gold-dark">
-                      Prix sur demande
-                    </p>
-                  )}
-                </div>
-
-                <p className="leading-relaxed whitespace-pre-line text-muted-foreground">
-                  {bouquet.description}
-                </p>
-
-                {bouquet.colors && bouquet.colors.length > 0 && (
-                  <div>
-                    <h2 className="mb-2.5 text-[15px] font-semibold">Couleurs</h2>
-                    <ul className="flex flex-wrap gap-2">
-                      {bouquet.colors.map((color) => (
-                        <li
-                          key={color.id}
-                          className="flex items-center gap-2 rounded-full bg-surface py-1.5 pr-3.5 pl-2 text-sm"
-                        >
-                          {/* The hairline keeps a white swatch visible */}
-                          <span
-                            aria-hidden
-                            className="size-5 rounded-full border border-foreground/25"
-                            style={{ backgroundColor: color.hex }}
-                          />
-                          {color.name}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-
-                {bouquet.compositions?.length > 0 && (
-                  <div className="rounded-2xl bg-soft p-5">
-                    <h2 className="mb-3 text-[15px] font-semibold">Composition</h2>
-                    <ul className="space-y-1.5 text-muted-foreground">
-                      {bouquet.compositions.map((composition) => (
-                        <li key={composition.id}>
-                          {composition.quantity} × {composition.product.name}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-
-                <PurchaseAction
-                  variant="detail"
-                  deliverableToday={bouquet.deliverableToday === true}
-                  bouquet={{
-                    id: bouquet.id,
-                    name: bouquet.name,
-                    price,
-                    imageUrl: bouquet.images?.main,
-                    slug: bouquet.slug ?? bouquet.id,
-                  }}
-                />
-
-                <ul className="space-y-2.5 border-t border-foreground/12 pt-5">
-                  {ASSURANCES.map(({ icon: Icon, label }) => (
-                    <li
-                      key={label}
-                      className="flex items-center gap-3 text-[15px] text-muted-foreground"
-                    >
-                      <Icon aria-hidden className="size-5 shrink-0 text-brand" />
-                      {label}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-          )}
-        </div>
-      </Container>
-    </PageShell>
+    <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(productData(bouquet))} />
+      <SeedQueries
+        at={readAt()}
+        entries={[
+          [bouquetKeys.bySlug(slug), bouquet],
+          [["shop-info"], shop],
+          [["settings"], settings],
+        ]}
+      >
+        <BouquetDetail slug={slug} />
+      </SeedQueries>
+    </>
   );
 }

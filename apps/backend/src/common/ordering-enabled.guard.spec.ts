@@ -1,5 +1,7 @@
 import { ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { OrderingEnabledGuard } from './ordering-enabled.guard';
 
 function guardWith(
@@ -38,4 +40,15 @@ describe('OrderingEnabledGuard', () => {
       );
     },
   );
+});
+
+// Refermer l'interrupteur ne doit couper ni le suivi, ni l'atelier, ni la tournée
+it('ne ferme que la création d’une commande', () => {
+  const root = join(__dirname, '..');
+  const guarded = readdirSync(root, { recursive: true, encoding: 'utf8' })
+    .filter((file) => file.endsWith('.ts') && !file.endsWith('.spec.ts') && file !== join('common', 'ordering-enabled.guard.ts'))
+    .flatMap((file) =>
+      [...readFileSync(join(root, file), 'utf8').matchAll(/@UseGuards\([^)]*OrderingEnabledGuard[^)]*\)\s*(@\w+\([^)]*\))/g)]
+        .map((match) => `${file.replaceAll('\\', '/')} ${match[1]}`));
+  expect(guarded).toEqual(['orders/orders.controller.ts @Post()']);
 });

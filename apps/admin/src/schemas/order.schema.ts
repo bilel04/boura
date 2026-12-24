@@ -1,16 +1,47 @@
 import { z } from "zod";
 import { DELIVERY_TYPES, ORDER_SOURCES, PRODUCT_TYPES } from "@/lib/enums";
+import { parsePhoneNumberFromString } from "libphonenumber-js/min";
 
-const phoneRegex = /^\d{2}\s?\d{3}\s?\d{3}$/;
+// Mêmes règles que l'API : un numéro sans indicatif est tunisien
+const phoneOf = (value: string) => parsePhoneNumberFromString(value, "TN");
+const buyerPhone = z
+  .string()
+  .refine((value) => phoneOf(value)?.isValid() ?? false, "Numéro invalide. Ex: 23345678 ou +33 6 12 34 56 78");
+
+const giftShape = {
+  slotId: z.string().optional(),
+  isGift: z.boolean().optional(),
+  recipientName: z.string().max(100).optional(),
+  recipientPhone: z.string().optional(),
+  cardMessage: z.string().max(300, "300 caractères au plus").optional(),
+  cardAnonymous: z.boolean().optional(),
+};
+
+function checkDelivery(
+  data: {
+    deliveryType: string; deliveryZone?: string;
+    isGift?: boolean; recipientName?: string; recipientPhone?: string;
+  },
+  ctx: z.RefinementCtx,
+) {
+  const delivered = data.deliveryType === "LIVRAISON";
+  const issue = (path: string, message: string) => ctx.addIssue({ path: [path], code: "custom", message });
+  if (delivered && !data.deliveryZone) issue("deliveryZone", "La zone de livraison est requise");
+  if (!data.isGift) return;
+  if (delivered && !data.recipientName?.trim()) issue("recipientName", "Indiquez qui reçoit");
+  const phone = data.recipientPhone?.trim();
+  if ((delivered || phone) && !(phone && phoneOf(phone)?.isValid() && phoneOf(phone)?.countryCallingCode === "216")) {
+    issue("recipientPhone", "Numéro tunisien attendu. Ex: 23345678");
+  }
+}
 
 // STEP 1
 // STEP 2
 export const orderSchema = z
   .object({
     customerName: z.string().min(1, "Le nom est requis"),
-    customerPhone: z
-      .string()
-      .refine((val) => phoneRegex.test(val), "Format invalide. Ex: 23345678"),
+    customerPhone: buyerPhone,
+    ...giftShape,
     customerEmail: z
       .email({ error: "Email invalide" })
       .optional()
@@ -25,15 +56,7 @@ export const orderSchema = z
     deliveryNotes: z.string().optional(),
     notes: z.string().optional(),
   })
-  .superRefine((data, ctx) => {
-    if (data.deliveryType === "LIVRAISON" && !data.deliveryZone) {
-      ctx.addIssue({
-        path: ["deliveryZone"],
-        code: "custom",
-        message: "La zone de livraison est requise",
-      });
-    }
-  });
+  .superRefine(checkDelivery);
 
 export type OrderFormValues = z.infer<typeof orderSchema>;
 
@@ -52,9 +75,8 @@ export type DepositFormValues = z.infer<typeof depositSchema>;
 export const walkInOrderSchema = z
   .object({
     customerName: z.string().min(1, "Le nom est requis"),
-    customerPhone: z
-      .string()
-      .refine((val) => phoneRegex.test(val), "Format invalide. Ex: 23345678"),
+    customerPhone: buyerPhone,
+    ...giftShape,
     customerEmail: z
       .email({ error: "Email invalide" })
       .optional()
@@ -70,15 +92,7 @@ export const walkInOrderSchema = z
     deliveryNotes: z.string().optional(),
     notes: z.string().optional(),
   })
-  .superRefine((data, ctx) => {
-    if (data.deliveryType === "LIVRAISON" && !data.deliveryZone) {
-      ctx.addIssue({
-        path: ["deliveryZone"],
-        code: "custom",
-        message: "La zone de livraison est requise",
-      });
-    }
-  });
+  .superRefine(checkDelivery);
 
 export type WalkInOrderFormValues = z.infer<typeof walkInOrderSchema>;
 

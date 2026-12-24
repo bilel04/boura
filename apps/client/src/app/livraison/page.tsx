@@ -1,265 +1,212 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { LegalPage, LegalSection } from "@/components/ui/legal-page";
+import { connection } from "next/server";
+import { Suspense, type ReactNode } from "react";
+import { Container } from "@/components/ui/container";
+import { PageBanner } from "@/components/ui/page-header";
+import { fetchDeliveryZones, fetchPaymentOptions, fetchShopInfo, fetchWeekSlots } from "@/lib/api/server";
+import { deliveryHours } from "@/lib/delivery-hours";
+import { formatPrice } from "@/lib/format";
+import { phoneHref, SITE } from "@/lib/site";
+import { RetryButton } from "./retry-button";
 
 export const metadata: Metadata = {
-  title: "Livraison | Boura",
+  title: "Livraison",
+  alternates: { canonical: "/livraison" },
   description:
     "Zones, délais, créneaux et frais de livraison de fleurs et bouquets à Djerba — Boura.",
   robots: { index: true, follow: true },
 };
 
-const sections = [
-  { id: "zones", title: "1. Zones desservies" },
-  { id: "delais", title: "2. Délais et heure limite" },
-  { id: "creneaux", title: "3. Créneaux disponibles" },
-  { id: "frais", title: "4. Frais de livraison" },
-  { id: "date-precise", title: "5. Livraison à date précise" },
-  { id: "informations", title: "6. Informations nécessaires" },
-  { id: "verification", title: "7. Vérification à la réception" },
-  { id: "absence", title: "8. Absence du destinataire" },
-  { id: "cadeaux", title: "9. Envois cadeaux" },
-  { id: "indisponibilite", title: "10. Indisponibilité" },
-];
+// Créneaux, tarifs et moyens de paiement viennent de l'admin : relus à chaque visite.
+// Chacun a son attente, pour que le reste de la page s'affiche tout de suite.
 
-function Bullet({ children }: Readonly<{ children: React.ReactNode }>) {
+async function Zones() {
+  await connection();
+  const [zones, shop] = await Promise.all([
+    fetchDeliveryZones().catch(() => []),
+    fetchShopInfo().catch(() => SITE),
+  ]);
+
+  if (!zones.length) {
+    return (
+      <div className="space-y-4">
+        <p>Les frais ne peuvent pas être affichés. Ils vous seront indiqués avant de valider la commande.</p>
+        <RetryButton />
+      </div>
+    );
+  }
   return (
-    <li className="flex items-start gap-2">
-      <span className="mt-1.5 w-2 h-2 rounded-full bg-brand shrink-0" />
-      <span>{children}</span>
+    <>
+      <ul className="divide-y divide-gray-100">
+        {zones.map((zone) => (
+          <li key={zone.id} className="flex justify-between gap-4 py-3">
+            <span>{zone.name}</span>
+            <span className="shrink-0 font-medium text-brand">{formatPrice(zone.price)}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-4 text-sm text-muted-foreground">
+        Votre quartier n’est pas dans la liste ?{" "}
+        <a href={phoneHref(shop.phone)} className="font-medium text-brand underline">
+          Appelez-nous.
+        </a>
+      </p>
+    </>
+  );
+}
+
+async function Hours() {
+  await connection();
+  const week = deliveryHours(await fetchWeekSlots().catch(() => []));
+
+  if (!week.length) return <p>Les créneaux disponibles sont affichés au moment de la commande.</p>;
+  return (
+    <ul className="space-y-2">
+      {week.map(({ days, hours }) => (
+        <li key={days}>
+          <span className="font-medium">{days}</span> : {hours}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+async function Payment() {
+  await connection();
+  const options = await fetchPaymentOptions().catch(() => null);
+  if (!options) return <li>Paiement : les moyens disponibles sont indiqués au moment de la commande.</li>;
+
+  const means = [
+    "espèces à la remise",
+    "en boutique",
+    options.bankTransfer && "virement",
+    options.moneyTransfer && "mandat",
+  ].filter((mean): mean is string => Boolean(mean));
+  return (
+    <li>
+      Paiement : {means.slice(0, -1).join(", ")} ou {means[means.length - 1]}.
+      <span className="mt-1 block text-sm text-muted-foreground">Un cadeau livré se paie à l’avance.</span>
     </li>
+  );
+}
+
+const loading = (label: string) => (
+  <div role="status" aria-label={label} className="h-24 animate-pulse rounded-lg bg-gray-100" />
+);
+
+function Block({ id, title, children }: Readonly<{ id: string; title: string; children: ReactNode }>) {
+  return (
+    <section id={id} aria-labelledby={`${id}-title`} className="rounded-xl bg-surface p-6 text-gray-700 shadow-sm sm:p-8">
+      <h2 id={`${id}-title`} className="mb-4 font-heading text-2xl font-semibold text-brand-dark">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+function Detail({ title, children }: Readonly<{ title: string; children: ReactNode }>) {
+  return (
+    <div>
+      <h3 className="mb-1 font-semibold text-gray-900">{title}</h3>
+      <p className="leading-relaxed">{children}</p>
+    </div>
   );
 }
 
 export default function LivraisonPage() {
   return (
-    <LegalPage
-      title="Livraison"
-      lead="Boura livre vos fleurs, bouquets et compositions sur toute l&rsquo;île de Djerba."
-      toc={sections}
-      note={
-        <p className="mt-2 text-white/60 text-sm">
+    <div>
+      <PageBanner title="Livraison" lead="Partout à Djerba">
+        <p className="mt-2 text-sm text-white/60">
           {"Cette page fait partie intégrante de nos "}
           <Link href="/cgv" className="text-white/80 underline hover:text-white">
             Conditions Générales de Vente
           </Link>
           {"."}
         </p>
-      }
-    >
-      {/* Section 1 */}
-      <LegalSection id="zones" title="1. Zones desservies">
-        <p className="text-gray-700 leading-relaxed">
-          Nous livrons sur{" "}
-          <span className="font-semibold">
-            l&rsquo;ensemble de l&rsquo;île de Djerba
-          </span>{" "}
-          : Houmt Souk, Midoun, Ajim, Aghir, Sidi Mahrez et leurs
-          environs.
-        </p>
-        <p className="mt-3 text-sm text-gray-500">
-          Les commandes à livrer en dehors de Djerba ne peuvent pas être
-          honorées pour l&rsquo;instant.
-        </p>
-      </LegalSection>
+      </PageBanner>
 
-      {/* Section 2 */}
-      <LegalSection id="delais" title="2. Délais et heure limite">
-        <ul className="space-y-3 text-gray-700">
-          <Bullet>
-            <span>
-              <span className="font-medium">
-                Livraison le jour même (J0)
-              </span>{" "}
-              — pour toute commande passée avant{" "}
-              <span className="font-semibold">14h00</span>.
-            </span>
-          </Bullet>
-          <Bullet>
-            <span>
-              <span className="font-medium">
-                Livraison le lendemain (J+1)
-              </span>{" "}
-              — pour toute commande passée après 14h00.
-            </span>
-          </Bullet>
-        </ul>
-        <p className="mt-4 text-sm text-gray-500">
-          Ces délais s&rsquo;entendent hors périodes de forte demande
-          (Saint-Valentin, Fête des Mères, Aïd…). Nous vous recommandons
-          de commander à l&rsquo;avance lors de ces occasions.
-        </p>
-      </LegalSection>
+      <Container className="max-w-5xl py-10">
+        <div className="grid items-start gap-6 lg:grid-cols-2">
+          <div className="space-y-6">
+            <Block id="frais" title="Zones et frais">
+              <Suspense fallback={loading("Chargement des zones")}>
+                <Zones />
+              </Suspense>
+              <p className="mt-2 text-sm text-muted-foreground">
+                Les commandes à livrer en dehors de Djerba ne peuvent pas être honorées pour l’instant.
+              </p>
+            </Block>
 
-      {/* Section 3 */}
-      <LegalSection id="creneaux" title="3. Créneaux disponibles">
-        <p className="text-gray-500 text-sm italic">
-          [À compléter — ex. : matin (9h–12h), après-midi (14h–18h),
-          soirée (18h–21h)]
-        </p>
-      </LegalSection>
+            <Block id="creneaux" title="Créneaux et délais">
+              <Suspense fallback={loading("Chargement des créneaux")}>
+                <Hours />
+              </Suspense>
+              <p className="mt-4">
+                Livraison le jour même : seuls les créneaux encore disponibles sont proposés au moment de la commande.
+              </p>
+              <p className="mt-2">Les jours fermés ne sont pas proposés à la commande.</p>
+            </Block>
+          </div>
 
-      {/* Section 4 */}
-      <LegalSection id="frais" title="4. Frais de livraison">
-        <p className="text-gray-700 leading-relaxed mb-4">
-          Les frais varient selon la zone de livraison et sont affichés
-          avant la validation de votre commande.
-        </p>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm text-gray-700 border-collapse">
-            <thead>
-              <tr className="border-b border-gray-200">
-                <th className="text-left py-3 pr-4 font-semibold text-gray-900">
-                  Zone
-                </th>
-                <th className="text-left py-3 font-semibold text-gray-900">
-                  Frais de livraison
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100">
-              {[
-                ["Midoun et environs", "[À compléter] TND"],
-                ["Houmt Souk", "[À compléter] TND"],
-                ["Ajim / Aghir / Sidi Mahrez", "[À compléter] TND"],
-              ].map(([zone, tarif]) => (
-                <tr key={zone}>
-                  <td className="py-3 pr-4">{zone}</td>
-                  <td
-                    className="py-3 font-medium text-brand"
-                  >
-                    {tarif}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="space-y-6">
+            <Block id="a-la-livraison" title="À la livraison">
+              <ul className="space-y-3">
+                <li>À préparer : adresse et repère, nom et téléphone du destinataire.</li>
+                <li>En cas d’absence : nous appelons. Une seconde présentation peut être organisée.</li>
+                <li>Cadeau : aucun prix joint au bouquet.</li>
+                <Suspense fallback={<li>Paiement : chargement…</li>}>
+                  <Payment />
+                </Suspense>
+              </ul>
+            </Block>
+
+            <Block id="conditions" title="Conditions détaillées">
+              <div className="space-y-5">
+                <Detail title="Livraison à une date précise">
+                  Pour les occasions (anniversaire, mariage, Saint-Valentin, Fête des Mères, Aïd…), vous pouvez{" "}
+                  <span className="font-medium">choisir la date de livraison souhaitée</span> lors de la commande.
+                  Nous vous recommandons de commander à l’avance lors des périodes de forte demande afin de garantir
+                  la disponibilité des fleurs et le créneau choisi.
+                </Detail>
+                <Detail title="Vérification à la réception">
+                  À la remise du bouquet, le destinataire est invité à{" "}
+                  <span className="font-medium">
+                    vérifier la fraîcheur et la conformité du produit en présence du livreur
+                  </span>
+                  {". Tout défaut visible doit être signalé immédiatement, puis confirmé sous 24 à 48 heures à "}
+                  <a href="mailto:contact@boura.tn" className="text-brand hover:underline">
+                    contact@boura.tn
+                  </a>
+                  {" avec des photographies (voir la "}
+                  <Link href="/cgv#art-9" className="text-brand hover:underline">
+                    garantie de fraîcheur dans nos CGV
+                  </Link>
+                  {")."}
+                </Detail>
+                <Detail title="Variété indisponible">
+                  Les fleurs étant des produits naturels et saisonniers, une variété peut être momentanément
+                  indisponible. Dans ce cas, nous vous proposons une{" "}
+                  <span className="font-medium">substitution par une fleur de valeur et de style équivalents</span>
+                  {", ou le "}
+                  <span className="font-medium">remboursement intégral</span>
+                  {", conformément à l'"}
+                  <Link href="/cgv#art-10" className="text-brand hover:underline">
+                    Article 10 de nos CGV
+                  </Link>
+                  {"."}
+                </Detail>
+              </div>
+            </Block>
+          </div>
         </div>
-        <p className="mt-4 text-sm text-gray-500 italic">
-          [Livraison offerte à partir de X TND — à compléter si applicable]
-        </p>
-      </LegalSection>
 
-      {/* Section 5 */}
-      <LegalSection id="date-precise" title="5. Livraison à une date précise">
-        <p className="text-gray-700 leading-relaxed">
-          Pour les occasions (anniversaire, mariage, Saint-Valentin, Fête
-          des Mères, Aïd…), vous pouvez{" "}
-          <span className="font-medium">
-            choisir la date de livraison souhaitée
-          </span>{" "}
-          lors de la commande. Nous vous recommandons de commander à
-          l&rsquo;avance lors des périodes de forte demande afin de
-          garantir la disponibilité des fleurs et le créneau choisi.
-        </p>
-      </LegalSection>
-
-      {/* Section 6 */}
-      <LegalSection id="informations" title="6. Informations nécessaires à la livraison">
-        <p className="text-gray-700 leading-relaxed mb-4">
-          Pour une livraison réussie, merci de fournir lors de la
-          commande :
-        </p>
-        <ul className="space-y-2 text-gray-700">
-          <Bullet>
-            <span>
-              L&rsquo;
-              <span className="font-medium">adresse exacte</span> du
-              destinataire (quartier, repère, étage le cas échéant)
-            </span>
-          </Bullet>
-          <Bullet>
-            Le <span className="font-medium">nom</span> du destinataire
-          </Bullet>
-          <Bullet>
-            Un{" "}
-            <span className="font-medium">numéro de téléphone joignable</span>{" "}
-            (le vôtre et/ou celui du destinataire)
-          </Bullet>
-        </ul>
-        <p className="mt-4 text-sm text-gray-500">
-          Le Vendeur ne saurait être tenu responsable d&rsquo;un retard
-          ou d&rsquo;un échec de livraison dû à des informations
-          incomplètes ou erronées.
-        </p>
-      </LegalSection>
-
-      {/* Section 7 */}
-      <LegalSection id="verification" title="7. Vérification à la réception">
-        <p className="text-gray-700 leading-relaxed">
-          À la remise du bouquet, le destinataire est invité à{" "}
-          <span className="font-medium">
-            vérifier la fraîcheur et la conformité du produit en présence
-            du livreur
-          </span>
-          {". Tout défaut visible doit être signalé immédiatement, puis confirmé sous 24 à 48 heures à "}
-          <a
-            href="mailto:contact@boura.tn"
-            className="text-brand hover:underline"
-          >
-            contact@boura.tn
-          </a>
-          {" avec des photographies (voir la "}
-          <Link href="/cgv#art-9" className="text-brand hover:underline">
-            garantie de fraîcheur dans nos CGV
+        <div className="pt-8 text-center">
+          <Link href="/bouquets" className="inline-flex min-h-11 items-center gap-2 font-medium text-brand hover:text-brand-dark">
+            Voir les bouquets →
           </Link>
-          {")."}
-        </p>
-      </LegalSection>
-
-      {/* Section 8 */}
-      <LegalSection id="absence" title="8. Absence du destinataire">
-        <p className="text-gray-700 leading-relaxed">
-          En cas d&rsquo;absence lors de la livraison, notre livreur
-          tente de joindre le destinataire par téléphone. Si la livraison
-          ne peut pas être effectuée, une{" "}
-          <span className="font-medium">
-            seconde présentation peut être organisée
-          </span>
-          {", avec des frais supplémentaires à la charge du Client."}
-        </p>
-      </LegalSection>
-
-      {/* Section 9 */}
-      <LegalSection id="cadeaux" title="9. Envois cadeaux et discrétion">
-        <p className="text-gray-700 leading-relaxed">
-          Pour les commandes destinées à offrir,{" "}
-          <span className="font-medium">
-            aucune information de prix n&rsquo;est jointe
-          </span>{" "}
-          au bouquet. Vous pouvez ajouter un{" "}
-          <span className="font-medium">message personnalisé</span> (carte)
-          lors de la commande.
-        </p>
-      </LegalSection>
-
-      {/* Section 10 */}
-      <LegalSection id="indisponibilite" title="10. Indisponibilité d&rsquo;une variété">
-        <p className="text-gray-700 leading-relaxed">
-          Les fleurs étant des produits naturels et saisonniers, une
-          variété peut être momentanément indisponible. Dans ce cas, nous
-          vous proposons une{" "}
-          <span className="font-medium">
-            substitution par une fleur de valeur et de style équivalents
-          </span>
-          {", ou le "}
-          <span className="font-medium">remboursement intégral</span>
-          {", conformément à l'"}
-          <Link href="/cgv#art-10" className="text-brand hover:underline">
-            Article 10 de nos CGV
-          </Link>
-          {"."}
-        </p>
-      </LegalSection>
-
-      <div className="text-center pb-4">
-        <Link
-          href="/"
-          className="inline-flex items-center gap-2 text-brand hover:text-brand-dark font-medium transition-colors"
-        >
-          ← Retour à l&rsquo;accueil
-        </Link>
-      </div>
-    </LegalPage>
+        </div>
+      </Container>
+    </div>
   );
 }

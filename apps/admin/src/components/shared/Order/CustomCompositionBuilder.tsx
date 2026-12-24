@@ -3,15 +3,23 @@
 import { useDebounce } from "@/hooks/useDebounce";
 import { formatPrice } from "@/lib/format";
 import { useCategories } from "@/queries/categories";
+import { Button } from "@/components/ui/button";
 import { useProductSearch } from "@/queries/inventory";
 import {
   saveBouquetSchema,
   type CompositionItemFormValues,
   type SaveBouquetFormValues,
-  type WalkInItemsFormValues
+  type WalkInItemsFormValues,
 } from "@/schemas/order.schema";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { BookmarkPlus, ChevronDown, Loader2, Package, Search, X } from "lucide-react";
+import {
+  BookmarkPlus,
+  ChevronDown,
+  Loader2,
+  Package,
+  Search,
+  X,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -52,22 +60,35 @@ interface ProductAutocompleteProps {
   readonly excludeIds: string[];
 }
 
-function ProductAutocomplete({ onSelect, excludeIds }: ProductAutocompleteProps) {
+function ProductAutocomplete({
+  onSelect,
+  excludeIds,
+}: ProductAutocompleteProps) {
   const [inputValue, setInputValue] = useState("");
   const [isOpen, setIsOpen] = useState(false);
-  const debouncedQ = useDebounce(inputValue, 300);
+  const debouncedQ = useDebounce(inputValue.trim(), 300);
   const containerRef = useRef<HTMLDivElement>(null);
   const observerRef = useRef<HTMLDivElement>(null);
 
-  const { data, isLoading, isFetchingNextPage, fetchNextPage, hasNextPage } =
-    useProductSearch(debouncedQ);
+  const {
+    data,
+    isLoading,
+    isError,
+    refetch,
+    isFetchingNextPage,
+    fetchNextPage,
+    hasNextPage,
+  } = useProductSearch(debouncedQ);
 
   const allResults = data?.pages.flatMap((p) => p.data) ?? [];
   const filtered = allResults.filter((p) => !excludeIds.includes(p.id));
 
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(e.target as Node)
+      ) {
         setIsOpen(false);
       }
     }
@@ -96,7 +117,8 @@ function ProductAutocomplete({ onSelect, excludeIds }: ProductAutocompleteProps)
     setIsOpen(false);
   }
 
-  const showDropdown = isOpen && debouncedQ.length >= 2;
+  const showDropdown =
+    isOpen && debouncedQ.length >= 2 && inputValue.trim() === debouncedQ;
 
   return (
     <div ref={containerRef} className="relative">
@@ -109,8 +131,9 @@ function ProductAutocomplete({ onSelect, excludeIds }: ProductAutocompleteProps)
             setIsOpen(true);
           }}
           onFocus={() => setIsOpen(true)}
-          placeholder="Rechercher un produit..."
-          className="w-full h-10 rounded-md border border-border bg-background pl-11 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+          aria-label="Rechercher un produit"
+          placeholder="Ajouter un produit…"
+          className="w-full min-h-11 rounded-lg border border-herbier-field bg-background pl-11 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
         />
         {inputValue && (
           <button
@@ -119,7 +142,8 @@ function ProductAutocomplete({ onSelect, excludeIds }: ProductAutocompleteProps)
               setInputValue("");
               setIsOpen(false);
             }}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-on-surface"
+            aria-label="Effacer la recherche de produit"
+            className="absolute right-0 top-1/2 grid size-11 -translate-y-1/2 place-items-center text-muted-foreground hover:text-primary"
           >
             <X className="w-4 h-4" />
           </button>
@@ -133,7 +157,7 @@ function ProductAutocomplete({ onSelect, excludeIds }: ProductAutocompleteProps)
       )}
 
       {showDropdown && (
-        <div className="absolute z-50 top-full mt-1 left-0 right-0 bg-surface-container-lowest border border-outline-variant rounded-lg shadow-lg max-h-56 overflow-y-auto">
+        <div className="mt-2 max-h-56 divide-y overflow-y-auto rounded-xl border bg-card">
           {isLoading && (
             <div className="flex items-center justify-center gap-2 py-4 text-xs text-on-surface-variant">
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -141,7 +165,20 @@ function ProductAutocomplete({ onSelect, excludeIds }: ProductAutocompleteProps)
             </div>
           )}
 
-          {!isLoading && filtered.length === 0 && (
+          {isError && (
+            <div className="space-y-1 p-3">
+              <p role="alert">Impossible de charger les produits.</p>
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11"
+                onClick={() => void refetch()}
+              >
+                Réessayer
+              </Button>
+            </div>
+          )}
+          {!isLoading && !isError && filtered.length === 0 && (
             <div className="py-4 text-center text-xs text-on-surface-variant">
               Aucun résultat pour « {debouncedQ} »
             </div>
@@ -154,17 +191,22 @@ function ProductAutocomplete({ onSelect, excludeIds }: ProductAutocompleteProps)
                 type="button"
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => handleSelect(product)}
-                className="w-full flex items-center gap-3 px-3 py-2.5 hover:bg-surface-container transition-colors text-left cursor-pointer"
+                className="flex min-h-11 w-full cursor-pointer items-center gap-3 px-3 py-2.5 text-left hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
               >
                 <div className="w-9 h-9 rounded-md bg-surface-container border border-outline-variant flex items-center justify-center shrink-0">
                   <Package className="w-4 h-4 text-on-surface-variant opacity-40" />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm text-on-surface truncate">{product.name}</p>
+                  <p className="text-sm text-on-surface truncate">
+                    {product.name}
+                  </p>
                   <p className="text-xs text-primary font-medium">
                     {formatPrice(product.price)} / {product.unit}
                   </p>
                 </div>
+                <span className="shrink-0 rounded-full border border-primary px-2.5 py-1 text-xs font-medium text-primary">
+                  Ajouter
+                </span>
               </button>
             ))}
 
@@ -197,55 +239,64 @@ function CompositionProductRow({
   onRemove,
 }: CompositionProductRowProps) {
   return (
-    <div className="flex items-center gap-2 p-2.5 border border-outline-variant rounded-lg bg-surface-container/30 text-sm">
-      <p className="flex-1 min-w-0 text-sm font-medium text-on-surface truncate">
-        {item.productName}
-      </p>
-
-      <div className="flex items-center gap-1 shrink-0">
-        <input
-          type="number"
-          min={0}
-          step="0.01"
-          value={item.unitPrice}
-          onChange={(e) => onUnitPriceChange(Number(e.target.value))}
-          className="w-20 h-7 px-2 text-xs border border-outline-variant rounded text-right focus:outline-none focus:ring-1 focus:ring-primary"
-        />
-        <span className="text-xs text-on-surface-variant">TND</span>
+    <li className="min-w-0 space-y-2 py-3">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <p className="min-w-0 break-words font-semibold">{item.productName}</p>
+        <strong className="text-sm tabular-nums">
+          {formatPrice(item.unitPrice * item.quantity)}
+        </strong>
       </div>
-
-      <div className="flex items-center gap-1 shrink-0">
-        <button
-          type="button"
-          onClick={() => onQuantityChange(Math.max(1, item.quantity - 1))}
-          className="w-6 h-6 rounded border border-outline-variant flex items-center justify-center hover:bg-surface-container transition-colors text-on-surface-variant text-sm leading-none cursor-pointer"
-        >
-          −
-        </button>
-        <span className="w-5 text-center text-sm font-medium text-on-surface">
-          {item.quantity}
-        </span>
-        <button
-          type="button"
-          onClick={() => onQuantityChange(item.quantity + 1)}
-          className="w-6 h-6 rounded border border-outline-variant flex items-center justify-center hover:bg-surface-container transition-colors text-on-surface-variant text-sm leading-none cursor-pointer"
-        >
-          +
-        </button>
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="flex min-w-0 flex-wrap items-center gap-1 text-xs text-muted-foreground">
+          Prix unitaire
+          <input
+            type="number"
+            min={0}
+            step="0.01"
+            value={item.unitPrice}
+            aria-label={`Prix unitaire de ${item.productName} (TND)`}
+            onChange={(event) => onUnitPriceChange(Number(event.target.value))}
+            className="min-h-11 w-20 rounded-lg border border-herbier-field bg-background px-2 text-sm text-foreground"
+          />
+        </label>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            className="size-11 rounded-lg text-primary"
+            aria-label={`Diminuer la quantité de ${item.productName}`}
+            disabled={item.quantity <= 1}
+            onClick={() => onQuantityChange(item.quantity - 1)}
+          >
+            −
+          </Button>
+          <span className="min-w-5 text-center font-semibold tabular-nums">
+            {item.quantity}
+          </span>
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            className="size-11 rounded-lg text-primary"
+            aria-label={`Augmenter la quantité de ${item.productName}`}
+            onClick={() => onQuantityChange(item.quantity + 1)}
+          >
+            +
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            className="size-11 rounded-lg text-destructive"
+            aria-label={`Retirer ${item.productName} de la composition`}
+            onClick={onRemove}
+          >
+            <X aria-hidden className="size-4" />
+          </Button>
+        </div>
       </div>
-
-      <span className="text-xs font-semibold text-primary w-16 text-right shrink-0">
-        {formatPrice(item.unitPrice * item.quantity)}
-      </span>
-
-      <button
-        type="button"
-        onClick={onRemove}
-        className="text-on-surface-variant hover:text-error transition-colors cursor-pointer"
-      >
-        <X className="w-3.5 h-3.5" />
-      </button>
-    </div>
+    </li>
   );
 }
 
@@ -259,7 +310,11 @@ interface SaveAsBouquetPanelProps {
   readonly errors: SaveBouquetErrors;
 }
 
-function SaveAsBouquetPanel({ value, onChange, errors }: SaveAsBouquetPanelProps) {
+function SaveAsBouquetPanel({
+  value,
+  onChange,
+  errors,
+}: SaveAsBouquetPanelProps) {
   const { data: categories, isLoading } = useCategories();
   const enabled = value !== undefined;
 
@@ -267,7 +322,10 @@ function SaveAsBouquetPanel({ value, onChange, errors }: SaveAsBouquetPanelProps
     onChange(enabled ? undefined : { name: "", categoryId: "" });
   }
 
-  function handleField(field: keyof SaveBouquetFormValues, val: string | number) {
+  function handleField(
+    field: keyof SaveBouquetFormValues,
+    val: string | number,
+  ) {
     onChange({ ...(value ?? { name: "", categoryId: "" }), [field]: val });
   }
 
@@ -299,7 +357,7 @@ function SaveAsBouquetPanel({ value, onChange, errors }: SaveAsBouquetPanelProps
               value={value?.name ?? ""}
               onChange={(e) => handleField("name", e.target.value)}
               placeholder="Ex: Bouquet romantique"
-              className="input-field w-full"
+              className="min-h-11 w-full rounded-lg border border-herbier-field bg-background px-3 py-2"
             />
             {errors.name && (
               <p className="text-error text-xs mt-1">{errors.name}</p>
@@ -314,7 +372,7 @@ function SaveAsBouquetPanel({ value, onChange, errors }: SaveAsBouquetPanelProps
               value={value?.categoryId ?? ""}
               onChange={(e) => handleField("categoryId", e.target.value)}
               disabled={isLoading}
-              className="input-field w-full"
+              className="min-h-11 w-full rounded-lg border border-herbier-field bg-background px-3 py-2"
             >
               <option value="">
                 {isLoading ? "Chargement..." : "Sélectionner une catégorie"}
@@ -339,7 +397,7 @@ function SaveAsBouquetPanel({ value, onChange, errors }: SaveAsBouquetPanelProps
               value={value?.description ?? ""}
               onChange={(e) => handleField("description", e.target.value)}
               placeholder="Ex: Bouquet de roses rouges et lys blancs"
-              className="input-field w-full"
+              className="min-h-11 w-full rounded-lg border border-herbier-field bg-background px-3 py-2"
             />
           </div>
         </div>
@@ -354,11 +412,19 @@ interface CustomCompositionBuilderProps {
   readonly onAdd: (item: CustomOrderItem) => void;
 }
 
-export function CustomCompositionBuilder({ onAdd }: CustomCompositionBuilderProps) {
-  const [composition, setComposition] = useState<CompositionItemFormValues[]>([]);
-  const [saveBouquet, setSaveBouquet] = useState<SaveBouquetFormValues | undefined>(undefined);
+export function CustomCompositionBuilder({
+  onAdd,
+}: CustomCompositionBuilderProps) {
+  const [composition, setComposition] = useState<CompositionItemFormValues[]>(
+    [],
+  );
+  const [saveBouquet, setSaveBouquet] = useState<
+    SaveBouquetFormValues | undefined
+  >(undefined);
   const [compositionError, setCompositionError] = useState<string | null>(null);
-  const [saveBouquetErrors, setSaveBouquetErrors] = useState<SaveBouquetErrors>({});
+  const [saveBouquetErrors, setSaveBouquetErrors] = useState<SaveBouquetErrors>(
+    {},
+  );
 
   const {
     register,
@@ -404,7 +470,9 @@ export function CustomCompositionBuilder({ onAdd }: CustomCompositionBuilderProp
 
   function handleUnitPriceChange(index: number, price: number) {
     setComposition((prev) =>
-      prev.map((item, i) => (i === index ? { ...item, unitPrice: price } : item)),
+      prev.map((item, i) =>
+        i === index ? { ...item, unitPrice: price } : item,
+      ),
     );
   }
 
@@ -451,13 +519,16 @@ export function CustomCompositionBuilder({ onAdd }: CustomCompositionBuilderProp
   }
 
   return (
-    <div className="space-y-4 p-4 border border-primary/20 rounded-lg bg-primary/5">
+    <div className="min-w-0 space-y-4 rounded-xl border bg-card p-3">
       {/* Recherche produits */}
       <div>
         <label className="text-xs font-medium text-on-surface-variant mb-1.5 block">
           Ajouter des produits
         </label>
-        <ProductAutocomplete onSelect={handleProductSelect} excludeIds={excludeIds} />
+        <ProductAutocomplete
+          onSelect={handleProductSelect}
+          excludeIds={excludeIds}
+        />
         {compositionError && (
           <p className="text-error text-xs mt-1">{compositionError}</p>
         )}
@@ -466,16 +537,20 @@ export function CustomCompositionBuilder({ onAdd }: CustomCompositionBuilderProp
       {/* Liste des produits sélectionnés */}
       {composition.length > 0 && (
         <div className="space-y-1.5">
-          {composition.map((item, index) => (
-            <CompositionProductRow
-              key={item.productId}
-              item={item}
-              onQuantityChange={(qty) => handleQuantityChange(index, qty)}
-              onUnitPriceChange={(price) => handleUnitPriceChange(index, price)}
-              onRemove={() => handleRemoveProduct(index)}
-            />
-          ))}
-          <div className="flex justify-between px-1 text-xs text-on-surface-variant">
+          <ul aria-label="Produits de la composition" className="divide-y">
+            {composition.map((item, index) => (
+              <CompositionProductRow
+                key={item.productId}
+                item={item}
+                onQuantityChange={(qty) => handleQuantityChange(index, qty)}
+                onUnitPriceChange={(price) =>
+                  handleUnitPriceChange(index, price)
+                }
+                onRemove={() => handleRemoveProduct(index)}
+              />
+            ))}
+          </ul>
+          <div className="flex justify-between gap-2 border-t px-1 pt-2 text-sm">
             <span>Coût estimé</span>
             <span className="font-semibold text-on-surface">
               {formatPrice(calculatedTotal)}
@@ -488,15 +563,18 @@ export function CustomCompositionBuilder({ onAdd }: CustomCompositionBuilderProp
       <div className="grid grid-cols-2 gap-3">
         <div className="col-span-2">
           <label className="text-xs text-on-surface-variant mb-1 block">
-            Nom de l'article dans la commande *
+            Nom de l&apos;article dans la commande *
           </label>
           <input
+            aria-label="Nom de l’article dans la commande"
             {...register("bouquetName")}
             placeholder="Ex: Bouquet mariage"
-            className="input-field w-full"
+            className="min-h-11 w-full rounded-lg border border-herbier-field bg-background px-3 py-2"
           />
           {errors.bouquetName && (
-            <p className="text-error text-xs mt-1">{errors.bouquetName.message}</p>
+            <p className="text-error text-xs mt-1">
+              {errors.bouquetName.message}
+            </p>
           )}
         </div>
         <div>
@@ -508,10 +586,12 @@ export function CustomCompositionBuilder({ onAdd }: CustomCompositionBuilderProp
             min={0}
             step="0.01"
             {...register("unitPrice", { valueAsNumber: true })}
-            className="input-field w-full"
+            className="min-h-11 w-full rounded-lg border border-herbier-field bg-background px-3 py-2"
           />
           {errors.unitPrice && (
-            <p className="text-error text-xs mt-1">{errors.unitPrice.message}</p>
+            <p className="text-error text-xs mt-1">
+              {errors.unitPrice.message}
+            </p>
           )}
         </div>
         <div>
@@ -522,7 +602,7 @@ export function CustomCompositionBuilder({ onAdd }: CustomCompositionBuilderProp
             type="number"
             min={1}
             {...register("quantity", { valueAsNumber: true })}
-            className="input-field w-full"
+            className="min-h-11 w-full rounded-lg border border-herbier-field bg-background px-3 py-2"
           />
           {errors.quantity && (
             <p className="text-error text-xs mt-1">{errors.quantity.message}</p>
@@ -541,7 +621,7 @@ export function CustomCompositionBuilder({ onAdd }: CustomCompositionBuilderProp
       <button
         type="button"
         onClick={handleSubmit(validateAndAdd)}
-        className="btn-primary w-full cursor-pointer"
+        className="btn-primary min-h-11 w-full cursor-pointer rounded-full"
       >
         Ajouter à la commande
       </button>

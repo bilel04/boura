@@ -1,17 +1,18 @@
 "use client";
 
+import type { Schemas } from "@boura/api-types";
+import { Button } from "@/components/ui/button";
 import { useDebounce } from "@/hooks/useDebounce";
 import { formatPrice } from "@/lib/format";
 import { useBouquetSearch } from "@/queries/bouquets";
 import type { WalkInItemsFormValues } from "@/schemas/order.schema";
 import {
-  Check,
   ChevronLeft,
   ChevronRight,
-  Layers,
   Loader2,
   Package,
   Search,
+  Trash2,
   X,
 } from "lucide-react";
 import Image from "next/image";
@@ -30,12 +31,7 @@ import {
 
 type ItemMode = "BOUQUET" | "CUSTOM";
 
-interface BouquetSearchItem {
-  id: string;
-  name: string;
-  calculatedPrice: number | string;
-  thumbnail: string | null;
-}
+type BouquetSearchItem = Schemas["BouquetSearchItemDto"];
 
 // ─── BouquetAutocomplete ──────────────────────────────────────────────────────
 
@@ -50,12 +46,19 @@ function BouquetAutocomplete({
 }: BouquetAutocompleteProps) {
   const [inputValue, setInputValue] = useState("");
   const [isOpen, setIsOpen] = useState(false);
-  const debouncedQ = useDebounce(inputValue, 300);
+  const debouncedQ = useDebounce(inputValue.trim(), 300);
   const containerRef = useRef<HTMLDivElement>(null);
   const observerRef = useRef<HTMLDivElement>(null);
 
-  const { data, isLoading, isError, refetch, isFetchingNextPage, fetchNextPage, hasNextPage } =
-    useBouquetSearch(debouncedQ);
+  const {
+    data,
+    isLoading,
+    isError,
+    refetch,
+    isFetchingNextPage,
+    fetchNextPage,
+    hasNextPage,
+  } = useBouquetSearch(debouncedQ);
 
   const allResults =
     data?.pages.flatMap((p) => p.data as BouquetSearchItem[]) ?? [];
@@ -96,7 +99,8 @@ function BouquetAutocomplete({
     setIsOpen(false);
   }
 
-  const showDropdown = isOpen && debouncedQ.length >= 2;
+  const showDropdown =
+    isOpen && debouncedQ.length >= 2 && inputValue.trim() === debouncedQ;
 
   return (
     <div ref={containerRef} className="relative">
@@ -135,7 +139,7 @@ function BouquetAutocomplete({
       )}
 
       {showDropdown && (
-        <div className="mt-2 max-h-56 overflow-y-auto rounded-lg border bg-card">
+        <div className="mt-2 max-h-56 divide-y overflow-y-auto rounded-xl border bg-card">
           {isLoading && (
             <div className="flex items-center justify-center gap-2 py-4 text-xs text-on-surface-variant">
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -146,7 +150,13 @@ function BouquetAutocomplete({
           {isError && (
             <div className="p-2 text-sm">
               <p role="alert">La recherche a échoué.</p>
-              <button type="button" className="min-h-11 text-primary underline" onClick={() => refetch()}>Relancer la recherche</button>
+              <button
+                type="button"
+                className="min-h-11 text-primary underline"
+                onClick={() => refetch()}
+              >
+                Relancer la recherche
+              </button>
             </div>
           )}
 
@@ -163,7 +173,7 @@ function BouquetAutocomplete({
                 type="button"
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => handleSelect(bouquet)}
-                className="w-full flex items-center gap-3 px-3 py-2.5 hover:bg-surface-container transition-colors text-left cursor-pointer"
+                className="flex min-h-11 w-full cursor-pointer items-center gap-3 px-3 py-2.5 text-left hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
               >
                 <div className="w-9 h-9 rounded-md bg-surface-container border border-outline-variant overflow-hidden shrink-0">
                   {bouquet.thumbnail ? (
@@ -185,9 +195,12 @@ function BouquetAutocomplete({
                     {bouquet.name}
                   </p>
                   <p className="text-xs text-primary font-medium">
-                    {formatPrice(Number(bouquet.calculatedPrice))}
+                    {formatPrice(bouquet.calculatedPrice)}
                   </p>
                 </div>
+                <span className="shrink-0 rounded-full border border-primary px-2.5 py-1 text-xs font-medium text-primary">
+                  Ajouter
+                </span>
               </button>
             ))}
 
@@ -225,96 +238,68 @@ function SelectedItemRow({
   const productCount = item.customComposition?.length ?? 0;
 
   return (
-    <div className="flex items-start gap-3 p-3 border border-outline-variant rounded-lg bg-surface-container/30">
-      {/* Thumbnail / icône */}
-      <div className="w-10 h-10 rounded-md bg-surface-container border border-outline-variant overflow-hidden shrink-0 flex items-center justify-center">
-        {!isCustom && item.thumbnail ? (
-          <Image
-            src={item.thumbnail}
-            alt={item.bouquetName}
-            width={40}
-            height={40}
-            className="w-full h-full object-cover"
-          />
-        ) : isCustom ? (
-          <Layers className="w-4 h-4 text-primary opacity-70" />
-        ) : (
-          <Package className="w-4 h-4 text-on-surface-variant opacity-40" />
-        )}
+    <li className="min-w-0 space-y-2 py-3">
+      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+        <div className="min-w-0">
+          <p className="break-words text-sm font-semibold">
+            {item.bouquetName}
+          </p>
+          <p className="text-xs text-muted-foreground">
+            {isCustom
+              ? `${productCount} produit${productCount === 1 ? "" : "s"} · `
+              : ""}
+            {formatPrice(item.unitPrice)} l’unité
+          </p>
+          {item.saveBouquet && (
+            <p className="text-xs text-primary">Sera sauvegardé au catalogue</p>
+          )}
+        </div>
+        <strong className="text-sm tabular-nums">
+          {formatPrice(item.unitPrice * item.quantity)}
+        </strong>
       </div>
-
-      {/* Info */}
-      <div className="flex-1 min-w-0 space-y-1.5">
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
-            <p className="text-sm font-medium text-on-surface leading-tight truncate">
-              {item.bouquetName}
-            </p>
-            {isCustom && (
-              <p className="text-xs text-on-surface-variant mt-0.5">
-                {productCount} produit{productCount > 1 ? "s" : ""}
-                {item.saveBouquet && (
-                  <span className="ml-1.5 inline-flex items-center gap-0.5 text-primary">
-                    · <Check className="w-3 h-3" /> Sera sauvegardé
-                  </span>
-                )}
-              </p>
-            )}
-          </div>
-          <button
-            type="button"
-            onClick={() => onRemove(index)}
-            aria-label={`Retirer ${item.bouquetName}`}
-            className="flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:text-destructive"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-1.5">
-            <Check className="w-3 h-3 text-primary" />
-            <span className="text-xs font-semibold text-primary">
-              {formatPrice(item.unitPrice)}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-1.5 ml-auto">
-            <button
-              type="button"
-              aria-label={`Diminuer la quantité de ${item.bouquetName}`}
-              disabled={item.quantity <= 1}
-              onClick={() => onQuantityChange(index, item.quantity - 1)}
-              className="size-11 rounded-full border border-outline-variant flex items-center justify-center hover:bg-surface-container transition-colors cursor-pointer text-on-surface-variant text-sm leading-none"
-            >
-              −
-            </button>
-            <span className="text-sm font-medium text-on-surface w-5 text-center">
-              {item.quantity}
-            </span>
-            <button
-              type="button"
-              aria-label={`Augmenter la quantité de ${item.bouquetName}`}
-              onClick={() => onQuantityChange(index, item.quantity + 1)}
-              className="size-11 rounded-full border border-outline-variant flex items-center justify-center hover:bg-surface-container transition-colors cursor-pointer text-on-surface-variant text-sm leading-none"
-            >
-              +
-            </button>
-          </div>
-        </div>
-
-        <p className="text-xs text-on-surface-variant">
-          Sous-total :{" "}
-          <span className="font-medium text-on-surface">
-            {formatPrice(item.unitPrice * item.quantity)}
-          </span>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          className="size-11 rounded-lg text-primary"
+          aria-label={`Diminuer la quantité de ${item.bouquetName}`}
+          disabled={item.quantity <= 1}
+          onClick={() => onQuantityChange(index, item.quantity - 1)}
+        >
+          −
+        </Button>
+        <span className="min-w-5 text-center font-semibold tabular-nums">
+          {item.quantity}
+        </span>
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          className="size-11 rounded-lg text-primary"
+          aria-label={`Augmenter la quantité de ${item.bouquetName}`}
+          onClick={() => onQuantityChange(index, item.quantity + 1)}
+        >
+          +
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          className="ml-auto size-11 rounded-lg text-destructive"
+          aria-label={`Retirer ${item.bouquetName}`}
+          onClick={() => onRemove(index)}
+        >
+          <Trash2 aria-hidden className="size-4" />
+        </Button>
+      </div>
+      {quantityError && (
+        <p role="alert" className="text-sm text-destructive">
+          {quantityError}
         </p>
-
-        {quantityError && (
-          <p className="text-error text-xs">{quantityError}</p>
-        )}
-      </div>
-    </div>
+      )}
+    </li>
   );
 }
 
@@ -328,6 +313,7 @@ interface Step3ItemsProps {
   readonly onNext: () => void;
   readonly backLabel?: string;
   readonly nextLabel?: string;
+  readonly showNavigation?: boolean;
 }
 
 export function Step3Items({
@@ -338,6 +324,7 @@ export function Step3Items({
   onNext,
   backLabel = "Retour",
   nextLabel = "Suivant",
+  showNavigation = true,
 }: Step3ItemsProps) {
   const [mode, setMode] = useState<ItemMode>("BOUQUET");
   const items = watch("items");
@@ -354,7 +341,7 @@ export function Step3Items({
         productType: "BOUQUET",
         bouquetId: bouquet.id,
         bouquetName: bouquet.name,
-        unitPrice: Number(bouquet.calculatedPrice),
+        unitPrice: bouquet.calculatedPrice,
         quantity: 1,
         thumbnail: bouquet.thumbnail ?? undefined,
       },
@@ -387,31 +374,26 @@ export function Step3Items({
   return (
     <div className="min-w-0 space-y-4">
       <div className="space-y-3">
-        <h3 className="text-sm font-semibold text-on-surface flex items-center gap-2">
+        <h3 className="sr-only">
           <Package className="w-4 h-4" />
           Articles *
         </h3>
 
         {/* ── Toggle de mode ── */}
-        <div className="grid grid-cols-2 gap-2">
+        <div
+          role="group"
+          aria-label="Choisir le type d’article"
+          className="grid grid-cols-2 gap-1 rounded-xl bg-secondary-fixed p-1"
+        >
           {(["BOUQUET", "CUSTOM"] as const).map((m) => (
             <button
               key={m}
               type="button"
               aria-pressed={mode === m}
               onClick={() => setMode(m)}
-              className={`flex min-h-11 items-center justify-center gap-2 p-2.5 rounded-full border text-sm font-medium transition-colors cursor-pointer ${
-                mode === m
-                  ? "border-primary bg-primary/5 text-primary"
-                  : "border-outline-variant text-on-surface-variant hover:bg-surface-container"
-              }`}
+              className="inline-flex min-h-11 min-w-0 items-center justify-center gap-1 rounded-lg border border-transparent p-2 text-center text-sm font-medium aria-pressed:border-primary aria-pressed:bg-card aria-pressed:text-primary focus-visible:outline-2 focus-visible:outline-ring"
             >
-              {m === "BOUQUET" ? (
-                <Package className="w-4 h-4" />
-              ) : (
-                <Layers className="w-4 h-4" />
-              )}
-              {m === "BOUQUET" ? "Chercher un bouquet" : "Composition personnalisée"}
+              {m === "BOUQUET" ? "Bouquets" : "Composition"}
             </button>
           ))}
         </div>
@@ -444,22 +426,24 @@ export function Step3Items({
         {/* Liste des articles */}
         {items.length > 0 && (
           <div className="space-y-2">
-            {items.map((item, index) => (
-              <SelectedItemRow
-                key={item.bouquetId ?? `custom-${index}`}
-                index={index}
-                item={item}
-                onQuantityChange={handleQuantityChange}
-                onRemove={handleRemove}
-                quantityError={
-                  Array.isArray(errors.items)
-                    ? errors.items[index]?.quantity?.message
-                    : undefined
-                }
-              />
-            ))}
+            <ul aria-label="Articles sélectionnés" className="divide-y">
+              {items.map((item, index) => (
+                <SelectedItemRow
+                  key={item.bouquetId ?? `custom-${index}`}
+                  index={index}
+                  item={item}
+                  onQuantityChange={handleQuantityChange}
+                  onRemove={handleRemove}
+                  quantityError={
+                    Array.isArray(errors.items)
+                      ? errors.items[index]?.quantity?.message
+                      : undefined
+                  }
+                />
+              ))}
+            </ul>
 
-            <div className="flex items-center justify-between px-3 py-2 bg-primary/5 border border-primary/20 rounded-lg">
+            <div className="flex items-center justify-between gap-2 border-t px-1 py-3">
               <span className="text-sm font-medium text-on-surface">
                 Total estimé
               </span>
@@ -471,26 +455,27 @@ export function Step3Items({
         )}
       </div>
 
-      {/* Nav */}
-      <div className="flex items-center gap-3 pt-4 border-t border-outline-variant">
-        <button
-          type="button"
-          onClick={onBack}
-          className="btn-secondary flex min-h-11 items-center gap-1.5 rounded-full px-4 cursor-pointer"
-        >
-          <ChevronLeft className="w-4 h-4" />
-          {backLabel}
-        </button>
-        <div className="flex-1" />
-        <button
-          type="button"
-          onClick={onNext}
-          className="btn-primary flex min-h-11 items-center gap-1.5 rounded-full px-6 cursor-pointer"
-        >
-          {nextLabel}
-          <ChevronRight className="w-4 h-4" />
-        </button>
-      </div>
+      {showNavigation && (
+        <div className="flex items-center gap-3 pt-4 border-t border-outline-variant">
+          <button
+            type="button"
+            onClick={onBack}
+            className="btn-secondary flex min-h-11 items-center gap-1.5 rounded-full px-4 cursor-pointer"
+          >
+            <ChevronLeft className="w-4 h-4" />
+            {backLabel}
+          </button>
+          <div className="flex-1" />
+          <button
+            type="button"
+            onClick={onNext}
+            className="btn-primary flex min-h-11 items-center gap-1.5 rounded-full px-6 cursor-pointer"
+          >
+            {nextLabel}
+            <ChevronRight className="w-4 h-4" />
+          </button>
+        </div>
+      )}
     </div>
   );
 }

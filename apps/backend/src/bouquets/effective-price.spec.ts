@@ -2,11 +2,15 @@ import { BadRequestException } from '@nestjs/common';
 import { instanceToPlain } from 'class-transformer';
 
 import { parsePriceRanges } from './effective-price';
+import { decimalTransformer } from '../common/decimal.transformer';
 import { Bouquet } from './entities/bouquet.entity';
 import { BouquetComposition } from './entities/bouquet-composition.entity';
 
+// Ce que l'entité reçoit de la base : le texte passé par le convertisseur de colonne
+const read = (value: string) => decimalTransformer.from(value) as number;
+
 function composition(price: string, quantity: number): BouquetComposition {
-  return { quantity, product: { price } } as unknown as BouquetComposition;
+  return { quantity, product: { price: read(price) } } as unknown as BouquetComposition;
 }
 
 function makeBouquet(fields: Partial<Record<keyof Bouquet, unknown>>): Bouquet {
@@ -40,7 +44,7 @@ describe('parsePriceRanges()', () => {
 
 describe('Bouquet — prix effectif', () => {
   it('prend le prix saisi, converti en nombre', () => {
-    const bouquet = makeBouquet({ price: '45.50', compositions: [composition('40.00', 2)] });
+    const bouquet = makeBouquet({ price: read('45.50'), compositions: [composition('40.00', 2)] });
 
     expect(bouquet.calculated_price).toBe(45.5);
     expect(bouquet.effectivePrice).toBe(45.5);

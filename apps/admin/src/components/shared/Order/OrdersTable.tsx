@@ -25,7 +25,6 @@ import type { OrderFilters } from "@/types";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import {
-  Calendar,
   ChevronLeft,
   ChevronRight,
   Inbox,
@@ -35,9 +34,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useRef, useState } from "react";
-import { CreateDraftOrderModal } from "./CreateDraftOrderModal";
-import { CreateWalkInOrderModal } from "./CreateWalkInOrderModal";
+import { useCallback, useState } from "react";
 import { PaymentStatusBadge } from "./PaymentStatusBadget";
 import { OrderStatusBadge } from "./StatusBadge";
 import {
@@ -72,6 +69,7 @@ export function OrdersTable() {
       criteria.paymentStatus === "all" ? undefined : criteria.paymentStatus,
     deliveryDateFrom: dateRange?.from,
     deliveryDateTo: dateRange?.to,
+    refundPending: criteria.refundPending,
     page,
     limit: LIMIT,
   };
@@ -92,16 +90,11 @@ export function OrdersTable() {
     setPage(1);
   }
 
-  const [draftOpen, setDraftOpen] = useState(false);
-  const draftTrigger = useRef<HTMLButtonElement>(null);
-  const walkInTrigger = useRef<HTMLButtonElement>(null);
-
-  const [currentOrderOpen, setCurrentOrderOpen] = useState(false);
-
   const activeCriteriaCount =
     Number(criteria.status !== "all") +
     Number(criteria.paymentStatus !== "all") +
-    Number(criteria.delivery !== null);
+    Number(criteria.delivery !== null) +
+    Number(criteria.refundPending);
   const filtered = Boolean(search || activeCriteriaCount);
 
   function resetFilters() {
@@ -111,30 +104,11 @@ export function OrdersTable() {
 
   return (
     <div className="space-y-4 w-full">
-      <div className="flex flex-wrap gap-3">
-        <Button
-          variant="outline"
-          ref={draftTrigger}
-          onClick={() => setDraftOpen(true)}
-          className="min-h-11 rounded-full"
-        >
-          <Calendar className="h-4 w-4" />
-          Créer une réservation
-        </Button>
-        <Button
-          ref={walkInTrigger}
-          className="min-h-11 rounded-full"
-          onClick={() => setCurrentOrderOpen(true)}
-        >
-          <Calendar className="h-4 w-4" />
-          Créer une commande sur place
-        </Button>
-      </div>
       <Dialog
         open={draftFilters !== null}
         onOpenChange={(open) => setDraftFilters(open ? criteria : null)}
       >
-        <div className="space-y-3 lg:rounded-2xl lg:border lg:bg-card lg:p-4">
+        <div className="space-y-3">
           <div className="flex min-w-0 items-center gap-2 lg:gap-3">
             <div className="relative min-w-0 flex-1">
               <Search
@@ -244,27 +218,16 @@ export function OrdersTable() {
           </DialogContent>
         )}
       </Dialog>
-      <CreateDraftOrderModal
-        open={draftOpen}
-        triggerRef={draftTrigger}
-        onClose={() => setDraftOpen(false)}
-      />
-      <CreateWalkInOrderModal
-        open={currentOrderOpen}
-        triggerRef={walkInTrigger}
-        onClose={() => setCurrentOrderOpen(false)}
-      />
-
       {/* Table */}
-      <div className="rounded-2xl border bg-card overflow-hidden">
+      <div className="lg:overflow-hidden lg:rounded-2xl lg:border lg:bg-card">
         {/* Mobile cards */}
         <div
           key={`mobile-${page}-${isLoading}`}
-          className="divide-y lg:hidden animate-fade-in-scale"
+          className="grid gap-2 lg:hidden animate-fade-in-scale"
         >
           {isLoading &&
             Array.from({ length: 5 }).map((_, i) => (
-              <div key={i} className="p-4 space-y-2">
+              <div key={i} className="space-y-2 rounded-xl border bg-card p-3">
                 <Skeleton className="h-4 w-32" />
                 <Skeleton className="h-3 w-48" />
                 <Skeleton className="h-5 w-20" />
@@ -276,15 +239,15 @@ export function OrdersTable() {
               <Link
                 href={`/orders/${order.id}`}
                 key={order.id}
-                className="block space-y-2 p-4 hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-inset"
+                className="block space-y-1 rounded-xl border bg-card p-3 hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-inset"
               >
                 <div className="flex items-baseline justify-between gap-3">
-                  <strong>{order.customerName}</strong>
+                  <strong className="min-w-0 break-words">{order.customerName}</strong>
                   <strong className="shrink-0 tabular-nums">{formatPrice(order.finalAmount)}</strong>
                 </div>
                 <p className="text-sm text-muted-foreground">{order.orderNumber} · {order.customerPhone}</p>
                 <p className="text-sm">Livraison ou retrait le {format(new Date(order.deliveryDate), "d MMM yyyy", { locale: fr })}</p>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap justify-between gap-2">
                   <OrderStatusBadge status={order.status} size="sm" />
                   <PaymentStatusBadge status={order.paymentStatus} size="sm" />
                 </div>
@@ -296,32 +259,15 @@ export function OrdersTable() {
         <div className="hidden lg:block overflow-x-auto">
           <Table>
             <TableHeader>
-              <TableRow className="bg-secondary hover:bg-secondary">
-                <TableHead className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">
-                  #
-                </TableHead>
-                <TableHead className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">
-                  Référence
-                </TableHead>
-                <TableHead className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">
-                  Client
-                </TableHead>
-                <TableHead className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">
-                  Contact
-                </TableHead>
-                <TableHead className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">
-                  Date de création
-                </TableHead>
-                <TableHead className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">
-                  Date de livraison
-                </TableHead>
-                <TableHead className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">
-                  Commande
-                </TableHead>
-                <TableHead className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">
-                  Paiement
-                </TableHead>
-                <TableHead className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant text-right">Total</TableHead>
+              <TableRow>
+                <TableHead>Référence</TableHead>
+                <TableHead>Client</TableHead>
+                <TableHead>Contact</TableHead>
+                <TableHead>Créée</TableHead>
+                <TableHead>Livraison</TableHead>
+                <TableHead className="text-right">Total</TableHead>
+                <TableHead>Statut</TableHead>
+                <TableHead>Paiement</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody
@@ -331,7 +277,7 @@ export function OrdersTable() {
               {isLoading &&
                 Array.from({ length: 8 }).map((_, i) => (
                   <TableRow key={i}>
-                    {Array.from({ length: 9 }).map((_, j) => (
+                    {Array.from({ length: 8 }).map((_, j) => (
                       <TableCell key={j}>
                         <Skeleton className="h-4 w-full" />
                       </TableCell>
@@ -339,13 +285,12 @@ export function OrdersTable() {
                   </TableRow>
                 ))}
               {!isLoading &&
-                data?.data?.map((order, index) => (
+                data?.data?.map((order) => (
                   <TableRow
                     key={order.id}
                     className="cursor-pointer hover:bg-muted/50"
                     onClick={() => router.push(`/orders/${order.id}`)}
                   >
-                    <TableCell className="font-medium">{(page - 1) * LIMIT + index + 1}</TableCell>
                     <TableCell className="font-medium">
                       <Link className="inline-flex min-h-11 items-center text-primary underline-offset-4 hover:underline" href={`/orders/${order.id}`} onClick={event => event.stopPropagation()}>{order.orderNumber}</Link>
                     </TableCell>
@@ -372,6 +317,9 @@ export function OrdersTable() {
                         locale: fr,
                       })}
                     </TableCell>
+                    <TableCell className="text-right font-medium">
+                      {formatPrice(order.finalAmount)}
+                    </TableCell>
                     <TableCell>
                       <OrderStatusBadge status={order.status} size="sm" />
                     </TableCell>
@@ -380,9 +328,6 @@ export function OrdersTable() {
                         status={order.paymentStatus}
                         size="sm"
                       />
-                    </TableCell>
-                    <TableCell className="text-right font-medium">
-                      {formatPrice(order.finalAmount)}
                     </TableCell>
                   </TableRow>
                 ))}

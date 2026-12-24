@@ -8,17 +8,17 @@ import {
   Param,
   Patch,
   Post,
-  UseGuards,
 } from '@nestjs/common';
 import { ColorsService, ColorWithCount, PublicColor } from './colors.service';
 import { CreateColorDto } from './dto/create-color.dto';
 import { UpdateColorDto } from './dto/update-color.dto';
 import { Color } from './entities/color.entity';
 import { Public } from '../auth/decorators/public.decorator';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { Role } from '../users/entities/user.entity';
+import { ApiCreatedResponse, ApiOkResponse } from '@nestjs/swagger';
+import { MessageDto } from '../common/dto/common.response.dto';
+import { ColorDto, ColorWithCountDto, PublicColorDto } from './dto/color.response.dto';
 
 // ========================================
 // ROUTE PUBLIQUE (Frontend Client, Admin)
@@ -30,6 +30,7 @@ export class ColorsPublicController {
   // Seule source de la liste des couleurs, avec leur code hexadécimal
   @Public()
   @Get()
+  @ApiOkResponse({ type: [PublicColorDto] })
   findAll(): Promise<PublicColor[]> {
     return this.colorsService.findAllPublic();
   }
@@ -39,39 +40,44 @@ export class ColorsPublicController {
 // ROUTES ADMIN (Backoffice)
 // ========================================
 @Controller('admin/colors')
-@UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(Role.ADMIN)
 export class ColorsAdminController {
   constructor(private readonly colorsService: ColorsService) {}
 
   @Get()
+  @ApiOkResponse({ type: [ColorWithCountDto] })
   findAll(): Promise<ColorWithCount[]> {
     return this.colorsService.findAll();
   }
 
   @Get(':id')
+  @ApiOkResponse({ type: ColorDto })
   findOne(@Param('id') id: string): Promise<Color> {
     return this.colorsService.findOne(id);
   }
 
   @Post()
   @HttpCode(HttpStatus.CREATED)
+  @ApiCreatedResponse({ type: ColorDto })
   create(@Body() dto: CreateColorDto): Promise<Color> {
     return this.colorsService.create(dto);
   }
 
   @Patch(':id/activate')
+  @ApiOkResponse({ type: ColorDto })
   activate(@Param('id') id: string): Promise<Color> {
     return this.colorsService.activate(id);
   }
 
   @Patch(':id')
+  @ApiOkResponse({ type: ColorDto })
   update(@Param('id') id: string, @Body() dto: UpdateColorDto): Promise<Color> {
     return this.colorsService.update(id, dto);
   }
 
   @Delete(':id')
   @HttpCode(HttpStatus.OK)
+  @ApiOkResponse({ type: MessageDto })
   remove(@Param('id') id: string): Promise<{ message: string }> {
     return this.colorsService.remove(id);
   }

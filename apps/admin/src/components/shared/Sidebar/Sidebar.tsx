@@ -1,9 +1,11 @@
 "use client";
 
+import { logout } from "@/services/account";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { signOut, useSession } from "next-auth/react";
-import {
+import { useCurrentUser } from "@/lib/session";
+import { homeFor } from "@/lib/home";
+import { Bike, CalendarClock, MapPin, Truck, Wallet,
   LayoutDashboard,
   ScrollText,
   Flower2,
@@ -11,6 +13,8 @@ import {
   Palette,
   Package,
   Settings,
+  Scissors,
+  Users,
   type LucideIcon,
   LogOut,
   X,
@@ -20,11 +24,18 @@ import { useSidebar } from "./SidebarContext";
 
 const NAV_ITEMS: { href: string; icon: LucideIcon; label: string; adminOnly?: boolean }[] = [
   { href: "/dashboard", icon: LayoutDashboard, label: "Tableau de bord" },
+  { href: "/workshop", icon: Scissors, label: "Atelier" },
+  { href: "/tour", icon: Bike, label: "Ma tournée" },
   { href: "/orders", icon: ScrollText, label: "Commandes" },
+  { href: "/tours", icon: Truck, label: "Tournées", adminOnly: true },
+  { href: "/cash", icon: Wallet, label: "Caisse des livreurs", adminOnly: true },
   { href: "/bouquets", icon: Flower2, label: "Bouquets" },
   { href: "/categories", icon: Tag, label: "Catégories" },
   { href: "/colors", icon: Palette, label: "Couleurs" },
   { href: "/inventory", icon: Package, label: "Produits" },
+  { href: "/slots", icon: CalendarClock, label: "Créneaux", adminOnly: true },
+  { href: "/zones", icon: MapPin, label: "Zones", adminOnly: true },
+  { href: "/team", icon: Users, label: "Équipe", adminOnly: true },
   { href: "/settings", icon: Settings, label: "Réglages", adminOnly: true },
 ];
 
@@ -32,12 +43,12 @@ export function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
   const confirmLeave = useSettingsNavigation();
-  const logout = () => signOut({ callbackUrl: `${process.env.NEXT_PUBLIC_APP_URL}/login` });
-  const { data: session } = useSession();
+  const endSession = () => logout();
+  const { data: user } = useCurrentUser();
   const { isOpen, close } = useSidebar();
 
   const initials =
-    session?.user?.name
+    user?.name
       ?.split(" ")
       .map((n) => n[0])
       .join("")
@@ -101,7 +112,9 @@ export function Sidebar() {
 
         {/* Nav */}
         <nav aria-label="Navigation du backoffice" className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
-          {NAV_ITEMS.filter((item) => !item.adminOnly || session?.user?.role === "ADMIN").map((item) => {
+          {NAV_ITEMS.filter((item) => (user && user.role !== "ADMIN"
+            ? item.href === homeFor(user.role)
+            : item.href !== "/tour" && (!item.adminOnly || user?.role === "ADMIN"))).map((item) => {
             const isActive =
               pathname === item.href || pathname.startsWith(item.href + "/");
 
@@ -135,14 +148,14 @@ export function Sidebar() {
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-sm font-medium text-on-surface truncate">
-                {session?.user?.name ?? "Administrateur"}
+                {user?.name ?? "Administrateur"}
               </p>
               <p className="text-xs text-on-surface-variant truncate">
-                {session?.user?.email}
+                {user?.email}
               </p>
             </div>
             <button
-              onClick={() => { if (!confirmLeave?.(logout)) void logout(); }}
+              onClick={() => { if (!confirmLeave?.(endSession)) void endSession(); }}
               className="text-outline hover:text-on-surface transition-colors flex-shrink-0"
               title="Déconnexion"
             >

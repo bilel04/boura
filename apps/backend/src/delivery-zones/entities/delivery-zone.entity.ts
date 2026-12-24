@@ -1,3 +1,4 @@
+import { Shop } from '../../common/shop';
 import {
   Entity,
   PrimaryGeneratedColumn,
@@ -6,6 +7,7 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 import { ApiProperty } from '@nestjs/swagger';
+import { decimalTransformer } from '../../common/decimal.transformer';
 
 @Entity('delivery_zones')
 export class DeliveryZone {
@@ -27,7 +29,7 @@ export class DeliveryZone {
     description: 'Prix de livraison pour cette zone (en TND)',
     example: 10.00,
   })
-  @Column({ type: 'decimal', precision: 10, scale: 2 })
+  @Column({ type: 'decimal', precision: 10, scale: 2, transformer: decimalTransformer })
   price!: number;
 
   @ApiProperty({
@@ -37,6 +39,10 @@ export class DeliveryZone {
   })
   @Column({ type: 'varchar', length: 255, nullable: true })
   description?: string;
+
+  /** La boutique qui prépare les livraisons de cette zone. */
+  @Column({ type: 'varchar', length: 20, default: Shop.MIDOUN })
+  shop!: Shop;
 
   @ApiProperty({
     description: 'Zone active ou non',

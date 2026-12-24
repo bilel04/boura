@@ -1,33 +1,11 @@
-export type BouquetStatus = 'available' | 'on_order' | 'out_of_stock';
+import type { Schemas } from '@boura/api-types';
+import type { BouquetStatus } from './bouquet';
 
 export const PAGE_SIZE_CATEGORY = 12;
 
-export interface Category {
-  id: string;
-  name: string;
-  slug: string;
-  description?: string;
-  imageUrl?: string;
-  displayOrder: number;
-  isActive: boolean;
-  createdAt: string;
-  updatedAt?: string;
-  bouquetCount: number;
-}
-
-export interface BouquetSummary {
-  id: string;
-  name: string;
-  status: BouquetStatus;
-  price?: number;
-  thumbnailUrl?: string;
-}
-
-export interface DeactivateCheck {
-  canDeactivate: boolean;
-  bouquetCount: number;
-  message: string;
-}
+export type Category = Schemas['CategoryWithCountDto'];
+export type BouquetSummary = Schemas['BouquetSummaryDto'];
+export type DeactivateCheck = Schemas['DeactivateCheckDto'];
 
 export type CategorySortKey =
   | 'name:ASC'
@@ -65,5 +43,10 @@ export const BOUQUET_STATUS_CONFIG: Record<
     label: 'Rupture',
     bgColor: 'bg-red-50',
     textColor: 'text-red-600',
+  },
+  retired: {
+    label: 'Retiré',
+    bgColor: 'bg-gray-100',
+    textColor: 'text-gray-700',
   },
 };

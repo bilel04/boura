@@ -7,7 +7,6 @@ import {
   Body,
   Param,
   Query,
-  UseGuards,
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
@@ -17,45 +16,33 @@ import { UpdateProductDto } from './dto/update-product.dto';
 import { UpdateStockDto } from './dto/update-stock.dto';
 import { QueryProductsDto } from './dto/query-products.dto';
 import { Product } from './entities/product.entity';
-import { Public } from '../auth/decorators/public.decorator';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { Role } from '../users/entities/user.entity';
 import { ProductStatsDto } from './dto/product-stats.dto';
 import { StockMovement } from './entities/stock-movements/stock-movements.entity';
 import { CurrentUser } from 'src/common/decorators/current-user.decorator';
-
-// ========================================
-// ROUTES PUBLIQUES (Frontend Client)
-// ========================================
-@Controller('products')
-export class ProductsPublicController {
-  constructor(private readonly productsService: ProductsService) {}
-
-  @Public()
-  @Get()
-  async findAll(@Query() query: QueryProductsDto): Promise<PaginatedProducts> {
-    return this.productsService.findAll(query);
-  }
-
-  @Public()
-  @Get(':id')
-  async findOne(@Param('id') id: string): Promise<Product> {
-    return this.productsService.findOne(id);
-  }
-}
+import { ApiCreatedResponse, ApiExtraModels, ApiOkResponse, getSchemaPath } from '@nestjs/swagger';
+import { MessageDto } from '../common/dto/common.response.dto';
+import { PaginatedProductsDto, ProductDto, StockMovementDto } from './dto/product.response.dto';
 
 // ========================================
 // ROUTES ADMIN (Backoffice)
 // ========================================
+@ApiExtraModels(PaginatedProductsDto, ProductDto)
 @Controller('admin/products')
-@UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(Role.ADMIN)
 export class ProductsAdminController {
   constructor(private readonly productsService: ProductsService) {}
 
   @Get()
+  @ApiOkResponse({
+    schema: {
+      oneOf: [
+        { $ref: getSchemaPath(PaginatedProductsDto) },
+        { type: 'array', items: { $ref: getSchemaPath(ProductDto) } },
+      ],
+    },
+  })
   async findAll(
     @Query() query: QueryProductsDto,
   ): Promise<PaginatedProducts | Product[]> {
@@ -68,32 +55,38 @@ export class ProductsAdminController {
   }
 
   @Get('low-stock')
+  @ApiOkResponse({ type: [ProductDto] })
   async findLowStock(): Promise<Product[]> {
     return this.productsService.findLowStock();
   }
 
   @Post()
   @HttpCode(HttpStatus.CREATED)
+  @ApiCreatedResponse({ type: ProductDto })
   async create(@Body() createProductDto: CreateProductDto): Promise<Product> {
     return this.productsService.create(createProductDto);
   }
 
   @Get('stats')
+  @ApiOkResponse({ type: ProductStatsDto })
   async getStats(): Promise<ProductStatsDto> {
     return this.productsService.getStats();
   }
 
   @Get(':id')
+  @ApiOkResponse({ type: ProductDto })
   async findOne(@Param('id') id: string): Promise<Product> {
     return this.productsService.findOne(id);
   }
 
   @Get(':id/movements')
+  @ApiOkResponse({ type: [StockMovementDto] })
   async getStockMovements(@Param('id') id: string): Promise<StockMovement[]> {
     return this.productsService.findStockMovements(id);
   }
 
   @Patch(':id')
+  @ApiOkResponse({ type: ProductDto })
   async update(
     @Param('id') id: string,
     @Body() updateProductDto: UpdateProductDto,
@@ -102,6 +95,7 @@ export class ProductsAdminController {
   }
 
   @Patch(':id/stock')
+  @ApiOkResponse({ type: ProductDto })
   async updateStock(
     @Param('id') id: string,
     @Body() updateStockDto: UpdateStockDto,
@@ -112,6 +106,7 @@ export class ProductsAdminController {
 
   @Delete(':id')
   @HttpCode(HttpStatus.OK)
+  @ApiOkResponse({ type: MessageDto })
   async remove(@Param('id') id: string): Promise<{ message: string }> {
     return this.productsService.remove(id);
   }

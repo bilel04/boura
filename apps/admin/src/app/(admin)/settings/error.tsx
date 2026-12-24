@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { AlertTriangle } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { LoadError } from "@/components/shared/LoadState";
 
 interface SettingsErrorPageProps {
   readonly error: Error & { digest?: string };
@@ -19,19 +18,9 @@ export default function SettingsErrorPage({
 
   return (
     <div className="bg-herbier-canvas p-4 sm:p-6">
-      <section className="mx-auto max-w-lg space-y-4 rounded-xl border bg-card p-6 text-center">
-        <AlertTriangle
-          aria-hidden
-          className="mx-auto size-6 text-destructive"
-        />
-        <h1 className="font-heading text-2xl text-primary">
-          Chargement impossible
-        </h1>
-        <p role="alert">Impossible de charger les réglages.</p>
-        <Button onClick={reset} className="min-h-11 rounded-full">
-          Réessayer
-        </Button>
-      </section>
+      <div className="mx-auto max-w-lg">
+        <LoadError title="Impossible de charger les réglages" onRetry={reset} />
+      </div>
     </div>
   );
 }

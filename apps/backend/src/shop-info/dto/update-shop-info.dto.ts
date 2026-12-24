@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer';
-import { IsEmail, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
+import { IsEmail, IsOptional, IsString, Matches, MaxLength, MinLength, IsIn } from 'class-validator';
 import { normalizeTunisianPhone } from '../phone';
 
 // Littéraux plutôt qu'un gabarit : dans une chaîne, `\S` et `\.` perdent leur barre oblique
@@ -50,4 +50,29 @@ export class UpdateShopInfoDto {
   @Matches(FACEBOOK_URL, { message: 'Lien Facebook attendu (https://facebook.com/…)' })
   @MaxLength(200)
   facebook?: string | null;
+
+  @IsOptional()
+  @IsIn(['true', 'false'])
+  houmtSoukActive?: 'true' | 'false' | null;
+
+  @IsOptional()
+  @IsString()
+  @MinLength(3, { message: 'Minimum 3 caractères' })
+  @MaxLength(200, { message: 'Maximum 200 caractères' })
+  houmtSoukAddress?: string | null;
+
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? (normalizeTunisianPhone(value) ?? value) : value,
+  )
+  @Matches(/^\+216 \d{2} \d{3} \d{3}$/, {
+    message: 'Numéro tunisien attendu : 8 chiffres, sans indicatif, par exemple 27 273 760',
+  })
+  houmtSoukPhone?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MinLength(3, { message: 'Minimum 3 caractères' })
+  @MaxLength(200, { message: 'Maximum 200 caractères' })
+  houmtSoukHours?: string | null;
 }

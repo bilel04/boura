@@ -4,6 +4,7 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 
 import { ProductsService } from './products.service';
+import { StockService } from '../stock/stock.service';
 import { Product } from './entities/product.entity';
 import { StockMovement } from './entities/stock-movements/stock-movements.entity';
 
@@ -79,6 +80,7 @@ describe('ProductsService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ProductsService,
+        StockService,
         { provide: getRepositoryToken(Product), useValue: mockProductsRepo },
         { provide: getRepositoryToken(StockMovement), useValue: mockStockMovementsRepo },
         { provide: DataSource, useValue: mockDataSource },
@@ -328,41 +330,20 @@ describe('ProductsService', () => {
         .rejects.toThrow('Le stock a changé');
     });
 
-    describe('remise en vente des bouquets', () => {
-      it('remet en vente les bouquets éligibles quand le stock repasse au seuil', async () => {
+    // Le sens du changement de statut se vérifie sur PostgreSQL (orders.postgres.spec)
+    describe('statut des bouquets', () => {
+      it.each([
+        ['un réassort', 2, { quantity: 20, operation: 'ADD' as const }],
+        ['une sortie de stock', 8, { quantity: 5, operation: 'SET' as const }],
+      ])('est recalculé après %s', async (_, stockQuantity, dto) => {
         mockProductsRepo.findOne.mockResolvedValue(
-          makeProduct({ stockQuantity: 2, stockAlertThreshold: 10 }),
+          makeProduct({ stockQuantity, stockAlertThreshold: 10 }),
         );
-        mockDataSource.query
-          .mockResolvedValueOnce([{ id: 'bouquet-1' }, { id: 'bouquet-2' }])
-          .mockResolvedValueOnce(undefined);
 
-        await service.updateStock('prod-uuid', { quantity: 20, operation: 'ADD' }, ADMIN_ID);
-
-        expect(mockDataSource.query).toHaveBeenCalledTimes(2);
-        expect(mockDataSource.query.mock.calls[0][1]).toEqual(['prod-uuid']);
-        expect(mockDataSource.query.mock.calls[1][0]).toContain(
-          "UPDATE bouquets SET status = 'available'",
-        );
-        expect(mockDataSource.query.mock.calls[1][1]).toEqual([['bouquet-1', 'bouquet-2']]);
-      });
-
-      it("ne modifie aucun bouquet quand aucun n'est éligible", async () => {
-        mockDataSource.query.mockResolvedValueOnce([]);
-
-        await service.updateStock('prod-uuid', { quantity: 20, operation: 'ADD' }, ADMIN_ID);
+        await service.updateStock('prod-uuid', dto, ADMIN_ID);
 
         expect(mockDataSource.query).toHaveBeenCalledTimes(1);
-      });
-
-      it('ne cherche pas de bouquet quand le stock reste sous le seuil', async () => {
-        mockProductsRepo.findOne.mockResolvedValue(
-          makeProduct({ stockQuantity: 8, stockAlertThreshold: 10 }),
-        );
-
-        await service.updateStock('prod-uuid', { quantity: 5, operation: 'SET' }, ADMIN_ID);
-
-        expect(mockDataSource.query).not.toHaveBeenCalled();
+        expect(mockDataSource.query.mock.calls[0][1]).toEqual([['prod-uuid'], []]);
       });
     });
   });

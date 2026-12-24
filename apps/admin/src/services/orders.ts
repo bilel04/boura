@@ -1,3 +1,5 @@
+import type { Schemas } from "@boura/api-types";
+import type { Shop } from "@/types";
 import { api } from "@/lib/api/axios";
 import type {
   ApplyDiscountDto,
@@ -5,6 +7,9 @@ import type {
   ConfirmDraftWithItemsDto,
   CreateDraftOrderDto,
   CreateOrderPaymentDto,
+  CreateRefundDto,
+  Refund,
+  Transfer,
   CreateWalkInOrderDto,
   DailyPaymentsSummary,
   DashboardStats,
@@ -37,6 +42,7 @@ const ENDPOINTS = {
   // Payments
   PAYMENTS: (orderId: string) => `/admin/orders/${orderId}/payments`,
   DEPOSIT: (orderId: string) => `/admin/orders/${orderId}/payments/deposit`,
+  REFUNDS: (orderId: string) => `/admin/orders/${orderId}/refunds`,
 } as const;
 
 // ─── Dashboard ────────────────────────────────────────────────────────────────
@@ -51,11 +57,18 @@ export const dashboardService = {
 // ─── Orders ───────────────────────────────────────────────────────────────────
 
 export const ordersService = {
+  /** Les textes à envoyer soi-même à un client sans adresse e-mail. */
+  async getMessages(id: string): Promise<Schemas["OrderMessagesDto"]> {
+    const { data } = await api.get<Schemas["OrderMessagesDto"]>(`/admin/orders/${id}/messages`);
+    return data;
+  },
+
   async getOrders(filters: OrderFilters = {}): Promise<OrdersResponse> {
     const params = new URLSearchParams();
     if (filters.status) params.set("status", filters.status);
     if (filters.paymentStatus) params.set("paymentStatus", filters.paymentStatus);
     if (filters.search) params.set("search", filters.search);
+    if (filters.refundPending) params.set("refundPending", "true");
     if (filters.deliveryDateFrom) params.set("deliveryDateFrom", filters.deliveryDateFrom);
     if (filters.deliveryDateTo) params.set("deliveryDateTo", filters.deliveryDateTo);
     if (filters.page) params.set("page", String(filters.page));
@@ -129,8 +142,9 @@ export const dailyPaymentsService = {
 
 export const deliveryZonesService = {
   getAll: async (): Promise<DeliveryZone[]> => {
-    const { data } = await api.get<DeliveryZone[]>("/delivery-zones");
-    return data;
+    // Liste admin : les zones d'une boutique pas encore ouverte au public en font partie
+    const { data } = await api.get<DeliveryZone[]>("/admin/delivery-zones");
+    return data.filter((zone) => zone.isActive);
   },
 };
 
@@ -155,7 +169,7 @@ export const orderPaymentsService = {
     return data;
   },
 
-  // Enregistrer un acompte sur commande DRAFT (toujours CASH)
+  // Enregistrer un acompte sur commande DRAFT
   recordDeposit: async (
     orderId: string,
     dto: CreateDepositDto,
@@ -165,5 +179,38 @@ export const orderPaymentsService = {
       dto,
     );
     return data;
+  },
+};
+
+export const transfersService = {
+  async getByOrder(orderId: string): Promise<Transfer[]> {
+    const { data } = await api.get<Transfer[]>(`/admin/orders/${orderId}/transfers`);
+    return data;
+  },
+  async collect(orderId: string, transferId: string, amount: number, shop?: Shop): Promise<Transfer> {
+    const { data } = await api.post<Transfer>(`/admin/orders/${orderId}/transfers/${transferId}/collect`, { amount, shop });
+    return data;
+  },
+  async reject(orderId: string, transferId: string, reason: string): Promise<Transfer> {
+    const { data } = await api.post<Transfer>(`/admin/orders/${orderId}/transfers/${transferId}/reject`, { reason });
+    return data;
+  },
+};
+
+export const refundsService = {
+  async getByOrder(orderId: string): Promise<Refund[]> {
+    const { data } = await api.get(ENDPOINTS.REFUNDS(orderId));
+    return data;
+  },
+  async create(orderId: string, dto: CreateRefundDto): Promise<Refund> {
+    const { data } = await api.post(ENDPOINTS.REFUNDS(orderId), dto);
+    return data;
+  },
+  async cancel(orderId: string, refundId: string, reason: string): Promise<Refund> {
+    const { data } = await api.post(`${ENDPOINTS.REFUNDS(orderId)}/${refundId}/void`, { reason });
+    return data;
+  },
+  async close(orderId: string, reason: string): Promise<void> {
+    await api.post(`${ENDPOINTS.REFUNDS(orderId)}/close`, { reason });
   },
 };
