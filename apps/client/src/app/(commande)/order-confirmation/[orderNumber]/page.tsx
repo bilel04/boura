@@ -17,24 +17,44 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import { OrderTimeline } from "@/components/order/order-timeline";
-import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { useEffect } from "react";
+import { useParams, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { readTrackingToken, trackingPath } from "@/lib/tracking-link";
 import { PageShell } from "@/components/ui/page-shell";
 import { Container } from "@/components/ui/container";
 
 export default function OrderConfirmationPage() {
   const params = useParams();
   const router = useRouter();
-  const searchParams = useSearchParams();
   const orderNumber = params.orderNumber as string;
-  const token = searchParams.get("token");
+  // Le fragment n'existe que dans le navigateur, et l'adresse n'est à jour qu'après le rendu
+  const [token, setToken] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!token) {
-      // Proposer de vérifier avec email
-      router.push(`/order-verify?orderNumber=${orderNumber}`);
-    }
-  }, [token, orderNumber, router]);
+    let known: string | null = null;
+    const read = () => {
+      const value = readTrackingToken(window.location);
+      // Une ancre de la page (« Aller au contenu ») remplace le fragment : le jeton revient
+      if (!value && known) {
+        window.history.replaceState(window.history.state, "", trackingPath(orderNumber, known));
+        return;
+      }
+      if (!value) {
+        // Proposer de vérifier avec email
+        router.push(`/order-verify?orderNumber=${orderNumber}`);
+        return;
+      }
+      known = value;
+      setToken(value);
+      // Un ancien lien passe au nouveau format, pour ne plus être renvoyé au serveur
+      if (window.location.search) {
+        window.history.replaceState(window.history.state, "", trackingPath(orderNumber, value));
+      }
+    };
+    read();
+    window.addEventListener("hashchange", read);
+    return () => window.removeEventListener("hashchange", read);
+  }, [orderNumber, router]);
 
   const {
     data: order,
@@ -47,7 +67,7 @@ export default function OrderConfirmationPage() {
     window.scrollTo(0, 0);
   }, []);
 
-  if (isLoading) {
+  if (!token || isLoading) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">

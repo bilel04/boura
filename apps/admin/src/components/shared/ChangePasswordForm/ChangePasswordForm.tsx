@@ -136,7 +136,7 @@ export function ChangePasswordForm() {
               label="Nouveau mot de passe"
               autoComplete="new-password"
               registration={register("newPassword")}
-              hint="Au moins 8 caractères."
+              hint="Au moins 12 caractères, avec majuscule, minuscule, chiffre et caractère spécial."
               error={errors.newPassword?.message}
             />
             <PasswordField

@@ -1,6 +1,7 @@
 "use client";
 
 import { useVerifyOrder } from "@/hooks/use-orders";
+import { trackingPath } from "@/lib/tracking-link";
 import { Search, XCircle } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
@@ -22,7 +23,7 @@ export default function OrderVerifyClient() {
     e.preventDefault();
     const order = await verifyOrder({ orderNumber, email });
     router.push(
-      `/order-confirmation/${order.orderNumber}?token=${order.verificationToken}`,
+      trackingPath(order.orderNumber, order.verificationToken),
     );
   };
 

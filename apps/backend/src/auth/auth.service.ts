@@ -66,6 +66,9 @@ export class AuthService {
 
     const isValid = await bcrypt.compare(dto.currentPassword, user.passwordHash);
     if (!isValid) throw new BadRequestException('Mot de passe actuel incorrect');
+    if (dto.newPassword === dto.currentPassword) {
+      throw new BadRequestException('Le nouveau mot de passe doit être différent de l’actuel');
+    }
 
     const passwordHash = await bcrypt.hash(dto.newPassword, 10);
     await this.sessions.revokeAll(userId, async (manager) => {

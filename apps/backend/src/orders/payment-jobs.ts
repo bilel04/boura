@@ -52,7 +52,7 @@ export class PaymentRequestJob implements JobHandler<JobType.PAYMENT_REQUEST>, O
       dueAt: new Date(dueAt),
       beneficiary,
       rib,
-      secureUrl: `${clientUrl}/order-confirmation/${order.orderNumber}?token=${order.verificationToken}`,
+      secureUrl: `${clientUrl}/order-confirmation/${order.orderNumber}#token=${order.verificationToken}`,
     }, id);
   }
 

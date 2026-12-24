@@ -12,6 +12,7 @@ import {
   Query,
   ForbiddenException,
   ParseUUIDPipe,
+  Headers,
 } from '@nestjs/common';
 import { OrderEntryService } from './order-entry.service';
 import { OrderLifecycleService } from './order-lifecycle.service';
@@ -33,7 +34,8 @@ import { CashJournalService } from '../payments/cash-journal.service';
 import { DailyPaymentsSummaryDto } from '../payments/dto/daily-payment.dto';
 import { OrderingEnabledGuard } from '../common/ordering-enabled.guard';
 import { RateLimit } from '../common/rate-limit/rate-limit';
-import { ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiParam, ApiQuery } from '@nestjs/swagger';
+import { TRACKING_TOKEN_HEADER } from '../common/tracking-token';
+import { ApiCreatedResponse, ApiHeader, ApiOkResponse, ApiOperation, ApiParam, ApiQuery } from '@nestjs/swagger';
 import { AdminOrderDto, PaginatedOrdersDto, PublicOrderDto } from './dto/order.response.dto';
 import { toPublicOrder } from './public-order';
 
@@ -68,16 +70,15 @@ export class OrdersPublicController {
     description: 'Numéro de commande',
     example: 'BOU-20220404-768',
   })
-  @ApiQuery({
-    name: 'token',
+  @ApiHeader({
+    name: TRACKING_TOKEN_HEADER,
     description: 'Token de vérification (reçu par email)',
-    example: 'a3f5d8c9e2b1...',
     required: true,
   })
   @ApiOkResponse({ type: PublicOrderDto })
   async findByOrderNumber(
     @Param('orderNumber') orderNumber: string,
-    @Query('token') token: string,
+    @Headers(TRACKING_TOKEN_HEADER) token: string,
   ) {
     if (!token) {
       throw new ForbiddenException(

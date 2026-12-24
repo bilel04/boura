@@ -61,7 +61,7 @@ export class OrderConfirmationJob implements OnModuleInit {
         deliveryTime: order.slotStart && order.slotEnd
           ? `${order.slotStart}–${order.slotEnd}`
           : order.deliveryTime,
-        secureUrl: `${clientUrl}/order-confirmation/${order.orderNumber}?token=${order.verificationToken}`,
+        secureUrl: `${clientUrl}/order-confirmation/${order.orderNumber}#token=${order.verificationToken}`,
       },
       jobId,
     );

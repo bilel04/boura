@@ -3996,11 +3996,11 @@ export interface operations {
     };
     OrdersPublicController_findByOrderNumber: {
         parameters: {
-            query: {
+            query?: never;
+            header: {
                 /** @description Token de vérification (reçu par email) */
-                token: string;
+                "x-tracking-token": string;
             };
-            header?: never;
             path: {
                 /** @description Numéro de commande */
                 orderNumber: string;
@@ -4830,10 +4830,10 @@ export interface operations {
     };
     OrderPaymentLinkController_info: {
         parameters: {
-            query: {
-                token: string;
+            query?: never;
+            header: {
+                "x-tracking-token": string;
             };
-            header?: never;
             path: {
                 orderNumber: string;
             };

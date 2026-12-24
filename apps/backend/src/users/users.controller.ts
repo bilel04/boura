@@ -12,6 +12,7 @@ import {
 import { UsersService } from './users.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { Role } from './entities/user.entity';
 import { User } from './entities/user.entity';
@@ -48,14 +49,15 @@ export class UsersController {
   async update(
     @Param('id') id: string,
     @Body() updateUserDto: UpdateUserDto,
+    @CurrentUser() actor: User,
   ): Promise<User> {
-    return this.usersService.update(id, updateUserDto);
+    return this.usersService.update(id, updateUserDto, actor.id);
   }
 
   @Delete(':id')
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({ type: MessageDto })
-  async remove(@Param('id') id: string): Promise<{ message: string }> {
-    return this.usersService.remove(id);
+  async remove(@Param('id') id: string, @CurrentUser() actor: User): Promise<{ message: string }> {
+    return this.usersService.remove(id, actor.id);
   }
 }
