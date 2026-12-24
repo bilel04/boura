@@ -53,7 +53,7 @@ function productData(bouquet: Bouquet) {
     offers: price
       ? {
           "@type": "Offer",
-          price: price.toFixed(2),
+          price: price.toFixed(3),
           priceCurrency: "TND",
           availability: `https://schema.org/${availability}`,
           url,

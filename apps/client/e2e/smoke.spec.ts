@@ -54,8 +54,8 @@ test.describe("public pages", () => {
 
     // Champetre: 65 TND instead of 85, with the free-text badge from the admin
     const card = page.getByRole("link", { name: /Champetre/ });
-    await expect(card.locator("s")).toContainText("85,00 TND");
-    await expect(card.getByText("−20,00 TND")).toBeVisible();
+    await expect(card.locator("s")).toContainText("85,000 TND");
+    await expect(card.getByText("−20,000 TND")).toBeVisible();
     await expect(card.getByText("Vase offert")).toBeVisible();
 
     // Neither a saving nor a badge on a bouquet without a promotion
@@ -368,7 +368,7 @@ test.describe("public pages", () => {
       await page.goto(`/bouquets/${bouquet.slug}`);
       await expect(page.getByRole("heading", { level: 1, name: bouquet.name })).toBeVisible();
       await expect(page.getByText(bouquet.description)).toBeVisible();
-      await expect(page.getByText("89,00 TND")).toBeVisible();
+      await expect(page.getByText("89,000 TND")).toBeVisible();
       await expect(page.getByRole("img", { name: bouquet.name })).toBeAttached();
 
       await page.goto("/bouquets");
@@ -407,8 +407,8 @@ test.describe("public pages", () => {
       await expect(page.getByRole("heading", { name: category.name })).toBeVisible();
     }
 
-    await expect(page.getByText("3 bouquets · dès 65,00 TND")).toBeVisible();
-    await expect(page.getByText("1 bouquet · dès 120,00 TND")).toBeVisible();
+    await expect(page.getByText("3 bouquets · dès 65,000 TND")).toBeVisible();
+    await expect(page.getByText("1 bouquet · dès 120,000 TND")).toBeVisible();
     // The third category has no available bouquet: no count line at all.
     await expect(page.getByText(/\d+ bouquets? ·|^\d+ bouquets?$/)).toHaveCount(2);
   });
