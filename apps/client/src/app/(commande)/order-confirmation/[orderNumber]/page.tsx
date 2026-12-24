@@ -31,13 +31,20 @@ export default function OrderConfirmationPage() {
   const [token, setToken] = useState<string | null>(null);
 
   useEffect(() => {
+    let known: string | null = null;
     const read = () => {
       const value = readTrackingToken(window.location);
+      // Une ancre de la page (« Aller au contenu ») remplace le fragment : le jeton revient
+      if (!value && known) {
+        window.history.replaceState(window.history.state, "", trackingPath(orderNumber, known));
+        return;
+      }
       if (!value) {
         // Proposer de vérifier avec email
         router.push(`/order-verify?orderNumber=${orderNumber}`);
         return;
       }
+      known = value;
       setToken(value);
       // Un ancien lien passe au nouveau format, pour ne plus être renvoyé au serveur
       if (window.location.search) {

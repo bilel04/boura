@@ -119,4 +119,17 @@ test.describe("ordering flow", () => {
     await expect(page).toHaveURL(new RegExp(`/order-confirmation/${ORDER_NUMBER}#token=${ORDER_TOKEN}$`));
     await expect(page.getByText(ORDER_NUMBER).first()).toBeVisible();
   });
+
+  test("the skip link keeps the tracking token", async ({ page }) => {
+    await page.goto(`/order-confirmation/${ORDER_NUMBER}#token=${ORDER_TOKEN}`);
+    await expect(page.getByText(ORDER_NUMBER).first()).toBeVisible();
+
+    const skip = page.locator('a[href="#main-content"]');
+    await skip.focus();
+    await skip.press("Enter");
+
+    await expect(page).toHaveURL(new RegExp(`/order-confirmation/${ORDER_NUMBER}#token=${ORDER_TOKEN}$`));
+    await page.reload();
+    await expect(page.getByText(ORDER_NUMBER).first()).toBeVisible();
+  });
 });
