@@ -1,0 +1,278 @@
+"use client";
+
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { Input, Select, Textarea } from "@/components/ui/field";
+import type { CartItem } from "@/contexts/cart/types";
+import type { DeliveryZone } from "@/hooks/use-delivery-zones";
+import type { PaymentOptions } from "@/hooks/use-payment-options";
+import { formatPrice } from "@/lib/format";
+import { CARD_MAX, giftDelivery, isTunisian, type Draft, type Errors, type PaymentChoice, type Shop, type Step } from "@/lib/checkout/draft";
+import { cn } from "@/lib/utils";
+import { longDate, OpenDaysCalendar, SlotPicker } from "./calendar";
+import { BORDER, ChoiceCard, PhoneField, TextField } from "./fields";
+
+export interface StepProps {
+  readonly draft: Draft;
+  readonly errors: Errors;
+  readonly update: (patch: Partial<Draft>) => void;
+}
+
+export interface ShopChoice {
+  id: Shop;
+  name: string;
+  address: string;
+}
+
+const ErrorText = ({ children }: { readonly children?: string }) =>
+  children ? <p className="text-sm text-red-700">{children}</p> : null;
+
+export function RecipientStep({ draft, errors, update }: StepProps) {
+  return (
+    <div className="space-y-5">
+      <fieldset className="grid gap-2">
+        <legend className="mb-2 font-semibold">Pour vous ou pour offrir ?</legend>
+        <ChoiceCard name="isGift" value="false" invalid={Boolean(errors.isGift)} checked={draft.isGift === false} onSelect={() => update({ isGift: false })} title="Pour moi">
+          Vous recevez ou retirez le bouquet.
+        </ChoiceCard>
+        <ChoiceCard name="isGift" value="true" checked={draft.isGift === true} onSelect={() => update({ isGift: true })} title="Pour offrir">
+          Quelqu’un d’autre le reçoit.
+        </ChoiceCard>
+        <ErrorText>{errors.isGift}</ErrorText>
+      </fieldset>
+
+      {draft.isGift && (
+        <>
+          <TextField label="Nom de la personne qui reçoit" error={errors.recipientName}>
+            {(props) => <Input {...props} name="recipientName" maxLength={100} value={draft.recipientName} onChange={(e) => update({ recipientName: e.target.value })} />}
+          </TextField>
+          <TextField label="Mot sur la carte (facultatif)" hint={`Encore ${CARD_MAX - draft.cardMessage.length} caractères`}>
+            {(props) => <Textarea {...props} name="cardMessage" rows={4} maxLength={CARD_MAX} value={draft.cardMessage} onChange={(e) => update({ cardMessage: e.target.value })} />}
+          </TextField>
+          {draft.cardMessage.trim() && (
+            <figure className="rounded-lg border border-border bg-soft p-4">
+              <figcaption className="text-sm text-subtle">Aperçu de la carte</figcaption>
+              <p className="font-heading mt-2 text-lg break-words whitespace-pre-line">{draft.cardMessage}</p>
+            </figure>
+          )}
+          <label className="flex min-h-11 items-center gap-3">
+            <input type="checkbox" name="cardAnonymous" className="size-5 accent-brand" checked={draft.cardAnonymous} onChange={(e) => update({ cardAnonymous: e.target.checked })} />
+            Ne pas dire qui offre
+          </label>
+        </>
+      )}
+    </div>
+  );
+}
+
+export function WhenWhereStep({ draft, errors, update, zones, shops, quantity, bouquetIds }: StepProps & {
+  readonly zones: DeliveryZone[];
+  readonly shops: ShopChoice[];
+  readonly quantity: number;
+  readonly bouquetIds: string[];
+}) {
+  const delivery = draft.deliveryType === "LIVRAISON";
+  // Les places sont celles de l'atelier : changer de mode, de zone ou de boutique redemande le créneau
+  const place = (patch: Partial<Draft>) => update({ ...patch, slotId: "" });
+
+  return (
+    <div className="space-y-5">
+      <fieldset>
+        <legend className="mb-2 font-semibold">Quand et où ?</legend>
+        <div className="grid grid-cols-2 gap-2">
+          <ChoiceCard name="deliveryType" value="LIVRAISON" checked={delivery} onSelect={() => place({ deliveryType: "LIVRAISON" })} title="Livraison" />
+          <ChoiceCard name="deliveryType" value="MAGASIN" checked={!delivery} onSelect={() => place({ deliveryType: "MAGASIN" })} title="Retrait" />
+        </div>
+      </fieldset>
+
+      {delivery ? (
+        <>
+          <TextField label="Zone de livraison" error={errors.deliveryZone}>
+            {(props) => (
+              <Select {...props} name="deliveryZone" value={draft.deliveryZone} onChange={(e) => place({ deliveryZone: e.target.value })}>
+                <option value="">Choisissez une zone</option>
+                {zones.map((zone) => <option key={zone.id} value={zone.name}>{zone.name} — {formatPrice(zone.price)}</option>)}
+              </Select>
+            )}
+          </TextField>
+          <TextField label="Adresse" error={errors.address}>
+            {(props) => <Textarea {...props} name="address" rows={2} autoComplete="street-address" value={draft.address} onChange={(e) => update({ address: e.target.value })} />}
+          </TextField>
+        </>
+      ) : (
+        <fieldset className="grid gap-2">
+          <legend className="mb-2 font-semibold">Boutique de retrait</legend>
+          {shops.map((shop) => (
+            <ChoiceCard key={shop.id} name="shop" value={shop.id} checked={draft.shop === shop.id} onSelect={() => place({ shop: shop.id })} title={shop.name}>
+              <span className="whitespace-pre-line">{shop.address}</span>
+            </ChoiceCard>
+          ))}
+        </fieldset>
+      )}
+
+      <TextField label={delivery ? "Repère et consignes (facultatif)" : "Consignes (facultatif)"}>
+        {(props) => <Textarea {...props} name="deliveryNotes" rows={2} maxLength={500} value={draft.deliveryNotes} onChange={(e) => update({ deliveryNotes: e.target.value })} />}
+      </TextField>
+
+      {giftDelivery(draft) && (
+        <TextField label="Téléphone de la personne qui reçoit" hint="Le livreur l’appelle. Aucun prix ne lui est communiqué." error={errors.recipientPhone}>
+          {(props) => <Input {...props} name="recipientPhone" type="tel" value={draft.recipientPhone} onChange={(e) => update({ recipientPhone: e.target.value })} />}
+        </TextField>
+      )}
+
+      <OpenDaysCalendar draft={draft} quantity={quantity} bouquetIds={bouquetIds} error={errors.date} onPick={(date) => update({ date, slotId: "" })} />
+      <SlotPicker draft={draft} quantity={quantity} bouquetIds={bouquetIds} error={errors.slotId} onPick={(slotId) => update({ slotId })} />
+    </div>
+  );
+}
+
+export function paymentLabel(choice: PaymentChoice, draft: Draft) {
+  const delivery = draft.deliveryType === "LIVRAISON";
+  return {
+    CASH: delivery ? "Espèces à la livraison" : "Espèces au retrait",
+    SHOP: "Paiement en boutique",
+    MONEY_TRANSFER: "Mandat Western Union ou MoneyGram",
+    BANK_TRANSFER: "Virement bancaire",
+  }[choice];
+}
+
+const dueLabel = (due: string) =>
+  new Intl.DateTimeFormat("fr-FR", { timeZone: "Africa/Tunis", weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit" }).format(new Date(due));
+
+/** Ce qui suit la commande, pour le moyen choisi. */
+function NextStep({ choice, draft, options }: { readonly choice: PaymentChoice; readonly draft: Draft; readonly options?: PaymentOptions }) {
+  if (choice === "CASH") return <p>Ensuite : la boutique confirme votre commande, vous payez à la remise.</p>;
+  if (options?.dueAt === null) {
+    return <p role="alert" className="text-red-700">Ce créneau est trop proche pour un paiement d’avance. Choisissez un autre créneau{giftDelivery(draft) ? "." : " ou payez à la remise."}</p>;
+  }
+  if (!options?.dueAt) return null;
+  const before = dueLabel(options.dueAt);
+  const todo = {
+    MONEY_TRANSFER: "Envoyez le mandat puis saisissez la référence sur la page de suivi",
+    BANK_TRANSFER: "Faites le virement avec le RIB affiché sur la page de suivi",
+    SHOP: "Passez payer à la boutique",
+  }[choice];
+  return <p><strong>Ensuite :</strong> votre créneau est réservé. {todo}, avant {before} (heure de Tunis).</p>;
+}
+
+export function ContactStep({ draft, errors, update, choices, choice, options }: StepProps & {
+  readonly choices: PaymentChoice[];
+  readonly choice: PaymentChoice;
+  readonly options?: PaymentOptions;
+}) {
+  const abroad = Boolean(draft.phone) && !isTunisian(draft.phone);
+  const hints: Record<PaymentChoice, string> = {
+    CASH: "Rien à payer d’avance.",
+    SHOP: draft.deliveryType === "LIVRAISON" ? "Avant la livraison." : "Avant le retrait.",
+    MONEY_TRANSFER: "Envoyé depuis une agence, à l’étranger ou en Tunisie.",
+    BANK_TRANSFER: "RIB affiché sur la page de suivi.",
+  };
+  return (
+    <div className="space-y-5">
+      <h2 className="font-semibold">Vos coordonnées</h2>
+      <TextField label="Prénom et nom" error={errors.name}>
+        {(props) => <Input {...props} name="name" autoComplete="name" maxLength={100} value={draft.name} onChange={(e) => update({ name: e.target.value })} />}
+      </TextField>
+      <TextField label="E-mail" hint="Pour recevoir votre lien de suivi." error={errors.email}>
+        {(props) => <Input {...props} name="email" type="email" autoComplete="email" value={draft.email} onChange={(e) => update({ email: e.target.value })} />}
+      </TextField>
+      <PhoneField name="phone" label="Téléphone" value={draft.phone} error={errors.phone} onChange={(phone) => update({ phone })} />
+
+      <fieldset className="grid gap-2">
+        <legend className="mb-1 font-semibold">Paiement</legend>
+        <p className="text-sm text-subtle">Pas de paiement par carte.</p>
+        {choices.map((value) => (
+          <ChoiceCard
+            key={value}
+            name="paymentChoice"
+            value={value}
+            checked={choice === value}
+            onSelect={() => update({ paymentChoice: value })}
+            title={paymentLabel(value, draft)}
+            badge={value === "MONEY_TRANSFER" && abroad ? "Conseillé depuis l’étranger" : undefined}
+          >
+            {hints[value]}
+          </ChoiceCard>
+        ))}
+        {giftDelivery(draft) && <p className="text-sm">Pour un cadeau livré, on ne paie pas à la remise : votre proche n’a rien à régler.</p>}
+      </fieldset>
+      <div aria-live="polite" className="text-sm"><NextStep choice={choice} draft={draft} options={options} /></div>
+    </div>
+  );
+}
+
+function Summary({ title, step, onEdit, children }: { readonly title: string; readonly step: Step; readonly onEdit: (step: Step) => void; readonly children: ReactNode }) {
+  return (
+    <section className={cn("rounded-lg border bg-surface p-4", BORDER)}>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="font-semibold">{title}</h2>
+        <button type="button" className="min-h-11 px-2 text-brand-dark underline" onClick={() => onEdit(step)} aria-label={`Modifier : ${title}`}>Modifier</button>
+      </div>
+      <div className="text-sm break-words">{children}</div>
+    </section>
+  );
+}
+
+export function ReviewStep({ draft, items, zonePrice, total, choice, shops, slotLabel, options, accepted, onAccept, onEdit, acceptError }: {
+  readonly draft: Draft;
+  readonly items: CartItem[];
+  readonly zonePrice: number;
+  readonly total: number;
+  readonly choice: PaymentChoice;
+  readonly shops: ShopChoice[];
+  readonly slotLabel: string;
+  readonly options?: PaymentOptions;
+  readonly accepted: boolean;
+  readonly onAccept: (accepted: boolean) => void;
+  readonly onEdit: (step: Step) => void;
+  readonly acceptError?: string;
+}) {
+  const delivery = draft.deliveryType === "LIVRAISON";
+  return (
+    <div className="space-y-4">
+      <Summary title="Pour qui" step={1} onEdit={onEdit}>
+        <p>{draft.isGift ? `Cadeau pour ${draft.recipientName}` : "Pour moi"}</p>
+        {draft.isGift && draft.cardMessage.trim() && <p>Carte : « {draft.cardMessage.trim()} »</p>}
+        {draft.isGift && draft.cardAnonymous && <p>Sans dire qui offre</p>}
+      </Summary>
+      <Summary title="Quand et où" step={2} onEdit={onEdit}>
+        <p className="capitalize">{draft.date && longDate(draft.date)}{slotLabel && `, ${slotLabel}`}</p>
+        {delivery ? (
+          <p>Livraison à {draft.deliveryZone} · {draft.address}{draft.isGift && ` · ${draft.recipientPhone}`}</p>
+        ) : (
+          <p>Retrait à {shops.find((shop) => shop.id === draft.shop)?.name}</p>
+        )}
+        {draft.deliveryNotes.trim() && <p>{draft.deliveryNotes}</p>}
+      </Summary>
+      <Summary title="Coordonnées et paiement" step={3} onEdit={onEdit}>
+        <p>{draft.name} · {draft.email} · {draft.phone}</p>
+        <p>{paymentLabel(choice, draft)}{choice !== "CASH" && options?.dueAt && `, avant ${dueLabel(options.dueAt)}`}</p>
+      </Summary>
+
+      <dl className="space-y-1 rounded-lg bg-soft p-4">
+        {items.map((item) => (
+          <div key={item.id} className="flex justify-between gap-3">
+            <dt>{item.name} × {item.quantity}</dt>
+            <dd className="whitespace-nowrap">{formatPrice(item.price * item.quantity)}</dd>
+          </div>
+        ))}
+        {delivery && (
+          <div className="flex justify-between gap-3">
+            <dt>Livraison {draft.deliveryZone}</dt>
+            <dd>{formatPrice(zonePrice)}</dd>
+          </div>
+        )}
+        <div className="flex justify-between gap-3 border-t border-subtle pt-2 font-semibold">
+          <dt>Total</dt>
+          <dd>{formatPrice(total)}</dd>
+        </div>
+      </dl>
+
+      <label className="flex min-h-11 items-center gap-3">
+        <input type="checkbox" name="terms" className="size-5 accent-brand" checked={accepted} aria-invalid={Boolean(acceptError)} onChange={(e) => onAccept(e.target.checked)} />
+        <span>J’accepte les <Link href="/cgv" target="_blank" className="text-brand-dark underline">conditions générales de vente</Link></span>
+      </label>
+      <ErrorText>{acceptError}</ErrorText>
+    </div>
+  );
+}

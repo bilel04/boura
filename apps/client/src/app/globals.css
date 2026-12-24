@@ -1,7 +1,6 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "flatpickr/dist/flatpickr.min.css";
 
 /* No dark theme. The variant is tied to a class nobody sets, so that the
    dark: classes shipped with the ui/ components never follow the OS setting. */

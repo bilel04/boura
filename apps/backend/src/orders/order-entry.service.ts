@@ -75,7 +75,8 @@ export class OrderEntryService {
   async create(createOrderDto: CreateOrderDto): Promise<Order> {
     // Lus avant la transaction : une seconde connexion pendant celle-ci bloquerait le pool
     const rules = await this.slots.bookingRules();
-    const { clientRequestId, ...content } = createOrderDto;
+    // Le total attendu se déduit du contenu : il ne distingue pas deux envois
+    const { clientRequestId, expectedTotal, ...content } = createOrderDto;
     const fingerprint = orderFingerprint(content);
     const gift = giftFields(createOrderDto);
     if (
@@ -136,7 +137,6 @@ export class OrderEntryService {
       const totalAmount =
         Math.round((lines.reduce((sum, line) => sum + line.subtotal, 0) + deliveryPrice) * 100) / 100;
       // Des frais de zone modifiés pendant la saisie ne passent pas sans que le client les voie
-      const { expectedTotal } = createOrderDto;
       if (expectedTotal !== undefined && Math.round(expectedTotal * 100) !== Math.round(totalAmount * 100)) {
         throw orderConflict(OrderConflictCode.PRICE_CHANGED, 'Le total a changé. Vérifiez-le avant de confirmer.');
       }
