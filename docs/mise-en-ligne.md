@@ -45,6 +45,24 @@ openssl rand -hex 32
 - `TRUST_PROXY_HOPS` dépend de l'hébergeur : la recette le vérifie.
 - `FRONTEND_CLIENT_URL` et `FRONTEND_ADMIN_URL` : les adresses publiques, sans barre finale.
 
+### Connexion à la base : avant le premier déploiement
+
+L'API et les migrations refusent un certificat qu'elles ne peuvent pas vérifier. Elles ne démarrent alors pas, et Render garde l'ancienne version en service.
+
+1. Dashboard Supabase, *Database → Settings → SSL Configuration* : télécharger le certificat et comparer son empreinte avec celle du fichier livré. Les deux commandes doivent afficher la même.
+
+   ```bash
+   openssl x509 -noout -fingerprint -sha256 -in prod-ca-2021.crt
+   ```
+
+   ```bash
+   openssl x509 -noout -fingerprint -sha256 -in apps/backend/certs/supabase-prod-ca-2021.crt
+   ```
+
+2. Dans Render, `DATABASE_URL` : utiliser le nom d'hôte (jamais une adresse IP) et retirer `sslmode` ou tout autre paramètre `ssl…`.
+3. Vérifier la connexion depuis un poste, en lecture seule, avec la commande en tête de [`audit-permissions.sql`](../scripts/security/audit-permissions.sql).
+4. Activer ensuite *Enforce SSL on incoming connections* dans le même écran Supabase.
+
 ## 3. Déploiement, dans cet ordre
 
 1. **Base et API** avec `ORDERING_ENABLED=false`. Les migrations passent avant le démarrage.

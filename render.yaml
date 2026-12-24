@@ -19,6 +19,7 @@ services:
       - key: PORT
         value: 3000
 
+      # Obligatoire : certificat et nom d'hôte de la base vérifiés
       - key: DB_SSL
         value: "true"
       - key: ORDERING_ENABLED

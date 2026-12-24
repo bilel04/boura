@@ -3,6 +3,7 @@ import { DataSource, DataSourceOptions } from 'typeorm';
 
 // Charger les variables d'environnement depuis la racine du monorepo
 import { join } from 'path';
+import { databaseSsl } from './config/database-ssl';
 dotenv.config({ path: join(__dirname, '../../../.env') });
 
 // Taille du pool : 10 par défaut quand DB_POOL_MAX est absent ou invalide
@@ -30,13 +31,8 @@ export const dataSourceOptions: DataSourceOptions = {
   // Pas de synchronize en production (géré par migrations)
   synchronize: false,
 
-  // SSL pour Railway/Supabase (production)
-  ssl:
-    process.env.DB_SSL === 'true'
-      ? {
-          rejectUnauthorized: false, // Railway nécessite false
-        }
-      : false,
+  // Certificat et nom d'hôte vérifiés : voir config/database-ssl
+  ssl: databaseSsl(),
 
   // Configuration pool de connexions
   extra: {
