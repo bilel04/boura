@@ -39,6 +39,8 @@ export function useReservationSlot({ date, shop, type, value, onStale }: {
     calendar,
     slots,
     selected,
+    // Tant que ce jour n'est pas lu, rien ne dit qu'il est ouvert ni que le choix y existe
+    unread: Boolean(date) && !calendar.data,
     closed: Boolean(day?.closed),
     full: Boolean(selected && selected.taken >= selected.capacity),
   };
@@ -48,9 +50,11 @@ const card =
   "flex min-h-14 cursor-pointer flex-col justify-center rounded-xl border px-3 py-2 peer-checked:border-primary peer-checked:bg-[var(--secondary-container)] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring";
 
 /** Créneaux en cartes. Le dépassement n'est proposé que si le créneau choisi est complet. */
-export function ReservationSlots({ state, value, overbook, onChange, onOverbook }: {
+export function ReservationSlots({ state, value, dropped, overbook, onChange, onOverbook }: {
   readonly state: ReturnType<typeof useReservationSlot>;
   readonly value: string;
+  /** Le créneau choisi a été retiré : il faut le dire. */
+  readonly dropped: boolean;
   readonly overbook: boolean;
   readonly onChange: (slotId: string) => void;
   readonly onOverbook: (overbook: boolean) => void;
@@ -67,6 +71,11 @@ export function ReservationSlots({ state, value, overbook, onChange, onOverbook 
         <p role="alert" className="flex flex-wrap items-center gap-2 text-destructive">
           Créneaux indisponibles.
           <Button type="button" variant="outline" className="min-h-11 rounded-full" onClick={() => void calendar.refetch()}>Réessayer</Button>
+        </p>
+      )}
+      {dropped && !value && (
+        <p role="status" className="font-medium text-destructive">
+          Le créneau choisi n’est pas proposé pour ce jour ou ce mode. Choisissez-en un.
         </p>
       )}
       <fieldset className="min-w-0">

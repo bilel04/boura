@@ -61,22 +61,16 @@ export function CloseDayDialog({ date, shop, triggerRef, onClose }: {
   const [both, setBoth] = useState(false);
   const [note, setNote] = useState("");
   const orders = useDayOrders(date, both ? undefined : shop);
-  const close = useCatalogMutation(slotsService.closeDay);
+  const close = useCatalogMutation(slotsService.closeDay, {
+    onSuccess: () => toast.success("Journée fermée"),
+    onError: failed,
+  });
   const count = orders.data?.length;
 
   function submit(event: FormEvent) {
     event.preventDefault();
     if (!orders.data || close.isPending) return;
-    close.mutate(
-      { date, shop: both ? undefined : shop, note: note.trim() || undefined },
-      {
-        onSuccess: () => {
-          toast.success("Journée fermée");
-          onClose();
-        },
-        onError: failed,
-      },
-    );
+    close.mutate({ date, shop: both ? undefined : shop, note: note.trim() || undefined }, { onSuccess: onClose });
   }
 
   return (
@@ -133,7 +127,7 @@ export function CloseDayDialog({ date, shop, triggerRef, onClose }: {
 export function ClosedDayPanel({ date, shop }: { readonly date: string; readonly shop: Shop }) {
   const [both, setBoth] = useState(false);
   const orders = useDayOrders(date, shop);
-  const reopen = useCatalogMutation(slotsService.reopenDay);
+  const reopen = useCatalogMutation(slotsService.reopenDay, { onError: failed });
   const count = orders.data?.length;
 
   return (
@@ -174,7 +168,7 @@ export function ClosedDayPanel({ date, shop }: { readonly date: string; readonly
           variant="outline"
           className="min-h-11 rounded-full"
           disabled={reopen.isPending}
-          onClick={() => reopen.mutate({ date, shop: both ? undefined : shop }, { onError: failed })}
+          onClick={() => reopen.mutate({ date, shop: both ? undefined : shop })}
         >
           Rouvrir la journée
         </Button>

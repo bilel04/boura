@@ -3,6 +3,7 @@
 import { EmptyState, ListSkeleton, LoadError } from "@/components/shared/LoadState";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
+import { SHOP_LABELS } from "@/components/shared/ShopSelect";
 import { formatHours } from "@/lib/format";
 import { useCatalogMutation, useSlots } from "@/queries/slots";
 import { slotsService } from "@/services/slots";
@@ -54,26 +55,39 @@ function Hours({ start, end, onStart, onEnd }: {
   );
 }
 
-function SlotCard({ slot }: { readonly slot: Slot }) {
-  const [draft, setDraft] = useState<UpdateSlotDto>({});
-  const [hoursOpen, setHoursOpen] = useState(false);
+/** Les saisies non enregistrées, par créneau : elles survivent aux changements de jour et de vue. */
+export type SlotDrafts = Record<string, UpdateSlotDto>;
+
+/** Ne garde que ce qui diffère encore de la valeur connue. */
+function pruned(draft: UpdateSlotDto, known: object) {
+  return Object.fromEntries(
+    Object.entries(draft).filter(([key, value]) => value !== (known as Record<string, unknown>)[key]),
+  ) as UpdateSlotDto;
+}
+
+function SlotCard({ slot, draft = {}, onDraft }: {
+  readonly slot: Slot;
+  readonly draft?: UpdateSlotDto;
+  readonly onDraft: (id: string, update: (draft: UpdateSlotDto) => UpdateSlotDto) => void;
+}) {
+  const [hoursOpen, setHoursOpen] = useState(draft.startTime !== undefined || draft.endTime !== undefined);
   const value = { ...slot, ...draft };
-  const dirty = (Object.keys(draft) as (keyof UpdateSlotDto)[]).some((key) => draft[key] !== slot[key]);
+  const dirty = Object.keys(pruned(draft, slot)).length > 0;
   const hours = formatHours(slot.startTime, slot.endTime);
-  const save = useCatalogMutation((dto: UpdateSlotDto) => slotsService.update(slot.id, dto));
-  const change = (next: UpdateSlotDto) => setDraft((current) => ({ ...current, ...next }));
+  const save = useCatalogMutation((dto: UpdateSlotDto) => slotsService.update(slot.id, dto), {
+    // Ce qui a été retouché pendant l'envoi reste à enregistrer
+    onSuccess: (_, sent) => {
+      onDraft(slot.id, (current) => pruned(current, sent));
+      toast.success("Créneau enregistré");
+    },
+    onError: failed,
+  });
+  const change = (next: UpdateSlotDto) => onDraft(slot.id, (current) => pruned({ ...current, ...next }, slot));
 
   function submit(event: FormEvent) {
     event.preventDefault();
     if (value.endTime <= value.startTime) return;
-    save.mutate(draft, {
-      onSuccess: () => {
-        setDraft({});
-        setHoursOpen(false);
-        toast.success("Créneau enregistré");
-      },
-      onError: failed,
-    });
+    save.mutate(draft, { onSuccess: () => setHoursOpen(false) });
   }
 
   return (
@@ -167,15 +181,22 @@ function NewSlot({ shop, weekday, day, onClose }: {
   );
 }
 
-export function WeekView({ shop, weekday, onWeekday }: {
+export function WeekView({ shop, weekday, onWeekday, drafts, onDraft }: {
   readonly shop: Shop;
   readonly weekday: number;
   readonly onWeekday: (weekday: number) => void;
+  readonly drafts: SlotDrafts;
+  readonly onDraft: (id: string, update: (draft: UpdateSlotDto) => UpdateSlotDto) => void;
 }) {
   const slots = useSlots();
   const [adding, setAdding] = useState(false);
   const day = WEEK.find(([value]) => value === weekday)![2];
   const daySlots = slots.data?.filter((slot) => slot.shop === shop && slot.weekday === weekday);
+  const unsaved = (slots.data ?? []).filter((slot) => Object.keys(pruned(drafts[slot.id] ?? {}, slot)).length > 0);
+  // Un jour par ligne de rappel, avec la boutique quand ce n'est pas celle affichée
+  const pending = [...new Set(unsaved.map((slot) =>
+    `${WEEK.find(([value]) => value === slot.weekday)![2]}${slot.shop === shop ? "" : ` (${SHOP_LABELS[slot.shop]})`}`,
+  ))];
 
   return (
     <div className="grid gap-3">
@@ -195,6 +216,9 @@ export function WeekView({ shop, weekday, onWeekday }: {
           </button>
         ))}
       </div>
+      {pending.length > 0 && (
+        <p role="status" className="text-sm font-medium text-destructive">Non enregistré : {pending.join(", ")}.</p>
+      )}
       <h2 className="font-heading text-lg text-primary">Chaque {day}</h2>
       {slots.isPending && <ListSkeleton label="Chargement des créneaux" />}
       {slots.isError && <LoadError title="Impossible de charger les créneaux" onRetry={() => void slots.refetch()} />}
@@ -203,7 +227,7 @@ export function WeekView({ shop, weekday, onWeekday }: {
       )}
       {daySlots && daySlots.length > 0 && (
         <ul aria-label={`Créneaux du ${day}`} className="grid items-start gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {daySlots.map((slot) => <SlotCard key={slot.id} slot={slot} />)}
+          {daySlots.map((slot) => <SlotCard key={slot.id} slot={slot} draft={drafts[slot.id]} onDraft={onDraft} />)}
         </ul>
       )}
       {daySlots && (adding ? (

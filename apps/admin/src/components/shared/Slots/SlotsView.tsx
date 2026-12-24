@@ -6,7 +6,7 @@ import { shopToday } from "@/lib/format";
 import type { Shop } from "@/types";
 import { useState } from "react";
 import { DayView } from "./DayView";
-import { WeekView } from "./WeekView";
+import { WeekView, type SlotDrafts } from "./WeekView";
 
 const VIEWS = [["day", "Un jour"], ["week", "Semaine type"]] as const;
 
@@ -15,6 +15,7 @@ export function SlotsView() {
   const [shop, setShop] = useState<Shop>("MIDOUN");
   const [date, setDate] = useState(shopToday);
   const [weekday, setWeekday] = useState(1);
+  const [drafts, setDrafts] = useState<SlotDrafts>({});
 
   return (
     <>
@@ -48,7 +49,14 @@ export function SlotsView() {
             }}
           />
         ) : (
-          <WeekView key={shop} shop={shop} weekday={weekday} onWeekday={setWeekday} />
+          <WeekView
+            key={shop}
+            shop={shop}
+            weekday={weekday}
+            onWeekday={setWeekday}
+            drafts={drafts}
+            onDraft={(id, update) => setDrafts((all) => ({ ...all, [id]: update(all[id] ?? {}) }))}
+          />
         )}
       </main>
     </>

@@ -2040,6 +2040,10 @@ try {
     const admin = await openPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
     const writes = [];
     let closed = false;
+    // Pannes et lenteurs commandées par les contrôles de revue
+    const faults = { calendarDelay: 0, refuseDay: false, onlyEvening: false, failJobs: false };
+    let refusals = 0;
+    const pause = delay => new Promise(resolve => setTimeout(resolve, delay));
     const week = [
       { id: "am", shop: "MIDOUN", weekday: 1, startTime: "09:00", endTime: "12:00", capacity: 5, allowsDelivery: true, allowsPickup: true, isActive: true },
     ];
@@ -2054,7 +2058,7 @@ try {
     ];
     let jobs = [{ id: "job", type: "EMAIL", reference: "Confirmation · n° C12", lastError: "Adresse refusée par le serveur", createdAt: "2026-12-09T10:00:00Z", failedAt: "2026-12-09T11:00:00Z" }];
     let payment = { beneficiary: "", rib: "" };
-    await admin.route("**/fixture-api/**", route => {
+    await admin.route("**/fixture-api/**", async route => {
       const { pathname, searchParams } = new URL(route.request().url());
       const method = route.request().method();
       const path = pathname.slice(pathname.indexOf("/fixture-api") + "/fixture-api".length);
@@ -2065,9 +2069,12 @@ try {
           slotId, shop: "MIDOUN", startTime, endTime, taken, capacity: capacities[slotId],
           allowsDelivery: true, allowsPickup: true, exception: capacities[slotId] !== (slotId === "pm" ? 2 : 5), note: slotId === "am" ? "Mariage" : null,
         });
-        return route.fulfill({ json: [{ date: searchParams.get("from"), closed, slots: closed ? [] : [
+        const slots = closed ? [] : [
           slot("am", "09:00", "12:00", 2), slot("noon", "14:00", "18:00", 5), slot("pm", "18:00", "21:00", 3),
-        ] }] });
+        ].filter(({ slotId }) => !faults.onlyEvening || slotId === "pm");
+        const json = [{ date: searchParams.get("from"), closed, slots }];
+        if (faults.calendarDelay) await pause(faults.calendarDelay);
+        return route.fulfill({ json }).catch(() => {});
       }
       if (/^\/admin\/slots\/closures\/[\d-]+\/orders$/.test(path)) return route.fulfill({ json: dayOrders });
       if (path === "/admin/slots/closures") {
@@ -2080,6 +2087,10 @@ try {
       }
       const override = path.match(/^\/admin\/slots\/(\w+)\/days\//);
       if (override) {
+        if (faults.refuseDay) {
+          await pause(600);
+          return route.fulfill({ status: 400, json: { message: `Refus de test ${++refusals}` } });
+        }
         capacities[override[1]] = body.capacity ?? (override[1] === "pm" ? 2 : 5);
         return route.fulfill({ json: {} });
       }
@@ -2105,7 +2116,9 @@ try {
         jobs = [];
         return route.fulfill({ status: 201, json: {} });
       }
-      if (path === "/admin/jobs/failed") return route.fulfill({ json: jobs });
+      if (path === "/admin/jobs/failed") {
+        return faults.failJobs ? route.fulfill({ status: 500, json: { message: "Panne" } }) : route.fulfill({ json: jobs });
+      }
       if (path === "/admin/notifications/count") return route.fulfill({ json: 0 });
       return route.fulfill({ json: [] });
     });
@@ -2135,6 +2148,20 @@ try {
     expect(written().at(-1)).toMatchObject({ method: "PUT", body: { capacity: 6, note: "Mariage" } });
     await noSideways();
     await capture(admin, "c12-creneaux-jour.png", true);
+    // Un refus s’affiche sans attendre la relecture, même si elle traîne
+    faults.refuseDay = true;
+    faults.calendarDelay = 8_000;
+    await more.click();
+    await expect(admin.getByText("Refus de test 1")).toBeVisible({ timeout: 3_000 });
+    // Et il s’affiche encore si l’on a changé de jour avant la réponse
+    faults.calendarDelay = 0;
+    await admin.reload();
+    await more.click();
+    await admin.getByRole("button", { name: "Jour suivant" }).click();
+    await expect(admin.getByText("Refus de test 2")).toBeVisible();
+    faults.refuseDay = false;
+    await admin.getByRole("button", { name: "Jour précédent" }).click();
+    await expect(morning).toBeVisible();
     const count = written().length;
     await admin.getByRole("button", { name: /^Fermer le / }).click();
     const closing = admin.getByRole("dialog", { name: /^Fermer le / });
@@ -2167,6 +2194,17 @@ try {
     await expect(added.getByRole("alert")).toHaveText("La fin doit suivre le début");
     await noSideways();
     await capture(admin, "c12-semaine-type.png", true);
+    // Changer de jour ou de vue ne perd pas une saisie
+    await card.getByRole("button", { name: "Plus de places, 9 h – 12 h" }).click();
+    const unsaved = admin.getByRole("status").filter({ hasText: "Non enregistré : lundi." });
+    await admin.getByRole("button", { name: "Mar", exact: true }).click();
+    await expect(unsaved).toBeVisible();
+    await admin.getByRole("button", { name: "Un jour", exact: true }).click();
+    await admin.getByRole("button", { name: "Semaine type", exact: true }).click();
+    await admin.getByRole("button", { name: "Lun", exact: true }).click();
+    await card.getByRole("button", { name: "Enregistrer ce créneau" }).click();
+    await expect(unsaved).toHaveCount(0);
+    expect(written().at(-1)).toEqual({ method: "PATCH", path: "/admin/slots/am", body: { capacity: 6 } });
 
     // A5 · zones : lecture, volet, désactivation confirmée
     await admin.goto(origin + "/zones");
@@ -2203,7 +2241,12 @@ try {
     await reservationSheet.getByRole("textbox", { name: "Téléphone", exact: true }).fill("+21620000001");
     await reservationSheet.getByRole("button", { name: "Continuer" }).click();
     await reservationSheet.getByRole("group", { name: "Mode de remise" }).getByText("Retrait en boutique", { exact: true }).click();
+    // Tant que le jour n’est pas lu, on n’avance pas
+    faults.calendarDelay = 1_500;
     await reservationSheet.getByRole("group", { name: "Date", exact: true }).locator("label").nth(1).click();
+    await expect(reservationSheet.getByRole("button", { name: "Continuer" })).toBeDisabled({ timeout: 1_000 });
+    await expect(reservationSheet.getByRole("button", { name: "Continuer" })).toBeEnabled();
+    faults.calendarDelay = 0;
     const slotCards = reservationSheet.getByRole("group", { name: "Créneau" });
     const overbook = reservationSheet.getByRole("checkbox", { name: "Dépasser la capacité (gérant)" });
     await slotCards.getByText("9 h – 12 h", { exact: true }).click();
@@ -2224,6 +2267,19 @@ try {
     await expect(reservationSheet.getByText("Journée fermée. Choisissez une autre date.")).toBeVisible();
     await expect(next).toBeDisabled();
     closed = false;
+    // Un créneau retiré par le changement de jour se signale
+    await reservationSheet.getByRole("group", { name: "Date", exact: true }).locator("label").nth(0).click();
+    await slotCards.getByText("9 h – 12 h", { exact: true }).click();
+    faults.onlyEvening = true;
+    await reservationSheet.getByRole("group", { name: "Date", exact: true }).locator("label").nth(1).click();
+    await expect(reservationSheet.getByText("Le créneau choisi n’est pas proposé", { exact: false })).toBeVisible();
+    faults.onlyEvening = false;
+
+    // Une liste illisible ne s’annonce pas « sans échec »
+    faults.failJobs = true;
+    await admin.goto(origin + "/settings");
+    await expect(admin.getByRole("button", { name: /^E-mails non envoyés Liste indisponible/ })).toBeVisible({ timeout: 20_000 });
+    faults.failJobs = false;
 
     // A9 · e-mails en échec en tête, un seul bouton pour toute la page
     await admin.goto(origin + "/settings");
@@ -2253,6 +2309,16 @@ try {
     await capture(admin, "c12-reglages.png", true);
     await admin.getByRole("button", { name: "Relancer · Confirmation · n° C12" }).click();
     await expect(admin.getByText("Tous les e-mails sont partis")).toBeVisible();
+    // Sur ordinateur, le focus va au champ fautif de la section affichée
+    await admin.setViewportSize({ width: 1440, height: 1000 });
+    const sectionsNav = admin.getByRole("navigation", { name: "Sections des réglages" });
+    await sectionsNav.getByRole("button", { name: "Boutique" }).click();
+    const email = admin.getByLabel("E-mail", { exact: true });
+    await email.fill("incomplet");
+    await sectionsNav.getByRole("button", { name: "Catalogue" }).click();
+    await admin.getByLabel("Fenêtre de calcul (jours)").fill("0");
+    await save.click();
+    await expect(email).toBeFocused();
     await admin.close();
   }
 

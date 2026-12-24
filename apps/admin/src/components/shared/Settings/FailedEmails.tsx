@@ -22,7 +22,7 @@ export function FailedEmails() {
           La relance a échoué. Réessayez.
         </p>
       )}
-      {data && !data.length && (
+      {data && !data.length && !isError && (
         <div className="space-y-1">
           <p className="font-medium">Tous les e-mails sont partis</p>
           <p className="text-sm text-muted-foreground">Les envois abandonnés apparaîtront ici.</p>

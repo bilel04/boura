@@ -31,14 +31,22 @@ export const useDayOrders = (date: string, shop?: Shop) =>
 export const useZones = () => useQuery({ queryKey: slotKeys.zones, queryFn: zonesService.list });
 
 /** Une écriture, puis tout ce qui montre des créneaux ou des zones se relit. */
-export function useCatalogMutation<TVariables, TResult>(mutationFn: (variables: TVariables) => Promise<TResult>) {
+export function useCatalogMutation<TVariables, TResult>(
+  mutationFn: (variables: TVariables) => Promise<TResult>,
+  // Ici plutôt qu'à l'appel de `mutate` : ces messages partent même si l'écran a changé
+  callbacks?: { onSuccess?: (result: TResult, variables: TVariables) => void; onError?: (error: Error) => void },
+) {
   const queryClient = useQueryClient();
   return useMutation({
+    ...callbacks,
     mutationFn,
-    // Attendue : un second appui ne part pas d'une valeur périmée
-    onSettled: () =>
-      Promise.all(
+    onSettled: (_result, error) => {
+      const reread = Promise.all(
         [slotKeys.all, slotKeys.zones, deliveryZoneKeys.all].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
-      ),
+      );
+      // Attendue après un succès : un second appui ne part pas d'une valeur périmée.
+      // Un refus, lui, s'affiche sans attendre
+      return error ? undefined : reread;
+    },
   });
 }

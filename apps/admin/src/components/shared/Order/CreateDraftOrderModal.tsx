@@ -171,7 +171,11 @@ function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
   const shop: Shop = picked?.place === place ? picked.shop : (zoneShop ?? "MIDOUN");
   const slotId = values.slotId ?? "";
   const { setValue } = form;
-  const clearSlot = useCallback(() => setValue("slotId", ""), [setValue]);
+  const [droppedSlot, setDroppedSlot] = useState(false);
+  const clearSlot = useCallback(() => {
+    setValue("slotId", "");
+    setDroppedSlot(true);
+  }, [setValue]);
   const overbookKey = `${values.deliveryDate} ${slotId}`;
   const overbook = overbookFor === overbookKey;
   const slot = useReservationSlot({
@@ -182,7 +186,7 @@ function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
     onStale: clearSlot,
   });
   // Un jour fermé, ou un créneau complet sans la case cochée : on ne va pas plus loin
-  const blocked = step === 1 && (slot.closed || (slot.full && !overbook));
+  const blocked = step === 1 && (slot.unread || slot.closed || (slot.full && !overbook));
 
   useEffect(() => {
     if (dateChoice === "custom") form.setFocus("deliveryDate");
@@ -543,8 +547,12 @@ function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                         <ReservationSlots
                           state={slot}
                           value={slotId}
+                          dropped={droppedSlot}
                           overbook={overbook}
-                          onChange={(next) => form.setValue("slotId", next)}
+                          onChange={(next) => {
+                            setDroppedSlot(false);
+                            form.setValue("slotId", next);
+                          }}
                           onOverbook={(checked) => setOverbookFor(checked ? overbookKey : undefined)}
                         />
                       )}

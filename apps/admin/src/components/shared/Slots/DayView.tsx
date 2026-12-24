@@ -15,8 +15,9 @@ import { Stepper } from "./Stepper";
 
 function DaySlot({ slot, date }: { readonly slot: CalendarSlot; readonly date: string }) {
   // La note du jour repart avec la capacité : sans elle, l’API l’effacerait
-  const save = useCatalogMutation((capacity: number) =>
-    slotsService.setDay(slot.slotId, date, { capacity, note: slot.note ?? undefined }),
+  const save = useCatalogMutation(
+    (capacity: number) => slotsService.setDay(slot.slotId, date, { capacity, note: slot.note ?? undefined }),
+    { onSuccess: () => toast.success("Capacité du jour enregistrée"), onError: failed },
   );
   const hours = formatHours(slot.startTime, slot.endTime);
   const taken = `${slot.taken} pris sur ${slot.capacity}`;
@@ -55,9 +56,7 @@ function DaySlot({ slot, date }: { readonly slot: CalendarSlot; readonly date: s
         value={slot.capacity}
         slot={hours}
         busy={save.isPending}
-        onChange={(capacity) =>
-          save.mutate(capacity, { onSuccess: () => toast.success("Capacité du jour enregistrée"), onError: failed })
-        }
+        onChange={(capacity) => save.mutate(capacity)}
       />
     </li>
   );
@@ -98,8 +97,10 @@ export function DayView({ shop, date, onDate, onWeek }: {
   const calendar = useSlotCalendar(date, shop);
   const [closing, setClosing] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
-  const reset = useCatalogMutation((slots: CalendarSlot[]) =>
-    Promise.all(slots.map((slot) => slotsService.setDay(slot.slotId, date, { capacity: null, note: slot.note ?? undefined }))),
+  const reset = useCatalogMutation(
+    (slots: CalendarSlot[]) =>
+      Promise.all(slots.map((slot) => slotsService.setDay(slot.slotId, date, { capacity: null, note: slot.note ?? undefined }))),
+    { onError: failed },
   );
   const day = calendar.data?.[0];
   const exceptions = day?.slots.filter((slot) => slot.exception) ?? [];
@@ -128,7 +129,7 @@ export function DayView({ shop, date, onDate, onWeek }: {
                 variant="link"
                 className="min-h-11"
                 disabled={reset.isPending}
-                onClick={() => reset.mutate(exceptions, { onError: failed })}
+                onClick={() => reset.mutate(exceptions)}
               >
                 Revenir à la semaine type
               </Button>

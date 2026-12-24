@@ -129,7 +129,8 @@ function SettingsForm({
   const updateShop = useUpdateShopInfo();
   const payment = usePaymentDetails();
   const updatePayment = useUpdatePaymentDetails();
-  const failedCount = useFailedJobs().data?.length ?? 0;
+  const failedJobs = useFailedJobs();
+  const failedCount = failedJobs.data?.length ?? 0;
   const [paymentDraft, setPaymentDraft] = useState<Partial<PaymentDetails>>({});
   // Deux états : plusieurs sections ouvertes sur téléphone, une seule à l'écran sur ordinateur
   const [open, setOpen] = useState<SectionId[]>([]);
@@ -216,15 +217,17 @@ function SettingsForm({
     if (!dirty || saving) return;
 
     if (invalid.length) {
+      // Dans l'ordre de l'écran : sur ordinateur, seule la section courante est visible
+      const faulty = sections.map(({ id }) => id).filter((id) => invalid.some((key) => sectionOf(key) === id));
       flushSync(() => {
         // La première section fautive est ajoutée en dernier : c'est elle qui reste affichée
-        [...new Set(invalid.map(sectionOf))].reverse().forEach(show);
+        [...faulty].reverse().forEach(show);
         setFeedback({
           saved: false,
           message: `Rien n’a été enregistré. Corrigez ${invalid.length} champ${invalid.length > 1 ? "s" : ""}.`,
         });
       });
-      formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+      formRef.current?.querySelector<HTMLElement>(`#settings-${faulty[0]} [aria-invalid="true"]`)?.focus();
       return;
     }
 
@@ -300,7 +303,9 @@ function SettingsForm({
     {
       id: "emails",
       title: "E-mails non envoyés",
-      summary: failedCount ? `${failedCount} en échec` : "Aucun échec",
+      summary: failedCount
+        ? `${failedCount} en échec`
+        : failedJobs.isError ? "Liste indisponible" : failedJobs.data ? "Aucun échec" : "Chargement…",
     },
   ];
 
