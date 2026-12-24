@@ -65,6 +65,16 @@ export const dataSourceOptions: DataSourceOptions = {
   logger: 'advanced-console',
 };
 
-// DataSource pour les migrations CLI
-const dataSource = new DataSource(dataSourceOptions);
+// DataSource des migrations : son propre compte quand MIGRATION_DATABASE_URL est donnée,
+// jamais dans l'environnement de l'API
+const migrationUrl = process.env.MIGRATION_DATABASE_URL;
+const dataSource = new DataSource(
+  migrationUrl
+    ? ({
+        ...dataSourceOptions,
+        url: migrationUrl,
+        ssl: databaseSsl({ ...process.env, DATABASE_URL: migrationUrl }),
+      } as DataSourceOptions)
+    : dataSourceOptions,
+);
 export default dataSource;

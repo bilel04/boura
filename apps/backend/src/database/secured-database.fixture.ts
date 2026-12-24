@@ -70,10 +70,11 @@ export async function createSecuredDatabase(serverUrl: string, database: string,
       await withConnection(adminUrl, (db) => db.runMigrations(), migrations((t) => t < SECURE_TIMESTAMP));
       if (seed) await withConnection(adminUrl, seed);
       await withConnection(adminUrl, (db) => db.query(rolesScript()));
-      await withConnection(adminUrl, (db) => db.runMigrations(), migrations());
       for (const role of ['boura_api', 'boura_migrator']) {
         await lock.query(`ALTER ROLE ${role} PASSWORD '${PASSWORD}'`);
       }
+      // Comme en production : la suite passe par le compte migrateur
+      await withConnection(urlFor(serverUrl, database, 'boura_migrator'), (db) => db.runMigrations(), migrations());
     } finally {
       await lock.query('SELECT pg_advisory_unlock(761700)');
       await lock.release();

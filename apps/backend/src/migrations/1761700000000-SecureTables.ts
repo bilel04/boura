@@ -18,11 +18,11 @@ export class SecureTables1761700000000 implements MigrationInterface {
   name = 'SecureTables1761700000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
-    const [{ supabase, api, migrator }]: { supabase: boolean; api: boolean; migrator: boolean }[] = await queryRunner.query(`
+    const [{ supabase, api, migrator }] = (await queryRunner.query(`
       SELECT to_regrole('anon') IS NOT NULL AS supabase,
              to_regrole('boura_api') IS NOT NULL AS api,
              to_regrole('boura_migrator') IS NOT NULL AS migrator
-    `);
+    `)) as { supabase: boolean; api: boolean; migrator: boolean }[];
     // Sans politique, l'API verrait des tables vides, sans aucune erreur
     if (supabase && !api) {
       throw new Error('Rôle boura_api absent : exécuter d’abord scripts/security/roles.sql');
@@ -38,8 +38,15 @@ export class SecureTables1761700000000 implements MigrationInterface {
         FOR exposed IN SELECT rolname FROM pg_roles WHERE rolname IN ('anon', 'authenticated', 'service_role') LOOP
           EXECUTE format('REVOKE ALL ON TABLE %s FROM %I', target, exposed);
         END LOOP;
-        -- Le journal des migrations n'est pas une donnée de l'API
-        IF to_regrole('boura_api') IS NOT NULL AND target IS DISTINCT FROM to_regclass('public.migrations') THEN
+        IF to_regrole('boura_api') IS NULL THEN
+          RETURN;
+        END IF;
+        -- L'API lit le journal des migrations pour ne pas démarrer en retard, sans l'écrire
+        IF target IS NOT DISTINCT FROM to_regclass('public.migrations') THEN
+          EXECUTE format('GRANT SELECT ON TABLE %s TO boura_api', target);
+          EXECUTE format('DROP POLICY IF EXISTS boura_api_all ON %s', target);
+          EXECUTE format('CREATE POLICY boura_api_all ON %s FOR SELECT TO boura_api USING (true)', target);
+        ELSE
           EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE %s TO boura_api', target);
           EXECUTE format('DROP POLICY IF EXISTS boura_api_all ON %s', target);
           EXECUTE format('CREATE POLICY boura_api_all ON %s TO boura_api USING (true) WITH CHECK (true)', target);

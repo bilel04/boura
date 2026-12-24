@@ -76,6 +76,31 @@ describe('SSL de la base : configuration', () => {
   });
 });
 
+describe('SSL de la base : compte des migrations', () => {
+  const load = (MIGRATION_DATABASE_URL: string) => {
+    const environment = process.env;
+    process.env = { ...environment, NODE_ENV: 'production', DB_SSL: 'true', DATABASE_URL: '', MIGRATION_DATABASE_URL };
+    try {
+      let options: unknown;
+      jest.isolateModules(() => {
+        options = jest.requireActual<{ default: { options: unknown } }>('../typeorm.config').default.options;
+      });
+      return options as { url: string; ssl: unknown };
+    } finally {
+      process.env = environment;
+    }
+  };
+
+  it('s’en sert, avec la même vérification du certificat', () => {
+    const url = 'postgresql://m:x@db.example.test:5432/boura';
+    expect(load(url)).toMatchObject({ url, ssl: { rejectUnauthorized: true } });
+  });
+
+  it('refuse les mêmes URL affaiblies', () => {
+    expect(() => load('postgresql://m:x@db.example.test/boura?sslmode=disable')).toThrow(/sslmode/);
+  });
+});
+
 /**
  * Poignée de main réelle de TypeORM et `pg` avec un serveur qui ne sait que répondre
  * « SSL accepté » puis présenter son certificat.

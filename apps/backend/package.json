@@ -20,6 +20,8 @@
     "migration:generate": "npm run typeorm -- migration:generate -d src/typeorm.config.ts",
     "migration:run": "npm run typeorm -- migration:run -d src/typeorm.config.ts",
     "migration:run:prod": "typeorm migration:run -d dist/typeorm.config.js",
+    "migration:deploy": "node dist/database/migrate.js",
+    "migration:verify:prod": "node dist/database/migrate.js --verify",
     "migration:check": "typeorm migration:generate dist/check -d dist/typeorm.config.js --check",
     "migration:revert": "npm run typeorm -- migration:revert -d src/typeorm.config.ts",
     "migration:create": "npm run typeorm -- migration:create",

@@ -7,9 +7,10 @@ services:
     # NODE_ENV=production écarterait les outils de compilation sans --prod=false
     buildCommand: pnpm install --frozen-lockfile --prod=false && pnpm --filter backend build
     healthCheckPath: /api/health
-    # Les migrations passent avant le démarrage : si elles échouent, la nouvelle
-    # version ne démarre pas et l'ancienne reste en service
-    startCommand: pnpm --filter backend migration:run:prod && pnpm --filter backend start:prod
+    # Les migrations se lancent à part (workflow « Migrations production ») : l'API n'a
+    # pas le compte qui modifie le schéma. S'il en manque une, la nouvelle version ne
+    # démarre pas et l'ancienne reste en service
+    startCommand: pnpm --filter backend migration:verify:prod && pnpm --filter backend start:prod
 
     envVars:
       - key: NODE_VERSION

@@ -69,13 +69,24 @@ L'API et les migrations refusent un certificat qu'elles ne peuvent pas vérifier
 2. Lancer [`audit-permissions.sql`](../scripts/security/audit-permissions.sql) et garder le résultat (hors du dépôt).
 3. Dans le SQL Editor de Supabase, exécuter [`roles.sql`](../scripts/security/roles.sql). Sans lui, la migration s'arrête et l'ancienne version reste en service.
 4. Définir les mots de passe avec `psql`, qui ne les envoie pas en clair : `\password boura_api` puis `\password boura_migrator`.
-5. Déployer : la migration active la RLS. L'API utilise encore l'ancienne `DATABASE_URL`, qui continue de fonctionner.
+5. Appliquer les migrations (ci-dessous) : `SecureTables` active la RLS. L'API utilise encore l'ancienne `DATABASE_URL`, qui continue de fonctionner.
+6. Vérifier une commande et l'admin, puis remplacer `DATABASE_URL` dans Render par celle de `boura_api` (pooler : utilisateur `boura_api.<référence du projet>`). Garder l'ancienne tant que la vérification n'est pas refaite.
+
+### Appliquer les migrations
+
+Elles ne passent plus au démarrage de l'API. Une fois, dans GitHub :
+
+- *Settings → Environments* : créer `production`, avec une approbation obligatoire et les seules branches de déploiement autorisées ;
+- y ajouter le secret `MIGRATION_DATABASE_URL` (utilisateur `boura_migrator`) et, au besoin, `RENDER_DEPLOY_HOOK` (Render, *Settings → Deploy Hook*) ;
+- vérifier dans Render que la commande de démarrage est celle de `render.yaml`.
+
+À chaque livraison qui contient une migration : sauvegarder, puis *Actions → Migrations production → Run workflow*. Un déploiement lancé avant échoue sans rien casser, et se relance ensuite.
 
 Toute migration qui crée une table doit ensuite appeler `SELECT boura_secure_table('nom_de_la_table')`.
 
 ## 3. Déploiement, dans cet ordre
 
-1. **Base et API** avec `ORDERING_ENABLED=false`. Les migrations passent avant le démarrage.
+1. **Base et API** avec `ORDERING_ENABLED=false`, les migrations appliquées d'abord (voir ci-dessus).
 2. **Compte admin**, une seule fois, depuis le Shell Render (`ADMIN_EMAIL` doit être une vraie boîte : le mot de passe n'est envoyé que là) :
 
    ```bash

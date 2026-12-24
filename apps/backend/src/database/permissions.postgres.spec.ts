@@ -5,6 +5,7 @@ import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
 import { DataSource, type QueryRunner } from 'typeorm';
 import { SecureTables1761700000000 } from '../migrations/1761700000000-SecureTables';
+import { pendingMigrations } from './migrate';
 import { createSecuredDatabase, migrations, rolesScript, withConnection } from './secured-database.fixture';
 
 const url = process.env.BOURA_TEST_DATABASE_URL;
@@ -67,8 +68,8 @@ postgres('Droits PostgreSQL : ancien schéma sécurisé', () => {
     );
     expect(unprotected).toEqual([]);
     const policies = await owner.query(`SELECT tablename, roles::text FROM pg_policies WHERE schemaname = 'public' ORDER BY 1`);
-    expect(policies.map((p: { tablename: string }) => p.tablename)).toEqual((await tables()).filter((t) => t !== 'migrations'));
-    expect(new Set(policies.map((p: { roles: string }) => p.roles))).toEqual(new Set(['{boura_api}']));
+    expect(policies.map((p: { tablename: string }) => p.tablename)).toEqual(await tables());
+    expect(new Set((policies as { roles: string }[]).map((p) => p.roles))).toEqual(new Set(['{boura_api}']));
   });
 
   it.each(EXPOSED)('ne laisse aucun droit à %s', async (role) => {
@@ -120,7 +121,8 @@ postgres('Droits PostgreSQL : ancien schéma sécurisé', () => {
     'ALTER ROLE boura_api BYPASSRLS',
     'SET ROLE boura_migrator',
     'CREATE POLICY intrus ON users USING (true)',
-    'SELECT * FROM migrations',
+    'DELETE FROM migrations',
+    `INSERT INTO migrations (timestamp, name) VALUES (1, 'x')`,
     `SELECT boura_secure_table('users')`,
   ])('refuse à l’API : %s', async (statement) => {
     await expect(api.query(statement)).rejects.toThrow(/permission denied|must be|not permitted/);
@@ -166,6 +168,16 @@ postgres('Droits PostgreSQL : ancien schéma sécurisé', () => {
       await db.query(rolesScript());
       expect(await db.query(`SELECT email FROM users`)).toEqual([{ email: 'ancien@boura.test' }]);
     });
+  });
+
+  it('dit à l’API, avec son compte, s’il manque une migration', async () => {
+    const options = (classes: (new () => object)[]) => ({ type: 'postgres' as const, url: urls.apiUrl, migrations: classes });
+    expect(await pendingMigrations(options(migrations()))).toEqual([]);
+    class Prochaine1999999999999 {
+      up = () => Promise.resolve();
+      down = () => Promise.resolve();
+    }
+    expect(await pendingMigrations(options([...migrations(), Prochaine1999999999999]))).toEqual(['Prochaine1999999999999']);
   });
 
   it('s’annule et se rejoue', async () => {
