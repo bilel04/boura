@@ -92,7 +92,7 @@ Constatés dans le code, à corriger avant d'ajouter des écrans.
 4. Suivi : consignes et échéance selon le moyen de paiement, saisie et correction du mandat, écrans de fin. « Remis à… » reste masqué jusqu'à C7, le remboursement jusqu'à C8.
 5. Reprendre les couleurs de `globals.css`, avec les bords de champ et les erreurs foncés demandés par la maquette pour le contraste.
 
-*Acceptation :* celle de C5, plus : retrait à Houmt Souk visible dans l'admin ; frais de zone modifiés pendant la saisie signalés avant l'envoi ; recharger puis envoyer ne crée qu'une commande.
+*Acceptation :* celle de la spec, plus : retrait à Houmt Souk visible dans l'admin ; frais de zone modifiés pendant la saisie signalés avant l'envoi ; recharger puis envoyer ne crée qu'une commande.
 
 ### C11 — Fiche commande de l'admin
 
@@ -119,7 +119,7 @@ Pas de changement d'API prévu. *Acceptation :* la pilote de commandes de l'admi
 2. B7 : liste, création, modification, coupure et rétablissement d'un accès.
 3. Après connexion, une fleuriste arrive sur l'atelier. Son menu ne montre rien d'autre.
 
-*Acceptation :* celle de C6, plus : commencer, revenir, recommencer ne sort les tiges qu'une fois ; un accès terminé hier est refusé sur une session encore ouverte ; la réponse de l'atelier est testée champ par champ.
+*Acceptation :* celle de la spec, plus : commencer, revenir, recommencer ne sort les tiges qu'une fois ; un accès terminé hier est refusé sur une session encore ouverte ; la réponse de l'atelier est testée champ par champ.
 
 ### C7 — Tournées et caisse des livreurs
 
@@ -132,7 +132,7 @@ Pas de changement d'API prévu. *Acceptation :* la pilote de commandes de l'admi
 
 *Risque principal :* une remise faite hors ligne sur une commande annulée entre-temps. L'API la refuse, l'écran le dit au livreur et l'admin est alerté. Rien n'est encaissé en silence.
 
-*Acceptation :* celle de C7, dont l'égalité entre journal, caisse et sommes chez les livreurs.
+*Acceptation :* celle de la spec, dont l'égalité entre journal, caisse et sommes chez les livreurs.
 
 ### C8 — Messages au client
 
@@ -141,7 +141,7 @@ Pas de changement d'API prévu. *Acceptation :* la pilote de commandes de l'admi
 3. Bénéficiaire ou RIB vide : le message est bloqué s'il doit contenir des consignes de paiement.
 4. Le suivi affiche le remboursement.
 
-*Acceptation :* celle de C8, plus : le texte WhatsApp ne contient jamais la référence d'un mandat.
+*Acceptation :* celle de la spec, plus : le texte WhatsApp ne contient jamais la référence d'un mandat.
 
 ### C12 — Réglages et page Livraison
 
@@ -162,7 +162,7 @@ La liste de C9 dans la spec, avec deux ajouts : un retrait à Houmt Souk et une 
 | Ordre | Tâche | Contenu | Remarque |
 |---|---|---|---|
 | 1 | V1 Fêtes et précommandes | Capacité, délai et sélection propres à une fête | S'appuie sur les créneaux de C2. À prévoir assez tôt avant la Saint-Valentin, le 14 février |
-| 2 | V2 Messages de contact | Boîte de réception dans l'admin | Aujourd'hui, ils n'arrivent que par e-mail |
+| 2 | V2 Messages de contact | Boîte de réception dans l'admin | Ils sont déjà en base ; aujourd'hui, la boutique ne les lit que par e-mail |
 | 3 | V3 Composer son bouquet | Choix des fleurs par le client | L'API sait déjà enregistrer une composition ; manquent l'écran et ses règles |
 | 4 | V4 Statistiques | Ventes, bouquets, zones, créneaux | Utile après quelques semaines de commandes |
 | 5 | V5 Fiche client | Historique et préférences | Données personnelles : durée de conservation à fixer d'abord |
