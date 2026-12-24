@@ -2,7 +2,7 @@
 
 Mis à jour le 24 décembre 2026. Ce plan réunit les quatre lots d'origine et les maquettes du 23 décembre : il dit ce qui est fait, ce qui reste et dans quel ordre. Le détail d'une tâche reste dans la spec de son lot ; pour C5 à C9, ce plan s'y ajoute et l'emporte en cas d'écart.
 
-Sources : specs [lot 1](spec-lot1-mise-en-ligne.md), [lot 2](spec-lot2-socle.md) et [lot 3](spec-lot3-commande.md) ; planches LS0 à LS8 du canvas « Boura Admin » et leurs cinq documents, comparés au code de `feat/lot3-c4`.
+Sources : specs [lot 1](spec-lot1-mise-en-ligne.md), [lot 2](spec-lot2-socle.md) et [lot 3](spec-lot3-commande.md) ; planches LS0 à LS8 du canvas « Boura Admin » et leurs cinq documents, comparés au code de C4.
 
 ## 1. Vue d'ensemble
 
@@ -10,7 +10,7 @@ Sources : specs [lot 1](spec-lot1-mise-en-ligne.md), [lot 2](spec-lot2-socle.md)
 |---|---|---|
 | 1. Mettre la vitrine en ligne | T1 à T10 | Code fusionné. Reste la mise en ligne elle-même, selon [mise-en-ligne.md](mise-en-ligne.md) |
 | 2. Refaire le socle | S1 à S7 | Terminé |
-| 3. Refaire la commande, puis l'ouvrir | C1 à C13 | **En cours** : C1 à C3 fusionnées, C4 en pull request, neuf tâches à faire |
+| 3. Refaire la commande, puis l'ouvrir | C1 à C13 | **En cours** : C1 à C4 fusionnées, neuf tâches à faire |
 | 4. Développer les ventes | V1 à V7 | À faire, ni spec ni maquette |
 
 **Attention aux numéros.** Claude Design a rangé ses maquettes en « lots 1 à 5 ». Ce ne sont pas ceux du projet : ces cinq groupes entrent tous dans le **lot 3**.
@@ -21,7 +21,7 @@ C5 à C9 viennent de la spec. C10 à C12 viennent des maquettes et des vérifica
 
 | Ordre | Tâche | Contenu | Maquettes (groupe Claude Design) | Taille | Dépend de |
 |---|---|---|---|---|---|
-| 1 | C10 | Correctifs préalables | — | Petite | C4 fusionnée |
+| 1 | C10 | Correctifs préalables | — | Petite | — |
 | 2 | C13 | Deux boutiques : créneaux, zones, caisses | aucune | Moyenne | C10 |
 | 3 | C5 | Tunnel de commande et suivi | B1, B2 (1) | Grande | C13 |
 | 4 | C11 | Fiche commande de l'admin | A1, A2, A3, A7, A8 (4) | Moyenne | C13 |
