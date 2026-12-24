@@ -1,6 +1,6 @@
 import { paymentDueAt } from '../payments/payment-due';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { Between, DataSource, EntityManager, In } from 'typeorm';
+import { Between, DataSource, EntityManager, In, QueryFailedError } from 'typeorm';
 import { Bouquet } from '../bouquets/entities/bouquet.entity';
 import { shopDay } from '../common/shop-day';
 import { DeliveryType } from '../orders/entities/order.entity';
@@ -58,6 +58,11 @@ const view = (slot: DeliverySlot): SlotDto => ({
  * Créneaux et places. Les places prises se calculent depuis les commandes non
  * annulées : il n'y a aucun compteur à tenir à jour.
  */
+/** L'index unique tranche, y compris entre deux demandes simultanées. */
+const isDuplicateSlot = (error: unknown) =>
+  error instanceof QueryFailedError &&
+  (error.driverError as { constraint?: string }).constraint === 'UQ_delivery_slots_active_hours';
+
 @Injectable()
 export class SlotsService {
   constructor(
@@ -164,7 +169,9 @@ export class SlotsService {
 
   async create(dto: CreateSlotDto): Promise<SlotDto> {
     this.assertOrder(dto.startTime, dto.endTime);
-    const slot = await this.dataSource.manager.save(DeliverySlot, this.dataSource.manager.create(DeliverySlot, dto));
+    const slot = await this.unlessDuplicate(
+      this.dataSource.manager.save(DeliverySlot, this.dataSource.manager.create(DeliverySlot, dto)),
+    );
     return view(await this.find(slot.id));
   }
 
@@ -173,7 +180,9 @@ export class SlotsService {
     const slot = await this.find(id);
     this.assertOrder(dto.startTime ?? slot.startTime, dto.endTime ?? slot.endTime);
     const changes = Object.fromEntries(Object.entries(dto).filter(([, value]) => value !== undefined));
-    if (Object.keys(changes).length) await this.dataSource.manager.update(DeliverySlot, id, changes);
+    if (Object.keys(changes).length) {
+      await this.unlessDuplicate(this.dataSource.manager.update(DeliverySlot, id, changes));
+    }
     return view(await this.find(id));
   }
 
@@ -275,6 +284,15 @@ export class SlotsService {
     const slot = await this.dataSource.manager.findOne(DeliverySlot, { where: { id } });
     if (!slot) throw new NotFoundException('Créneau introuvable');
     return slot;
+  }
+
+  private async unlessDuplicate<T>(write: Promise<T>): Promise<T> {
+    try {
+      return await write;
+    } catch (error) {
+      if (isDuplicateSlot(error)) throw new ConflictException('Un créneau actif existe déjà ce jour à ces heures');
+      throw error;
+    }
   }
 
   private assertOrder(start: string, end: string): void {

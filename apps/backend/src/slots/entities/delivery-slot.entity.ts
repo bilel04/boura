@@ -1,7 +1,8 @@
-import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+import { Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 
 /** La semaine type : un créneau par jour de semaine. */
 @Entity('delivery_slots')
+@Index('UQ_delivery_slots_active_hours', ['weekday', 'startTime', 'endTime'], { unique: true, where: '"is_active"' })
 export class DeliverySlot {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
