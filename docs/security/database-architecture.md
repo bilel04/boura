@@ -32,9 +32,23 @@ La Data API (PostgREST, GraphQL), Supabase Auth, Realtime et les RPC ne sont pas
 
 Les droits des futurs objets dépendent de leur créateur (`ALTER DEFAULT PRIVILEGES`) : `roles.sql` les règle pour `postgres` et pour `boura_migrator`. Un objet créé par un autre rôle (`supabase_admin`) n'est pas couvert.
 
+### Journal des migrations
+
+`boura_api` n'a que `SELECT` sur `public.migrations` : il y vérifie au démarrage qu'il ne manque aucune migration. Seul `boura_migrator` y écrit.
+
+Deux protections différentes, à ne pas confondre : le **privilège SQL** (`GRANT`) dit quelles opérations un rôle peut tenter sur la table ; la **politique RLS** dit quelles lignes elles touchent. Ici la RLS bloquait déjà les écritures, mais le privilège restait accordé : une politique élargie par erreur les aurait rouvertes.
+
+**Écart corrigé** par `RestrictMigrationsJournal1761850000000` : sur une base neuve, le migrateur crée le journal, qui recevait les droits par défaut posés par `roles.sql` (`SELECT, INSERT, UPDATE, DELETE` pour `boura_api`). `boura_secure_table` ajoutait `SELECT` sans rien retirer. La fonction retire désormais tout avant de rendre la lecture, à chaque appel, donc aussi quand `roles.sql` est rejoué.
+
+Contrôle après déploiement : [`verify-journal.sql`](../../scripts/security/verify-journal.sql) dans le SQL Editor. Attendu : la dernière migration est celle du dernier fichier de `migrations/` ; `SELECT` seul pour `boura_api` et `boura_backup` ; aucun droit pour `anon`, `authenticated`, `service_role` ; toutes les tables avec RLS, chacune avec deux politiques (une pour l'API, une pour la sauvegarde) ; 4 types MIME sur chaque bucket.
+
+**Retour arrière** : le `down()` de cette migration est volontairement vide, pour ne pas rendre l'écriture à l'API. Redéployer la version précédente suffit : elle démarre avec une migration de plus en base et n'écrit pas dans le journal.
+
+**Non traité** : `boura_api` garde `USAGE, SELECT` sur `migrations_id_seq` (droits par défaut des séquences). Sans droit d'insertion, il ne peut que consommer des numéros. Le retirer serait un durcissement de plus, à essayer d'abord.
+
 ## RLS
 
-- Activée sur les 25 tables, avec deux politiques par table : `boura_api_all`, réservée à `boura_api`, et `boura_backup_read`, en lecture, à `boura_backup` ; aucune pour `PUBLIC`.
+- Activée sur toutes les tables, avec deux politiques par table : `boura_api_all`, réservée à `boura_api`, et `boura_backup_read`, en lecture, à `boura_backup` ; aucune pour `PUBLIC`.
 - `USING (true)` : ce n'est **pas** une isolation entre clients. `auth.uid()` n'a pas de sens ici, les connexions de TypeORM ne portent pas l'identité du visiteur.
 - Pas de `FORCE ROW LEVEL SECURITY` : le propriétaire (migrations, restauration) doit voir toutes les lignes, et les deux autres comptes ne sont pas propriétaires.
 - Compatible avec les transactions et le pooler : aucune variable de session n'est utilisée.

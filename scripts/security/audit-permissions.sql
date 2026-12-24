@@ -88,15 +88,24 @@ report (section, object, detail) AS (
   SELECT '11 extension', e.extname, 'schéma ' || n.nspname
   FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace
   UNION ALL
-  -- Une requête construite à la volée : le script reste valable hors de Supabase
+  -- Une requête construite à la volée : le script reste valable hors de Supabase.
+  -- La liste des types est mise en texte avant le passage en XML, qui l'éclaterait en
+  -- éléments ; « illisible » signale une lecture ratée, jamais une absence de restriction
   SELECT '12 bucket', (xpath('/row/id/text()', b))[1]::text,
-         'public=' || (xpath('/row/public/text()', b))[1]::text
-         || ' | taille max=' || COALESCE((xpath('/row/file_size_limit/text()', b))[1]::text, 'aucune')
-         || ' | types=' || COALESCE((xpath('/row/allowed_mime_types/text()', b))[1]::text, 'tous')
+         'public=' || COALESCE((xpath('/row/public/text()', b))[1]::text, 'illisible')
+         || ' | taille max=' || COALESCE((xpath('/row/max_size/text()', b))[1]::text, 'illisible')
+         || ' | types=' || COALESCE((xpath('/row/mime_types/text()', b))[1]::text, 'illisible')
   FROM unnest(xpath('/table/row', query_to_xml(
          CASE WHEN to_regclass('storage.buckets') IS NULL
               THEN 'SELECT 1 AS id WHERE false'
-              ELSE 'SELECT id, public, file_size_limit, allowed_mime_types FROM storage.buckets' END,
+              ELSE $q$
+                SELECT id, public, COALESCE(file_size_limit::text, 'aucune') AS max_size,
+                       CASE WHEN allowed_mime_types IS NULL THEN 'tous'
+                            WHEN cardinality(allowed_mime_types) = 0 THEN 'liste vide (à vérifier)'
+                            ELSE (SELECT string_agg(t, ',' ORDER BY t COLLATE "C") FROM unnest(allowed_mime_types) AS t)
+                       END AS mime_types
+                FROM storage.buckets
+              $q$ END,
          false, false, ''))) AS b
 )
 SELECT section, object, detail FROM report ORDER BY section, object, detail;

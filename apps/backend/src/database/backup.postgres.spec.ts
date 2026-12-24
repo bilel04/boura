@@ -148,6 +148,13 @@ postgres('Sauvegarde chiffrée et restauration', () => {
            WHERE has_function_privilege(r, 'public.boura_secure_table(regclass)', 'EXECUTE')`,
         ),
       ).toEqual([]);
+      // La sauvegarde ne porte aucun droit (--no-privileges) : roles.sql, rejoué par restore.sh, les repose
+      expect(
+        await db.query(
+          `SELECT p AS privilege FROM unnest(ARRAY['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE']) p
+           WHERE has_table_privilege('boura_api', 'public.migrations', p)`,
+        ),
+      ).toEqual([{ privilege: 'SELECT' }]);
     });
   }, 60000);
 

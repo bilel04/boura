@@ -44,6 +44,13 @@ Certitude : **C** confirmé dans le code ou par essai, **H** hypothèse, **V** �
 
 Restent : durées de conservation des commandes et des messages de contact, à décider.
 
+## Audit de la production après le premier déploiement
+
+Deux écarts, corrigés ; le résultat brut de l'audit n'est pas versionné.
+
+- **Droits trop larges sur le journal des migrations** : voir [architecture](database-architecture.md#journal-des-migrations). Les tests ne le voyaient pas : leur base « neuve » avait un journal créé par l'administrateur.
+- **Rapport Storage faux** : « types=tous » pour des buckets limités à quatre types. La liste passait en XML élément par élément et sa lecture, vide, était remplacée par « tous ». Le rapport la met maintenant en texte ; « illisible » signale une lecture ratée. La configuration des buckets était correcte.
+
 ## À vérifier dans Supabase et Railway
 
 Voir la [liste de contrôle](supabase-production-checklist.md). En premier : résultat de `audit-permissions.sql`, Data API, plan, politiques des buckets, branche et commandes du service Railway.

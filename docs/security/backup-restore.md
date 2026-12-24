@@ -49,6 +49,8 @@ PGSSLMODE=disable RESTORE_DATABASE_URL=postgresql://postgres@localhost:5432/bour
 
 Le script contrôle l'empreinte, refuse une base non vide, recrée rôles, droits et RLS, puis affiche les lignes par table. Vérifier qu'elles sont plausibles, puis supprimer la base d'essai : elle contient des données clients.
 
+**Sauvegarde antérieure à `RestrictMigrationsJournal`** : les droits ne sont pas dans la sauvegarde, `roles.sql` les repose et l'API n'a que la lecture du journal. La fonction `boura_secure_table` et la liste des migrations restaurées sont en revanche les anciennes : lancer `migration:deploy` après la restauration, puis [`verify-journal.sql`](../../scripts/security/verify-journal.sql).
+
 ## Restaurer les photos
 
 ```bash
