@@ -5,6 +5,7 @@ import { Setting } from '../settings/entities/setting.entity';
 import type { PaymentDetailsDto, UpdatePaymentDetailsDto } from './dto/payment-details.dto';
 
 const KEYS = { beneficiary: 'payment.beneficiary', rib: 'payment.rib' } as const;
+const MANDATE = 'payment.mandate';
 
 /** Où envoyer l'argent. Un champ vide retire le moyen de paiement du site. */
 @Injectable()
@@ -15,9 +16,13 @@ export class PaymentDetailsService {
   ) {}
 
   async get(): Promise<PaymentDetailsDto> {
-    const rows = await this.settings.find({ where: { key: In(Object.values(KEYS)) } });
+    const rows = await this.settings.find({ where: { key: In([...Object.values(KEYS), MANDATE]) } });
     const stored = new Map(rows.map((row) => [row.key, row.value.trim()]));
-    return { beneficiary: stored.get(KEYS.beneficiary) ?? '', rib: stored.get(KEYS.rib) ?? '' };
+    return {
+      beneficiary: stored.get(KEYS.beneficiary) ?? '',
+      rib: stored.get(KEYS.rib) ?? '',
+      mandate: stored.get(MANDATE) === 'true',
+    };
   }
 
   /** Écrit les champs présents ; `null` ou vide efface. */
@@ -29,6 +34,7 @@ export class PaymentDetailsService {
       if (!clean) await this.settings.delete({ key });
       else await this.settings.upsert({ key, value: clean }, ['key']);
     }
+    if (dto.mandate !== undefined) await this.settings.upsert({ key: MANDATE, value: String(dto.mandate) }, ['key']);
     return this.get();
   }
 }

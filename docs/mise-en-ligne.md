@@ -107,6 +107,44 @@ node scripts/recette.mjs https://api.boura.tn/api https://boura.tn https://admin
 - [ ] Fiche contrôlée avec l'outil de test des résultats enrichis de Google ; plan du site envoyé à la Search Console.
 - [ ] Comptes de test absents, textes légaux relus ([spec-conformite-legale-rgpd.md](spec-conformite-legale-rgpd.md) § 8).
 
+## Ouverture de la commande (lot 3, C9)
+
+### Avant la bascule
+
+- [ ] Migrations jouées en production, `1761800000000-CancelReason` comprise, après une sauvegarde.
+- [ ] Restauration d'une sauvegarde essayée ([backup-restore.md](security/backup-restore.md)).
+- [ ] Créneaux, capacités, zones et tarifs réels saisis pour Midoun.
+- [ ] Houmt Souk : adresse, téléphone, horaires, zones et créneaux, ou boutique laissée décochée.
+- [ ] Bénéficiaire et RIB saisis, ou laissés vides : virement et mandat ne sont alors pas proposés.
+- [ ] Accord écrit de Western Union et MoneyGram (DC6). Sans lui, laisser décochée la case « Proposer le mandat » (Réglages) : le virement reste proposé.
+- [ ] CGV et politique de confidentialité relues par un juriste ; mentions « à compléter » de l'article 1 remplies.
+- [ ] Un e-mail de chaque sorte reçu depuis Resend.
+- [ ] Carte 8,5 × 5,5 cm et fiche d'atelier imprimées sur la vraie imprimante, écran essayé sur la vraie tablette.
+
+### Recette en production, avec de vraies personnes
+
+- [ ] Cadeau payé d'avance, de la commande à « Remis à… ».
+- [ ] Retrait payé en boutique, à Midoun puis à Houmt Souk.
+- [ ] Livraison à soi-même, payée au livreur, puis remise de caisse.
+- [ ] Les deux caisses pointées.
+- [ ] Annulation d'une commande payée et remboursement le lendemain.
+- [ ] Commande non payée, expirée, place rendue.
+- [ ] Créneau rempli par téléphone, affiché complet sur le site.
+- [ ] Une journée complète dans chaque atelier.
+
+### Bascule
+
+1. Sauvegarder la base.
+2. Railway : `ORDERING_ENABLED=true`.
+3. Netlify, site client : `NEXT_PUBLIC_ORDERING_ENABLED=true`, puis **recompiler** (la valeur est lue à la compilation).
+4. `node scripts/recette.mjs <API> <SITE> <ADMIN> --ouvert`, puis une commande réelle.
+
+Commencer avec une petite capacité par créneau et l'augmenter après une semaine.
+
+### Refermer la commande
+
+Remettre les deux variables à `false` et recompiler le site. Le panier et le paiement se ferment ; le suivi, la référence d'un mandat, l'atelier, la tournée et l'admin continuent de fonctionner pour les commandes en cours.
+
 ## 5. Surveillance et retour arrière
 
 - Surveiller `https://<api>/api/health` avec une alerte par e-mail.
@@ -150,7 +188,7 @@ Pour une installation qui tournait avec les jetons :
 
 - Jouer la migration `AddPrepayment` après une sauvegarde : elle ne fait qu'ajouter. Le statut `AWAITING_PAYMENT` ne peut pas être retiré ensuite.
 - Déployer l'API, puis l'admin et le site.
-- Dans l'admin, « Réglages » : saisir le bénéficiaire, le RIB et le délai de paiement (48 h par défaut). Sans ces champs, virement et mandat ne sont pas proposés.
+- Dans l'admin, « Réglages » : saisir le bénéficiaire, le RIB et le délai de paiement (48 h par défaut). Sans ces champs, virement et mandat ne sont pas proposés. Le mandat demande en plus sa case à cocher (C9).
 - Le site ne propose pas encore ces moyens de paiement (C5), et sa page de suivi ne permet pas encore de saisir la référence d'un mandat : ne pas les activer avant.
 - DC6 : obtenir l'accord écrit de Western Union et MoneyGram avant de proposer le mandat.
 

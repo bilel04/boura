@@ -1,9 +1,11 @@
 // Contrôles de mise en ligne qui ne modifient rien (voir docs/mise-en-ligne.md).
 //
-//   node scripts/recette.mjs <API> <SITE> <ADMIN>
+//   node scripts/recette.mjs <API> <SITE> <ADMIN> [--ouvert]
+//   --ouvert : après la bascule, la commande doit être acceptée et non plus refusée
 //   node scripts/recette.mjs https://api.boura.tn/api https://boura.tn https://admin.boura.tn
 
-const [api, site, admin] = process.argv.slice(2).map((url) => url?.replace(/\/+$/, ""));
+const open = process.argv.includes("--ouvert");
+const [api, site, admin] = process.argv.slice(2).filter((arg) => arg !== "--ouvert").map((url) => url?.replace(/\/+$/, ""));
 if (!api || !site || !admin) {
   console.error("Usage : node scripts/recette.mjs <API> <SITE> <ADMIN>");
   process.exit(2);
@@ -61,10 +63,11 @@ for (const [method, path] of [
   );
 }
 
-await check("commande en ligne fermée", async () =>
+// Corps vide : ouverte, l'API répond 400 et n'écrit rien
+await check(open ? "commande en ligne ouverte" : "commande en ligne fermée", async () =>
   expectStatus(
     await call(`${api}/orders`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }),
-    503,
+    open ? 400 : 503,
   ),
 );
 

@@ -1,9 +1,12 @@
 import { DATE_PATTERN } from '../../slots/dto/slot.dto';
-import { IsOptional, IsString, MaxLength, IsUUID, Matches } from 'class-validator';
+import { IsBoolean, IsOptional, IsString, MaxLength, IsUUID, Matches } from 'class-validator';
 
 export class PaymentDetailsDto {
   beneficiary!: string;
   rib!: string;
+
+  /** Proposer le mandat : à activer seulement avec l'accord des agences. */
+  mandate!: boolean;
 }
 
 export class UpdatePaymentDetailsDto {
@@ -16,6 +19,10 @@ export class UpdatePaymentDetailsDto {
   @IsString()
   @MaxLength(60)
   rib?: string | null;
+
+  @IsOptional()
+  @IsBoolean()
+  mandate?: boolean;
 }
 
 /** Ce que le site peut proposer en plus des espèces et du paiement en boutique. */

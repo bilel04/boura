@@ -13,7 +13,7 @@ export function PaymentDetailsFields({ details, draft, failed, onRetry, onChange
   readonly draft: Partial<PaymentDetails>;
   readonly failed: boolean;
   readonly onRetry: () => void;
-  readonly onChange: (key: keyof PaymentDetails, value: string) => void;
+  readonly onChange: <K extends keyof PaymentDetails>(key: K, value: PaymentDetails[K]) => void;
 }) {
   return (
     <>
@@ -41,6 +41,19 @@ export function PaymentDetailsFields({ details, draft, failed, onRetry, onChange
           </div>
         ))}
       </div>
+      <label className="flex min-h-11 items-center gap-2 font-medium">
+        <input
+          type="checkbox"
+          disabled={!details}
+          checked={draft.mandate ?? details?.mandate ?? false}
+          onChange={(event) => onChange("mandate", event.target.checked)}
+          aria-describedby="payment-mandate-help"
+        />
+        Proposer le mandat Western Union ou MoneyGram
+      </label>
+      <p id="payment-mandate-help" className="text-sm text-muted-foreground">
+        À cocher seulement avec l’accord écrit des agences.
+      </p>
     </>
   );
 }

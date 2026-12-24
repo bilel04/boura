@@ -534,13 +534,22 @@ test.describe("ordering open", () => {
 test.describe("ordering closed", () => {
   test.skip(ORDERING_OPEN, "ordering is open in this run");
 
-  for (const path of ["/panier", "/checkout", "/order-verify", "/order-confirmation/BOU-1"]) {
+  for (const path of ["/panier", "/checkout"]) {
     test(`${path} redirects to the announcement`, async ({ page }) => {
       await page.goto(path);
 
       await expect(page).toHaveURL(/\/commande-en-ligne$/);
     });
   }
+
+  // Orders already placed keep their tracking once ordering is closed again
+  test("the tracking pages stay reachable", async ({ page }) => {
+    await page.goto("/order-verify");
+    await expect(page.getByRole("heading", { level: 1, name: "Vérifier ma commande" })).toBeVisible();
+
+    await page.goto("/order-confirmation/BOU-1");
+    await expect(page).toHaveURL(/\/order-confirmation\/BOU-1/);
+  });
 
   test("header has no cart and no order tracking", async ({ page }) => {
     await page.goto("/cgv");
