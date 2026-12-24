@@ -9,7 +9,7 @@ import { shopDay } from '../common/shop-day';
 import { DeliveryType } from '../orders/entities/order.entity';
 import { SettingsService } from '../settings/settings.service';
 import type { AvailabilityQueryDto, CreateSlotDto, SetSlotDayDto, SlotRangeDto, UpdateSlotDto } from './dto/slot.dto';
-import type { AvailableSlotDto, CalendarDayDto, ClosedDayDto, SlotDto, WeekSlotDto } from './dto/slot.response.dto';
+import type { AvailableSlotDto, CalendarDayDto, ClosedDayDto, ClosedDayOrderDto, SlotDto, WeekSlotDto } from './dto/slot.response.dto';
 import { ClosedDate } from './entities/closed-date.entity';
 import { DeliverySlot } from './entities/delivery-slot.entity';
 import { SlotDay } from './entities/slot-day.entity';
@@ -251,26 +251,32 @@ export class SlotsService {
         [date, weekdayOf(date), shops],
       );
       await manager.save(ClosedDate, shops.map((one) => ({ date, shop: one, note: note || null })));
-      const orders = await manager.query<
-        { id: string; order_number: string; customer_name: string; customer_phone: string; shop: Shop; delivery_time: string | null }[]
-      >(
-        `SELECT id, order_number, customer_name, customer_phone, shop, delivery_time FROM orders
-         WHERE delivery_date = $1 AND shop = ANY($2) AND status NOT IN ('CANCELLED', 'DELIVERED')
-         ORDER BY delivery_time NULLS LAST, created_at`,
-        [date, shops],
-      );
-      return {
-        date,
-        orders: orders.map((order) => ({
-          id: order.id,
-          orderNumber: order.order_number,
-          customerName: order.customer_name,
-          customerPhone: order.customer_phone,
-          shop: order.shop,
-          startTime: order.delivery_time && toHourMinute(order.delivery_time),
-        })),
-      };
+      return { date, orders: await this.ordersOn(manager, date, shops) };
     });
+  }
+
+  /** Les commandes qu'une fermeture laisse à prévenir ou déplacer. Lecture seule : sert aussi avant de fermer. */
+  dayOrders(date: string, shop?: Shop): Promise<ClosedDayOrderDto[]> {
+    return this.ordersOn(this.dataSource.manager, date, shop ? [shop] : SHOPS);
+  }
+
+  private async ordersOn(manager: EntityManager, date: string, shops: readonly Shop[]): Promise<ClosedDayOrderDto[]> {
+    const orders = await manager.query<
+      { id: string; order_number: string; customer_name: string; customer_phone: string; shop: Shop; delivery_time: string | null }[]
+    >(
+      `SELECT id, order_number, customer_name, customer_phone, shop, delivery_time FROM orders
+       WHERE delivery_date = $1 AND shop = ANY($2) AND status NOT IN ('CANCELLED', 'DELIVERED')
+       ORDER BY delivery_time NULLS LAST, created_at`,
+      [date, shops],
+    );
+    return orders.map((order) => ({
+      id: order.id,
+      orderNumber: order.order_number,
+      customerName: order.customer_name,
+      customerPhone: order.customer_phone,
+      shop: order.shop,
+      startTime: order.delivery_time && toHourMinute(order.delivery_time),
+    }));
   }
 
   async reopenDay(date: string, shop?: Shop): Promise<void> {
