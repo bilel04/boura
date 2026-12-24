@@ -1,12 +1,16 @@
 import type { PublicOrderDto } from './dto/order.response.dto';
 import type { Order } from './entities/order.entity';
+import type { Delivery } from '../deliveries/entities/delivery.entity';
 
 /**
  * Ce que le client voit de sa commande, champ par champ : les notes, l'auteur et
  * l'historique restent au back-office, comme toute colonne ajoutée plus tard.
  */
-export function toPublicOrder(order: Order): PublicOrderDto {
+export function toPublicOrder(order: Order, delivery?: Delivery | null): PublicOrderDto {
   return {
+    ...(delivery?.deliveredTo && delivery.closedAt
+      ? { handedOver: { to: delivery.deliveredTo, at: delivery.closedAt } }
+      : {}),
     id: order.id,
     orderNumber: order.orderNumber,
     verificationToken: order.verificationToken,

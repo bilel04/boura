@@ -10,6 +10,8 @@ const mockOrderPaymentsRepo = { createQueryBuilder: jest.fn() };
 function makeQb(rows: unknown[]) {
   const qb = {
     innerJoinAndSelect: jest.fn().mockReturnThis(),
+    leftJoin: jest.fn().mockReturnThis(),
+    addSelect: jest.fn().mockReturnThis(),
     where: jest.fn().mockReturnThis(),
     andWhere: jest.fn().mockReturnThis(),
     orderBy: jest.fn().mockReturnThis(),
@@ -31,7 +33,14 @@ describe('CashJournalService', () => {
       providers: [
         CashJournalService,
         { provide: getRepositoryToken(OrderPayment), useValue: mockOrderPaymentsRepo },
-        { provide: getRepositoryToken(OrderRefund), useValue: { createQueryBuilder: () => makeQb([]) } },
+        {
+          provide: getRepositoryToken(OrderRefund),
+          useValue: {
+            createQueryBuilder: () => makeQb([]),
+            // Ni remise de caisse ni argent chez un livreur ce jour-là
+            manager: { createQueryBuilder: () => makeQb([]), query: () => Promise.resolve([{ total: '0' }]) },
+          },
+        },
       ],
     }).compile();
     service = module.get(CashJournalService);

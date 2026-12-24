@@ -14,11 +14,14 @@ import { SettingsModule } from '../settings/settings.module';
 import { OrderPaymentLinkController, OrderTransfersController } from './transfers.controller';
 import { TransfersService } from './transfers.service';
 import { PaymentsService } from './payments.service';
+import { CashHandover } from './entities/cash-handover.entity';
+import { HandoversController } from './handovers.controller';
+import { HandoversService } from './handovers.service';
 
 @Module({
-  imports: [NotificationsModule, SettingsModule, TypeOrmModule.forFeature([OrderPayment, OrderRefund, Order, MoneyTransfer, Setting])],
-  controllers: [OrderPaymentsController, OrderRefundsController, PaymentOptionsController, PaymentDetailsController, OrderPaymentLinkController, OrderTransfersController],
-  providers: [PaymentsService, CashJournalService, PaymentDetailsService, TransfersService],
+  imports: [NotificationsModule, SettingsModule, TypeOrmModule.forFeature([OrderPayment, OrderRefund, Order, MoneyTransfer, Setting, CashHandover])],
+  controllers: [OrderPaymentsController, OrderRefundsController, PaymentOptionsController, PaymentDetailsController, OrderPaymentLinkController, OrderTransfersController, HandoversController],
+  providers: [PaymentsService, CashJournalService, PaymentDetailsService, TransfersService, HandoversService],
   exports: [PaymentsService, CashJournalService, PaymentDetailsService],
 })
 export class PaymentsModule {}

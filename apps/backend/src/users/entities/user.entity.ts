@@ -12,6 +12,8 @@ import { shopDay } from '../../common/shop-day';
 export enum Role {
   ADMIN = 'ADMIN',
   FLEURISTE = 'FLEURISTE',
+  /** Livreur, de l'équipe ou extérieur : sa tournée du jour, et rien d'autre. */
+  COURIER = 'COURIER',
 }
 
 @Entity('users')

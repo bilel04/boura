@@ -147,6 +147,7 @@ describe('OrderLifecycleService', () => {
             findOne: mockOrdersRepo.findOne,
             update: mockOrdersRepo.update,
             find: jest.fn().mockResolvedValue([]),
+            delete: jest.fn().mockResolvedValue(undefined),
             count: jest.fn().mockResolvedValue(1),
             query: jest.fn().mockResolvedValue(undefined),
             insert: jest.fn().mockResolvedValue(undefined),

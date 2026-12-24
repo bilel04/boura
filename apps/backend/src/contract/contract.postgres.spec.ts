@@ -345,6 +345,63 @@ postgres('Contrat : réponses réelles sur PostgreSQL', () => {
     await call('PATCH', '/admin/orders/{id}/workshop-note', { params: { id: online.id }, body: { note: 'Sans ruban' } });
     await call('GET', '/admin/workshop', { query: `?date=${deliveryDate}` });
 
+    // ── Tournées et caisse des livreurs ──
+    const courier = await call('POST', '/admin/users', {
+      body: { email: 'livreur@boura.test', password: 'Motdepasse-12!', name: 'Karim', role: 'COURIER' },
+    });
+    await app.get(DataSource).query(`UPDATE users SET must_change_password = false WHERE id = $1`, [courier.id]);
+    const today = shopDay();
+    const parcels: Json[] = [];
+    for (const email of ['porte@boura.test', 'absent@boura.test']) {
+      const parcel = await call('POST', '/admin/orders/draft', {
+        body: { ...customer, customerEmail: email, deliveryDate: today, ...delivery, orderSource: 'PHONE' },
+      });
+      await call('POST', '/admin/orders/{id}/confirm-with-items', {
+        params: { id: parcel.id }, body: { items: [line], paymentAmount: 0, paymentStatus: 'PENDING' },
+      });
+      for (const status of ['PREPARING', 'READY']) {
+        await call('PATCH', '/admin/orders/{id}/status', { params: { id: parcel.id }, body: { status } });
+      }
+      parcels.push(parcel);
+    }
+    await call('PUT', '/admin/tours', {
+      body: { courierId: courier.id, date: today, shop: 'MIDOUN', slotStart: null, orderIds: parcels.map((p) => p.id), previous: [] },
+    });
+    await call('GET', '/admin/tours', { query: `?date=${today}&shop=MIDOUN` });
+    await call('GET', '/admin/tours/couriers/{id}/load', { params: { id: courier.id } });
+
+    const gerant = cookie;
+    cookie = undefined;
+    await call('POST', '/auth/login', { body: { email: 'livreur@boura.test', password: 'Motdepasse-12!' } });
+    const { stops } = await call('GET', '/courier/tour');
+    for (const stop of stops) {
+      await call('POST', '/courier/deliveries/{id}/depart', { params: { id: stop.id }, body: { actionId: randomUUID() } });
+    }
+    await call('POST', '/courier/deliveries/{id}/deliver', {
+      params: { id: stops[0].id }, body: { actionId: randomUUID(), deliveredTo: 'Amal', collected: stops[0].amountDue },
+    });
+    await call('POST', '/courier/deliveries/{id}/fail', {
+      params: { id: stops[1].id }, body: { actionId: randomUUID(), reason: 'NOBODY' },
+    });
+    await call('GET', '/courier/tour');
+    cookie = gerant;
+
+    const [held] = await call('GET', '/admin/cash-handovers/pending');
+    await call('POST', '/admin/cash-handovers', {
+      body: {
+        courierId: courier.id, shop: 'MIDOUN', expectedAmount: held.total, countedAmount: held.total - 1,
+        note: 'Pièce manquante', requestId: randomUUID(),
+      },
+    });
+    const journal = await call('GET', '/admin/orders/daily-payments');
+    expect(journal.handovers).toHaveLength(1);
+    await call('GET', '/admin/orders/{orderId}/payments', { params: { orderId: parcels[0].id } });
+    expect((await call('GET', '/admin/notifications/inbox')).map((item: Json) => item.type)).toContain('DELIVERY_FAILED');
+    const proof = await call('GET', '/orders/verify', {
+      anonymous: true, query: `?orderNumber=${parcels[0].orderNumber}&email=porte@boura.test`,
+    });
+    expect(proof.handedOver.to).toBe('Amal');
+
     // ── Ce que voit le site ──
     const manager = cookie;
     cookie = undefined;

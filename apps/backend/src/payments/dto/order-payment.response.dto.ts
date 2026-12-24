@@ -22,6 +22,10 @@ export class OrderPaymentDto {
   paymentStatus!: PaymentStatus;
 
   notes?: string | null;
+  /** Encaissé par un livreur. */
+  courierId?: string | null;
+  /** Remise de caisse qui a fait rentrer l'argent ; vide tant qu'il est chez le livreur. */
+  handoverId?: string | null;
   createdBy?: string | null;
   paidAt!: Date;
   createdAt!: Date;

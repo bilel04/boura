@@ -37,6 +37,12 @@ export class OrderStatusEventDto {
   by?: string;
 }
 
+/** La preuve qu'attend un acheteur qui n'était pas là. */
+export class HandedOverDto {
+  to!: string;
+  at!: Date;
+}
+
 /** Commande vue par son client : ni notes internes ni auteur. */
 export class PublicOrderDto {
   id!: string;
@@ -92,6 +98,8 @@ export class PublicOrderDto {
   items!: OrderLineDto[];
   createdAt!: Date;
   updatedAt?: Date;
+  /** À qui le livreur a remis le bouquet, sur le suivi d'une commande livrée. */
+  handedOver?: HandedOverDto | null;
 }
 
 export class AdminOrderDto extends PublicOrderDto {

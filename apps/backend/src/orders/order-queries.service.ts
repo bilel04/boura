@@ -4,7 +4,8 @@ import { Repository } from 'typeorm';
 import { FindAllOrdersDto } from './dto/find-all-orders.dto';
 import type { PublicOrderDto } from './dto/order.response.dto';
 import { PaginatedResponseDto } from './dto/paginated-orders.dto';
-import { Order } from './entities/order.entity';
+import { Order, OrderStatus } from './entities/order.entity';
+import { Delivery, DeliveryStatus } from '../deliveries/entities/delivery.entity';
 import { toPublicOrder } from './public-order';
 
 /** Liste, détail et suivi public des commandes. Lecture seule. */
@@ -97,7 +98,7 @@ export class OrderQueriesService {
       },
       relations: ['items'],
     });
-    return order && toPublicOrder(order);
+    return order && this.publicView(order);
   }
 
   /**
@@ -114,6 +115,15 @@ export class OrderQueriesService {
       },
       relations: ['items'],
     });
-    return order && toPublicOrder(order);
+    return order && this.publicView(order);
+  }
+
+  private async publicView(order: Order): Promise<PublicOrderDto> {
+    const delivery = order.status === OrderStatus.DELIVERED
+      ? await this.ordersRepository.manager.findOne(Delivery, {
+          where: { orderId: order.id, status: DeliveryStatus.DELIVERED },
+        })
+      : null;
+    return toPublicOrder(order, delivery);
   }
 }

@@ -1253,6 +1253,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/cash-handovers/pending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["HandoversController_pending"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/cash-handovers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["HandoversController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/slots": {
         parameters: {
             query?: never;
@@ -1495,6 +1527,102 @@ export interface paths {
         patch: operations["ShopInfoAdminController_update"];
         trace?: never;
     };
+    "/api/admin/tours": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ToursController_day"];
+        put: operations["ToursController_save"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/tours/couriers/{id}/load": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ToursController_load"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/courier/tour": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CourierController_tour"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/courier/deliveries/{id}/depart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CourierController_depart"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/courier/deliveries/{id}/deliver": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CourierController_deliver"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/courier/deliveries/{id}/fail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CourierController_fail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1508,7 +1636,7 @@ export interface components {
             password: string;
         };
         /** @enum {string} */
-        Role: "ADMIN" | "FLEURISTE";
+        Role: "ADMIN" | "FLEURISTE" | "COURIER";
         AuthUserDto: {
             role: components["schemas"]["Role"];
             id: string;
@@ -1551,7 +1679,7 @@ export interface components {
             password: string;
             name: string;
             /** @enum {string} */
-            role: "ADMIN" | "FLEURISTE";
+            role: "ADMIN" | "FLEURISTE" | "COURIER";
             /** @default true */
             isActive: boolean;
             accessEndsOn?: string | null;
@@ -1563,7 +1691,7 @@ export interface components {
             password?: string;
             name?: string;
             /** @enum {string} */
-            role?: "ADMIN" | "FLEURISTE";
+            role?: "ADMIN" | "FLEURISTE" | "COURIER";
             isActive?: boolean;
             accessEndsOn?: string | null;
         };
@@ -2084,6 +2212,11 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
+        HandedOverDto: {
+            to: string;
+            /** Format: date-time */
+            at: string;
+        };
         PublicOrderDto: {
             deliveryType: components["schemas"]["DeliveryType"];
             shop: components["schemas"]["Shop"];
@@ -2124,6 +2257,7 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt?: string;
+            handedOver?: components["schemas"]["HandedOverDto"] | null;
         };
         OrderStatusEventDto: {
             status: components["schemas"]["OrderStatus"];
@@ -2171,6 +2305,7 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt?: string;
+            handedOver?: components["schemas"]["HandedOverDto"] | null;
             /** Format: date-time */
             stockTakenAt?: string | null;
             /** Format: date-time */
@@ -2200,6 +2335,19 @@ export interface components {
             cashIn: number;
             refunded: number;
             netCash: number;
+        };
+        HandoverDto: {
+            shop: components["schemas"]["Shop"];
+            id: string;
+            courierId: string;
+            courierName: string;
+            expectedAmount: number;
+            countedAmount: number;
+            gap: number;
+            note: string | null;
+            receivedByName: string;
+            /** Format: date-time */
+            receivedAt: string;
         };
         DailyRefundDto: {
             shop: components["schemas"]["Shop"];
@@ -2232,6 +2380,8 @@ export interface components {
             notes?: string | null;
             /** Format: date-time */
             paidAt: string;
+            courierName?: string | null;
+            handedOver?: boolean | null;
         };
         DailyPaymentItemDto: {
             status: components["schemas"]["OrderStatus"];
@@ -2258,6 +2408,8 @@ export interface components {
             totalRefunded: number;
             netCollected: number;
             netCash: number;
+            withCouriers: number;
+            handovers: components["schemas"]["HandoverDto"][];
             refunds: components["schemas"]["DailyRefundDto"][];
             date: string;
             totalOrders: number;
@@ -2550,11 +2702,19 @@ export interface components {
             jobId: string;
             reference: string;
         };
+        DeliveryAlertPayloadDto: {
+            orderId: string;
+            orderNumber: string;
+            customerName: string;
+            totalAmount: number;
+            courierName: string;
+            detail: string;
+        };
         /** @enum {string} */
-        NotificationType: "NEW_ORDER" | "LOW_STOCK" | "ORDER_CANCELLED" | "DRAFT_ORDER_CONFIRMED" | "EMAIL_FAILED" | "PAYMENT_DECLARED" | "PAYMENT_OVERDUE";
+        NotificationType: "NEW_ORDER" | "LOW_STOCK" | "ORDER_CANCELLED" | "DRAFT_ORDER_CONFIRMED" | "EMAIL_FAILED" | "PAYMENT_DECLARED" | "PAYMENT_OVERDUE" | "DELIVERY_FAILED" | "DELIVERY_REFUSED";
         InboxNotificationDto: {
             type: components["schemas"]["NotificationType"];
-            payload: components["schemas"]["NewOrderPayloadDto"] | components["schemas"]["OrderCancelledPayloadDto"] | components["schemas"]["LowStockPayloadDto"] | components["schemas"]["DraftOrderConfirmedPayloadDto"] | components["schemas"]["EmailFailedPayloadDto"];
+            payload: components["schemas"]["NewOrderPayloadDto"] | components["schemas"]["OrderCancelledPayloadDto"] | components["schemas"]["LowStockPayloadDto"] | components["schemas"]["DraftOrderConfirmedPayloadDto"] | components["schemas"]["EmailFailedPayloadDto"] | components["schemas"]["DeliveryAlertPayloadDto"];
             isRead: boolean;
             id: string;
             /** Format: date-time */
@@ -2564,7 +2724,7 @@ export interface components {
         };
         NotificationDto: {
             type: components["schemas"]["NotificationType"];
-            payload: components["schemas"]["NewOrderPayloadDto"] | components["schemas"]["OrderCancelledPayloadDto"] | components["schemas"]["LowStockPayloadDto"] | components["schemas"]["DraftOrderConfirmedPayloadDto"] | components["schemas"]["EmailFailedPayloadDto"];
+            payload: components["schemas"]["NewOrderPayloadDto"] | components["schemas"]["OrderCancelledPayloadDto"] | components["schemas"]["LowStockPayloadDto"] | components["schemas"]["DraftOrderConfirmedPayloadDto"] | components["schemas"]["EmailFailedPayloadDto"] | components["schemas"]["DeliveryAlertPayloadDto"];
             readBy?: string[];
             id: string;
             /** Format: date-time */
@@ -2582,6 +2742,8 @@ export interface components {
             amount: number;
             discountAmount: number;
             notes?: string | null;
+            courierId?: string | null;
+            handoverId?: string | null;
             createdBy?: string | null;
             /** Format: date-time */
             paidAt: string;
@@ -2691,6 +2853,30 @@ export interface components {
         };
         RejectTransferDto: {
             reason: string;
+        };
+        HeldPaymentDto: {
+            id: string;
+            orderId: string;
+            orderNumber: string;
+            amount: number;
+            /** Format: date-time */
+            paidAt: string;
+        };
+        CourierCashDto: {
+            courierId: string;
+            courierName: string;
+            total: number;
+            payments: components["schemas"]["HeldPaymentDto"][];
+        };
+        CreateHandoverDto: {
+            shop: components["schemas"]["Shop"];
+            /** Format: uuid */
+            courierId: string;
+            expectedAmount: number;
+            countedAmount: number;
+            note?: string;
+            /** Format: uuid */
+            requestId: string;
         };
         AvailableSlotDto: {
             date: string;
@@ -2844,6 +3030,7 @@ export interface components {
             time: string | null;
             notes: string | null;
             zone: string | null;
+            receivedBy: string | null;
         };
         GdprAmountsDto: {
             total: number;
@@ -2915,6 +3102,111 @@ export interface components {
             houmtSoukAddress?: string | null;
             houmtSoukPhone?: string | null;
             houmtSoukHours?: string | null;
+        };
+        TourSlotDto: {
+            start: string | null;
+            end: string | null;
+        };
+        /** @enum {string} */
+        DeliveryStatus: "ASSIGNED" | "OUT" | "DELIVERED" | "FAILED";
+        /** @enum {string} */
+        FailureReason: "NOBODY" | "ADDRESS_NOT_FOUND" | "REFUSED" | "NO_CASH" | "OTHER" | "RECALLED";
+        TourDeliveryDto: {
+            status: components["schemas"]["DeliveryStatus"];
+            failureReason: components["schemas"]["FailureReason"] | null;
+            id: string;
+            courierId: string;
+            courierName: string;
+            position: number;
+            failureNote: string | null;
+            /** Format: date-time */
+            closedAt: string | null;
+        };
+        TourOrderDto: {
+            status: components["schemas"]["OrderStatus"];
+            id: string;
+            orderNumber: string;
+            slotStart: string | null;
+            name: string;
+            zone: string | null;
+            bouquets: number;
+            amountDue: number;
+            isGift: boolean;
+            delivery: components["schemas"]["TourDeliveryDto"] | null;
+        };
+        TourCourierDto: {
+            id: string;
+            name: string;
+            accessEndsOn: string | null;
+            available: boolean;
+        };
+        ToursDto: {
+            shop: components["schemas"]["Shop"];
+            date: string;
+            slots: components["schemas"]["TourSlotDto"][];
+            orders: components["schemas"]["TourOrderDto"][];
+            couriers: components["schemas"]["TourCourierDto"][];
+        };
+        SaveTourDto: {
+            shop: components["schemas"]["Shop"];
+            slotStart: string | null;
+            /** Format: uuid */
+            courierId: string;
+            date: string;
+            orderIds: string[];
+            previous: string[];
+        };
+        CourierLoadDto: {
+            pendingDeliveries: number;
+            cashHeld: number;
+        };
+        CourierStopDto: {
+            status: components["schemas"]["DeliveryStatus"];
+            shop: components["schemas"]["Shop"];
+            failureReason: components["schemas"]["FailureReason"] | null;
+            id: string;
+            orderNumber: string;
+            date: string;
+            slotStart: string | null;
+            slotEnd: string | null;
+            cancelled: boolean;
+            ready: boolean;
+            blocked: string | null;
+            name: string;
+            bouquets: number;
+            amountDue: number;
+            address: string | null;
+            zone: string | null;
+            landmark: string | null;
+            phone: string | null;
+            deliveredTo: string | null;
+            collected: number;
+            /** Format: date-time */
+            closedAt: string | null;
+        };
+        CourierTourDto: {
+            date: string;
+            cashHeld: number;
+            stops: components["schemas"]["CourierStopDto"][];
+        };
+        CourierActionDto: {
+            /** Format: uuid */
+            actionId: string;
+            at?: string;
+        };
+        DeliverDto: {
+            /** Format: uuid */
+            actionId: string;
+            at?: string;
+            deliveredTo: string;
+            collected: number;
+        };
+        FailDeliveryDto: {
+            reason: components["schemas"]["FailureReason"];
+            note?: string;
+            /** Format: uuid */
+            actionId: string;
+            at?: string;
         };
     };
     responses: never;
@@ -5166,6 +5458,48 @@ export interface operations {
             };
         };
     };
+    HandoversController_pending: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourierCashDto"][];
+                };
+            };
+        };
+    };
+    HandoversController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateHandoverDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandoverDto"];
+                };
+            };
+        };
+    };
     SlotsPublicController_availability: {
         parameters: {
             query: {
@@ -5544,6 +5878,166 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ShopInfoDto"];
+                };
+            };
+        };
+    };
+    ToursController_day: {
+        parameters: {
+            query: {
+                shop: components["schemas"]["Shop"];
+                date: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ToursDto"];
+                };
+            };
+        };
+    };
+    ToursController_save: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveTourDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ToursDto"];
+                };
+            };
+        };
+    };
+    ToursController_load: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourierLoadDto"];
+                };
+            };
+        };
+    };
+    CourierController_tour: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourierTourDto"];
+                };
+            };
+        };
+    };
+    CourierController_depart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CourierActionDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourierStopDto"];
+                };
+            };
+        };
+    };
+    CourierController_deliver: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliverDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourierStopDto"];
+                };
+            };
+        };
+    };
+    CourierController_fail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FailDeliveryDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourierStopDto"];
                 };
             };
         };
