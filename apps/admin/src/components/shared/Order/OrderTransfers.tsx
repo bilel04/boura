@@ -5,9 +5,10 @@ import { Button } from "@/components/ui/button";
 import { formatPrice } from "@/lib/format";
 import { useHandleTransfer, useOrderTransfers } from "@/queries/payments";
 import type { Order, Shop, Transfer } from "@/types";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { toast } from "sonner";
+import { PaymentSheet } from "./PaymentSheet";
 
 const CHOICES = {
   CASH: "Espèces à la remise",
@@ -28,7 +29,7 @@ export function OrderTransfers({ order }: { readonly order: Order }) {
   if (!order.paymentChoice) return null;
 
   return (
-    <div className="space-y-3 border-t pt-3 text-sm">
+    <div className="mt-3 space-y-3 border-t pt-3 text-sm">
       <p className="font-medium">{CHOICES[order.paymentChoice]}</p>
       {order.status === "AWAITING_PAYMENT" && order.paymentDueAt && (
         <p>À payer avant le {shopTime.format(new Date(order.paymentDueAt))}.</p>
@@ -45,19 +46,32 @@ export function OrderTransfers({ order }: { readonly order: Order }) {
   );
 }
 
+/** Ce que fera l'encaissement, dit avant de l'enregistrer. */
+function effectOf(amountCents: number, dueCents: number) {
+  if (amountCents > dueCents) return `${formatPrice((amountCents - dueCents) / 100)} seront notés « à rembourser ».`;
+  if (amountCents < dueCents) return `La commande reste en attente : il manquera ${formatPrice((dueCents - amountCents) / 100)}.`;
+  return "La commande passera « Confirmée ».";
+}
+
 function TransferRow({ order, transfer }: { readonly order: Order; readonly transfer: Transfer }) {
   const handle = useHandleTransfer(order.id);
   const due = Math.max(0, order.finalAmount - order.paidAmount);
+  const [collecting, setCollecting] = useState(false);
   const [amount, setAmount] = useState(due.toFixed(2));
   const [reason, setReason] = useState("");
   const [shop, setShop] = useState<Shop>(order.shop);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const cents = Math.round(Number(amount) * 100);
 
   function send(event: FormEvent, action: { amount?: number; shop?: Shop; reason?: string }) {
     event.preventDefault();
     handle.mutate(
       { transferId: transfer.id, ...action },
       {
-        onSuccess: () => toast.success(action.reason === undefined ? "Mandat encaissé." : "Mandat refusé. Le client est prévenu."),
+        onSuccess: () => {
+          setCollecting(false);
+          toast.success(action.reason === undefined ? "Mandat encaissé." : "Mandat refusé. Le client est prévenu.");
+        },
         onError: (error) => toast.error(error.message),
       },
     );
@@ -84,20 +98,9 @@ function TransferRow({ order, transfer }: { readonly order: Order; readonly tran
       </dl>
       {transfer.status === "DECLARED" && (
         <>
-          <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => send(event, { amount: Number(amount), shop })}>
-            <label className="grid min-w-32 flex-1 gap-1 font-medium">
-              Montant remis (TND)
-              <input type="number" required min="0.01" step="0.01" className={field} value={amount}
-                onChange={(event) => setAmount(event.target.value)} />
-            </label>
-            <ShopSelect label="Caisse" value={shop} onChange={setShop} />
-            <Button type="submit" className="min-h-11 rounded-full" disabled={handle.isPending}>
-              Encaisser
-            </Button>
-          </form>
-          {due > 0 && Number(amount) > due && (
-            <p>Trop-perçu à rendre : {formatPrice(Number(amount) - due)}.</p>
-          )}
+          <Button ref={trigger} type="button" className="min-h-11 w-full rounded-full sm:w-auto" onClick={() => setCollecting(true)}>
+            Encaisser le mandat
+          </Button>
           <details>
             <summary className="flex min-h-11 cursor-pointer items-center text-destructive underline">
               L’agence refuse ce mandat
@@ -114,6 +117,29 @@ function TransferRow({ order, transfer }: { readonly order: Order; readonly tran
             </form>
           </details>
         </>
+      )}
+      {collecting && (
+        <PaymentSheet
+          title="Encaisser le mandat"
+          description={`Reste à payer · ${formatPrice(due)}`}
+          pending={handle.isPending}
+          triggerRef={trigger}
+          onClose={() => setCollecting(false)}
+          onSubmit={(event) => send(event, { amount: Number(amount), shop })}
+          footer={
+            <Button type="submit" className="min-h-11 w-full rounded-full sm:w-auto" disabled={handle.isPending}>
+              {handle.isPending ? "Enregistrement…" : `Encaisser ${formatPrice(cents > 0 ? cents / 100 : 0)}`}
+            </Button>
+          }
+        >
+          <label className="grid gap-1.5 font-medium">
+            Montant remis par l’agence (TND)
+            <input type="number" required min="0.01" step="0.01" className={field} value={amount}
+              onChange={(event) => setAmount(event.target.value)} />
+          </label>
+          <ShopSelect label="Caisse qui encaisse" value={shop} onChange={setShop} />
+          {cents > 0 && <p role="status">{effectOf(cents, Math.round(due * 100))}</p>}
+        </PaymentSheet>
       )}
     </li>
   );

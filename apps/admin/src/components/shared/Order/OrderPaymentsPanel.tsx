@@ -18,7 +18,7 @@ import type { FormEvent, MouseEvent, RefObject } from "react";
 import { toast } from "sonner";
 import { ApplyDiscountModal } from "./ApplyDiscountModal";
 import { OrderRefunds } from "./OrderRefunds";
-import { OrderTransfers } from "./OrderTransfers";
+import { moneyNow } from "./OrderNow";
 import { PAYMENT_METHOD_LABELS } from "./order-payments.helpers";
 import { PaymentSheet } from "./PaymentSheet";
 import { PaymentStatusBadge } from "./PaymentStatusBadget";
@@ -27,7 +27,7 @@ type PaymentKind = "payment" | "deposit";
 const field =
   "min-h-11 w-full rounded-lg border border-herbier-field bg-background px-3 py-2";
 
-function RecordPaymentDialog({
+export function RecordPaymentDialog({
   order,
   kind,
   triggerRef,
@@ -291,9 +291,9 @@ export function OrderPaymentsPanel({ order }: { order: Order }) {
         </div>
         <dl className="grid grid-cols-2 gap-3 text-sm">
           <div className="col-span-2">
-            <dt>{isDraft ? "Montant provisoire" : "Reste à payer"}</dt>
+            <dt>{moneyNow(order).label}</dt>
             <dd className="font-heading text-3xl font-semibold text-primary tabular-nums">
-              {formatPrice(isDraft ? order.finalAmount : remaining)}
+              {formatPrice(moneyNow(order).amount)}
             </dd>
           </div>
 
@@ -405,7 +405,6 @@ export function OrderPaymentsPanel({ order }: { order: Order }) {
                 : "Aucun paiement enregistré"}
             </p>
           ))}
-        <OrderTransfers order={order} />
         <OrderRefunds order={order} />
       </div>
       {action === "discount" && (
