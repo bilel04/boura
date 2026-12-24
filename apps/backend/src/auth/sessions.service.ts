@@ -3,7 +3,8 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { createHash, randomBytes } from 'node:crypto';
 import { Subject } from 'rxjs';
 import { type EntityManager, LessThanOrEqual, Repository } from 'typeorm';
-import { Role, User } from '../users/entities/user.entity';
+import { Shop } from '../common/shop';
+import { accessOpen, Role, User } from '../users/entities/user.entity';
 import { Session } from './entities/session.entity';
 
 /** Une session s'éteint après 24 h sans activité, et après 30 jours dans tous les cas. */
@@ -15,7 +16,7 @@ const TOUCH_AFTER_MS = 5 * 60 * 1000;
 export interface ActiveSession {
   id: string;
   expiresAt: Date;
-  user: { id: string; email: string; role: Role; mustChangePassword: boolean };
+  user: { id: string; email: string; role: Role; shop: Shop; mustChangePassword: boolean };
 }
 
 /** Sessions fermées : une seule, ou toutes celles d'un compte. */
@@ -53,7 +54,7 @@ export class SessionsService {
         lock: { mode: 'pessimistic_read' },
       });
       const unchanged =
-        current?.isActive &&
+        !!current && accessOpen(current) &&
         current.passwordHash === account.passwordHash &&
         current.email === account.email;
       if (!unchanged) return false;
@@ -109,7 +110,7 @@ export class SessionsService {
       .where(condition, { value })
       .getOne();
     const usable =
-      session?.user.isActive &&
+      !!session && accessOpen(session.user) &&
       session.expiresAt.getTime() > Date.now() &&
       session.lastSeenAt.getTime() > Date.now() - SESSION_IDLE_MS;
     return usable ? session : null;
@@ -117,5 +118,6 @@ export class SessionsService {
 }
 
 function toActive({ id, expiresAt, user }: Session): ActiveSession {
-  return { id, expiresAt, user: { id: user.id, email: user.email, role: user.role, mustChangePassword: user.mustChangePassword } };
+  const { id: userId, email, role, shop, mustChangePassword } = user;
+  return { id, expiresAt, user: { id: userId, email, role, shop, mustChangePassword } };
 }

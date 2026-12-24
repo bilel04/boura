@@ -76,6 +76,7 @@ const mockNotify = jest.fn();
 
 // La transaction avec alertes s'appuie sur celle, simulée, de chaque test
 const mockNotifications = {
+  workshopChanged: jest.fn(),
   transaction: jest.fn((work: (manager: unknown, notify: jest.Mock) => Promise<unknown>) =>
     mockDataSource.transaction((manager: unknown) => work(manager, mockNotify)),
   ),
@@ -134,7 +135,8 @@ describe('OrderLifecycleService', () => {
       [OrderStatus.CANCELLED, OrderStatus.PENDING],
       [OrderStatus.CONFIRMED, OrderStatus.PENDING],
       [OrderStatus.PREPARING, OrderStatus.PENDING],
-      [OrderStatus.READY, OrderStatus.PREPARING],
+      // L'atelier revient d'un pas à la fois
+      [OrderStatus.READY, OrderStatus.CONFIRMED],
     ];
 
     // Les tests PostgreSQL couvrent la déduction réelle et les verrous.

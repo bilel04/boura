@@ -136,8 +136,13 @@ export class StockService {
       order: { id: 'ASC' },
       lock: { mode: 'pessimistic_write' },
     });
-    if (products.length !== productIds.length || products.some(p => p.stockQuantity < needs.get(p.id)!)) {
-      throw new BadRequestException('Stock insuffisant pour confirmer la commande');
+    const short = products
+      .filter((p) => p.stockQuantity < needs.get(p.id)!)
+      .map((p) => `${p.name} (il en manque ${needs.get(p.id)! - p.stockQuantity})`);
+    if (products.length !== productIds.length || short.length) {
+      throw new BadRequestException(
+        short.length ? `Stock insuffisant : ${short.join(', ')}` : 'Stock insuffisant : un produit n’existe plus',
+      );
     }
     const productMap = new Map<string, Product>(
       products.map((p) => [p.id, p]),
@@ -197,7 +202,7 @@ export class StockService {
    * Rend au stock ce que la commande en a réellement sorti, d'après ses
    * mouvements : la composition d'un bouquet a pu changer depuis.
    */
-  async returnForOrder(manager: EntityManager, order: StockOrder): Promise<void> {
+  async returnForOrder(manager: EntityManager, order: StockOrder, cause = 'annulée'): Promise<void> {
     const rows = await manager.query<{ product_id: string; quantity: string }[]>(
       `SELECT product_id,
               SUM(CASE WHEN movement_type = 'OUT' THEN quantity ELSE -quantity END) AS quantity
@@ -226,7 +231,7 @@ export class StockService {
         quantity,
         previousQuantity: product.stockQuantity,
         newQuantity,
-        reason: `Commande ${order.orderNumber} annulée`,
+        reason: `Commande ${order.orderNumber} ${cause}`,
         referenceType: ORDER_STOCK_REFERENCE,
         referenceId: order.id,
       });

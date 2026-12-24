@@ -1,5 +1,6 @@
 import {
   IsBoolean,
+  IsDateString,
   IsEmail,
   IsEnum,
   IsOptional,
@@ -7,6 +8,8 @@ import {
   MinLength,
   Matches,
 } from 'class-validator';
+import { ApiProperty } from '@nestjs/swagger';
+import { Shop } from '../../common/shop';
 import { Role } from '../entities/user.entity';
 
 export class UpdateUserDto {
@@ -34,4 +37,16 @@ export class UpdateUserDto {
   @IsBoolean()
   @IsOptional()
   isActive?: boolean;
+
+  /** L'atelier d'une fleuriste. */
+  @IsOptional()
+  @IsEnum(Shop, { message: 'Boutique inconnue' })
+  @ApiProperty({ enum: Shop, enumName: 'Shop', required: false })
+  shop?: Shop;
+
+  /** Dernier jour d'accès (AAAA-MM-JJ) ; `null` retire la limite. Sans objet pour un admin. */
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'Date attendue au format AAAA-MM-JJ' })
+  @IsDateString({}, { message: 'Date invalide' })
+  accessEndsOn?: string | null;
 }

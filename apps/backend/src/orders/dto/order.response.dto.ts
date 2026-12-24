@@ -105,6 +105,7 @@ export class AdminOrderDto extends PublicOrderDto {
   refundClosedBy?: string | null;
   refundClosedAt?: Date | null;
   notes?: string | null;
+  workshopNote?: string | null;
   discountNotes?: string | null;
   createdBy?: string | null;
   statusHistory?: OrderStatusEventDto[];

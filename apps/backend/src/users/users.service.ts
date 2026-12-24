@@ -28,6 +28,8 @@ export class UsersService {
         'name',
         'role',
         'isActive',
+        'shop',
+        'accessEndsOn',
         'mustChangePassword',
         'lastLoginAt',
         'createdAt',
@@ -46,6 +48,8 @@ export class UsersService {
         'name',
         'role',
         'isActive',
+        'shop',
+        'accessEndsOn',
         'mustChangePassword',
         'lastLoginAt',
         'createdAt',
@@ -61,7 +65,7 @@ export class UsersService {
   }
 
   async create(createUserDto: CreateUserDto): Promise<User> {
-    const { email, password, name, role, isActive } = createUserDto;
+    const { email, password, name, role, isActive, shop, accessEndsOn } = createUserDto;
 
     // Vérifier si email existe déjà
     const existingUser = await this.usersRepository.findOne({
@@ -82,6 +86,9 @@ export class UsersService {
       name,
       role,
       isActive: isActive,
+      shop,
+      // Un admin n'a pas de fin d'accès : personne ne doit pouvoir se verrouiller dehors
+      accessEndsOn: role === Role.ADMIN ? null : accessEndsOn,
       mustChangePassword: true,
     });
 
@@ -116,6 +123,7 @@ export class UsersService {
 
     const { password, ...rest } = updateUserDto;
     const updateData: Partial<User> = { ...rest };
+    if ((updateUserDto.role ?? user.role) === Role.ADMIN) updateData.accessEndsOn = null;
 
     if (password) {
       updateData.passwordHash = await bcryptjs.hash(password, 10);

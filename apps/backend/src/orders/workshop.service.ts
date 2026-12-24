@@ -1,0 +1,164 @@
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { DataSource, In, IsNull, LessThan } from 'typeorm';
+import { Bouquet } from '../bouquets/entities/bouquet.entity';
+import { Shop } from '../common/shop';
+import { shopDay } from '../common/shop-day';
+import { Product } from '../products/entities/product.entity';
+import { Role } from '../users/entities/user.entity';
+import { WORKSHOP_STEPS, WorkshopDayDto, WorkshopNeedDto, WorkshopOrderDto } from './dto/workshop.dto';
+import { OrderItem, ProductType } from './entities/order-item.entity';
+import { Order, OrderStatus } from './entities/order.entity';
+import { OrderLifecycleService } from './order-lifecycle.service';
+
+export interface WorkshopActor {
+  id: string;
+  role: Role;
+  shop: Shop;
+}
+
+type Stem = { productId: string; quantity: number };
+
+/** La lecture et les gestes de l'atelier. Une fleuriste ne sort jamais de sa boutique. */
+@Injectable()
+export class WorkshopService {
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly lifecycle: OrderLifecycleService,
+  ) {}
+
+  async day(actor: WorkshopActor, date = shopDay(), requested?: Shop): Promise<WorkshopDayDto> {
+    const shop = actor.role === Role.ADMIN ? (requested ?? actor.shop) : actor.shop;
+    const today = shopDay();
+    const orders = this.dataSource.getRepository(Order);
+    const day = date as unknown as Date;
+    const found = await orders.find({
+      where: [
+        { shop, deliveryDate: day, status: In([...WORKSHOP_STEPS, OrderStatus.CANCELLED]) },
+        // Aujourd'hui montre aussi ce qui reste à faire des jours passés
+        ...(date === today
+          ? [{ shop, deliveryDate: LessThan(day), status: In([OrderStatus.CONFIRMED, OrderStatus.PREPARING]) }]
+          : []),
+      ],
+      select: {
+        id: true, orderNumber: true, status: true, statusHistory: true, deliveryDate: true,
+        deliveryTime: true, slotStart: true, slotEnd: true, deliveryType: true, isGift: true,
+        recipientName: true, cardMessage: true, cardAnonymous: true, customerName: true,
+        workshopNote: true, stockTakenAt: true,
+      },
+      relations: { items: true },
+    });
+    // Une annulation ne reste à l'écran que si l'atelier avait pu voir la commande
+    const shown = found.filter((order) =>
+      order.status !== OrderStatus.CANCELLED ||
+      !!order.statusHistory?.some((event) => WORKSHOP_STEPS.includes(event.status)));
+    const recipes = await this.recipes(shown.flatMap((order) => order.items));
+    return {
+      date,
+      shop,
+      orders: shown
+        .map((order) => this.card(order, recipes))
+        .sort((a, b) => `${a.date} ${a.slotStart ?? '99'}`.localeCompare(`${b.date} ${b.slotStart ?? '99'}`)),
+      stems: await this.stems(shop, date, shown, recipes),
+    };
+  }
+
+  /** Avance ou recule d'un pas ; les règles de stock sont celles de la fiche commande. */
+  async move(actor: WorkshopActor, id: string, from: OrderStatus, status: OrderStatus): Promise<WorkshopOrderDto> {
+    await this.lifecycle.updateStatus(id, { status }, actor.id, (current) => {
+      if (actor.role !== Role.ADMIN && current.shop !== actor.shop) {
+        throw new NotFoundException(`Commande ${id} introuvable`);
+      }
+      if (current.status !== from) {
+        throw new ConflictException('La commande a changé : elle a été mise à jour depuis un autre écran');
+      }
+    });
+    const order = await this.dataSource.getRepository(Order).findOneOrFail({
+      where: { id }, relations: { items: true },
+    });
+    return this.card(order, await this.recipes(order.items));
+  }
+
+  private async recipes(items: OrderItem[]): Promise<Map<string, { name: string; stem: Stem }[]>> {
+    const ids = [...new Set(items.flatMap((item) => (item.bouquetId ? [item.bouquetId] : [])))];
+    const bouquets = ids.length
+      ? await this.dataSource.getRepository(Bouquet).find({
+          where: { id: In(ids) }, relations: { compositions: { product: true } },
+        })
+      : [];
+    return new Map(bouquets.map((bouquet) => [
+      bouquet.id,
+      bouquet.compositions.map((part) => ({
+        name: part.product.name, stem: { productId: part.productId, quantity: part.quantity },
+      })),
+    ]));
+  }
+
+  private composition(item: OrderItem, recipes: Map<string, { name: string; stem: Stem }[]>) {
+    if (item.productType === ProductType.CUSTOM) {
+      return (item.customComposition ?? []).map((part) => ({
+        name: part.productName, stem: { productId: part.productId, quantity: part.quantity },
+      }));
+    }
+    return recipes.get(item.bouquetId ?? '') ?? [];
+  }
+
+  private card(order: Order, recipes: Map<string, { name: string; stem: Stem }[]>): WorkshopOrderDto {
+    return {
+      id: order.id,
+      orderNumber: order.orderNumber,
+      status: order.status,
+      date: String(order.deliveryDate).slice(0, 10),
+      slotStart: order.slotStart ?? order.deliveryTime ?? null,
+      slotEnd: order.slotEnd ?? null,
+      deliveryType: order.deliveryType,
+      recipientName: order.isGift ? (order.recipientName ?? null) : null,
+      cardMessage: order.cardMessage ?? null,
+      signature: order.cardMessage && !order.cardAnonymous ? order.customerName : null,
+      workshopNote: order.workshopNote ?? null,
+      lines: order.items.map((item) => ({
+        name: item.bouquetName,
+        quantity: item.quantity,
+        composition: this.composition(item, recipes).map((part) => ({ name: part.name, quantity: part.stem.quantity })),
+      })),
+    };
+  }
+
+  /** Ce qu'il reste à sortir ce jour-là, face au stock que l'autre atelier puise aussi. */
+  private async stems(
+    shop: Shop,
+    date: string,
+    shown: Order[],
+    recipes: Map<string, { name: string; stem: Stem }[]>,
+  ): Promise<WorkshopNeedDto[]> {
+    const waiting = (order: Order) => order.status === OrderStatus.CONFIRMED && !order.stockTakenAt;
+    const mine = this.totals(shown.filter(waiting).flatMap((order) => order.items), recipes);
+    if (!mine.size) return [];
+    const elsewhere = await this.dataSource.getRepository(Order).find({
+      where: {
+        shop: shop === Shop.MIDOUN ? Shop.HOUMT_SOUK : Shop.MIDOUN,
+        deliveryDate: date as unknown as Date, status: OrderStatus.CONFIRMED, stockTakenAt: IsNull(),
+      },
+      relations: { items: true },
+    });
+    const otherItems = elsewhere.flatMap((order) => order.items);
+    const other = this.totals(otherItems, await this.recipes(otherItems));
+    const products = await this.dataSource.getRepository(Product).find({ where: { id: In([...mine.keys()]) } });
+    return products
+      .map((product) => {
+        const needed = mine.get(product.id)!;
+        const missing = Math.max(0, needed + (other.get(product.id) ?? 0) - product.stockQuantity);
+        return { productId: product.id, name: product.name, needed, inStock: product.stockQuantity, missing: Math.min(missing, needed) };
+      })
+      .sort((a, b) => b.missing - a.missing || a.name.localeCompare(b.name, 'fr'));
+  }
+
+  private totals(items: OrderItem[], recipes: Map<string, { name: string; stem: Stem }[]>) {
+    const totals = new Map<string, number>();
+    for (const item of items) {
+      for (const { stem } of this.composition(item, recipes)) {
+        totals.set(stem.productId, (totals.get(stem.productId) ?? 0) + stem.quantity * item.quantity);
+      }
+    }
+    return totals;
+  }
+}

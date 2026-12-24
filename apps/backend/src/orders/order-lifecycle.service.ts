@@ -40,6 +40,8 @@ export class OrderLifecycleService {
     id: string,
     updateStatusDto: UpdateStatusDto,
     userId?: string,
+    // Contrôle propre à l'appelant, fait sous le verrou de la commande
+    check?: (current: Pick<Order, 'status' | 'shop'>) => void,
   ): Promise<Order> {
     const newStatus = updateStatusDto.status;
     await this.notifications.transaction(async (manager, notify) => {
@@ -62,13 +64,20 @@ export class OrderLifecycleService {
         lock: { mode: 'pessimistic_write' },
       });
       if (!current) throw new NotFoundException(`Commande ${id} introuvable`);
+      check?.(current);
       if (!canTransition(current.status, newStatus)) {
         throw new BadRequestException(`Transition de ${current.status} vers ${newStatus} non autorisée`);
       }
       let notes = updateStatusDto.notes;
       let refundPending = false;
       let stockTakenAt = current.stockTakenAt ?? null;
-      if (newStatus === OrderStatus.CONFIRMED) {
+      // « Revenir » depuis l'atelier : les tiges rentrent, rien n'est annoncé au client
+      const undone = newStatus === OrderStatus.CONFIRMED && current.status === OrderStatus.PREPARING;
+      if (undone) {
+        await this.stock.returnForOrder(manager, current, 'remise à préparer');
+        stockTakenAt = null;
+      }
+      if (newStatus === OrderStatus.CONFIRMED && !undone) {
         // Une réservation sans article ne réserve aucun stock et vaut zéro
         if ((await manager.count(OrderItem, { where: { orderId: id } })) === 0) {
           throw new BadRequestException('Ajoutez au moins un article avant de confirmer la commande');
@@ -145,7 +154,7 @@ export class OrderLifecycleService {
         customerName: current.customerName,
         totalAmount: current.totalAmount,
       };
-      if (newStatus === OrderStatus.CONFIRMED) {
+      if (newStatus === OrderStatus.CONFIRMED && !undone) {
         await notify(NotificationType.DRAFT_ORDER_CONFIRMED, alert);
         // Confirmée par l'équipe avant paiement complet : le client l'apprend maintenant
         if (current.status === OrderStatus.AWAITING_PAYMENT) {
@@ -156,7 +165,18 @@ export class OrderLifecycleService {
         await notify(NotificationType.ORDER_CANCELLED, alert);
       }
     });
+    this.notifications.workshopChanged();
 
+    return this.queries.findOne(id);
+  }
+
+  /** La consigne que lit l'atelier ; la note interne reste à l'admin. */
+  async setWorkshopNote(id: string, note: string): Promise<Order> {
+    const { affected } = await this.dataSource
+      .getRepository(Order)
+      .update(id, { workshopNote: note || null });
+    if (!affected) throw new NotFoundException(`Commande ${id} introuvable`);
+    this.notifications.workshopChanged();
     return this.queries.findOne(id);
   }
 
@@ -201,6 +221,7 @@ export class OrderLifecycleService {
         }
       }
     });
+    this.notifications.workshopChanged();
     return this.queries.findOne(id);
   }
 

@@ -48,6 +48,8 @@ import { DeliverySlot } from '../slots/entities/delivery-slot.entity';
 import { addDays, weekdayOf } from '../slots/slot-rules';
 import { syncBouquetStock } from '../bouquets/stock-status';
 import { StockService } from '../stock/stock.service';
+import { WorkshopService } from './workshop.service';
+import { Role } from '../users/entities/user.entity';
 
 const url = process.env.BOURA_TEST_DATABASE_URL;
 const postgres = url ? describe : describe.skip;
@@ -66,6 +68,7 @@ postgres('Confirmation sur PostgreSQL', () => {
     return { deliveryDate, slotId: webSlots.get(weekdayOf(deliveryDate))! };
   };
   const broadcastToAdmins = jest.fn().mockResolvedValue(undefined);
+  const broadcastWorkshopChanged = jest.fn().mockResolvedValue(undefined);
   const paymentsService = () => new PaymentsService(
     db.getRepository(OrderPayment), db.getRepository(Order), db,
   );
@@ -87,7 +90,7 @@ postgres('Confirmation sur PostgreSQL', () => {
         {
           provide: NotificationsService,
           useValue: new NotificationsService(
-            source.getRepository(Notification), { broadcastToAdmins } as unknown as NotificationsGateway, source,
+            source.getRepository(Notification), { broadcastToAdmins, broadcastWorkshopChanged } as unknown as NotificationsGateway, source,
           ),
         },
         {
@@ -130,7 +133,7 @@ postgres('Confirmation sur PostgreSQL', () => {
         {
           provide: NotificationsService,
           useValue: new NotificationsService(
-            db.getRepository(Notification), { broadcastToAdmins } as unknown as NotificationsGateway, db,
+            db.getRepository(Notification), { broadcastToAdmins, broadcastWorkshopChanged } as unknown as NotificationsGateway, db,
           ),
         },
         { provide: DeliveryZonesService, useValue: new DeliveryZonesService(db.getRepository(DeliveryZone)) },
@@ -1356,6 +1359,79 @@ postgres('Confirmation sur PostgreSQL', () => {
         recipientName: null, recipientPhone: null, cardMessage: null, deliveryAddress: null,
         customerName: 'Cadeau',
       });
+    });
+  });
+
+  describe('atelier', () => {
+    const florist = (shop = Shop.MIDOUN) => ({ id: randomUUID(), role: Role.FLEURISTE, shop });
+    const workshop = () => new WorkshopService(db, lifecycle);
+    /** Une vente confirmée dont les tiges sont encore au stock (la vente au comptoir les sort). */
+    async function waiting(name: string) {
+      const sale = await sixStemBouquet(`${name} ${randomUUID()}`);
+      const { id } = await sale.sell();
+      await lifecycle.updateStatus(id, { status: OrderStatus.PREPARING });
+      await lifecycle.updateStatus(id, { status: OrderStatus.CONFIRMED });
+      return { ...sale, id };
+    }
+
+    it('commencer, revenir, recommencer ne sort les tiges qu’une fois', async () => {
+      const { sell, stock } = await sixStemBouquet(`Atelier ${randomUUID()}`);
+      const { id } = await sell();
+      const actor = florist();
+      const emails = await db.manager.count(Job);
+
+      await workshop().move(actor, id, OrderStatus.CONFIRMED, OrderStatus.PREPARING);
+      expect(await stock()).toBe(94);
+      await workshop().move(actor, id, OrderStatus.PREPARING, OrderStatus.CONFIRMED);
+      expect(await stock()).toBe(100);
+      expect((await db.manager.findOneByOrFail(Order, { id })).stockTakenAt).toBeNull();
+      await workshop().move(actor, id, OrderStatus.CONFIRMED, OrderStatus.PREPARING);
+      await workshop().move(actor, id, OrderStatus.PREPARING, OrderStatus.READY);
+      await workshop().move(actor, id, OrderStatus.READY, OrderStatus.PREPARING);
+      expect(await stock()).toBe(94);
+      expect(await db.manager.count(Job)).toBe(emails);
+    });
+
+    it('refuse l’autre boutique, la colonne périmée et ce qui n’est pas un pas d’atelier', async () => {
+      const { id, stock } = await waiting('Cloison');
+      await expect(workshop().move(florist(Shop.HOUMT_SOUK), id, OrderStatus.CONFIRMED, OrderStatus.PREPARING))
+        .rejects.toThrow('introuvable');
+      await expect(workshop().move(florist(), id, OrderStatus.PREPARING, OrderStatus.READY))
+        .rejects.toThrow('autre écran');
+      await expect(workshop().move(florist(), id, OrderStatus.CONFIRMED, OrderStatus.READY))
+        .rejects.toThrow('non autorisée');
+      expect(await stock()).toBe(100);
+    });
+
+    it('ne montre ni montant ni coordonnées, et garde une fleuriste dans sa boutique', async () => {
+      const { id, product } = await waiting('Vue');
+      await lifecycle.setWorkshopNote(id, 'Sans ruban rose');
+      await db.manager.update(Order, id, {
+        notes: 'interne 20000000', isGift: true, recipientName: 'Ines', recipientPhone: '21000000',
+        cardMessage: 'Joyeux anniversaire', cardAnonymous: true, deliveryAddress: 'Rue des Jasmins',
+      });
+
+      const day = await workshop().day(florist(), '2026-12-15', Shop.HOUMT_SOUK);
+      expect(day.shop).toBe(Shop.MIDOUN);
+      const card = day.orders.find((order) => order.id === id)!;
+      expect(Object.keys(card).sort()).toEqual([
+        'cardMessage', 'date', 'deliveryType', 'id', 'lines', 'orderNumber', 'recipientName',
+        'signature', 'slotEnd', 'slotStart', 'status', 'workshopNote',
+      ]);
+      expect(card).toMatchObject({ workshopNote: 'Sans ruban rose', recipientName: 'Ines', signature: null });
+      expect(card.lines[0].composition).toEqual([{ name: 'Lys', quantity: 6 }]);
+      expect(JSON.stringify(day)).not.toMatch(/20000000|21000000|Jasmins|example\.test/);
+      expect(day.stems.find((stem) => stem.productId === product.id))
+        .toMatchObject({ needed: expect.any(Number), inStock: 100, missing: 0 });
+    });
+
+    it('nomme le produit qui manque', async () => {
+      const { id, product } = await waiting('Pénurie');
+      await db.manager.update(Product, product.id, { stockQuantity: 2 });
+      await expect(workshop().move(florist(), id, OrderStatus.CONFIRMED, OrderStatus.PREPARING))
+        .rejects.toThrow('Stock insuffisant : Lys (il en manque 4)');
+      const day = await workshop().day(florist(), '2026-12-15');
+      expect(day.stems.find((stem) => stem.productId === product.id)!.missing).toBeGreaterThan(0);
     });
   });
 

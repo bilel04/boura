@@ -17,6 +17,8 @@ import { originAllowed, readSessionToken } from '../auth/session-cookie';
 import { SessionsService } from '../auth/sessions.service';
 
 const ADMINS_ROOM = 'admins';
+// Les fleuristes : des signaux sans donnée, jamais les alertes
+const WORKSHOP_ROOM = 'workshop';
 // Au-delà, `setTimeout` se déclenche aussitôt
 const MAX_TIMER_MS = 2 ** 31 - 1;
 
@@ -59,15 +61,16 @@ export class NotificationsGateway
       const data = await this.authenticate(client);
       // Stocker l'identité sur le socket pour usage ultérieur
       Object.assign(client.data, data);
-      await client.join([ADMINS_ROOM, userRoom(data.adminId), sessionRoom(data.sessionId)]);
-      this.logger.log(`Admin connecté : ${data.adminId} (${client.id})`);
+      const room = data.role === Role.ADMIN ? ADMINS_ROOM : WORKSHOP_ROOM;
+      await client.join([room, userRoom(data.adminId), sessionRoom(data.sessionId)]);
+      this.logger.log(`Compte connecté : ${data.adminId} (${client.id})`);
     } catch (err) {
       this.logger.warn(`Connexion rejetée : ${(err as Error).message}`);
       client.disconnect();
     }
   }
 
-  private async authenticate(client: Socket): Promise<SocketData> {
+  private async authenticate(client: Socket): Promise<SocketData & { role: Role }> {
     // CORS ne protège pas une connexion WebSocket : l'origine est vérifiée ici
     const { origin, cookie } = client.handshake.headers;
     if (!originAllowed(origin, true, this.configService.get('FRONTEND_ADMIN_URL'))) {
@@ -75,9 +78,9 @@ export class NotificationsGateway
     }
     const token = readSessionToken(cookie);
     const session = token ? await this.sessions.resolve(token) : null;
-    if (session?.user.role !== Role.ADMIN || session.user.mustChangePassword) throw new Error('Accès refusé');
+    if (!session || session.user.mustChangePassword) throw new Error('Accès refusé');
     this.disconnectAt(client, session.expiresAt.getTime());
-    return { adminId: session.user.id, sessionId: session.id };
+    return { adminId: session.user.id, sessionId: session.id, role: session.user.role };
   }
 
   /** La connexion ne survit pas à ce qui l'a ouverte. */
@@ -100,12 +103,21 @@ export class NotificationsGateway
    * droits sont revérifiés avant chaque envoi.
    */
   async broadcastToAdmins(event: string, data: Notification): Promise<void> {
-    const sockets = await this.server.in(ADMINS_ROOM).fetchSockets();
+    await this.broadcast([ADMINS_ROOM], [Role.ADMIN], event, data);
+  }
+
+  /** L'écran de l'atelier relit ses commandes. */
+  async broadcastWorkshopChanged(): Promise<void> {
+    await this.broadcast([ADMINS_ROOM, WORKSHOP_ROOM], [Role.ADMIN, Role.FLEURISTE], 'workshop:changed');
+  }
+
+  private async broadcast(rooms: string[], roles: Role[], event: string, data?: Notification): Promise<void> {
+    const sockets = await this.server.in(rooms).fetchSockets();
     await Promise.all(
       sockets.map(async (socket) => {
         try {
           const session = await this.sessions.find((socket.data as SocketData).sessionId);
-          if (session?.user.role !== Role.ADMIN) {
+          if (!session || !roles.includes(session.user.role)) {
             throw new UnauthorizedException('Accès refusé');
           }
           socket.emit(event, data);
