@@ -9,6 +9,8 @@ export interface ApiErrorResponse {
   message: string | string[];
   error: string;
   details?: unknown;
+  /** Sur un refus de commande : ce que le site doit faire. */
+  code?: string;
 }
 
 export class ApiError extends Error {
@@ -17,6 +19,7 @@ export class ApiError extends Error {
     public messages: string[],
     public error: string,
     public path?: string,
+    public code?: string,
   ) {
     super(Array.isArray(messages) ? messages.join(', ') : messages[0]);
     this.name = 'ApiError';
@@ -47,7 +50,7 @@ apiClient.interceptors.response.use(
       ? data.message
       : [data.message || 'Une erreur est survenue'];
 
-    return Promise.reject(new ApiError(status, messages, data.error, data.path));
+    return Promise.reject(new ApiError(status, messages, data.error, data.path, data.code));
   }
 );
 

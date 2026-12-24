@@ -150,7 +150,8 @@ function order(dto: CreateOrderDTO): Order {
     id: "o1",
     orderNumber: ORDER_NUMBER,
     verificationToken: ORDER_TOKEN,
-    status: OrderStatus.PENDING,
+    shop: dto.shop ?? "MIDOUN",
+    status: dto.paymentChoice && dto.paymentChoice !== "CASH" ? OrderStatus.AWAITING_PAYMENT : OrderStatus.PENDING,
     paymentStatus: PaymentStatus.PENDING,
     totalAmount,
     deliveryPrice,
@@ -185,10 +186,14 @@ export const SAMPLE_ORDER = order({
 export interface MockApi {
   /** Bodies of the orders the page submitted. */
   createdOrders: CreateOrderDTO[];
+  /** Money transfers the page declared. */
+  transfers: unknown[];
   /** Calls the mock had no answer for; a test should end with none. */
   unhandled: string[];
   /** What GET /shop-info answers; a test may change it before loading a page. */
   shopInfo: Record<string, string>;
+  /** A test sets it to refuse the next order with a 409 carrying this code. */
+  refuseNextOrder?: string;
 }
 
 export const SHOP_INFO: Record<string, string> = {
@@ -244,8 +249,17 @@ export function readApi(url: URL, shopInfo = SHOP_INFO): { status: number; body:
   if (path === "/delivery-zones") return ok(ZONES);
   if (path === "/slots/week") return ok([1, 2, 3, 4, 5, 6, 0].map((weekday) => ({ weekday, ...SLOT })));
   if (path === "/slots") {
-    const date = url.searchParams.get("from")!;
-    return ok([{ date, slotId: SLOT_ID, startTime: SLOT.startTime, endTime: SLOT.endTime, available: true }]);
+    const from = url.searchParams.get("from")!;
+    const to = url.searchParams.get("to")!;
+    const days = [];
+    for (let day = new Date(`${from}T12:00:00Z`); day.toISOString().slice(0, 10) <= to; day.setUTCDate(day.getUTCDate() + 1)) {
+      days.push({ date: day.toISOString().slice(0, 10), slotId: SLOT_ID, startTime: SLOT.startTime, endTime: SLOT.endTime, available: true });
+    }
+    return ok(days);
+  }
+  if (path === "/payment-options") {
+    const due = url.searchParams.get("slotId") ? { dueAt: new Date(Date.now() + 36 * 3_600_000).toISOString() } : {};
+    return ok({ bankTransfer: true, moneyTransfer: true, paymentHours: 36, ...due });
   }
   if (path === "/shop-info") return ok(shopInfo);
   if (path === "/settings") return ok({ newBadgeDays: 30 });
@@ -255,6 +269,7 @@ export function readApi(url: URL, shopInfo = SHOP_INFO): { status: number; body:
 export async function mockApi(page: Page): Promise<MockApi> {
   const api: MockApi = {
     createdOrders: [],
+    transfers: [],
     unhandled: [],
     shopInfo: { ...SHOP_INFO },
   };
@@ -272,10 +287,26 @@ export async function mockApi(page: Page): Promise<MockApi> {
     if (key === "POST /orders") {
       const dto = request.postDataJSON() as CreateOrderDTO;
       api.createdOrders.push(dto);
+      const code = api.refuseNextOrder;
+      if (code) {
+        api.refuseNextOrder = undefined;
+        return json({ statusCode: 409, message: ["Refus"], error: "Conflict", code }, 409);
+      }
       lastOrder = order(dto);
       return json(lastOrder, 201);
     }
     if (key === `GET /orders/number/${ORDER_NUMBER}` || key === "GET /orders/verify") return json(lastOrder);
+    if (key === `GET /orders/number/${ORDER_NUMBER}/payment`) {
+      const transfer = api.transfers.length > 0;
+      return json({
+        choice: lastOrder.paymentChoice, awaiting: true, dueAt: new Date(Date.now() + 36 * 3_600_000).toISOString(),
+        amountDue: lastOrder.finalAmount, beneficiary: "Boura Test", ...(transfer && { transferStatus: "DECLARED" }),
+      });
+    }
+    if (key === `POST /orders/number/${ORDER_NUMBER}/transfer`) {
+      api.transfers.push(request.postDataJSON());
+      return route.fulfill({ status: 204 });
+    }
     if (key === "POST /email") return json({ success: true, message: "Message reçu" });
 
     api.unhandled.push(key);

@@ -1,7 +1,7 @@
+import { orderConflict, OrderConflictCode } from '../common/order-conflict';
 import { Shop } from '../common/shop';
 import {
   BadRequestException,
-  ConflictException,
   Injectable,
   Logger,
   NotFoundException,
@@ -74,7 +74,8 @@ export class OrderEntryService {
   async create(createOrderDto: CreateOrderDto): Promise<Order> {
     // Lus avant la transaction : une seconde connexion pendant celle-ci bloquerait le pool
     const rules = await this.slots.bookingRules();
-    const { clientRequestId, ...content } = createOrderDto;
+    // Le total attendu se déduit du contenu : il ne distingue pas deux envois
+    const { clientRequestId, expectedTotal, ...content } = createOrderDto;
     const fingerprint = orderFingerprint(content);
     const gift = giftFields(createOrderDto);
     if (
@@ -101,12 +102,15 @@ export class OrderEntryService {
       });
       if (previous) {
         if (previous.clientRequestHash !== fingerprint) {
-          throw new ConflictException('Cette commande a déjà été envoyée avec un autre contenu');
+          throw orderConflict(OrderConflictCode.REQUEST_REUSED, 'Cette commande a déjà été envoyée avec un autre contenu');
         }
         return manager.findOneOrFail(Order, { where: { id: previous.id }, relations: ['items'] });
       }
 
-      const { price: deliveryPrice, shop: zoneShop } = await this.deliveryFor(manager, createOrderDto);
+      const { price: deliveryPrice, shop: zoneShop } = await this.deliveryFor(manager, createOrderDto).catch((error: unknown) => {
+        if (!(error instanceof NotFoundException)) throw error;
+        throw orderConflict(OrderConflictCode.ZONE_UNAVAILABLE, 'Cette zone n’est plus livrée. Choisissez-en une autre');
+      });
       const { lines, sameDayAllowed } = await buildWebOrderLines(
         manager, createOrderDto.items, createOrderDto.deliveryDate === shopDay() ? createOrderDto.deliveryDate : null,
       );
@@ -118,7 +122,7 @@ export class OrderEntryService {
           type: createOrderDto.deliveryType,
           quantity: quantityOf(createOrderDto.items),
           // Une livraison se prépare dans la boutique de sa zone ; un retrait, dans celle du créneau
-          shop: zoneShop,
+          shop: zoneShop ?? createOrderDto.shop,
         },
         { web: true, sameDayAllowed, rules },
       );
@@ -126,13 +130,18 @@ export class OrderEntryService {
         ? paymentDueAt(createOrderDto.deliveryDate, slot.slotStart, { paymentHours, prepHours: rules.prepHours })
         : null;
       if (prepaid && !paymentDue) {
-        throw new ConflictException(
+        throw orderConflict(
+          OrderConflictCode.SLOT_TOO_SOON_TO_PREPAY,
           'Ce créneau est trop proche pour un paiement d’avance. Choisissez-en un autre, ou payez à la remise',
         );
       }
       const status = prepaid ? OrderStatus.AWAITING_PAYMENT : OrderStatus.PENDING;
       const totalAmount =
         Math.round((lines.reduce((sum, line) => sum + line.subtotal, 0) + deliveryPrice) * 100) / 100;
+      // Des frais de zone modifiés pendant la saisie ne passent pas sans que le client les voie
+      if (expectedTotal !== undefined && Math.round(expectedTotal * 100) !== Math.round(totalAmount * 100)) {
+        throw orderConflict(OrderConflictCode.PRICE_CHANGED, 'Le total a changé. Vérifiez-le avant de confirmer.');
+      }
 
       // 2. Créer la commande
       const order = manager.create(Order, {

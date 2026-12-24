@@ -196,6 +196,14 @@ const PASSWORD = 'Motdepasse-1!';
     expect((await send('HOUMT_SOUK')).status).toBe(409);
   });
 
+  it('annonce le délai de paiement et l’échéance d’un créneau', async () => {
+    const options = async (query = '') => (await call('GET', `/payment-options${query}`, undefined, true)).body;
+
+    expect(await options()).toEqual({ bankTransfer: false, moneyTransfer: false, paymentHours: expect.any(Number) });
+    const { dueAt, paymentHours } = await options(`?date=${day}&slotId=${midoun}`);
+    expect(new Date(dueAt).getTime()).toBeLessThanOrEqual(Date.now() + paymentHours * 3_600_000);
+  });
+
   it('tient une caisse par boutique, remboursement depuis l’autre compris', async () => {
     const order = (await draft(midoun)).body;
     await call('POST', `/admin/orders/${order.id}/payments/deposit`, { amount: 30 });

@@ -217,7 +217,7 @@ postgres('Contrat : réponses réelles sur PostgreSQL', () => {
     // Retrait au magasin, comme l'envoie le site : ni zone ni adresse
     await call('POST', '/orders', {
       anonymous: true,
-      body: { ...customer, slotId: slot.id, clientRequestId: randomUUID(), deliveryType: 'MAGASIN', customerEmail: 'retrait@boura.test', items: [line] },
+      body: { ...customer, slotId: slot.id, clientRequestId: randomUUID(), deliveryType: 'MAGASIN', shop: 'MIDOUN', customerEmail: 'retrait@boura.test', items: [line] },
     });
     const draft = await call('POST', '/admin/orders/draft', {
       body: { ...customer, ...delivery, orderSource: 'PHONE', notes: 'Cliente fidèle' },
@@ -269,7 +269,7 @@ postgres('Contrat : réponses réelles sur PostgreSQL', () => {
     const prepaid = await call('POST', '/orders', {
       anonymous: true,
       body: {
-        ...customer, slotId: slot.id, clientRequestId: randomUUID(), deliveryType: 'MAGASIN',
+        ...customer, slotId: slot.id, clientRequestId: randomUUID(), deliveryType: 'MAGASIN', shop: 'MIDOUN',
         customerEmail: 'mandat@boura.test', paymentChoice: 'MONEY_TRANSFER', items: [line],
       },
     });

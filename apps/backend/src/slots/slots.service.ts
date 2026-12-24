@@ -1,3 +1,4 @@
+import { orderConflict, OrderConflictCode, orderRefusal } from '../common/order-conflict';
 import { openShops, Shop, SHOPS } from '../common/shop';
 import { DeliveryZone } from '../delivery-zones/entities/delivery-zone.entity';
 import { paymentDueAt } from '../payments/payment-due';
@@ -92,26 +93,29 @@ export class SlotsService {
    */
   async reserve(manager: EntityManager, request: SlotRequest, channel: SlotChannel): Promise<ReservedSlot> {
     const { slotId, date, type } = request;
+    // Le site revient à l'étape du créneau d'après le code ; l'équipe garde le refus ordinaire
+    const refused = (message: string) =>
+      channel.web ? orderRefusal(OrderConflictCode.SLOT_UNAVAILABLE, message) : new BadRequestException(message);
     const slot = await manager.findOne(DeliverySlot, { where: { id: slotId } });
-    if (!slot) throw new BadRequestException('Ce créneau n’existe pas');
+    if (!slot) throw refused('Ce créneau n’existe pas');
     // Une commande qui garde sa place n'est pas bloquée par un créneau retiré depuis
     const keeping = await this.holds(manager, request);
-    if (!slot.isActive && !keeping) throw new BadRequestException('Ce créneau n’existe pas');
+    if (!slot.isActive && !keeping) throw refused('Ce créneau n’existe pas');
     if (weekdayOf(date) !== slot.weekday) {
-      throw new BadRequestException('Ce créneau ne correspond pas à la date choisie');
+      throw refused('Ce créneau ne correspond pas à la date choisie');
     }
     if (request.shop && slot.shop !== request.shop) {
-      throw new BadRequestException('Ce créneau n’est pas dans la boutique de cette commande');
+      throw refused('Ce créneau n’est pas dans la boutique de cette commande');
     }
     if (channel.web && !(await openShops(manager)).includes(slot.shop)) {
-      throw new BadRequestException('Ce créneau n’existe pas');
+      throw refused('Ce créneau n’existe pas');
     }
     if (!fits(type, slot) && !keeping) {
-      throw new BadRequestException('Ce créneau ne propose pas ce mode de remise');
+      throw refused('Ce créneau ne propose pas ce mode de remise');
     }
     if (channel.web) {
       const refusal = webRefusal(date, slot.startTime, channel.rules, channel.sameDayAllowed);
-      if (refusal) throw new ConflictException(REFUSALS[refusal]);
+      if (refusal) throw orderConflict(OrderConflictCode.SLOT_UNAVAILABLE, REFUSALS[refusal]);
     }
 
     await manager.query(
@@ -127,11 +131,8 @@ export class SlotsService {
     const capacity = closed ? 0 : (day.capacity ?? slot.capacity);
     const taken = (await this.takenPlaces(manager, date, date, request.excludeOrderId)).get(`${date} ${slotId}`) ?? 0;
     if (taken + Math.max(1, request.quantity) > capacity && (channel.web || !channel.overbook)) {
-      throw new ConflictException(
-        channel.web
-          ? 'Ce créneau est complet. Choisissez-en un autre'
-          : `Créneau complet : ${taken} place(s) prise(s) sur ${capacity}. Confirmez le dépassement`,
-      );
+      if (channel.web) throw orderConflict(OrderConflictCode.SLOT_FULL, 'Ce créneau est complet. Choisissez-en un autre');
+      throw new ConflictException(`Créneau complet : ${taken} place(s) prise(s) sur ${capacity}. Confirmez le dépassement`);
     }
     return { slotId, slotStart: toHourMinute(slot.startTime), slotEnd: toHourMinute(slot.endTime), shop: slot.shop };
   }

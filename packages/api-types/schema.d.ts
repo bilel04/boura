@@ -1952,6 +1952,8 @@ export interface components {
             bookingHorizonDays?: number | null;
             paymentHours?: number | null;
         };
+        /** @enum {string} */
+        Shop: "MIDOUN" | "HOUMT_SOUK";
         CustomCompositionItemDto: {
             /** Format: uuid */
             productId: string;
@@ -1971,6 +1973,7 @@ export interface components {
             unitPrice: number;
         };
         CreateOrderDto: {
+            shop?: components["schemas"]["Shop"];
             /** @enum {string} */
             paymentChoice?: "CASH" | "SHOP" | "BANK_TRANSFER" | "MONEY_TRANSFER";
             /** Format: uuid */
@@ -1986,6 +1989,7 @@ export interface components {
             cardAnonymous?: boolean;
             /** @enum {string} */
             deliveryType: "MAGASIN" | "LIVRAISON";
+            expectedTotal?: number;
             deliveryAddress?: string;
             deliveryDate: string;
             /** Format: uuid */
@@ -2028,6 +2032,7 @@ export interface components {
         };
         PublicOrderDto: {
             deliveryType: components["schemas"]["DeliveryType"];
+            shop: components["schemas"]["Shop"];
             /** Format: date */
             deliveryDate: string;
             status: components["schemas"]["OrderStatus"];
@@ -2066,8 +2071,6 @@ export interface components {
             /** Format: date-time */
             updatedAt?: string;
         };
-        /** @enum {string} */
-        Shop: "MIDOUN" | "HOUMT_SOUK";
         OrderStatusEventDto: {
             status: components["schemas"]["OrderStatus"];
             changedAt: string;
@@ -2076,13 +2079,44 @@ export interface components {
         };
         AdminOrderDto: {
             deliveryType: components["schemas"]["DeliveryType"];
+            shop: components["schemas"]["Shop"];
             /** Format: date */
             deliveryDate: string;
             status: components["schemas"]["OrderStatus"];
             paymentStatus: components["schemas"]["PaymentStatus"];
             paymentChoice?: components["schemas"]["PaymentChoice"] | null;
             orderSource: components["schemas"]["OrderSource"];
-            shop: components["schemas"]["Shop"];
+            id: string;
+            orderNumber: string;
+            verificationToken: string;
+            customerName: string;
+            customerEmail: string;
+            customerPhone: string;
+            deliveryAddress?: string | null;
+            isGift: boolean;
+            recipientName?: string | null;
+            recipientPhone?: string | null;
+            cardMessage?: string | null;
+            cardAnonymous: boolean;
+            deliveryTime?: string | null;
+            slotId?: string | null;
+            slotStart?: string | null;
+            slotEnd?: string | null;
+            deliveryNotes?: string | null;
+            deliveryZone?: string;
+            deliveryPrice: number;
+            totalAmount: number;
+            /** Format: date-time */
+            paymentDueAt?: string | null;
+            discountAmount: number;
+            finalAmount: number;
+            paidAmount: number;
+            depositAmount: number;
+            items: components["schemas"]["OrderLineDto"][];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt?: string;
             /** Format: date-time */
             stockTakenAt?: string | null;
             /** Format: date-time */
@@ -2098,37 +2132,6 @@ export interface components {
             discountNotes?: string | null;
             createdBy?: string | null;
             statusHistory?: components["schemas"]["OrderStatusEventDto"][];
-            id: string;
-            orderNumber: string;
-            verificationToken: string;
-            customerName: string;
-            customerEmail: string;
-            customerPhone: string;
-            deliveryAddress?: string | null;
-            isGift: boolean;
-            recipientName?: string | null;
-            recipientPhone?: string | null;
-            cardMessage?: string | null;
-            cardAnonymous: boolean;
-            deliveryTime?: string | null;
-            slotId?: string | null;
-            slotStart?: string | null;
-            slotEnd?: string | null;
-            deliveryNotes?: string | null;
-            deliveryZone?: string;
-            deliveryPrice: number;
-            totalAmount: number;
-            /** Format: date-time */
-            paymentDueAt?: string | null;
-            discountAmount: number;
-            finalAmount: number;
-            paidAmount: number;
-            depositAmount: number;
-            items: components["schemas"]["OrderLineDto"][];
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            updatedAt?: string;
         };
         PaginatedOrdersDto: {
             data: components["schemas"]["AdminOrderDto"][];
@@ -2537,6 +2540,9 @@ export interface components {
         PaymentOptionsDto: {
             bankTransfer: boolean;
             moneyTransfer: boolean;
+            paymentHours: number;
+            /** Format: date-time */
+            dueAt?: string | null;
         };
         PaymentDetailsDto: {
             beneficiary: string;
@@ -4809,7 +4815,10 @@ export interface operations {
     };
     PaymentOptionsController_options: {
         parameters: {
-            query?: never;
+            query?: {
+                date?: string;
+                slotId?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;

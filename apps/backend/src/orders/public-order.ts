@@ -14,6 +14,7 @@ export function toPublicOrder(order: Order): PublicOrderDto {
     customerEmail: order.customerEmail,
     customerPhone: order.customerPhone,
     deliveryType: order.deliveryType,
+    shop: order.shop,
     deliveryAddress: order.deliveryAddress,
     isGift: order.isGift,
     recipientName: order.recipientName,

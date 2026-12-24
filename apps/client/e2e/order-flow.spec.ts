@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
-import { BOUQUETS, ORDER_NUMBER, ORDER_TOKEN, SLOT_ID, ZONES } from "./support/api";
-import { ORDERING_OPEN } from "./support/env";
+import { BOUQUETS, ORDER_NUMBER, ORDER_TOKEN, SAMPLE_ORDER, SLOT_ID, ZONES } from "./support/api";
+import { MOCK_API_URL, ORDERING_OPEN } from "./support/env";
 import { expect, test } from "./support/test";
 
 // The witness for the whole period the ordering flow is hidden: it must keep
@@ -11,63 +11,84 @@ test.describe("ordering flow", () => {
   const bouquet = BOUQUETS[0];
   const zone = ZONES[0];
 
-  async function pickDeliveryDate(page: Page, isoDate: string) {
-    // Flatpickr owns the field: going through its API is what a click on a
-    // calendar day does, without depending on which month is displayed.
-    await page.getByPlaceholder("Choisir une date").evaluate((input, date) => {
-      (input as HTMLInputElement & { _flatpickr: { setDate(d: string, fire: boolean, format: string): void } })
-        ._flatpickr.setDate(date, true, "Y-m-d");
-    }, isoDate);
-  }
+  const inThreeDays = () => new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
-  test("from a product card to the confirmation page", async ({ page, api }) => {
-    const deliveryDate = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-
+  async function addToCart(page: Page) {
     await page.goto("/bouquets");
     const card = page.getByRole("link", { name: bouquet.name });
     await card.hover();
     await card.getByRole("button").first().click();
+    await expect(page.getByRole("banner").getByRole("link", { name: "Panier" })).toContainText("1");
+  }
 
-    const cartLink = page.getByRole("banner").getByRole("link", { name: "Panier" });
-    await expect(cartLink).toContainText("1");
-    await cartLink.click();
+  const next = (page: Page) => page.getByRole("button", { name: "Continuer" }).click();
+  const step = (page: Page, number: number) => expect(page.getByText(`Étape ${number} sur 4`)).toBeVisible();
 
-    await expect(page).toHaveURL(/\/panier$/);
-    await expect(page.getByText(bouquet.name).first()).toBeVisible();
-    await page.getByRole("button", { name: "Passer la commande" }).click();
+  async function pickDay(page: Page, isoDate: string) {
+    const day = page.locator(`[data-date="${isoDate}"]`);
+    if (!(await day.count())) await page.getByRole("button", { name: "Mois suivant" }).click();
+    await day.click();
+    await page.locator(`input[name="slotId"][value="${SLOT_ID}"]`).check();
+  }
 
-    await expect(page).toHaveURL(/\/checkout$/);
-    await page.locator('input[name="firstName"]').fill("Mohamed");
-    await page.locator('input[name="lastName"]').fill("Ben Ahmed");
-    await page.locator('input[name="email"]').fill("client@example.com");
-    await page.locator('input[name="phone"]').fill("23 345 678");
-    await page.getByRole("button", { name: "Suivant" }).click();
-
-    await page.locator('[name="address"]').fill("12 rue des Jasmins");
+  async function fillDelivery(page: Page, date: string) {
     await page.locator('select[name="deliveryZone"]').selectOption(zone.name);
-    await pickDeliveryDate(page, deliveryDate);
-    await page.locator('select[name="slotId"]').selectOption(SLOT_ID);
-    await page.getByRole("button", { name: "Suivant" }).click();
+    await page.locator('[name="address"]').fill("12 rue des Jasmins");
+    await pickDay(page, date);
+  }
 
-    await expect(page.locator('input[name="paymentMethod"]')).toBeChecked();
-    await page.getByRole("button", { name: "Suivant" }).click();
+  async function fillContact(page: Page, phone: string) {
+    await page.locator('input[name="name"]').fill("Mohamed Ben Ahmed");
+    await page.locator('input[name="email"]').fill("client@example.com");
+    await page.locator('input[name="phone"]').fill(phone);
+  }
 
-    await page.getByRole("button", { name: "Confirmer la commande" }).click();
+  async function send(page: Page) {
+    await page.locator('input[name="terms"]').check();
+    await page.getByRole("button", { name: "Envoyer la commande" }).click();
+  }
 
-    await expect(page).toHaveURL(new RegExp(`/order-confirmation/${ORDER_NUMBER}#token=`));
-    await expect(page.getByRole("heading", { level: 1, name: "Merci pour votre commande !" })).toBeVisible();
+  const sent = (page: Page) =>
+    expect(page).toHaveURL(new RegExp(`/order-confirmation/${ORDER_NUMBER}#token=`));
+
+  test("from a product card to the confirmation page", async ({ page, api }) => {
+    const date = inThreeDays();
+    await addToCart(page);
+    await page.getByRole("banner").getByRole("link", { name: "Panier" }).click();
+    await page.getByRole("button", { name: "Passer la commande" }).click();
+    await expect(page).toHaveURL(/\/checkout$/);
+
+    await page.getByRole("radio", { name: /Pour moi/ }).check();
+    await next(page);
+    await step(page, 2);
+    await fillDelivery(page, date);
+    await next(page);
+    await fillContact(page, "23 345 678");
+    await expect(page.locator('input[name="paymentChoice"][value="CASH"]')).toBeChecked();
+    await next(page);
+    await step(page, 4);
+
+    // Sans les conditions générales, rien ne part
+    await page.getByRole("button", { name: "Envoyer la commande" }).click();
+    await expect(page.getByText("Acceptez les conditions")).toBeVisible();
+    expect(api.createdOrders).toHaveLength(0);
+    await send(page);
+    await sent(page);
 
     expect(api.createdOrders).toHaveLength(1);
     expect(api.createdOrders[0]).toMatchObject({
       customerName: "Mohamed Ben Ahmed",
       customerEmail: "client@example.com",
       customerPhone: "23 345 678",
+      paymentChoice: "CASH",
+      isGift: false,
       deliveryType: "LIVRAISON",
       deliveryAddress: "12 rue des Jasmins",
       deliveryZone: zone.name,
-      deliveryDate,
+      deliveryDate: date,
       slotId: SLOT_ID,
       clientRequestId: expect.any(String),
+      expectedTotal: bouquet.price! + zone.price,
       items: [{ productType: "BOUQUET", bouquetId: bouquet.id, bouquetName: bouquet.name, quantity: 1, unitPrice: bouquet.price }],
     });
 
@@ -75,29 +96,200 @@ test.describe("ordering flow", () => {
     await expect(page.getByRole("banner").getByRole("link", { name: "Panier" })).toContainText("0");
   });
 
-  test("a buyer abroad can still choose pickup", async ({ page, api }) => {
-    await page.goto("/bouquets");
-    const card = page.getByRole("link", { name: bouquet.name });
-    await card.hover();
-    await card.getByRole("button").first().click();
+  test("a gift ordered from abroad, paid by money transfer", async ({ page, api }) => {
+    await addToCart(page);
     await page.goto("/checkout");
-    await page.locator('input[name="firstName"]').fill("Marie");
-    await page.locator('input[name="lastName"]').fill("Durand");
-    await page.locator('input[name="email"]').fill("marie@example.com");
-    await page.locator('input[name="phone"]').fill("+33 6 12 34 56 78");
-    await page.getByRole("button", { name: "Suivant" }).click();
+    await page.getByRole("radio", { name: /Pour offrir/ }).check();
+    await next(page);
+    await expect(page.getByText("Indiquez le nom de la personne")).toBeVisible();
+    await expect(page.locator('input[name="recipientName"]')).toBeFocused();
+    await page.locator('input[name="recipientName"]').fill("Ines Trabelsi");
+    await page.locator('textarea[name="cardMessage"]').fill("Joyeux anniversaire");
+    await next(page);
 
-    await page.locator('[name="address"]').fill("12 rue des Jasmins");
-    await page.locator('select[name="deliveryZone"]').selectOption(zone.name);
-    await pickDeliveryDate(page, new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10));
-    await page.locator('select[name="slotId"]').selectOption(SLOT_ID);
-    await page.getByRole("button", { name: "Suivant" }).click();
+    await fillDelivery(page, inThreeDays());
+    await page.locator('input[name="recipientPhone"]').fill("20 111 222");
+    await next(page);
+
+    await fillContact(page, "+33 6 12 34 56 78");
+    await expect(page.locator('input[name="paymentChoice"][value="MONEY_TRANSFER"]')).toBeChecked();
+    await expect(page.locator('input[name="paymentChoice"][value="CASH"]')).toHaveCount(0);
+    await next(page);
+    await send(page);
+    await sent(page);
+
+    expect(api.createdOrders[0]).toMatchObject({
+      isGift: true,
+      recipientName: "Ines Trabelsi",
+      recipientPhone: "20 111 222",
+      cardMessage: "Joyeux anniversaire",
+      customerPhone: "+33 6 12 34 56 78",
+      paymentChoice: "MONEY_TRANSFER",
+    });
+
+    // La page de suivi demande le mandat
+    await expect(page.getByRole("heading", { level: 1, name: "En attente de votre paiement" })).toBeVisible();
+    await expect(page.getByText("Boura Test")).toBeVisible();
+    await page.getByRole("button", { name: "Envoyer la référence" }).click();
+    await expect(page.getByText("Référence : 6 à 40 lettres ou chiffres")).toBeVisible();
+    await page.locator('input[name="reference"]').fill("1234567890");
+    await page.locator('input[name="senderName"]').fill("Marie Durand");
+    await page.getByRole("button", { name: "Envoyer la référence" }).click();
+    await expect(page.getByText("Référence reçue")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Corriger la référence" })).toBeVisible();
+    expect(api.transfers).toEqual([
+      { token: ORDER_TOKEN, service: "WESTERN_UNION", reference: "1234567890", senderName: "Marie Durand" },
+    ]);
+  });
+
+  test("pickup paid in the shop, and a reload loses nothing", async ({ page, api }) => {
+    await addToCart(page);
+    await page.goto("/checkout");
+    await page.getByRole("radio", { name: /Pour moi/ }).check();
+    await next(page);
+    await page.getByRole("radio", { name: "Retrait" }).check();
+    await pickDay(page, inThreeDays());
+    await next(page);
+    await fillContact(page, "23 345 678");
+    await page.locator('input[name="paymentChoice"][value="SHOP"]').check();
+
+    await page.reload();
+    await step(page, 3);
+    await expect(page.getByText("Nous avons repris votre commande")).toBeVisible();
+    await expect(page.locator('input[name="name"]')).toHaveValue("Mohamed Ben Ahmed");
+    await expect(page.locator('input[name="paymentChoice"][value="SHOP"]')).toBeChecked();
+    await next(page);
+    await send(page);
+    await sent(page);
+
+    expect(api.createdOrders).toHaveLength(1);
+    expect(api.createdOrders[0]).toMatchObject({ deliveryType: "MAGASIN", shop: "MIDOUN", paymentChoice: "SHOP" });
+    expect(api.createdOrders[0]).not.toHaveProperty("deliveryZone");
+  });
+
+  test("a slot that filled up brings back to step 2 and keeps the rest", async ({ page, api }) => {
+    await addToCart(page);
+    await page.goto("/checkout");
+    await page.getByRole("radio", { name: /Pour moi/ }).check();
+    await next(page);
+    await fillDelivery(page, inThreeDays());
+    await next(page);
+    await fillContact(page, "23 345 678");
+    await next(page);
+    api.refuseNextOrder = "SLOT_FULL";
+    await send(page);
+
+    await step(page, 2);
+    await expect(page.getByRole("alert").first()).toContainText("vient de se remplir");
+    await expect(page.locator('[name="address"]')).toHaveValue("12 rue des Jasmins");
+    await page.locator(`input[name="slotId"][value="${SLOT_ID}"]`).check();
+    await next(page);
+    await next(page);
+    await send(page);
+    await sent(page);
+
+    // Le même identifiant d'envoi : le refus n'avait rien enregistré
+    expect(api.createdOrders).toHaveLength(2);
+    expect(api.createdOrders[1].clientRequestId).toBe(api.createdOrders[0].clientRequestId);
+  });
+
+  test("a delivery for oneself needs a Tunisian number", async ({ page, api }) => {
+    await addToCart(page);
+    await page.goto("/checkout");
+    await page.getByRole("radio", { name: /Pour moi/ }).check();
+    await next(page);
+    await fillDelivery(page, inThreeDays());
+    await next(page);
+    await fillContact(page, "+33 6 12 34 56 78");
+    await next(page);
     await expect(page.getByText("un numéro tunisien est nécessaire")).toBeVisible();
-
-    await page.locator('input[name="deliveryType"][value="MAGASIN"]').check();
-    await page.getByRole("button", { name: "Suivant" }).click();
-    await expect(page.locator('input[name="paymentMethod"]')).toBeChecked();
+    await step(page, 3);
     expect(api.createdOrders).toHaveLength(0);
+  });
+
+  const fail = (page: Page, path: string) =>
+    page.route(`${MOCK_API_URL}${path}`, (route) => route.fulfill({ status: 500, json: { statusCode: 500, message: ["Panne"] } }));
+
+  async function toStepTwo(page: Page) {
+    await addToCart(page);
+    await page.goto("/checkout");
+    await page.getByRole("radio", { name: /Pour moi/ }).check();
+    await next(page);
+  }
+
+  test("a shop that is switched off is not offered for pickup", async ({ page, api }) => {
+    Object.assign(api.shopInfo, { houmtSoukActive: "false", houmtSoukAddress: "Houmt Souk, centre" });
+    await toStepTwo(page);
+    await page.getByRole("radio", { name: "Retrait" }).check();
+    await expect(page.getByRole("radio", { name: /Boura Midoun/ })).toBeVisible();
+    await expect(page.getByRole("radio", { name: /Houmt Souk/ })).toHaveCount(0);
+  });
+
+  test("without the delivery fees, nothing moves on and no false total is shown", async ({ page }) => {
+    await toStepTwo(page);
+    await fillDelivery(page, inThreeDays());
+    await page.evaluate(() => {
+      const saved = JSON.parse(sessionStorage.getItem("boura.checkout")!);
+      sessionStorage.setItem("boura.checkout", JSON.stringify(saved));
+    });
+    await fail(page, "/delivery-zones*");
+    await page.reload();
+    await expect(page.getByText("+ livraison")).toBeVisible();
+    await next(page);
+    await step(page, 2);
+    await expect(page.getByText("Les frais de livraison ne se chargent pas")).toBeVisible();
+  });
+
+  test("without the payment options, a chosen transfer never turns into cash", async ({ page, api }) => {
+    await toStepTwo(page);
+    await fillDelivery(page, inThreeDays());
+    await next(page);
+    await fillContact(page, "23 345 678");
+    await page.locator('input[name="paymentChoice"][value="BANK_TRANSFER"]').check();
+    await next(page);
+    await step(page, 4);
+    await fail(page, "/payment-options*");
+    await page.reload();
+    await page.locator('input[name="terms"]').check();
+    await page.getByRole("button", { name: "Envoyer la commande" }).click();
+
+    await step(page, 3);
+    await expect(page.getByText("Les moyens de paiement ne se chargent pas").first()).toBeVisible();
+    await expect(page.locator('input[name="paymentChoice"]')).toHaveCount(0);
+    expect(api.createdOrders).toHaveLength(0);
+  });
+
+  test("a slot that filled up does not pass step 2", async ({ page }) => {
+    await toStepTwo(page);
+    await fillDelivery(page, inThreeDays());
+    await page.route(`${MOCK_API_URL}/slots?*`, (route) => {
+      const date = new URL(route.request().url()).searchParams.get("from")!;
+      return route.fulfill({ json: [{ date, slotId: SLOT_ID, startTime: "09:00", endTime: "12:00", available: false }] });
+    });
+    await page.reload();
+    await expect(page.locator(`input[name="slotId"][value="${SLOT_ID}"]`)).toBeDisabled();
+    await next(page);
+    await step(page, 2);
+    await expect(page.getByText("Choisissez un créneau disponible")).toBeVisible();
+  });
+
+  test("a delivered gift is only offered slots that can still be paid", async ({ page }) => {
+    await addToCart(page);
+    await page.goto("/checkout");
+    await page.getByRole("radio", { name: /Pour offrir/ }).check();
+    await page.locator('input[name="recipientName"]').fill("Ines");
+    const asked = page.waitForRequest((request) => request.url().includes("/slots?"));
+    await next(page);
+    expect(new URL((await asked).url()).searchParams.get("prepaid")).toBe("true");
+  });
+
+  test("tracking never shows one shop’s address for the other", async ({ page }) => {
+    await page.route(`${MOCK_API_URL}/orders/number/${ORDER_NUMBER}`, async (route) =>
+      route.fulfill({ json: { ...SAMPLE_ORDER, deliveryType: "MAGASIN", shop: "HOUMT_SOUK" } }));
+    await fail(page, "/shop-info");
+    await page.goto(`/order-confirmation/${ORDER_NUMBER}#token=${ORDER_TOKEN}`);
+    await expect(page.getByText("Boura Houmt Souk. Appelez la boutique")).toBeVisible();
+    await expect(page.getByText("Confirmation en attente")).toBeVisible();
   });
 
   test("order tracking finds an order by number and e-mail", async ({ page }) => {

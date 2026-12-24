@@ -1,4 +1,5 @@
-import { OmitType } from '@nestjs/swagger';
+import { ApiProperty, OmitType } from '@nestjs/swagger';
+import { Shop } from '../../common/shop';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -155,6 +156,18 @@ export class CreateOrderDto {
 
   @IsEnum(DeliveryType)
   deliveryType!: DeliveryType;
+
+  /** La boutique de retrait. Une livraison suit sa zone. */
+  @ValidateIf((o: CreateOrderDto) => o.deliveryType === DeliveryType.MAGASIN)
+  @IsEnum(Shop, { message: 'Choisissez la boutique de retrait' })
+  @ApiProperty({ enum: Shop, enumName: 'Shop', required: false })
+  shop?: Shop;
+
+  /** Le total affiché au client : refusé s'il a changé entre-temps. */
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 3 })
+  @Min(0)
+  expectedTotal?: number;
 
   @IsString()
   @IsOptional()
