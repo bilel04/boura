@@ -2,12 +2,13 @@ import {
   Injectable,
   NotFoundException,
   ConflictException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { EntityManager, Repository } from 'typeorm';
 import * as bcryptjs from 'bcryptjs';
 import { SessionsService } from '../auth/sessions.service';
-import { User } from './entities/user.entity';
+import { Role, User } from './entities/user.entity';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 
@@ -81,6 +82,7 @@ export class UsersService {
       name,
       role,
       isActive: isActive,
+      mustChangePassword: true,
     });
 
     const savedUser = await this.usersRepository.save(user);
@@ -89,8 +91,13 @@ export class UsersService {
     return this.findOne(savedUser.id);
   }
 
-  async update(id: string, updateUserDto: UpdateUserDto): Promise<User> {
+  async update(id: string, updateUserDto: UpdateUserDto, actorId: string): Promise<User> {
     const user = await this.findOne(id);
+    const deactivates = updateUserDto.isActive === false;
+    const changesRole = !!updateUserDto.role && updateUserDto.role !== user.role;
+    if (id === actorId && (deactivates || changesRole)) {
+      throw new ForbiddenException('Vous ne pouvez ni désactiver votre compte ni changer votre rôle');
+    }
 
     // Si email change, vérifier qu'il n'existe pas déjà
     if (updateUserDto.email && updateUserDto.email !== user.email) {
@@ -110,19 +117,24 @@ export class UsersService {
 
     if (password) {
       updateData.passwordHash = await bcryptjs.hash(password, 10);
+      // Choisi par un autre : à remplacer à la prochaine connexion
+      if (id !== actorId) updateData.mustChangePassword = true;
     }
 
     // Mot de passe, rôle, e-mail ou désactivation : les sessions ouvertes tombent
     const revokesSessions =
       !!password ||
-      (!!rest.role && rest.role !== user.role) ||
+      changesRole ||
       (!!rest.email && rest.email !== user.email) ||
-      rest.isActive === false;
+      deactivates;
 
     if (revokesSessions) {
-      await this.sessions.revokeAll(id, (manager) =>
-        manager.update(User, id, { ...updateData, tokenVersion: () => 'token_version + 1' }),
-      );
+      await this.sessions.revokeAll(id, async (manager) => {
+        if (deactivates || (changesRole && updateUserDto.role !== Role.ADMIN)) {
+          await this.keepAnAdmin(manager, id);
+        }
+        await manager.update(User, id, { ...updateData, tokenVersion: () => 'token_version + 1' });
+      });
     } else {
       await this.usersRepository.update(id, updateData);
     }
@@ -130,17 +142,36 @@ export class UsersService {
     return this.findOne(id);
   }
 
-  async remove(id: string): Promise<{ message: string }> {
+  async remove(id: string, actorId: string): Promise<{ message: string }> {
     const user = await this.findOne(id);
+    if (id === actorId) {
+      throw new ForbiddenException('Vous ne pouvez pas désactiver votre compte');
+    }
 
     // Soft delete: mettre is_active à false
-    await this.sessions.revokeAll(id, (manager) =>
-      manager.update(User, id, { isActive: false, tokenVersion: () => 'token_version + 1' }),
-    );
+    await this.sessions.revokeAll(id, async (manager) => {
+      await this.keepAnAdmin(manager, id);
+      await manager.update(User, id, { isActive: false, tokenVersion: () => 'token_version + 1' });
+    });
 
     return {
       message: `Utilisateur ${user.email} désactivé avec succès`,
     };
+  }
+
+  /**
+   * Verrouille les admins actifs jusqu'à la fin de la transaction : de deux
+   * retraits simultanés, le second relit la liste après le premier.
+   */
+  private async keepAnAdmin(manager: EntityManager, leavingId: string): Promise<void> {
+    const admins = await manager.find(User, {
+      where: { role: Role.ADMIN, isActive: true },
+      order: { id: 'ASC' },
+      lock: { mode: 'pessimistic_write' },
+    });
+    if (admins.length === 1 && admins[0].id === leavingId) {
+      throw new ConflictException('Impossible de retirer le dernier administrateur actif');
+    }
   }
 
   // Helper pour Auth module (déjà utilisé)

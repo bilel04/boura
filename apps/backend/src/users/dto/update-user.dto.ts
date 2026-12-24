@@ -7,16 +7,14 @@ import {
   MinLength,
 } from 'class-validator';
 import { Role } from '../entities/user.entity';
+import { AdminChosenPassword } from './password.rules';
 
 export class UpdateUserDto {
   @IsEmail({}, { message: 'Email invalide' })
   @IsOptional()
   email?: string;
 
-  @IsString()
-  @MinLength(6, {
-    message: 'Le mot de passe doit contenir au moins 6 caractères',
-  })
+  @AdminChosenPassword()
   @IsOptional()
   password?: string;
 
