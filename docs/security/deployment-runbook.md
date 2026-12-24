@@ -69,6 +69,8 @@ La commande avant déploiement applique les migrations avec `boura_migrator` ; s
 | 10 | Déployer | Journal : « Migrations appliquées : InitialSchema…, …, SecureTables1761750000000 », puis « Base à jour. » ; `/api/health` répond |
 | 11 | SQL Editor : [`audit-permissions.sql`](../../scripts/security/audit-permissions.sql), résultat gardé hors du dépôt | 25 tables avec `rls=true`, aucun droit pour `anon`, `authenticated`, `service_role` |
 
+Après la livraison de `RestrictMigrationsJournal`, lancer aussi [`verify-journal.sql`](../../scripts/security/verify-journal.sql) ([résultat attendu](database-architecture.md#journal-des-migrations)).
+
 ### Variables (service Railway)
 
 | Variable | Valeur |
