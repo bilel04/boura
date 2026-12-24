@@ -1425,6 +1425,38 @@ postgres('Confirmation sur PostgreSQL', () => {
         .toMatchObject({ needed: expect.any(Number), inStock: 100, missing: 0 });
     });
 
+    it('garde à l’écran une commande d’un jour passé, prête ou annulée le jour même', async () => {
+      const { id } = await waiting('Hier');
+      await db.manager.update(Order, id, { deliveryDate: addDays(shopDay(), -1) as unknown as Date });
+      const seen = async () => (await workshop().day(florist())).orders.find((order) => order.id === id)?.status;
+
+      await workshop().move(florist(), id, OrderStatus.CONFIRMED, OrderStatus.PREPARING);
+      await workshop().move(florist(), id, OrderStatus.PREPARING, OrderStatus.READY);
+      expect(await seen()).toBe(OrderStatus.READY);
+
+      await lifecycle.updateStatus(id, { status: OrderStatus.CANCELLED, stockDisposition: 'RETURN' });
+      expect(await seen()).toBe(OrderStatus.CANCELLED);
+      // Annulée un autre jour : elle ne revient pas sur l'écran
+      await db.query(`UPDATE "${schema}".orders SET closed_at = closed_at - interval '2 days' WHERE id = $1`, [id]);
+      expect(await seen()).toBeUndefined();
+    });
+
+    it('compte les retards de l’autre boutique dans ce qui manque', async () => {
+      const { id, product, sell } = await waiting('Retard ailleurs');
+      const other = (await sell()).id;
+      await lifecycle.updateStatus(other, { status: OrderStatus.PREPARING });
+      await lifecycle.updateStatus(other, { status: OrderStatus.CONFIRMED });
+      await db.manager.update(Order, id, { deliveryDate: shopDay() as unknown as Date });
+      await db.manager.update(Order, other, {
+        shop: Shop.HOUMT_SOUK, deliveryDate: addDays(shopDay(), -1) as unknown as Date,
+      });
+      // Six tiges ici et six en retard là-bas, pour dix au stock
+      await db.manager.update(Product, product.id, { stockQuantity: 10 });
+
+      const day = await workshop().day(florist());
+      expect(day.stems.find((stem) => stem.productId === product.id)).toMatchObject({ needed: 6, missing: 2 });
+    });
+
     it('nomme le produit qui manque', async () => {
       const { id, product } = await waiting('Pénurie');
       await db.manager.update(Product, product.id, { stockQuantity: 2 });

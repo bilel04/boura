@@ -1,8 +1,8 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { DataSource, In, IsNull, LessThan } from 'typeorm';
+import { DataSource, In, IsNull, LessThan, LessThanOrEqual, Raw } from 'typeorm';
 import { Bouquet } from '../bouquets/entities/bouquet.entity';
 import { Shop } from '../common/shop';
-import { shopDay } from '../common/shop-day';
+import { shopDay, utcStartOfShopDaySql } from '../common/shop-day';
 import { Product } from '../products/entities/product.entity';
 import { Role } from '../users/entities/user.entity';
 import { WORKSHOP_STEPS, WorkshopDayDto, WorkshopNeedDto, WorkshopOrderDto } from './dto/workshop.dto';
@@ -34,9 +34,16 @@ export class WorkshopService {
     const found = await orders.find({
       where: [
         { shop, deliveryDate: day, status: In([...WORKSHOP_STEPS, OrderStatus.CANCELLED]) },
-        // Aujourd'hui montre aussi ce qui reste à faire des jours passés
+        // Aujourd'hui montre aussi les jours passés : ce qui n'est pas parti, et ce
+        // qui vient d'être annulé
         ...(date === today
-          ? [{ shop, deliveryDate: LessThan(day), status: In([OrderStatus.CONFIRMED, OrderStatus.PREPARING]) }]
+          ? [
+              { shop, deliveryDate: LessThan(day), status: In(WORKSHOP_STEPS) },
+              {
+                shop, deliveryDate: LessThan(day), status: OrderStatus.CANCELLED,
+                closedAt: Raw((column) => `${column} >= ${utcStartOfShopDaySql(':today')}`, { today }),
+              },
+            ]
           : []),
       ],
       select: {
@@ -136,7 +143,9 @@ export class WorkshopService {
     const elsewhere = await this.dataSource.getRepository(Order).find({
       where: {
         shop: shop === Shop.MIDOUN ? Shop.HOUMT_SOUK : Shop.MIDOUN,
-        deliveryDate: date as unknown as Date, status: OrderStatus.CONFIRMED, stockTakenAt: IsNull(),
+        // Comme pour cet atelier, les retards de l'autre puisent encore dans le stock
+        deliveryDate: date === shopDay() ? LessThanOrEqual(date as unknown as Date) : (date as unknown as Date),
+        status: OrderStatus.CONFIRMED, stockTakenAt: IsNull(),
       },
       relations: { items: true },
     });

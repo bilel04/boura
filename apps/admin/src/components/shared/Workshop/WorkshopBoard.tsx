@@ -9,7 +9,7 @@ import { useCurrentUser } from "@/lib/session";
 import { useWorkshopDay, useWorkshopMove, workshopKeys } from "@/queries/workshop";
 import type { Shop, WorkshopOrder } from "@/types";
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { PrintArea, reference, type PrintJob } from "./PrintArea";
 
 const COLUMNS = [
@@ -23,17 +23,36 @@ const STEPS = COLUMNS.map((column) => column.status);
 const shopDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis" });
 const shopTime = new Intl.DateTimeFormat("fr-FR", { timeZone: "Africa/Tunis", hour: "2-digit", minute: "2-digit" });
 
+/** L'écran reste ouvert toute la journée : l'heure avance même quand rien d'autre ne bouge. */
+function useNow() {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const tick = () => setNow(new Date());
+    const timer = setInterval(tick, 30_000);
+    // Une tablette qui sort de veille n'attend pas le prochain tour
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, []);
+  return now;
+}
+
 /** L'heure du créneau est passée et le bouquet n'est pas prêt. */
-function isLate(order: WorkshopOrder) {
+function isLate(order: WorkshopOrder, now: Date) {
   if (order.status === "READY" || order.status === "CANCELLED") return false;
-  const now = new Date();
   const today = shopDay.format(now);
   return order.date < today || (order.date === today && !!order.slotStart && order.slotStart < shopTime.format(now));
 }
 
 export function WorkshopBoard() {
   const { data: user } = useCurrentUser();
-  const [date, setDate] = useState(() => shopDay.format(new Date()));
+  const now = useNow();
+  const today = shopDay.format(now);
+  // Sans jour choisi, l'écran suit aujourd'hui, minuit compris
+  const [chosenDate, setDate] = useState<string>();
+  const date = chosenDate ?? today;
   const [chosenShop, setShop] = useState<Shop>();
   const admin = user?.role === "ADMIN";
   const shop = chosenShop ?? user?.shop ?? "MIDOUN";
@@ -66,7 +85,7 @@ export function WorkshopBoard() {
           <label className="grid gap-1.5 text-sm font-medium">
             Jour
             <input type="date" className="min-h-11 rounded-lg border border-herbier-field bg-background px-3" value={date}
-              onChange={(event) => event.target.value && setDate(event.target.value)} />
+              onChange={(event) => event.target.value && setDate(event.target.value === today ? undefined : event.target.value)} />
           </label>
           {admin && <ShopSelect value={shop} onChange={setShop} />}
         </div>
@@ -124,7 +143,7 @@ export function WorkshopBoard() {
                         <h3 className="font-heading text-lg text-primary">
                           n° {reference(order)}{order.slotStart && ` · avant ${order.slotStart}`}
                         </h3>
-                        {isLate(order) && <span className="rounded-full bg-error-container px-2 py-0.5 font-semibold text-on-error-container">En retard</span>}
+                        {isLate(order, now) && <span className="rounded-full bg-error-container px-2 py-0.5 font-semibold text-on-error-container">En retard</span>}
                       </div>
                       <p className="text-muted-foreground">
                         {order.deliveryType === "MAGASIN" ? "Retrait" : "Livraison"}

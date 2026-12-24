@@ -1938,12 +1938,45 @@ try {
   await florist.waitForURL("**/login");
   await florist.close();
 
+  // Écran laissé ouvert : le retard apparaît à l'heure dite, et le jour change à minuit
+  const wall = await openPage({ viewport: { width: 834, height: 1112 } });
+  await wall.clock.install({ time: new Date("2030-01-15T12:59:00Z") }); // 13 h 59 à Tunis
+  const requestedDays = [];
+  await wall.route("**/fixture-api/**", route => {
+    const date = new URL(route.request().url()).searchParams.get("date");
+    requestedDays.push(date);
+    return route.fulfill({ json: { date, shop: "MIDOUN", stems: [], orders: [{ ...card, status: "CONFIRMED" }] } });
+  });
+  await wall.route("**/fixture-api/auth/**", fakeAuth());
+  await wall.goto(origin + "/login");
+  await wall.getByLabel("E-mail", { exact: true }).fill(floristEmail);
+  await wall.getByLabel("Mot de passe", { exact: true }).fill("Password-123!");
+  await wall.getByRole("button", { name: "Se connecter" }).click();
+  await wall.waitForURL("**/workshop");
+  await expect(wall.getByRole("article", { name: "Commande 000014" })).toBeVisible();
+  await expect(wall.getByText("En retard")).toHaveCount(0);
+  await wall.clock.fastForward("02:00");
+  await expect(wall.getByText("En retard")).toBeVisible();
+  await wall.clock.fastForward("10:00:00"); // 00 h 01 à Tunis, le 16
+  await expect(wall.getByLabel("Jour")).toHaveValue("2030-01-16");
+  await expect.poll(() => requestedDays.at(-1)).toBe("2030-01-16");
+  await wall.close();
+
   // Équipe : créer le compte d'une fleuriste, avec sa boutique et sa fin d'accès
   const manager = await openPage({ viewport: { width: 390, height: 844 } });
   const accounts = [{ id: "test", email: "gerant@example.test", name: "Sana", role: "ADMIN", shop: "MIDOUN", isActive: true, mustChangePassword: false, createdAt: "2026-12-01T09:00:00Z" }];
+  accounts.push({ ...accounts[0], id: "ended", email: "yassine@example.test", name: "Yassine", role: "FLEURISTE", accessEndsOn: "2020-12-15" });
   const created = [];
+  const restored = [];
   await manager.route("**/fixture-api/**", route => {
     const { pathname } = new URL(route.request().url());
+    if (pathname.endsWith("/admin/users/ended")) {
+      const dto = route.request().postDataJSON();
+      restored.push(dto);
+      const account = accounts.find(entry => entry.id === "ended");
+      Object.assign(account, dto);
+      return route.fulfill({ json: account });
+    }
     if (!pathname.endsWith("/admin/users")) return route.fulfill({ json: [] });
     if (route.request().method() === "POST") {
       const dto = route.request().postDataJSON();
@@ -1975,6 +2008,13 @@ try {
   })]);
   await expect(manager.getByRole("list", { name: "Comptes" })).toContainText("Accès jusqu’au 31/01/2030 inclus");
   await capture(manager, "equipe-mobile.png", true);
+  // Rétablir un accès terminé ne doit pas renvoyer l'ancienne date de fin
+  await manager.getByRole("button", { name: "Ouvrir le compte de Yassine" }).click();
+  const ended = manager.getByRole("dialog", { name: "Yassine" });
+  await expect(ended.getByLabel("Nouvelle date de fin")).toHaveValue("");
+  await ended.getByRole("button", { name: "Rétablir l’accès" }).click();
+  await expect(ended).toBeHidden();
+  expect(restored).toEqual([expect.objectContaining({ isActive: true, accessEndsOn: null })]);
   await manager.close();
   }
 

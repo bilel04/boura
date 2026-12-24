@@ -51,7 +51,10 @@ function AccountDialog({ account, self, onClose }: {
   const [email, setEmail] = useState(account?.email ?? "");
   const [role, setRole] = useState<Role>(account?.role ?? "FLEURISTE");
   const [shop, setShop] = useState<Shop>(account?.shop ?? "MIDOUN");
-  const [endsOn, setEndsOn] = useState(account?.accessEndsOn ?? "");
+  const today = shopDay.format(new Date());
+  // Une date passée renvoyée telle quelle laisserait le compte fermé après « Rétablir »
+  const ended = !!account?.accessEndsOn && account.accessEndsOn < today;
+  const [endsOn, setEndsOn] = useState(ended ? "" : (account?.accessEndsOn ?? ""));
   const [password, setPassword] = useState("");
   const [cutting, setCutting] = useState(false);
   const state = account && access(account);
@@ -107,8 +110,8 @@ function AccountDialog({ account, self, onClose }: {
             <>
               <ShopSelect label="Atelier" value={shop} onChange={setShop} />
               <label className="grid gap-1.5">
-                Accès jusqu’au (facultatif)
-                <input type="date" className={field} value={endsOn} onChange={(event) => setEndsOn(event.target.value)} />
+                {ended ? "Nouvelle date de fin (facultative)" : "Accès jusqu’au (facultatif)"}
+                <input type="date" className={field} min={today} value={endsOn} onChange={(event) => setEndsOn(event.target.value)} />
                 <span className="font-normal text-muted-foreground">Inclus. Vide : sans limite.</span>
               </label>
             </>
