@@ -44,6 +44,15 @@ export class OrderRetentionService implements OnApplicationBootstrap, OnModuleDe
        WHERE closed_at < (now() AT TIME ZONE 'UTC') - make_interval(days => $1) AND cancel_reason IS NOT NULL`,
       [RECIPIENT_RETENTION_DAYS],
     );
+    // Le même motif est recopié dans la note de l'événement « annulée »
+    await this.dataSource.query(
+      `UPDATE orders SET status_history = (
+         SELECT jsonb_agg(CASE WHEN e->>'status' = 'CANCELLED' THEN e - 'note' ELSE e END ORDER BY n)
+         FROM jsonb_array_elements(status_history) WITH ORDINALITY AS t(e, n))
+       WHERE closed_at < (now() AT TIME ZONE 'UTC') - make_interval(days => $1)
+         AND jsonb_path_exists(status_history, '$[*] ? (@.status == "CANCELLED" && exists(@.note))')`,
+      [RECIPIENT_RETENTION_DAYS],
+    );
     // La personne qui a ouvert la porte non plus n'a rien demandé
     await this.dataSource.query(
       `UPDATE deliveries d

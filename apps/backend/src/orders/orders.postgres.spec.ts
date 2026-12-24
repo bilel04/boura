@@ -619,6 +619,22 @@ postgres('Confirmation sur PostgreSQL', () => {
     expect(lines).not.toHaveBeenCalled();
   });
 
+  it('efface aussi de l’historique le motif d’une annulation, 90 jours après', async () => {
+    const { product } = await pendingSale(5);
+    const order = await entry.create(webOrder(product, 'Motif'));
+    await lifecycle.updateStatus(order.id, { status: OrderStatus.CANCELLED, notes: 'Appel de Mme Trabelsi' });
+    const retention = new OrderRetentionService(db);
+    const history = async () => JSON.stringify((await db.manager.findOneOrFail(Order, {
+      where: { id: order.id }, select: { id: true, statusHistory: true },
+    })).statusHistory);
+    await retention.eraseRecipients();
+    expect(await history()).toContain('Trabelsi');
+    await db.manager.update(Order, order.id, { closedAt: new Date(Date.now() - 91 * 86_400_000) });
+    await retention.eraseRecipients();
+    expect(await history()).not.toContain('Trabelsi');
+    expect(await history()).toContain('CANCELLED');
+  });
+
   it('n’annonce pas les seuls frais de livraison comme le prix d’une réservation', async () => {
     const { product } = await pendingSale(5);
     const order = await entry.create(webOrder(product, 'Réservée'));
