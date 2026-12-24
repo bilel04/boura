@@ -5,7 +5,7 @@ import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
 import { DataSource, type QueryRunner } from 'typeorm';
 import { SecureTables1761750000000 } from '../migrations/1761750000000-SecureTables';
-import { pendingMigrations } from './migrate';
+import { applyMigrations, pendingMigrations } from './migrate';
 import { createSecuredDatabase, migrations, rolesScript, withConnection, withRolesLock } from './secured-database.fixture';
 
 const url = process.env.BOURA_TEST_DATABASE_URL;
@@ -201,6 +201,24 @@ postgres('Droits PostgreSQL : ancien schéma sécurisé', () => {
     }
     expect(await pendingMigrations(options([...migrations(), Prochaine1999999999999]))).toEqual(['Prochaine1999999999999']);
   });
+
+  it('n’applique qu’une fois une migration demandée par deux déploiements à la fois', async () => {
+    class Essai1999999999999 {
+      up = async (runner: QueryRunner) => {
+        await runner.query('SELECT pg_sleep(0.3)');
+        await runner.query('CREATE TABLE essai_double (id int)');
+      };
+      down = () => Promise.resolve();
+    }
+    const options = { type: 'postgres' as const, url: urls.migratorUrl, migrations: [...migrations(), Essai1999999999999] };
+    try {
+      const done = await Promise.all([applyMigrations(options), applyMigrations(options)]);
+      expect(done.sort((a, b) => a.length - b.length)).toEqual([[], ['Essai1999999999999']]);
+    } finally {
+      await migrator.query('DROP TABLE IF EXISTS essai_double');
+      await migrator.query(`DELETE FROM migrations WHERE name = 'Essai1999999999999'`);
+    }
+  }, 30000);
 
   it('installe une base neuve avec le seul compte migrateur', async () => {
     // Première mise en production : aucune migration n'a encore été jouée

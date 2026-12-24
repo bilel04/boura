@@ -2,11 +2,11 @@ import { DataSource, type DataSourceOptions, type Logger, MigrationExecutor } fr
 import cliDataSource, { dataSourceOptions } from '../typeorm.config';
 
 /**
- * `migration:deploy` applique les migrations avec le compte migrateur ;
- * `migration:verify:prod` refuse de démarrer l'API s'il en manque.
+ * `migration:deploy` applique les migrations avec le compte migrateur, avant chaque
+ * déploiement ; `--verify` refuse de démarrer l'API s'il en manque.
  *
- * Les journaux d'un dépôt public sont publics : une erreur SQL peut citer des
- * lignes entières, rien d'autre que des noms et des codes ne sort d'ici.
+ * Une erreur SQL peut citer des lignes entières : rien d'autre que des noms et des
+ * codes n'est écrit dans les journaux.
  */
 const silent: Logger = {
   logQuery: () => undefined,
@@ -32,8 +32,25 @@ export function pendingMigrations(options: DataSourceOptions): Promise<string[]>
     (await new MigrationExecutor(db).getPendingMigrations()).map((migration) => migration.name));
 }
 
+/** Verrou de session : deux déploiements rapprochés n'appliquent pas la même migration. */
+const MIGRATION_LOCK = 761750;
+
 export function applyMigrations(options: DataSourceOptions): Promise<string[]> {
-  return connected(options, async (db) => (await db.runMigrations()).map((migration) => migration.name));
+  return connected(options, async (db) => {
+    // Une seule connexion pour le verrou et les migrations : le second attend, puis
+    // lit la liste des migrations une fois le premier terminé
+    const runner = db.createQueryRunner();
+    try {
+      await runner.query('SELECT pg_advisory_lock($1)', [MIGRATION_LOCK]);
+      try {
+        return (await new MigrationExecutor(db, runner).executePendingMigrations()).map((migration) => migration.name);
+      } finally {
+        await runner.query('SELECT pg_advisory_unlock($1)', [MIGRATION_LOCK]);
+      }
+    } finally {
+      await runner.release();
+    }
+  });
 }
 
 export function describeFailure(error: unknown): string {

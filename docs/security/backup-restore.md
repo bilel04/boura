@@ -33,7 +33,7 @@ Le poste détient aussi la clé `service_role`, nécessaire pour les photos : el
 
 Jamais de sauvegarde dans le dépôt, dans un artefact GitHub Actions ni dans un lien public.
 
-Ne sont pas sauvegardés : les mots de passe des rôles, les réglages du dashboard, les variables de Render.
+Ne sont pas sauvegardés : les mots de passe des rôles, les réglages du dashboard, les variables et réglages de Railway.
 
 ## Essayer une restauration
 
@@ -78,7 +78,7 @@ Les buckets doivent exister. Rien n'est écrasé.
    COMMIT;
    ```
 
-6. Mettre à jour Render (`DATABASE_URL`, `SUPABASE_URL`, clé), les secrets GitHub, et recompiler les deux sites (`SUPABASE_URL` y est lue à la compilation).
+6. Mettre à jour Railway (`DATABASE_URL`, `MIGRATION_DATABASE_URL`, `SUPABASE_URL`, clé), et recompiler les deux sites (`SUPABASE_URL` y est lue à la compilation).
 7. Déconnecter tout le monde : `DELETE FROM sessions;`.
 8. Les commandes passées depuis la sauvegarde sont perdues : les reconstituer à partir des e-mails envoyés.
 

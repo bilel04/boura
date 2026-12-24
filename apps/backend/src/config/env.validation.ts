@@ -52,7 +52,7 @@ export function validateEnv(
   }
   // Le compte qui modifie le schéma n'a rien à faire dans le processus de l'API
   if (value('MIGRATION_DATABASE_URL')) {
-    problems.push('MIGRATION_DATABASE_URL : à retirer de l’environnement de l’API');
+    problems.push('MIGRATION_DATABASE_URL : à retirer avant de démarrer l’API (env -u MIGRATION_DATABASE_URL …)');
   }
   if (value('TRUST_PROXY_HOPS') && !/^\d+$/.test(value('TRUST_PROXY_HOPS'))) {
     problems.push('TRUST_PROXY_HOPS : un nombre entier de proxys');

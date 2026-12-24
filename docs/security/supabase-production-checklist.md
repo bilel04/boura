@@ -1,4 +1,4 @@
-# Liste de contrôle Supabase et Render
+# Liste de contrôle Supabase et Railway
 
 Les noms de menus changent : en cas d'écart, chercher le réglage par son nom. Rien ici n'a été vérifié sur le projet réel.
 
@@ -12,24 +12,24 @@ Les noms de menus changent : en cas d'écart, chercher le réglage par son nom. 
 - [ ] **Data API** : *Integrations → Data API*, désactiver *Enable Data API* (sur un projet déjà utilisé, vérifier avant dans *Logs → API* qu'aucun appel `/rest/v1` ou `/graphql` n'a lieu). Storage n'en dépend pas. Vérifier ensuite qu'une photo s'affiche et qu'un envoi depuis l'admin fonctionne.
 - [ ] **Security Advisor** : traiter les erreurs, justifier les avertissements restants.
 - [ ] **Comptes** : double authentification pour chaque membre ; l'imposer à l'organisation demande un plan payant.
-- [ ] **Restrictions réseau** (*Database → Settings → Network Restrictions*) : facultatives, et à ne pas activer sans prévoir toutes les sources : plages sortantes de Render (partagées entre ses clients), GitHub Actions (adresses variables, le workflow de migration serait bloqué), poste de sauvegarde.
+- [ ] **Restrictions réseau** (*Database → Settings → Network Restrictions*) : facultatives, et à ne pas activer sans prévoir toutes les sources : adresses sortantes de Railway (variables, sauf option *Static Outbound IPs* de son plan payant, à vérifier), poste de sauvegarde.
 - [ ] **Storage** : buckets `bouquets`, `categories`, `products` publics en lecture seule ; limite de 5 Mo et types `image/jpeg`, `image/png`, `image/webp`, `image/gif` sur chacun ; **aucune politique d'écriture** pour `anon` ou `authenticated` sur `storage.objects` (l'API écrit avec `service_role`) ; aucun document privé dans ces buckets.
 - [ ] **Sauvegardes** : compte `boura_backup`, voir [sauvegarde et restauration](backup-restore.md).
 
-## Render
+## Railway
 
-- [ ] Branche déployée et commande de démarrage identiques à `render.yaml`.
+- [ ] Branche déployée, commandes de build, d'avant déploiement et de démarrage, chemin de santé : ceux du [runbook](deployment-runbook.md#3-api-sur-railway).
+- [ ] *Serverless* désactivé.
 - [ ] `DB_SSL=true`, `NODE_ENV=production`.
 - [ ] `TRACKING_TOKEN_KEY` et `TRACKING_TOKEN_ENCRYPT=true` ([ordre d'activation](database-architecture.md#jeton-de-suivi-des-commandes)).
 - [ ] `DATABASE_URL` : nom d'hôte, sans paramètre `ssl…`, utilisateur `boura_api.<référence du projet>`.
-- [ ] Pas de `MIGRATION_DATABASE_URL` sur le service (l'API refuserait de démarrer).
-- [ ] Retirer `SUPABASE_ANON_KEY`, que le code ne lit plus.
-- [ ] Double authentification du compte Render.
-- [ ] *Deploy Hook* copié dans le secret GitHub `RENDER_DEPLOY_HOOK` (facultatif).
+- [ ] `MIGRATION_DATABASE_URL` : utilisateur `boura_migrator.<référence du projet>`.
+- [ ] Pas de `SUPABASE_ANON_KEY` : le code ne la lit pas.
+- [ ] Accès au projet réservé aux personnes nécessaires (les variables y sont lisibles), double authentification.
 
 ## GitHub
 
-- [ ] Environnement `production` : approbation obligatoire, branches autorisées, secrets.
+- [ ] Aucun secret ni variable à déclarer pour le déploiement.
 - [ ] Double authentification, protection des branches `develop` et `main`, *secret scanning* actif.
 
 ## Free et Pro

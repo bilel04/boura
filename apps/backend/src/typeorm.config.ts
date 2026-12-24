@@ -66,7 +66,7 @@ export const dataSourceOptions: DataSourceOptions = {
 };
 
 // DataSource des migrations : son propre compte quand MIGRATION_DATABASE_URL est donnée,
-// jamais dans l'environnement de l'API
+// retirée de l'environnement de l'API par sa commande de démarrage
 const migrationUrl = process.env.MIGRATION_DATABASE_URL;
 const dataSource = new DataSource(
   migrationUrl

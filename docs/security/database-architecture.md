@@ -3,7 +3,7 @@
 ```
 Navigateur ─▶ Next.js ─▶ API NestJS ──(boura_api, TLS vérifié)──▶ PostgreSQL
                             └──(clé service_role)──▶ Supabase Storage
-Workflow « Migrations production » ──(boura_migrator)──▶ PostgreSQL
+Avant chaque déploiement (Railway) ──(boura_migrator)──▶ PostgreSQL
 Sauvegarde nocturne ──(boura_backup, lecture seule)──▶ PostgreSQL
 Administrateur ──(postgres, exceptionnel)──▶ PostgreSQL
 ```
@@ -69,7 +69,7 @@ Sur une API **déjà en service**, l'ancienne instance tourne encore pendant qu'
 
 Ensuite :
 
-- **Clé perdue** : l'API ne démarre plus, et les jetons sont irrécupérables. Elle ne doit pas être seulement dans Render.
+- **Clé perdue** : l'API ne démarre plus, et les jetons sont irrécupérables. Elle ne doit pas être seulement dans Railway.
 - **Restaurer une sauvegarde** demande la clé qui était active.
 - **Revenir à une version antérieure**, dans cet ordre : retirer `TRACKING_TOKEN_ENCRYPT` en gardant la clé, et attendre le redéploiement ; lancer `pnpm --filter backend tracking-tokens:decrypt` (avec la clé et la base) ; déployer l'ancienne version et retirer la clé. Déchiffrer pendant que l'API chiffre encore est refusé.
 - **Changer de clé** : retirer l'activation, déchiffrer, remplacer la clé, réactiver.
@@ -90,18 +90,22 @@ Le lien envoyé au client porte le jeton en clair ; la file des travaux ne conti
 
 Aucune suppression nouvelle n'a été ajoutée : une durée se décide avant d'effacer des données existantes.
 
+## Compte des migrations sur Railway
+
+Railway donne les mêmes variables au build, à la commande avant déploiement et à l'API : `MIGRATION_DATABASE_URL` ne peut pas être réservée aux migrations. La commande de démarrage la retire (`env -u`), et l'API refuse de démarrer si elle la voit. Le processus de l'API ne l'a donc pas, et une injection SQL reste limitée à `boura_api`. En revanche, qui exécuterait du code dans le conteneur, ou accéderait au projet Railway, pourrait la retrouver. Pour l'en écarter tout à fait : retirer la variable et la commande avant déploiement, puis lancer `migration:deploy` depuis un poste avant chaque livraison.
+
 ## Secrets
 
 | Variable | Où | Rotation |
 |---|---|---|
-| `DATABASE_URL` (`boura_api`) | Render | `\password boura_api`, puis Render |
-| `MIGRATION_DATABASE_URL` | GitHub, environnement `production` | `\password boura_migrator`, puis le secret |
+| `DATABASE_URL` (`boura_api`) | Railway | `\password boura_api`, puis Railway |
+| `MIGRATION_DATABASE_URL` | Railway | `\password boura_migrator`, puis Railway |
 | `BACKUP_DATABASE_URL` (`boura_backup`) | Poste de sauvegarde | `\password boura_backup`, puis le poste |
-| `SUPABASE_SERVICE_ROLE_KEY` | Render, poste de sauvegarde | Dashboard Supabase, *API Keys* : créer la nouvelle, remplacer partout, révoquer l'ancienne |
-| `TRACKING_TOKEN_KEY` | Render et gestionnaire de mots de passe | Voir ci-dessus |
-| `JWT_SECRET` | Render | Remplacer : seuls les liens d'export de données en cours expirent |
-| `INTERNAL_API_SECRET` | Render et site client | Remplacer aux deux endroits à la suite |
-| `RESEND_API_KEY` | Render | Créer, remplacer, révoquer |
+| `SUPABASE_SERVICE_ROLE_KEY` | Railway, poste de sauvegarde | Dashboard Supabase, *API Keys* : créer la nouvelle, remplacer partout, révoquer l'ancienne |
+| `TRACKING_TOKEN_KEY` | Railway et gestionnaire de mots de passe | Voir ci-dessus |
+| `JWT_SECRET` | Railway | Remplacer : seuls les liens d'export de données en cours expirent |
+| `INTERNAL_API_SECRET` | Railway et site client | Remplacer aux deux endroits à la suite |
+| `RESEND_API_KEY` | Railway | Créer, remplacer, révoquer |
 | Mot de passe `postgres` | Gestionnaire de mots de passe | Dashboard Supabase, puis les accès qui l'emploient encore |
 
 La clé `service_role` reste côté serveur : les deux sites ne reçoivent que `SUPABASE_URL`. Elle sert à écrire dans le stockage ; elle contourne les politiques, d'où sa confidentialité.

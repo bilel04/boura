@@ -93,7 +93,7 @@ Base: \`Boura\`
 
 ## 🚢 Deployment
 
-- Backend : Render (`render.yaml`), santé sur `/api/health`
+- Backend : Railway (réglages du service dans `docs/security/deployment-runbook.md`), santé sur `/api/health`
 - Client et admin : Netlify (`netlify.toml`)
 - Base et photos : Supabase
 - Variables d'environnement : voir `.env.example`

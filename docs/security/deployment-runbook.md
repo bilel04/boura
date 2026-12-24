@@ -6,7 +6,7 @@ Suivre les étapes dans l'ordre, et ne passer à la suivante que si la vérifica
 
 ## Prérequis
 
-- Comptes Supabase, Render, GitHub, Netlify et Resend, avec double authentification.
+- Comptes Supabase, Railway, GitHub, Netlify et Resend, avec double authentification. Rien à déclarer dans GitHub Actions.
 - Le domaine : l'admin et l'API doivent le partager (`admin.…` et `api.…`), sinon la connexion à l'admin échoue.
 - Sur un poste : `psql`, `openssl`, `git`.
 - Un gestionnaire de mots de passe pour les secrets ci-dessous.
@@ -15,8 +15,8 @@ Suivre les étapes dans l'ordre, et ne passer à la suivante que si la vérifica
 
 | # | Action | Vérification |
 |---|---|---|
-| 1 | Fusionner ce travail dans `develop`, par une pull request | CI verte ; « Migrations production » apparaît dans *Actions* |
-| 2 | Choisir la branche déployée : `develop`, ou `main` après y avoir fusionné `develop` | Elle contient `render.yaml` avec `DB_SSL` |
+| 1 | Fusionner ce travail dans `develop`, par une pull request | CI verte |
+| 2 | Choisir la branche déployée : `develop`, ou `main` après y avoir fusionné `develop` | |
 | 3 | Générer les secrets et les garder dans le gestionnaire | Voir ci-dessous |
 
 Une commande par secret : trois mots de passe de rôles, `JWT_SECRET`, `INTERNAL_API_SECRET`, `TRACKING_TOKEN_KEY` (64 caractères hexadécimaux). Des mots de passe hexadécimaux s'écrivent tels quels dans une URL.
@@ -31,7 +31,7 @@ openssl rand -hex 32
 
 | # | Action | Vérification |
 |---|---|---|
-| 4 | Créer un projet neuf, proche de Render (Francfort) | Aucune table dans `public` |
+| 4 | Créer un projet neuf, en Europe, près de la région Railway choisie | Aucune table dans `public` |
 | 5 | Désactiver la Data API (*Enable Data API*) : rien ne l'utilise | *Integrations → Data API* la montre désactivée |
 | 6 | Comparer l'empreinte du certificat ([commandes](../mise-en-ligne.md#connexion-à-la-base--avant-le-premier-déploiement)), puis *Enforce SSL on incoming connections* | Les deux empreintes sont identiques |
 | 7 | SQL Editor : [`roles.sql`](../../scripts/security/roles.sql) | « Success » |
@@ -46,48 +46,64 @@ PGSSLMODE=verify-full PGSSLROOTCERT=apps/backend/certs/supabase-prod-ca-2021.crt
 
 L'utilisateur est `<rôle>.<référence du projet>` : `boura_api.…`, `boura_migrator.…`, `boura_backup.…`.
 
-## 3. Créer le schéma
+## 3. API sur Railway
+
+Créer un service à partir du dépôt GitHub, sur la branche déployée. Laisser le répertoire racine à la racine du dépôt (espace de travail pnpm) et ne garder que l'API : les deux sites sont sur Netlify. Si Railway propose *Wait for CI*, l'activer.
+
+**Avant le premier déploiement**, saisir les variables ci-dessous et ces réglages du service :
+
+| Réglage | Valeur |
+|---|---|
+| Custom Build Command | `pnpm install --frozen-lockfile --prod=false && pnpm --filter @boura/backend build` |
+| Pre-Deploy Command | `pnpm --filter @boura/backend migration:deploy` |
+| Custom Start Command | `env -u MIGRATION_DATABASE_URL pnpm --filter @boura/backend start:deploy` |
+| Healthcheck Path | `/api/health` |
+| Serverless (mise en veille) | **désactivé** : les e-mails partent d'une file traitée par l'API |
+
+Ces réglages ne sont pas dans le dépôt : `railway.json` est déprécié par Railway.
+
+La commande avant déploiement applique les migrations avec `boura_migrator` ; si elle échoue, le déploiement s'arrête. La commande de démarrage retire ce compte à l'API, puis refuse de démarrer si une migration manque. Sans `env -u`, l'API refuse aussi.
 
 | # | Action | Vérification |
 |---|---|---|
-| 10 | GitHub, *Settings → Environments* : créer `production` (approbation obligatoire, branche déployée seule), secret `MIGRATION_DATABASE_URL` avec `boura_migrator` | |
-| 11 | *Actions → Migrations production → Run workflow*, sur la branche déployée. La base est vide : cocher la case de sauvegarde sans en faire | « Migrations appliquées : InitialSchema…, …, SecureTables1761750000000 » |
-| 12 | SQL Editor : [`audit-permissions.sql`](../../scripts/security/audit-permissions.sql), résultat gardé hors du dépôt | 25 tables avec `rls=true`, aucun droit pour `anon`, `authenticated`, `service_role` |
+| 10 | Déployer | Journal : « Migrations appliquées : InitialSchema…, …, SecureTables1761750000000 », puis « Base à jour. » ; `/api/health` répond |
+| 11 | SQL Editor : [`audit-permissions.sql`](../../scripts/security/audit-permissions.sql), résultat gardé hors du dépôt | 25 tables avec `rls=true`, aucun droit pour `anon`, `authenticated`, `service_role` |
 
-## 4. API et sites
+### Variables (service Railway)
+
+| Variable | Valeur |
+|---|---|
+| `NODE_ENV` | `production` |
+| `DB_SSL` | `true` |
+| `DB_SSL_CA` | seulement si le certificat diffère de celui livré |
+| `DATABASE_URL` | `boura_api`, pooler en mode session, nom d'hôte, sans paramètre `ssl…` |
+| `MIGRATION_DATABASE_URL` | `boura_migrator`, mêmes règles |
+| `TRACKING_TOKEN_KEY` | étape 3 |
+| `TRACKING_TOKEN_ENCRYPT` | `true` |
+| `JWT_SECRET`, `INTERNAL_API_SECRET` | étape 3 (le second aussi dans le site client) |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | projet de l'étape 4 |
+| `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `ADMIN_EMAIL` | |
+| `FRONTEND_CLIENT_URL`, `FRONTEND_ADMIN_URL`, `TRUST_PROXY_HOPS` | [mise en ligne](../mise-en-ligne.md#2-variables) |
+| `ORDERING_ENABLED` | `false` |
+
+Ne pas définir `PORT` : Railway le fournit.
+
+## 4. Domaine, compte admin et sites
 
 | # | Action | Vérification |
 |---|---|---|
-| 13 | Render : service créé depuis `render.yaml`, variables ci-dessous | Journal : « Base à jour. » ; `/api/health` répond |
-| 14 | Brancher `api.…`, puis renseigner `FRONTEND_ADMIN_URL` et `FRONTEND_CLIENT_URL` | |
-| 15 | Shell Render, une seule fois : `pnpm --filter backend seed` | E-mail reçu à `ADMIN_EMAIL` |
-| 16 | Netlify : site admin sur `admin.…`, puis site client | Connexion, changement du mot de passe, envoi d'une photo |
-| 17 | [Recette](../mise-en-ligne.md#4-recette) | Tous les points passés |
+| 12 | Brancher `api.…` sur le service Railway, puis renseigner `FRONTEND_ADMIN_URL` et `FRONTEND_CLIENT_URL` | |
+| 13 | Une seule fois : `railway ssh` dans le service en marche, puis `pnpm --filter @boura/backend seed` | E-mail reçu à `ADMIN_EMAIL` |
+| 14 | Netlify : site admin sur `admin.…`, puis site client | Connexion, changement du mot de passe, envoi d'une photo |
+| 15 | [Recette](../mise-en-ligne.md#4-recette) | Tous les points passés |
 
-Si l'e-mail de l'étape 15 ne part pas, le compte est retiré : corriger Resend et relancer.
-
-### Variables
-
-| Variable | Où | Valeur |
-|---|---|---|
-| `DATABASE_URL` | Render | `boura_api`, pooler en mode session, nom d'hôte, sans paramètre `ssl…` |
-| `DB_SSL` | Render (`render.yaml`) | `true` |
-| `DB_SSL_CA` | Render | seulement si le certificat diffère de celui livré |
-| `TRACKING_TOKEN_KEY` | Render | étape 3 |
-| `TRACKING_TOKEN_ENCRYPT` | Render | `true` |
-| `JWT_SECRET`, `INTERNAL_API_SECRET` | Render (le second aussi dans le site client) | étape 3 |
-| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Render | projet de l'étape 4 |
-| `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `ADMIN_EMAIL` | Render | |
-| `FRONTEND_CLIENT_URL`, `FRONTEND_ADMIN_URL`, `TRUST_PROXY_HOPS` | Render | [mise en ligne](../mise-en-ligne.md#2-variables) |
-| `ORDERING_ENABLED` | Render (`render.yaml`) | `false` |
-| `MIGRATION_DATABASE_URL` | GitHub, environnement `production` **seulement** | `boura_migrator` |
-| `RENDER_DEPLOY_HOOK` | idem | facultatif |
+Si l'e-mail de l'étape 13 ne part pas, le compte est retiré : corriger Resend et relancer. `railway run` ne convient pas ici : il exécute la commande sur le poste.
 
 ## 5. Avant les premiers vrais clients
 
 - [ ] Sauvegarde nocturne planifiée avec `boura_backup` et **une restauration réussie** ([procédure](backup-restore.md)) : le plan Free n'en fait aucune.
 - [ ] Données et comptes d'essai supprimés.
-- [ ] Audit de l'étape 12 refait, Security Advisor sans erreur.
+- [ ] Audit de l'étape 11 refait, Security Advisor sans erreur.
 - [ ] [Liste de contrôle](supabase-production-checklist.md) parcourue.
 - [ ] Durées de conservation des commandes et des messages de contact décidées.
 - [ ] Textes légaux relus ; accord écrit de Western Union et MoneyGram avant de proposer le mandat.
@@ -102,14 +118,14 @@ Si l'e-mail de l'étape 15 ne part pas, le compte est retiré : corriger Resend 
 
 | Problème | Retour arrière |
 |---|---|
-| Nouvelle version de l'API défaillante | Redéployer la précédente dans Render |
-| Migration défaillante | `migration:revert` avec `MIGRATION_DATABASE_URL`, après une sauvegarde ; lire d'abord son `down()` |
+| Nouvelle version de l'API défaillante | Redéployer le déploiement précédent dans Railway |
+| Migration défaillante | Depuis un poste, avec `MIGRATION_DATABASE_URL` et `DB_SSL=true` : `pnpm --filter @boura/backend migration:revert`, après une sauvegarde ; lire d'abord son `down()` |
 | Données perdues | [Reprise après incident](backup-restore.md#reprise-après-incident) |
 
 ## Ensuite, à chaque livraison avec une migration
 
-Sauvegarder, lancer « Migrations production », puis déployer. Un déploiement lancé avant échoue au démarrage et l'ancienne version reste en service. Une migration qui crée une table appelle `SELECT boura_secure_table('nom_de_la_table')`.
+**Les migrations s'appliquent toutes seules au déploiement** : sauvegarder **avant** de fusionner dans la branche déployée. Aucune approbation ne les retient. Une migration qui crée une table appelle `SELECT boura_secure_table('nom_de_la_table')`.
 
 ## Si le projet Supabase contient déjà des tables d'essai
 
-Préférer un projet neuf. Pour le garder : lancer l'audit, puis suivre les mêmes étapes. `roles.sql` transfère les tables au migrateur et le workflow applique les migrations manquantes ; certaines modifient des données ([précautions](../mise-en-ligne.md#5-surveillance-et-retour-arrière)).
+Préférer un projet neuf. Pour le garder : lancer l'audit, puis suivre les mêmes étapes. `roles.sql` transfère les tables au migrateur et le premier déploiement applique les migrations manquantes ; certaines modifient des données ([précautions](../mise-en-ligne.md#5-surveillance-et-retour-arrière)).
