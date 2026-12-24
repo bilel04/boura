@@ -14,3 +14,8 @@ export function truncate(text: string, maxLength: number): string {
   if (text.length <= maxLength) return text;
   return text.slice(0, maxLength).trim() + '...';
 }
+/** « 09:00 » → « 9 h », « 14:30 » → « 14 h 30 ». */
+export function formatHour(time: string): string {
+  const [hours, minutes] = time.split(':');
+  return `${Number(hours)} h${minutes && minutes !== '00' ? ` ${minutes}` : ''}`;
+}

@@ -380,6 +380,8 @@ postgres('Contrat : réponses réelles sur PostgreSQL', () => {
 
     // ── Suppressions et fin de session ──
     cookie = manager;
+    const taken = await call('GET', '/admin/slots/closures/{date}/orders', { params: { date: deliveryDate } });
+    expect(taken.length).toBeGreaterThan(0);
     await call('DELETE', '/admin/bouquets/{id}/compositions/{productId}', {
       params: { id: bouquet.id, productId: scarce.id },
     });

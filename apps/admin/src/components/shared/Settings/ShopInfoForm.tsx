@@ -79,15 +79,10 @@ export function ShopInfoFields({
   onChange: (key: ShopInfoKey, value: string) => void;
 }) {
   return (
-    <section className="space-y-4 rounded-xl border bg-card p-4 sm:p-6">
-      <div>
-        <h2 className="font-heading text-xl text-primary">
-          Coordonnées de la boutique
-        </h2>
-        <p className="text-sm text-muted-foreground">
-          Affichées sur la vitrine. Un champ vide rétablit sa valeur par défaut.
-        </p>
-      </div>
+    <>
+      <p className="text-sm text-muted-foreground">
+        Affichées sur la vitrine. Un champ vide rétablit sa valeur par défaut.
+      </p>
       <label className="flex min-h-11 items-center gap-2 font-medium">
         <input
           type="checkbox"
@@ -142,6 +137,6 @@ export function ShopInfoFields({
           );
         })}
       </div>
-    </section>
+    </>
   );
 }

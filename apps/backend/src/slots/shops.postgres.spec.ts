@@ -204,6 +204,24 @@ const PASSWORD = 'Motdepasse-1!';
     expect(new Date(dueAt).getTime()).toBeLessThanOrEqual(Date.now() + paymentHours * 3_600_000);
   });
 
+  it('liste les commandes d’un jour avant de le fermer, sans rien écrire', async () => {
+    const kept = (await draft(midoun, { customerName: 'Sonia' })).body;
+    const cancelled = (await draft(midoun)).body;
+    await db.query(`UPDATE orders SET status = 'CANCELLED' WHERE id = $1`, [cancelled.id]);
+    const other = (await draft(houmtSouk)).body;
+    const ids = async (query = '') =>
+      (await call('GET', `/admin/slots/closures/${day}/orders${query}`)).body.map((one: any) => one.id) as string[];
+
+    expect(await ids('?shop=MIDOUN')).toContain(kept.id);
+    expect(await ids('?shop=MIDOUN')).not.toContain(cancelled.id);
+    expect(await ids('?shop=MIDOUN')).not.toContain(other.id);
+    expect(await ids()).toEqual(expect.arrayContaining([kept.id, other.id]));
+    expect((await call('GET', `/admin/slots/closures/${day}/orders`, undefined, true)).status).toBe(401);
+    expect((await call('GET', '/admin/slots/closures/demain/orders')).status).toBe(400);
+    // Rien n'est fermé par la lecture
+    expect(await publicSlots('type=MAGASIN&shop=MIDOUN')).toContain(midoun);
+  });
+
   it('tient une caisse par boutique, remboursement depuis l’autre compris', async () => {
     const order = (await draft(midoun)).body;
     await call('POST', `/admin/orders/${order.id}/payments/deposit`, { amount: 30 });

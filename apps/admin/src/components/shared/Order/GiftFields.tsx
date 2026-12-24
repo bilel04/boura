@@ -24,19 +24,22 @@ export function GiftFields({ form }: { readonly form: UseFormReturn<GiftValues> 
       {isGift && (
         <>
           <label className="grid gap-1.5 text-sm font-medium">
-            Nom de la personne qui reçoit
+            Nom du destinataire
             <input className={input} maxLength={100} {...form.register("recipientName")} />
           </label>
           {errors.recipientName && <p role="alert" className="text-sm text-destructive">{errors.recipientName.message}</p>}
           <label className="grid gap-1.5 text-sm font-medium">
-            Téléphone de la personne qui reçoit
+            Téléphone du destinataire
             <input className={input} type="tel" {...form.register("recipientPhone")} />
           </label>
           {errors.recipientPhone && <p role="alert" className="text-sm text-destructive">{errors.recipientPhone.message}</p>}
-          <label className="grid gap-1.5 text-sm font-medium">
-            Mot sur la carte (facultatif)
-            <textarea className={input} maxLength={300} {...form.register("cardMessage")} />
-          </label>
+          <div className="grid gap-1">
+            <label className="grid gap-1.5 text-sm font-medium">
+              Mot sur la carte (facultatif)
+              <textarea className={input} maxLength={300} {...form.register("cardMessage")} />
+            </label>
+            <p className="text-right text-xs text-muted-foreground">{(form.watch("cardMessage") ?? "").length} / 300</p>
+          </div>
           <label className="flex min-h-11 items-center gap-2 text-sm">
             <input type="checkbox" {...form.register("cardAnonymous")} />
             Ne pas dire qui offre
