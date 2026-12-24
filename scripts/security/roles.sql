@@ -13,6 +13,11 @@ BEGIN
   IF to_regrole('boura_api') IS NULL THEN CREATE ROLE boura_api LOGIN; END IF;
 END $$;
 
+-- Supabase range les extensions dans « extensions » : sans lui dans leur chemin de
+-- recherche, les migrations échouent sur uuid_generate_v4(). Sans effet ailleurs.
+ALTER ROLE boura_migrator SET search_path = "$user", public, extensions;
+ALTER ROLE boura_api SET search_path = "$user", public, extensions;
+
 -- L'administrateur garde la main sur ce que le migrateur possède (et l'ancienne
 -- DATABASE_URL continue de fonctionner, pour revenir en arrière)
 GRANT boura_migrator TO CURRENT_USER;

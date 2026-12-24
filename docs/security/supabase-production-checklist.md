@@ -5,11 +5,11 @@ Les noms de menus changent : en cas d'écart, chercher le réglage par son nom. 
 ## Supabase
 
 - [ ] **Plan** : noter Free ou Pro (les sauvegardes en dépendent).
-- [ ] **Audit** : SQL Editor, `scripts/security/audit-permissions.sql`, avant et après. Ne pas publier le résultat.
+- [ ] **Audit** : SQL Editor, `scripts/security/audit-permissions.sql`, après les migrations. Ne pas publier le résultat.
 - [ ] **Rôles** : `scripts/security/roles.sql`, puis les mots de passe avec `psql` (`\password`).
 - [ ] **Certificat** : *Database → Settings → SSL Configuration*, comparer l'empreinte (voir [mise en ligne](../mise-en-ligne.md)).
-- [ ] **SSL imposé** : *Enforce SSL on incoming connections*, après le déploiement de la version vérifiée.
-- [ ] **Data API** : vérifier d'abord dans *Logs → API* qu'aucun appel `/rest/v1` ou `/graphql` n'a lieu, puis *Integrations → Data API*, désactiver *Enable Data API*. Storage n'en dépend pas. Vérifier ensuite qu'une photo s'affiche et qu'un envoi depuis l'admin fonctionne.
+- [ ] **SSL imposé** : *Enforce SSL on incoming connections*, dès la création du projet.
+- [ ] **Data API** : *Integrations → Data API*, désactiver *Enable Data API* (sur un projet déjà utilisé, vérifier avant dans *Logs → API* qu'aucun appel `/rest/v1` ou `/graphql` n'a lieu). Storage n'en dépend pas. Vérifier ensuite qu'une photo s'affiche et qu'un envoi depuis l'admin fonctionne.
 - [ ] **Security Advisor** : traiter les erreurs, justifier les avertissements restants.
 - [ ] **Comptes** : double authentification pour chaque membre ; l'imposer à l'organisation demande un plan payant.
 - [ ] **Restrictions réseau** (*Database → Settings → Network Restrictions*) : facultatives, et à ne pas activer sans prévoir toutes les sources : plages sortantes de Render (partagées entre ses clients), GitHub Actions (adresses variables, le workflow de migration serait bloqué), poste de sauvegarde.
@@ -20,7 +20,7 @@ Les noms de menus changent : en cas d'écart, chercher le réglage par son nom. 
 
 - [ ] Branche déployée et commande de démarrage identiques à `render.yaml`.
 - [ ] `DB_SSL=true`, `NODE_ENV=production`.
-- [ ] `DATABASE_URL` : nom d'hôte, sans paramètre `ssl…`, utilisateur `boura_api.<référence du projet>` après la bascule.
+- [ ] `DATABASE_URL` : nom d'hôte, sans paramètre `ssl…`, utilisateur `boura_api.<référence du projet>`.
 - [ ] Pas de `MIGRATION_DATABASE_URL` sur le service (l'API refuserait de démarrer).
 - [ ] Retirer `SUPABASE_ANON_KEY`, que le code ne lit plus.
 - [ ] Double authentification du compte Render.

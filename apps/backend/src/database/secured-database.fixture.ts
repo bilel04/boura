@@ -4,8 +4,8 @@ import { DataSource } from 'typeorm';
 
 /**
  * Base jetable montée comme en production : schéma d'avant la sécurisation, droits
- * par défaut de Supabase, administrateur qui n'est pas superutilisateur, puis
- * `roles.sql` et la migration. Les rôles sont communs à tout le serveur de test et
+ * par défaut de Supabase, extensions dans leur propre schéma, administrateur qui
+ * n'est pas superutilisateur, puis `roles.sql` et la migration. Les rôles sont communs à tout le serveur de test et
  * y restent.
  */
 const ADMIN = 'boura_test_admin';
@@ -61,7 +61,14 @@ export async function createSecuredDatabase(
       for (const role of ['boura_api', 'boura_migrator']) {
         if (await exists(role)) await lock.query(`GRANT ${role} TO ${ADMIN} WITH ADMIN OPTION`);
       }
+      // Comme « postgres » chez Supabase, qui a les extensions dans son chemin
+      await lock.query(`ALTER ROLE ${ADMIN} SET search_path = "$user", public, extensions`);
       await lock.query(`CREATE DATABASE ${database} OWNER ${ADMIN}`);
+      await withConnection(urlFor(serverUrl, database), async (db) => {
+        await db.query('CREATE SCHEMA extensions');
+        await db.query('CREATE EXTENSION "uuid-ossp" WITH SCHEMA extensions');
+        await db.query(`GRANT USAGE ON SCHEMA extensions TO ${ADMIN} WITH GRANT OPTION`);
+      });
       // Les rôles de Boura d'abord : la migration refuse `anon` sans `boura_api`
       await withConnection(adminUrl, (db) => db.query(rolesScript()));
       for (const role of EXPOSED) {

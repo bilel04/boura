@@ -180,6 +180,29 @@ postgres('Droits PostgreSQL : ancien schéma sécurisé', () => {
     expect(await pendingMigrations(options([...migrations(), Prochaine1999999999999]))).toEqual(['Prochaine1999999999999']);
   });
 
+  it('installe une base neuve avec le seul compte migrateur', async () => {
+    // Première mise en production : aucune migration n'a encore été jouée
+    const other = `${database}_neuve`;
+    const fresh = await createSecuredDatabase(url!, other, undefined, 0);
+    try {
+      await withConnection(fresh.apiUrl, async (db) => {
+        await db.query(`INSERT INTO colors (name, slug, hex) VALUES ('Essai', 'essai', '#000000')`);
+        expect(await db.query(`SELECT count(*)::int AS n FROM colors WHERE name = 'Essai'`)).toEqual([{ n: 1 }]);
+      });
+      await withConnection(fresh.ownerUrl, async (db) => {
+        expect(
+          await db.query(
+            `SELECT count(*) FILTER (WHERE NOT relrowsecurity)::int AS open,
+                    count(*) FILTER (WHERE relowner <> 'boura_migrator'::regrole)::int AS foreign_owner
+             FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind IN ('r', 'p')`,
+          ),
+        ).toEqual([{ open: 0, foreign_owner: 0 }]);
+      });
+    } finally {
+      await withConnection(url!, (db) => db.query(`DROP DATABASE IF EXISTS ${other} WITH (FORCE)`));
+    }
+  }, 60000);
+
   it('passe aussi quand les livraisons et la sécurisation arrivent ensemble par le migrateur', async () => {
     // Autre état possible de la production : arrêtée avant les livraisons
     const other = `${database}_c7`;

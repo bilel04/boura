@@ -60,18 +60,13 @@ L'API et les migrations refusent un certificat qu'elles ne peuvent pas vérifier
    openssl x509 -noout -fingerprint -sha256 -in apps/backend/certs/supabase-prod-ca-2021.crt
    ```
 
-2. Dans Render, `DATABASE_URL` : utiliser le nom d'hôte (jamais une adresse IP) et retirer `sslmode` ou tout autre paramètre `ssl…`.
+2. Dans Render, `DATABASE_URL` : le compte `boura_api`, le nom d'hôte (jamais une adresse IP), sans `sslmode` ni autre paramètre `ssl…`.
 3. Vérifier la connexion depuis un poste, en lecture seule, avec la commande en tête de [`audit-permissions.sql`](../scripts/security/audit-permissions.sql).
 4. Activer ensuite *Enforce SSL on incoming connections* dans le même écran Supabase.
 
-### Rôles et RLS : avant de déployer la migration `SecureTables`
+### Rôles et RLS
 
-1. Sauvegarder la base.
-2. Lancer [`audit-permissions.sql`](../scripts/security/audit-permissions.sql) et garder le résultat (hors du dépôt).
-3. Dans le SQL Editor de Supabase, exécuter [`roles.sql`](../scripts/security/roles.sql). Sans lui, la migration s'arrête et l'ancienne version reste en service.
-4. Définir les mots de passe avec `psql`, qui ne les envoie pas en clair : `\password boura_api` puis `\password boura_migrator`.
-5. Appliquer les migrations (ci-dessous) : `SecureTables` active la RLS. L'API utilise encore l'ancienne `DATABASE_URL`, qui continue de fonctionner.
-6. Vérifier une commande et l'admin, puis remplacer `DATABASE_URL` dans Render par celle de `boura_api` (pooler : utilisateur `boura_api.<référence du projet>`). Garder l'ancienne tant que la vérification n'est pas refaite.
+Avant la première migration, exécuter [`roles.sql`](../scripts/security/roles.sql) dans le SQL Editor, puis définir les mots de passe de `boura_api` et `boura_migrator`. L'API n'utilise que `boura_api` (pooler : utilisateur `boura_api.<référence du projet>`). L'ordre complet est dans le [runbook](security/deployment-runbook.md).
 
 ### Appliquer les migrations
 
