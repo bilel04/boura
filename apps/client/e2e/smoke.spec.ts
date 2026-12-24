@@ -400,6 +400,30 @@ test.describe("public pages", () => {
     }
   });
 
+  test("the delivery page lists prices, hours and the payment means really offered", async ({ page }) => {
+    await page.goto("/livraison");
+    const zones = page.getByRole("region", { name: "Zones et frais" });
+
+    await expect(zones.getByRole("listitem").filter({ hasText: "Midoun" })).toContainText("10,000 TND");
+    await expect(zones.getByRole("link", { name: "Appelez-nous." })).toHaveAttribute("href", "tel:+21627273760");
+    await expect(page.getByRole("region", { name: "Créneaux et délais" })).toContainText("Tous les jours :");
+    await expect(page.getByText("Paiement : espèces à la remise, en boutique, virement ou mandat.")).toBeVisible();
+    await expect(page.getByText(/frais supplémentaires/)).toHaveCount(0);
+  });
+
+  test("a data export link downloads the file, or asks for a new link", async ({ page }) => {
+    await page.route("**/api/gdpr/export", (route) => route.fulfill({ json: { totalOrders: 1 } }));
+    await page.goto("/politique-de-confidentialite/export#token=jeton");
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Télécharger mes données" }).click();
+
+    expect((await download).suggestedFilename()).toBe("mes-donnees-boura.json");
+    await expect(page.getByRole("heading", { name: "Fichier téléchargé" })).toBeVisible();
+
+    await page.goto("/politique-de-confidentialite/export");
+    await expect(page.getByRole("link", { name: "Recevoir un nouveau lien" })).toBeVisible();
+  });
+
   test("categories page lists every category", async ({ page }) => {
     await page.goto("/categories");
 
@@ -487,6 +511,15 @@ test.describe("ordering open", () => {
     await page.goto("/commande-en-ligne");
 
     await expect(page).toHaveURL(/\/bouquets$/);
+  });
+
+  test("the footer lists the payment means the shop offers", async ({ page }) => {
+    await page.goto("/cgv");
+    const footer = page.getByRole("contentinfo");
+
+    for (const mean of ["Paiement à la livraison", "En boutique", "Virement bancaire", "Mandat"]) {
+      await expect(footer.getByText(mean, { exact: true })).toBeVisible();
+    }
   });
 
   test("header links to the cart and to order tracking", async ({ page }) => {

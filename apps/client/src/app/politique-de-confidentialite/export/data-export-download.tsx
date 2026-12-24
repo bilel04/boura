@@ -1,32 +1,39 @@
 "use client";
 
-import { AlertCircle, CheckCircle, Download, Loader2 } from "lucide-react";
+import { Download, Loader2 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { apiClient } from "@/lib/api/client";
+import { useEffect, useState, type ReactNode } from "react";
+import { Button } from "@/components/ui/button";
+import { ApiError, apiClient } from "@/lib/api/client";
+
+/** `expired` : le lien ne sert plus. `failed` : on peut réessayer avec le même. */
+type State = "ready" | "loading" | "done" | "expired" | "failed" | "network";
+
+function Panel({ title, children }: Readonly<{ title: string; children: ReactNode }>) {
+  return (
+    <div className="space-y-4 text-center" role="status">
+      <h2 className="font-heading text-2xl font-semibold text-brand-dark">{title}</h2>
+      {children}
+    </div>
+  );
+}
 
 export function DataExportDownload() {
-  const [token, setToken] = useState<string | null>(null);
-  const [mounted, setMounted] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [success, setSuccess] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [token, setToken] = useState<string | null>();
+  const [state, setState] = useState<State>("ready");
 
   // Le jeton arrive dans le fragment (#token=…) : lu côté client uniquement,
   // puis retiré de la barre d'adresse.
   useEffect(() => {
     const value = new URLSearchParams(window.location.hash.slice(1)).get("token");
-    setToken(value);
-    setMounted(true);
+    setToken((current) => current ?? value);
     if (value) {
       window.history.replaceState(null, "", window.location.pathname);
     }
   }, []);
 
   const handleDownload = async () => {
-    setLoading(true);
-    setError(null);
-
+    setState("loading");
     try {
       const response = await apiClient.post("/gdpr/export", { token });
 
@@ -40,84 +47,64 @@ export function DataExportDownload() {
       a.click();
       URL.revokeObjectURL(url);
 
-      setSuccess(true);
-    } catch {
-      setError(
-        "Ce lien est invalide ou a expiré. Veuillez refaire une demande d'export.",
-      );
-    } finally {
-      setLoading(false);
+      setState("done");
+    } catch (error) {
+      const status = error instanceof ApiError ? error.statusCode : undefined;
+      setState(status === 400 || status === 401 ? "expired" : status === 0 ? "network" : "failed");
     }
   };
 
-  if (!mounted) return null;
+  if (token === undefined) return <p role="status">Chargement…</p>;
 
-  const newRequestLink = (
-    <Link
-      href="/politique-de-confidentialite#export"
-      className="text-brand hover:underline font-medium text-sm"
-    >
-      Faire une nouvelle demande
-    </Link>
-  );
-
-  if (!token) {
+  if (!token || state === "expired") {
     return (
-      <div className="space-y-4">
-        <div className="flex items-start gap-3 rounded-lg bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-800">
-          <AlertCircle className="w-5 h-5 mt-0.5 shrink-0 text-red-600" />
-          <span>
-            Lien de téléchargement manquant. Utilisez le lien reçu par e-mail.
-          </span>
-        </div>
-        {newRequestLink}
-      </div>
+      <Panel title="Ce lien ne fonctionne plus">
+        <p className="text-gray-700">Utilisez le dernier lien reçu par e-mail, ou demandez-en un nouveau.</p>
+        <Button asChild className="min-h-11">
+          <Link href="/politique-de-confidentialite#export">Recevoir un nouveau lien</Link>
+        </Button>
+      </Panel>
     );
   }
 
+  if (state === "done") {
+    return (
+      <Panel title="Fichier téléchargé">
+        <p className="text-gray-700">mes-donnees-boura.json est dans vos téléchargements.</p>
+        <Button type="button" variant="secondary" className="min-h-11" onClick={handleDownload}>
+          Télécharger à nouveau
+        </Button>
+      </Panel>
+    );
+  }
+
+  const error = {
+    network: "Le téléchargement a échoué. Vérifiez votre connexion.",
+    failed: "Le téléchargement a échoué. Réessayez dans quelques minutes.",
+  }[state as "network" | "failed"];
+
   return (
-    <div className="space-y-4">
-      <p className="text-gray-700 leading-relaxed">
-        Votre export est prêt. Il contient l&rsquo;ensemble des commandes
-        associées à votre adresse e-mail, au format JSON.
-      </p>
-
-      {success && (
-        <div className="flex items-start gap-3 rounded-lg bg-green-50 border border-green-200 px-4 py-3 text-sm text-green-800">
-          <CheckCircle className="w-5 h-5 mt-0.5 shrink-0 text-green-600" />
-          <span>
-            Export téléchargé avec succès. Vérifiez vos téléchargements.
-          </span>
-        </div>
+    <div className="space-y-4 text-center">
+      <h2 className="font-heading text-2xl font-semibold text-brand-dark">Votre export est prêt</h2>
+      {error ? (
+        <p role="alert" className="text-red-700">{error}</p>
+      ) : (
+        <p className="text-gray-700">
+          {state === "loading" ? (
+            <span role="status">Préparation du fichier…</span>
+          ) : (
+            "Les commandes liées à votre adresse e-mail, dans un fichier JSON."
+          )}
+        </p>
       )}
-
-      {error && (
-        <div className="space-y-3">
-          <div className="flex items-start gap-3 rounded-lg bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-800">
-            <AlertCircle className="w-5 h-5 mt-0.5 shrink-0 text-red-600" />
-            <span>{error}</span>
-          </div>
-          {newRequestLink}
-        </div>
-      )}
-
-      <button
-        onClick={handleDownload}
-        disabled={loading}
-        className="flex items-center gap-2 bg-gradient-to-r from-brand to-brand-dark text-white px-6 py-3 rounded-lg font-semibold hover:shadow-lg transition-all duration-300 hover:-translate-y-0.5 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0 cursor-pointer"
-      >
-        {loading ? (
-          <>
-            <Loader2 className="w-4 h-4 animate-spin" />
-            Export en cours…
-          </>
+      <Button type="button" className="min-h-11" disabled={state === "loading"} onClick={handleDownload}>
+        {state === "loading" ? (
+          <Loader2 aria-hidden className="size-4 animate-spin" />
         ) : (
-          <>
-            <Download className="w-4 h-4" />
-            Télécharger mes données
-          </>
+          <Download aria-hidden className="size-4" />
         )}
-      </button>
+        {error ? "Réessayer" : "Télécharger mes données"}
+      </Button>
     </div>
   );
 }

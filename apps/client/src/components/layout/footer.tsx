@@ -6,6 +6,7 @@ import Link from "next/link";
 import { ManageCookiesButton } from "@/components/cookies/manage-cookies-button";
 import { Container } from "@/components/ui/container";
 import { ORDERING_ENABLED } from "@/lib/features";
+import { usePaymentOptions } from "@/hooks/use-payment-options";
 import { useShopInfo } from "@/hooks/use-shop-info";
 import { phoneHref } from "@/lib/site";
 
@@ -16,6 +17,15 @@ const SOCIAL =
 
 export function Footer() {
   const shop = useShopInfo();
+  // Lu seulement quand le pied de page les affiche, et pas à chaque changement de page
+  const payment = usePaymentOptions("", "", { enabled: ORDERING_ENABLED, staleTime: 5 * 60 * 1000 }).data;
+  // Virement et mandat seulement si la boutique les a ouverts
+  const paymentMeans = [
+    "Paiement à la livraison",
+    "En boutique",
+    payment?.bankTransfer && "Virement bancaire",
+    payment?.moneyTransfer && "Mandat",
+  ].filter((mean): mean is string => Boolean(mean));
   return (
     <footer className="mt-16 bg-brand-gradient text-white/85">
       <Container className="flex flex-col gap-10 pt-14 pb-7">
@@ -95,8 +105,9 @@ export function Footer() {
               <>
                 <span className="mt-2 text-[13px] text-white/70">Moyens de paiement</span>
                 <div className="flex flex-wrap gap-2 text-xs font-medium">
-                  <span className="rounded-md bg-white/12 px-2.5 py-1.5">Paiement à la livraison</span>
-                  <span className="rounded-md bg-white/12 px-2.5 py-1.5">Virement bancaire</span>
+                  {paymentMeans.map((mean) => (
+                    <span key={mean} className="rounded-md bg-white/12 px-2.5 py-1.5">{mean}</span>
+                  ))}
                 </div>
               </>
             )}
