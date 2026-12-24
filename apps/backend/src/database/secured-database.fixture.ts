@@ -1,0 +1,88 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { DataSource } from 'typeorm';
+
+/**
+ * Base jetable montée comme en production : schéma d'avant la sécurisation, droits
+ * par défaut de Supabase, administrateur qui n'est pas superutilisateur, puis
+ * `roles.sql` et la migration. Les rôles sont communs à tout le serveur de test et
+ * y restent.
+ */
+const ADMIN = 'boura_test_admin';
+const PASSWORD = 'test-only';
+const EXPOSED = ['anon', 'authenticated', 'service_role'];
+const SECURE_TIMESTAMP = 1761700000000;
+
+export const rolesScript = () =>
+  readFileSync(join(__dirname, '../../../../scripts/security/roles.sql'), 'utf8');
+
+export function migrations(filter: (timestamp: number) => boolean = () => true) {
+  const folder = join(__dirname, '../migrations');
+  return readdirSync(folder)
+    .filter((file) => file.endsWith('.ts') && filter(Number.parseInt(file, 10)))
+    .flatMap((file) => Object.values(jest.requireActual<Record<string, new () => object>>(join(folder, file))));
+}
+
+export function urlFor(base: string, database: string, user?: string): string {
+  const url = new URL(base);
+  url.pathname = `/${database}`;
+  if (user) {
+    url.username = user;
+    url.password = PASSWORD;
+  }
+  return url.toString();
+}
+
+export async function withConnection<T>(url: string, run: (db: DataSource) => Promise<T>, classes: (new () => object)[] = []): Promise<T> {
+  const db = new DataSource({ type: 'postgres', url, migrations: classes });
+  await db.initialize();
+  try {
+    return await run(db);
+  } finally {
+    await db.destroy();
+  }
+}
+
+export async function createSecuredDatabase(serverUrl: string, database: string, seed?: (db: DataSource) => Promise<void>) {
+  const adminUrl = urlFor(serverUrl, database, ADMIN);
+  await withConnection(serverUrl, async (server) => {
+    // Un seul montage à la fois : la création des rôles n'est pas concurrente
+    const lock = server.createQueryRunner();
+    await lock.query('SELECT pg_advisory_lock(761700)');
+    try {
+      const exists = async (role: string) => ((await lock.query('SELECT to_regrole($1) IS NOT NULL AS yes', [role])) as { yes: boolean }[])[0].yes;
+      if (!(await exists(ADMIN))) await lock.query(`CREATE ROLE ${ADMIN} LOGIN CREATEROLE PASSWORD '${PASSWORD}'`);
+      for (const role of ['boura_api', 'boura_migrator']) {
+        if (await exists(role)) await lock.query(`GRANT ${role} TO ${ADMIN} WITH ADMIN OPTION`);
+      }
+      await lock.query(`CREATE DATABASE ${database} OWNER ${ADMIN}`);
+      // Les rôles de Boura d'abord : la migration refuse `anon` sans `boura_api`
+      await withConnection(adminUrl, (db) => db.query(rolesScript()));
+      for (const role of EXPOSED) {
+        if (!(await exists(role))) await lock.query(`CREATE ROLE ${role} NOLOGIN${role === 'service_role' ? ' BYPASSRLS' : ''}`);
+      }
+      await withConnection(adminUrl, async (db) => {
+        for (const kind of ['TABLES', 'SEQUENCES']) {
+          await db.query(`ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON ${kind} TO ${EXPOSED.join(', ')}`);
+        }
+        await db.query(`GRANT USAGE ON SCHEMA public TO ${EXPOSED.join(', ')}`);
+      });
+      await withConnection(adminUrl, (db) => db.runMigrations(), migrations((t) => t < SECURE_TIMESTAMP));
+      if (seed) await withConnection(adminUrl, seed);
+      await withConnection(adminUrl, (db) => db.query(rolesScript()));
+      await withConnection(adminUrl, (db) => db.runMigrations(), migrations());
+      for (const role of ['boura_api', 'boura_migrator']) {
+        await lock.query(`ALTER ROLE ${role} PASSWORD '${PASSWORD}'`);
+      }
+    } finally {
+      await lock.query('SELECT pg_advisory_unlock(761700)');
+      await lock.release();
+    }
+  });
+  return {
+    adminUrl,
+    apiUrl: urlFor(serverUrl, database, 'boura_api'),
+    migratorUrl: urlFor(serverUrl, database, 'boura_migrator'),
+    ownerUrl: urlFor(serverUrl, database),
+  };
+}

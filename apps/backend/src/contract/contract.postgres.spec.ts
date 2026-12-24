@@ -9,6 +9,7 @@ import { Test } from '@nestjs/testing';
 import * as bcrypt from 'bcryptjs';
 import { DataSource } from 'typeorm';
 import { document, mismatches, responseSchema } from './openapi.fixture';
+import { createSecuredDatabase } from '../database/secured-database.fixture';
 import { shopDay } from '../common/shop-day';
 import { addDays, weekdayOf } from '../slots/slot-rules';
 
@@ -19,7 +20,7 @@ const postgres = url ? describe : describe.skip;
 type Json = any;
 
 /**
- * La vraie application, sur une base jetable : chaque réponse est comparée à la
+ * La vraie application, sous le compte `boura_api` d'une base jetable : chaque réponse est comparée à la
  * description publiée. Un champ renommé, oublié ou en trop fait échouer.
  */
 postgres('Contrat : réponses réelles sur PostgreSQL', () => {
@@ -69,13 +70,12 @@ postgres('Contrat : réponses réelles sur PostgreSQL', () => {
   beforeAll(async () => {
     admin = new DataSource({ type: 'postgres', url });
     await admin.initialize();
-    await admin.query(`CREATE DATABASE ${database}`);
-    const target = new URL(url!);
-    target.pathname = `/${database}`;
+    // L'application tourne avec le compte limité de production, sur le schéma des migrations
+    const { apiUrl } = await createSecuredDatabase(url!, database);
 
     process.env = {
       ...environment,
-      DATABASE_URL: target.toString(),
+      DATABASE_URL: apiUrl,
       DB_SSL: 'false',
       JWT_SECRET: 'contrat-secret-de-test',
       ORDERING_ENABLED: 'true',
@@ -103,7 +103,9 @@ postgres('Contrat : réponses réelles sur PostgreSQL', () => {
     base = `http://127.0.0.1:${(app.getHttpServer().address() as AddressInfo).port}`;
 
     const db = app.get(DataSource);
-    await db.synchronize();
+    // Le parcours part d'une base vide : sans les données de départ des migrations
+    await db.query('DELETE FROM colors');
+    await db.query('DELETE FROM delivery_slots');
     await db.query(
       `INSERT INTO users (email, password_hash, name, role) VALUES ($1, $2, 'Gérant', 'ADMIN')`,
       ['gerant@boura.test', await bcrypt.hash('Motdepasse-1!', 4)],

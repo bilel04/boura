@@ -63,6 +63,16 @@ L'API et les migrations refusent un certificat qu'elles ne peuvent pas vérifier
 3. Vérifier la connexion depuis un poste, en lecture seule, avec la commande en tête de [`audit-permissions.sql`](../scripts/security/audit-permissions.sql).
 4. Activer ensuite *Enforce SSL on incoming connections* dans le même écran Supabase.
 
+### Rôles et RLS : avant de déployer la migration `SecureTables`
+
+1. Sauvegarder la base.
+2. Lancer [`audit-permissions.sql`](../scripts/security/audit-permissions.sql) et garder le résultat (hors du dépôt).
+3. Dans le SQL Editor de Supabase, exécuter [`roles.sql`](../scripts/security/roles.sql). Sans lui, la migration s'arrête et l'ancienne version reste en service.
+4. Définir les mots de passe avec `psql`, qui ne les envoie pas en clair : `\password boura_api` puis `\password boura_migrator`.
+5. Déployer : la migration active la RLS. L'API utilise encore l'ancienne `DATABASE_URL`, qui continue de fonctionner.
+
+Toute migration qui crée une table doit ensuite appeler `SELECT boura_secure_table('nom_de_la_table')`.
+
 ## 3. Déploiement, dans cet ordre
 
 1. **Base et API** avec `ORDERING_ENABLED=false`. Les migrations passent avant le démarrage.
