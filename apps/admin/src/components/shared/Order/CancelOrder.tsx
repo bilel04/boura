@@ -69,7 +69,8 @@ export function CancelOrder({ order }: { readonly order: Order }) {
     try {
       await mutation.mutateAsync({
         status: "CANCELLED",
-        notes: reason.trim(),
+        // Payée, l'API écrit elle-même le motif dans le suivi : ne pas l'envoyer deux fois
+        notes: money ? undefined : reason.trim(),
         stockDisposition: needsStock ? stock : undefined,
         refundChoice: money ? choice : undefined,
         refundReason: money ? reason.trim() : undefined,

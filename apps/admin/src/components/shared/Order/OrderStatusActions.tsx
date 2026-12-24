@@ -10,6 +10,7 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { RecordPaymentDialog } from "./OrderPaymentsPanel";
+import { awaitsMandate } from "./OrderTransfers";
 
 const actionLabel: Partial<Record<OrderStatus, string>> = {
   CONFIRMED: "Confirmer la commande",
@@ -28,7 +29,7 @@ export function OrderStatusActions({ order }: { readonly order: Order }) {
   const available = STATUS_TRANSITIONS[order.status];
   const next = available.find((status) => status !== "CANCELLED");
   // Un mandat attendu : encaisser est l'action principale, confirmer sans argent l'exception
-  const mandate = order.status === "AWAITING_PAYMENT" && order.paymentChoice === "MONEY_TRANSFER";
+  const mandate = awaitsMandate(order);
   const remaining = Math.round((order.finalAmount - order.paidAmount) * 100);
   const canPay = !["DRAFT", "CANCELLED"].includes(order.status) && remaining > 0 && !mandate;
   const phone = order.customerPhone?.replace(/[^+0-9]/g, "") ?? "";

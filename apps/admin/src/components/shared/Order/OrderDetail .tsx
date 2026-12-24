@@ -16,7 +16,7 @@ import { OrderStatusActions } from "./OrderStatusActions";
 import { OrderStatusTimeline } from "./OrderStatusTimeline";
 import { CancelOrder } from "./CancelOrder";
 import { OrderNow } from "./OrderNow";
-import { OrderTransfers } from "./OrderTransfers";
+import { awaitsMandate, OrderTransfers } from "./OrderTransfers";
 
 interface OrderDetailProps {
   readonly orderId: string;
@@ -70,7 +70,7 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
   }
 
   const isDraft = order.status === "DRAFT";
-  const mandate = order.status === "AWAITING_PAYMENT" && order.paymentChoice === "MONEY_TRANSFER";
+  const mandate = awaitsMandate(order);
   const count = order.items?.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
 
   return (

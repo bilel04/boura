@@ -46,11 +46,20 @@ export function OrderTransfers({ order }: { readonly order: Order }) {
   );
 }
 
-/** Ce que fera l'encaissement, dit avant de l'enregistrer. */
-function effectOf(amountCents: number, dueCents: number) {
+/** Un mandat attendu : l'encaisser est l'action principale de la fiche. */
+export const awaitsMandate = (order: Order) =>
+  order.status === "AWAITING_PAYMENT" && order.paymentChoice === "MONEY_TRANSFER";
+
+/** Ce que fera l'encaissement, dit avant de l'enregistrer. Seule une commande en attente sera confirmée. */
+function effectOf(status: Order["status"], amountCents: number, dueCents: number) {
+  if (status === "CANCELLED") return `La commande reste annulée : ${formatPrice(amountCents / 100)} seront à rembourser.`;
   if (amountCents > dueCents) return `${formatPrice((amountCents - dueCents) / 100)} seront notés « à rembourser ».`;
-  if (amountCents < dueCents) return `La commande reste en attente : il manquera ${formatPrice((dueCents - amountCents) / 100)}.`;
-  return "La commande passera « Confirmée ».";
+  const waiting = status === "AWAITING_PAYMENT";
+  if (amountCents < dueCents) {
+    const missing = `il manquera ${formatPrice((dueCents - amountCents) / 100)}.`;
+    return waiting ? `La commande reste en attente : ${missing}` : `Après cet encaissement, ${missing}`;
+  }
+  return waiting ? "La commande passera « Confirmée »." : "La commande sera soldée.";
 }
 
 function TransferRow({ order, transfer }: { readonly order: Order; readonly transfer: Transfer }) {
@@ -72,7 +81,8 @@ function TransferRow({ order, transfer }: { readonly order: Order; readonly tran
           setCollecting(false);
           toast.success(action.reason === undefined ? "Mandat encaissé." : "Mandat refusé. Le client est prévenu.");
         },
-        onError: (error) => toast.error(error.message),
+        // Volet ouvert, un toast passerait derrière : l'erreur s'affiche dedans
+        onError: (error) => { if (action.reason !== undefined) toast.error(error.message); },
       },
     );
   }
@@ -98,7 +108,7 @@ function TransferRow({ order, transfer }: { readonly order: Order; readonly tran
       </dl>
       {transfer.status === "DECLARED" && (
         <>
-          <Button ref={trigger} type="button" className="min-h-11 w-full rounded-full sm:w-auto" onClick={() => setCollecting(true)}>
+          <Button ref={trigger} type="button" className="min-h-11 w-full rounded-full sm:w-auto" onClick={() => { handle.reset(); setCollecting(true); }}>
             Encaisser le mandat
           </Button>
           <details>
@@ -121,7 +131,7 @@ function TransferRow({ order, transfer }: { readonly order: Order; readonly tran
       {collecting && (
         <PaymentSheet
           title="Encaisser le mandat"
-          description={`Reste à payer · ${formatPrice(due)}`}
+          description={order.status === "CANCELLED" ? "Commande annulée" : `Reste à payer · ${formatPrice(due)}`}
           pending={handle.isPending}
           triggerRef={trigger}
           onClose={() => setCollecting(false)}
@@ -138,7 +148,8 @@ function TransferRow({ order, transfer }: { readonly order: Order; readonly tran
               onChange={(event) => setAmount(event.target.value)} />
           </label>
           <ShopSelect label="Caisse qui encaisse" value={shop} onChange={setShop} />
-          {cents > 0 && <p role="status">{effectOf(cents, Math.round(due * 100))}</p>}
+          {cents > 0 && <p role="status">{effectOf(order.status, cents, Math.round(due * 100))}</p>}
+          {handle.isError && <p role="alert" className="text-destructive">{handle.error.message}</p>}
         </PaymentSheet>
       )}
     </li>

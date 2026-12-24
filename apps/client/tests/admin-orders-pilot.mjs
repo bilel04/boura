@@ -399,7 +399,9 @@ try {
         ...currentOrder,
         status: request.status,
         statusHistory: [...currentOrder.statusHistory, {
-          status: request.status, changedAt: "2026-12-09T12:30:00Z", note: request.notes,
+          status: request.status, changedAt: "2026-12-09T12:30:00Z",
+          // Comme l'API : le motif de l'argent rejoint les notes
+          note: [request.notes, request.refundReason && `À rembourser : ${request.refundReason}`].filter(Boolean).join(" — ") || undefined,
         }],
       };
       return new Promise(resolve => setTimeout(resolve, 200)).then(() => route.fulfill({ json: currentOrder }));
@@ -1168,7 +1170,7 @@ try {
   await expect(statusSection.locator('[aria-current="step"]')).toContainText("Cliente absente");
   expect(statusRequests).toEqual([
     { status: "PREPARING", notes: "Préparer avant 16 h" },
-    { status: "CANCELLED", notes: "Cliente absente", stockDisposition: "RETURN",
+    { status: "CANCELLED", stockDisposition: "RETURN",
       refundChoice: "LATER", refundReason: "Cliente absente", refundAmount: 110 },
   ]);
 
@@ -1185,6 +1187,7 @@ try {
     const path = new URL(route.request().url()).pathname;
     if (path.endsWith("/collect")) {
       collected.push(route.request().postDataJSON());
+      if (collected.length === 1) return route.fulfill({ status: 409, json: { message: "Ce mandat est déjà traité" } });
       return route.fulfill({ status: 201, json: { ...transfer, status: "COLLECTED" } });
     }
     if (path.endsWith("/schedule")) {
@@ -1216,8 +1219,11 @@ try {
   await collect.getByLabel("Montant remis par l’agence (TND)").fill("65");
   await expect(collect.getByRole("status")).toContainText("5,000 TND seront notés");
   await collect.getByRole("button", { name: "Encaisser 65,000 TND" }).click();
+  // Refus de l'API : le message est dans le volet, pas derrière
+  await expect(collect.getByRole("alert")).toHaveText("Ce mandat est déjà traité");
+  await collect.getByRole("button", { name: "Encaisser 65,000 TND" }).click();
   await expect(collect).toBeHidden();
-  expect(collected).toEqual([{ amount: 65, shop: "MIDOUN" }]);
+  expect(collected).toEqual([{ amount: 65, shop: "MIDOUN" }, { amount: 65, shop: "MIDOUN" }]);
 
   await page.getByRole("button", { name: "Déplacer" }).click();
   const move = page.getByRole("form", { name: "Déplacer la commande" });
@@ -1241,6 +1247,14 @@ try {
   await expect(now).toContainText("47,000 TND");
   await expect(now).toContainText("déjà rendu 20,000 TND");
   await expect(page.getByRole("region", { name: "Paiements de la commande" })).not.toContainText("Reste à payer");
+
+  // Mandat arrivé sur une commande annulée : elle ne sera pas « Confirmée »
+  await now.getByRole("button", { name: "Encaisser le mandat" }).click();
+  await expect(collect).not.toContainText("Reste à payer");
+  await collect.getByLabel("Montant remis par l’agence (TND)").fill("60");
+  await expect(collect.getByRole("status")).toContainText("La commande reste annulée : 60,000 TND seront à rembourser");
+  await expect(collect.getByRole("status")).not.toContainText("Confirmée");
+  await collect.getByRole("button", { name: "Fermer" }).click();
 
   await page.setViewportSize({ width: 1280, height: 1000 });
   await page.goto(origin + "/inventory");
