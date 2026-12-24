@@ -150,7 +150,8 @@ function order(dto: CreateOrderDTO): Order {
     id: "o1",
     orderNumber: ORDER_NUMBER,
     verificationToken: ORDER_TOKEN,
-    status: OrderStatus.PENDING,
+    shop: dto.shop ?? "MIDOUN",
+    status: dto.paymentChoice && dto.paymentChoice !== "CASH" ? OrderStatus.AWAITING_PAYMENT : OrderStatus.PENDING,
     paymentStatus: PaymentStatus.PENDING,
     totalAmount,
     deliveryPrice,
@@ -185,6 +186,8 @@ export const SAMPLE_ORDER = order({
 export interface MockApi {
   /** Bodies of the orders the page submitted. */
   createdOrders: CreateOrderDTO[];
+  /** Money transfers the page declared. */
+  transfers: unknown[];
   /** Calls the mock had no answer for; a test should end with none. */
   unhandled: string[];
   /** What GET /shop-info answers; a test may change it before loading a page. */
@@ -266,6 +269,7 @@ export function readApi(url: URL, shopInfo = SHOP_INFO): { status: number; body:
 export async function mockApi(page: Page): Promise<MockApi> {
   const api: MockApi = {
     createdOrders: [],
+    transfers: [],
     unhandled: [],
     shopInfo: { ...SHOP_INFO },
   };
@@ -292,6 +296,17 @@ export async function mockApi(page: Page): Promise<MockApi> {
       return json(lastOrder, 201);
     }
     if (key === `GET /orders/number/${ORDER_NUMBER}` || key === "GET /orders/verify") return json(lastOrder);
+    if (key === `GET /orders/number/${ORDER_NUMBER}/payment`) {
+      const transfer = api.transfers.length > 0;
+      return json({
+        choice: lastOrder.paymentChoice, awaiting: true, dueAt: new Date(Date.now() + 36 * 3_600_000).toISOString(),
+        amountDue: lastOrder.finalAmount, beneficiary: "Boura Test", ...(transfer && { transferStatus: "DECLARED" }),
+      });
+    }
+    if (key === `POST /orders/number/${ORDER_NUMBER}/transfer`) {
+      api.transfers.push(request.postDataJSON());
+      return route.fulfill({ status: 204 });
+    }
     if (key === "POST /email") return json({ success: true, message: "Message reçu" });
 
     api.unhandled.push(key);

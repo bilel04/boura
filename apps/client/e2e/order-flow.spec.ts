@@ -126,6 +126,20 @@ test.describe("ordering flow", () => {
       customerPhone: "+33 6 12 34 56 78",
       paymentChoice: "MONEY_TRANSFER",
     });
+
+    // La page de suivi demande le mandat
+    await expect(page.getByRole("heading", { level: 1, name: "En attente de votre paiement" })).toBeVisible();
+    await expect(page.getByText("Boura Test")).toBeVisible();
+    await page.getByRole("button", { name: "Envoyer la référence" }).click();
+    await expect(page.getByText("Référence : 6 à 40 lettres ou chiffres")).toBeVisible();
+    await page.locator('input[name="reference"]').fill("1234567890");
+    await page.locator('input[name="senderName"]').fill("Marie Durand");
+    await page.getByRole("button", { name: "Envoyer la référence" }).click();
+    await expect(page.getByText("Référence reçue")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Corriger la référence" })).toBeVisible();
+    expect(api.transfers).toEqual([
+      { token: ORDER_TOKEN, service: "WESTERN_UNION", reference: "1234567890", senderName: "Marie Durand" },
+    ]);
   });
 
   test("pickup paid in the shop, and a reload loses nothing", async ({ page, api }) => {

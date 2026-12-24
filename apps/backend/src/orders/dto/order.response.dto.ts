@@ -49,6 +49,9 @@ export class PublicOrderDto {
   @ApiProperty({ enum: DeliveryType, enumName: 'DeliveryType' })
   deliveryType!: DeliveryType;
 
+  @ApiProperty({ enum: Shop, enumName: 'Shop' })
+  shop!: Shop;
+
   deliveryAddress?: string | null;
   isGift!: boolean;
   recipientName?: string | null;
@@ -92,8 +95,6 @@ export class PublicOrderDto {
 }
 
 export class AdminOrderDto extends PublicOrderDto {
-  @ApiProperty({ enum: Shop, enumName: 'Shop' })
-  shop!: Shop;
 
   stockTakenAt?: Date | null;
   closedAt?: Date | null;

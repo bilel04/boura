@@ -3,20 +3,14 @@
 import { useOrderByNumberWithToken } from "@/hooks/use-orders";
 import { DeliveryType, OrderStatus, PaymentStatus } from "@/lib/api/types";
 import { formatDate, formatPrice } from "@/lib/format";
-import {
-  AlertCircle,
-  CheckCircle,
-  CreditCard,
-  FileEdit,
-  Mail,
-  Package,
-  Phone,
-  Truck,
-  XCircle,
-} from "lucide-react";
+import { AlertCircle, CheckCircle, Clock, FileEdit, XCircle } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { OrderTimeline } from "@/components/order/order-timeline";
+import { PaymentPanel } from "@/components/order/payment-panel";
+import { usePaymentInfo } from "@/hooks/use-payment-info";
+import { useShopInfo } from "@/hooks/use-shop-info";
+import { phoneHref } from "@/lib/site";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { readTrackingToken, trackingPath } from "@/lib/tracking-link";
@@ -67,6 +61,13 @@ export default function OrderConfirmationPage() {
     window.scrollTo(0, 0);
   }, []);
 
+  const shopInfo = useShopInfo();
+  const prepaid = Boolean(order?.paymentChoice && order.paymentChoice !== "CASH");
+  const paid = order?.paymentStatus === PaymentStatus.PAID;
+  // L'état du paiement suit celui de la commande : relu quand elle change
+  const payment = usePaymentInfo(orderNumber, token || "", order?.status === OrderStatus.AWAITING_PAYMENT && prepaid);
+  const shopAddress = (order?.shop === "HOUMT_SOUK" ? shopInfo.houmtSoukAddress : shopInfo.address) ?? shopInfo.address;
+
   if (!token || isLoading) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
@@ -101,158 +102,75 @@ export default function OrderConfirmationPage() {
   }
   const isCancelled = order.status === OrderStatus.CANCELLED;
   const isDraft = order.status === OrderStatus.DRAFT;
-
-
-  const orderHeader = isCancelled ? (
-    <div className="bg-white rounded-lg shadow-sm p-8 mb-6 text-center">
-      <XCircle className="w-16 h-16 text-red-500 mx-auto mb-4" />
-      <h1
-        className="text-3xl font-bold text-gray-900 mb-2 font-heading"
-      >
-        Commande annulée
-      </h1>
-      <p className="text-gray-600 mb-4">
-        Cette commande a été annulée. Contactez-nous si vous avez des questions.
-      </p>
-      <div className="inline-block bg-gray-100 px-4 py-2 rounded-lg">
-        <p className="text-sm text-gray-600">Numéro de commande</p>
-        <p className="text-xl font-bold text-gray-500">{order.orderNumber}</p>
-      </div>
-    </div>
-  ) : isDraft ? (
-    <div className="bg-white rounded-lg shadow-sm p-8 mb-6 text-center">
-      <FileEdit className="w-16 h-16 text-gray-400 mx-auto mb-4" />
-      <h1
-        className="text-3xl font-bold text-gray-900 mb-2 font-heading"
-      >
-        Commande en brouillon
-      </h1>
-      <p className="text-gray-600 mb-4">
-        Cette commande est en cours de traitement. Nous vous contacterons prochainement.
-      </p>
-      <div className="inline-block bg-gray-100 px-4 py-2 rounded-lg">
-        <p className="text-sm text-gray-600">Numéro de commande</p>
-        <p className="text-xl font-bold text-brand">{order.orderNumber}</p>
-      </div>
-    </div>
-  ) : (
-    <div className="bg-white rounded-lg shadow-sm p-8 mb-6 text-center">
-      <CheckCircle className="w-16 h-16 text-green-500 mx-auto mb-4" />
-      <h1
-        className="text-3xl font-bold text-gray-900 mb-2 font-heading"
-      >
-        Merci pour votre commande !
-      </h1>
-      <p className="text-gray-600 mb-4">
-        Votre commande a été enregistrée avec succès.
-      </p>
-      <div className="inline-block bg-gray-100 px-4 py-2 rounded-lg">
-        <p className="text-sm text-gray-600">Numéro de commande</p>
-        <p className="text-xl font-bold text-brand">
-          {order.orderNumber}
-        </p>
-      </div>
-    </div>
-  );
+  const delivery = order.deliveryType === DeliveryType.LIVRAISON;
+  const awaiting = order.status === OrderStatus.AWAITING_PAYMENT;
+  const title = isCancelled
+    ? "Commande annulée"
+    : isDraft
+      ? "Commande en brouillon"
+      : awaiting
+        ? "En attente de votre paiement"
+        : order.status === OrderStatus.DELIVERED
+          ? delivery ? "Commande livrée" : "Commande retirée"
+          : order.status === OrderStatus.PENDING ? "Merci pour votre commande !" : "Commande confirmée";
+  const lead = isCancelled
+    ? "Cette commande a été annulée. Contactez-nous si vous avez des questions."
+    : isDraft
+      ? "Cette commande est en cours de traitement. Nous vous contacterons prochainement."
+      : awaiting
+        ? "Votre créneau est réservé jusqu’à l’échéance."
+        : order.status === OrderStatus.DELIVERED
+          ? "Merci, et à bientôt chez Boura."
+          : paid ? "Votre paiement est reçu." : "Votre commande a été enregistrée.";
+  const Icon = isCancelled ? XCircle : isDraft ? FileEdit : awaiting ? Clock : CheckCircle;
 
   return (
-    <PageShell className="py-12">
-      <Container className="max-w-4xl">
-        {/* Header — adapté selon le statut */}
-        {orderHeader}
+    <PageShell>
+      <Container className="max-w-2xl">
+        <div className="mb-6 text-center">
+          <Icon aria-hidden className={`mx-auto mb-3 size-12 ${isCancelled ? "text-red-700" : "text-brand"}`} />
+          <h1 className="font-heading text-3xl font-semibold text-brand-dark">{title}</h1>
+          <p className="mt-2 text-muted-foreground">{lead}</p>
+          <p className="mt-3 text-sm text-subtle">Numéro de commande</p>
+          <p className="font-semibold">{order.orderNumber}</p>
+        </div>
 
-        {/* Order Details */}
-        <div className="bg-white rounded-lg shadow-sm p-6 md:p-8 mb-6">
-          <h2 className="text-xl font-bold text-gray-900 mb-6">
-            Détails de la commande
-          </h2>
+        {awaiting && payment.data && (
+          <PaymentPanel
+            orderNumber={order.orderNumber}
+            token={token}
+            info={payment.data}
+            paid={order.paidAmount}
+            total={order.finalAmount}
+            shopAddress={shopAddress}
+          />
+        )}
+        {awaiting && payment.isError && (
+          <p role="alert" className="mb-6 text-red-700">Les consignes de paiement ne se chargent pas. Actualisez la page ou appelez la boutique.</p>
+        )}
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {/* Informations client */}
-            <div>
-              <div className="flex items-center gap-2 mb-3">
-                <Package className="w-5 h-5 text-brand" />
-                <h3 className="font-semibold text-gray-900">
-                  Informations client
-                </h3>
-              </div>
-              <div className="space-y-1 text-sm text-gray-600">
-                <p>{order.customerName}</p>
-                <p className="flex items-center gap-1">
-                  <Mail className="w-4 h-4" />
-                  {order.customerEmail}
-                </p>
-                <p className="flex items-center gap-1">
-                  <Phone className="w-4 h-4" />
-                  {order.customerPhone}
-                </p>
-              </div>
-            </div>
-
-            {/* Adresse de livraison */}
-            <div>
-              <div className="flex items-center gap-2 mb-3">
-                <Truck className="w-5 h-5 text-brand" />
-                <h3 className="font-semibold text-gray-900">
-                  {order.deliveryType === DeliveryType.LIVRAISON
-                    ? "Adresse de livraison"
-                    : "Retrait en magasin"}
-                </h3>
-              </div>
-              <div className="space-y-1 text-sm text-gray-600">
-                {order.deliveryType === DeliveryType.LIVRAISON ? (
-                  <p>{order.deliveryAddress}</p>
-                ) : (
-                  <p>Venez récupérer votre commande en magasin</p>
-                )}
-                <p className="font-semibold">
-                  Date:{" "}
-                  <b>
-                    {formatDate(order.deliveryDate)}
-                    {order.slotStart && order.slotEnd
-                      ? `, de ${order.slotStart} à ${order.slotEnd}`
-                      : ` à ${order.deliveryTime || "heure à confirmer"}`}
-                  </b>
-                </p>
-              </div>
-            </div>
-
-            {/* Paiement */}
-            <div>
-              <div className="flex items-center gap-2 mb-3">
-                <CreditCard className="w-5 h-5 text-brand" />
-                <h3 className="font-semibold text-gray-900">
-                  {order.paymentChoice && order.paymentChoice !== "CASH"
-                    ? "Paiement d’avance"
-                    : "Paiement en espèces"}
-                </h3>
-              </div>
-              <p className="text-xs text-gray-500 mt-1">
-                Statut:{" "}
-                {order.paymentStatus === PaymentStatus.PENDING
-                  ? "En attente"
-                  : "Payé"}
-              </p>
-            </div>
-
-            {/* Statut commande */}
-            <div>
-              <div className="flex items-center gap-2 mb-3">
-                <CheckCircle className="w-5 h-5 text-brand" />
-                <h3 className="font-semibold text-gray-900">
-                  Statut de la commande
-                </h3>
-              </div>
-              <OrderTimeline status={order.status} />
-            </div>
+        {!isCancelled && !isDraft && (
+          <div className="mb-6">
+            <OrderTimeline status={order.status} prepaid={prepaid} deliveryType={order.deliveryType} />
           </div>
+        )}
 
-          {order.deliveryNotes && (
-            <div className="mt-6 pt-6 border-t border-current">
-              <h3 className="font-semibold text-gray-900 mb-2">Notes</h3>
-              <p className="text-sm text-gray-600">{order.deliveryNotes}</p>
-            </div>
-          )}
+        <div className="mb-6 rounded-lg border border-border bg-surface p-4">
+          <h2 className="font-semibold">{delivery ? "Livraison" : "Retrait en magasin"}</h2>
+          <p className="first-letter:uppercase">
+            {formatDate(order.deliveryDate)}
+            {order.slotStart && order.slotEnd
+              ? `, de ${order.slotStart} à ${order.slotEnd}`
+              : ` à ${order.deliveryTime || "heure à confirmer"}`}
+          </p>
+          <p className="whitespace-pre-line">
+            {delivery ? order.deliveryAddress : shopAddress}
+          </p>
+          {order.isGift && order.recipientName && <p>Pour {order.recipientName}</p>}
+          {order.cardMessage && <p>Carte : « {order.cardMessage} »</p>}
+          {order.deliveryNotes && <p>{order.deliveryNotes}</p>}
+          <h2 className="mt-3 font-semibold">Vos coordonnées</h2>
+          <p className="break-words">{order.customerName} · {order.customerEmail} · {order.customerPhone}</p>
         </div>
 
         {/* Order Items */}
@@ -329,43 +247,9 @@ export default function OrderConfirmationPage() {
           </div>
         </div>
 
-        {/* Next Steps — masqué pour les commandes annulées */}
-        {isCancelled ? (
-          <div className="bg-red-50 border border-red-200 rounded-lg p-6 mb-6">
-            <h3 className="font-semibold text-red-700 mb-3">
-              Commande annulée
-            </h3>
-            <p className="text-sm text-red-600">
-              Si vous pensez qu&apos;il s&apos;agit d&apos;une erreur ou souhaitez passer une nouvelle commande, n&apos;hésitez pas à nous contacter.
-            </p>
-          </div>
-        ) : (
-          <div className="bg-brand/10 rounded-lg p-6 mb-6">
-            <h3 className="font-semibold text-brand mb-3">
-              Prochaines étapes
-            </h3>
-            <ul className="space-y-2 text-sm text-gray-700">
-              <li className="flex items-start gap-2">
-                <CheckCircle className="w-5 h-5 text-brand flex-shrink-0 mt-0.5" />
-                <span>
-                  Vous recevrez un email de confirmation à {order.customerEmail}
-                </span>
-              </li>
-              <li className="flex items-start gap-2">
-                <CheckCircle className="w-5 h-5 text-brand flex-shrink-0 mt-0.5" />
-                <span>
-                  Nous vous contacterons pour confirmer les détails de livraison
-                </span>
-              </li>
-              <li className="flex items-start gap-2">
-                <CheckCircle className="w-5 h-5 text-brand flex-shrink-0 mt-0.5" />
-                <span>
-                  Votre bouquet sera préparé avec soin par nos fleuristes
-                </span>
-              </li>
-            </ul>
-          </div>
-        )}
+        <p className="mb-6 text-center">
+          <a href={phoneHref(shopInfo.phone)} className="text-brand-dark underline">Appeler la boutique · {shopInfo.phone}</a>
+        </p>
 
         {/* Actions */}
         <div className="flex flex-col sm:flex-row gap-4">

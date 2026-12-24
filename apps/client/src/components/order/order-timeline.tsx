@@ -1,57 +1,43 @@
-"use client";
-
-import { OrderStatus } from "@/lib/api/types";
+import { DeliveryType, OrderStatus } from "@/lib/api/types";
 import { Check } from "lucide-react";
 
-const STEPS: { status: OrderStatus; label: string }[] = [
-  { status: OrderStatus.PENDING,   label: "En attente" },
-  { status: OrderStatus.CONFIRMED, label: "Confirmée" },
-  { status: OrderStatus.PREPARING, label: "En préparation" },
-  { status: OrderStatus.READY,     label: "En livraison" },
-  { status: OrderStatus.DELIVERED, label: "Livrée" },
-];
+/** Le parcours de la commande ; l'étape « Paiement » n'existe que pour un paiement d'avance. */
+export function OrderTimeline({ status, prepaid, deliveryType }: {
+  readonly status: OrderStatus;
+  readonly prepaid: boolean;
+  readonly deliveryType: DeliveryType;
+}) {
+  if (status === OrderStatus.CANCELLED || status === OrderStatus.DRAFT) return null;
 
-const BADGE_FALLBACK: Partial<Record<OrderStatus, { label: string; className: string }>> = {
-  [OrderStatus.DRAFT]:     { label: "Brouillon", className: "bg-gray-100 text-gray-700" },
-  [OrderStatus.AWAITING_PAYMENT]: { label: "Paiement attendu", className: "bg-amber-100 text-amber-900" },
-  [OrderStatus.CANCELLED]: { label: "Annulée",   className: "bg-red-100 text-red-800" },
-};
-
-export function OrderTimeline({ status }: { status: OrderStatus }) {
-  const fallback = BADGE_FALLBACK[status];
-
-  if (fallback) {
-    return (
-      <span className={`inline-block px-3 py-1 text-sm font-medium rounded-full ${fallback.className}`}>
-        {fallback.label}
-      </span>
-    );
-  }
-
-  const currentIndex = STEPS.findIndex((s) => s.status === status);
+  const labels = [
+    "Commande reçue",
+    ...(prepaid ? ["Paiement"] : []),
+    "Confirmée",
+    "En préparation",
+    "Prête",
+    deliveryType === DeliveryType.LIVRAISON ? "Livrée" : "Retirée",
+  ];
+  // Le rang de l'étape en cours, compté sans l'étape de paiement
+  const rank = { PENDING: 1, AWAITING_PAYMENT: 0, CONFIRMED: 1, PREPARING: 2, READY: 3, DELIVERED: 5 }[status];
+  const current = status === OrderStatus.AWAITING_PAYMENT ? 1 : rank + (prepaid ? 1 : 0);
 
   return (
-    <ol className="space-y-2">
-      {STEPS.map((step, index) => {
-        const done   = index < currentIndex;
-        const active = index === currentIndex;
-
+    <ol className="space-y-2" aria-label="Avancement de la commande">
+      {labels.map((label, index) => {
+        const done = index < current;
+        const active = index === current;
         return (
-          <li key={step.status} className="flex items-center gap-2.5">
-            <div className={`w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0 ${
-              done   ? "bg-brand" :
-              active ? "bg-brand ring-2 ring-brand/30" :
-                       "bg-gray-200"
-            }`}>
-              {done   && <Check className="w-3 h-3 text-white" strokeWidth={3} />}
-              {active && <div className="w-2 h-2 rounded-full bg-white" />}
-            </div>
-            <span className={`text-sm ${
-              active ? "font-semibold text-brand" :
-              done   ? "text-gray-500" :
-                       "text-gray-300"
-            }`}>
-              {step.label}
+          <li key={label} aria-current={active ? "step" : undefined} className="flex items-center gap-2.5">
+            <span
+              aria-hidden
+              className={`flex size-5 shrink-0 items-center justify-center rounded-full ${done ? "bg-brand" : active ? "bg-brand ring-2 ring-brand/30" : "bg-gray-200"}`}
+            >
+              {done && <Check className="size-3 text-white" strokeWidth={3} />}
+              {active && <span className="size-2 rounded-full bg-white" />}
+            </span>
+            <span className={`text-sm ${active ? "font-semibold text-brand-dark" : done ? "" : "text-subtle"}`}>
+              {label}
+              {done && <span className="sr-only"> (terminé)</span>}
             </span>
           </li>
         );

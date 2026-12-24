@@ -2032,6 +2032,7 @@ export interface components {
         };
         PublicOrderDto: {
             deliveryType: components["schemas"]["DeliveryType"];
+            shop: components["schemas"]["Shop"];
             /** Format: date */
             deliveryDate: string;
             status: components["schemas"]["OrderStatus"];
@@ -2078,28 +2079,13 @@ export interface components {
         };
         AdminOrderDto: {
             deliveryType: components["schemas"]["DeliveryType"];
+            shop: components["schemas"]["Shop"];
             /** Format: date */
             deliveryDate: string;
             status: components["schemas"]["OrderStatus"];
             paymentStatus: components["schemas"]["PaymentStatus"];
             paymentChoice?: components["schemas"]["PaymentChoice"] | null;
             orderSource: components["schemas"]["OrderSource"];
-            shop: components["schemas"]["Shop"];
-            /** Format: date-time */
-            stockTakenAt?: string | null;
-            /** Format: date-time */
-            closedAt?: string | null;
-            clientRequestId?: string | null;
-            refundedAmount: number;
-            refundPending: boolean;
-            refundClosedReason?: string | null;
-            refundClosedBy?: string | null;
-            /** Format: date-time */
-            refundClosedAt?: string | null;
-            notes?: string | null;
-            discountNotes?: string | null;
-            createdBy?: string | null;
-            statusHistory?: components["schemas"]["OrderStatusEventDto"][];
             id: string;
             orderNumber: string;
             verificationToken: string;
@@ -2131,6 +2117,21 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt?: string;
+            /** Format: date-time */
+            stockTakenAt?: string | null;
+            /** Format: date-time */
+            closedAt?: string | null;
+            clientRequestId?: string | null;
+            refundedAmount: number;
+            refundPending: boolean;
+            refundClosedReason?: string | null;
+            refundClosedBy?: string | null;
+            /** Format: date-time */
+            refundClosedAt?: string | null;
+            notes?: string | null;
+            discountNotes?: string | null;
+            createdBy?: string | null;
+            statusHistory?: components["schemas"]["OrderStatusEventDto"][];
         };
         PaginatedOrdersDto: {
             data: components["schemas"]["AdminOrderDto"][];

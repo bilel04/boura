@@ -2,7 +2,6 @@ import { orderConflict, OrderConflictCode } from '../common/order-conflict';
 import { Shop } from '../common/shop';
 import {
   BadRequestException,
-  ConflictException,
   Injectable,
   Logger,
   NotFoundException,

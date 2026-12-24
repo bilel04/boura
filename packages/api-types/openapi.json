@@ -6268,6 +6268,13 @@
               }
             ]
           },
+          "shop": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Shop"
+              }
+            ]
+          },
           "deliveryDate": {
             "type": "string",
             "format": "date"
@@ -6404,6 +6411,7 @@
         },
         "required": [
           "deliveryType",
+          "shop",
           "deliveryDate",
           "status",
           "paymentStatus",
@@ -6461,6 +6469,13 @@
               }
             ]
           },
+          "shop": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Shop"
+              }
+            ]
+          },
           "deliveryDate": {
             "type": "string",
             "format": "date"
@@ -6493,64 +6508,6 @@
                 "$ref": "#/components/schemas/OrderSource"
               }
             ]
-          },
-          "shop": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/Shop"
-              }
-            ]
-          },
-          "stockTakenAt": {
-            "format": "date-time",
-            "type": "string",
-            "nullable": true
-          },
-          "closedAt": {
-            "format": "date-time",
-            "type": "string",
-            "nullable": true
-          },
-          "clientRequestId": {
-            "type": "string",
-            "nullable": true
-          },
-          "refundedAmount": {
-            "type": "number"
-          },
-          "refundPending": {
-            "type": "boolean"
-          },
-          "refundClosedReason": {
-            "type": "string",
-            "nullable": true
-          },
-          "refundClosedBy": {
-            "type": "string",
-            "nullable": true
-          },
-          "refundClosedAt": {
-            "format": "date-time",
-            "type": "string",
-            "nullable": true
-          },
-          "notes": {
-            "type": "string",
-            "nullable": true
-          },
-          "discountNotes": {
-            "type": "string",
-            "nullable": true
-          },
-          "createdBy": {
-            "type": "string",
-            "nullable": true
-          },
-          "statusHistory": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/OrderStatusEventDto"
-            }
           },
           "id": {
             "type": "string"
@@ -6651,17 +6608,66 @@
           "updatedAt": {
             "format": "date-time",
             "type": "string"
+          },
+          "stockTakenAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "closedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "clientRequestId": {
+            "type": "string",
+            "nullable": true
+          },
+          "refundedAmount": {
+            "type": "number"
+          },
+          "refundPending": {
+            "type": "boolean"
+          },
+          "refundClosedReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "refundClosedBy": {
+            "type": "string",
+            "nullable": true
+          },
+          "refundClosedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "notes": {
+            "type": "string",
+            "nullable": true
+          },
+          "discountNotes": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdBy": {
+            "type": "string",
+            "nullable": true
+          },
+          "statusHistory": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderStatusEventDto"
+            }
           }
         },
         "required": [
           "deliveryType",
+          "shop",
           "deliveryDate",
           "status",
           "paymentStatus",
           "orderSource",
-          "shop",
-          "refundedAmount",
-          "refundPending",
           "id",
           "orderNumber",
           "verificationToken",
@@ -6677,7 +6683,9 @@
           "paidAmount",
           "depositAmount",
           "items",
-          "createdAt"
+          "createdAt",
+          "refundedAmount",
+          "refundPending"
         ]
       },
       "PaginatedOrdersDto": {

@@ -236,7 +236,7 @@ export function ReviewStep({ draft, items, zonePrice, total, choice, shops, slot
         {draft.isGift && draft.cardAnonymous && <p>Sans dire qui offre</p>}
       </Summary>
       <Summary title="Quand et où" step={2} onEdit={onEdit}>
-        <p className="capitalize">{draft.date && longDate(draft.date)}{slotLabel && `, ${slotLabel}`}</p>
+        <p className="first-letter:uppercase">{draft.date && longDate(draft.date)}{slotLabel && `, ${slotLabel}`}</p>
         {delivery ? (
           <p>Livraison à {draft.deliveryZone} · {draft.address}{draft.isGift && ` · ${draft.recipientPhone}`}</p>
         ) : (
