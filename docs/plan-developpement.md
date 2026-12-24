@@ -131,7 +131,7 @@ Constatés dans le code, à corriger avant d'ajouter des écrans.
 
 1. **A1.** Carte « à faire maintenant » : statut, créneau, somme, action suivante. Le détail est replié, l'annulation en bas.
 2. **A8.** Avec un mandat attendu, « Encaisser le mandat » devient l'action principale. « Confirmer sans paiement » devient un lien.
-3. **A2.** Trois choix pour l'argent, un seul motif, un bouton qui annonce l'effet. Sous le motif : « Le client le verra ».
+3. **A2.** Trois choix pour l'argent, un seul motif, un bouton qui annonce l'effet. Sous le motif, l'écran dit que le client ne le reçoit pas (« Le client le verra » seulement quand l'e-mail d'annulation portera le motif, C8).
 4. **A3.** « À rembourser » remplace « Reste à payer 0 » sur une commande annulée.
 5. **A7.** Volet « Déplacer », avec l'ancien créneau, les places et la destination sur le bouton. L'option « Sans créneau », qui ne s'enregistre pas, disparaît.
 

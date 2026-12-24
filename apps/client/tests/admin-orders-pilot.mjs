@@ -399,7 +399,9 @@ try {
         ...currentOrder,
         status: request.status,
         statusHistory: [...currentOrder.statusHistory, {
-          status: request.status, changedAt: "2026-12-09T12:30:00Z", note: request.notes,
+          status: request.status, changedAt: "2026-12-09T12:30:00Z",
+          // Comme l'API : le motif de l'argent rejoint les notes
+          note: [request.notes, request.refundReason && `À rembourser : ${request.refundReason}`].filter(Boolean).join(" — ") || undefined,
         }],
       };
       return new Promise(resolve => setTimeout(resolve, 200)).then(() => route.fulfill({ json: currentOrder }));
@@ -641,10 +643,10 @@ try {
     page.getByRole("region", { name: "Client et livraison" }),
     page.getByRole("region", { name: "Articles" }),
   ];
-  const [statusSection, detailPayments, clientSection, itemsSection] = detailSections;
+  const [statusSection, detailPayments, , itemsSection] = detailSections;
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Commande BR-TEST-1284");
   await expect(page.getByRole("link", { name: "Retour aux commandes" })).toHaveAttribute("href", "/orders");
-  await expect(clientSection.getByRole("link", { name: "Appeler 20000000" })).toHaveAttribute("href", "tel:20000000");
+  await expect(statusSection.getByRole("link", { name: "Appeler 20000000" })).toHaveAttribute("href", "tel:20000000");
   await expect(itemsSection).toContainText("Composition personnalisée");
   await expect(statusSection.locator('[aria-current="step"]')).toContainText("Confirmée");
   await expect(detailPayments.getByRole("progressbar")).toHaveAttribute("value", "80");
@@ -898,6 +900,7 @@ try {
   await confirm.dblclick();
   await expect(page).toHaveURL(/\/orders\/preorder$/);
   await expect(page.getByRole("link", { name: "Choisir les articles et confirmer" })).toBeHidden();
+  await page.getByRole("region", { name: "Suivi de commande" }).getByText("Suivi", { exact: true }).click();
   const confirmationTimeline = page.getByRole("list", { name: "Étapes de la commande" });
   await expect(confirmationTimeline.locator("time")).toHaveCount(2);
   await expect(confirmationTimeline.locator('[aria-current="step"] time')).toHaveAttribute("datetime", "2026-12-09T12:30:00Z");
@@ -1126,15 +1129,16 @@ try {
   expect(paymentRequests).toHaveLength(1);
   expect(paymentRequests[0]).toMatchObject({ amount: 30, paymentMethod: "VIREMENT", paymentStatus: "PARTIAL" });
 
-  const cancelOrder = statusSection.getByRole("button", { name: "Annuler la commande", exact: true });
+  const cancelOrder = page.getByRole("button", { name: "Annuler la commande", exact: true });
   await cancelOrder.click();
   const cancellation = page.getByRole("dialog", { name: "Annuler la commande" });
   await expect(cancellation).toContainText("BR-TEST-1284");
-  await cancellation.getByRole("button", { name: "Conserver la commande" }).click();
+  await cancellation.getByRole("button", { name: "Garder la commande" }).click();
   await expect(cancellation).toBeHidden();
   await expect(cancelOrder).toBeFocused();
   expect(statusRequests).toHaveLength(0);
   const statusNote = statusSection.getByRole("textbox", { name: "Note du changement de statut (facultatif)" });
+  await statusSection.getByText("Ajouter une note", { exact: true }).click();
   await statusNote.fill("  Préparer avant 16 h  ");
   await statusSection.getByRole("button", { name: "Passer en préparation", exact: true }).dblclick();
   await expect(statusSection.locator('[aria-current="step"]')).toContainText("En préparation");
@@ -1143,27 +1147,114 @@ try {
   await expect(statusNote).toHaveValue("");
   expect(statusRequests).toEqual([{ status: "PREPARING", notes: "Préparer avant 16 h" }]);
   await cancelOrder.click();
-  await cancellation.getByRole("textbox", { name: "Note d’annulation (facultatif)" }).fill("Annulation demandée par la cliente");
-  // Préparation commencée : aucun choix par défaut, la confirmation attend
-  await expect(cancellation.getByRole("button", { name: "Confirmer l’annulation" })).toBeDisabled();
+  // Préparation commencée : aucun choix par défaut, le bouton dit ce qui manque
+  const confirmCancel = cancellation.getByRole("button", { name: /^Annul/ });
+  await confirmCancel.click();
+  await expect(cancellation.getByRole("alert")).toHaveText("Choisissez ce que deviennent les fleurs");
   await cancellation.getByRole("radio", { name: "Remettre en stock" }).check();
   // De l'argent a été reçu : son sort et un motif sont exigés
-  await expect(cancellation).toContainText("110,000 TND ont été encaissés");
-  await expect(cancellation.getByRole("button", { name: "Confirmer l’annulation" })).toBeDisabled();
-  await cancellation.getByRole("radio", { name: "À rembourser plus tard" }).check();
+  await expect(cancellation).toContainText("Déjà encaissé : 110,000 TND");
+  await confirmCancel.click();
+  await expect(cancellation.getByRole("alert")).toHaveText("Choisissez ce que devient l’argent");
+  await cancellation.getByRole("radio", { name: "Je le rendrai plus tard" }).check();
+  await confirmCancel.click();
+  await expect(cancellation.getByRole("alert")).toHaveText("Indiquez le motif");
+  expect(statusRequests).toHaveLength(1);
   await cancellation.getByRole("textbox", { name: "Motif" }).fill("Cliente absente");
   await capture(page, "annulation-commande-mobile.png");
-  await cancellation.getByRole("button", { name: "Confirmer l’annulation" }).dblclick();
+  await cancellation.getByRole("button", { name: "Annuler · 110,000 TND à rembourser" }).dblclick();
   await expect(cancellation).toBeHidden();
   await expect(statusSection.locator('[aria-current="step"]')).toContainText("Annulée");
   await expect(cancelOrder).toHaveCount(0);
   await expect(statusSection.getByText("Prête à livrer", { exact: true })).toHaveCount(0);
-  await expect(statusSection.locator('[aria-current="step"]')).toContainText("Annulation demandée par la cliente");
+  await expect(statusSection.locator('[aria-current="step"]')).toContainText("Cliente absente");
   expect(statusRequests).toEqual([
     { status: "PREPARING", notes: "Préparer avant 16 h" },
-    { status: "CANCELLED", notes: "Annulation demandée par la cliente", stockDisposition: "RETURN",
+    { status: "CANCELLED", stockDisposition: "RETURN",
       refundChoice: "LATER", refundReason: "Cliente absente", refundAmount: 110 },
   ]);
+
+  // Mandat attendu : l'encaisser est l'action principale ; puis la commande se déplace
+  let mandate = {
+    ...order, id: "mandate", status: "AWAITING_PAYMENT", paymentChoice: "MONEY_TRANSFER", paymentStatus: "PENDING",
+    paidAmount: 0, depositAmount: 0, finalAmount: 60, totalAmount: 60, deliveryDate: "2030-01-15",
+    slotId: "morning", slotStart: "09:00", slotEnd: "12:00", statusHistory: [],
+  };
+  const transfer = { id: "t1", service: "WESTERN_UNION", reference: "0000000000", senderName: "Sophie", country: "France", status: "DECLARED", createdAt };
+  const collected = [];
+  const moves = [];
+  await page.route("**/fixture-api/admin/orders/mandate**", route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/collect")) {
+      collected.push(route.request().postDataJSON());
+      if (collected.length === 1) return route.fulfill({ status: 409, json: { message: "Ce mandat est déjà traité" } });
+      return route.fulfill({ status: 201, json: { ...transfer, status: "COLLECTED" } });
+    }
+    if (path.endsWith("/schedule")) {
+      moves.push(route.request().postDataJSON());
+      return route.fulfill({ json: mandate });
+    }
+    if (path.endsWith("/transfers")) return route.fulfill({ json: [transfer] });
+    if (path.endsWith("/payments") || path.endsWith("/refunds")) return route.fulfill({ json: [] });
+    return route.fulfill({ json: mandate });
+  });
+  await page.route("**/fixture-api/admin/slots/calendar**", route => {
+    const date = new URL(route.request().url()).searchParams.get("from");
+    const slot = (slotId, startTime, endTime, taken) =>
+      ({ slotId, startTime, endTime, taken, capacity: 5, allowsDelivery: true, allowsPickup: true });
+    return route.fulfill({ json: [{ date, closed: false, slots: [
+      slot("morning", "09:00", "12:00", 2), slot("noon", "14:00", "18:00", 5), slot("evening", "18:00", "21:00", 0),
+    ] }] });
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(origin + "/orders/mandate");
+  const now = page.getByRole("region", { name: "Suivi de commande" });
+  await expect(now.getByRole("button", { name: "Confirmer sans paiement" })).toBeVisible();
+  await expect(now.getByRole("button", { name: "Encaisser", exact: true })).toHaveCount(0);
+  await capture(page, "fiche-mandat-mobile.png", true);
+  await now.getByRole("button", { name: "Encaisser le mandat" }).click();
+  const collect = page.getByRole("dialog", { name: "Encaisser le mandat" });
+  await collect.getByLabel("Montant remis par l’agence (TND)").fill("50");
+  await expect(collect.getByRole("status")).toContainText("il manquera 10,000 TND");
+  await collect.getByLabel("Montant remis par l’agence (TND)").fill("65");
+  await expect(collect.getByRole("status")).toContainText("5,000 TND seront notés");
+  await collect.getByRole("button", { name: "Encaisser 65,000 TND" }).click();
+  // Refus de l'API : le message est dans le volet, pas derrière
+  await expect(collect.getByRole("alert")).toHaveText("Ce mandat est déjà traité");
+  await collect.getByRole("button", { name: "Encaisser 65,000 TND" }).click();
+  await expect(collect).toBeHidden();
+  expect(collected).toEqual([{ amount: 65, shop: "MIDOUN" }, { amount: 65, shop: "MIDOUN" }]);
+
+  await page.getByRole("button", { name: "Déplacer" }).click();
+  const move = page.getByRole("form", { name: "Déplacer la commande" });
+  await expect(move.getByRole("button", { name: "Choisir un créneau" })).toBeDisabled();
+  await expect(move).toContainText("La date de paiement peut être avancée");
+  await expect(move.getByRole("radio", { name: /^09:00/ })).toBeDisabled();
+  await move.getByRole("radio", { name: /^14:00/ }).check();
+  // Créneau plein : il faut cocher le dépassement
+  const confirmMove = move.getByRole("button", { name: /^Déplacer au .* 14:00$/ });
+  await expect(confirmMove).toBeDisabled();
+  await move.getByRole("radio", { name: /^18:00/ }).check();
+  await capture(page, "deplacer-commande-mobile.png", true);
+  await move.getByRole("button", { name: /^Déplacer au .* 18:00$/ }).click();
+  await expect(move).toBeHidden();
+  expect(moves).toEqual([{ deliveryDate: "2030-01-15", slotId: "evening" }]);
+
+  // Annulée avec de l'argent à rendre : plus de « reste à payer 0 »
+  mandate = { ...mandate, status: "CANCELLED", paidAmount: 67, refundedAmount: 20, refundPending: true };
+  await page.reload();
+  await expect(now).toContainText("À rembourser");
+  await expect(now).toContainText("47,000 TND");
+  await expect(now).toContainText("déjà rendu 20,000 TND");
+  await expect(page.getByRole("region", { name: "Paiements de la commande" })).not.toContainText("Reste à payer");
+
+  // Mandat arrivé sur une commande annulée : elle ne sera pas « Confirmée »
+  await now.getByRole("button", { name: "Encaisser le mandat" }).click();
+  await expect(collect).not.toContainText("Reste à payer");
+  await collect.getByLabel("Montant remis par l’agence (TND)").fill("60");
+  await expect(collect.getByRole("status")).toContainText("La commande reste annulée : 60,000 TND seront à rembourser");
+  await expect(collect.getByRole("status")).not.toContainText("Confirmée");
+  await collect.getByRole("button", { name: "Fermer" }).click();
 
   await page.setViewportSize({ width: 1280, height: 1000 });
   await page.goto(origin + "/inventory");

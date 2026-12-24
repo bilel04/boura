@@ -9,12 +9,14 @@ import { formatPrice } from "@/lib/format";
 import { useOrder } from "@/queries/orders";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
-import { AlertTriangle, Package, Phone, SearchX } from "lucide-react";
+import { AlertTriangle, ChevronRight, Package, SearchX } from "lucide-react";
 import { MoveOrder } from "./MoveOrder";
 import { OrderPaymentsPanel } from "./OrderPaymentsPanel";
 import { OrderStatusActions } from "./OrderStatusActions";
 import { OrderStatusTimeline } from "./OrderStatusTimeline";
-import { OrderStatusBadge } from "./StatusBadge";
+import { CancelOrder } from "./CancelOrder";
+import { OrderNow } from "./OrderNow";
+import { awaitsMandate, OrderTransfers } from "./OrderTransfers";
 
 interface OrderDetailProps {
   readonly orderId: string;
@@ -68,7 +70,8 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
   }
 
   const isDraft = order.status === "DRAFT";
-  const phone = order.customerPhone?.replace(/[^+0-9]/g, "") ?? "";
+  const mandate = awaitsMandate(order);
+  const count = order.items?.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
 
   return (
     <>
@@ -82,12 +85,20 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
           aria-label="Suivi de commande"
           className="rounded-2xl border bg-card p-4 lg:col-span-2"
         >
-          {isDraft ? (
-            <OrderStatusBadge status={order.status} />
-          ) : (
-            <OrderStatusTimeline order={order} />
-          )}
+          <OrderNow order={order} />
+          {/* Un mandat attendu monte sous la somme : c'est l'action à faire */}
+          {mandate && <OrderTransfers order={order} />}
           <OrderStatusActions key={order.id} order={order} />
+          {!mandate && <OrderTransfers order={order} />}
+          {!isDraft && (
+            <details className="group mt-2 border-t">
+              <summary className="flex min-h-11 cursor-pointer items-center justify-between text-sm font-medium">
+                Suivi
+                <ChevronRight aria-hidden className="size-4 transition-transform group-open:rotate-90" />
+              </summary>
+              <OrderStatusTimeline order={order} />
+            </details>
+          )}
         </section>
 
         <div className="min-w-0 self-start lg:col-start-2 lg:row-span-2 lg:row-start-2">
@@ -98,53 +109,34 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
           aria-label="Client et livraison"
           className="grid min-w-0 self-start divide-y rounded-2xl border bg-card sm:grid-cols-2 sm:divide-x sm:divide-y-0 lg:col-start-1 lg:row-start-2"
         >
-          <div className="min-w-0 space-y-1.5 p-4">
+          <div className="min-w-0 space-y-1.5 p-4 text-sm">
             <h2 className="font-heading text-lg text-primary">Client</h2>
-            <p className="break-words text-sm font-semibold">
-              {order.customerName}
-            </p>
+            <p className="break-words font-semibold">{order.customerName}</p>
             {order.customerEmail && (
-              <p className="break-all text-sm text-muted-foreground">
-                {order.customerEmail}
-              </p>
+              <p className="break-all text-muted-foreground">{order.customerEmail}</p>
             )}
-            {/[0-9]/.test(phone) && (
-              <Button
-                asChild
-                variant="outline"
-                className="min-h-11 w-full rounded-full border-primary text-primary sm:w-auto"
-              >
-                <a href={`tel:${phone}`}>
-                  <Phone aria-hidden className="size-4" /> Appeler{" "}
-                  {order.customerPhone}
-                </a>
-              </Button>
-            )}
+            {order.customerPhone && <p>{order.customerPhone}</p>}
           </div>
           <div className="min-w-0 space-y-1.5 p-4 text-sm">
             <h2 className="font-heading text-lg text-primary">Livraison</h2>
             <p className="font-semibold">
-              {order.deliveryType === "MAGASIN"
-                ? "Retrait en magasin"
-                : "Livraison à domicile"}
+              {order.deliveryType === "MAGASIN" ? "Retrait en magasin" : "Livraison à domicile"}
             </p>
-            <p>Préparée à {SHOP_LABELS[order.shop]}</p>
-            {order.deliveryZone && (
-              <p className="break-words">{order.deliveryZone}</p>
-            )}
-            {order.deliveryAddress && (
-              <p className="break-words">{order.deliveryAddress}</p>
-            )}
-            {order.deliveryDate && (
-              <p>
-                {format(new Date(order.deliveryDate), "d MMMM yyyy", {
-                  locale: fr,
-                })}
-                {order.slotStart && order.slotEnd
-                  ? `, de ${order.slotStart} à ${order.slotEnd}`
-                  : order.deliveryTime && ` à ${order.deliveryTime}`}
-              </p>
-            )}
+            <details>
+              <summary className="flex min-h-11 cursor-pointer items-center break-words text-primary underline">
+                {order.deliveryAddress || `Préparée à ${SHOP_LABELS[order.shop]}`}
+              </summary>
+              <p>Préparée à {SHOP_LABELS[order.shop]}</p>
+              {order.deliveryZone && <p className="break-words">{order.deliveryZone}</p>}
+              {order.deliveryDate && (
+                <p>
+                  {format(new Date(order.deliveryDate), "d MMMM yyyy", { locale: fr })}
+                  {order.slotStart && order.slotEnd
+                    ? `, de ${order.slotStart} à ${order.slotEnd}`
+                    : order.deliveryTime && ` à ${order.deliveryTime}`}
+                </p>
+              )}
+            </details>
             {order.isGift && (
               <div className="space-y-1 rounded-xl bg-[var(--secondary-container)] p-3">
                 <p className="font-semibold">Cadeau{order.cardAnonymous && " · sans nom de l’acheteur"}</p>
@@ -177,12 +169,15 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
           aria-labelledby="order-items"
           className="min-w-0 self-start rounded-2xl border bg-card lg:col-start-1 lg:row-start-3"
         >
-          <h2
-            id="order-items"
-            className="px-4 pt-4 font-heading text-lg text-primary"
-          >
-            Articles
-          </h2>
+          <details className="group">
+          <summary className="flex min-h-11 cursor-pointer flex-wrap items-baseline gap-x-2 px-4 py-3">
+            <h2 id="order-items" className="font-heading text-lg text-primary">Articles</h2>
+            <span className="text-sm text-muted-foreground">
+              {count} article{count > 1 ? "s" : ""} · {formatPrice(order.totalAmount)}
+              {order.deliveryPrice ? " avec livraison" : ""}
+            </span>
+            <ChevronRight aria-hidden className="ml-auto size-4 self-center transition-transform group-open:rotate-90" />
+          </summary>
           {order.items?.length ? (
             <>
               <ul className="divide-y px-4">
@@ -236,7 +231,10 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
               </p>
             </div>
           )}
+          </details>
         </section>
+
+        <CancelOrder key={order.id} order={order} />
       </main>
     </>
   );
