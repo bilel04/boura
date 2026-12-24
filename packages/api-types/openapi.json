@@ -2260,6 +2260,46 @@
         ]
       }
     },
+    "/api/admin/orders/{id}/workshop-note": {
+      "patch": {
+        "operationId": "OrdersAdminController_setWorkshopNote",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkshopNoteDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminOrderDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "OrdersAdmin"
+        ]
+      }
+    },
     "/api/admin/orders/{id}/schedule": {
       "patch": {
         "operationId": "OrdersAdminController_reschedule",
@@ -2439,6 +2479,85 @@
         },
         "tags": [
           "OrdersAdmin"
+        ]
+      }
+    },
+    "/api/admin/workshop": {
+      "get": {
+        "operationId": "WorkshopController_day",
+        "parameters": [
+          {
+            "name": "shop",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/Shop"
+            }
+          },
+          {
+            "name": "date",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopDayDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/admin/workshop/orders/{id}/status": {
+      "patch": {
+        "operationId": "WorkshopController_move",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkshopMoveDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopOrderDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
         ]
       }
     },
@@ -4113,6 +4232,13 @@
           "user"
         ]
       },
+      "Shop": {
+        "type": "string",
+        "enum": [
+          "MIDOUN",
+          "HOUMT_SOUK"
+        ]
+      },
       "UserDto": {
         "type": "object",
         "properties": {
@@ -4120,6 +4246,13 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/Role"
+              }
+            ]
+          },
+          "shop": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Shop"
               }
             ]
           },
@@ -4134,6 +4267,10 @@
           },
           "isActive": {
             "type": "boolean"
+          },
+          "accessEndsOn": {
+            "type": "string",
+            "nullable": true
           },
           "mustChangePassword": {
             "type": "boolean"
@@ -4154,6 +4291,7 @@
         },
         "required": [
           "role",
+          "shop",
           "id",
           "email",
           "name",
@@ -4193,6 +4331,13 @@
       "CreateUserDto": {
         "type": "object",
         "properties": {
+          "shop": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Shop"
+              }
+            ]
+          },
           "email": {
             "type": "string",
             "format": "email"
@@ -4216,6 +4361,11 @@
           "isActive": {
             "type": "boolean",
             "default": true
+          },
+          "accessEndsOn": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
           }
         },
         "required": [
@@ -4228,6 +4378,13 @@
       "UpdateUserDto": {
         "type": "object",
         "properties": {
+          "shop": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Shop"
+              }
+            ]
+          },
           "email": {
             "type": "string",
             "format": "email"
@@ -4250,6 +4407,11 @@
           },
           "isActive": {
             "type": "boolean"
+          },
+          "accessEndsOn": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
           }
         }
       },
@@ -5936,13 +6098,6 @@
           }
         }
       },
-      "Shop": {
-        "type": "string",
-        "enum": [
-          "MIDOUN",
-          "HOUMT_SOUK"
-        ]
-      },
       "CustomCompositionItemDto": {
         "type": "object",
         "properties": {
@@ -6646,6 +6801,10 @@
             "type": "string",
             "nullable": true
           },
+          "workshopNote": {
+            "type": "string",
+            "nullable": true
+          },
           "discountNotes": {
             "type": "string",
             "nullable": true
@@ -7101,6 +7260,18 @@
           "status"
         ]
       },
+      "WorkshopNoteDto": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": "string",
+            "maxLength": 300
+          }
+        },
+        "required": [
+          "note"
+        ]
+      },
       "RescheduleOrderDto": {
         "type": "object",
         "properties": {
@@ -7500,6 +7671,198 @@
           "items",
           "paymentAmount",
           "paymentStatus"
+        ]
+      },
+      "WorkshopStemDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "quantity"
+        ]
+      },
+      "WorkshopLineDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "composition": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopStemDto"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "quantity",
+          "composition"
+        ]
+      },
+      "WorkshopOrderDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrderStatus"
+              }
+            ]
+          },
+          "deliveryType": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DeliveryType"
+              }
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "slotStart": {
+            "type": "string",
+            "nullable": true
+          },
+          "slotEnd": {
+            "type": "string",
+            "nullable": true
+          },
+          "recipientName": {
+            "type": "string",
+            "nullable": true
+          },
+          "cardMessage": {
+            "type": "string",
+            "nullable": true
+          },
+          "signature": {
+            "type": "string",
+            "nullable": true
+          },
+          "workshopNote": {
+            "type": "string",
+            "nullable": true
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopLineDto"
+            }
+          }
+        },
+        "required": [
+          "status",
+          "deliveryType",
+          "id",
+          "orderNumber",
+          "date",
+          "slotStart",
+          "slotEnd",
+          "recipientName",
+          "cardMessage",
+          "signature",
+          "workshopNote",
+          "lines"
+        ]
+      },
+      "WorkshopNeedDto": {
+        "type": "object",
+        "properties": {
+          "productId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "needed": {
+            "type": "number"
+          },
+          "inStock": {
+            "type": "number"
+          },
+          "missing": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "productId",
+          "name",
+          "needed",
+          "inStock",
+          "missing"
+        ]
+      },
+      "WorkshopDayDto": {
+        "type": "object",
+        "properties": {
+          "shop": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Shop"
+              }
+            ]
+          },
+          "date": {
+            "type": "string"
+          },
+          "orders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopOrderDto"
+            }
+          },
+          "stems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopNeedDto"
+            }
+          }
+        },
+        "required": [
+          "shop",
+          "date",
+          "orders",
+          "stems"
+        ]
+      },
+      "WorkshopMoveDto": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrderStatus"
+              }
+            ]
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrderStatus"
+              }
+            ]
+          }
+        },
+        "required": [
+          "from",
+          "status"
         ]
       },
       "DeliveryZoneDto": {

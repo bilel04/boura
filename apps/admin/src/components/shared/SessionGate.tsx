@@ -2,6 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 import { type CurrentUser, useCurrentUser } from "@/lib/session";
+import { homeFor } from "@/lib/home";
 import { LoaderCircle } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
@@ -12,7 +13,9 @@ function redirectFor(user: CurrentUser | null, pathname: string): string | null 
   const onChangePassword = pathname.startsWith("/change-password");
   if (!user) return onLogin ? null : "/login";
   if (user.mustChangePassword) return onChangePassword ? null : "/change-password";
-  return onLogin || onChangePassword ? "/dashboard" : null;
+  if (onLogin || onChangePassword) return homeFor(user.role);
+  // L'API refuse tout le reste à une fleuriste : autant ne pas y aller
+  return user.role === "ADMIN" || pathname === "/workshop" ? null : "/workshop";
 }
 
 /**

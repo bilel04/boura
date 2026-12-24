@@ -21,6 +21,9 @@ export type PaymentDetails = Schemas["PaymentDetailsDto"];
 export type PaymentType = Schemas["PaymentType"];
 export type DeliveryType = Schemas["DeliveryType"];
 export type OrderSource = Schemas["OrderSource"];
+export type WorkshopDay = Schemas["WorkshopDayDto"];
+export type WorkshopOrder = Schemas["WorkshopOrderDto"];
+export type Role = Schemas["Role"];
 export type ProductType = Schemas["ProductType"];
 
 export interface OrderFilters {

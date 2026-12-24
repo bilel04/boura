@@ -341,6 +341,10 @@ postgres('Contrat : réponses réelles sur PostgreSQL', () => {
     await call('PATCH', '/admin/shop-info', { body: { openingAnnouncement: 'Ouvert' } });
     await call('PUT', '/delivery-zones/{id}', { params: { id: zone.id }, body: { description: 'Centre' } });
 
+    // ── Atelier ──
+    await call('PATCH', '/admin/orders/{id}/workshop-note', { params: { id: online.id }, body: { note: 'Sans ruban' } });
+    await call('GET', '/admin/workshop', { query: `?date=${deliveryDate}` });
+
     // ── Ce que voit le site ──
     const manager = cookie;
     cookie = undefined;

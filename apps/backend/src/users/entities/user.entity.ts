@@ -6,6 +6,8 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 import { Exclude } from 'class-transformer';
+import { Shop } from '../../common/shop';
+import { shopDay } from '../../common/shop-day';
 
 export enum Role {
   ADMIN = 'ADMIN',
@@ -37,6 +39,14 @@ export class User {
   @Column({ default: true, name: 'is_active' })
   isActive!: boolean;
 
+  /** L'atelier que voit une fleuriste ; sans effet pour un admin. */
+  @Column({ type: 'varchar', length: 20, default: Shop.MIDOUN })
+  shop!: Shop;
+
+  /** Dernier jour d'accès, à l'heure de Tunis ; vide : sans limite. */
+  @Column({ type: 'date', nullable: true, name: 'access_ends_on' })
+  accessEndsOn?: string | null;
+
   @Column({ default: false, name: 'must_change_password' })
   mustChangePassword!: boolean;
 
@@ -56,4 +66,9 @@ export class User {
 
   @UpdateDateColumn({ name: 'updated_at' })
   updatedAt?: Date;
+}
+
+/** Le compte peut-il encore servir ? Relu à chaque requête. */
+export function accessOpen(user: Pick<User, 'isActive' | 'accessEndsOn'>): boolean {
+  return user.isActive && (!user.accessEndsOn || user.accessEndsOn >= shopDay());
 }

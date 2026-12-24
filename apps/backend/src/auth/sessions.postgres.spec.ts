@@ -266,11 +266,26 @@ const PASSWORD = 'Motdepasse-1!';
     expect(stays.socket.connected).toBe(true);
   });
 
-  it('n’accepte le temps réel que depuis l’admin et pour un administrateur', async () => {
+  it('n’accepte le temps réel que depuis l’admin, et l’ouvre à la fleuriste', async () => {
     const cookie = await (await account()).open();
     expect(await connect(cookie, SHOP_URL).kept).toBe(false);
-    expect(await connect(await (await account('FLEURISTE')).open()).kept).toBe(false);
+    expect(await connect(await (await account('FLEURISTE')).open()).kept).toBe(true);
     expect(await connect('boura_session=inconnu').kept).toBe(false);
+  });
+
+  it('ouvre à une fleuriste l’atelier seul, jusqu’au dernier jour de son accès', async () => {
+    const florist = await account('FLEURISTE');
+    const cookie = await florist.open();
+    expect((await call('GET', '/admin/workshop', { cookie })).status).toBe(200);
+    expect((await call('GET', '/admin/orders', { cookie })).status).toBe(403);
+    expect((await call('GET', '/admin/notifications', { cookie })).status).toBe(403);
+
+    await db.query(`UPDATE users SET access_ends_on = (now() AT TIME ZONE 'Africa/Tunis')::date WHERE id = $1`, [florist.id]);
+    expect((await call('GET', '/admin/workshop', { cookie })).status).toBe(200);
+    await db.query(`UPDATE users SET access_ends_on = access_ends_on - 1 WHERE id = $1`, [florist.id]);
+    // La session ouverte hier ne sert plus, et aucune nouvelle ne s'ouvre
+    expect((await call('GET', '/admin/workshop', { cookie })).status).toBe(401);
+    expect((await florist.login()).status).toBe(401);
   });
 
   it('éteint une session inactive depuis 24 h, ou vieille de 30 jours', async () => {

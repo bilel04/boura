@@ -16,6 +16,7 @@ import { OrderStatusActions } from "./OrderStatusActions";
 import { OrderStatusTimeline } from "./OrderStatusTimeline";
 import { CancelOrder } from "./CancelOrder";
 import { OrderNow } from "./OrderNow";
+import { WorkshopNote } from "./WorkshopNote";
 import { awaitsMandate, OrderTransfers } from "./OrderTransfers";
 
 interface OrderDetailProps {
@@ -158,6 +159,9 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
               <p className="break-words text-muted-foreground">
                 Note interne : {order.notes}
               </p>
+            )}
+            {!["DELIVERED", "CANCELLED"].includes(order.status) && (
+              <WorkshopNote key={`${order.id}-${order.workshopNote ?? ""}`} order={order} />
             )}
             {!["DRAFT", "DELIVERED", "CANCELLED"].includes(order.status) && (
               <MoveOrder key={`${order.id}-${order.slotId}-${order.deliveryDate}`} order={order} />
