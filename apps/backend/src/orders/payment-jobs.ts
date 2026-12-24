@@ -1,7 +1,6 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DataSource } from 'typeorm';
-import { primaryOrigin } from '../common/origins';
 import { EmailService } from '../email/email.service';
 import { JobRegistry } from '../jobs/job-registry';
 import { JobHandler, JobPayloads, JobType } from '../jobs/job.types';
@@ -12,6 +11,9 @@ import { PaymentDetailsService } from '../payments/payment-details.service';
 import { Order, OrderStatus, PaymentChoice } from './entities/order.entity';
 import { PaymentStatus } from './enums/payment-status.enum';
 import { createStatusEvent } from './status-history';
+import { missingPayTo } from './order-messages';
+import { announce } from './order-notice';
+import { trackingUrl } from './tracking-url';
 
 /** Le travail ne vaut que pour l'échéance qui l'a fait naître. */
 const stillDue = (order: Order | null, dueAt: string): order is Order =>
@@ -41,7 +43,9 @@ export class PaymentRequestJob implements JobHandler<JobType.PAYMENT_REQUEST>, O
       if (declared || order.paidAmount > 0) return;
     }
     const { beneficiary, rib } = await this.details.get();
-    const clientUrl = primaryOrigin(this.configService.get<string>('FRONTEND_CLIENT_URL'));
+    // Des consignes sans bénéficiaire ne partent pas : l'envoi échoue et l'admin est alerté
+    const missing = missingPayTo(order, { beneficiary, rib });
+    if (missing) throw new Error(missing);
     await this.emailService.sendPaymentRequest({
       kind,
       customerEmail: order.customerEmail,
@@ -52,7 +56,7 @@ export class PaymentRequestJob implements JobHandler<JobType.PAYMENT_REQUEST>, O
       dueAt: new Date(dueAt),
       beneficiary,
       rib,
-      secureUrl: `${clientUrl}/order-confirmation/${order.orderNumber}#token=${order.verificationToken}`,
+      secureUrl: trackingUrl(this.configService, order),
     }, id);
   }
 
@@ -102,8 +106,10 @@ export class PaymentExpiryJob implements JobHandler<JobType.PAYMENT_EXPIRY>, OnM
       await manager.update(Order, orderId, {
         status: OrderStatus.CANCELLED,
         closedAt: new Date(),
+        cancelReason: 'Paiement non reçu à l’échéance',
         statusHistory: [...(statusHistory ?? []), createStatusEvent(OrderStatus.CANCELLED, 'Paiement non reçu à l’échéance')],
       });
+      await announce(manager, orderId, 'CANCELLED');
       await notify(NotificationType.ORDER_CANCELLED, alert);
     });
   }

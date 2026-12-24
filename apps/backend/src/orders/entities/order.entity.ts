@@ -126,6 +126,10 @@ export class Order {
   @Column({ type: 'varchar', length: 64, name: 'client_request_hash', nullable: true, select: false })
   clientRequestHash?: string | null;
 
+  /** Le motif d'annulation, tel que le client le lit ; effacé avec les autres données. */
+  @Column({ type: 'varchar', length: 500, name: 'cancel_reason', nullable: true })
+  cancelReason?: string | null;
+
   /** Les fleurs sont sorties du stock. */
   @Column({ name: 'stock_taken_at', type: 'timestamp', nullable: true })
   stockTakenAt?: Date | null;

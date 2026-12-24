@@ -1,6 +1,5 @@
 import type { EntityManager } from 'typeorm';
-import { enqueue } from '../jobs/enqueue';
-import { JobType } from '../jobs/job.types';
+import { announceConfirmed } from '../orders/order-notice';
 import { Order, OrderStatus } from '../orders/entities/order.entity';
 import { createStatusEvent } from '../orders/status-history';
 
@@ -16,5 +15,5 @@ export async function confirmPaidOrder(manager: EntityManager, orderId: string, 
     status: OrderStatus.CONFIRMED,
     statusHistory: [...(order.statusHistory ?? []), createStatusEvent(OrderStatus.CONFIRMED, 'Paiement reçu', userId)],
   });
-  await enqueue(manager, JobType.ORDER_CONFIRMATION, { orderId }, `order-confirmation:${orderId}`);
+  await announceConfirmed(manager, orderId);
 }

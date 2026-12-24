@@ -150,6 +150,7 @@ describe('OrderLifecycleService', () => {
             delete: jest.fn().mockResolvedValue(undefined),
             count: jest.fn().mockResolvedValue(1),
             query: jest.fn().mockResolvedValue(undefined),
+            queryRunner: { isTransactionActive: true } as unknown as jest.Mock,
             insert: jest.fn().mockResolvedValue(undefined),
             create: jest.fn((_: unknown, data: unknown) => data),
           }),

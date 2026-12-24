@@ -4,6 +4,7 @@ import { shopDay } from '../common/shop-day';
 import { NotificationType } from '../notifications/entities/notification.entity';
 import { NotificationsService } from '../notifications/notifications.service';
 import { Order, OrderStatus } from '../orders/entities/order.entity';
+import { announce } from '../orders/order-notice';
 import { createStatusEvent } from '../orders/status-history';
 import { PaymentsService } from '../payments/payments.service';
 import { User } from '../users/entities/user.entity';
@@ -67,6 +68,8 @@ export class CourierService {
         departedAt: momentOf(dto.at),
         departActionId: dto.actionId,
       });
+      // Un nouveau passage après un échec s'annonce de nouveau
+      await announce(manager, order.id, 'OUT', { once: delivery.id });
     });
   }
 
@@ -107,6 +110,7 @@ export class CourierService {
         ],
       });
       if (collected > 0) await this.payments.collectByCourier(manager, order, collected, courierId);
+      await announce(manager, order.id, 'DELIVERED');
     });
   }
 

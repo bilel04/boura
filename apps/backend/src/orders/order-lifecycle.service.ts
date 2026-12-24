@@ -6,8 +6,7 @@ import { NotificationType } from '../notifications/entities/notification.entity'
 import { NotificationsService } from '../notifications/notifications.service';
 import { StockService } from '../stock/stock.service';
 import { SlotsService } from '../slots/slots.service';
-import { enqueue } from '../jobs/enqueue';
-import { JobType } from '../jobs/job.types';
+import { announce, announceConfirmed, appointmentRef } from './order-notice';
 import { MIN_PAYMENT_HOURS, paymentDueAt } from '../payments/payment-due';
 import { schedulePayment } from '../payments/payment-schedule';
 import { SettingsService } from '../settings/settings.service';
@@ -146,7 +145,10 @@ export class OrderLifecycleService {
         ...(newStatus === OrderStatus.CANCELLED || newStatus === OrderStatus.DELIVERED
           ? { closedAt: new Date() }
           : {}),
-        ...(newStatus === OrderStatus.CANCELLED ? { refundPending } : {}),
+        // Le motif saisi pour l'annulation est le seul texte de ce geste que le client lit
+        ...(newStatus === OrderStatus.CANCELLED
+          ? { refundPending, cancelReason: (updateStatusDto.refundReason ?? updateStatusDto.notes)?.trim() || null }
+          : {}),
         statusHistory: [
           ...(current.statusHistory ?? []),
           createStatusEvent(newStatus, notes, userId),
@@ -160,12 +162,12 @@ export class OrderLifecycleService {
       };
       if (newStatus === OrderStatus.CONFIRMED && !undone) {
         await notify(NotificationType.DRAFT_ORDER_CONFIRMED, alert);
-        // Confirmée par l'équipe avant paiement complet : le client l'apprend maintenant
-        if (current.status === OrderStatus.AWAITING_PAYMENT) {
-          await enqueue(manager, JobType.ORDER_CONFIRMATION, { orderId: id }, `order-confirmation:${id}`);
-        }
+        // La boutique a validé : c'est maintenant, et pas avant, que le client l'apprend
+        await announceConfirmed(manager, id);
       }
+      if (newStatus === OrderStatus.DELIVERED) await announce(manager, id, 'DELIVERED');
       if (newStatus === OrderStatus.CANCELLED) {
+        await announce(manager, id, 'CANCELLED');
         await notify(NotificationType.ORDER_CANCELLED, alert);
       }
     });
@@ -190,7 +192,7 @@ export class OrderLifecycleService {
     await this.dataSource.transaction(async (manager) => {
       const order = await manager.findOne(Order, {
         where: { id },
-        select: { id: true, status: true, deliveryType: true, paymentDueAt: true, deliveryDate: true, slotId: true },
+        select: { id: true, status: true, deliveryType: true, paymentDueAt: true, deliveryDate: true, slotId: true, slotStart: true, slotEnd: true, shop: true },
         loadEagerRelations: false,
         lock: { mode: 'pessimistic_write' },
       });
@@ -219,6 +221,8 @@ export class OrderLifecycleService {
         deliveryTime: slot.slotStart,
         ...slot,
       });
+      const after = appointmentRef({ ...order, ...slot, deliveryDate: dto.deliveryDate as unknown as Date });
+      if (after !== appointmentRef(order)) await announce(manager, id, 'MOVED', { ref: after, once: `${after}:${Date.now()}` });
       // Une commande avancée ne garde pas une échéance postérieure à sa préparation
       if (order.status === OrderStatus.AWAITING_PAYMENT && order.paymentDueAt) {
         const due = paymentDueAt(dto.deliveryDate, slot.slotStart, { paymentHours, prepHours })

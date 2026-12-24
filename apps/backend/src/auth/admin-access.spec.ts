@@ -1,3 +1,4 @@
+import { OrderMessageJob } from "../orders/order-message.job";
 import type { INestApplication } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { Test } from "@nestjs/testing";
@@ -87,6 +88,7 @@ describe("Accès HTTP aux parcours admin", () => {
         { provide: OrderEntryService, useValue: { createDraft: allow, createWalkIn: allow, confirmDraftWithItems: allow } },
         { provide: OrderQueriesService, useValue: { findAllPaginated: allow, findOne: allow } },
         { provide: OrderLifecycleService, useValue: { updateStatus: allow } },
+        { provide: OrderMessageJob, useValue: { preview: allow } },
         {
           provide: PaymentsService,
           useValue: { recordDeposit: allow, recordPayment: allow },

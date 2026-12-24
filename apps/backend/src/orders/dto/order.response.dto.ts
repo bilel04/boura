@@ -38,6 +38,11 @@ export class OrderStatusEventDto {
 }
 
 /** La preuve qu'attend un acheteur qui n'était pas là. */
+export class PublicRefundDto {
+  amount!: number;
+  at!: Date;
+}
+
 export class HandedOverDto {
   to!: string;
   at!: Date;
@@ -100,6 +105,10 @@ export class PublicOrderDto {
   updatedAt?: Date;
   /** À qui le livreur a remis le bouquet, sur le suivi d'une commande livrée. */
   handedOver?: HandedOverDto | null;
+  /** Les sommes rendues, hors écritures annulées. */
+  refunds?: PublicRefundDto[];
+  /** La boutique doit encore rendre de l'argent. */
+  refundDue?: boolean;
 }
 
 export class AdminOrderDto extends PublicOrderDto {
@@ -109,6 +118,7 @@ export class AdminOrderDto extends PublicOrderDto {
   clientRequestId?: string | null;
   refundedAmount!: number;
   refundPending!: boolean;
+  cancelReason?: string | null;
   refundClosedReason?: string | null;
   refundClosedBy?: string | null;
   refundClosedAt?: Date | null;

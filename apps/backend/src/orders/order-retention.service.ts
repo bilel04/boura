@@ -38,6 +38,12 @@ export class OrderRetentionService implements OnApplicationBootstrap, OnModuleDe
               OR delivery_address IS NOT NULL OR delivery_notes IS NOT NULL)`,
       [RECIPIENT_RETENTION_DAYS],
     );
+    // Un motif d'annulation est écrit à la main et peut nommer quelqu'un
+    await this.dataSource.query(
+      `UPDATE orders SET cancel_reason = NULL
+       WHERE closed_at < (now() AT TIME ZONE 'UTC') - make_interval(days => $1) AND cancel_reason IS NOT NULL`,
+      [RECIPIENT_RETENTION_DAYS],
+    );
     // La personne qui a ouvert la porte non plus n'a rien demandé
     await this.dataSource.query(
       `UPDATE deliveries d

@@ -19,6 +19,7 @@ import { shopDay } from '../common/shop-day';
 import { confirmPaidOrder } from './confirm-paid-order';
 import { paymentStatusFor } from './payment-amounts';
 import { CreateRefundDto } from './dto/refund.dto';
+import { announce } from '../orders/order-notice';
 import { PaymentStatus } from '../orders/enums/payment-status.enum';
 import {
   CreateDepositDto,
@@ -353,7 +354,7 @@ export class PaymentsService {
             : 'Seule une commande livrée ou annulée se rembourse');
         }
       }
-      return this.writeRefund(manager, order, {
+      const refund = await this.writeRefund(manager, order, {
         amountCents: cents(dto.amount),
         reason: dto.reason,
         handedTo: dto.handedTo,
@@ -362,6 +363,8 @@ export class PaymentsService {
         closes: dto.closes,
         shop: dto.shop,
       });
+      await announce(manager, orderId, 'REFUNDED', { ref: refund.id, once: refund.id });
+      return refund;
     });
   }
 

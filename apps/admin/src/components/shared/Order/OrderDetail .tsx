@@ -9,7 +9,9 @@ import { formatPrice } from "@/lib/format";
 import { useOrder } from "@/queries/orders";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
+import { useState } from "react";
 import { AlertTriangle, ChevronRight, Package, SearchX } from "lucide-react";
+import { CustomerMessage } from "./CustomerMessage";
 import { MoveOrder } from "./MoveOrder";
 import { OrderPaymentsPanel } from "./OrderPaymentsPanel";
 import { OrderStatusActions } from "./OrderStatusActions";
@@ -21,10 +23,19 @@ import { awaitsMandate, OrderTransfers } from "./OrderTransfers";
 
 interface OrderDetailProps {
   readonly orderId: string;
+  /** Message WhatsApp à proposer à l'ouverture, après une réservation. */
+  readonly initialMessage?: string;
 }
 
-export function OrderDetail({ orderId }: OrderDetailProps) {
+export function OrderDetail({ orderId, initialMessage }: OrderDetailProps) {
+  const [message, setMessage] = useState<string | null>(initialMessage ?? null);
   const { data: order, isLoading, isError, error, refetch } = useOrder(orderId);
+
+  function closeMessage() {
+    setMessage(null);
+    // Un rechargement ne rouvre pas le dialogue
+    if (initialMessage) window.history.replaceState(window.history.state, "", `/orders/${orderId}`);
+  }
 
   if (isLoading)
     return (
@@ -91,6 +102,7 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
           {mandate && <OrderTransfers order={order} />}
           <OrderStatusActions key={order.id} order={order} />
           {!mandate && <OrderTransfers order={order} />}
+          <CustomerMessage order={order} open={message} onOpen={() => setMessage("")} onClose={closeMessage} />
           {!isDraft && (
             <details className="group mt-2 border-t">
               <summary className="flex min-h-11 cursor-pointer items-center justify-between text-sm font-medium">
@@ -164,7 +176,8 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
               <WorkshopNote key={`${order.id}-${order.workshopNote ?? ""}`} order={order} />
             )}
             {!["DRAFT", "DELIVERED", "CANCELLED"].includes(order.status) && (
-              <MoveOrder key={`${order.id}-${order.slotId}-${order.deliveryDate}`} order={order} />
+              <MoveOrder key={`${order.id}-${order.slotId}-${order.deliveryDate}`} order={order}
+                onMoved={() => setMessage("MOVED")} />
             )}
           </div>
         </section>

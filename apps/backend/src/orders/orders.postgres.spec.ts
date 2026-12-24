@@ -14,12 +14,14 @@ import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { ConfigService } from '@nestjs/config';
 import { OrderConfirmationJob } from './order-confirmation.job';
+import { OrderMessageJob } from './order-message.job';
+import { MoneyTransfer, TransferService, TransferStatus } from '../payments/entities/money-transfer.entity';
 import { Job } from '../jobs/entities/job.entity';
 import { JobRegistry } from '../jobs/job-registry';
 import { JobType } from '../jobs/job.types';
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
+import { DataSource, Like } from 'typeorm';
 import { DeliveryZonesService } from '../delivery-zones/delivery-zones.service';
 import { DeliveryZone } from '../delivery-zones/entities/delivery-zone.entity';
 import { EmailService } from '../email/email.service';
@@ -517,6 +519,7 @@ postgres('Confirmation sur PostgreSQL', () => {
   it('n’annonce pas la confirmation d’une commande annulée avant l’envoi', async () => {
     const { product } = await pendingSale(5);
     const order = await entry.create(webOrder(product, 'Annulée'));
+    await lifecycle.updateStatus(order.id, { status: OrderStatus.CONFIRMED });
     await lifecycle.updateStatus(order.id, { status: OrderStatus.CANCELLED });
 
     const { sendOrderConfirmation, send } = confirmationJob();
@@ -529,6 +532,7 @@ postgres('Confirmation sur PostgreSQL', () => {
     const { product } = await pendingSale(5);
     const order = await entry.create(webOrder(product, 'Remisée'));
     await lifecycle.applyDiscount(order.id, { discountAmount: 1 });
+    await lifecycle.updateStatus(order.id, { status: OrderStatus.CONFIRMED });
 
     const { sendOrderConfirmation, send } = confirmationJob();
     await send(await queuedFor(order));
@@ -537,6 +541,163 @@ postgres('Confirmation sur PostgreSQL', () => {
       expect.objectContaining({ itemsAmount: product.price, discountAmount: 1, finalAmount: product.price - 1 }),
       expect.any(String),
     );
+  });
+
+  // Les messages d'étape : la file, puis le texte réellement composé
+  const messageJob = (details = { beneficiary: 'Boura', rib: '00 111' }) => {
+    const sendOrderMessage = jest.fn().mockResolvedValue(undefined);
+    const service = new OrderMessageJob(
+      new JobRegistry(), db, { sendOrderMessage } as unknown as EmailService,
+      { get: () => Promise.resolve(details) } as unknown as PaymentDetailsService,
+      new ConfigService({ FRONTEND_CLIENT_URL: 'https://boura.tn' }),
+    );
+    /** Exécute le dernier message de ce genre et rend ce qui serait parti. */
+    const sent = async (order: Order, kind: string) => {
+      const jobs = await db.manager.find(Job, { where: { type: JobType.ORDER_MESSAGE }, order: { createdAt: 'ASC' } });
+      const found = jobs.filter((job) => job.payload.orderId === order.id && job.payload.kind === kind);
+      sendOrderMessage.mockClear();
+      await service.run(found.at(-1)!.payload as never, { id: found.at(-1)!.id });
+      return (sendOrderMessage.mock.calls[0]?.[0] as { lines: string[] } | undefined)?.lines.join(' ');
+    };
+    return { service, sent };
+  };
+
+  it('dit « reçue » à la commande, et ne le redit pas une fois la commande validée', async () => {
+    const { product } = await pendingSale(5);
+    const order = await entry.create(webOrder(product, 'Reçue'));
+    const { sent } = messageJob();
+    expect(await sent(order, 'RECEIVED')).toContain('Nous avons bien reçu votre commande');
+    await lifecycle.updateStatus(order.id, { status: OrderStatus.CONFIRMED });
+    expect(await sent(order, 'RECEIVED')).toBeUndefined();
+  });
+
+  it('annule en disant le motif et l’argent, sans la note interne de stock', async () => {
+    const { product } = await pendingSale(5);
+    const order = await entry.create(webOrder(product, 'Motif'));
+    await db.manager.update(Order, order.id, { paidAmount: product.price });
+    await lifecycle.updateStatus(order.id, {
+      status: OrderStatus.CANCELLED, refundChoice: 'LATER', refundReason: 'Événement annulé.',
+    });
+    const text = await messageJob().sent(order, 'CANCELLED');
+    expect(text).toContain('Motif : Événement annulé.');
+    expect(text).toContain('vous seront rendus');
+    expect(text).not.toContain('stock');
+  });
+
+  it('annonce un remboursement, sauf si l’écriture a été annulée entre-temps', async () => {
+    const { product } = await pendingSale(5);
+    const order = await entry.create(webOrder(product, 'Rendu'));
+    await db.manager.update(Order, order.id, { paidAmount: product.price });
+    await lifecycle.updateStatus(order.id, { status: OrderStatus.CANCELLED, refundChoice: 'LATER', refundReason: 'Rupture' });
+    const payments = paymentsService();
+    const refund = await payments.refund(order.id, { amount: product.price, reason: 'Rupture', requestId: randomUUID() }, randomUUID());
+    const { sent } = messageJob();
+    expect(await sent(order, 'REFUNDED')).toContain('Nous vous avons rendu');
+    await payments.voidRefund(order.id, refund.id, 'Erreur de saisie', randomUUID());
+    expect(await sent(order, 'REFUNDED')).toBeUndefined();
+  });
+
+  it('annonce le nouveau créneau, et tait un créneau déjà remplacé', async () => {
+    const { product } = await pendingSale(5);
+    const order = await entry.create(webOrder(product, 'Déplacée'));
+    const move = async (inDays: number) => {
+      const { deliveryDate, slotId } = booking(inDays);
+      await lifecycle.reschedule(order.id, { deliveryDate, slotId });
+    };
+    await move(3);
+    const { sent } = messageJob();
+    expect(await sent(order, 'MOVED')).toContain('est déplacée');
+    const first = await db.manager.findOneByOrFail(Job, { type: JobType.ORDER_MESSAGE, dedupeKey: Like(`order-message:MOVED:${order.id}:%`) });
+    await move(4);
+    const lines = jest.fn();
+    const registry = new JobRegistry();
+    const service = new OrderMessageJob(
+      registry, db, { sendOrderMessage: lines } as unknown as EmailService,
+      {} as PaymentDetailsService, new ConfigService({ FRONTEND_CLIENT_URL: 'https://boura.tn' }),
+    );
+    await service.run(first.payload as never, { id: first.id });
+    expect(lines).not.toHaveBeenCalled();
+  });
+
+  it('n’annonce pas les seuls frais de livraison comme le prix d’une réservation', async () => {
+    const { product } = await pendingSale(5);
+    const order = await entry.create(webOrder(product, 'Réservée'));
+    await db.manager.update(Order, order.id, { totalAmount: 8, finalAmount: 8, deliveryPrice: 8 });
+    expect(await messageJob().sent(order, 'RECEIVED')).not.toContain('Total');
+  });
+
+  it('dit que le reste d’un remboursement partiel est gardé', async () => {
+    const { product } = await pendingSale(5);
+    const order = await entry.create(webOrder(product, 'Partiel'));
+    await db.manager.update(Order, order.id, { paidAmount: product.price, refundedAmount: 1 });
+    await lifecycle.updateStatus(order.id, { status: OrderStatus.CANCELLED, refundChoice: 'NONE', refundReason: 'Rupture' });
+    const text = await messageJob().sent(order, 'CANCELLED');
+    expect(text).toContain('1,000 TND vous ont été rendus');
+    expect(text).toContain('restants ne sont pas remboursés');
+  });
+
+  it('prévient quand seule la fin du créneau change', async () => {
+    const { product } = await pendingSale(5);
+    const order = await entry.create(webOrder(product, 'Raccourcie'));
+    const { deliveryDate } = booking();
+    const shorter = await db.manager.save(DeliverySlot, {
+      weekday: weekdayOf(deliveryDate), startTime: '09:00', endTime: '10:00', capacity: 1000,
+    });
+    try {
+      await lifecycle.reschedule(order.id, { deliveryDate, slotId: shorter.id });
+      expect(await messageJob().sent(order, 'MOVED')).toContain('entre 9 h et 10 h');
+    } finally {
+      await db.manager.update(DeliverySlot, shorter.id, { isActive: false });
+    }
+  });
+
+  it('garde le message du nouveau créneau quand une livraison change ensuite d’atelier', async () => {
+    const { product } = await pendingSale(5);
+    const order = await entry.create(webOrder(product, 'Atelier'));
+    await db.manager.update(Order, order.id, { deliveryType: DeliveryType.LIVRAISON });
+    const { deliveryDate, slotId } = booking(3);
+    await lifecycle.reschedule(order.id, { deliveryDate, slotId });
+    await db.manager.update(Order, order.id, { shop: Shop.HOUMT_SOUK });
+    expect(await messageJob().sent(order, 'MOVED')).toContain('est déplacée');
+  });
+
+  it('ferme le lien de suivi 90 jours après la remise, sauf remboursement dû', async () => {
+    const { product } = await pendingSale(5);
+    const order = await entry.create(webOrder(product, 'Ancienne'));
+    const open = async () => [
+      await queries.findByOrderNumberWithToken(order.orderNumber, order.verificationToken),
+      await queries.findByOrderNumberAndEmail(order.orderNumber, 'client@example.test'),
+    ].map(Boolean);
+    const closed = (days: number, refundPending = false) => db.manager.update(Order, order.id, {
+      status: OrderStatus.DELIVERED, closedAt: new Date(Date.now() - days * 86_400_000), refundPending,
+    });
+    await closed(89);
+    expect(await open()).toEqual([true, true]);
+    await closed(91);
+    expect(await open()).toEqual([false, false]);
+    await closed(91, true);
+    expect(await open()).toEqual([true, true]);
+  });
+
+  it('prépare pour WhatsApp un texte sans référence de mandat, bloqué si le bénéficiaire manque', async () => {
+    const { product } = await pendingSale(5);
+    const order = await entry.create(webOrder(product, 'Mandat'));
+    await db.manager.update(Order, order.id, {
+      status: OrderStatus.AWAITING_PAYMENT, paymentChoice: PaymentChoice.MONEY_TRANSFER,
+      paymentDueAt: new Date(Date.now() + 86_400_000),
+    });
+    await db.manager.save(MoneyTransfer, db.manager.create(MoneyTransfer, {
+      orderId: order.id, reference: '8842019375', service: TransferService.WESTERN_UNION,
+      senderName: 'Paul', country: 'France', status: TransferStatus.DECLARED,
+    }));
+
+    const ready = await messageJob().service.preview(order.id);
+    expect(ready.messages.map((message) => message.kind)).toEqual(['RECEIVED', 'REMINDER', 'MOVED']);
+    expect(ready.messages[0].text).toContain('Bénéficiaire : Boura');
+    expect(JSON.stringify(ready)).not.toContain('8842019375');
+
+    const empty = await messageJob({ beneficiary: '', rib: '' }).service.preview(order.id);
+    expect(empty.messages[0]).toMatchObject({ text: '', blocked: expect.stringContaining('bénéficiaire') });
   });
 
   it('ne laisse ni travail ni alerte quand la commande échoue à la toute fin', async () => {
@@ -564,11 +725,14 @@ postgres('Confirmation sur PostgreSQL', () => {
   it('met la confirmation en file avec la commande, puis la compose à l’envoi', async () => {
     const { product } = await pendingSale(5);
     const order = await entry.create(webOrder(product, 'Cliente'));
-    const job = await db.manager.findOneByOrFail(Job, { dedupeKey: `order-confirmation:${order.id}` });
-    expect(job).toMatchObject({ type: JobType.ORDER_CONFIRMATION, payload: { orderId: order.id }, status: 'PENDING' });
+    // Rien ne dit « confirmée » avant la validation de la boutique
+    expect(await db.manager.countBy(Job, { dedupeKey: `order-confirmation:${order.id}` })).toBe(0);
     expect(broadcastToAdmins).toHaveBeenLastCalledWith(
       'notification:new', expect.objectContaining({ type: NotificationType.NEW_ORDER }),
     );
+    await lifecycle.updateStatus(order.id, { status: OrderStatus.CONFIRMED });
+    const job = await queuedFor(order);
+    expect(job).toMatchObject({ type: JobType.ORDER_CONFIRMATION, payload: { orderId: order.id }, status: 'PENDING' });
 
     const { sendOrderConfirmation, send } = confirmationJob();
     await send(job);

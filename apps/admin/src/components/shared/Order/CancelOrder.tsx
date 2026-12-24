@@ -147,7 +147,7 @@ export function CancelOrder({ order }: { readonly order: Order }) {
                 onChange={(event) => { setReason(event.target.value); setError(""); }}
               />
             </label>
-            <p id="cancel-reason-hint" className="-mt-2 text-xs text-muted-foreground">Noté dans le suivi de la commande. Le client ne le reçoit pas.</p>
+            <p id="cancel-reason-hint" className="-mt-2 text-xs text-muted-foreground">{order.customerEmail ? "Le client le reçoit dans l’e-mail d’annulation." : "Le client le lira si vous lui envoyez le message WhatsApp."}</p>
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
             <div className="flex flex-wrap justify-end gap-2">
               <Button type="button" variant="outline" className="min-h-11 rounded-full" onClick={close} disabled={mutation.isPending}>

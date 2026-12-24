@@ -720,6 +720,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/orders/{id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["OrdersAdminController_messages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/orders/{id}/status": {
         parameters: {
             query?: never;
@@ -2233,6 +2249,11 @@ export interface components {
             /** Format: date-time */
             at: string;
         };
+        PublicRefundDto: {
+            amount: number;
+            /** Format: date-time */
+            at: string;
+        };
         PublicOrderDto: {
             deliveryType: components["schemas"]["DeliveryType"];
             shop: components["schemas"]["Shop"];
@@ -2274,6 +2295,8 @@ export interface components {
             /** Format: date-time */
             updatedAt?: string;
             handedOver?: components["schemas"]["HandedOverDto"] | null;
+            refunds?: components["schemas"]["PublicRefundDto"][];
+            refundDue?: boolean;
         };
         OrderStatusEventDto: {
             status: components["schemas"]["OrderStatus"];
@@ -2322,6 +2345,8 @@ export interface components {
             /** Format: date-time */
             updatedAt?: string;
             handedOver?: components["schemas"]["HandedOverDto"] | null;
+            refunds?: components["schemas"]["PublicRefundDto"][];
+            refundDue?: boolean;
             /** Format: date-time */
             stockTakenAt?: string | null;
             /** Format: date-time */
@@ -2329,6 +2354,7 @@ export interface components {
             clientRequestId?: string | null;
             refundedAmount: number;
             refundPending: boolean;
+            cancelReason?: string | null;
             refundClosedReason?: string | null;
             refundClosedBy?: string | null;
             /** Format: date-time */
@@ -2433,6 +2459,18 @@ export interface components {
             fullyPaid: number;
             partiallyPaid: number;
             orders: components["schemas"]["DailyPaymentItemDto"][];
+        };
+        OrderMessageTextDto: {
+            /** @enum {string} */
+            kind: "RECEIVED" | "REMINDER" | "CONFIRMED" | "OUT" | "DELIVERED" | "CANCELLED" | "REFUNDED" | "MOVED";
+            label: string;
+            text: string;
+            blocked: string | null;
+        };
+        OrderMessagesDto: {
+            phone: string;
+            customerName: string;
+            messages: components["schemas"]["OrderMessageTextDto"][];
         };
         UpdateStatusDto: {
             refundShop?: components["schemas"]["Shop"];
@@ -2676,7 +2714,7 @@ export interface components {
             message: string;
         };
         /** @enum {string} */
-        JobType: "ORDER_CONFIRMATION" | "CONTACT_MESSAGE" | "CONTACT_ACKNOWLEDGEMENT" | "DATA_EXPORT_LINK" | "PAYMENT_REQUEST" | "PAYMENT_EXPIRY";
+        JobType: "ORDER_CONFIRMATION" | "CONTACT_MESSAGE" | "CONTACT_ACKNOWLEDGEMENT" | "DATA_EXPORT_LINK" | "PAYMENT_REQUEST" | "PAYMENT_EXPIRY" | "ORDER_MESSAGE";
         FailedJobDto: {
             type: components["schemas"]["JobType"];
             id: string;
@@ -4566,6 +4604,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminOrderDto"];
+                };
+            };
+        };
+    };
+    OrdersAdminController_messages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderMessagesDto"];
                 };
             };
         };

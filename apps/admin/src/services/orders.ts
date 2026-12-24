@@ -1,3 +1,4 @@
+import type { Schemas } from "@boura/api-types";
 import type { Shop } from "@/types";
 import { api } from "@/lib/api/axios";
 import type {
@@ -56,6 +57,12 @@ export const dashboardService = {
 // ─── Orders ───────────────────────────────────────────────────────────────────
 
 export const ordersService = {
+  /** Les textes à envoyer soi-même à un client sans adresse e-mail. */
+  async getMessages(id: string): Promise<Schemas["OrderMessagesDto"]> {
+    const { data } = await api.get<Schemas["OrderMessagesDto"]>(`/admin/orders/${id}/messages`);
+    return data;
+  },
+
   async getOrders(filters: OrderFilters = {}): Promise<OrdersResponse> {
     const params = new URLSearchParams();
     if (filters.status) params.set("status", filters.status);

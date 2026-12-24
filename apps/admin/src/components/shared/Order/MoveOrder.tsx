@@ -17,7 +17,7 @@ const long = new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", weekday: "short
 const plus = (date: string, days: number) => new Date(Date.parse(date) + days * 86_400_000).toISOString().slice(0, 10);
 
 /** Changer la date ou le créneau d'une commande encore ouverte. */
-export function MoveOrder({ order }: { readonly order: Order }) {
+export function MoveOrder({ order, onMoved }: { readonly order: Order; readonly onMoved: () => void }) {
   const current = order.deliveryDate?.slice(0, 10) ?? "";
   const today = shopDay.format(new Date());
   const [open, setOpen] = useState(false);
@@ -59,6 +59,8 @@ export function MoveOrder({ order }: { readonly order: Order }) {
     if (!selected) return;
     try {
       await move.mutateAsync(undefined);
+      // Sans e-mail, le message du nouveau créneau s'ouvre tout de suite
+      if (!order.customerEmail && order.customerPhone) onMoved();
       await queryClient.invalidateQueries({ queryKey: orderKeys.all });
       toast.success(`Commande déplacée au ${long.format(new Date(date))}, ${selected.startTime} – ${selected.endTime}.`);
       setOpen(false);
@@ -128,7 +130,9 @@ export function MoveOrder({ order }: { readonly order: Order }) {
       <p className="text-muted-foreground">
         {order.status === "AWAITING_PAYMENT"
           ? "La date de paiement peut être avancée. Le client reçoit alors les nouvelles instructions."
-          : "Le client n’est pas prévenu : appelez-le."}
+          : order.customerEmail
+            ? "Le client reçoit le nouveau créneau par e-mail."
+            : "Pas d’e-mail : prévenez-le sur WhatsApp après le déplacement."}
       </p>
       {move.isError && <p role="alert" className="text-destructive">{move.error.message}</p>}
       <div className="flex flex-wrap justify-end gap-2">

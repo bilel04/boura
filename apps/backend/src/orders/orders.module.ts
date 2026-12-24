@@ -18,6 +18,7 @@ import { PaymentsModule } from '../payments/payments.module';
 import { StockModule } from '../stock/stock.module';
 import { SlotsModule } from '../slots/slots.module';
 import { OrderConfirmationJob } from './order-confirmation.job';
+import { OrderMessageJob } from './order-message.job';
 import { PaymentExpiryJob, PaymentRequestJob } from './payment-jobs';
 import { SettingsModule } from '../settings/settings.module';
 import { OrderRetentionService } from './order-retention.service';
@@ -39,7 +40,7 @@ import { WorkshopService } from './workshop.service';
     SettingsModule,
   ],
   controllers: [OrdersPublicController, OrdersAdminController, WorkshopController],
-  providers: [OrderEntryService, OrderLifecycleService, OrderQueriesService, OrderConfirmationJob, PaymentRequestJob, PaymentExpiryJob, OrderRetentionService, TrackingTokenService, WorkshopService],
+  providers: [OrderEntryService, OrderLifecycleService, OrderQueriesService, OrderConfirmationJob, OrderMessageJob, PaymentRequestJob, PaymentExpiryJob, OrderRetentionService, TrackingTokenService, WorkshopService],
   exports: [TypeOrmModule],
 })
 export class OrdersModule {}

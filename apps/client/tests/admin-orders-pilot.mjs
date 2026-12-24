@@ -770,7 +770,7 @@ try {
       await expect(dialog.getByRole("alert")).toContainText("Réservation créée");
       await dialog.getByRole("button", { name: "Ouvrir la fiche" }).click();
     }
-    await page.waitForURL("**/orders/pilot");
+    await page.waitForURL(/\/orders\/pilot(\?message=RECEIVED)?$/);
     expect(drafts.length).toBe(before + 1);
     expect(drafts.at(-1)).toMatchObject({
       customerPhone: order.customerPhone,
@@ -2562,6 +2562,47 @@ try {
     await expect(sheet.getByRole("button", { name: "Couper quand même" })).toBeVisible();
     await capture(boss, "c7-coupure.png");
     await boss.close();
+  }
+
+  // ── C8 : le client sans e-mail se joint par WhatsApp ──
+  {
+    const phoneless = await openPage({ viewport: { width: 390, height: 844 } });
+    const noEmail = { ...order, customerEmail: "", customerPhone: "+21620000111", statusHistory: [] };
+    const link = "https://boura.tn/order-confirmation/BR-TEST-1284#token=t";
+    await phoneless.route("**/fixture-api/**", route => {
+      const { pathname } = new URL(route.request().url());
+      if (pathname.endsWith("/admin/orders/pilot/messages")) {
+        return route.fulfill({ json: {
+          phone: "+21620000111", customerName: "Cliente Démo", messages: [
+            { kind: "CONFIRMED", label: "Commande confirmée", blocked: null, text: `Votre commande est confirmée.\nSuivi : ${link}` },
+            { kind: "REMINDER", label: "Rappel de paiement", blocked: "Il manque le RIB dans les réglages : le message serait incomplet.", text: "" },
+          ],
+        } });
+      }
+      if (pathname.endsWith("/admin/orders/pilot")) return route.fulfill({ json: noEmail });
+      return route.fulfill({ json: [] });
+    });
+    await phoneless.route("**/fixture-api/auth/**", fakeAuth());
+    await phoneless.goto(origin + "/login");
+    await phoneless.getByLabel("E-mail", { exact: true }).fill("gerant@example.test");
+    await phoneless.getByLabel("Mot de passe", { exact: true }).fill("Password-123!");
+    await phoneless.getByRole("button", { name: "Se connecter" }).click();
+    await phoneless.waitForURL("**/dashboard");
+
+    // Ouverte après une réservation, la fiche propose tout de suite le message
+    await phoneless.goto(origin + "/orders/pilot?message=CONFIRMED");
+    const dialog = phoneless.getByRole("dialog", { name: "Message WhatsApp" });
+    await expect(dialog).toContainText("Votre commande est confirmée.");
+    const href = await dialog.getByRole("link", { name: "Ouvrir WhatsApp" }).getAttribute("href");
+    expect(href).toBe(`https://wa.me/21620000111?text=${encodeURIComponent(`Votre commande est confirmée.\nSuivi : ${link}`)}`);
+    await capture(phoneless, "c8-whatsapp.png");
+    await dialog.getByRole("button", { name: "Rappel de paiement" }).click();
+    await expect(dialog.getByRole("alert")).toContainText("Il manque le RIB");
+    await expect(dialog.getByRole("link", { name: "Ouvrir WhatsApp" })).toHaveCount(0);
+    await dialog.getByRole("button", { name: "Fermer" }).click();
+    await phoneless.getByRole("button", { name: "Prévenir sur WhatsApp" }).click();
+    await expect(dialog).toBeVisible();
+    await phoneless.close();
   }
 
   expect(cspViolations).toEqual([]);

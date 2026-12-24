@@ -2220,6 +2220,36 @@
         ]
       }
     },
+    "/api/admin/orders/{id}/messages": {
+      "get": {
+        "operationId": "OrdersAdminController_messages",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderMessagesDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "OrdersAdmin"
+        ]
+      }
+    },
     "/api/admin/orders/{id}/status": {
       "patch": {
         "operationId": "OrdersAdminController_updateStatus",
@@ -6766,6 +6796,22 @@
           "at"
         ]
       },
+      "PublicRefundDto": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "number"
+          },
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "at"
+        ]
+      },
       "PublicOrderDto": {
         "type": "object",
         "properties": {
@@ -6923,6 +6969,15 @@
                 "$ref": "#/components/schemas/HandedOverDto"
               }
             ]
+          },
+          "refunds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicRefundDto"
+            }
+          },
+          "refundDue": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -7133,6 +7188,15 @@
               }
             ]
           },
+          "refunds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicRefundDto"
+            }
+          },
+          "refundDue": {
+            "type": "boolean"
+          },
           "stockTakenAt": {
             "format": "date-time",
             "type": "string",
@@ -7152,6 +7216,10 @@
           },
           "refundPending": {
             "type": "boolean"
+          },
+          "cancelReason": {
+            "type": "string",
+            "nullable": true
           },
           "refundClosedReason": {
             "type": "string",
@@ -7641,6 +7709,62 @@
           "fullyPaid",
           "partiallyPaid",
           "orders"
+        ]
+      },
+      "OrderMessageTextDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "RECEIVED",
+              "REMINDER",
+              "CONFIRMED",
+              "OUT",
+              "DELIVERED",
+              "CANCELLED",
+              "REFUNDED",
+              "MOVED"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "blocked": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "kind",
+          "label",
+          "text",
+          "blocked"
+        ]
+      },
+      "OrderMessagesDto": {
+        "type": "object",
+        "properties": {
+          "phone": {
+            "type": "string"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderMessageTextDto"
+            }
+          }
+        },
+        "required": [
+          "phone",
+          "customerName",
+          "messages"
         ]
       },
       "UpdateStatusDto": {
@@ -8488,7 +8612,8 @@
           "CONTACT_ACKNOWLEDGEMENT",
           "DATA_EXPORT_LINK",
           "PAYMENT_REQUEST",
-          "PAYMENT_EXPIRY"
+          "PAYMENT_EXPIRY",
+          "ORDER_MESSAGE"
         ]
       },
       "FailedJobDto": {
