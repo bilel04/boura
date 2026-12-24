@@ -1,4 +1,5 @@
-import { BadRequestException, ConflictException } from '@nestjs/common';
+import { orderConflict, OrderConflictCode } from '../common/order-conflict';
+import { BadRequestException } from '@nestjs/common';
 import { EntityManager, In } from 'typeorm';
 import { Bouquet, BouquetStatus } from '../bouquets/entities/bouquet.entity';
 import { Product } from '../products/entities/product.entity';
@@ -67,7 +68,7 @@ export async function buildWebOrderLines(
     }
     const unitPrice = Number(price.toFixed(2));
     if (unitPrice !== item.unitPrice) {
-      throw new ConflictException('Le prix a changé. Vérifiez le nouveau total avant de confirmer.');
+      throw orderConflict(OrderConflictCode.PRICE_CHANGED, 'Le prix a changé. Vérifiez le nouveau total avant de confirmer.');
     }
     return manager.create(OrderItem, {
       productType: item.productType, bouquetId: item.productType === ProductType.BOUQUET ? item.bouquetId : undefined,

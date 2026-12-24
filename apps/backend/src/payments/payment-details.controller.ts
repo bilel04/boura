@@ -1,22 +1,40 @@
-import { Body, Controller, Get, Patch } from '@nestjs/common';
+import { Body, Controller, Get, Patch, Query } from '@nestjs/common';
+import { DataSource } from 'typeorm';
+import { SettingsService } from '../settings/settings.service';
+import { DeliverySlot } from '../slots/entities/delivery-slot.entity';
+import { paymentDueAt } from './payment-due';
 import { ApiOkResponse } from '@nestjs/swagger';
 import { Public } from '../auth/decorators/public.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { Role } from '../users/entities/user.entity';
-import { PaymentDetailsDto, PaymentOptionsDto, UpdatePaymentDetailsDto } from './dto/payment-details.dto';
+import { PaymentDetailsDto, PaymentOptionsDto, PaymentOptionsQueryDto, UpdatePaymentDetailsDto } from './dto/payment-details.dto';
 import { PaymentDetailsService } from './payment-details.service';
 
 @Controller('payment-options')
 export class PaymentOptionsController {
-  constructor(private readonly details: PaymentDetailsService) {}
+  constructor(
+    private readonly details: PaymentDetailsService,
+    private readonly settings: SettingsService,
+    private readonly dataSource: DataSource,
+  ) {}
 
   // Des oui ou non seulement : le RIB ne se lit qu'avec le lien de suivi d'une commande
   @Public()
   @Get()
   @ApiOkResponse({ type: PaymentOptionsDto })
-  async options(): Promise<PaymentOptionsDto> {
+  async options(@Query() { date, slotId }: PaymentOptionsQueryDto): Promise<PaymentOptionsDto> {
     const { beneficiary, rib } = await this.details.get();
-    return { bankTransfer: Boolean(beneficiary && rib), moneyTransfer: Boolean(beneficiary) };
+    const { paymentHours, prepHours } = await this.settings.getAll();
+    const slot = date && slotId
+      ? await this.dataSource.manager.findOne(DeliverySlot, { where: { id: slotId, isActive: true } })
+      : null;
+    return {
+      bankTransfer: Boolean(beneficiary && rib),
+      moneyTransfer: Boolean(beneficiary),
+      paymentHours,
+      // L'échéance qu'aurait une commande passée maintenant ; `null` si le créneau est trop proche
+      ...(slot && { dueAt: paymentDueAt(date!, slot.startTime, { paymentHours, prepHours }) }),
+    };
   }
 }
 

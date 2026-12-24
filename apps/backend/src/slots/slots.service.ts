@@ -1,3 +1,4 @@
+import { orderConflict, OrderConflictCode } from '../common/order-conflict';
 import { openShops, Shop, SHOPS } from '../common/shop';
 import { DeliveryZone } from '../delivery-zones/entities/delivery-zone.entity';
 import { paymentDueAt } from '../payments/payment-due';
@@ -111,7 +112,7 @@ export class SlotsService {
     }
     if (channel.web) {
       const refusal = webRefusal(date, slot.startTime, channel.rules, channel.sameDayAllowed);
-      if (refusal) throw new ConflictException(REFUSALS[refusal]);
+      if (refusal) throw orderConflict(OrderConflictCode.SLOT_UNAVAILABLE, REFUSALS[refusal]);
     }
 
     await manager.query(
@@ -127,11 +128,8 @@ export class SlotsService {
     const capacity = closed ? 0 : (day.capacity ?? slot.capacity);
     const taken = (await this.takenPlaces(manager, date, date, request.excludeOrderId)).get(`${date} ${slotId}`) ?? 0;
     if (taken + Math.max(1, request.quantity) > capacity && (channel.web || !channel.overbook)) {
-      throw new ConflictException(
-        channel.web
-          ? 'Ce créneau est complet. Choisissez-en un autre'
-          : `Créneau complet : ${taken} place(s) prise(s) sur ${capacity}. Confirmez le dépassement`,
-      );
+      if (channel.web) throw orderConflict(OrderConflictCode.SLOT_FULL, 'Ce créneau est complet. Choisissez-en un autre');
+      throw new ConflictException(`Créneau complet : ${taken} place(s) prise(s) sur ${capacity}. Confirmez le dépassement`);
     }
     return { slotId, slotStart: toHourMinute(slot.startTime), slotEnd: toHourMinute(slot.endTime), shop: slot.shop };
   }

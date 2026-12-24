@@ -1952,6 +1952,8 @@ export interface components {
             bookingHorizonDays?: number | null;
             paymentHours?: number | null;
         };
+        /** @enum {string} */
+        Shop: "MIDOUN" | "HOUMT_SOUK";
         CustomCompositionItemDto: {
             /** Format: uuid */
             productId: string;
@@ -1971,6 +1973,7 @@ export interface components {
             unitPrice: number;
         };
         CreateOrderDto: {
+            shop?: components["schemas"]["Shop"];
             /** @enum {string} */
             paymentChoice?: "CASH" | "SHOP" | "BANK_TRANSFER" | "MONEY_TRANSFER";
             /** Format: uuid */
@@ -1986,6 +1989,7 @@ export interface components {
             cardAnonymous?: boolean;
             /** @enum {string} */
             deliveryType: "MAGASIN" | "LIVRAISON";
+            expectedTotal?: number;
             deliveryAddress?: string;
             deliveryDate: string;
             /** Format: uuid */
@@ -2066,8 +2070,6 @@ export interface components {
             /** Format: date-time */
             updatedAt?: string;
         };
-        /** @enum {string} */
-        Shop: "MIDOUN" | "HOUMT_SOUK";
         OrderStatusEventDto: {
             status: components["schemas"]["OrderStatus"];
             changedAt: string;
@@ -2537,6 +2539,9 @@ export interface components {
         PaymentOptionsDto: {
             bankTransfer: boolean;
             moneyTransfer: boolean;
+            paymentHours: number;
+            /** Format: date-time */
+            dueAt?: string | null;
         };
         PaymentDetailsDto: {
             beneficiary: string;
@@ -4809,7 +4814,10 @@ export interface operations {
     };
     PaymentOptionsController_options: {
         parameters: {
-            query?: never;
+            query?: {
+                date?: string;
+                slotId?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;

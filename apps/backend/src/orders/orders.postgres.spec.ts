@@ -488,7 +488,7 @@ postgres('Confirmation sur PostgreSQL', () => {
 
   const webOrder = (product: Product, customerName: string) => ({
     customerName, customerEmail: 'client@example.test', customerPhone: '+21620000000',
-    deliveryType: DeliveryType.MAGASIN, clientRequestId: randomUUID(), ...booking(),
+    deliveryType: DeliveryType.MAGASIN, shop: Shop.MIDOUN, clientRequestId: randomUUID(), ...booking(),
     items: [{
       productType: ProductType.CUSTOM, bouquetName: 'Composition', quantity: 1, unitPrice: product.price,
       customComposition: [{ productId: product.id, productName: product.name, quantity: 1, unitPrice: product.price }],
@@ -587,13 +587,26 @@ postgres('Confirmation sur PostgreSQL', () => {
     const before = await db.manager.count(Order);
     await expect(entry.create({
       customerName: 'Client', customerEmail: 'client@example.test', customerPhone: '20000000',
-      deliveryType: DeliveryType.MAGASIN, clientRequestId: randomUUID(), ...booking(),
+      deliveryType: DeliveryType.MAGASIN, shop: Shop.MIDOUN, clientRequestId: randomUUID(), ...booking(),
       items: [{
         productType: ProductType.CUSTOM, bouquetName: 'Composition', quantity: 1, unitPrice: 4,
         customComposition: [{ productId: product.id, productName: product.name, quantity: 1, unitPrice: 4 }],
       }],
     })).rejects.toThrow('Le prix a changé');
     expect(await db.manager.count(Order)).toBe(before);
+  });
+
+  it('refuse un total que le client n’a pas vu, avec un code', async () => {
+    const { product } = await pendingSale(5);
+    const dto = webOrder(product, 'Total');
+    const before = await db.manager.count(Order);
+
+    await expect(entry.create({ ...dto, expectedTotal: 1 }))
+      .rejects.toMatchObject({ response: { code: 'PRICE_CHANGED' } });
+    expect(await db.manager.count(Order)).toBe(before);
+    // Le même identifiant sert au renvoi : le refus n'a rien enregistré
+    const order = await entry.create({ ...dto, expectedTotal: product.price });
+    expect(order.shop).toBe(Shop.MIDOUN);
   });
 
   it('deux confirmations concurrentes ne débitent le stock qu’une fois', async () => {
@@ -972,7 +985,7 @@ postgres('Confirmation sur PostgreSQL', () => {
     const { product } = await pendingSale(5);
     const order = await entry.create({
       customerName: 'Client', customerEmail: 'retrait@example.test', customerPhone: '20000000',
-      deliveryType: DeliveryType.MAGASIN, clientRequestId: randomUUID(), ...booking(),
+      deliveryType: DeliveryType.MAGASIN, shop: Shop.MIDOUN, clientRequestId: randomUUID(), ...booking(),
       items: [{
         productType: ProductType.CUSTOM, bouquetName: 'Composition', quantity: 1, unitPrice: 5,
         customComposition: [{ productId: product.id, productName: product.name, quantity: 1, unitPrice: 5 }],

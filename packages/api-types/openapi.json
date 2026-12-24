@@ -3105,7 +3105,25 @@
     "/api/payment-options": {
       "get": {
         "operationId": "PaymentOptionsController_options",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "date",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "slotId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "",
@@ -5918,6 +5936,13 @@
           }
         }
       },
+      "Shop": {
+        "type": "string",
+        "enum": [
+          "MIDOUN",
+          "HOUMT_SOUK"
+        ]
+      },
       "CustomCompositionItemDto": {
         "type": "object",
         "properties": {
@@ -5995,6 +6020,13 @@
       "CreateOrderDto": {
         "type": "object",
         "properties": {
+          "shop": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Shop"
+              }
+            ]
+          },
           "paymentChoice": {
             "type": "string",
             "enum": [
@@ -6043,6 +6075,10 @@
               "MAGASIN",
               "LIVRAISON"
             ]
+          },
+          "expectedTotal": {
+            "type": "number",
+            "minimum": 0
           },
           "deliveryAddress": {
             "type": "string",
@@ -6388,13 +6424,6 @@
           "depositAmount",
           "items",
           "createdAt"
-        ]
-      },
-      "Shop": {
-        "type": "string",
-        "enum": [
-          "MIDOUN",
-          "HOUMT_SOUK"
         ]
       },
       "OrderStatusEventDto": {
@@ -8209,11 +8238,20 @@
           },
           "moneyTransfer": {
             "type": "boolean"
+          },
+          "paymentHours": {
+            "type": "number"
+          },
+          "dueAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
           "bankTransfer",
-          "moneyTransfer"
+          "moneyTransfer",
+          "paymentHours"
         ]
       },
       "PaymentDetailsDto": {

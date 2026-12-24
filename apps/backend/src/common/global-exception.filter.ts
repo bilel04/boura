@@ -22,6 +22,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     let status: number = HttpStatus.INTERNAL_SERVER_ERROR;
     let message: string | string[] = 'Une erreur interne est survenue';
     let error = 'Internal Server Error';
+    let code: string | undefined;
 
     if (exception instanceof HttpException) {
       status = exception.getStatus();
@@ -30,7 +31,8 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       if (typeof body === 'string') {
         message = body;
       } else {
-        const fields = body as { message?: string | string[]; error?: string };
+        const fields = body as { message?: string | string[]; error?: string; code?: string };
+        code = fields.code;
         message = fields.message || message;
         error = fields.error || error;
       }
@@ -57,6 +59,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
           ? ['Une erreur interne est survenue']
           : [message].flat(),
       error,
+      ...(code && { code }),
     });
   }
 }
