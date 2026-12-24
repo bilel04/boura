@@ -62,5 +62,7 @@ export const fetchDeliveryZones = () => serverGet<DeliveryZone[]>("/delivery-zon
 
 export const fetchWeekSlots = () => serverGet<Schemas["WeekSlotDto"][]>("/slots/week");
 
+export const fetchPaymentOptions = () => serverGet<Schemas["PaymentOptionsDto"]>("/payment-options");
+
 /** Heure de lecture, remise au navigateur avec les données. */
 export const readAt = () => Date.now();

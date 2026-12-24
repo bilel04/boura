@@ -11,8 +11,11 @@ export const slotsService = {
   setDay: async (id: string, date: string, dto: Schemas["SetSlotDayDto"]) =>
     (await api.put<CalendarDay>(`/admin/slots/${id}/days/${date}`, dto)).data,
   /** Sans boutique, les deux ferment. */
-  closeDay: async ({ date, shop }: { date: string; shop?: Shop }) =>
-    (await api.post<ClosedDay>("/admin/slots/closures", { date, shop })).data,
+  closeDay: async ({ date, shop, note }: { date: string; shop?: Shop; note?: string }) =>
+    (await api.post<ClosedDay>("/admin/slots/closures", { date, shop, note })).data,
+  /** Les commandes d'un jour, à voir avant de le fermer et tant qu'il reste fermé. */
+  dayOrders: async (date: string, shop?: Shop) =>
+    (await api.get<ClosedDay["orders"]>(`/admin/slots/closures/${date}/orders`, { params: { shop } })).data,
   reopenDay: async ({ date, shop }: { date: string; shop?: Shop }) => {
     await api.delete(`/admin/slots/closures/${date}`, { params: { shop } });
   },

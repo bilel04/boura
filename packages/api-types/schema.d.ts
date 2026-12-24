@@ -1365,6 +1365,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/slots/closures/{date}/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SlotsAdminController_dayOrders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/slots/closures/{date}": {
         parameters: {
             query?: never;
@@ -5631,6 +5647,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ClosedDayDto"];
+                };
+            };
+        };
+    };
+    SlotsAdminController_dayOrders: {
+        parameters: {
+            query?: {
+                shop?: components["schemas"]["Shop"];
+            };
+            header?: never;
+            path: {
+                date: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClosedDayOrderDto"][];
                 };
             };
         };

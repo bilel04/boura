@@ -5,7 +5,7 @@ import { Public } from '../auth/decorators/public.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { Role } from '../users/entities/user.entity';
 import { AvailabilityQueryDto, CloseDayDto, CreateSlotDto, DATE_PATTERN, SetSlotDayDto, SlotRangeDto, UpdateSlotDto } from './dto/slot.dto';
-import { AvailableSlotDto, CalendarDayDto, ClosedDayDto, SlotDto, WeekSlotDto } from './dto/slot.response.dto';
+import { AvailableSlotDto, CalendarDayDto, ClosedDayDto, ClosedDayOrderDto, SlotDto, WeekSlotDto } from './dto/slot.response.dto';
 import { DatePipe } from './date.pipe';
 import { SlotsService } from './slots.service';
 
@@ -55,6 +55,17 @@ export class SlotsAdminController {
   @ApiCreatedResponse({ type: ClosedDayDto })
   closeDay(@Body() dto: CloseDayDto): Promise<ClosedDayDto> {
     return this.slots.closeDay(dto.date, dto.note, dto.shop);
+  }
+
+  /** Ce qu'il faut voir avant de fermer un jour, et tant qu'il reste fermé. */
+  @Get('closures/:date/orders')
+  @ApiOkResponse({ type: [ClosedDayOrderDto] })
+  @ApiQuery({ name: 'shop', enum: Shop, enumName: 'Shop', required: false })
+  dayOrders(
+    @Param('date', new DatePipe(DATE_PATTERN)) date: string,
+    @Query('shop', new ParseEnumPipe(Shop, { optional: true })) shop?: Shop,
+  ): Promise<ClosedDayOrderDto[]> {
+    return this.slots.dayOrders(date, shop);
   }
 
   @Delete('closures/:date')

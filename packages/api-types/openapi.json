@@ -3822,6 +3822,47 @@
         ]
       }
     },
+    "/api/admin/slots/closures/{date}/orders": {
+      "get": {
+        "operationId": "SlotsAdminController_dayOrders",
+        "parameters": [
+          {
+            "name": "date",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "shop",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/Shop"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ClosedDayOrderDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "SlotsAdmin"
+        ]
+      }
+    },
     "/api/admin/slots/closures/{date}": {
       "delete": {
         "operationId": "SlotsAdminController_reopenDay",

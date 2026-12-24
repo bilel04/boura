@@ -683,7 +683,7 @@ try {
     await dialog.getByLabel("Nom complet").fill(order.customerName);
     await dialog.getByRole("textbox", { name: "Téléphone", exact: true }).fill(order.customerPhone);
     const delivery = scenario === "avec acompte";
-    const originGroup = dialog.getByRole("group", { name: "Origine de la commande" });
+    const originGroup = dialog.getByRole("group", { name: "Origine", exact: true });
     await expect(originGroup.getByRole("radio", { name: "Téléphone", exact: true })).toBeChecked();
     if (delivery) {
       const email = dialog.getByRole("textbox", { name: "E-mail (facultatif)" });
@@ -698,36 +698,43 @@ try {
     await dialog.getByRole("button", { name: "Continuer" }).click();
     await expect(dialog.getByRole("heading", { name: "Date et livraison" })).toBeFocused();
     if (delivery) {
-      await dialog.getByLabel("Zone de livraison").selectOption("Houmt Souk");
+      await dialog.getByRole("group", { name: "Zone", exact: true }).getByText("Houmt Souk · 5,000", { exact: true }).click();
       await expect(dialog.locator("aside")).toContainText("Houmt Souk · 5,000 TND");
     } else {
       const mode = dialog.getByRole("group", { name: "Mode de remise" });
-      await mode.getByText("Retrait en magasin", { exact: true }).click();
-      await expect(mode.getByRole("radio", { name: "Retrait en magasin" })).toBeChecked();
+      await mode.getByText("Retrait en boutique", { exact: true }).click();
+      await expect(mode.getByRole("radio", { name: "Retrait en boutique" })).toBeChecked();
     }
+    // Aujourd’hui, les deux jours suivants par leur nom, puis « Autre date »
     const dates = dialog.getByRole("group", { name: "Date", exact: true });
-    await dates.getByText("Demain", { exact: true }).click();
+    await expect(dates.getByRole("radio")).toHaveCount(4);
+    const nextDay = dates.locator("label").nth(1);
+    await nextDay.click();
+    await dates.getByText("Autre date", { exact: true }).click();
     const dateField = dialog.getByLabel("Date prévue");
+    await expect(dateField).toBeFocused();
     const tomorrow = await dateField.inputValue();
     expect(tomorrow).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     const customDate = scenario === "échec acompte";
+    let chosenDate = tomorrow;
     if (customDate) {
-      await dates.getByText("Autre date", { exact: true }).click();
-      await expect(dateField).toBeFocused();
       const nextDate = new Date(tomorrow);
       nextDate.setUTCDate(nextDate.getUTCDate() + 1);
-      await dateField.fill(nextDate.toISOString().slice(0, 10));
+      chosenDate = nextDate.toISOString().slice(0, 10);
+      await dateField.fill(chosenDate);
+    } else {
+      await nextDay.click();
+      await expect(dateField).toHaveCount(0);
     }
-    const chosenDate = await dateField.inputValue();
     if (delivery) await capture(page, "reservation-livraison-mobile.png");
     await dialog.getByRole("button", { name: "Continuer" }).click();
     await dialog.getByRole("button", { name: "Retour" }).click();
-    await expect(dateField).toHaveValue(chosenDate);
-    await expect(dates.getByRole("radio", { name: customDate ? "Autre date" : "Demain", exact: true })).toBeChecked();
+    if (customDate) await expect(dateField).toHaveValue(chosenDate);
+    await expect(dates.getByRole("radio").nth(customDate ? 3 : 1)).toBeChecked();
     await dialog.getByRole("button", { name: "Continuer" }).click();
     if (scenario !== "sans acompte") {
-      await dialog.getByText("Enregistrer un acompte", { exact: true }).click();
-      await expect(dialog.getByRole("checkbox", { name: "Enregistrer un acompte", exact: true })).toBeChecked();
+      await dialog.getByText("Encaisser un acompte", { exact: true }).click();
+      await expect(dialog.getByRole("checkbox", { name: "Encaisser un acompte", exact: true })).toBeChecked();
       const amount = dialog.getByLabel("Montant (TND)");
       await amount.fill("50.120");
       const methods = dialog.getByRole("group", { name: "Moyen de paiement" });
@@ -784,8 +791,8 @@ try {
   await retryDialog.getByLabel("Nom complet").fill(order.customerName);
   await retryDialog.getByRole("textbox", { name: "Téléphone", exact: true }).fill(order.customerPhone);
   await retryDialog.getByRole("button", { name: "Continuer" }).click();
-  await retryDialog.getByRole("group", { name: "Mode de remise" }).getByText("Retrait en magasin", { exact: true }).click();
-  await retryDialog.getByRole("group", { name: "Date", exact: true }).getByText("Demain", { exact: true }).click();
+  await retryDialog.getByRole("group", { name: "Mode de remise" }).getByText("Retrait en boutique", { exact: true }).click();
+  await retryDialog.getByRole("group", { name: "Date", exact: true }).locator("label").nth(1).click();
   await retryDialog.getByRole("button", { name: "Continuer" }).click();
   const draftCount = drafts.length;
   draftFailures.push("rejected", "network");
@@ -794,7 +801,7 @@ try {
   await expect(retryDialog.getByRole("alert")).toHaveText("Date de livraison indisponible");
   await expect(createReservation).toBeEnabled();
   await createReservation.click();
-  await expect(retryDialog.getByRole("alert")).toContainText("Vérifiez la liste des commandes");
+  await expect(retryDialog.getByRole("alert")).toContainText("La réservation existe peut-être déjà");
   await expect(createReservation).toHaveCount(0);
   await expect(retryDialog.getByRole("button", { name: "Retour", exact: true })).toHaveCount(0);
   await retryDialog.getByRole("button", { name: "Vérifier dans les commandes" }).click();
@@ -1760,7 +1767,7 @@ try {
 
   await menu.tap();
   await navigation.getByRole("link", { name: "Réglages" }).tap();
-  const settingsError = page.getByRole("heading", { name: "Chargement impossible" });
+  const settingsError = page.getByRole("heading", { name: "Impossible de charger les réglages" });
   await expect(settingsError).toBeVisible({ timeout: 15_000 });
   failShopLoad = false;
   await page.getByRole("button", { name: "Réessayer", exact: true }).click();
@@ -1768,6 +1775,11 @@ try {
   const calculationWindow = page.getByLabel("Fenêtre de calcul (jours)");
   const shopEmail = page.getByLabel("E-mail", { exact: true });
   const saveSettings = page.getByRole("button", { name: "Enregistrer les réglages" });
+  // Sections repliées, résumé visible : on ouvre celles du parcours
+  await expect(announcement).toBeHidden();
+  for (const title of [/^Livraison Limite 14 h · préparation 3 h/, /^Boutique \+216/, /^Catalogue Nouveau : 30 jours/]) {
+    await page.getByRole("button", { name: title }).click();
+  }
   await expect(announcement).toHaveValue("Boura 2 ouvre fin décembre.");
   await expect(saveSettings).toBeDisabled();
   const saveVisibleVertically = () => saveSettings.evaluate(button => {
@@ -1779,8 +1791,9 @@ try {
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
   await expect.poll(saveVisibleVertically).toBe(true);
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const lastSection = page.getByRole("button", { name: /^E-mails non envoyés/ });
   await expect.poll(async () => {
-    const fieldBottom = await announcement.evaluate(field => field.getBoundingClientRect().bottom);
+    const fieldBottom = await lastSection.evaluate(field => field.getBoundingClientRect().bottom);
     const barTop = await saveSettings.evaluate(button => button.parentElement.getBoundingClientRect().top);
     return fieldBottom <= barTop;
   }).toBe(true);
@@ -1789,7 +1802,10 @@ try {
   await shopEmail.fill("incomplet");
   await expect(calculationWindow).toHaveAttribute("aria-invalid", "true");
   await expect(shopEmail).toHaveAttribute("aria-invalid", "true");
-  await expect(saveSettings).toBeDisabled();
+  await saveSettings.click();
+  await expect(page.getByRole("alert").filter({ hasText: "Rien n’a été enregistré. Corrigez 2 champs." })).toBeVisible();
+  await expect(shopEmail).toBeFocused();
+  expect(shopWrites).toHaveLength(0);
   await calculationWindow.fill("90");
   await shopEmail.fill("contact@example.test");
 
@@ -1814,6 +1830,7 @@ try {
   await capture(page, "reglages-tablette.png", true);
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.evaluate(() => window.scrollTo(0, 0));
+  await page.getByRole("navigation", { name: "Sections des réglages" }).getByRole("button", { name: "Catalogue" }).click();
   const settingsHeading = page.getByRole("heading", { name: "Réglages", exact: true });
   await expect.poll(async () => {
     const title = await settingsHeading.boundingBox();
@@ -2016,6 +2033,293 @@ try {
   await expect(ended).toBeHidden();
   expect(restored).toEqual([expect.objectContaining({ isActive: true, accessEndsOn: null })]);
   await manager.close();
+  }
+
+  // ── C12 : créneaux, zones, réservation et réglages ──
+  {
+    const admin = await openPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
+    const writes = [];
+    let closed = false;
+    // Pannes et lenteurs commandées par les contrôles de revue
+    const faults = { calendarDelay: 0, refuseDay: false, onlyEvening: false, failJobs: false };
+    let refusals = 0;
+    const pause = delay => new Promise(resolve => setTimeout(resolve, delay));
+    const week = [
+      { id: "am", shop: "MIDOUN", weekday: 1, startTime: "09:00", endTime: "12:00", capacity: 5, allowsDelivery: true, allowsPickup: true, isActive: true },
+    ];
+    const capacities = { am: 5, noon: 5, pm: 2 };
+    const zones = [
+      { id: "midoun", name: "Midoun", price: 7, isActive: true, shop: "MIDOUN" },
+      { id: "ajim", name: "Ajim", price: 12, isActive: true, shop: "MIDOUN" },
+    ];
+    const dayOrders = [
+      { shop: "MIDOUN", id: "o1", orderNumber: "BOU-C12-0001", customerName: "Amal Démo", customerPhone: "+21620000001", startTime: "09:00" },
+      { shop: "MIDOUN", id: "o2", orderNumber: "BOU-C12-0002", customerName: "Sonia Démo", customerPhone: "+21620000002", startTime: null },
+    ];
+    let jobs = [{ id: "job", type: "EMAIL", reference: "Confirmation · n° C12", lastError: "Adresse refusée par le serveur", createdAt: "2026-12-09T10:00:00Z", failedAt: "2026-12-09T11:00:00Z" }];
+    let payment = { beneficiary: "", rib: "" };
+    await admin.route("**/fixture-api/**", async route => {
+      const { pathname, searchParams } = new URL(route.request().url());
+      const method = route.request().method();
+      const path = pathname.slice(pathname.indexOf("/fixture-api") + "/fixture-api".length);
+      const body = method === "GET" || method === "DELETE" ? undefined : route.request().postDataJSON();
+      if (method !== "GET") writes.push({ method, path, body });
+      if (path === "/admin/slots/calendar") {
+        const slot = (slotId, startTime, endTime, taken) => ({
+          slotId, shop: "MIDOUN", startTime, endTime, taken, capacity: capacities[slotId],
+          allowsDelivery: true, allowsPickup: true, exception: capacities[slotId] !== (slotId === "pm" ? 2 : 5), note: slotId === "am" ? "Mariage" : null,
+        });
+        const slots = closed ? [] : [
+          slot("am", "09:00", "12:00", 2), slot("noon", "14:00", "18:00", 5), slot("pm", "18:00", "21:00", 3),
+        ].filter(({ slotId }) => !faults.onlyEvening || slotId === "pm");
+        const json = [{ date: searchParams.get("from"), closed, slots }];
+        if (faults.calendarDelay) await pause(faults.calendarDelay);
+        return route.fulfill({ json }).catch(() => {});
+      }
+      if (/^\/admin\/slots\/closures\/[\d-]+\/orders$/.test(path)) return route.fulfill({ json: dayOrders });
+      if (path === "/admin/slots/closures") {
+        closed = true;
+        return route.fulfill({ status: 201, json: { date: body.date, orders: dayOrders } });
+      }
+      if (/^\/admin\/slots\/closures\/[\d-]+$/.test(path)) {
+        closed = false;
+        return route.fulfill({ status: 204 });
+      }
+      const override = path.match(/^\/admin\/slots\/(\w+)\/days\//);
+      if (override) {
+        if (faults.refuseDay) {
+          await pause(600);
+          return route.fulfill({ status: 400, json: { message: `Refus de test ${++refusals}` } });
+        }
+        capacities[override[1]] = body.capacity ?? (override[1] === "pm" ? 2 : 5);
+        return route.fulfill({ json: {} });
+      }
+      if (path === "/admin/slots") return route.fulfill({ json: week });
+      if (path === "/admin/slots/am") {
+        Object.assign(week[0], body);
+        return route.fulfill({ json: week[0] });
+      }
+      if (path === "/admin/delivery-zones" || (path === "/delivery-zones" && method === "GET")) return route.fulfill({ json: zones });
+      if (path === "/delivery-zones") return route.fulfill({ status: 409, json: { message: "Une zone avec le nom \"Midoun\" existe déjà" } });
+      if (path === "/delivery-zones/ajim") {
+        Object.assign(zones[1], body);
+        return route.fulfill({ json: zones[1] });
+      }
+      if (path === "/admin/orders") return route.fulfill({ json: { data: [], total: 0, page: 1, limit: 10 } });
+      if (path === "/admin/shop-info") return route.fulfill({ json: { ...shopInfo, houmtSoukActive: "false" } });
+      if (path === "/admin/settings") return route.fulfill({ json: adminSettings });
+      if (path === "/admin/payment-details") {
+        if (body) payment = { ...payment, ...body };
+        return route.fulfill({ json: payment });
+      }
+      if (path === "/admin/jobs/job/retry") {
+        jobs = [];
+        return route.fulfill({ status: 201, json: {} });
+      }
+      if (path === "/admin/jobs/failed") {
+        return faults.failJobs ? route.fulfill({ status: 500, json: { message: "Panne" } }) : route.fulfill({ json: jobs });
+      }
+      if (path === "/admin/notifications/count") return route.fulfill({ json: 0 });
+      return route.fulfill({ json: [] });
+    });
+    const adminAuth = fakeAuth();
+    await admin.route("**/fixture-api/auth/**", adminAuth);
+    await admin.goto(origin + "/login");
+    await admin.getByLabel("E-mail", { exact: true }).fill("admin@example.test");
+    await admin.getByLabel("Mot de passe", { exact: true }).fill("Password-123!");
+    await admin.getByRole("button", { name: "Se connecter" }).click();
+    await admin.waitForURL("**/dashboard");
+    const noSideways = () => expect.poll(() => admin.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    const written = () => writes.filter(({ path }) => !path.startsWith("/auth"));
+
+    // A4 · un jour : jauges, un appui enregistre, la liste avant de fermer
+    await admin.goto(origin + "/slots");
+    const morning = admin.getByRole("listitem", { name: "9 h – 12 h" });
+    await expect(morning).toContainText("2 pris sur 5");
+    await expect(morning.getByRole("meter", { name: "Places prises" })).toHaveAttribute("aria-valuenow", "2");
+    await expect(admin.getByRole("listitem", { name: "14 h – 18 h" })).toContainText("Complet");
+    await expect(admin.getByRole("listitem", { name: "18 h – 21 h" })).toContainText("Dépassé");
+    const more = morning.getByRole("button", { name: "Plus de places, 9 h – 12 h" });
+    await more.focus();
+    await admin.keyboard.press("Enter");
+    await expect(morning).toContainText("2 pris sur 6");
+    await expect(more).toBeFocused();
+    // La note du jour ne se perd pas en changeant la capacité
+    expect(written().at(-1)).toMatchObject({ method: "PUT", body: { capacity: 6, note: "Mariage" } });
+    await noSideways();
+    await capture(admin, "c12-creneaux-jour.png", true);
+    // Un refus s’affiche sans attendre la relecture, même si elle traîne
+    faults.refuseDay = true;
+    faults.calendarDelay = 8_000;
+    await more.click();
+    await expect(admin.getByText("Refus de test 1")).toBeVisible({ timeout: 3_000 });
+    // Et il s’affiche encore si l’on a changé de jour avant la réponse
+    faults.calendarDelay = 0;
+    await admin.reload();
+    await more.click();
+    await admin.getByRole("button", { name: "Jour suivant" }).click();
+    await expect(admin.getByText("Refus de test 2")).toBeVisible();
+    faults.refuseDay = false;
+    await admin.getByRole("button", { name: "Jour précédent" }).click();
+    await expect(morning).toBeVisible();
+    const count = written().length;
+    await admin.getByRole("button", { name: /^Fermer le / }).click();
+    const closing = admin.getByRole("dialog", { name: /^Fermer le / });
+    await expect(closing).toContainText("2 commandes sont déjà prises ; elles ne sont pas annulées et personne n’est prévenu.");
+    await expect(closing.getByRole("list", { name: "Commandes du jour" })).toContainText("9 h · Amal Démo");
+    expect(written()).toHaveLength(count);
+    await closing.getByLabel("Raison (facultatif)").fill("Inventaire");
+    await capture(admin, "c12-fermer-journee.png");
+    await closing.getByRole("button", { name: "Fermer la journée" }).click();
+    const closedDay = admin.getByRole("region", { name: "Journée fermée" });
+    await expect(closedDay).toContainText("Journée fermée. 2 commandes à prévenir ou déplacer.");
+    expect(written().at(-1)).toMatchObject({ method: "POST", path: "/admin/slots/closures", body: { shop: "MIDOUN", note: "Inventaire" } });
+    await expect(closedDay.getByRole("link", { name: "Appeler · Amal Démo" })).toHaveAttribute("href", "tel:+21620000001");
+    await expect(closedDay.getByRole("link", { name: "Déplacer · Amal Démo" })).toHaveAttribute("href", "/orders/o1");
+    await closedDay.getByRole("button", { name: "Rouvrir la journée" }).click();
+    await expect(morning).toBeVisible();
+
+    // A4 · semaine type
+    await admin.getByRole("button", { name: "Semaine type", exact: true }).click();
+    await expect(admin.getByRole("heading", { name: "Chaque lundi" })).toBeVisible();
+    const card = admin.getByRole("form", { name: "Créneau 9 h – 12 h" });
+    await expect(card.getByRole("button", { name: "Enregistrer ce créneau" })).toHaveCount(0);
+    await card.getByRole("switch", { name: "Créneau 9 h – 12 h actif" }).click();
+    await card.getByRole("button", { name: "Enregistrer ce créneau" }).click();
+    await expect(card.getByRole("button", { name: "Enregistrer ce créneau" })).toHaveCount(0);
+    expect(written().at(-1)).toEqual({ method: "PATCH", path: "/admin/slots/am", body: { isActive: false } });
+    await admin.getByRole("button", { name: "Ajouter un créneau" }).click();
+    const added = admin.getByRole("form", { name: "Nouveau créneau · lundi" });
+    await added.getByLabel("Fin").fill("17:00");
+    await expect(added.getByRole("alert")).toHaveText("La fin doit suivre le début");
+    await noSideways();
+    await capture(admin, "c12-semaine-type.png", true);
+    // Changer de jour ou de vue ne perd pas une saisie
+    await card.getByRole("button", { name: "Plus de places, 9 h – 12 h" }).click();
+    const unsaved = admin.getByRole("status").filter({ hasText: "Non enregistré : lundi." });
+    await admin.getByRole("button", { name: "Mar", exact: true }).click();
+    await expect(unsaved).toBeVisible();
+    await admin.getByRole("button", { name: "Un jour", exact: true }).click();
+    await admin.getByRole("button", { name: "Semaine type", exact: true }).click();
+    await admin.getByRole("button", { name: "Lun", exact: true }).click();
+    await card.getByRole("button", { name: "Enregistrer ce créneau" }).click();
+    await expect(unsaved).toHaveCount(0);
+    expect(written().at(-1)).toEqual({ method: "PATCH", path: "/admin/slots/am", body: { capacity: 6 } });
+
+    // A5 · zones : lecture, volet, désactivation confirmée
+    await admin.goto(origin + "/zones");
+    await expect(admin.getByRole("row").filter({ hasText: "Ajim" })).toContainText("12,000 TND");
+    await noSideways();
+    await capture(admin, "c12-zones.png", true);
+    await admin.getByRole("button", { name: "Ajouter une zone" }).click();
+    const creation = admin.getByRole("dialog", { name: "Nouvelle zone" });
+    await creation.getByRole("button", { name: "Ajouter la zone" }).click();
+    await expect(creation.getByRole("alert").filter({ hasText: "Indiquez les frais, 0 si gratuit" })).toBeVisible();
+    await creation.getByLabel("Nom").fill("midoun");
+    await creation.getByLabel("Frais (TND)").fill("7,500");
+    await creation.getByRole("button", { name: "Ajouter la zone" }).click();
+    await expect(creation.getByRole("alert")).toHaveText("Une zone porte déjà ce nom");
+    await admin.keyboard.press("Escape");
+    await expect(creation).toBeHidden();
+    await admin.getByRole("button", { name: "Modifier · Ajim" }).click();
+    const edition = admin.getByRole("dialog", { name: "Modifier la zone" });
+    await edition.getByRole("switch", { name: "Proposée sur le site" }).click();
+    const beforeZone = written().length;
+    await edition.getByRole("button", { name: "Enregistrer" }).click();
+    const confirmation = admin.getByRole("alertdialog", { name: "Désactiver Ajim ?" });
+    await expect(confirmation).toContainText("Les commandes déjà prises ne changent pas.");
+    expect(written()).toHaveLength(beforeZone);
+    await confirmation.getByRole("button", { name: "Désactiver" }).click();
+    await expect(admin.getByRole("row").filter({ hasText: "Ajim" })).toContainText("Désactivée");
+    expect(written().at(-1)).toMatchObject({ path: "/delivery-zones/ajim", body: { isActive: false, price: 12 } });
+
+    // A6 · le dépassement n’est proposé que sur un créneau complet
+    await admin.goto(origin + "/orders");
+    await admin.getByRole("group", { name: "Créer une commande" }).getByRole("button", { name: "Réservation" }).click();
+    const reservationSheet = admin.getByRole("dialog", { name: "Nouvelle réservation" });
+    await reservationSheet.getByLabel("Nom complet").fill("Amal Démo");
+    await reservationSheet.getByRole("textbox", { name: "Téléphone", exact: true }).fill("+21620000001");
+    await reservationSheet.getByRole("button", { name: "Continuer" }).click();
+    await reservationSheet.getByRole("group", { name: "Mode de remise" }).getByText("Retrait en boutique", { exact: true }).click();
+    // Tant que le jour n’est pas lu, on n’avance pas
+    faults.calendarDelay = 1_500;
+    await reservationSheet.getByRole("group", { name: "Date", exact: true }).locator("label").nth(1).click();
+    await expect(reservationSheet.getByRole("button", { name: "Continuer" })).toBeDisabled({ timeout: 1_000 });
+    await expect(reservationSheet.getByRole("button", { name: "Continuer" })).toBeEnabled();
+    faults.calendarDelay = 0;
+    const slotCards = reservationSheet.getByRole("group", { name: "Créneau" });
+    const overbook = reservationSheet.getByRole("checkbox", { name: "Dépasser la capacité (gérant)" });
+    await slotCards.getByText("9 h – 12 h", { exact: true }).click();
+    await expect(overbook).toHaveCount(0);
+    await slotCards.getByText("14 h – 18 h", { exact: true }).click();
+    await expect(reservationSheet.getByText("Ce créneau est complet.")).toBeVisible();
+    const next = reservationSheet.getByRole("button", { name: "Continuer" });
+    await expect(next).toBeDisabled();
+    await capture(admin, "c12-creneau-complet.png");
+    await overbook.check();
+    await expect(next).toBeEnabled();
+    // Coché pour un jour, il ne vaut pas pour un autre
+    await reservationSheet.getByRole("group", { name: "Date", exact: true }).locator("label").nth(0).click();
+    await expect(overbook).not.toBeChecked();
+    await expect(next).toBeDisabled();
+    closed = true;
+    await reservationSheet.getByRole("group", { name: "Date", exact: true }).locator("label").nth(2).click();
+    await expect(reservationSheet.getByText("Journée fermée. Choisissez une autre date.")).toBeVisible();
+    await expect(next).toBeDisabled();
+    closed = false;
+    // Un créneau retiré par le changement de jour se signale
+    await reservationSheet.getByRole("group", { name: "Date", exact: true }).locator("label").nth(0).click();
+    await slotCards.getByText("9 h – 12 h", { exact: true }).click();
+    faults.onlyEvening = true;
+    await reservationSheet.getByRole("group", { name: "Date", exact: true }).locator("label").nth(1).click();
+    await expect(reservationSheet.getByText("Le créneau choisi n’est pas proposé", { exact: false })).toBeVisible();
+    faults.onlyEvening = false;
+
+    // Une liste illisible ne s’annonce pas « sans échec »
+    faults.failJobs = true;
+    await admin.goto(origin + "/settings");
+    await expect(admin.getByRole("button", { name: /^E-mails non envoyés Liste indisponible/ })).toBeVisible({ timeout: 20_000 });
+    faults.failJobs = false;
+
+    // A9 · e-mails en échec en tête, un seul bouton pour toute la page
+    await admin.goto(origin + "/settings");
+    await expect(admin.getByRole("alert").filter({ hasText: "1 e-mail non envoyé" })).toBeVisible();
+    await admin.getByRole("button", { name: /^Paiement d’avance Sans bénéficiaire · sans RIB/ }).click();
+    await admin.getByLabel("Bénéficiaire").fill("Boura Démo");
+    await admin.getByRole("button", { name: /^Livraison Limite/ }).click();
+    await admin.getByLabel("Heures de préparation").fill("80");
+    await expect(admin.getByRole("status").filter({ hasText: "2 modifications non enregistrées" })).toBeVisible();
+    const save = admin.getByRole("button", { name: "Enregistrer les réglages" });
+    const beforeSave = written().length;
+    await save.click();
+    await expect(admin.getByRole("alert").filter({ hasText: "Rien n’a été enregistré. Corrigez 1 champ." })).toBeVisible();
+    await expect(admin.getByText("Entre 0 et 72", { exact: true })).toBeVisible();
+    await expect(admin.getByLabel("Heures de préparation")).toBeFocused();
+    expect(written()).toHaveLength(beforeSave);
+    await capture(admin, "c12-reglages-refus.png");
+    await admin.getByLabel("Heures de préparation").fill("4");
+    await save.click();
+    await expect(admin.getByText("Réglages enregistrés.", { exact: true })).toBeVisible();
+    expect(written().slice(beforeSave).map(({ path, body }) => [path, body]).sort()).toEqual([
+      ["/admin/payment-details", { beneficiary: "Boura Démo" }],
+      ["/admin/settings", { prepHours: 4 }],
+    ]);
+    await admin.getByRole("button", { name: "Voir les e-mails" }).click();
+    await noSideways();
+    await capture(admin, "c12-reglages.png", true);
+    await admin.getByRole("button", { name: "Relancer · Confirmation · n° C12" }).click();
+    await expect(admin.getByText("Tous les e-mails sont partis")).toBeVisible();
+    // Sur ordinateur, le focus va au champ fautif de la section affichée
+    await admin.setViewportSize({ width: 1440, height: 1000 });
+    const sectionsNav = admin.getByRole("navigation", { name: "Sections des réglages" });
+    await sectionsNav.getByRole("button", { name: "Boutique" }).click();
+    const email = admin.getByLabel("E-mail", { exact: true });
+    await email.fill("incomplet");
+    await sectionsNav.getByRole("button", { name: "Catalogue" }).click();
+    await admin.getByLabel("Fenêtre de calcul (jours)").fill("0");
+    await save.click();
+    await expect(email).toBeFocused();
+    await admin.close();
   }
 
   expect(cspViolations).toEqual([]);
