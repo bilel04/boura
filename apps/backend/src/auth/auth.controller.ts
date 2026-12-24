@@ -24,6 +24,7 @@ import { AuthResponseDto } from './dto/auth-response.dto';
 import { Public } from './decorators/public.decorator';
 import { CurrentUser } from './decorators/current-user.decorator';
 import { User } from '../users/entities/user.entity';
+import { AllowPendingPassword } from './decorators/allow-pending-password.decorator';
 import { AnyAuthenticated } from './decorators/any-authenticated.decorator';
 import { ApiOkResponse } from '@nestjs/swagger';
 import { MessageDto } from '../common/dto/common.response.dto';
@@ -66,6 +67,7 @@ export class AuthController {
 
   @Get('me')
   @AnyAuthenticated()
+  @AllowPendingPassword()
   @ApiOkResponse({ type: UserDto })
   async getMe(@CurrentUser() user: User): Promise<User> {
     return this.authService.getMe(user.id);
@@ -73,6 +75,7 @@ export class AuthController {
 
   @Post('logout')
   @AnyAuthenticated()
+  @AllowPendingPassword()
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({ type: MessageDto })
   async logout(
@@ -86,6 +89,7 @@ export class AuthController {
 
   @Patch('change-password')
   @AnyAuthenticated()
+  @AllowPendingPassword()
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({ type: MessageDto })
   async changePassword(

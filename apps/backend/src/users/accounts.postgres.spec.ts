@@ -119,6 +119,44 @@ const NEW_PASSWORD = 'Autre-Motdepasse-2!';
     }
   });
 
+  it('ne se laisse pas contourner par un identifiant écrit en majuscules', async () => {
+    const me = await account();
+    const upper = me.id.toUpperCase();
+
+    expect((await call('DELETE', `/admin/users/${upper}`, me.cookie)).status).toBe(403);
+    expect((await call('PATCH', `/admin/users/${upper}`, me.cookie, { isActive: false })).status).toBe(403);
+    expect((await call('PATCH', `/admin/users/${upper}`, me.cookie, { role: 'FLEURISTE' })).status).toBe(403);
+    expect(await activeAdmins()).toBe(1);
+  });
+
+  it('bloque l’API tant que le mot de passe imposé n’est pas remplacé', async () => {
+    const me = await account();
+    await db.query('UPDATE users SET must_change_password = true WHERE id = $1', [me.id]);
+    const change = (newPassword: string) =>
+      call('PATCH', '/auth/change-password', me.cookie, { currentPassword: PASSWORD, newPassword });
+
+    expect((await call('GET', '/admin/users', me.cookie)).status).toBe(403);
+    expect((await call('GET', '/auth/me', me.cookie)).status).toBe(200);
+    for (const weak of ['Court-1!', 'douzecaracteres', PASSWORD]) {
+      expect((await change(weak)).status).toBe(400);
+    }
+    expect((await call('GET', '/admin/users', me.cookie)).status).toBe(403);
+  });
+
+  it('rouvre l’API après un changement de mot de passe conforme', async () => {
+    const me = await account();
+    await db.query('UPDATE users SET must_change_password = true WHERE id = $1', [me.id]);
+    const response = await fetch(`${base}/api/auth/change-password`, {
+      method: 'PATCH',
+      headers: { origin: ADMIN_URL, cookie: me.cookie, 'content-type': 'application/json' },
+      body: JSON.stringify({ currentPassword: PASSWORD, newPassword: NEW_PASSWORD }),
+    });
+    const [cookie] = (response.headers.get('set-cookie') ?? '').split(';');
+
+    expect(response.status).toBe(200);
+    expect((await call('GET', '/admin/users', cookie)).status).toBe(200);
+  });
+
   it('impose la règle des 12 caractères et le changement à la connexion suivante', async () => {
     const me = await account();
     const other = await account('FLEURISTE');

@@ -15,7 +15,7 @@ const TOUCH_AFTER_MS = 5 * 60 * 1000;
 export interface ActiveSession {
   id: string;
   expiresAt: Date;
-  user: { id: string; email: string; role: Role };
+  user: { id: string; email: string; role: Role; mustChangePassword: boolean };
 }
 
 /** Sessions fermées : une seule, ou toutes celles d'un compte. */
@@ -117,5 +117,5 @@ export class SessionsService {
 }
 
 function toActive({ id, expiresAt, user }: Session): ActiveSession {
-  return { id, expiresAt, user: { id: user.id, email: user.email, role: user.role } };
+  return { id, expiresAt, user: { id: user.id, email: user.email, role: user.role, mustChangePassword: user.mustChangePassword } };
 }

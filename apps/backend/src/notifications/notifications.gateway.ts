@@ -75,7 +75,7 @@ export class NotificationsGateway
     }
     const token = readSessionToken(cookie);
     const session = token ? await this.sessions.resolve(token) : null;
-    if (session?.user.role !== Role.ADMIN) throw new Error('Accès refusé');
+    if (session?.user.role !== Role.ADMIN || session.user.mustChangePassword) throw new Error('Accès refusé');
     this.disconnectAt(client, session.expiresAt.getTime());
     return { adminId: session.user.id, sessionId: session.id };
   }
