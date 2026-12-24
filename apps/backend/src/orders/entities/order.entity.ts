@@ -1,3 +1,4 @@
+import { Shop } from '../../common/shop';
 import { Index,
   Unique,
   Entity,
@@ -141,6 +142,10 @@ export class Order {
   deliveryTime?: string;
 
   /** Créneau réservé. Les heures sont copiées : modifier la semaine type ne change pas une promesse. */
+  /** L'atelier qui prépare : la boutique du créneau, ou de la zone à défaut. */
+  @Column({ type: 'varchar', length: 20, default: Shop.MIDOUN })
+  shop!: Shop;
+
   @Column({ type: 'uuid', name: 'slot_id', nullable: true })
   slotId?: string | null;
 

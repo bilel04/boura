@@ -1,4 +1,10 @@
+import { Shop } from '../../common/shop';
+import { ApiProperty } from '@nestjs/swagger';
+
 export class RefundDto {
+  @ApiProperty({ enum: Shop, enumName: 'Shop' })
+  shop!: Shop;
+
   id!: string;
   orderId!: string;
   amount!: number;

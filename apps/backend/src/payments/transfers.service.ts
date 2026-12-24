@@ -103,7 +103,7 @@ export class TransfersService {
       const order = await this.lock(manager, orderId);
       const transfer = await this.pending(manager, orderId, transferId);
       const payment = await this.payments.collectTransfer(
-        manager, order, Math.round(dto.amount * 100), METHODS[transfer.service], userId,
+        manager, order, Math.round(dto.amount * 100), METHODS[transfer.service], userId, dto.shop,
       );
       await manager.update(MoneyTransfer, transfer.id, {
         status: TransferStatus.COLLECTED, paymentId: payment.id, reference: masked(transfer.reference),

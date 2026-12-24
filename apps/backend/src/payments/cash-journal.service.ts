@@ -1,3 +1,4 @@
+import { SHOPS } from '../common/shop';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -124,6 +125,7 @@ export class CashJournalService {
         paymentHistory: orderPayments.map((p) => ({
           id: p.id,
           amount: p.amount - (p.discountAmount ?? 0),
+          shop: p.shop,
           paymentMethod: p.paymentMethod,
           paymentType: p.paymentType,
           paymentStatus: p.paymentStatus,
@@ -161,7 +163,19 @@ export class CashJournalService {
       .filter((payment) => CASH_METHODS.includes(payment.paymentMethod))
       .reduce((sum, p) => sum + Math.round(p.amount * 100) - Math.round((p.discountAmount ?? 0) * 100), 0);
 
+    const cashBoxes = SHOPS.map((shop) => {
+      const cashIn = payments
+        .filter((payment) => payment.shop === shop && CASH_METHODS.includes(payment.paymentMethod))
+        .reduce((sum, p) => sum + Math.round(p.amount * 100) - Math.round((p.discountAmount ?? 0) * 100), 0);
+      const refunded = refunds
+        .filter((refund) => refund.shop === shop && !refund.voidedAt)
+        .reduce((sum, refund) => sum + Math.round(refund.amount * 100), 0);
+      // Une caisse peut finir négative : le remboursement sort parfois de l'autre boutique
+      return { shop, cashIn: cashIn / 100, refunded: refunded / 100, netCash: (cashIn - refunded) / 100 };
+    });
+
     const result: DailyPaymentsSummaryDto = {
+      cashBoxes,
       totalRefunded: refundedCents / 100,
       netCollected: (fullyPaid + partiallyPaid - refundedCents) / 100,
       netCash: (cashInCents - refundedCents) / 100,

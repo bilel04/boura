@@ -1,3 +1,4 @@
+import { Shop } from '../common/shop';
 import {
   BadRequestException,
   ConflictException,
@@ -25,6 +26,7 @@ import {
 } from './dto/order-payments.dto';
 
 export interface SalePayment {
+  shop: Shop;
   amountCents: number;
   /** Total encaissé sur la commande, ce reçu compris. */
   totalPaidCents: number;
@@ -35,6 +37,7 @@ export interface SalePayment {
 }
 
 export interface RefundEntry {
+  shop?: Shop;
   amountCents: number;
   reason: string;
   requestId: string;
@@ -131,6 +134,7 @@ export class PaymentsService {
         orderId,
         amount: dto.amount,
         discountAmount: dto.discountAmount ?? 0,
+        shop: dto.shop ?? order.shop,
         paymentMethod: dto.paymentMethod,
         paymentType: PaymentType.PAYMENT,
         paymentStatus,
@@ -206,6 +210,7 @@ export class PaymentsService {
         orderId,
         amount: dto.amount,
         discountAmount: 0,
+        shop: dto.shop ?? order.shop,
         paymentMethod: dto.paymentMethod ?? PaymentMethod.CASH,
         paymentType: PaymentType.DEPOSIT,
         paymentStatus: PaymentStatus.PARTIAL,
@@ -243,6 +248,7 @@ export class PaymentsService {
     if (sale.amountCents <= 0) return;
     await this.write(manager, {
       orderId,
+      shop: sale.shop,
       amount: sale.amountCents / 100,
       discountAmount: 0, // La remise de commande est déjà déduite du total.
       paymentMethod: sale.method ?? PaymentMethod.CASH,
@@ -260,12 +266,13 @@ export class PaymentsService {
    * est inscrit tel quel : trop ou sur une commande annulée, l'écart est à rendre.
    */
   async collectTransfer(
-    manager: EntityManager, order: Order, amountCents: number, method: PaymentMethod, userId: string,
+    manager: EntityManager, order: Order, amountCents: number, method: PaymentMethod, userId: string, shop?: Shop,
   ): Promise<OrderPayment> {
     const paidCents = cents(order.paidAmount) + amountCents;
     const status = paymentStatusFor(paidCents, cents(order.finalAmount));
     const payment = await this.write(manager, {
       orderId: order.id,
+      shop: shop ?? order.shop,
       amount: amountCents / 100,
       discountAmount: 0,
       paymentMethod: method,
@@ -318,6 +325,7 @@ export class PaymentsService {
         requestId: dto.requestId,
         createdBy: userId,
         closes: dto.closes,
+        shop: dto.shop,
       });
     });
   }
@@ -332,6 +340,7 @@ export class PaymentsService {
     }
     const refund = await manager.save(manager.create(OrderRefund, {
       orderId: order.id,
+      shop: entry.shop ?? order.shop,
       amount: entry.amountCents / 100,
       reason: entry.reason,
       handedTo: entry.handedTo || null,

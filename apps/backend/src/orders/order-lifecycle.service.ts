@@ -50,6 +50,7 @@ export class OrderLifecycleService {
           orderNumber: true,
           customerName: true,
           totalAmount: true,
+          shop: true,
           status: true,
           statusHistory: true,
           paidAmount: true,
@@ -117,6 +118,7 @@ export class OrderLifecycleService {
               requestId: randomUUID(),
               createdBy: userId,
               handedTo: updateStatusDto.refundHandedTo,
+              shop: updateStatusDto.refundShop,
               cancelling: true,
             });
           }

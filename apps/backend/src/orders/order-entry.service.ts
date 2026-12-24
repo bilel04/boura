@@ -1,3 +1,4 @@
+import { Shop } from '../common/shop';
 import {
   BadRequestException,
   ConflictException,
@@ -105,7 +106,7 @@ export class OrderEntryService {
         return manager.findOneOrFail(Order, { where: { id: previous.id }, relations: ['items'] });
       }
 
-      const deliveryPrice = await this.deliveryPriceFor(manager, createOrderDto);
+      const { price: deliveryPrice, shop: zoneShop } = await this.deliveryFor(manager, createOrderDto);
       const { lines, sameDayAllowed } = await buildWebOrderLines(
         manager, createOrderDto.items, createOrderDto.deliveryDate === shopDay() ? createOrderDto.deliveryDate : null,
       );
@@ -116,6 +117,8 @@ export class OrderEntryService {
           date: createOrderDto.deliveryDate,
           type: createOrderDto.deliveryType,
           quantity: quantityOf(createOrderDto.items),
+          // Une livraison se prépare dans la boutique de sa zone ; un retrait, dans celle du créneau
+          shop: zoneShop,
         },
         { web: true, sameDayAllowed, rules },
       );
@@ -197,7 +200,7 @@ export class OrderEntryService {
   async createDraft(dto: CreateDraftOrderDto, adminId: string): Promise<Order> {
     return this.dataSource.transaction(async (manager) => {
       // ─── 1. Prix de livraison ────────────────────────────────────────────────
-      const deliveryPrice = await this.deliveryPriceFor(manager, dto);
+      const { price: deliveryPrice, shop: zoneShop } = await this.deliveryFor(manager, dto);
 
       const slot = await this.bookForAdmin(manager, dto);
 
@@ -217,6 +220,7 @@ export class OrderEntryService {
       order.customerEmail = dto.customerEmail ?? '';
       order.customerPhone = dto.customerPhone;
       order.deliveryType = dto.deliveryType;
+      order.shop = dto.shop ?? zoneShop ?? Shop.MIDOUN;
       order.deliveryAddress = dto.deliveryAddress ?? '';
       Object.assign(order, giftFields(dto));
       order.deliveryDate = new Date(dto.deliveryDate);
@@ -265,7 +269,7 @@ export class OrderEntryService {
     const items = dto.items;
     return this.notifications.transaction(async (manager, notify) => {
       // ─── 1. Prix de livraison ──────────────────────────────────────────────
-      const deliveryPrice = await this.deliveryPriceFor(manager, dto);
+      const { price: deliveryPrice, shop: zoneShop } = await this.deliveryFor(manager, dto);
 
       // ─── 2. Créer la commande directement CONFIRMED ────────────────────────
       const { grossCents, discountCents, finalCents, receivedCents } = walkInAmounts({
@@ -293,6 +297,8 @@ export class OrderEntryService {
         deliveryTime: slot?.slotStart ?? (dto.deliveryTime || undefined),
         ...slot,
         deliveryNotes: dto.deliveryNotes ?? '',
+        // Le créneau désigne l'atelier ; à défaut, la boutique qui vend ou celle de la zone
+        shop: slot?.shop ?? dto.shop ?? zoneShop ?? Shop.MIDOUN,
         deliveryZone: dto.deliveryZone ?? '',
         deliveryPrice,
         totalAmount,
@@ -323,6 +329,7 @@ export class OrderEntryService {
         method: dto.paymentMethod,
         notes: dto.paymentNotes,
         createdBy: adminId,
+        shop: dto.shop ?? savedOrder.shop,
       });
 
       // ─── 6. Alerte ─────────────────────────────────────────────────────────
@@ -360,6 +367,7 @@ export class OrderEntryService {
           slotId: true,
           deliveryDate: true,
           deliveryType: true,
+          shop: true,
         },
         loadEagerRelations: false,
         lock: { mode: 'pessimistic_write' },
@@ -422,6 +430,7 @@ export class OrderEntryService {
         method: dto.paymentMethod,
         notes: dto.paymentNotes,
         createdBy: adminId,
+        shop: dto.shop ?? draft.shop,
       });
 
       await notify(NotificationType.DRAFT_ORDER_CONFIRMED, {
@@ -452,14 +461,15 @@ export class OrderEntryService {
     );
   }
 
-  private async deliveryPriceFor(
+  private async deliveryFor(
     manager: EntityManager,
     { deliveryType, deliveryZone }: { deliveryType: DeliveryType; deliveryZone?: string },
-  ): Promise<number> {
-    if (deliveryType !== DeliveryType.LIVRAISON) return 0;
+  ): Promise<{ price: number; shop?: Shop }> {
+    if (deliveryType !== DeliveryType.LIVRAISON) return { price: 0 };
     if (!deliveryZone) {
       throw new BadRequestException('La zone de livraison est requise');
     }
-    return this.deliveryZonesService.calculateDeliveryPrice(manager, deliveryZone);
+    const zone = await this.deliveryZonesService.findDeliverable(manager, deliveryZone);
+    return { price: zone.price, shop: zone.shop };
   }
 }

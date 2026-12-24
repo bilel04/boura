@@ -1,8 +1,12 @@
+import { Shop } from '../../common/shop';
 import { ApiProperty } from '@nestjs/swagger';
 import { PaymentMethod, PaymentType } from '../../orders/entities/order-payment.entity';
 import { PaymentStatus } from '../../orders/enums/payment-status.enum';
 
 export class OrderPaymentDto {
+  @ApiProperty({ enum: Shop, enumName: 'Shop' })
+  shop!: Shop;
+
   id!: string;
   orderId!: string;
   amount!: number;

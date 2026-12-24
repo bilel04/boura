@@ -1,7 +1,13 @@
-import { IsString, IsNotEmpty, IsNumber, IsOptional, IsBoolean, Min, MaxLength } from 'class-validator';
+import { Shop } from '../../common/shop';
+import { IsString, IsNotEmpty, IsNumber, IsOptional, IsBoolean, Min, MaxLength, IsEnum } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class CreateDeliveryZoneDto {
+  @IsOptional()
+  @IsEnum(Shop)
+  @ApiProperty({ enum: Shop, enumName: 'Shop', required: false })
+  shop?: Shop;
+
   @ApiProperty({
     description: 'Nom de la zone de livraison',
     example: 'Houmet souk',
@@ -40,6 +46,11 @@ export class CreateDeliveryZoneDto {
 }
 
 export class UpdateDeliveryZoneDto {
+  @IsOptional()
+  @IsEnum(Shop)
+  @ApiProperty({ enum: Shop, enumName: 'Shop', required: false })
+  shop?: Shop;
+
   @ApiProperty({
     description: 'Nom de la zone de livraison',
     example: 'Houmet souk',

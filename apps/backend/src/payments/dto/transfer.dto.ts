@@ -1,3 +1,4 @@
+import { Shop } from '../../common/shop';
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { IsEnum, IsNotEmpty, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min } from 'class-validator';
@@ -32,6 +33,12 @@ export class DeclareTransferDto {
 }
 
 export class CollectTransferDto {
+  /** La caisse où entre l'argent retiré. */
+  @IsOptional()
+  @IsEnum(Shop)
+  @ApiProperty({ enum: Shop, enumName: 'Shop', required: false })
+  shop?: Shop;
+
   /** Montant en dinars remis par l'agence. */
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0.01)

@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { Setting } from '../settings/entities/setting.entity';
@@ -36,6 +36,14 @@ export class ShopInfoService {
 
   /** Écrit les champs présents ; `null` (ou vide) rétablit la valeur par défaut. */
   async update(dto: UpdateShopInfoDto): Promise<ShopInfo> {
+    const next = { ...(await this.get()) };
+    for (const key of SHOP_INFO_KEYS) {
+      if (dto[key] !== undefined) next[key] = dto[key]?.trim() || SHOP_INFO_DEFAULTS[key];
+    }
+    // Le site ne propose pas une boutique sans adresse ni téléphone
+    if (next.houmtSoukActive === 'true' && (!next.houmtSoukAddress || !next.houmtSoukPhone)) {
+      throw new BadRequestException('Indiquez l’adresse et le téléphone de Houmt Souk avant de l’activer');
+    }
     for (const key of SHOP_INFO_KEYS) {
       const value = dto[key];
       if (value === undefined) continue;

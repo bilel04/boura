@@ -1,15 +1,16 @@
-import {
-  IsEnum,
-  IsIn,
-  IsNumber,
-  IsOptional,
-  IsString,
-  Min,
-} from 'class-validator';
+import { Shop } from '../../common/shop';
+import { ApiProperty } from '@nestjs/swagger';
+import { IsEnum, IsIn, IsNumber, IsOptional, IsString, Min } from 'class-validator';
 import { PaymentMethod } from 'src/orders/entities/order-payment.entity';
 import { PaymentStatus } from 'src/orders/enums/payment-status.enum';
 
 export class CreateOrderPaymentDto {
+  /** La caisse ; celle de la commande à défaut. */
+  @IsOptional()
+  @IsEnum(Shop)
+  @ApiProperty({ enum: Shop, enumName: 'Shop', required: false })
+  shop?: Shop;
+
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0.01, { message: 'Le montant doit être supérieur à 0' })
   amount!: number;
@@ -33,6 +34,12 @@ export class CreateOrderPaymentDto {
 }
 
 export class CreateDepositDto {
+  /** La caisse ; celle de la commande à défaut. */
+  @IsOptional()
+  @IsEnum(Shop)
+  @ApiProperty({ enum: Shop, enumName: 'Shop', required: false })
+  shop?: Shop;
+
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0.01, { message: "Le montant de l'acompte doit être supérieur à 0" })
   amount!: number;

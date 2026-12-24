@@ -1,3 +1,4 @@
+import { Shop } from '../../common/shop';
 import { Column, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn, Unique } from 'typeorm';
 import { decimalTransformer } from '../../common/decimal.transformer';
 import { Order } from './order.entity';
@@ -20,6 +21,10 @@ export class OrderRefund {
 
   @Column({ type: 'decimal', precision: 10, scale: 2, transformer: decimalTransformer })
   amount!: number;
+
+  /** La caisse d'où l'argent est sorti. */
+  @Column({ type: 'varchar', length: 20, default: Shop.MIDOUN })
+  shop!: Shop;
 
   @Column({ type: 'text' })
   reason!: string;

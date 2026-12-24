@@ -6,4 +6,8 @@ export class ShopInfoDto {
   hours!: string;
   instagram!: string;
   facebook!: string;
+  houmtSoukActive!: string;
+  houmtSoukAddress!: string;
+  houmtSoukPhone!: string;
+  houmtSoukHours!: string;
 }

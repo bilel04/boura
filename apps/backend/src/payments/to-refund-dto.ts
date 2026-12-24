@@ -5,6 +5,7 @@ export function toRefundDto(refund: OrderRefund): RefundDto {
   return {
     id: refund.id,
     orderId: refund.orderId,
+    shop: refund.shop,
     amount: refund.amount,
     reason: refund.reason,
     handedTo: refund.handedTo ?? null,

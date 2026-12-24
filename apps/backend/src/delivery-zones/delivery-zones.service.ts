@@ -1,6 +1,7 @@
+import { openShops } from '../common/shop';
 import { Injectable, NotFoundException, ConflictException, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, Repository } from 'typeorm';
+import { EntityManager, Repository, In } from 'typeorm';
 import { CreateDeliveryZoneDto, UpdateDeliveryZoneDto } from './dto/delivery-zone.dto';
 import { DeliveryZone } from './entities/delivery-zone.entity';
 
@@ -17,8 +18,9 @@ export class DeliveryZonesService {
    * Récupérer toutes les zones de livraison actives
    */
   async findAll(): Promise<DeliveryZone[]> {
+    const open = await openShops(this.deliveryZoneRepository.manager);
     return this.deliveryZoneRepository.find({
-      where: { isActive: true },
+      where: { isActive: true, shop: In(open) },
       order: { price: 'ASC' }, // Trier par prix croissant
     });
   }
@@ -121,6 +123,11 @@ export class DeliveryZonesService {
    * Calculer le prix de livraison pour une zone donnée
    */
   async calculateDeliveryPrice(manager: EntityManager, zoneName: string): Promise<number> {
+    return (await this.findDeliverable(manager, zoneName)).price;
+  }
+
+  /** La zone active de ce nom : son tarif et la boutique qui la sert. */
+  async findDeliverable(manager: EntityManager, zoneName: string): Promise<DeliveryZone> {
     // Lu par la transaction de la commande : une seconde connexion bloquerait le pool
     const zone = await manager.findOne(DeliveryZone, {
       where: { name: zoneName, isActive: true },
@@ -130,6 +137,6 @@ export class DeliveryZonesService {
       throw new NotFoundException(`Zone de livraison "${zoneName}" introuvable ou inactive`);
     }
 
-    return zone.price;
+    return zone;
   }
 }

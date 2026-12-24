@@ -1,3 +1,4 @@
+import { Shop } from '../../common/shop';
 import {
   Entity,
   PrimaryGeneratedColumn,
@@ -38,6 +39,10 @@ export class DeliveryZone {
   })
   @Column({ type: 'varchar', length: 255, nullable: true })
   description?: string;
+
+  /** La boutique qui prépare les livraisons de cette zone. */
+  @Column({ type: 'varchar', length: 20, default: Shop.MIDOUN })
+  shop!: Shop;
 
   @ApiProperty({
     description: 'Zone active ou non',

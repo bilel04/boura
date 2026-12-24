@@ -3378,6 +3378,14 @@
         "operationId": "SlotsPublicController_availability",
         "parameters": [
           {
+            "name": "shop",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/Shop"
+            }
+          },
+          {
             "name": "type",
             "required": true,
             "in": "query",
@@ -3387,6 +3395,15 @@
                 "MAGASIN",
                 "LIVRAISON"
               ]
+            }
+          },
+          {
+            "name": "zone",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
             }
           },
           {
@@ -3538,6 +3555,14 @@
         "operationId": "SlotsAdminController_calendar",
         "parameters": [
           {
+            "name": "shop",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/Shop"
+            }
+          },
+          {
             "name": "from",
             "required": true,
             "in": "query",
@@ -3615,6 +3640,14 @@
             "in": "path",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "shop",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/Shop"
             }
           }
         ],
@@ -6357,6 +6390,13 @@
           "createdAt"
         ]
       },
+      "Shop": {
+        "type": "string",
+        "enum": [
+          "MIDOUN",
+          "HOUMT_SOUK"
+        ]
+      },
       "OrderStatusEventDto": {
         "type": "object",
         "properties": {
@@ -6424,6 +6464,64 @@
                 "$ref": "#/components/schemas/OrderSource"
               }
             ]
+          },
+          "shop": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Shop"
+              }
+            ]
+          },
+          "stockTakenAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "closedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "clientRequestId": {
+            "type": "string",
+            "nullable": true
+          },
+          "refundedAmount": {
+            "type": "number"
+          },
+          "refundPending": {
+            "type": "boolean"
+          },
+          "refundClosedReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "refundClosedBy": {
+            "type": "string",
+            "nullable": true
+          },
+          "refundClosedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "notes": {
+            "type": "string",
+            "nullable": true
+          },
+          "discountNotes": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdBy": {
+            "type": "string",
+            "nullable": true
+          },
+          "statusHistory": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderStatusEventDto"
+            }
           },
           "id": {
             "type": "string"
@@ -6524,57 +6622,6 @@
           "updatedAt": {
             "format": "date-time",
             "type": "string"
-          },
-          "stockTakenAt": {
-            "format": "date-time",
-            "type": "string",
-            "nullable": true
-          },
-          "closedAt": {
-            "format": "date-time",
-            "type": "string",
-            "nullable": true
-          },
-          "clientRequestId": {
-            "type": "string",
-            "nullable": true
-          },
-          "refundedAmount": {
-            "type": "number"
-          },
-          "refundPending": {
-            "type": "boolean"
-          },
-          "refundClosedReason": {
-            "type": "string",
-            "nullable": true
-          },
-          "refundClosedBy": {
-            "type": "string",
-            "nullable": true
-          },
-          "refundClosedAt": {
-            "format": "date-time",
-            "type": "string",
-            "nullable": true
-          },
-          "notes": {
-            "type": "string",
-            "nullable": true
-          },
-          "discountNotes": {
-            "type": "string",
-            "nullable": true
-          },
-          "createdBy": {
-            "type": "string",
-            "nullable": true
-          },
-          "statusHistory": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/OrderStatusEventDto"
-            }
           }
         },
         "required": [
@@ -6583,6 +6630,9 @@
           "status",
           "paymentStatus",
           "orderSource",
+          "shop",
+          "refundedAmount",
+          "refundPending",
           "id",
           "orderNumber",
           "verificationToken",
@@ -6598,9 +6648,7 @@
           "paidAmount",
           "depositAmount",
           "items",
-          "createdAt",
-          "refundedAmount",
-          "refundPending"
+          "createdAt"
         ]
       },
       "PaginatedOrdersDto": {
@@ -6633,9 +6681,43 @@
           "totalPages"
         ]
       },
+      "CashBoxDto": {
+        "type": "object",
+        "properties": {
+          "shop": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Shop"
+              }
+            ]
+          },
+          "cashIn": {
+            "type": "number"
+          },
+          "refunded": {
+            "type": "number"
+          },
+          "netCash": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "shop",
+          "cashIn",
+          "refunded",
+          "netCash"
+        ]
+      },
       "DailyRefundDto": {
         "type": "object",
         "properties": {
+          "shop": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Shop"
+              }
+            ]
+          },
           "orderNumber": {
             "type": "string"
           },
@@ -6681,6 +6763,7 @@
           }
         },
         "required": [
+          "shop",
           "orderNumber",
           "customerName",
           "id",
@@ -6711,6 +6794,13 @@
       "PaymentHistoryItemDto": {
         "type": "object",
         "properties": {
+          "shop": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Shop"
+              }
+            ]
+          },
           "paymentMethod": {
             "allOf": [
               {
@@ -6748,6 +6838,7 @@
           }
         },
         "required": [
+          "shop",
           "paymentMethod",
           "paymentType",
           "paymentStatus",
@@ -6858,6 +6949,12 @@
       "DailyPaymentsSummaryDto": {
         "type": "object",
         "properties": {
+          "cashBoxes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CashBoxDto"
+            }
+          },
           "totalRefunded": {
             "type": "number"
           },
@@ -6896,6 +6993,7 @@
           }
         },
         "required": [
+          "cashBoxes",
           "totalRefunded",
           "netCollected",
           "netCash",
@@ -6911,6 +7009,13 @@
       "UpdateStatusDto": {
         "type": "object",
         "properties": {
+          "refundShop": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Shop"
+              }
+            ]
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -7069,6 +7174,13 @@
       "CreateDraftOrderDto": {
         "type": "object",
         "properties": {
+          "shop": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Shop"
+              }
+            ]
+          },
           "customerName": {
             "type": "string",
             "maxLength": 100
@@ -7158,6 +7270,13 @@
       "CreateWalkInOrderDto": {
         "type": "object",
         "properties": {
+          "shop": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Shop"
+              }
+            ]
+          },
           "customerName": {
             "type": "string",
             "maxLength": 100
@@ -7282,6 +7401,13 @@
       "ConfirmDraftWithItemsDto": {
         "type": "object",
         "properties": {
+          "shop": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Shop"
+              }
+            ]
+          },
           "items": {
             "minItems": 1,
             "type": "array",
@@ -7335,6 +7461,13 @@
       "DeliveryZoneDto": {
         "type": "object",
         "properties": {
+          "shop": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Shop"
+              }
+            ]
+          },
           "id": {
             "type": "string"
           },
@@ -7361,6 +7494,7 @@
           }
         },
         "required": [
+          "shop",
           "id",
           "name",
           "price",
@@ -7370,6 +7504,13 @@
       "CreateDeliveryZoneDto": {
         "type": "object",
         "properties": {
+          "shop": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Shop"
+              }
+            ]
+          },
           "name": {
             "type": "string",
             "maxLength": 100,
@@ -7402,6 +7543,13 @@
       "UpdateDeliveryZoneDto": {
         "type": "object",
         "properties": {
+          "shop": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Shop"
+              }
+            ]
+          },
           "name": {
             "type": "string",
             "maxLength": 100,
@@ -7780,6 +7928,13 @@
       "OrderPaymentDto": {
         "type": "object",
         "properties": {
+          "shop": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Shop"
+              }
+            ]
+          },
           "paymentMethod": {
             "allOf": [
               {
@@ -7831,6 +7986,7 @@
           }
         },
         "required": [
+          "shop",
           "paymentMethod",
           "paymentType",
           "paymentStatus",
@@ -7845,6 +8001,13 @@
       "CreateOrderPaymentDto": {
         "type": "object",
         "properties": {
+          "shop": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Shop"
+              }
+            ]
+          },
           "amount": {
             "type": "number",
             "minimum": 0.01
@@ -7884,6 +8047,13 @@
       "CreateDepositDto": {
         "type": "object",
         "properties": {
+          "shop": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Shop"
+              }
+            ]
+          },
           "amount": {
             "type": "number",
             "minimum": 0.01
@@ -7910,6 +8080,13 @@
       "RefundDto": {
         "type": "object",
         "properties": {
+          "shop": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Shop"
+              }
+            ]
+          },
           "id": {
             "type": "string"
           },
@@ -7949,6 +8126,7 @@
           }
         },
         "required": [
+          "shop",
           "id",
           "orderId",
           "amount",
@@ -7959,6 +8137,13 @@
       "CreateRefundDto": {
         "type": "object",
         "properties": {
+          "shop": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Shop"
+              }
+            ]
+          },
           "amount": {
             "type": "number",
             "minimum": 0.01
@@ -8200,6 +8385,13 @@
       "CollectTransferDto": {
         "type": "object",
         "properties": {
+          "shop": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Shop"
+              }
+            ]
+          },
           "amount": {
             "type": "number",
             "minimum": 0.01,
@@ -8282,6 +8474,13 @@
       "SlotDto": {
         "type": "object",
         "properties": {
+          "shop": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Shop"
+              }
+            ]
+          },
           "id": {
             "type": "string"
           },
@@ -8308,6 +8507,7 @@
           }
         },
         "required": [
+          "shop",
           "id",
           "weekday",
           "startTime",
@@ -8321,6 +8521,13 @@
       "CreateSlotDto": {
         "type": "object",
         "properties": {
+          "shop": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Shop"
+              }
+            ]
+          },
           "weekday": {
             "type": "number",
             "minimum": 0,
@@ -8357,6 +8564,13 @@
       "CalendarSlotDto": {
         "type": "object",
         "properties": {
+          "shop": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Shop"
+              }
+            ]
+          },
           "slotId": {
             "type": "string"
           },
@@ -8387,6 +8601,7 @@
           }
         },
         "required": [
+          "shop",
           "slotId",
           "startTime",
           "endTime",
@@ -8422,6 +8637,13 @@
       "CloseDayDto": {
         "type": "object",
         "properties": {
+          "shop": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Shop"
+              }
+            ]
+          },
           "date": {
             "type": "string"
           },
@@ -8437,6 +8659,13 @@
       "ClosedDayOrderDto": {
         "type": "object",
         "properties": {
+          "shop": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Shop"
+              }
+            ]
+          },
           "id": {
             "type": "string"
           },
@@ -8455,6 +8684,7 @@
           }
         },
         "required": [
+          "shop",
           "id",
           "orderNumber",
           "customerName",
@@ -9042,6 +9272,18 @@
           },
           "facebook": {
             "type": "string"
+          },
+          "houmtSoukActive": {
+            "type": "string"
+          },
+          "houmtSoukAddress": {
+            "type": "string"
+          },
+          "houmtSoukPhone": {
+            "type": "string"
+          },
+          "houmtSoukHours": {
+            "type": "string"
           }
         },
         "required": [
@@ -9051,7 +9293,11 @@
           "address",
           "hours",
           "instagram",
-          "facebook"
+          "facebook",
+          "houmtSoukActive",
+          "houmtSoukAddress",
+          "houmtSoukPhone",
+          "houmtSoukHours"
         ]
       },
       "UpdateShopInfoDto": {
@@ -9093,6 +9339,31 @@
           "facebook": {
             "type": "string",
             "nullable": true,
+            "maxLength": 200
+          },
+          "houmtSoukActive": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "true",
+              "false"
+            ]
+          },
+          "houmtSoukAddress": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 3,
+            "maxLength": 200
+          },
+          "houmtSoukPhone": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^\\+216 \\d{2} \\d{3} \\d{3}$"
+          },
+          "houmtSoukHours": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 3,
             "maxLength": 200
           }
         }

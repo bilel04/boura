@@ -1,26 +1,18 @@
+import { Shop } from '../../common/shop';
+import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import {
-  ArrayMinSize,
-  IsArray,
-  IsBoolean,
-  IsUUID,
-  MaxLength,
-  IsDateString,
-  IsEmail,
-  IsEnum,
-  IsNotEmpty,
-  IsOptional,
-  IsString,
-  Matches,
-  ValidateIf,
-  ValidateNested,
-} from 'class-validator';
+import { ArrayMinSize, IsArray, IsBoolean, IsUUID, MaxLength, IsDateString, IsEmail, IsEnum, IsNotEmpty, IsOptional, IsString, Matches, ValidateIf, ValidateNested } from 'class-validator';
 import { DeliveryType, OrderSource } from '../entities/order.entity';
 import { isGiven, OrderItemDto } from './create-order.dto';
 import { TIME_PATTERN } from '../../slots/dto/slot.dto';
 import { BuyerPhone, LocalPhone, LowerEmail } from '../../common/phone';
 
 export class CreateDraftOrderDto {
+  @IsOptional()
+  @IsEnum(Shop)
+  @ApiProperty({ enum: Shop, enumName: 'Shop', required: false })
+  shop?: Shop;
+
   // ─── Coordonnées client ────────────────────────────────────────────────────
 
   @IsString()
