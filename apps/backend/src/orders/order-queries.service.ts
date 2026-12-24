@@ -1,6 +1,7 @@
+import { OrderRefund } from './entities/order-refund.entity';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, IsNull } from 'typeorm';
 import { FindAllOrdersDto } from './dto/find-all-orders.dto';
 import type { PublicOrderDto } from './dto/order.response.dto';
 import { PaginatedResponseDto } from './dto/paginated-orders.dto';
@@ -124,6 +125,9 @@ export class OrderQueriesService {
           where: { orderId: order.id, status: DeliveryStatus.DELIVERED },
         })
       : null;
-    return toPublicOrder(order, delivery);
+    const refunds = await this.ordersRepository.manager.find(OrderRefund, {
+      where: { orderId: order.id, voidedAt: IsNull() }, order: { refundedAt: 'ASC' },
+    });
+    return toPublicOrder(order, delivery, refunds);
   }
 }

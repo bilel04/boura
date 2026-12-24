@@ -24,6 +24,8 @@ import { StockService } from '../stock/stock.service';
 import { Role, User } from '../users/entities/user.entity';
 import { addDays } from '../slots/slot-rules';
 import { CourierService } from './courier.service';
+import { Job } from '../jobs/entities/job.entity';
+import { JobType } from '../jobs/job.types';
 import { Delivery, DeliveryStatus, FailureReason } from './entities/delivery.entity';
 import { ToursService } from './tours.service';
 
@@ -242,6 +244,18 @@ postgres('Tournées et caisse des livreurs sur PostgreSQL', () => {
     await expect(lifecycle.updateStatus(target.id, { status: OrderStatus.DELIVERED })).rejects.toThrow('en route avec Karim');
     await courier.deliver(karim.id, stopId, remise(68));
     expect(await receipts(target.id)).toHaveLength(1);
+  });
+
+  it('dit au client « en route » puis « remise », une fois chacun', async () => {
+    const { order: target, stopId } = await departed(karim);
+    const queued = async (kind: string) =>
+      (await db.manager.findBy(Job, { type: JobType.ORDER_MESSAGE })).filter((job) =>
+        job.payload.orderId === target.id && job.payload.kind === kind);
+    expect(await queued('OUT')).toHaveLength(1);
+    const action = remise(68);
+    await courier.deliver(karim.id, stopId, action);
+    await courier.deliver(karim.id, stopId, action);
+    expect(await queued('DELIVERED')).toHaveLength(1);
   });
 
   it('écrit une seule livraison et un seul encaissement pour une remise envoyée deux fois', async () => {

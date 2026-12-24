@@ -55,6 +55,7 @@ function makeQb(overrides: Partial<Record<string, jest.Mock>> = {}) {
 const mockOrdersRepo = {
   findOne: jest.fn(),
   createQueryBuilder: jest.fn(),
+  manager: { find: jest.fn().mockResolvedValue([]) },
 };
 
 // ── Suite ─────────────────────────────────────────────────────────────────────

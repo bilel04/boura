@@ -199,7 +199,8 @@ function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
 
   function finish(id: string) {
     onClose();
-    router.push(`/orders/${id}`);
+    // Sans e-mail, le client n'a rien reçu : la fiche s'ouvre sur le message à lui envoyer
+    router.push(`/orders/${id}${form.getValues("customerEmail") ? "" : "?message=RECEIVED"}`);
   }
 
   async function submit(event: FormEvent) {

@@ -27,7 +27,9 @@ const INTRO: Record<PaymentRequestKind, string> = {
   REJECTED: 'L’agence a refusé la référence de votre mandat. Vérifiez-la et saisissez-la à nouveau sur la page de suivi.',
 };
 
-function instructions(p: PaymentRequestPayload): string[] {
+export function paymentInstructions(
+  p: Pick<PaymentRequestPayload, 'choice' | 'amountDue' | 'beneficiary' | 'rib' | 'orderNumber'>,
+): string[] {
   const amount = `${p.amountDue.toFixed(3)} TND`;
   if (p.choice === PaymentChoice.BANK_TRANSFER) {
     return [
@@ -47,8 +49,8 @@ function instructions(p: PaymentRequestPayload): string[] {
   return [`Réglez ${amount} à la boutique avant la remise.`];
 }
 
-const deadline = (p: PaymentRequestPayload) =>
-  `${p.dueAt.toLocaleDateString('fr-TN', { timeZone: 'Africa/Tunis', weekday: 'long', day: 'numeric', month: 'long' })} à ${p.dueAt.toLocaleTimeString('fr-TN', { timeZone: 'Africa/Tunis', hour: '2-digit', minute: '2-digit' })} (heure de Tunis)`;
+export const paymentDeadline = (dueAt: Date) =>
+  `${dueAt.toLocaleDateString('fr-TN', { timeZone: 'Africa/Tunis', weekday: 'long', day: 'numeric', month: 'long' })} à ${dueAt.toLocaleTimeString('fr-TN', { timeZone: 'Africa/Tunis', hour: '2-digit', minute: '2-digit' })} (heure de Tunis)`;
 
 export function paymentRequestText(p: PaymentRequestPayload): string {
   return [
@@ -57,9 +59,9 @@ export function paymentRequestText(p: PaymentRequestPayload): string {
     INTRO[p.kind],
     `Commande ${p.orderNumber}`,
     '',
-    ...instructions(p),
+    ...paymentInstructions(p),
     '',
-    `Sans paiement avant le ${deadline(p)}, la commande sera annulée.`,
+    `Sans paiement avant le ${paymentDeadline(p.dueAt)}, la commande sera annulée.`,
     '',
     `Suivre votre commande : ${p.secureUrl}`,
     '',
@@ -84,9 +86,9 @@ export function paymentRequestHtml(p: PaymentRequestPayload): string {
       <p>Bonjour ${esc(p.customerName)},</p>
       <p>${esc(INTRO[p.kind])}</p>
       <div style="background: #f0f7f4; border: 2px solid #277475; border-radius: 8px; padding: 16px 20px;">
-        ${instructions(p).map((line) => `<p style="margin: 4px 0;">${esc(line)}</p>`).join('\n        ')}
+        ${paymentInstructions(p).map((line) => `<p style="margin: 4px 0;">${esc(line)}</p>`).join('\n        ')}
       </div>
-      <p>Sans paiement avant le <strong>${esc(deadline(p))}</strong>, la commande sera annulée.</p>
+      <p>Sans paiement avant le <strong>${esc(paymentDeadline(p.dueAt))}</strong>, la commande sera annulée.</p>
       <p style="text-align: center;">
         <a href="${p.secureUrl}" style="display: inline-block; background: #277475; color: white; padding: 14px 32px; text-decoration: none; border-radius: 25px; font-weight: bold;">Suivre ma commande</a>
       </p>

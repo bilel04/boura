@@ -1,16 +1,19 @@
 import type { PublicOrderDto } from './dto/order.response.dto';
 import type { Order } from './entities/order.entity';
 import type { Delivery } from '../deliveries/entities/delivery.entity';
+import type { OrderRefund } from './entities/order-refund.entity';
 
 /**
  * Ce que le client voit de sa commande, champ par champ : les notes, l'auteur et
  * l'historique restent au back-office, comme toute colonne ajoutée plus tard.
  */
-export function toPublicOrder(order: Order, delivery?: Delivery | null): PublicOrderDto {
+export function toPublicOrder(order: Order, delivery?: Delivery | null, refunds: OrderRefund[] = []): PublicOrderDto {
   return {
     ...(delivery?.deliveredTo && delivery.closedAt
       ? { handedOver: { to: delivery.deliveredTo, at: delivery.closedAt } }
       : {}),
+    ...(refunds.length ? { refunds: refunds.map(({ amount, refundedAt }) => ({ amount, at: refundedAt })) } : {}),
+    ...(order.refundPending ? { refundDue: true } : {}),
     id: order.id,
     orderNumber: order.orderNumber,
     verificationToken: order.verificationToken,

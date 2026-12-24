@@ -2,11 +2,11 @@ import { Injectable, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { primaryOrigin } from '../common/origins';
 import { EmailService } from '../email/email.service';
 import { JobRegistry } from '../jobs/job-registry';
 import { JobType } from '../jobs/job.types';
 import { Order, OrderStatus } from './entities/order.entity';
+import { trackingUrl } from './tracking-url';
 
 /** E-mail de confirmation d'une commande en ligne, composé à partir de la commande enregistrée. */
 @Injectable()
@@ -34,12 +34,11 @@ export class OrderConfirmationJob implements OnModuleInit {
   private async send(orderId: string, jobId: string): Promise<void> {
     const order = await this.ordersRepository.findOne({ where: { id: orderId }, relations: ['items'] });
     // Annulée avant l'envoi : annoncer une confirmation serait faux
-    if (!order || order.status === OrderStatus.CANCELLED) return;
+    if (!order?.customerEmail || order.status === OrderStatus.CANCELLED || order.status === OrderStatus.DELIVERED) return;
 
     // Remises de commande et de paiement : ce qui sépare les lignes du total
     const discountCents = Math.round((order.totalAmount - order.finalAmount) * 100);
 
-    const clientUrl = primaryOrigin(this.configService.get<string>('FRONTEND_CLIENT_URL'));
     await this.emailService.sendOrderConfirmation(
       {
         customerEmail: order.customerEmail,
@@ -61,7 +60,7 @@ export class OrderConfirmationJob implements OnModuleInit {
         deliveryTime: order.slotStart && order.slotEnd
           ? `${order.slotStart}–${order.slotEnd}`
           : order.deliveryTime,
-        secureUrl: `${clientUrl}/order-confirmation/${order.orderNumber}#token=${order.verificationToken}`,
+        secureUrl: trackingUrl(this.configService, order),
       },
       jobId,
     );

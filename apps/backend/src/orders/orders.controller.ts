@@ -39,6 +39,8 @@ import { TRACKING_TOKEN_HEADER } from '../common/tracking-token';
 import { ApiCreatedResponse, ApiHeader, ApiOkResponse, ApiOperation, ApiParam, ApiQuery } from '@nestjs/swagger';
 import { AdminOrderDto, PaginatedOrdersDto, PublicOrderDto } from './dto/order.response.dto';
 import { toPublicOrder } from './public-order';
+import { OrderMessageJob } from './order-message.job';
+import { OrderMessagesDto } from './dto/order-messages.dto';
 
 // ========================================
 // ROUTES PUBLIQUES (Frontend Client)
@@ -143,6 +145,7 @@ export class OrdersAdminController {
     private readonly orderLifecycle: OrderLifecycleService,
     private readonly orderEntry: OrderEntryService,
     private readonly cashJournal: CashJournalService,
+    private readonly orderMessages: OrderMessageJob,
   ) {}
 
   @Get()
@@ -178,6 +181,13 @@ export class OrdersAdminController {
   @ApiOkResponse({ type: AdminOrderDto })
   async findOne(@Param('id', ParseUUIDPipe) id: string): Promise<Order> {
     return this.orderQueries.findOne(id);
+  }
+
+  /** Les textes à envoyer soi-même à un client sans adresse e-mail. */
+  @Get(':id/messages')
+  @ApiOkResponse({ type: OrderMessagesDto })
+  messages(@Param('id', ParseUUIDPipe) id: string): Promise<OrderMessagesDto> {
+    return this.orderMessages.preview(id);
   }
 
   @Patch(':id/status')

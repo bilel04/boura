@@ -5,6 +5,7 @@ export enum JobType {
   DATA_EXPORT_LINK = 'DATA_EXPORT_LINK',
   PAYMENT_REQUEST = 'PAYMENT_REQUEST',
   PAYMENT_EXPIRY = 'PAYMENT_EXPIRY',
+  ORDER_MESSAGE = 'ORDER_MESSAGE',
 }
 
 export enum JobStatus {
@@ -16,6 +17,9 @@ export enum JobStatus {
 
 export type PaymentRequestKind = 'INSTRUCTIONS' | 'REMINDER' | 'REJECTED';
 
+/** Les étapes dites au client ; la confirmation a son propre e-mail, détaillé. */
+export type OrderMessageKind = 'RECEIVED' | 'OUT' | 'DELIVERED' | 'CANCELLED' | 'REFUNDED' | 'MOVED';
+
 /** Des identifiants seulement ; la demande d'export n'a que l'adresse à donner. */
 export interface JobPayloads {
   [JobType.ORDER_CONFIRMATION]: { orderId: string };
@@ -25,6 +29,8 @@ export interface JobPayloads {
   /** `dueAt` écarte un travail dont l'échéance a changé depuis. */
   [JobType.PAYMENT_REQUEST]: { orderId: string; kind: PaymentRequestKind; dueAt: string };
   [JobType.PAYMENT_EXPIRY]: { orderId: string; dueAt: string };
+  /** `ref` : le remboursement, ou le créneau annoncé, pour écarter un message devenu faux. */
+  [JobType.ORDER_MESSAGE]: { orderId: string; kind: OrderMessageKind; ref?: string };
 }
 
 export interface JobRun {

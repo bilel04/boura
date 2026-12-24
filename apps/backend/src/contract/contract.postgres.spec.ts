@@ -303,6 +303,7 @@ postgres('Contrat : réponses réelles sur PostgreSQL', () => {
     await call('GET', '/admin/orders/daily-payments');
     for (const id of [online.id, draft.id, walkIn.id]) {
       await call('GET', '/admin/orders/{id}', { params: { id } });
+      await call('GET', '/admin/orders/{id}/messages', { params: { id } });
     }
     await call('GET', '/admin/orders/{orderId}/payments', { params: { orderId: draft.id } });
     await call('GET', '/admin/dashboard/stats');

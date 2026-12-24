@@ -8,8 +8,6 @@ import {
 } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
 import { DeliveryZonesService } from '../delivery-zones/delivery-zones.service';
-import { enqueue } from '../jobs/enqueue';
-import { JobType } from '../jobs/job.types';
 import { NotificationType } from '../notifications/entities/notification.entity';
 import { NotificationsService } from '../notifications/notifications.service';
 import { paymentStatusFor } from '../payments/payment-amounts';
@@ -29,6 +27,7 @@ import { assertChoiceAllowed } from './payment-choice';
 import { PaymentDetailsService } from '../payments/payment-details.service';
 import { paymentDueAt } from '../payments/payment-due';
 import { schedulePayment } from '../payments/payment-schedule';
+import { announce, announceConfirmed } from './order-notice';
 import { SettingsService } from '../settings/settings.service';
 import { PaymentStatus } from './enums/payment-status.enum';
 import { takeOrderStock } from './order-stock';
@@ -185,7 +184,7 @@ export class OrderEntryService {
       });
       // « Commande confirmée » n'est dit qu'une fois payée quand le paiement est attendu d'avance
       if (paymentDue) await schedulePayment(manager, order.id, paymentDue, 'INSTRUCTIONS');
-      else await enqueue(manager, JobType.ORDER_CONFIRMATION, { orderId: order.id }, `order-confirmation:${order.id}`);
+      else await announce(manager, order.id, 'RECEIVED');
 
       const finalOrder = await manager.findOne(Order, {
         where: { id: savedOrder.id },
@@ -248,6 +247,7 @@ export class OrderEntryService {
       order.notes = dto.notes?.trim() || undefined;
       order.createdBy = adminId;
       const savedOrder = await manager.save(order);
+      await announce(manager, savedOrder.id, 'RECEIVED');
 
       // ─── 3. Récupérer la commande complète ───────────────────────────────────
       const finalOrder = await manager.findOne(Order, {
@@ -340,6 +340,8 @@ export class OrderEntryService {
         createdBy: adminId,
         shop: dto.cashShop ?? savedOrder.shop,
       });
+
+      await announceConfirmed(manager, savedOrder.id);
 
       // ─── 6. Alerte ─────────────────────────────────────────────────────────
       await notify(NotificationType.DRAFT_ORDER_CONFIRMED, {
@@ -441,6 +443,7 @@ export class OrderEntryService {
         createdBy: adminId,
         shop: dto.shop ?? draft.shop,
       });
+      await announceConfirmed(manager, draft.id);
 
       await notify(NotificationType.DRAFT_ORDER_CONFIRMED, {
         orderId: draft.id,

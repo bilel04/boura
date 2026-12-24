@@ -189,6 +189,16 @@ export default function OrderConfirmationPage() {
           </div>
         )}
 
+        {(Boolean(order.refunds?.length) || order.refundDue) && (
+          <div className="mb-6 rounded-lg border border-border bg-surface p-4">
+            <h2 className="font-semibold">Remboursement</h2>
+            {order.refunds?.map((refund) => (
+              <p key={refund.at}>{formatPrice(refund.amount)} rendus le {handoverDay.format(new Date(refund.at))}</p>
+            ))}
+            {order.refundDue && <p>La boutique doit encore vous rembourser : elle vous appelle.</p>}
+          </div>
+        )}
+
         {/* Order Items */}
         <div className="bg-white rounded-lg shadow-sm p-6 md:p-8 mb-6">
           <h2 className="text-xl font-bold text-gray-900 mb-6">
