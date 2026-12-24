@@ -7,6 +7,7 @@ export const slotKeys = {
   all: ["slots"] as const,
   calendar: (date: string, shop: Shop) => ["slots", "calendar", date, shop] as const,
   zones: ["admin-delivery-zones"] as const,
+  dayOrders: (date: string, shop?: Shop) => ["slots", "day-orders", date, shop ?? "both"] as const,
 };
 
 export const useSlots = () => useQuery({ queryKey: slotKeys.all, queryFn: slotsService.list });
@@ -20,6 +21,13 @@ export const useSlotCalendar = (date: string, shop: Shop) =>
     staleTime: 0,
   });
 
+export const useDayOrders = (date: string, shop?: Shop) =>
+  useQuery({
+    queryKey: slotKeys.dayOrders(date, shop),
+    queryFn: () => slotsService.dayOrders(date, shop),
+    staleTime: 0,
+  });
+
 export const useZones = () => useQuery({ queryKey: slotKeys.zones, queryFn: zonesService.list });
 
 /** Une écriture, puis tout ce qui montre des créneaux ou des zones se relit. */
@@ -27,10 +35,10 @@ export function useCatalogMutation<TVariables, TResult>(mutationFn: (variables: 
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn,
-    onSettled: () => {
-      for (const queryKey of [slotKeys.all, slotKeys.zones, deliveryZoneKeys.all]) {
-        void queryClient.invalidateQueries({ queryKey });
-      }
-    },
+    // Attendue : un second appui ne part pas d'une valeur périmée
+    onSettled: () =>
+      Promise.all(
+        [slotKeys.all, slotKeys.zones, deliveryZoneKeys.all].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
+      ),
   });
 }

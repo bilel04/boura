@@ -16,3 +16,25 @@ export function truncate(text: string, maxLength: number): string {
   if (text.length <= maxLength) return text;
   return text.slice(0, maxLength).trim() + '...';
 }
+
+/** « 09:00 » → « 9 h », « 14:30 » → « 14 h 30 ». */
+export function formatHour(time: string): string {
+  const [hours, minutes] = time.split(":");
+  return `${Number(hours)} h${minutes && minutes !== "00" ? ` ${minutes}` : ""}`;
+}
+
+export const formatHours = (start: string, end: string) => `${formatHour(start)} – ${formatHour(end)}`;
+
+const dayInTunis = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis" });
+const shortDay = new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" });
+
+/** La date du jour à la boutique, `AAAA-MM-JJ`. */
+export const shopToday = () => dayInTunis.format(new Date());
+
+export const addDaysTo = (date: string, days: number) =>
+  new Date(Date.parse(date) + days * 86_400_000).toISOString().slice(0, 10);
+
+/** « 2026-12-28 » → « lun. 28 déc. ». */
+export const formatShortDay = (date: string) => shortDay.format(new Date(date));
+
+export const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
