@@ -1,6 +1,6 @@
 "use client";
 
-import { ShopSelect } from "@/components/shared/ShopSelect";
+import { SHOP_LABELS, ShopSelect } from "@/components/shared/ShopSelect";
 import { useCashShop } from "@/hooks/useCashShop";
 import type { Shop } from "@/types";
 import { Button } from "@/components/ui/button";
@@ -13,7 +13,7 @@ import {
 import { DELIVERY_TYPES, ORDER_SOURCES, PAYMENT_METHODS } from "@/lib/enums";
 import type { PaymentMethod } from "@/lib/enums";
 import { ApiError } from "@/lib/api/axios";
-import { formatDate, formatPrice } from "@/lib/format";
+import { capitalize, formatDate, formatHours, formatPrice, formatShortDay } from "@/lib/format";
 import { useDeliveryZones } from "@/queries/delivery-zones";
 import {
   useCreateDraftOrder,
@@ -28,16 +28,16 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { addDays } from "date-fns";
 import { Check, ChevronLeft, X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { FormEvent, ReactNode, RefObject } from "react";
 import { useForm, type UseFormReturn } from "react-hook-form";
 import { toast } from "sonner";
 import { PAYMENT_METHOD_LABELS } from "./order-payments.helpers";
 import { OrderChoice } from "./OrderChoice";
 import { GiftFields, orderExtras, type GiftValues } from "./GiftFields";
-import { SlotPicker } from "./SlotPicker";
+import { ReservationSlots, useReservationSlot } from "./ReservationSlots";
 
-const steps = ["Client et origine", "Date et livraison", "Acompte"];
+const steps = ["Client", "Date et livraison", "Acompte"];
 const sources = {
   PHONE: "Téléphone",
   MAGASIN: "En boutique",
@@ -46,13 +46,20 @@ const sources = {
 };
 const deliveryLabels = {
   LIVRAISON: "Livraison",
-  MAGASIN: "Retrait en magasin",
+  MAGASIN: "Retrait en boutique",
 };
-const dateChoices = [
-  { value: "today", label: "Aujourd’hui" },
-  { value: "tomorrow", label: "Demain" },
-  { value: "custom", label: "Autre date" },
-] as const;
+type DateChoice = "today" | "next" | "after" | "custom";
+/** « Aujourd’hui », les deux jours suivants par leur nom, puis une date au choix. */
+const dateChoices = (): { value: DateChoice; label: string; date?: string }[] => {
+  const at = (days: number) => formatDate(addDays(new Date(), days), "yyyy-MM-dd");
+  const short = (date: string) => capitalize(formatShortDay(date).replace(/ [^ ]+$/, ""));
+  return [
+    { value: "today", label: "Aujourd’hui", date: at(0) },
+    { value: "next", label: short(at(1)), date: at(1) },
+    { value: "after", label: short(at(2)), date: at(2) },
+    { value: "custom", label: "Autre date" },
+  ];
+};
 const input =
   "min-h-11 w-full rounded-lg border border-herbier-field bg-background px-3 py-2 text-foreground";
 
@@ -82,6 +89,15 @@ function Field({
   );
 }
 
+function Summary({ term, children }: { readonly term: string; readonly children: ReactNode }) {
+  return (
+    <div className="flex flex-wrap justify-between gap-x-3">
+      <dt className="text-muted-foreground">{term}</dt>
+      <dd className="min-w-0 break-words font-medium">{children}</dd>
+    </div>
+  );
+}
+
 interface ModalProps {
   open: boolean;
   onClose: () => void;
@@ -95,8 +111,8 @@ export function CreateDraftOrderModal({ open, ...props }: ModalProps) {
 function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
   const router = useRouter();
   const [step, setStep] = useState(0);
-  const [dateChoice, setDateChoice] =
-    useState<(typeof dateChoices)[number]["value"] | null>(null);
+  const [dateChoice, setDateChoice] = useState<DateChoice | null>(null);
+  const [withNote, setWithNote] = useState(false);
   const formId = useId();
   const previousStep = useRef(step);
   const stepTitle = useRef<HTMLHeadingElement>(null);
@@ -109,7 +125,8 @@ function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
     stepTitle.current?.focus({ preventScroll: true });
   }, [step]);
   const [withDeposit, setWithDeposit] = useState(false);
-  const [overbook, setOverbook] = useState(false);
+  // Le dépassement vaut pour le créneau et la date où il a été coché, pas pour un autre
+  const [overbookFor, setOverbookFor] = useState<string>();
   // Sans choix : la boutique de la zone, sinon Midoun
   const [picked, setPicked] = useState<{ place: string; shop: Shop }>();
   const [cashShop, setCashShop] = useCashShop();
@@ -135,6 +152,7 @@ function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
       deliveryType: "LIVRAISON",
       deliveryDate: "",
       deliveryZone: "",
+      deliveryAddress: "",
       deliveryNotes: "",
       notes: "",
     },
@@ -151,18 +169,28 @@ function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
     ? zones.data?.find((one) => one.name === values.deliveryZone)?.shop
     : undefined;
   const shop: Shop = picked?.place === place ? picked.shop : (zoneShop ?? "MIDOUN");
+  const slotId = values.slotId ?? "";
+  const { setValue } = form;
+  const clearSlot = useCallback(() => setValue("slotId", ""), [setValue]);
+  const overbookKey = `${values.deliveryDate} ${slotId}`;
+  const overbook = overbookFor === overbookKey;
+  const slot = useReservationSlot({
+    date: values.deliveryDate,
+    shop,
+    type: values.deliveryType,
+    value: slotId,
+    onStale: clearSlot,
+  });
+  // Un jour fermé, ou un créneau complet sans la case cochée : on ne va pas plus loin
+  const blocked = step === 1 && (slot.closed || (slot.full && !overbook));
 
-  function selectDate(choice: (typeof dateChoices)[number]["value"]) {
-    setDateChoice(choice);
-    if (choice === "custom") {
-      form.setFocus("deliveryDate");
-      return;
-    }
-    form.setValue(
-      "deliveryDate",
-      formatDate(addDays(new Date(), choice === "tomorrow" ? 1 : 0), "yyyy-MM-dd"),
-      { shouldValidate: true },
-    );
+  useEffect(() => {
+    if (dateChoice === "custom") form.setFocus("deliveryDate");
+  }, [dateChoice, form]);
+
+  function selectDate({ value, date }: ReturnType<typeof dateChoices>[number]) {
+    setDateChoice(value);
+    if (date) form.setValue("deliveryDate", date, { shouldValidate: true });
   }
 
   function finish(id: string) {
@@ -172,7 +200,7 @@ function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (locked.current || needsReview) return;
+    if (locked.current || needsReview || blocked) return;
     locked.current = true;
     setBusy(true);
     setError("");
@@ -204,6 +232,7 @@ function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
         deliveryDate: values.deliveryDate,
         deliveryType: values.deliveryType,
         deliveryZone: pickup ? undefined : values.deliveryZone,
+        deliveryAddress: pickup ? undefined : values.deliveryAddress || undefined,
         deliveryNotes: values.deliveryNotes || undefined,
         notes: values.notes || undefined,
         shop,
@@ -232,7 +261,7 @@ function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
         setError(cause.message);
       } else {
         setVerifyReservation(true);
-        setError("La création n’a pas pu être confirmée. Vérifiez la liste des commandes avant de ressaisir cette réservation.");
+        setError("La réponse n’est pas arrivée. La réservation existe peut-être déjà.");
       }
     } finally {
       locked.current = false;
@@ -335,7 +364,7 @@ function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                   tabIndex={-1}
                   className="font-heading text-xl text-primary"
                 >
-                  {step === 2 ? "Acompte (facultatif)" : steps[step]}
+                  {steps[step]}
                 </h2>
                 <fieldset
                   disabled={busy || needsReview}
@@ -391,7 +420,7 @@ function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                       </Field>
                       <fieldset className="min-w-0">
                         <legend className="mb-1.5 font-medium">
-                          Origine de la commande
+                          Origine
                         </legend>
                         <div className="grid grid-cols-2 gap-1 rounded-xl bg-secondary-fixed p-1 lg:grid-cols-4">
                           {ORDER_SOURCES.map((source) => (
@@ -434,104 +463,119 @@ function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                         </div>
                       </fieldset>
                       {pickup ? (
-                        <p>Retrait en magasin sans frais de livraison.</p>
+                        <>
+                          <ShopSelect label="Boutique de retrait" value={shop} onChange={(next) => setPicked({ place, shop: next })} />
+                          <p className="text-muted-foreground">Retrait en boutique sans frais de livraison.</p>
+                        </>
                       ) : (
-                        <Field
-                          label="Zone de livraison"
-                          error={errors.deliveryZone?.message}
-                          errorId={`${formId}-zone-error`}
-                        >
-                          <select
-                            className={`${input} aria-invalid:border-destructive`}
+                        <>
+                          <fieldset
+                            className="min-w-0"
                             aria-invalid={Boolean(errors.deliveryZone)}
-                            aria-describedby={
-                              errors.deliveryZone
-                                ? `${formId}-zone-error`
-                                : undefined
-                            }
-                            {...form.register("deliveryZone")}
+                            aria-describedby={errors.deliveryZone ? `${formId}-zone-error` : undefined}
                           >
-                            <option value="">Sélectionner une zone</option>
-                            {zones.data?.map((zone) => (
-                              <option key={zone.id} value={zone.name}>
-                                {zone.name} · {formatPrice(zone.price)}
-                              </option>
-                            ))}
-                          </select>
-                        </Field>
-                      )}
-                      {!pickup && zones.isError && (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          onClick={() => zones.refetch()}
-                        >
-                          Recharger les zones
-                        </Button>
+                            <legend className="mb-1.5 font-medium">Zone</legend>
+                            <div className="grid gap-1 rounded-xl bg-secondary-fixed p-1 sm:grid-cols-2">
+                              {zones.data?.map((zone) => (
+                                <OrderChoice
+                                  key={zone.id}
+                                  label={`${zone.name} · ${formatPrice(zone.price).replace(" TND", "")}`}
+                                  selected={values.deliveryZone === zone.name}
+                                >
+                                  <input type="radio" className="peer sr-only" value={zone.name} {...form.register("deliveryZone")} />
+                                </OrderChoice>
+                              ))}
+                            </div>
+                            {errors.deliveryZone && (
+                              <p id={`${formId}-zone-error`} role="alert" className="mt-1 text-destructive">
+                                {errors.deliveryZone.message}
+                              </p>
+                            )}
+                          </fieldset>
+                          {zones.isError && (
+                            <Button type="button" variant="outline" onClick={() => zones.refetch()}>
+                              Recharger les zones
+                            </Button>
+                          )}
+                          <Field label="Adresse">
+                            <input className={input} {...form.register("deliveryAddress")} />
+                          </Field>
+                          <ShopSelect label="Boutique qui prépare" value={shop} onChange={(next) => setPicked({ place, shop: next })} />
+                        </>
                       )}
                       <fieldset className="min-w-0">
                         <legend className="mb-1.5 font-medium">Date</legend>
-                        <div className="grid grid-cols-3 gap-1 rounded-xl bg-secondary-fixed p-1">
-                          {dateChoices.map(({ value, label }) => (
+                        <div className="grid grid-cols-2 gap-1 rounded-xl bg-secondary-fixed p-1 sm:grid-cols-4">
+                          {dateChoices().map((choice) => (
                             <OrderChoice
-                              key={value}
-                              label={label}
-                              selected={dateChoice === value}
+                              key={choice.value}
+                              label={choice.label}
+                              selected={dateChoice === choice.value}
                             >
                               <input
                                 type="radio"
                                 name={`${formId}-delivery-date-choice`}
                                 className="peer sr-only"
-                                checked={dateChoice === value}
-                                onChange={() => selectDate(value)}
+                                checked={dateChoice === choice.value}
+                                onChange={() => selectDate(choice)}
                               />
                             </OrderChoice>
                           ))}
                         </div>
                       </fieldset>
-                      <Field
-                        label="Date prévue"
-                        error={errors.deliveryDate?.message}
-                      >
-                        <input
-                          className={input}
-                          type="date"
-                          required
-                          min={today}
-                          {...form.register("deliveryDate", {
-                            onChange: () => setDateChoice("custom"),
-                          })}
+                      {dateChoice === "custom" ? (
+                        <Field
+                          label="Date prévue"
+                          error={errors.deliveryDate?.message}
+                        >
+                          <input
+                            className={input}
+                            type="date"
+                            required
+                            min={today}
+                            {...form.register("deliveryDate")}
+                          />
+                        </Field>
+                      ) : (
+                        errors.deliveryDate && <p role="alert" className="text-destructive">{errors.deliveryDate.message}</p>
+                      )}
+                      {values.deliveryDate && (
+                        <ReservationSlots
+                          state={slot}
+                          value={slotId}
+                          overbook={overbook}
+                          onChange={(next) => form.setValue("slotId", next)}
+                          onOverbook={(checked) => setOverbookFor(checked ? overbookKey : undefined)}
                         />
-                      </Field>
-                      <SlotPicker
-                        shop={shop}
-                        onShop={(next) => setPicked({ place, shop: next })}
-                        date={form.watch("deliveryDate")}
-                        type={values.deliveryType}
-                        value={form.watch("slotId") ?? ""}
-                        overbook={overbook}
-                        onChange={(slotId) => form.setValue("slotId", slotId)}
-                        onOverbook={setOverbook}
-                      />
+                      )}
                       <GiftFields form={form as unknown as UseFormReturn<GiftValues>} />
-                      <Field label="Notes de livraison (facultatif)">
-                        <input
-                          className={input}
-                          {...form.register("deliveryNotes")}
-                        />
-                      </Field>
-                      <Field label="Notes internes (facultatif)">
-                        <textarea
-                          className={input}
-                          {...form.register("notes")}
-                        />
-                      </Field>
+                      {withNote ? (
+                        <>
+                          <Field label="Notes de livraison (facultatif)">
+                            <input
+                              className={input}
+                              autoFocus
+                              {...form.register("deliveryNotes")}
+                            />
+                          </Field>
+                          <Field label="Notes internes (facultatif)">
+                            <textarea
+                              className={input}
+                              {...form.register("notes")}
+                            />
+                          </Field>
+                        </>
+                      ) : (
+                        <Button type="button" variant="link" className="min-h-11 justify-self-start px-0" onClick={() => setWithNote(true)}>
+                          Ajouter une note
+                        </Button>
+                      )}
                     </>
                   )}
                   {step === 2 && (
                     <>
                       <label className="flex min-h-11 cursor-pointer items-center justify-between gap-2 font-medium">
-                        Enregistrer un acompte
+                        Encaisser un acompte
                         <input
                           type="checkbox"
                           className="peer sr-only"
@@ -599,35 +643,37 @@ function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
               </section>
               <aside className="h-fit space-y-2 rounded-xl border bg-[color-mix(in_srgb,var(--secondary-container)_42%,var(--card))] p-4 text-sm">
                 <h3 className="font-heading text-xl text-primary">
-                  Réservation
+                  Résumé
                 </h3>
-                <p className="break-words">
-                  {[
-                    values.customerName,
-                    values.customerPhone,
-                    sources[values.orderSource],
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </p>
-                {selectedZone && (
-                  <p>
-                    {selectedZone.name} · {formatPrice(selectedZone.price)}
-                  </p>
-                )}
-                {values.deliveryDate && (
-                  <p>
-                    {pickup ? "Retrait en magasin" : "Livraison"} ·{" "}
-                    {formatDate(values.deliveryDate + "T12:00:00")}
-                  </p>
-                )}
+                <dl className="space-y-2">
+                  <Summary term="Client">
+                    {[
+                      values.customerName,
+                      values.customerPhone,
+                      sources[values.orderSource],
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </Summary>
+                  {values.deliveryDate && (
+                    <Summary term="Créneau">
+                      {capitalize(formatShortDay(values.deliveryDate))}
+                      {slot.selected && ` · ${formatHours(slot.selected.startTime, slot.selected.endTime)}`}
+                    </Summary>
+                  )}
+                  {pickup ? (
+                    <Summary term="Retrait">{SHOP_LABELS[shop]}</Summary>
+                  ) : (
+                    selectedZone && <Summary term="Livraison">{selectedZone.name} · {formatPrice(selectedZone.price)}</Summary>
+                  )}
+                  {step === 2 && (
+                    <Summary term="Acompte">
+                      {formatPrice(withDeposit ? Number(amount) : 0)}
+                      {withDeposit && ` · ${PAYMENT_METHOD_LABELS[paymentMethod]}`}
+                    </Summary>
+                  )}
+                </dl>
                 <p>Bouquets à choisir à la confirmation</p>
-                {step === 2 && (
-                  <p>
-                    Acompte · {formatPrice(withDeposit ? Number(amount) : 0)}
-                    {withDeposit && ` · ${PAYMENT_METHOD_LABELS[paymentMethod]}`}
-                  </p>
-                )}
               </aside>
             </div>
           </div>
@@ -655,7 +701,7 @@ function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
               <Button
                 type="submit"
                 className="min-h-11 flex-1 rounded-full sm:flex-none"
-                disabled={busy}
+                disabled={busy || blocked}
               >
                 {busy
                   ? "En cours…"
