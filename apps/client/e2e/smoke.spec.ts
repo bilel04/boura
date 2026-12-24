@@ -547,8 +547,10 @@ test.describe("ordering closed", () => {
     await page.goto("/order-verify");
     await expect(page.getByRole("heading", { level: 1, name: "Vérifier ma commande" })).toBeVisible();
 
+    // Without its token the confirmation page sends to the e-mail check, not to the announcement
     await page.goto("/order-confirmation/BOU-1");
-    await expect(page).toHaveURL(/\/order-confirmation\/BOU-1/);
+    await expect(page).toHaveURL(/\/order-verify\?orderNumber=BOU-1$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Vérifier ma commande" })).toBeVisible();
   });
 
   test("header has no cart and no order tracking", async ({ page }) => {
