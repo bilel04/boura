@@ -93,9 +93,11 @@ export class UsersService {
 
   async update(id: string, updateUserDto: UpdateUserDto, actorId: string): Promise<User> {
     const user = await this.findOne(id);
+    // L'adresse peut écrire l'identifiant autrement (majuscules) : seul celui de la base compte
+    const userId = user.id;
     const deactivates = updateUserDto.isActive === false;
     const changesRole = !!updateUserDto.role && updateUserDto.role !== user.role;
-    if (id === actorId && (deactivates || changesRole)) {
+    if (userId === actorId && (deactivates || changesRole)) {
       throw new ForbiddenException('Vous ne pouvez ni désactiver votre compte ni changer votre rôle');
     }
 
@@ -118,7 +120,7 @@ export class UsersService {
     if (password) {
       updateData.passwordHash = await bcryptjs.hash(password, 10);
       // Choisi par un autre : à remplacer à la prochaine connexion
-      if (id !== actorId) updateData.mustChangePassword = true;
+      if (userId !== actorId) updateData.mustChangePassword = true;
     }
 
     // Mot de passe, rôle, e-mail ou désactivation : les sessions ouvertes tombent
@@ -129,29 +131,30 @@ export class UsersService {
       deactivates;
 
     if (revokesSessions) {
-      await this.sessions.revokeAll(id, async (manager) => {
+      await this.sessions.revokeAll(userId, async (manager) => {
         if (deactivates || (changesRole && updateUserDto.role !== Role.ADMIN)) {
-          await this.keepAnAdmin(manager, id);
+          await this.keepAnAdmin(manager, userId);
         }
-        await manager.update(User, id, { ...updateData, tokenVersion: () => 'token_version + 1' });
+        await manager.update(User, userId, { ...updateData, tokenVersion: () => 'token_version + 1' });
       });
     } else {
-      await this.usersRepository.update(id, updateData);
+      await this.usersRepository.update(userId, updateData);
     }
 
-    return this.findOne(id);
+    return this.findOne(userId);
   }
 
   async remove(id: string, actorId: string): Promise<{ message: string }> {
     const user = await this.findOne(id);
-    if (id === actorId) {
+    const userId = user.id;
+    if (userId === actorId) {
       throw new ForbiddenException('Vous ne pouvez pas désactiver votre compte');
     }
 
     // Soft delete: mettre is_active à false
-    await this.sessions.revokeAll(id, async (manager) => {
-      await this.keepAnAdmin(manager, id);
-      await manager.update(User, id, { isActive: false, tokenVersion: () => 'token_version + 1' });
+    await this.sessions.revokeAll(userId, async (manager) => {
+      await this.keepAnAdmin(manager, userId);
+      await manager.update(User, userId, { isActive: false, tokenVersion: () => 'token_version + 1' });
     });
 
     return {
