@@ -40,6 +40,25 @@ describe('Configuration en production', () => {
     ).toThrow(/JWT_SECRET : valeur d'exemple/);
   });
 
+  it('refuse le compte des migrations dans l’API, sans l’afficher', () => {
+    const run = () => validateEnv({ ...complete, MIGRATION_DATABASE_URL: 'postgresql://m:mdp-secret@db/x' });
+    expect(run).toThrow(/MIGRATION_DATABASE_URL/);
+    expect(run).not.toThrow(/mdp-secret/);
+  });
+
+  it('n’exige pas de clé des jetons de suivi, mais la refuse mal formée', () => {
+    expect(() => validateEnv({ ...complete, TRACKING_TOKEN_KEY: '' })).not.toThrow();
+    expect(() => validateEnv({ ...complete, TRACKING_TOKEN_KEY: 'ab'.repeat(32) })).not.toThrow();
+    expect(() => validateEnv({ ...complete, TRACKING_TOKEN_KEY: 'courte' })).toThrow(/TRACKING_TOKEN_KEY/);
+  });
+
+  it('n’accepte le chiffrement qu’avec la clé, et écrit « true »', () => {
+    const key = 'ab'.repeat(32);
+    expect(() => validateEnv({ ...complete, TRACKING_TOKEN_KEY: key, TRACKING_TOKEN_ENCRYPT: 'true' })).not.toThrow();
+    expect(() => validateEnv({ ...complete, TRACKING_TOKEN_ENCRYPT: 'true' })).toThrow(/TRACKING_TOKEN_KEY/);
+    expect(() => validateEnv({ ...complete, TRACKING_TOKEN_KEY: key, TRACKING_TOKEN_ENCRYPT: '1' })).toThrow(/TRACKING_TOKEN_ENCRYPT/);
+  });
+
   it('ne demande rien en développement', () => {
     expect(() => validateEnv({ NODE_ENV: 'development' })).not.toThrow();
   });

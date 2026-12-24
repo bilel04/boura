@@ -1,3 +1,5 @@
+import { KEY_PATTERN } from '../orders/tracking-token.vault';
+
 /** Variables sans lesquelles l'API ne doit pas démarrer en production. */
 export const REQUIRED_IN_PRODUCTION = [
   'DATABASE_URL',
@@ -37,6 +39,20 @@ export function validateEnv(
     } else if (value(name) && value(name).length < MIN_SECRET_LENGTH) {
       problems.push(`${name} : ${MIN_SECRET_LENGTH} caractères au moins`);
     }
+  }
+  if (value('TRACKING_TOKEN_KEY') && !KEY_PATTERN.test(value('TRACKING_TOKEN_KEY'))) {
+    problems.push('TRACKING_TOKEN_KEY : 64 caractères hexadécimaux');
+  }
+  // Une autre écriture que « true » laisserait les jetons en clair sans le dire
+  if (!['', 'true', 'false'].includes(value('TRACKING_TOKEN_ENCRYPT'))) {
+    problems.push('TRACKING_TOKEN_ENCRYPT : « true » ou « false »');
+  }
+  if (value('TRACKING_TOKEN_ENCRYPT') === 'true' && !value('TRACKING_TOKEN_KEY')) {
+    problems.push('TRACKING_TOKEN_KEY : absente alors que le chiffrement est activé');
+  }
+  // Le compte qui modifie le schéma n'a rien à faire dans le processus de l'API
+  if (value('MIGRATION_DATABASE_URL')) {
+    problems.push('MIGRATION_DATABASE_URL : à retirer avant de démarrer l’API (env -u MIGRATION_DATABASE_URL …)');
   }
   if (value('TRUST_PROXY_HOPS') && !/^\d+$/.test(value('TRUST_PROXY_HOPS'))) {
     problems.push('TRUST_PROXY_HOPS : un nombre entier de proxys');

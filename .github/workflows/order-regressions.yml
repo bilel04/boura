@@ -26,9 +26,8 @@ jobs:
       BOURA_TEST_DATABASE_URL: postgres://postgres:test@localhost:5432/boura_test
     steps:
       - uses: actions/checkout@v4
+      # La version vient de « packageManager » dans package.json
       - uses: pnpm/action-setup@v4
-        with:
-          version: 10.33.0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -48,6 +47,7 @@ jobs:
           psql "$BOURA_TEST_DATABASE_URL" -c 'CREATE DATABASE boura_migrations'
           pnpm --filter @boura/backend migration:run:prod
           pnpm --filter @boura/backend migration:check
+          pnpm --filter @boura/backend migration:verify:prod
       - run: pnpm --filter @boura/client exec tsc --noEmit
       - run: pnpm --filter @boura/admin exec tsc --noEmit
       - run: pnpm --filter @boura/client exec playwright install --with-deps chromium

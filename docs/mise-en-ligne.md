@@ -1,15 +1,16 @@
 # Mise en ligne (lot 1, T10)
 
 Guide d'exécution de la tâche T10 de [spec-lot1-mise-en-ligne.md](spec-lot1-mise-en-ligne.md).
+Sécurité de la base : suivre le [runbook](security/deployment-runbook.md).
 La commande en ligne reste fermée. Rien ici n'a encore été essayé chez les hébergeurs.
 
 ## 1. Comptes et réglages
 
 | Où | À faire |
 |---|---|
-| Supabase | Base de production et stockage des photos. Activer la sauvegarde automatique et **essayer une restauration**. |
+| Supabase | Base de production et stockage des photos. Le plan Free n'a **aucune sauvegarde** : voir [sauvegarde et restauration](security/backup-restore.md). |
 | Resend | Vérifier le domaine d'envoi (SPF, DKIM). |
-| Render | Service créé depuis `render.yaml`. |
+| Railway | Service de l'API, réglé comme dans le [runbook](security/deployment-runbook.md#3-api-sur-railway). |
 | Netlify | Deux sites sur le même dépôt (ci-dessous). |
 
 ### Netlify
@@ -34,24 +35,54 @@ openssl rand -hex 32
 
 | Application | Variables |
 |---|---|
-| API (Render) | celles de `render.yaml` marquées `sync: false` |
+| API (Railway) | liste du [runbook](security/deployment-runbook.md#variables-service-railway) |
 | Client | `API_URL`, `NEXT_PUBLIC_API_URL`, `INTERNAL_API_SECRET`, `SUPABASE_URL`, `NEXT_PUBLIC_ORDERING_ENABLED=false` |
 | Admin | `NEXT_PUBLIC_API_URL`, `SUPABASE_URL` |
 
 - `INTERNAL_API_SECRET` est le même dans l'API et le site client.
-- **L'admin et l'API doivent partager le même domaine** (`admin.boura.tn` et `api.boura.tn`) : la session est un cookie `SameSite=Strict`. Sous `netlify.app` et `onrender.com`, la connexion échoue.
+- **L'admin et l'API doivent partager le même domaine** (`admin.boura.tn` et `api.boura.tn`) : la session est un cookie `SameSite=Strict`. Sous `netlify.app` et `up.railway.app`, la connexion échoue.
 - `SUPABASE_URL` aussi. Les deux sites la lisent **à la compilation** pour accepter les photos : après un changement de projet Supabase, les recompiler. La compilation échoue sur Netlify si elle manque.
 - L'admin n'autorise que l'API (`NEXT_PUBLIC_API_URL`) et les photos (`SUPABASE_URL`), lues à la compilation.
 - `TRUST_PROXY_HOPS` dépend de l'hébergeur : la recette le vérifie.
 - `FRONTEND_CLIENT_URL` et `FRONTEND_ADMIN_URL` : les adresses publiques, sans barre finale.
 
-## 3. Déploiement, dans cet ordre
+### Connexion à la base : avant le premier déploiement
 
-1. **Base et API** avec `ORDERING_ENABLED=false`. Les migrations passent avant le démarrage.
-2. **Compte admin**, une seule fois, depuis le Shell Render (`ADMIN_EMAIL` doit être une vraie boîte : le mot de passe n'est envoyé que là) :
+L'API et les migrations refusent un certificat qu'elles ne peuvent pas vérifier. Le déploiement échoue alors, et l'ancienne version reste en service.
+
+1. Dashboard Supabase, *Database → Settings → SSL Configuration* : télécharger le certificat et comparer son empreinte avec celle du fichier livré. Les deux commandes doivent afficher la même.
 
    ```bash
-   pnpm --filter backend seed
+   openssl x509 -noout -fingerprint -sha256 -in prod-ca-2021.crt
+   ```
+
+   ```bash
+   openssl x509 -noout -fingerprint -sha256 -in apps/backend/certs/supabase-prod-ca-2021.crt
+   ```
+
+2. Dans Railway, `DATABASE_URL` et `MIGRATION_DATABASE_URL` : le compte `boura_api`, le nom d'hôte (jamais une adresse IP), sans `sslmode` ni autre paramètre `ssl…`.
+3. Vérifier la connexion depuis un poste, en lecture seule, avec la commande en tête de [`audit-permissions.sql`](../scripts/security/audit-permissions.sql).
+4. Activer ensuite *Enforce SSL on incoming connections* dans le même écran Supabase.
+
+### Rôles et RLS
+
+Avant la première migration, exécuter [`roles.sql`](../scripts/security/roles.sql) dans le SQL Editor, puis définir les mots de passe de `boura_api`, `boura_migrator` et `boura_backup`. L'API n'utilise que `boura_api` (pooler : utilisateur `boura_api.<référence du projet>`). L'ordre complet est dans le [runbook](security/deployment-runbook.md).
+
+### Appliquer les migrations
+
+Railway les applique **avant chaque déploiement** (*Pre-Deploy Command*), avec `MIGRATION_DATABASE_URL` ; la commande de démarrage retire ce compte à l'API. Les réglages sont dans le [runbook](security/deployment-runbook.md#3-api-sur-railway). Rien à déclarer dans GitHub.
+
+Sauvegarder **avant** de fusionner dans la branche déployée une livraison qui contient une migration.
+
+Toute migration qui crée une table doit ensuite appeler `SELECT boura_secure_table('nom_de_la_table')`.
+
+## 3. Déploiement, dans cet ordre
+
+1. **Base et API** avec `ORDERING_ENABLED=false`, les migrations appliquées d'abord (voir ci-dessus).
+2. **Compte admin**, une seule fois, par `railway ssh` (`ADMIN_EMAIL` doit être une vraie boîte : le mot de passe n'est envoyé que là) :
+
+   ```bash
+   pnpm --filter @boura/backend seed
    ```
 
 3. **Admin**, puis se connecter et changer le mot de passe. Saisir catégories, produits, bouquets, zones et informations de la boutique.
@@ -79,7 +110,7 @@ node scripts/recette.mjs https://api.boura.tn/api https://boura.tn https://admin
 ## 5. Surveillance et retour arrière
 
 - Surveiller `https://<api>/api/health` avec une alerte par e-mail.
-- L'instance Render ne doit pas se mettre en veille : les e-mails partent d'une file traitée par l'API, qui s'arrêterait avec elle.
+- Le service Railway ne doit pas se mettre en veille (*Serverless* désactivé) : les e-mails partent d'une file traitée par l'API, qui s'arrêterait avec elle.
 - Les e-mails abandonnés après plusieurs essais apparaissent dans l'admin, sous Réglages, avec « Relancer ».
 - Retour arrière : redéployer la version précédente depuis l'hébergeur.
 - Une session dure 24 h sans activité, 30 jours au plus. Pour déconnecter tout le monde : `DELETE FROM sessions;`.

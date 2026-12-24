@@ -11,6 +11,7 @@ import { PaymentDetailsService } from './payment-details.service';
 import { MIN_PAYMENT_HOURS, paymentDueAt } from './payment-due';
 import { schedulePayment } from './payment-schedule';
 import { PaymentsService } from './payments.service';
+import { tokenMatches } from '../orders/tracking-token.vault';
 
 const METHODS: Record<TransferService, PaymentMethod> = {
   [TransferService.WESTERN_UNION]: PaymentMethod.WESTERN_UNION,
@@ -136,10 +137,10 @@ export class TransfersService {
   }
 
   private async byLink(manager: EntityManager, orderNumber: string, token: string): Promise<Order> {
-    const order = token
-      ? await manager.findOne(Order, { where: { orderNumber, verificationToken: token }, loadEagerRelations: false })
+    const order = orderNumber
+      ? await manager.findOne(Order, { where: { orderNumber }, loadEagerRelations: false })
       : null;
-    if (!order) throw new NotFoundException('Commande introuvable');
+    if (!order || !tokenMatches(order.verificationToken, token)) throw new NotFoundException('Commande introuvable');
     return order;
   }
 

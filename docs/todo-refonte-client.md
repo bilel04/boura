@@ -68,7 +68,7 @@ Spec : [spec-mode-vitrine.md](spec-mode-vitrine.md)
 **Clôture**
 
 - [ ] **E1-16 · Recette** du § 10 de la spec, dans les deux modes. La partie client est couverte par `pnpm test:smoke` ; restent à vérifier à la main, backend démarré : `POST /api/orders` en `503` puis `201`, et une commande créée depuis l'admin.
-- [ ] **E1-17 · Mise en ligne M1** : variables posées sur Netlify et Render, toutes deux fermées.
+- [ ] **E1-17 · Mise en ligne M1** : variables posées sur Netlify et Railway, toutes deux fermées.
 
 ## E2 — Fondations design
 
