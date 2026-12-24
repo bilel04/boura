@@ -76,6 +76,13 @@ describe('Exposition de l’API', () => {
     );
   });
 
+  it('n’ouvre à une fleuriste que l’atelier', () => {
+    expect(all.filter((r) => r.roles?.includes('FLEURISTE')).map((r) => r.name).sort()).toEqual([
+      'GET /admin/workshop',
+      'PATCH /admin/workshop/orders/:id/status',
+    ]);
+  });
+
   it('ne laisse aucune route protégée sans règle d’accès', () => {
     expect(
       all.filter((r) => !r.isPublic && !r.anyAccount && !r.roles?.length),

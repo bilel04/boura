@@ -20,6 +20,7 @@ import { OrderQueriesService } from './order-queries.service';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { RescheduleOrderDto } from './dto/reschedule-order.dto';
 import { UpdateStatusDto } from './dto/update-status.dto';
+import { WorkshopNoteDto } from './dto/workshop.dto';
 import { Order, OrderStatus } from './entities/order.entity';
 import { Public } from '../auth/decorators/public.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -187,6 +188,15 @@ export class OrdersAdminController {
     @CurrentUser() user: User,
   ): Promise<Order> {
     return this.orderLifecycle.updateStatus(id, updateStatusDto, user.id);
+  }
+
+  @Patch(':id/workshop-note')
+  @ApiOkResponse({ type: AdminOrderDto })
+  setWorkshopNote(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: WorkshopNoteDto,
+  ): Promise<Order> {
+    return this.orderLifecycle.setWorkshopNote(id, dto.note);
   }
 
   @Patch(':id/schedule')

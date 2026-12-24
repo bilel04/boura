@@ -21,6 +21,8 @@ import { OrderConfirmationJob } from './order-confirmation.job';
 import { PaymentExpiryJob, PaymentRequestJob } from './payment-jobs';
 import { SettingsModule } from '../settings/settings.module';
 import { OrderRetentionService } from './order-retention.service';
+import { WorkshopController } from './workshop.controller';
+import { WorkshopService } from './workshop.service';
 
 @Module({
   imports: [
@@ -35,8 +37,8 @@ import { OrderRetentionService } from './order-retention.service';
     SlotsModule,
     SettingsModule,
   ],
-  controllers: [OrdersPublicController, OrdersAdminController],
-  providers: [OrderEntryService, OrderLifecycleService, OrderQueriesService, OrderConfirmationJob, PaymentRequestJob, PaymentExpiryJob, OrderRetentionService],
+  controllers: [OrdersPublicController, OrdersAdminController, WorkshopController],
+  providers: [OrderEntryService, OrderLifecycleService, OrderQueriesService, OrderConfirmationJob, PaymentRequestJob, PaymentExpiryJob, OrderRetentionService, WorkshopService],
   exports: [TypeOrmModule],
 })
 export class OrdersModule {}

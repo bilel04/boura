@@ -1856,51 +1856,184 @@ try {
   await leaveSettings.getByRole("button", { name: "Quitter" }).click();
   await page.waitForURL("**/dashboard");
 
-  const florist = await openPage({ viewport: { width: 1440, height: 1000 } });
-  let floristSettingsRequests = 0;
+  {
+  // Fleuriste : l'atelier, et rien d'autre
+  const florist = await openPage({ viewport: { width: 834, height: 1112 } });
+  const otherAdminRequests = [];
+  const workshopMoves = [];
+  let shortage = true;
+  const card = {
+    id: "w14", orderNumber: "BOU-20261224-000014", status: "CONFIRMED", date: "2030-01-15", slotStart: "14:00", slotEnd: "18:00",
+    deliveryType: "MAGASIN", recipientName: "Ines", cardMessage: "Joyeux anniversaire, ma chère Ines !", signature: "Salma",
+    workshopNote: "Sans ruban rose",
+    lines: [{ name: "Bouquet Lina", quantity: 2, composition: [{ name: "Pivoine", quantity: 6 }] }],
+  };
   await florist.route("**/fixture-api/**", route => {
     const { pathname } = new URL(route.request().url());
-    if (pathname.endsWith("/admin/settings") || pathname.endsWith("/admin/shop-info")) floristSettingsRequests++;
-    return route.fulfill({ json: pathname.endsWith("/dashboard/stats") ? stats : [] });
+    if (pathname.endsWith("/admin/workshop")) {
+      return route.fulfill({ json: {
+        date: "2030-01-15", shop: "MIDOUN", orders: [card, { ...card, id: "w15", orderNumber: "BOU-20261224-000015", status: "CANCELLED" }],
+        stems: [{ productId: "p", name: "Pivoine", needed: 12, inStock: 8, missing: 4 }],
+      } });
+    }
+    if (pathname.endsWith("/admin/workshop/orders/w14/status")) {
+      const move = route.request().postDataJSON();
+      workshopMoves.push(move);
+      if (shortage) {
+        shortage = false;
+        return route.fulfill({ status: 400, json: { message: "Stock insuffisant : Pivoine (il en manque 4)" } });
+      }
+      card.status = move.status;
+      return route.fulfill({ json: card });
+    }
+    otherAdminRequests.push(pathname);
+    return route.fulfill({ status: 403, json: { message: "Accès refusé" } });
   });
   const floristAuth = fakeAuth();
   await florist.route("**/fixture-api/auth/**", floristAuth);
+  const signIn = async () => {
+    await florist.getByLabel("E-mail", { exact: true }).fill(floristEmail);
+    await florist.getByLabel("Mot de passe", { exact: true }).fill("Password-123!");
+    await florist.getByRole("button", { name: "Se connecter" }).click();
+    await florist.waitForURL("**/workshop");
+  };
   await florist.goto(origin + "/login");
-  await florist.getByLabel("E-mail", { exact: true }).fill(floristEmail);
-  await florist.getByLabel("Mot de passe", { exact: true }).fill("Password-123!");
-  await florist.getByRole("button", { name: "Se connecter" }).click();
-  await florist.waitForURL("**/dashboard");
-  await expect(florist.getByRole("link", { name: "Ouvrir les réglages" })).toHaveCount(0);
-  await expect(florist.getByRole("link", { name: "Réglages", exact: true })).toHaveCount(0);
-  await florist.goto(origin + "/settings");
-  await expect(florist.getByRole("heading", { name: "Accès réservé" })).toBeVisible();
-  await expect(florist.getByRole("link", { name: "Retour au tableau de bord" })).toBeVisible();
-  expect(floristSettingsRequests).toBe(0);
-  await capture(florist, "reglages-acces-refuse.png");
+  await signIn();
+  const todo = florist.getByRole("region", { name: "À préparer" });
+  await expect(todo.getByRole("article", { name: "Commande 000014" })).toContainText("Par bouquet : 6 Pivoine");
+  await expect(florist.getByRole("list", { name: "Commandes annulées" })).toContainText("n° 000015 annulée");
+  await expect(florist.getByText("il en manque 4")).toBeVisible();
+  await capture(florist, "atelier-tablette.png", true);
+  await todo.getByRole("button", { name: "Commencer" }).click();
+  await expect(florist.getByRole("alert").filter({ hasText: "Stock insuffisant" })).toBeVisible();
+  await todo.getByRole("button", { name: "Commencer" }).click();
+  const doing = florist.getByRole("region", { name: "En cours" });
+  await expect(doing.getByRole("button", { name: "Marquer prêt" })).toBeVisible();
+  await doing.getByRole("button", { name: "Revenir" }).click();
+  await expect(todo.getByRole("button", { name: "Commencer" })).toBeVisible();
+  expect(workshopMoves).toEqual([
+    { from: "CONFIRMED", status: "PREPARING" },
+    { from: "CONFIRMED", status: "PREPARING" },
+    { from: "PREPARING", status: "CONFIRMED" },
+  ]);
+  // La carte seule à l'impression, au format 8,5 × 5,5 cm
+  await florist.evaluate(() => { window.print = () => { window.printed = (window.printed ?? 0) + 1; }; });
+  await todo.getByRole("button", { name: "Imprimer la carte" }).click();
+  await florist.emulateMedia({ media: "print" });
+  await expect(florist.locator(".print-card")).toContainText("De la part de Salma");
+  await expect(florist.getByRole("heading", { name: "Atelier" })).toBeHidden();
+  await florist.emulateMedia({ media: "screen" });
+  await expect(florist.locator(".print-card")).toBeHidden();
+  expect(await florist.evaluate(() => window.printed)).toBe(1);
+
+  // Les autres pages renvoient à l'atelier, sans rien demander à l'API
+  for (const path of ["/settings", "/orders", "/team", "/dashboard"]) {
+    await florist.goto(origin + path);
+    await florist.waitForURL("**/workshop");
+  }
+  await florist.setViewportSize({ width: 1440, height: 1000 });
+  await expect(florist.getByRole("navigation", { name: "Navigation du backoffice" }).getByRole("link")).toHaveCount(1);
+  expect(otherAdminRequests).toEqual([]);
 
   // Sans réponse de l'API, le cookie reste : la déconnexion ne doit pas faire semblant
   floristAuth.unavailable = true;
   await florist.getByRole("button", { name: "logout" }).click();
   await expect(florist.getByText("Déconnexion impossible", { exact: false })).toBeVisible();
-  await expect(florist).toHaveURL(/\/settings$/);
+  await expect(florist).toHaveURL(/\/workshop$/);
   floristAuth.unavailable = false;
   await florist.getByRole("button", { name: "logout" }).click();
   await florist.waitForURL("**/login");
-  await florist.goto(origin + "/dashboard");
+  await florist.goto(origin + "/workshop");
   await florist.waitForURL("**/login");
 
   // Une session fermée par le serveur ramène à la connexion au premier refus
-  await florist.getByLabel("E-mail", { exact: true }).fill(floristEmail);
-  await florist.getByLabel("Mot de passe", { exact: true }).fill("Password-123!");
-  await florist.getByRole("button", { name: "Se connecter" }).click();
-  await florist.waitForURL("**/dashboard");
-  // Attendre les données : le refus doit venir de la requête suivante
-  await expect(florist.getByText("3 de plus qu’hier", { exact: true })).toBeVisible();
+  await signIn();
+  await expect(florist.getByRole("article", { name: "Commande 000014" })).toBeVisible();
   floristAuth.expire();
   await florist.route("**/fixture-api/admin/**", route => route.fulfill({ status: 401, json: { message: "Session expirée" } }));
-  await florist.getByRole("link", { name: "Bouquets", exact: true }).click();
+  await florist.getByLabel("Jour").fill("2030-01-16");
   await florist.waitForURL("**/login");
   await florist.close();
+
+  // Écran laissé ouvert : le retard apparaît à l'heure dite, et le jour change à minuit
+  const wall = await openPage({ viewport: { width: 834, height: 1112 } });
+  await wall.clock.install({ time: new Date("2030-01-15T12:59:00Z") }); // 13 h 59 à Tunis
+  const requestedDays = [];
+  await wall.route("**/fixture-api/**", route => {
+    const date = new URL(route.request().url()).searchParams.get("date");
+    requestedDays.push(date);
+    return route.fulfill({ json: { date, shop: "MIDOUN", stems: [], orders: [{ ...card, status: "CONFIRMED" }] } });
+  });
+  await wall.route("**/fixture-api/auth/**", fakeAuth());
+  await wall.goto(origin + "/login");
+  await wall.getByLabel("E-mail", { exact: true }).fill(floristEmail);
+  await wall.getByLabel("Mot de passe", { exact: true }).fill("Password-123!");
+  await wall.getByRole("button", { name: "Se connecter" }).click();
+  await wall.waitForURL("**/workshop");
+  await expect(wall.getByRole("article", { name: "Commande 000014" })).toBeVisible();
+  await expect(wall.getByText("En retard")).toHaveCount(0);
+  await wall.clock.fastForward("02:00");
+  await expect(wall.getByText("En retard")).toBeVisible();
+  await wall.clock.fastForward("10:00:00"); // 00 h 01 à Tunis, le 16
+  await expect(wall.getByLabel("Jour")).toHaveValue("2030-01-16");
+  await expect.poll(() => requestedDays.at(-1)).toBe("2030-01-16");
+  await wall.close();
+
+  // Équipe : créer le compte d'une fleuriste, avec sa boutique et sa fin d'accès
+  const manager = await openPage({ viewport: { width: 390, height: 844 } });
+  const accounts = [{ id: "test", email: "gerant@example.test", name: "Sana", role: "ADMIN", shop: "MIDOUN", isActive: true, mustChangePassword: false, createdAt: "2026-12-01T09:00:00Z" }];
+  accounts.push({ ...accounts[0], id: "ended", email: "yassine@example.test", name: "Yassine", role: "FLEURISTE", accessEndsOn: "2020-12-15" });
+  const created = [];
+  const restored = [];
+  await manager.route("**/fixture-api/**", route => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname.endsWith("/admin/users/ended")) {
+      const dto = route.request().postDataJSON();
+      restored.push(dto);
+      const account = accounts.find(entry => entry.id === "ended");
+      Object.assign(account, dto);
+      return route.fulfill({ json: account });
+    }
+    if (!pathname.endsWith("/admin/users")) return route.fulfill({ json: [] });
+    if (route.request().method() === "POST") {
+      const dto = route.request().postDataJSON();
+      created.push(dto);
+      accounts.push({ ...accounts[0], ...dto, id: "nour" });
+    }
+    return route.fulfill({ json: route.request().method() === "POST" ? accounts.at(-1) : accounts });
+  });
+  await manager.route("**/fixture-api/auth/**", fakeAuth());
+  await manager.goto(origin + "/login");
+  await manager.getByLabel("E-mail", { exact: true }).fill("gerant@example.test");
+  await manager.getByLabel("Mot de passe", { exact: true }).fill("Password-123!");
+  await manager.getByRole("button", { name: "Se connecter" }).click();
+  await manager.waitForURL("**/dashboard");
+  await manager.goto(origin + "/team");
+  await manager.getByRole("button", { name: "Créer un compte" }).click();
+  const account = manager.getByRole("dialog", { name: "Nouveau compte" });
+  await account.getByLabel("Nom").fill("Nour Haddad");
+  await account.getByLabel("E-mail de connexion").fill("nour@example.test");
+  await account.getByRole("combobox", { name: "Atelier", exact: true }).selectOption("HOUMT_SOUK");
+  await account.getByLabel("Accès jusqu’au").fill("2030-01-31");
+  await account.getByRole("button", { name: "Proposer un mot de passe" }).click();
+  await expect(account.getByLabel("Mot de passe provisoire")).toHaveValue(/^.{14}$/);
+  await capture(manager, "equipe-creation-mobile.png");
+  await account.getByRole("button", { name: "Créer le compte" }).click();
+  await expect(account).toBeHidden();
+  expect(created).toEqual([expect.objectContaining({
+    name: "Nour Haddad", role: "FLEURISTE", shop: "HOUMT_SOUK", accessEndsOn: "2030-01-31", isActive: true,
+  })]);
+  await expect(manager.getByRole("list", { name: "Comptes" })).toContainText("Accès jusqu’au 31/01/2030 inclus");
+  await capture(manager, "equipe-mobile.png", true);
+  // Rétablir un accès terminé ne doit pas renvoyer l'ancienne date de fin
+  await manager.getByRole("button", { name: "Ouvrir le compte de Yassine" }).click();
+  const ended = manager.getByRole("dialog", { name: "Yassine" });
+  await expect(ended.getByLabel("Nouvelle date de fin")).toHaveValue("");
+  await ended.getByRole("button", { name: "Rétablir l’accès" }).click();
+  await expect(ended).toBeHidden();
+  expect(restored).toEqual([expect.objectContaining({ isActive: true, accessEndsOn: null })]);
+  await manager.close();
+  }
 
   // ── C12 : créneaux, zones, réservation et réglages ──
   {

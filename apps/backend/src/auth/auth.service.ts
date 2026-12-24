@@ -2,7 +2,7 @@ import { BadRequestException, Injectable, Logger, UnauthorizedException } from '
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import * as bcrypt from 'bcryptjs';
-import { User } from '../users/entities/user.entity';
+import { User, accessOpen } from '../users/entities/user.entity';
 import { LoginDto } from './dto/login.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { AuthResponseDto } from './dto/auth-response.dto';
@@ -37,7 +37,7 @@ export class AuthService {
       throw new UnauthorizedException('Identifiants invalides');
     }
 
-    if (!user.isActive) {
+    if (!accessOpen(user)) {
       this.logger.warn(`Compte désactivé - tentative de connexion: ${email}`);
       throw new UnauthorizedException('Compte désactivé');
     }
@@ -87,7 +87,7 @@ export class AuthService {
   async getMe(userId: string): Promise<User> {
     const user = await this.usersRepository.findOne({
       where: { id: userId },
-      select: ['id', 'email', 'name', 'role', 'isActive', 'createdAt', 'mustChangePassword'],
+      select: ['id', 'email', 'name', 'role', 'isActive', 'shop', 'accessEndsOn', 'createdAt', 'mustChangePassword'],
     });
 
     if (!user) {

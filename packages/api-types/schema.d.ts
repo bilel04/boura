@@ -736,6 +736,22 @@ export interface paths {
         patch: operations["OrdersAdminController_updateStatus"];
         trace?: never;
     };
+    "/api/admin/orders/{id}/workshop-note": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["OrdersAdminController_setWorkshopNote"];
+        trace?: never;
+    };
     "/api/admin/orders/{id}/schedule": {
         parameters: {
             query?: never;
@@ -814,6 +830,38 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/admin/workshop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkshopController_day"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/workshop/orders/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["WorkshopController_move"];
         trace?: never;
     };
     "/api/delivery-zones": {
@@ -1487,12 +1535,16 @@ export interface components {
         AuthResponseDto: {
             user: components["schemas"]["AuthUserDto"];
         };
+        /** @enum {string} */
+        Shop: "MIDOUN" | "HOUMT_SOUK";
         UserDto: {
             role: components["schemas"]["Role"];
+            shop: components["schemas"]["Shop"];
             id: string;
             email: string;
             name: string;
             isActive: boolean;
+            accessEndsOn?: string | null;
             mustChangePassword: boolean;
             /** Format: date-time */
             lastLoginAt?: string | null;
@@ -1509,6 +1561,7 @@ export interface components {
             newPassword: string;
         };
         CreateUserDto: {
+            shop?: components["schemas"]["Shop"];
             /** Format: email */
             email: string;
             password: string;
@@ -1517,8 +1570,10 @@ export interface components {
             role: "ADMIN" | "FLEURISTE";
             /** @default true */
             isActive: boolean;
+            accessEndsOn?: string | null;
         };
         UpdateUserDto: {
+            shop?: components["schemas"]["Shop"];
             /** Format: email */
             email?: string;
             password?: string;
@@ -1526,6 +1581,7 @@ export interface components {
             /** @enum {string} */
             role?: "ADMIN" | "FLEURISTE";
             isActive?: boolean;
+            accessEndsOn?: string | null;
         };
         PublicCategoryDto: {
             minPrice: number | null;
@@ -1968,8 +2024,6 @@ export interface components {
             bookingHorizonDays?: number | null;
             paymentHours?: number | null;
         };
-        /** @enum {string} */
-        Shop: "MIDOUN" | "HOUMT_SOUK";
         CustomCompositionItemDto: {
             /** Format: uuid */
             productId: string;
@@ -2145,6 +2199,7 @@ export interface components {
             /** Format: date-time */
             refundClosedAt?: string | null;
             notes?: string | null;
+            workshopNote?: string | null;
             discountNotes?: string | null;
             createdBy?: string | null;
             statusHistory?: components["schemas"]["OrderStatusEventDto"][];
@@ -2239,6 +2294,9 @@ export interface components {
             refundReason?: string;
             refundAmount?: number;
             refundHandedTo?: string;
+        };
+        WorkshopNoteDto: {
+            note: string;
         };
         RescheduleOrderDto: {
             deliveryDate: string;
@@ -2340,6 +2398,46 @@ export interface components {
             discountAmount?: number;
             paymentNotes?: string;
             overbook?: boolean;
+        };
+        WorkshopStemDto: {
+            name: string;
+            quantity: number;
+        };
+        WorkshopLineDto: {
+            name: string;
+            quantity: number;
+            composition: components["schemas"]["WorkshopStemDto"][];
+        };
+        WorkshopOrderDto: {
+            status: components["schemas"]["OrderStatus"];
+            deliveryType: components["schemas"]["DeliveryType"];
+            id: string;
+            orderNumber: string;
+            date: string;
+            slotStart: string | null;
+            slotEnd: string | null;
+            recipientName: string | null;
+            cardMessage: string | null;
+            signature: string | null;
+            workshopNote: string | null;
+            lines: components["schemas"]["WorkshopLineDto"][];
+        };
+        WorkshopNeedDto: {
+            productId: string;
+            name: string;
+            needed: number;
+            inStock: number;
+            missing: number;
+        };
+        WorkshopDayDto: {
+            shop: components["schemas"]["Shop"];
+            date: string;
+            orders: components["schemas"]["WorkshopOrderDto"][];
+            stems: components["schemas"]["WorkshopNeedDto"][];
+        };
+        WorkshopMoveDto: {
+            from: components["schemas"]["OrderStatus"];
+            status: components["schemas"]["OrderStatus"];
         };
         DeliveryZoneDto: {
             shop: components["schemas"]["Shop"];
@@ -4204,6 +4302,31 @@ export interface operations {
             };
         };
     };
+    OrdersAdminController_setWorkshopNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkshopNoteDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminOrderDto"];
+                };
+            };
+        };
+    };
     OrdersAdminController_reschedule: {
         parameters: {
             query?: never;
@@ -4321,6 +4444,53 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminOrderDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_day: {
+        parameters: {
+            query?: {
+                shop?: components["schemas"]["Shop"];
+                date?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopDayDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_move: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkshopMoveDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopOrderDto"];
                 };
             };
         };

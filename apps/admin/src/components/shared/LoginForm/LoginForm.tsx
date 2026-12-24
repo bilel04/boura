@@ -3,6 +3,7 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ApiError } from "@/lib/api/axios";
+import { homeFor } from "@/lib/home";
 import { currentUserKey } from "@/lib/session";
 import { LOGIN_ERRORS, loginSchema } from "@/schemas/auth.schema";
 import { login } from "@/services/account";
@@ -47,7 +48,7 @@ export function LoginForm() {
     try {
       const user = await login(values);
       queryClient.setQueryData(currentUserKey, user);
-      router.replace(user.mustChangePassword ? "/change-password" : "/dashboard");
+      router.replace(user.mustChangePassword ? "/change-password" : homeFor(user.role));
     } catch (failure) {
       const status = failure instanceof ApiError ? failure.statusCode : 0;
       setError(

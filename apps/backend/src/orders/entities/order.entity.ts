@@ -304,6 +304,9 @@ export class Order {
   @Column({ type: 'text', name: 'notes', nullable: true })
   notes?: string;
 
+  @Column({ type: 'varchar', length: 300, name: 'workshop_note', nullable: true })
+  workshopNote?: string | null;
+
   @Column({
     type: 'uuid',
     name: 'created_by',

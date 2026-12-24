@@ -21,6 +21,11 @@ export class NotificationsService {
     private readonly dataSource: DataSource,
   ) {}
 
+  /** Après une écriture validée : un écran d'atelier qui ne reçoit rien relit de toute façon. */
+  workshopChanged(): void {
+    this.gateway.broadcastWorkshopChanged().catch(() => undefined);
+  }
+
   // ─── Écriture ─────────────────────────────────────────────────────────────
 
   /**
