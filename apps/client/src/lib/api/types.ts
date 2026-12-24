@@ -70,6 +70,7 @@ export type DeliveryType = Schemas["DeliveryType"];
 export const OrderStatus = {
   DRAFT: "DRAFT",
   PENDING: "PENDING",
+  AWAITING_PAYMENT: "AWAITING_PAYMENT",
   CONFIRMED: "CONFIRMED",
   PREPARING: "PREPARING",
   READY: "READY",

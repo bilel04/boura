@@ -1,5 +1,5 @@
-import { orderPaymentsService, ordersService, refundsService } from "@/services/orders";
-import type { ApplyDiscountDto, CreateDepositDto, CreateOrderPaymentDto, CreateRefundDto, Order, OrderPayment, Refund } from "@/types";
+import { orderPaymentsService, ordersService, refundsService, transfersService } from "@/services/orders";
+import type { ApplyDiscountDto, CreateDepositDto, CreateOrderPaymentDto, CreateRefundDto, Order, OrderPayment, Refund, Transfer } from "@/types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { dashboardKeys, orderKeys, refundKeys } from "./orders";
 
@@ -90,5 +90,30 @@ export function useCloseRefund(orderId: string) {
   return useMutation<void, Error, string>({
     mutationFn: (reason) => refundsService.close(orderId, reason),
     onSettled: refresh,
+  });
+}
+
+export function useOrderTransfers(orderId: string, enabled: boolean) {
+  return useQuery<Transfer[]>({
+    queryKey: ["transfers", orderId],
+    queryFn: () => transfersService.getByOrder(orderId),
+    enabled,
+  });
+}
+
+/** Retirer ou refuser un mandat change la fiche, les reçus, les listes et le tableau de bord. */
+export function useHandleTransfer(orderId: string) {
+  const queryClient = useQueryClient();
+  return useMutation<Transfer, Error, { transferId: string; amount?: number; reason?: string }>({
+    mutationFn: ({ transferId, amount, reason }) =>
+      reason === undefined
+        ? transfersService.collect(orderId, transferId, amount ?? 0)
+        : transfersService.reject(orderId, transferId, reason),
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ["transfers", orderId] });
+      queryClient.invalidateQueries({ queryKey: paymentKeys.byOrder(orderId) });
+      queryClient.invalidateQueries({ queryKey: orderKeys.all });
+      queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
+    },
   });
 }

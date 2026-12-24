@@ -1,5 +1,5 @@
 import { Transform, Type } from 'class-transformer';
-import { IsBoolean, IsEnum, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateIf } from 'class-validator';
+import { IsBoolean, IsEnum, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateIf } from 'class-validator';
 import { DeliveryType } from '../../orders/entities/order.entity';
 
 export const DATE_PATTERN = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
@@ -30,6 +30,11 @@ export class AvailabilityQueryDto extends SlotRangeDto {
   @IsOptional()
   @Matches(UUID_LIST, { message: 'Liste de bouquets invalide' })
   bouquets?: string;
+
+  /** Ne garde que les créneaux qui laissent le temps de payer d'avance. */
+  @IsOptional()
+  @IsIn(['true', 'false'])
+  prepaid?: string;
 }
 
 export class CreateSlotDto {

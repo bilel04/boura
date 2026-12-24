@@ -1,4 +1,4 @@
-import { FilePenLine, Clock, CircleCheck, Flower2, PackageCheck, Truck, CircleX } from "lucide-react";
+import { FilePenLine, Clock, CircleCheck, Flower2, PackageCheck, Truck, CircleX, Wallet } from "lucide-react";
 import { ORDER_STATUS_CONFIG } from "@/lib/order-status.config";
 import { cn } from "@/lib/utils";
 import type { OrderStatus } from "@/types";
@@ -6,6 +6,7 @@ import type { OrderStatus } from "@/types";
 const statusIcons = {
   DRAFT: FilePenLine,
   PENDING: Clock,
+  AWAITING_PAYMENT: Wallet,
   CONFIRMED: CircleCheck,
   PREPARING: Flower2,
   READY: PackageCheck,

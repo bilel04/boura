@@ -10,6 +10,8 @@ import { toRefundDto } from './to-refund-dto';
 import { DailyPaymentItemDto, DailyPaymentsSummaryDto } from './dto/daily-payment.dto';
 
 /** Ce qui a été encaissé un jour donné, à l'heure de la boutique. Lecture seule. */
+const CASH_METHODS = [PaymentMethod.CASH, PaymentMethod.WESTERN_UNION, PaymentMethod.MONEYGRAM];
+
 @Injectable()
 export class CashJournalService {
   constructor(
@@ -155,7 +157,8 @@ export class CashJournalService {
       .filter((refund) => !refund.voidedAt)
       .reduce((sum, refund) => sum + Math.round(refund.amount * 100), 0);
     const cashInCents = payments
-      .filter((payment) => payment.paymentMethod === PaymentMethod.CASH)
+      // Un mandat est retiré en espèces à l'agence
+      .filter((payment) => CASH_METHODS.includes(payment.paymentMethod))
       .reduce((sum, p) => sum + Math.round(p.amount * 100) - Math.round((p.discountAmount ?? 0) * 100), 0);
 
     const result: DailyPaymentsSummaryDto = {

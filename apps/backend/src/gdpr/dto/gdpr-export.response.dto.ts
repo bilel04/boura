@@ -1,6 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { ProductType } from '../../orders/entities/order-item.entity';
 import { DeliveryType, OrderSource, OrderStatus } from '../../orders/entities/order.entity';
+import { TransferService, TransferStatus } from '../../payments/entities/money-transfer.entity';
 import { PaymentStatus } from '../../orders/enums/payment-status.enum';
 
 export class GdprCustomerDto {
@@ -48,6 +49,18 @@ export class GdprItemDto {
   subtotal!: number;
 }
 
+export class GdprTransferDto {
+  @ApiProperty({ enum: TransferService, enumName: 'TransferService' })
+  service!: TransferService;
+
+  @ApiProperty({ enum: TransferStatus, enumName: 'TransferStatus' })
+  status!: TransferStatus;
+
+  senderName!: string | null;
+  country!: string | null;
+  createdAt!: Date;
+}
+
 export class GdprOrderDto {
   orderNumber!: string;
 
@@ -64,6 +77,7 @@ export class GdprOrderDto {
   gift!: GdprGiftDto | null;
   amounts!: GdprAmountsDto;
   items!: GdprItemDto[];
+  moneyTransfers!: GdprTransferDto[];
   notes!: string | null;
 
   @ApiProperty({ enum: OrderSource, enumName: 'OrderSource' })

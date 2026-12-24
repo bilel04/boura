@@ -1,0 +1,117 @@
+"use client";
+
+import { Button } from "@/components/ui/button";
+import { formatPrice } from "@/lib/format";
+import { useHandleTransfer, useOrderTransfers } from "@/queries/payments";
+import type { Order, Transfer } from "@/types";
+import { useState } from "react";
+import type { FormEvent } from "react";
+import { toast } from "sonner";
+
+const CHOICES = {
+  CASH: "Espèces à la remise",
+  SHOP: "Paiement en boutique avant la remise",
+  BANK_TRANSFER: "Virement bancaire",
+  MONEY_TRANSFER: "Mandat Western Union ou MoneyGram",
+};
+const SERVICES = { WESTERN_UNION: "Western Union", MONEYGRAM: "MoneyGram" };
+const STATUSES = { DECLARED: "À retirer", COLLECTED: "Retiré", REJECTED: "Refusé" };
+const field = "min-h-11 w-full min-w-0 rounded-lg border border-herbier-field bg-background px-3";
+
+const shopTime = new Intl.DateTimeFormat("fr-TN", {
+  timeZone: "Africa/Tunis", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+});
+
+export function OrderTransfers({ order }: { readonly order: Order }) {
+  const transfers = useOrderTransfers(order.id, order.paymentChoice === "MONEY_TRANSFER");
+  if (!order.paymentChoice) return null;
+
+  return (
+    <div className="space-y-3 border-t pt-3 text-sm">
+      <p className="font-medium">{CHOICES[order.paymentChoice]}</p>
+      {order.status === "AWAITING_PAYMENT" && order.paymentDueAt && (
+        <p>À payer avant le {shopTime.format(new Date(order.paymentDueAt))}.</p>
+      )}
+      {transfers.isError && (
+        <p role="alert" className="text-destructive">Les mandats sont indisponibles.</p>
+      )}
+      <ul aria-label="Mandats" className="space-y-3">
+        {transfers.data?.map((transfer) => (
+          <TransferRow key={transfer.id} order={order} transfer={transfer} />
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function TransferRow({ order, transfer }: { readonly order: Order; readonly transfer: Transfer }) {
+  const handle = useHandleTransfer(order.id);
+  const due = Math.max(0, order.finalAmount - order.paidAmount);
+  const [amount, setAmount] = useState(due.toFixed(2));
+  const [reason, setReason] = useState("");
+
+  function send(event: FormEvent, action: { amount?: number; reason?: string }) {
+    event.preventDefault();
+    handle.mutate(
+      { transferId: transfer.id, ...action },
+      {
+        onSuccess: () => toast.success(action.reason === undefined ? "Mandat encaissé." : "Mandat refusé. Le client est prévenu."),
+        onError: (error) => toast.error(error.message),
+      },
+    );
+  }
+
+  return (
+    <li className="space-y-2 rounded-lg border p-3">
+      <p className="font-medium">
+        {SERVICES[transfer.service]} · {STATUSES[transfer.status]}
+      </p>
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
+        <dt className="text-muted-foreground">Référence</dt>
+        <dd className="select-all break-all font-mono font-semibold">{transfer.reference ?? "Effacée"}</dd>
+        <dt className="text-muted-foreground">Expéditeur</dt>
+        <dd className="break-words">
+          {[transfer.senderName, transfer.country].filter(Boolean).join(" · ") || "Effacé"}
+        </dd>
+        {transfer.rejectionReason && (
+          <>
+            <dt className="text-muted-foreground">Motif</dt>
+            <dd className="break-words">{transfer.rejectionReason}</dd>
+          </>
+        )}
+      </dl>
+      {transfer.status === "DECLARED" && (
+        <>
+          <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => send(event, { amount: Number(amount) })}>
+            <label className="grid min-w-32 flex-1 gap-1 font-medium">
+              Montant remis (TND)
+              <input type="number" required min="0.01" step="0.01" className={field} value={amount}
+                onChange={(event) => setAmount(event.target.value)} />
+            </label>
+            <Button type="submit" className="min-h-11 rounded-full" disabled={handle.isPending}>
+              Encaisser
+            </Button>
+          </form>
+          {due > 0 && Number(amount) > due && (
+            <p>Trop-perçu à rendre : {formatPrice(Number(amount) - due)}.</p>
+          )}
+          <details>
+            <summary className="flex min-h-11 cursor-pointer items-center text-destructive underline">
+              L’agence refuse ce mandat
+            </summary>
+            <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => send(event, { reason })}>
+              <label className="grid min-w-40 flex-1 gap-1 font-medium">
+                Motif du refus
+                <input required maxLength={300} className={field} value={reason}
+                  onChange={(event) => setReason(event.target.value)} />
+              </label>
+              <Button type="submit" variant="outline" className="min-h-11 rounded-full" disabled={handle.isPending}>
+                Refuser le mandat
+              </Button>
+            </form>
+          </details>
+        </>
+      )}
+    </li>
+  );
+}

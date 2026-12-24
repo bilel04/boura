@@ -109,6 +109,7 @@ describe('SettingsService', () => {
         newBadgeDays: 30,
         sameDayCutoffHour: 14,
         prepHours: 3,
+        paymentHours: 48,
         bookingHorizonDays: 60,
       });
     });

@@ -7,6 +7,7 @@ import { contactEmailHtml, contactEmailText } from './templates/contact-email.te
 import { contactConfirmationHtml, contactConfirmationText } from './templates/contact-confirmation.template';
 import { orderConfirmationHtml, orderConfirmationText } from './templates/order-confirmation.template';
 import { dataExportHtml, dataExportText } from './templates/data-export.template';
+import { PAYMENT_SUBJECTS, PaymentRequestPayload, paymentRequestHtml, paymentRequestText } from './templates/payment-request.template';
 import { DeliveryType } from 'src/orders/entities/order.entity';
 
 export interface OrderConfirmationPayload {
@@ -80,6 +81,17 @@ export class EmailService {
       text: orderConfirmationText(payload),
     }, jobId);
     this.logger.log(`✅ Order confirmation sent to ${payload.customerEmail} for ${payload.orderNumber}`);
+  }
+
+  async sendPaymentRequest(payload: PaymentRequestPayload, jobId: string): Promise<void> {
+    await this.deliver({
+      from: `${this.fromName} <${this.fromEmail}>`,
+      to: payload.customerEmail,
+      subject: `${PAYMENT_SUBJECTS[payload.kind]} ${payload.orderNumber}`,
+      html: paymentRequestHtml(payload),
+      text: paymentRequestText(payload),
+    }, jobId);
+    this.logger.log(`✅ Payment request (${payload.kind}) sent for ${payload.orderNumber}`);
   }
 
   async sendContactConfirmation(dto: ContactDto, receivedAt: Date, jobId: string): Promise<void> {

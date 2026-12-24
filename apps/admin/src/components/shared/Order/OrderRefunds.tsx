@@ -29,6 +29,13 @@ function message(error: unknown) {
     : "La réponse n’est pas arrivée. Réessayez : la même saisie ne sera pas enregistrée deux fois.";
 }
 
+/** Avant la remise, seul le trop-perçu se rend ; après, tout ce qui a été encaissé. */
+export function returnableCents(order: Order) {
+  const held = refundableCents(order);
+  if (order.status === "DELIVERED" || order.status === "CANCELLED") return held;
+  return Math.max(0, held - Math.round(order.finalAmount * 100));
+}
+
 function RefundDialog({
   order,
   triggerRef,
@@ -40,7 +47,7 @@ function RefundDialog({
 }) {
   // Figé à l'ouverture : après une réponse perdue, la fiche rechargée ne doit pas
   // empêcher de renvoyer la même saisie
-  const [available] = useState(() => refundableCents(order));
+  const [available] = useState(() => returnableCents(order));
   const [amount, setAmount] = useState((available / 100).toFixed(2));
   const [reason, setReason] = useState("");
   const [handedTo, setHandedTo] = useState("");
@@ -305,9 +312,7 @@ export function OrderRefunds({ order }: { readonly order: Order }) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const refunds = useOrderRefunds(order.id);
-  const canRefund =
-    (order.status === "DELIVERED" || order.status === "CANCELLED") &&
-    refundableCents(order) > 0;
+  const canRefund = returnableCents(order) > 0;
   const rows = refunds.data ?? [];
 
   if (!canRefund && !open && rows.length === 0 && !refunds.isError && !order.refundClosedReason) {
@@ -318,7 +323,7 @@ export function OrderRefunds({ order }: { readonly order: Order }) {
     <div className="space-y-2 border-t pt-3">
       {order.refundPending && (
         <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm font-medium">
-          À rembourser · {formatPrice(refundableCents(order) / 100)}
+          À rembourser · {formatPrice(returnableCents(order) / 100)}
         </p>
       )}
       {(order.refundedAmount ?? 0) > 0 && (

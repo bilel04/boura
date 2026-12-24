@@ -1,9 +1,10 @@
+import { MoneyTransfer } from '../payments/entities/money-transfer.entity';
 import { Injectable, OnModuleInit, UnauthorizedException } from '@nestjs/common';
 import { primaryOrigin } from '../common/origins';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Raw, Repository } from 'typeorm';
+import { In, DataSource, Raw, Repository } from 'typeorm';
 import { EmailService } from '../email/email.service';
 import { enqueue } from '../jobs/enqueue';
 import { JobRegistry } from '../jobs/job-registry';
@@ -97,6 +98,11 @@ export class GdprService implements OnModuleInit {
       order: { createdAt: 'DESC' },
     });
 
+    const transfers = await this.orderRepository.manager.find(MoneyTransfer, {
+      where: { orderId: In(orders.map((order) => order.id)) },
+      order: { createdAt: 'ASC' },
+    });
+
     return {
       exportedAt: new Date().toISOString(),
       email,
@@ -141,6 +147,12 @@ export class GdprService implements OnModuleInit {
             unitPrice: item.unitPrice,
             subtotal: item.subtotal,
           })) ?? [],
+        // La référence du mandat n'est pas une donnée de la personne et reste à l'admin
+        moneyTransfers: transfers
+          .filter((transfer) => transfer.orderId === order.id)
+          .map(({ service, status, senderName, country, createdAt }) => ({
+            service, status, senderName, country: country ?? null, createdAt,
+          })),
         notes: order.notes ?? null,
         source: order.orderSource,
         createdAt: order.createdAt,

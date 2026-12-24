@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { ProductType } from '../entities/order-item.entity';
-import { DeliveryType, OrderSource, OrderStatus } from '../entities/order.entity';
+import { DeliveryType, OrderSource, OrderStatus, PaymentChoice } from '../entities/order.entity';
 import { PaymentStatus } from '../enums/payment-status.enum';
 
 export class OrderCompositionLineDto {
@@ -73,6 +73,10 @@ export class PublicOrderDto {
   @ApiProperty({ enum: PaymentStatus, enumName: 'PaymentStatus' })
   paymentStatus!: PaymentStatus;
 
+  @ApiProperty({ enum: PaymentChoice, enumName: 'PaymentChoice', required: false, nullable: true })
+  paymentChoice?: PaymentChoice | null;
+
+  paymentDueAt?: Date | null;
   discountAmount!: number;
   finalAmount!: number;
   paidAmount!: number;

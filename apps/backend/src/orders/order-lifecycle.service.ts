@@ -6,6 +6,11 @@ import { NotificationType } from '../notifications/entities/notification.entity'
 import { NotificationsService } from '../notifications/notifications.service';
 import { StockService } from '../stock/stock.service';
 import { SlotsService } from '../slots/slots.service';
+import { enqueue } from '../jobs/enqueue';
+import { JobType } from '../jobs/job.types';
+import { MIN_PAYMENT_HOURS, paymentDueAt } from '../payments/payment-due';
+import { schedulePayment } from '../payments/payment-schedule';
+import { SettingsService } from '../settings/settings.service';
 import { RescheduleOrderDto } from './dto/reschedule-order.dto';
 import { ApplyDiscountDto } from './dto/apply-discount.dto';
 import { UpdateStatusDto } from './dto/update-status.dto';
@@ -28,6 +33,7 @@ export class OrderLifecycleService {
     private readonly queries: OrderQueriesService,
     private readonly payments: PaymentsService,
     private readonly slots: SlotsService,
+    private readonly settings: SettingsService,
   ) {}
 
   async updateStatus(
@@ -139,6 +145,10 @@ export class OrderLifecycleService {
       };
       if (newStatus === OrderStatus.CONFIRMED) {
         await notify(NotificationType.DRAFT_ORDER_CONFIRMED, alert);
+        // Confirmée par l'équipe avant paiement complet : le client l'apprend maintenant
+        if (current.status === OrderStatus.AWAITING_PAYMENT) {
+          await enqueue(manager, JobType.ORDER_CONFIRMATION, { orderId: id }, `order-confirmation:${id}`);
+        }
       }
       if (newStatus === OrderStatus.CANCELLED) {
         await notify(NotificationType.ORDER_CANCELLED, alert);
@@ -150,10 +160,11 @@ export class OrderLifecycleService {
 
   /** Déplace une commande : le nouveau créneau est pris et l'ancien rendu d'un seul geste. */
   async reschedule(id: string, dto: RescheduleOrderDto): Promise<Order> {
+    const { paymentHours, prepHours } = await this.settings.getAll();
     await this.dataSource.transaction(async (manager) => {
       const order = await manager.findOne(Order, {
         where: { id },
-        select: { id: true, status: true, deliveryType: true },
+        select: { id: true, status: true, deliveryType: true, paymentDueAt: true },
         loadEagerRelations: false,
         lock: { mode: 'pessimistic_write' },
       });
@@ -178,6 +189,15 @@ export class OrderLifecycleService {
         deliveryTime: slot.slotStart,
         ...slot,
       });
+      // Une commande avancée ne garde pas une échéance postérieure à sa préparation
+      if (order.status === OrderStatus.AWAITING_PAYMENT && order.paymentDueAt) {
+        const due = paymentDueAt(dto.deliveryDate, slot.slotStart, { paymentHours, prepHours })
+          ?? new Date(Date.now() + MIN_PAYMENT_HOURS * 3_600_000);
+        if (due < order.paymentDueAt) {
+          await manager.update(Order, id, { paymentDueAt: due });
+          await schedulePayment(manager, id, due, 'INSTRUCTIONS');
+        }
+      }
     });
     return this.queries.findOne(id);
   }

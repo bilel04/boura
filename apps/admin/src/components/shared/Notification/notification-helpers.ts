@@ -7,7 +7,7 @@ import type {
   Notification,
   OrderCancelledPayload,
 } from "@/types/notification";
-import { AlertTriangle, CheckCircle, MailWarning, Package, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle, MailWarning, Package, Wallet, XCircle } from "lucide-react";
 
 const labels = {
   NEW_ORDER: {
@@ -24,6 +24,16 @@ const labels = {
     title: "Précommande confirmée",
     Icon: CheckCircle,
     color: "text-primary",
+  },
+  PAYMENT_DECLARED: {
+    title: "Mandat annoncé",
+    Icon: Wallet,
+    color: "text-primary",
+  },
+  PAYMENT_OVERDUE: {
+    title: "Paiement en retard",
+    Icon: AlertTriangle,
+    color: "text-destructive",
   },
   LOW_STOCK: {
     title: "Stock faible",

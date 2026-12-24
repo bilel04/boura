@@ -42,6 +42,7 @@ describe('Contrat publié de l’API', () => {
       'PATCH /admin/notifications/read-all',
       'POST /admin/jobs/:id/retry',
       'POST /admin/orders/:orderId/refunds/close',
+      'POST /orders/number/:orderNumber/transfer',
     ]);
   });
 
@@ -50,7 +51,8 @@ describe('Contrat publié de l’API', () => {
     expect(publiques).toHaveLength(PUBLIC_ROUTES.length);
 
     const fuites = publiques.flatMap(({ name, operation }) => {
-      const schema = responseSchema(operation)!;
+      const schema = responseSchema(operation);
+      if (!schema) return [];
       return fields(schema)
         .filter((field) => INTERNAL_FIELDS.includes(field))
         // Droit d'accès (RGPD) : le titulaire reçoit tout ce qui le concerne

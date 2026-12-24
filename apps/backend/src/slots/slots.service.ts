@@ -1,3 +1,4 @@
+import { paymentDueAt } from '../payments/payment-due';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Between, DataSource, EntityManager, In } from 'typeorm';
 import { Bouquet } from '../bouquets/entities/bouquet.entity';
@@ -125,11 +126,13 @@ export class SlotsService {
     const to = query.to > last ? last : query.to;
     const days = await this.days(from, to);
     const sameDayAllowed = await this.allSameDay(query.bouquets);
+    const paymentHours = query.prepaid === 'true' ? (await this.settings.getAll()).paymentHours : null;
     const result: AvailableSlotDto[] = [];
     for (const { date, slots } of days) {
       for (const { slot, capacity, taken } of slots) {
         if (!slot.isActive || !fits(query.type, slot) || capacity <= 0) continue;
         if (webRefusal(date, slot.startTime, rules, sameDayAllowed)) continue;
+        if (paymentHours && !paymentDueAt(date, slot.startTime, { paymentHours, prepHours: rules.prepHours })) continue;
         const remaining = Math.max(0, capacity - taken);
         result.push({
           date,

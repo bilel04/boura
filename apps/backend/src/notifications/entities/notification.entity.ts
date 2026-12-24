@@ -12,6 +12,10 @@ export enum NotificationType {
   ORDER_CANCELLED = 'ORDER_CANCELLED',
   DRAFT_ORDER_CONFIRMED = 'DRAFT_ORDER_CONFIRMED',
   EMAIL_FAILED = 'EMAIL_FAILED',
+  /** Le client dit avoir envoyé un mandat : à retirer à l'agence. */
+  PAYMENT_DECLARED = 'PAYMENT_DECLARED',
+  /** Échéance passée sur une commande qui ne s'annule pas seule. */
+  PAYMENT_OVERDUE = 'PAYMENT_OVERDUE',
 }
 
 export interface NewOrderPayload {
@@ -50,13 +54,21 @@ export interface EmailFailedPayload {
   reference: string;
 }
 
+export interface PaymentAlertPayload {
+  orderId: string;
+  orderNumber: string;
+  customerName: string;
+  totalAmount: number;
+}
+
 // Union type — s'étend avec chaque nouveau NotificationType
 export type NotificationPayload =
   | NewOrderPayload
   | OrderCancelledPayload
   | LowStockPayload
   | DraftOrderConfirmedPayload
-  | EmailFailedPayload;
+  | EmailFailedPayload
+  | PaymentAlertPayload;
 
 @Entity('notifications')
 export class Notification {
