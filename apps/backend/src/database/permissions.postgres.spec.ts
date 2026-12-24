@@ -380,27 +380,35 @@ postgres('Journal des migrations : compte de l’API', () => {
 
   it('donne le résultat attendu au contrôle d’après déploiement', async () => {
     const script = readFileSync(join(__dirname, '../../../../scripts/security/verify-journal.sql'), 'utf8');
+    const run = async () => {
+      const runner = owner.createQueryRunner();
+      await runner.startTransaction();
+      try {
+        await runner.query('SET TRANSACTION READ ONLY');
+        const rows = (await runner.query(script)) as { section: string; object: string; detail: string }[];
+        return (section: string, object: string) => rows.find((r) => r.section.startsWith(section) && r.object === object)?.detail;
+      } finally {
+        await runner.rollbackTransaction();
+        await runner.release();
+      }
+    };
+    // Base restaurée pour essai : pas de schéma storage, le reste du contrôle doit sortir
+    const local = await run();
+    expect(local('2', 'boura_api')).toBe('SELECT');
+    expect(local('6', 'products')).toBeUndefined();
+
     await owner.query('CREATE SCHEMA storage');
     await owner.query('CREATE TABLE storage.buckets (name text, public boolean, file_size_limit bigint, allowed_mime_types text[])');
     await owner.query(`INSERT INTO storage.buckets VALUES ('products', true, 5242880, ARRAY['image/png', 'image/gif'])`);
-    const runner = owner.createQueryRunner();
-    await runner.startTransaction();
-    try {
-      await runner.query('SET TRANSACTION READ ONLY');
-      const rows = (await runner.query(script)) as { section: string; object: string; detail: string }[];
-      const of = (section: string, object: string) => rows.find((r) => r.section.startsWith(section) && r.object === object)?.detail;
-      expect(of('1', 'appliquées')).toContain('RestrictMigrationsJournal1761850000000');
-      expect(of('2', 'boura_api')).toBe('SELECT');
-      expect(of('2', 'boura_backup')).toBe('SELECT');
-      expect(of('2', 'anon')).toBe('aucun');
-      expect(of('3', 'boura_api')).toBe('USAGE,SELECT');
-      expect(of('4', 'tables du schéma public')).toMatch(/sans RLS : aucune$/);
-      expect(of('5', 'sur public.migrations : boura_api_all')).toBe('SELECT pour boura_api');
-      expect(of('6', 'products')).toBe('public=true | taille max=5242880 | 2 types : image/png,image/gif');
-    } finally {
-      await runner.rollbackTransaction();
-      await runner.release();
-    }
+    const of = await run();
+    expect(of('1', 'appliquées')).toContain('RestrictMigrationsJournal1761850000000');
+    expect(of('2', 'boura_api')).toBe('SELECT');
+    expect(of('2', 'boura_backup')).toBe('SELECT');
+    expect(of('2', 'anon')).toBe('aucun');
+    expect(of('3', 'boura_api')).toBe('USAGE,SELECT');
+    expect(of('4', 'tables du schéma public')).toMatch(/sans RLS : aucune$/);
+    expect(of('5', 'sur public.migrations : boura_api_all')).toBe('SELECT pour boura_api');
+    expect(of('6', 'products')).toBe('public=true | taille max=5242880 | 2 types : image/png,image/gif');
   });
 
   it('ne rend aucun droit d’écriture à l’annulation', async () => {

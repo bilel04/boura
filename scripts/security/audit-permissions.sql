@@ -101,7 +101,7 @@ report (section, object, detail) AS (
               ELSE $q$
                 SELECT id, public, COALESCE(file_size_limit::text, 'aucune') AS max_size,
                        CASE WHEN allowed_mime_types IS NULL THEN 'tous'
-                            WHEN cardinality(allowed_mime_types) = 0 THEN 'aucun (liste vide)'
+                            WHEN cardinality(allowed_mime_types) = 0 THEN 'liste vide (à vérifier)'
                             ELSE (SELECT string_agg(t, ',' ORDER BY t COLLATE "C") FROM unnest(allowed_mime_types) AS t)
                        END AS mime_types
                 FROM storage.buckets

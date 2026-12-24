@@ -36,9 +36,17 @@ checks (section, object, detail) AS (
   SELECT '5 politiques RLS', 'sur public.migrations : ' || policyname, cmd || ' pour ' || array_to_string(roles, ',')
   FROM pg_policies WHERE schemaname = 'public' AND tablename = 'migrations'
   UNION ALL
-  SELECT '6 buckets', name,
-         'public=' || public || ' | taille max=' || COALESCE(file_size_limit::text, 'aucune')
-         || ' | ' || COALESCE(cardinality(allowed_mime_types)::text || ' types : ' || array_to_string(allowed_mime_types, ','), 'aucune restriction de type')
-  FROM storage.buckets WHERE name IN ('bouquets', 'categories', 'products')
+  -- Requête construite à la volée : le script reste valable sans Supabase, après une restauration d'essai
+  SELECT '6 buckets', (xpath('/row/name/text()', b))[1]::text, (xpath('/row/detail/text()', b))[1]::text
+  FROM unnest(xpath('/table/row', query_to_xml(
+         CASE WHEN to_regclass('storage.buckets') IS NULL
+              THEN 'SELECT 1 AS name WHERE false'
+              ELSE $q$
+                SELECT name, 'public=' || public || ' | taille max=' || COALESCE(file_size_limit::text, 'aucune') || ' | '
+                       || COALESCE(cardinality(allowed_mime_types)::text || ' types : ' || array_to_string(allowed_mime_types, ','),
+                                   'aucune restriction de type') AS detail
+                FROM storage.buckets WHERE name IN ('bouquets', 'categories', 'products')
+              $q$ END,
+         false, false, ''))) AS b
 )
 SELECT section, object, detail FROM checks ORDER BY section, object;

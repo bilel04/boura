@@ -60,7 +60,7 @@ postgres('Audit des droits : buckets Storage', () => {
       un: 'public=false | taille max=1024 | types=image/png',
       deux: 'public=true | taille max=aucune | types=image/*,video/mp4',
       libre: 'public=true | taille max=1024 | types=tous',
-      vide: 'public=true | taille max=1024 | types=aucun (liste vide)',
+      vide: 'public=true | taille max=1024 | types=liste vide (à vérifier)',
     });
   });
 });
