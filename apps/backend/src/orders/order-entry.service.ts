@@ -107,7 +107,10 @@ export class OrderEntryService {
         return manager.findOneOrFail(Order, { where: { id: previous.id }, relations: ['items'] });
       }
 
-      const { price: deliveryPrice, shop: zoneShop } = await this.deliveryFor(manager, createOrderDto);
+      const { price: deliveryPrice, shop: zoneShop } = await this.deliveryFor(manager, createOrderDto).catch((error: unknown) => {
+        if (!(error instanceof NotFoundException)) throw error;
+        throw orderConflict(OrderConflictCode.ZONE_UNAVAILABLE, 'Cette zone n’est plus livrée. Choisissez-en une autre');
+      });
       const { lines, sameDayAllowed } = await buildWebOrderLines(
         manager, createOrderDto.items, createOrderDto.deliveryDate === shopDay() ? createOrderDto.deliveryDate : null,
       );

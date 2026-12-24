@@ -609,6 +609,18 @@ postgres('Confirmation sur PostgreSQL', () => {
     expect(order.shop).toBe(Shop.MIDOUN);
   });
 
+  it('dit au site quoi refaire quand le créneau ou la zone a disparu', async () => {
+    const { product } = await pendingSale(5);
+    const dto = webOrder(product, 'Disparu');
+
+    await expect(entry.create({ ...dto, slotId: randomUUID() }))
+      .rejects.toMatchObject({ response: { code: 'SLOT_UNAVAILABLE' } });
+    await expect(entry.create({
+      ...dto, deliveryType: DeliveryType.LIVRAISON, shop: undefined,
+      deliveryAddress: '12 rue des Jasmins', deliveryZone: 'Zone retirée',
+    })).rejects.toMatchObject({ response: { code: 'ZONE_UNAVAILABLE' } });
+  });
+
   it('deux confirmations concurrentes ne débitent le stock qu’une fois', async () => {
     const { order, product } = await pendingSale(5);
     const confirm = () => lifecycle.updateStatus(order.id, {

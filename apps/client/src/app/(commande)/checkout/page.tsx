@@ -85,16 +85,21 @@ function Tunnel() {
   const day = useOpenSlots(draft, draft.date, draft.date, quantity, bouquetIds);
   const slot = day.data?.find((candidate) => candidate.slotId === draft.slotId);
   const paymentOptions = usePaymentOptions(draft.date, draft.slotId);
-  const choices = paymentChoices(draft, paymentOptions.data);
-  const choice = draft.paymentChoice && choices.includes(draft.paymentChoice) ? draft.paymentChoice : choices[0];
+  const choices = paymentOptions.data ? paymentChoices(draft, paymentOptions.data) : [];
+  // Jamais de remplacement en silence : un virement choisi ne part pas en espèces
+  const choice = draft.paymentChoice
+    ? choices.find((offered) => offered === draft.paymentChoice)
+    : choices[0];
 
   const shops: ShopChoice[] = [
     { id: "MIDOUN", name: "Boura Midoun", address: shopInfo.address },
-    ...(shopInfo.houmtSoukActive && shopInfo.houmtSoukAddress
+    ...(shopInfo.houmtSoukActive === "true" && shopInfo.houmtSoukAddress
       ? [{ id: "HOUMT_SOUK" as const, name: "Boura Houmt Souk", address: shopInfo.houmtSoukAddress }]
       : []),
   ];
-  const zonePrice = draft.deliveryType === "LIVRAISON" ? getDeliveryPrice(zones.data, draft.deliveryZone) : 0;
+  const delivery = draft.deliveryType === "LIVRAISON";
+  const feeUnknown = delivery && draft.deliveryZone !== "" && !zones.data?.some((zone) => zone.name === draft.deliveryZone);
+  const zonePrice = delivery ? getDeliveryPrice(zones.data, draft.deliveryZone) : 0;
   const total = Math.round((state.total + zonePrice) * 1000) / 1000;
 
   useEffect(() => {
@@ -128,14 +133,39 @@ function Tunnel() {
   };
 
   const blocked = (current: Step) => {
-    const found = validate(current, { ...draft, paymentChoice: choice });
-    if (current === 3 && choice !== "CASH" && paymentOptions.data?.dueAt === null) {
+    const found = validate(current, { ...draft, paymentChoice: choice ?? null });
+    if (current === 2 && feeUnknown) {
+      found.deliveryZone = zones.data
+        ? "Cette zone n’est plus proposée"
+        : "Les frais de livraison ne se chargent pas. Vérifiez votre connexion";
+    }
+    if (current === 3 && !paymentOptions.data) {
+      found.paymentChoice = "Les moyens de paiement ne se chargent pas. Vérifiez votre connexion";
+    } else if (current === 3 && choice !== "CASH" && paymentOptions.data?.dueAt === null) {
       found.paymentChoice = "Ce créneau est trop proche pour un paiement d’avance";
     }
     if (Object.keys(found).length === 0) return false;
+    reject(current, found);
+    return true;
+  };
+
+  const reject = (current: Step, found: Errors) => {
+    if (current === 2 && zones.isError) void zones.refetch();
+    if (current === 3 && paymentOptions.isError) void paymentOptions.refetch();
     setErrors(found);
     setStep(current);
     focusError();
+  };
+
+  /**
+   * La place se vérifie en quittant l'étape, pas à l'envoi : après une coupure, la
+   * première commande a pu prendre la dernière, et le renvoi doit passer.
+   */
+  const slotGone = () => {
+    if (slot?.available) return false;
+    if (day.data) update({ slotId: "" });
+    else void day.refetch();
+    reject(2, { slotId: day.data ? "Choisissez un créneau disponible" : "Les créneaux se chargent, réessayez dans un instant" });
     return true;
   };
 
@@ -164,6 +194,12 @@ function Tunnel() {
           : { title: "Choisissez un autre créneau", text: error.message },
       );
     }
+    if (error.code === "ZONE_UNAVAILABLE") {
+      update({ deliveryZone: "", slotId: "" });
+      setStep(2);
+      void zones.refetch();
+      return setFailure({ title: "Choisissez une autre zone", text: error.message });
+    }
     if (error.code === "REQUEST_REUSED") {
       return setFailure({
         title: "Une commande a déjà été enregistrée",
@@ -172,6 +208,7 @@ function Tunnel() {
       });
     }
     void day.refetch();
+    void paymentOptions.refetch();
     setFailure({
       title: "La commande n’a pas pu être envoyée",
       text: error.statusCode === 0 || error.statusCode >= 500
@@ -182,13 +219,12 @@ function Tunnel() {
 
   const send = async () => {
     if (createOrder.isPending) return;
-    if (blocked(1) || blocked(2) || blocked(3)) return;
+    if (blocked(1) || blocked(2) || blocked(3) || !choice) return;
     if (!accepted) {
       setAcceptError("Acceptez les conditions générales de vente pour commander");
       return focusError();
     }
     setFailure(null);
-    const delivery = draft.deliveryType === "LIVRAISON";
     const order: CreateOrderDTO = {
       clientRequestId,
       customerName: draft.name.trim(),
@@ -233,7 +269,10 @@ function Tunnel() {
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (step === 4) return void send();
-    if (!blocked(step)) go((step + 1) as Step);
+    if (blocked(step) || (step === 2 && slotGone())) return;
+    // Le moyen affiché devient un choix : s'il disparaît ensuite, le client le saura
+    if (step === 3 && choice) update({ paymentChoice: choice });
+    go((step + 1) as Step);
   };
 
   const reset = (keep: Draft) => {
@@ -264,7 +303,7 @@ function Tunnel() {
   return (
     <Shell>
       <StepProgress step={step} />
-      <p className="mb-4 text-sm">{quantity} bouquet{quantity > 1 ? "s" : ""} · {formatPrice(total)}</p>
+      <p className="mb-4 text-sm">{quantity} bouquet{quantity > 1 ? "s" : ""} · {formatPrice(total)}{feeUnknown && " + livraison"}</p>
       <h1 ref={heading} tabIndex={-1} className="font-heading mb-5 text-3xl font-semibold text-brand-dark outline-none">
         {step === 4 ? "Vérifiez avant d’envoyer" : STEP_TITLES[step - 1]}
       </h1>
@@ -292,15 +331,15 @@ function Tunnel() {
 
       <form ref={form} noValidate onSubmit={submit}>
         {step === 1 && <RecipientStep draft={draft} errors={errors} update={update} />}
-        {step === 2 && <WhenWhereStep draft={draft} errors={errors} update={update} zones={zones.data ?? []} shops={shops} quantity={quantity} bouquetIds={bouquetIds} />}
-        {step === 3 && <ContactStep draft={draft} errors={errors} update={update} choices={choices} choice={choice} options={paymentOptions.data} />}
+        {step === 2 && <WhenWhereStep draft={draft} errors={errors} update={update} zones={zones.data ?? []} zonesFailed={zones.isError} shops={shops} quantity={quantity} bouquetIds={bouquetIds} />}
+        {step === 3 && <ContactStep draft={draft} errors={errors} update={update} choices={choices} choice={choice} options={paymentOptions.data} failed={paymentOptions.isError} />}
         {step === 3 && errors.paymentChoice && <p className="mt-2 text-sm text-red-700">{errors.paymentChoice}</p>}
         {step === 4 && (
           <ReviewStep
             draft={draft}
             items={state.items}
-            zonePrice={zonePrice}
-            total={total}
+            zonePrice={feeUnknown ? null : zonePrice}
+            total={feeUnknown ? null : total}
             choice={choice}
             shops={shops}
             slotLabel={slot ? `${slot.startTime} – ${slot.endTime}` : ""}

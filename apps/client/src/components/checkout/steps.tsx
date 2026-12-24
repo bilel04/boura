@@ -65,8 +65,9 @@ export function RecipientStep({ draft, errors, update }: StepProps) {
   );
 }
 
-export function WhenWhereStep({ draft, errors, update, zones, shops, quantity, bouquetIds }: StepProps & {
+export function WhenWhereStep({ draft, errors, update, zones, zonesFailed, shops, quantity, bouquetIds }: StepProps & {
   readonly zones: DeliveryZone[];
+  readonly zonesFailed: boolean;
   readonly shops: ShopChoice[];
   readonly quantity: number;
   readonly bouquetIds: string[];
@@ -95,6 +96,7 @@ export function WhenWhereStep({ draft, errors, update, zones, shops, quantity, b
               </Select>
             )}
           </TextField>
+          {zonesFailed && <p role="alert" className="text-sm text-red-700">Les zones de livraison ne se chargent pas. Réessayez dans un instant ou choisissez le retrait.</p>}
           <TextField label="Adresse" error={errors.address}>
             {(props) => <Textarea {...props} name="address" rows={2} autoComplete="street-address" value={draft.address} onChange={(e) => update({ address: e.target.value })} />}
           </TextField>
@@ -155,10 +157,11 @@ function NextStep({ choice, draft, options }: { readonly choice: PaymentChoice; 
   return <p><strong>Ensuite :</strong> votre créneau est réservé. {todo}, avant {before} (heure de Tunis).</p>;
 }
 
-export function ContactStep({ draft, errors, update, choices, choice, options }: StepProps & {
+export function ContactStep({ draft, errors, update, choices, choice, options, failed }: StepProps & {
   readonly choices: PaymentChoice[];
-  readonly choice: PaymentChoice;
+  readonly choice?: PaymentChoice;
   readonly options?: PaymentOptions;
+  readonly failed: boolean;
 }) {
   const abroad = Boolean(draft.phone) && !isTunisian(draft.phone);
   const hints: Record<PaymentChoice, string> = {
@@ -181,6 +184,12 @@ export function ContactStep({ draft, errors, update, choices, choice, options }:
       <fieldset className="grid gap-2">
         <legend className="mb-1 font-semibold">Paiement</legend>
         <p className="text-sm text-subtle">Pas de paiement par carte.</p>
+        {!options && (
+          <p role={failed ? "alert" : "status"} className={cn("text-sm", failed && "text-red-700")}>
+            {failed ? "Les moyens de paiement ne se chargent pas. Vérifiez votre connexion puis continuez." : "Chargement des moyens de paiement…"}
+          </p>
+        )}
+        {options && !choice && <p role="alert" className="text-sm text-red-700">Le moyen choisi n’est plus proposé. Choisissez-en un autre.</p>}
         {choices.map((value) => (
           <ChoiceCard
             key={value}
@@ -196,7 +205,7 @@ export function ContactStep({ draft, errors, update, choices, choice, options }:
         ))}
         {giftDelivery(draft) && <p className="text-sm">Pour un cadeau livré, on ne paie pas à la remise : votre proche n’a rien à régler.</p>}
       </fieldset>
-      <div aria-live="polite" className="text-sm"><NextStep choice={choice} draft={draft} options={options} /></div>
+      <div aria-live="polite" className="text-sm">{choice && <NextStep choice={choice} draft={draft} options={options} />}</div>
     </div>
   );
 }
@@ -216,9 +225,10 @@ function Summary({ title, step, onEdit, children }: { readonly title: string; re
 export function ReviewStep({ draft, items, zonePrice, total, choice, shops, slotLabel, options, accepted, onAccept, onEdit, acceptError }: {
   readonly draft: Draft;
   readonly items: CartItem[];
-  readonly zonePrice: number;
-  readonly total: number;
-  readonly choice: PaymentChoice;
+  /** `null` tant que les frais de la zone sont inconnus. */
+  readonly zonePrice: number | null;
+  readonly total: number | null;
+  readonly choice?: PaymentChoice;
   readonly shops: ShopChoice[];
   readonly slotLabel: string;
   readonly options?: PaymentOptions;
@@ -240,13 +250,13 @@ export function ReviewStep({ draft, items, zonePrice, total, choice, shops, slot
         {delivery ? (
           <p>Livraison à {draft.deliveryZone} · {draft.address}{draft.isGift && ` · ${draft.recipientPhone}`}</p>
         ) : (
-          <p>Retrait à {shops.find((shop) => shop.id === draft.shop)?.name}</p>
+          <p>Retrait à {shops.find((shop) => shop.id === draft.shop)?.name ?? "la boutique choisie"}</p>
         )}
         {draft.deliveryNotes.trim() && <p>{draft.deliveryNotes}</p>}
       </Summary>
       <Summary title="Coordonnées et paiement" step={3} onEdit={onEdit}>
         <p>{draft.name} · {draft.email} · {draft.phone}</p>
-        <p>{paymentLabel(choice, draft)}{choice !== "CASH" && options?.dueAt && `, avant ${dueLabel(options.dueAt)}`}</p>
+        <p>{choice ? paymentLabel(choice, draft) : "Moyen de paiement à choisir"}{choice && choice !== "CASH" && options?.dueAt && `, avant ${dueLabel(options.dueAt)}`}</p>
       </Summary>
 
       <dl className="space-y-1 rounded-lg bg-soft p-4">
@@ -259,12 +269,12 @@ export function ReviewStep({ draft, items, zonePrice, total, choice, shops, slot
         {delivery && (
           <div className="flex justify-between gap-3">
             <dt>Livraison {draft.deliveryZone}</dt>
-            <dd>{formatPrice(zonePrice)}</dd>
+            <dd>{zonePrice === null ? "à confirmer" : formatPrice(zonePrice)}</dd>
           </div>
         )}
         <div className="flex justify-between gap-3 border-t border-subtle pt-2 font-semibold">
           <dt>Total</dt>
-          <dd>{formatPrice(total)}</dd>
+          <dd>{total === null ? "à confirmer" : formatPrice(total)}</dd>
         </div>
       </dl>
 

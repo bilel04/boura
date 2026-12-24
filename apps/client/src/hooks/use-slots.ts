@@ -1,6 +1,6 @@
 import type { Schemas } from "@boura/api-types";
 import { get } from "@/lib/api/client";
-import type { Draft } from "@/lib/checkout/draft";
+import { giftDelivery, type Draft } from "@/lib/checkout/draft";
 import { useQuery } from "@tanstack/react-query";
 
 export type AvailableSlot = Schemas["AvailableSlotDto"];
@@ -15,9 +15,10 @@ export function useOpenSlots(draft: Draft, from: string, to: string, quantity: n
   const type = draft.deliveryType;
   const zone = type === "LIVRAISON" ? draft.deliveryZone || undefined : undefined;
   const shop = type === "MAGASIN" ? draft.shop : undefined;
+  const prepaid = giftDelivery(draft) ? "true" : undefined;
   return useQuery<AvailableSlot[]>({
-    queryKey: ["slots", from, to, type, quantity, bouquets, zone, shop],
-    queryFn: () => get<AvailableSlot[]>("/slots", { params: { from, to, type, quantity, bouquets, zone, shop } }),
+    queryKey: ["slots", from, to, type, quantity, bouquets, zone, shop, prepaid],
+    queryFn: () => get<AvailableSlot[]>("/slots", { params: { from, to, type, quantity, bouquets, zone, shop, prepaid } }),
     enabled: Boolean(from) && quantity > 0,
     staleTime: 0,
   });

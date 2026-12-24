@@ -12,7 +12,7 @@ export function OrderTimeline({ status, prepaid, deliveryType }: {
   const labels = [
     "Commande reçue",
     ...(prepaid ? ["Paiement"] : []),
-    "Confirmée",
+    status === OrderStatus.PENDING ? "Confirmation en attente" : "Confirmée",
     "En préparation",
     "Prête",
     deliveryType === DeliveryType.LIVRAISON ? "Livrée" : "Retirée",

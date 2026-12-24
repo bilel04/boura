@@ -66,7 +66,9 @@ export default function OrderConfirmationPage() {
   const paid = order?.paymentStatus === PaymentStatus.PAID;
   // L'état du paiement suit celui de la commande : relu quand elle change
   const payment = usePaymentInfo(orderNumber, token || "", order?.status === OrderStatus.AWAITING_PAYMENT && prepaid);
-  const shopAddress = (order?.shop === "HOUMT_SOUK" ? shopInfo.houmtSoukAddress : shopInfo.address) ?? shopInfo.address;
+  const shopAddress = order?.shop === "HOUMT_SOUK"
+    ? shopInfo.houmtSoukAddress || "Boura Houmt Souk. Appelez la boutique pour l’adresse."
+    : shopInfo.address;
 
   if (!token || isLoading) {
     return (
