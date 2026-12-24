@@ -1,10 +1,11 @@
 "use client";
 
+import { ShopSelect } from "@/components/shared/ShopSelect";
 import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api/axios";
 import { formatDate, formatPrice } from "@/lib/format";
 import { useCancelRefund, useCloseRefund, useOrderRefunds, useRefund } from "@/queries/payments";
-import type { Order, Refund } from "@/types";
+import type { Order, Refund, Shop } from "@/types";
 import { useRef, useState } from "react";
 import type { FormEvent, RefObject } from "react";
 import { toast } from "sonner";
@@ -51,6 +52,7 @@ function RefundDialog({
   const [amount, setAmount] = useState((available / 100).toFixed(2));
   const [reason, setReason] = useState("");
   const [handedTo, setHandedTo] = useState("");
+  const [shop, setShop] = useState<Shop>(order.shop);
   const [closes, setCloses] = useState(false);
   const [error, setError] = useState("");
   // Une saisie, un identifiant : la renvoyer ne rembourse pas deux fois
@@ -68,6 +70,7 @@ function RefundDialog({
         amount: Math.round(Number(amount) * 100) / 100,
         reason: reason.trim(),
         handedTo: handedTo.trim() || undefined,
+        shop,
         closes: closes || undefined,
         requestId,
       });
@@ -134,6 +137,7 @@ function RefundDialog({
             onChange={(event) => setHandedTo(event.target.value)}
           />
         </label>
+        <ShopSelect label="Caisse qui rend l’argent" value={shop} onChange={setShop} />
         {order.refundPending && (
           <label className="flex min-h-11 items-center gap-2">
             <input

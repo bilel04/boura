@@ -1,5 +1,7 @@
 "use client";
 
+import { ShopSelect } from "@/components/shared/ShopSelect";
+import type { Shop } from "@/types";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/api/axios";
@@ -135,6 +137,7 @@ function Confirmation({
   const [notes, setNotes] = useState("");
   const [error, setError] = useState("");
   const [overbook, setOverbook] = useState(false);
+  const [cashShop, setCashShop] = useState<Shop>(order.shop);
   const locked = useRef(false);
   const { mutateAsync, isPending } = useConfirmDraftWithItems(order.id);
   const form = useForm<WalkInItemsFormValues>({
@@ -210,6 +213,7 @@ function Confirmation({
         })),
         paymentAmount: payment / 100,
         paymentMethod: payment > 0 ? paymentMethod : undefined,
+        shop: payment > 0 ? cashShop : undefined,
         paymentStatus:
           remaining === 0
             ? "PAID"
@@ -366,6 +370,9 @@ function Confirmation({
                       ))}
                     </div>
                   </fieldset>
+                )}
+                {paymentMode !== "none" && balance > 0 && (
+                  <ShopSelect label="Caisse qui encaisse" value={cashShop} onChange={setCashShop} />
                 )}
                 <fieldset className="grid min-w-0 gap-2">
                   <legend className="mb-1.5 font-medium">Unité de remise</legend>

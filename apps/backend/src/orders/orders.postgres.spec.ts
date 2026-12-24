@@ -1,3 +1,4 @@
+import { Shop } from '../common/shop';
 import { BouquetsService } from '../bouquets/bouquets.service';
 import { Bouquet, BouquetStatus } from '../bouquets/entities/bouquet.entity';
 import { BouquetComposition } from '../bouquets/entities/bouquet-composition.entity';
@@ -372,7 +373,10 @@ postgres('Confirmation sur PostgreSQL', () => {
       .rejects.toThrow('ne correspond pas au statut du paiement');
     expect(await db.manager.count(Order)).toBe(before);
 
-    const order = await entry.createWalkIn(dto, adminId);
+    // Préparée à Midoun, encaissée au comptoir de Houmt Souk
+    const order = await entry.createWalkIn({ ...dto, cashShop: Shop.HOUMT_SOUK }, adminId);
+    expect(order.shop).toBe(Shop.MIDOUN);
+    expect((await db.getRepository(OrderPayment).findOneByOrFail({ orderId: order.id })).shop).toBe(Shop.HOUMT_SOUK);
     expect(order.status).toBe(OrderStatus.CONFIRMED);
     expect((await queries.findOne(order.id)).statusHistory).toEqual([
       { status: OrderStatus.CONFIRMED, changedAt: expect.any(String), by: expect.any(String) },

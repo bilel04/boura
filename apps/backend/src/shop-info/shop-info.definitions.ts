@@ -10,6 +10,11 @@ export const SHOP_INFO_DEFAULTS = {
   hours: 'Lundi - Samedi : 9h - 18h\nDimanche : 10h - 18h',
   instagram: 'https://www.instagram.com/boura_by_cha',
   facebook: 'https://www.facebook.com/EntretienJardinVentePlanteDecor',
+  // Seconde boutique : absente du site tant qu'elle n'est pas activée
+  houmtSoukActive: 'false',
+  houmtSoukAddress: '',
+  houmtSoukPhone: '',
+  houmtSoukHours: '',
 } as const;
 
 export type ShopInfoKey = keyof typeof SHOP_INFO_DEFAULTS;

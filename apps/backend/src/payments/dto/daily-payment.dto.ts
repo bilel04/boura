@@ -1,3 +1,4 @@
+import { Shop } from '../../common/shop';
 import { ApiProperty } from '@nestjs/swagger';
 import { PaymentMethod, PaymentType } from '../../orders/entities/order-payment.entity';
 import { DeliveryType, OrderStatus } from '../../orders/entities/order.entity';
@@ -5,6 +6,9 @@ import { PaymentStatus } from '../../orders/enums/payment-status.enum';
 import { RefundDto } from './refund.response.dto';
 
 export class PaymentHistoryItemDto {
+  @ApiProperty({ enum: Shop, enumName: 'Shop' })
+  shop!: Shop;
+
   id!: string;
   amount!: number;
 
@@ -60,7 +64,19 @@ export class DailyRefundDto extends RefundDto {
   customerName!: string;
 }
 
+/** Les espèces d'une boutique sur la journée. */
+export class CashBoxDto {
+  @ApiProperty({ enum: Shop, enumName: 'Shop' })
+  shop!: Shop;
+
+  cashIn!: number;
+  refunded!: number;
+  netCash!: number;
+}
+
 export class DailyPaymentsSummaryDto {
+  cashBoxes!: CashBoxDto[];
+
   totalRefunded!: number;
   /** Encaissé moins remboursé. */
   netCollected!: number;

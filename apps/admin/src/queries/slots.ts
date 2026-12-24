@@ -1,20 +1,21 @@
+import type { Shop } from "@/types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { slotsService, zonesService } from "@/services/slots";
 import { deliveryZoneKeys } from "./delivery-zones";
 
 export const slotKeys = {
   all: ["slots"] as const,
-  calendar: (from: string, to: string) => ["slots", "calendar", from, to] as const,
+  calendar: (date: string, shop: Shop) => ["slots", "calendar", date, shop] as const,
   zones: ["admin-delivery-zones"] as const,
 };
 
 export const useSlots = () => useQuery({ queryKey: slotKeys.all, queryFn: slotsService.list });
 
 /** Les places prises changent à chaque commande : rien n'est gardé. */
-export const useSlotCalendar = (date: string) =>
+export const useSlotCalendar = (date: string, shop: Shop) =>
   useQuery({
-    queryKey: slotKeys.calendar(date, date),
-    queryFn: () => slotsService.calendar(date, date),
+    queryKey: slotKeys.calendar(date, shop),
+    queryFn: () => slotsService.calendar(date, date, shop),
     enabled: Boolean(date),
     staleTime: 0,
   });

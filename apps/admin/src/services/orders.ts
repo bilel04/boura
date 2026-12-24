@@ -1,3 +1,4 @@
+import type { Shop } from "@/types";
 import { api } from "@/lib/api/axios";
 import type {
   ApplyDiscountDto,
@@ -134,8 +135,9 @@ export const dailyPaymentsService = {
 
 export const deliveryZonesService = {
   getAll: async (): Promise<DeliveryZone[]> => {
-    const { data } = await api.get<DeliveryZone[]>("/delivery-zones");
-    return data;
+    // Liste admin : les zones d'une boutique pas encore ouverte au public en font partie
+    const { data } = await api.get<DeliveryZone[]>("/admin/delivery-zones");
+    return data.filter((zone) => zone.isActive);
   },
 };
 
@@ -178,8 +180,8 @@ export const transfersService = {
     const { data } = await api.get<Transfer[]>(`/admin/orders/${orderId}/transfers`);
     return data;
   },
-  async collect(orderId: string, transferId: string, amount: number): Promise<Transfer> {
-    const { data } = await api.post<Transfer>(`/admin/orders/${orderId}/transfers/${transferId}/collect`, { amount });
+  async collect(orderId: string, transferId: string, amount: number, shop?: Shop): Promise<Transfer> {
+    const { data } = await api.post<Transfer>(`/admin/orders/${orderId}/transfers/${transferId}/collect`, { amount, shop });
     return data;
   },
   async reject(orderId: string, transferId: string, reason: string): Promise<Transfer> {

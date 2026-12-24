@@ -1,10 +1,13 @@
 "use client";
 
+import { ShopSelect } from "@/components/shared/ShopSelect";
 import { useSlotCalendar } from "@/queries/slots";
-import type { DeliveryType } from "@/types";
+import type { DeliveryType, Shop } from "@/types";
 import { useEffect } from "react";
 
 interface SlotPickerProps {
+  readonly shop: Shop;
+  readonly onShop: (shop: Shop) => void;
   readonly date: string;
   readonly type: DeliveryType;
   readonly value: string;
@@ -16,8 +19,8 @@ interface SlotPickerProps {
 const input = "min-h-11 w-full rounded-lg border border-herbier-field bg-background px-3 py-2 text-foreground";
 
 /** Créneaux d'une date, avec leurs places. L'admin peut dépasser, après l'avoir coché. */
-export function SlotPicker({ date, type, value, overbook, onChange, onOverbook }: SlotPickerProps) {
-  const calendar = useSlotCalendar(date);
+export function SlotPicker({ shop, onShop, date, type, value, overbook, onChange, onOverbook }: SlotPickerProps) {
+  const calendar = useSlotCalendar(date, shop);
   const slots = (calendar.data?.[0]?.slots ?? []).filter((slot) =>
     type === "LIVRAISON" ? slot.allowsDelivery : slot.allowsPickup,
   );
@@ -33,6 +36,7 @@ export function SlotPicker({ date, type, value, overbook, onChange, onOverbook }
 
   return (
     <div className="grid gap-1.5 text-sm font-medium">
+      <ShopSelect label="Boutique qui prépare" value={shop} onChange={onShop} />
       <label className="grid gap-1.5">
         Créneau
         <select

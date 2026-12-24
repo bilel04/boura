@@ -1,5 +1,6 @@
 "use client";
 
+import { SHOP_LABELS } from "@/components/shared/ShopSelect";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -70,6 +71,17 @@ function PaymentJournal({ data }: { data: DailyPaymentsSummary }) {
           </div>
         ))}
       </dl>
+      <ul aria-label="Caisses en espèces" className="grid gap-2 sm:grid-cols-2">
+        {data.cashBoxes.map((box) => (
+          <li key={box.shop} className="rounded-xl border bg-card p-3">
+            <p className="text-sm text-muted-foreground">Caisse {SHOP_LABELS[box.shop]}</p>
+            <p className="font-semibold tabular-nums">{formatPrice(box.netCash)}</p>
+            <p className="text-xs text-muted-foreground">
+              {formatPrice(box.cashIn)} reçus · {formatPrice(box.refunded)} rendus
+            </p>
+          </li>
+        ))}
+      </ul>
       {receipts.length === 0 ? (
         <p className="rounded-xl border bg-card p-6 text-center">
           Aucun paiement enregistré pour cette journée.
@@ -104,7 +116,7 @@ function PaymentJournal({ data }: { data: DailyPaymentsSummary }) {
               </Link>
               <span className="col-start-1 row-start-3 text-xs text-muted-foreground sm:col-start-3 sm:row-start-1 sm:text-sm">
                 {payment.paymentType === "DEPOSIT" ? "Acompte" : "Paiement"} ·{" "}
-                {PAYMENT_METHOD_LABELS[payment.paymentMethod]}
+                {PAYMENT_METHOD_LABELS[payment.paymentMethod]} · {SHOP_LABELS[payment.shop]}
               </span>
               <span className="col-start-2 row-start-1 self-center whitespace-nowrap text-right font-semibold tabular-nums sm:col-start-4">
                 {formatPrice(payment.amount)}

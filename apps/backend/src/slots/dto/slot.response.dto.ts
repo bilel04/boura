@@ -1,4 +1,10 @@
+import { Shop } from '../../common/shop';
+import { ApiProperty } from '@nestjs/swagger';
+
 export class SlotDto {
+  @ApiProperty({ enum: Shop, enumName: 'Shop' })
+  shop!: Shop;
+
   id!: string;
   weekday!: number;
   startTime!: string;
@@ -29,6 +35,9 @@ export class AvailableSlotDto {
 }
 
 export class CalendarSlotDto {
+  @ApiProperty({ enum: Shop, enumName: 'Shop' })
+  shop!: Shop;
+
   slotId!: string;
   startTime!: string;
   endTime!: string;
@@ -48,6 +57,9 @@ export class CalendarDayDto {
 }
 
 export class ClosedDayOrderDto {
+  @ApiProperty({ enum: Shop, enumName: 'Shop' })
+  shop!: Shop;
+
   id!: string;
   orderNumber!: string;
   customerName!: string;

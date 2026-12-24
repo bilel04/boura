@@ -1,9 +1,10 @@
 "use client";
 
+import { ShopSelect } from "@/components/shared/ShopSelect";
 import { Button } from "@/components/ui/button";
 import { formatPrice } from "@/lib/format";
 import { useHandleTransfer, useOrderTransfers } from "@/queries/payments";
-import type { Order, Transfer } from "@/types";
+import type { Order, Shop, Transfer } from "@/types";
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { toast } from "sonner";
@@ -49,8 +50,9 @@ function TransferRow({ order, transfer }: { readonly order: Order; readonly tran
   const due = Math.max(0, order.finalAmount - order.paidAmount);
   const [amount, setAmount] = useState(due.toFixed(2));
   const [reason, setReason] = useState("");
+  const [shop, setShop] = useState<Shop>(order.shop);
 
-  function send(event: FormEvent, action: { amount?: number; reason?: string }) {
+  function send(event: FormEvent, action: { amount?: number; shop?: Shop; reason?: string }) {
     event.preventDefault();
     handle.mutate(
       { transferId: transfer.id, ...action },
@@ -82,12 +84,13 @@ function TransferRow({ order, transfer }: { readonly order: Order; readonly tran
       </dl>
       {transfer.status === "DECLARED" && (
         <>
-          <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => send(event, { amount: Number(amount) })}>
+          <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => send(event, { amount: Number(amount), shop })}>
             <label className="grid min-w-32 flex-1 gap-1 font-medium">
               Montant remis (TND)
               <input type="number" required min="0.01" step="0.01" className={field} value={amount}
                 onChange={(event) => setAmount(event.target.value)} />
             </label>
+            <ShopSelect label="Caisse" value={shop} onChange={setShop} />
             <Button type="submit" className="min-h-11 rounded-full" disabled={handle.isPending}>
               Encaisser
             </Button>

@@ -16,9 +16,9 @@ export const SITE = {
 
 type ShopInfoDto = Schemas["ShopInfoDto"];
 
-/** Coordonnées réglées dans l'admin ; les valeurs de repli n'ont pas d'annonce. */
-export type ShopInfo = Omit<ShopInfoDto, "openingAnnouncement"> &
-  Partial<Pick<ShopInfoDto, "openingAnnouncement">>;
+/** Coordonnées réglées dans l'admin ; les valeurs de repli n'ont ni annonce ni seconde boutique. */
+type Optional = "openingAnnouncement" | "houmtSoukActive" | "houmtSoukAddress" | "houmtSoukPhone" | "houmtSoukHours";
+export type ShopInfo = Omit<ShopInfoDto, Optional> & Partial<Pick<ShopInfoDto, Optional>>;
 
 /** `+216 27 273 760` → `tel:+21627273760`. */
 export function phoneHref(phone: string = SITE.phone) {

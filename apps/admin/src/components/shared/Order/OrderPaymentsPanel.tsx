@@ -1,5 +1,7 @@
 "use client";
 
+import { ShopSelect } from "@/components/shared/ShopSelect";
+import type { Shop } from "@/types";
 import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api/axios";
 import { PAYMENT_METHODS } from "@/lib/enums";
@@ -46,6 +48,7 @@ function RecordPaymentDialog({
   );
   const [discount, setDiscount] = useState("");
   const [method, setMethod] = useState<PaymentMethod>("CASH");
+  const [shop, setShop] = useState<Shop>(order.shop);
   const [notes, setNotes] = useState("");
   const [error, setError] = useState("");
   const [verifyEntry, setVerifyEntry] = useState(false);
@@ -74,7 +77,7 @@ function RecordPaymentDialog({
     }
     setError("");
     locked.current = true;
-    const payment = { paymentMethod: method, notes: notes.trim() || undefined };
+    const payment = { shop, paymentMethod: method, notes: notes.trim() || undefined };
     try {
       if (deposit) {
         await recordDeposit.mutateAsync({
@@ -175,6 +178,7 @@ function RecordPaymentDialog({
             </label>
           ))}
         </fieldset>
+        <ShopSelect label="Caisse qui encaisse" value={shop} onChange={setShop} />
         {!deposit && (
           <details>
             <summary className="flex min-h-11 cursor-pointer items-center text-primary underline">

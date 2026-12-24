@@ -1,3 +1,5 @@
+import { openShops, Shop, SHOPS } from '../common/shop';
+import { DeliveryZone } from '../delivery-zones/entities/delivery-zone.entity';
 import { paymentDueAt } from '../payments/payment-due';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Between, DataSource, EntityManager, In, QueryFailedError } from 'typeorm';
@@ -21,6 +23,8 @@ export interface SlotRequest {
   /** Bouquets de la commande ; une réservation sans article compte pour une place. */
   quantity: number;
   excludeOrderId?: string;
+  /** La boutique attendue : un créneau d'une autre est refusé. */
+  shop?: Shop;
 }
 
 /** Le site respecte les règles et la capacité ; l'admin peut dépasser après confirmation. */
@@ -32,6 +36,8 @@ export interface ReservedSlot {
   slotId: string;
   slotStart: string;
   slotEnd: string;
+  /** Enregistrée avec la commande : le créneau désigne l'atelier. */
+  shop: Shop;
 }
 
 const REFUSALS: Record<Refusal, string> = {
@@ -45,6 +51,7 @@ const fits = (type: DeliveryType, slot: DeliverySlot) =>
 
 const view = (slot: DeliverySlot): SlotDto => ({
   id: slot.id,
+  shop: slot.shop,
   weekday: slot.weekday,
   startTime: toHourMinute(slot.startTime),
   endTime: toHourMinute(slot.endTime),
@@ -93,6 +100,12 @@ export class SlotsService {
     if (weekdayOf(date) !== slot.weekday) {
       throw new BadRequestException('Ce créneau ne correspond pas à la date choisie');
     }
+    if (request.shop && slot.shop !== request.shop) {
+      throw new BadRequestException('Ce créneau n’est pas dans la boutique de cette commande');
+    }
+    if (channel.web && !(await openShops(manager)).includes(slot.shop)) {
+      throw new BadRequestException('Ce créneau n’existe pas');
+    }
     if (!fits(type, slot) && !keeping) {
       throw new BadRequestException('Ce créneau ne propose pas ce mode de remise');
     }
@@ -110,7 +123,7 @@ export class SlotsService {
       lock: { mode: 'pessimistic_write' },
     });
     // Lu après le verrou : une fermeture en cours est alors visible
-    const closed = await manager.existsBy(ClosedDate, { date });
+    const closed = await manager.existsBy(ClosedDate, { date, shop: slot.shop });
     const capacity = closed ? 0 : (day.capacity ?? slot.capacity);
     const taken = (await this.takenPlaces(manager, date, date, request.excludeOrderId)).get(`${date} ${slotId}`) ?? 0;
     if (taken + Math.max(1, request.quantity) > capacity && (channel.web || !channel.overbook)) {
@@ -120,7 +133,7 @@ export class SlotsService {
           : `Créneau complet : ${taken} place(s) prise(s) sur ${capacity}. Confirmez le dépassement`,
       );
     }
-    return { slotId, slotStart: toHourMinute(slot.startTime), slotEnd: toHourMinute(slot.endTime) };
+    return { slotId, slotStart: toHourMinute(slot.startTime), slotEnd: toHourMinute(slot.endTime), shop: slot.shop };
   }
 
   async availability(query: AvailabilityQueryDto): Promise<AvailableSlotDto[]> {
@@ -129,7 +142,9 @@ export class SlotsService {
     const from = query.from < today ? today : query.from;
     const last = addDays(today, rules.horizonDays);
     const to = query.to > last ? last : query.to;
-    const days = await this.days(from, to);
+    const shop = await this.shopFor(query);
+    if (!(await openShops(this.dataSource.manager)).includes(shop)) return [];
+    const days = await this.days(from, to, shop);
     const sameDayAllowed = await this.allSameDay(query.bouquets);
     const paymentHours = query.prepaid === 'true' ? (await this.settings.getAll()).paymentHours : null;
     const result: AvailableSlotDto[] = [];
@@ -152,17 +167,21 @@ export class SlotsService {
     return result;
   }
 
+  /** Les horaires proposés, toutes boutiques ouvertes confondues : un horaire commun n'apparaît qu'une fois. */
   async week(): Promise<WeekSlotDto[]> {
-    return (await this.list())
-      .filter((slot) => slot.isActive)
+    const open = await openShops(this.dataSource.manager);
+    const slots = (await this.list())
+      .filter((slot) => slot.isActive && open.includes(slot.shop))
       .map(({ weekday, startTime, endTime, allowsDelivery, allowsPickup }) => ({
         weekday, startTime, endTime, allowsDelivery, allowsPickup,
-      }));
+      }))
+      .sort((a, b) => a.weekday - b.weekday || a.startTime.localeCompare(b.startTime));
+    return [...new Map(slots.map((slot) => [JSON.stringify(slot), slot])).values()];
   }
 
   async list(): Promise<SlotDto[]> {
     const slots = await this.dataSource.manager.find(DeliverySlot, {
-      order: { weekday: 'ASC', startTime: 'ASC' },
+      order: { shop: 'DESC', weekday: 'ASC', startTime: 'ASC' },
     });
     return slots.map(view);
   }
@@ -186,8 +205,8 @@ export class SlotsService {
     return view(await this.find(id));
   }
 
-  async calendar({ from, to }: SlotRangeDto): Promise<CalendarDayDto[]> {
-    const days = await this.days(from, to);
+  async calendar({ from, to, shop = Shop.MIDOUN }: SlotRangeDto): Promise<CalendarDayDto[]> {
+    const days = await this.days(from, to, shop);
     return days.map(({ date, closed, slots }) => ({
       date,
       closed,
@@ -196,6 +215,7 @@ export class SlotsService {
         .filter(({ slot, taken }) => slot.isActive || taken > 0)
         .map(({ slot, capacity, taken, day }) => ({
           slotId: slot.id,
+          shop: slot.shop,
           startTime: toHourMinute(slot.startTime),
           endTime: toHourMinute(slot.endTime),
           capacity,
@@ -214,27 +234,29 @@ export class SlotsService {
       throw new BadRequestException('Ce créneau ne correspond pas à la date choisie');
     }
     await this.saveDay(this.dataSource.manager, slotId, date, dto.capacity, dto.note);
-    return (await this.calendar({ from: date, to: date }))[0];
+    return (await this.calendar({ from: date, to: date, shop: slot.shop }))[0];
   }
 
   /** Ferme une date, et liste les commandes qu'elle porte déjà. */
-  async closeDay(date: string, note?: string): Promise<ClosedDayDto> {
+  async closeDay(date: string, note?: string, shop?: Shop): Promise<ClosedDayDto> {
+    // Sans boutique précisée, les deux ferment
+    const shops = shop ? [shop] : SHOPS;
     return this.dataSource.transaction(async (manager) => {
       // Attend les réservations en cours sur cette date, pour les lister
       await manager.query(
         `INSERT INTO slot_days (slot_id, date)
-         SELECT id, $1::date FROM delivery_slots WHERE weekday = $2
+         SELECT id, $1::date FROM delivery_slots WHERE weekday = $2 AND shop = ANY($3)
          ON CONFLICT (slot_id, date) DO UPDATE SET note = slot_days.note`,
-        [date, weekdayOf(date)],
+        [date, weekdayOf(date), shops],
       );
-      await manager.save(ClosedDate, { date, note: note || null });
+      await manager.save(ClosedDate, shops.map((one) => ({ date, shop: one, note: note || null })));
       const orders = await manager.query<
-        { id: string; order_number: string; customer_name: string; customer_phone: string; delivery_time: string | null }[]
+        { id: string; order_number: string; customer_name: string; customer_phone: string; shop: Shop; delivery_time: string | null }[]
       >(
-        `SELECT id, order_number, customer_name, customer_phone, delivery_time FROM orders
-         WHERE delivery_date = $1 AND status NOT IN ('CANCELLED', 'DELIVERED')
+        `SELECT id, order_number, customer_name, customer_phone, shop, delivery_time FROM orders
+         WHERE delivery_date = $1 AND shop = ANY($2) AND status NOT IN ('CANCELLED', 'DELIVERED')
          ORDER BY delivery_time NULLS LAST, created_at`,
-        [date],
+        [date, shops],
       );
       return {
         date,
@@ -243,14 +265,15 @@ export class SlotsService {
           orderNumber: order.order_number,
           customerName: order.customer_name,
           customerPhone: order.customer_phone,
+          shop: order.shop,
           startTime: order.delivery_time && toHourMinute(order.delivery_time),
         })),
       };
     });
   }
 
-  async reopenDay(date: string): Promise<void> {
-    await this.dataSource.manager.delete(ClosedDate, { date });
+  async reopenDay(date: string, shop?: Shop): Promise<void> {
+    await this.dataSource.manager.delete(ClosedDate, { date, ...(shop && { shop }) });
   }
 
   private async saveDay(
@@ -321,14 +344,23 @@ export class SlotsService {
     return new Map(rows.map((row) => [`${row.date} ${row.slot_id}`, Number(row.taken)]));
   }
 
-  private async days(from: string, to: string) {
+  /** Livraison : la boutique de la zone. Retrait : celle demandée. */
+  private async shopFor({ type, zone, shop }: AvailabilityQueryDto): Promise<Shop> {
+    if (type === DeliveryType.LIVRAISON && zone) {
+      const found = await this.dataSource.manager.findOne(DeliveryZone, { where: { name: zone, isActive: true } });
+      if (found) return found.shop;
+    }
+    return shop ?? Shop.MIDOUN;
+  }
+
+  private async days(from: string, to: string, shop: Shop) {
     if (to < from) return [];
     if (to > addDays(from, MAX_RANGE_DAYS)) throw new BadRequestException('Période trop longue');
     const manager = this.dataSource.manager;
     const [slots, exceptions, closedDates, taken] = await Promise.all([
-      manager.find(DeliverySlot, { order: { startTime: 'ASC' } }),
+      manager.find(DeliverySlot, { where: { shop }, order: { startTime: 'ASC' } }),
       manager.createQueryBuilder(SlotDay, 'day').where('day.date BETWEEN :from AND :to', { from, to }).getMany(),
-      manager.findBy(ClosedDate, { date: Between(from, to) }),
+      manager.findBy(ClosedDate, { date: Between(from, to), shop }),
       this.takenPlaces(manager, from, to),
     ]);
     const closedSet = new Set(closedDates.map(({ date }) => date));

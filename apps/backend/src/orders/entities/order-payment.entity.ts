@@ -1,3 +1,4 @@
+import { Shop } from '../../common/shop';
 import { Index,
   Entity,
   PrimaryGeneratedColumn,
@@ -76,6 +77,10 @@ export class OrderPayment {
 
   @Column({ type: 'text', nullable: true })
   notes?: string;
+
+  /** La caisse où l'argent est entré. */
+  @Column({ type: 'varchar', length: 20, default: Shop.MIDOUN })
+  shop!: Shop;
 
   /** Qui a saisi l'encaissement ; vide pour l'historique. */
   @Column({ type: 'uuid', name: 'created_by', nullable: true })

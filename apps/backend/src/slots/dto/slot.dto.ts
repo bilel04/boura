@@ -1,3 +1,5 @@
+import { Shop } from '../../common/shop';
+import { ApiProperty } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import { IsBoolean, IsEnum, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateIf } from 'class-validator';
 import { DeliveryType } from '../../orders/entities/order.entity';
@@ -9,6 +11,11 @@ const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const UUID_LIST = new RegExp(`^${UUID}(,${UUID}){0,29}$`, 'i');
 
 export class SlotRangeDto {
+  @IsOptional()
+  @IsEnum(Shop)
+  @ApiProperty({ enum: Shop, enumName: 'Shop', required: false })
+  shop?: Shop;
+
   @Matches(DATE_PATTERN, { message: 'Date attendue au format AAAA-MM-JJ' })
   from!: string;
 
@@ -19,6 +26,12 @@ export class SlotRangeDto {
 export class AvailabilityQueryDto extends SlotRangeDto {
   @IsEnum(DeliveryType)
   type!: DeliveryType;
+
+  /** Livraison : la zone choisie désigne la boutique. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  zone?: string;
 
   @Type(() => Number)
   @IsInt()
@@ -38,6 +51,11 @@ export class AvailabilityQueryDto extends SlotRangeDto {
 }
 
 export class CreateSlotDto {
+  @IsOptional()
+  @IsEnum(Shop)
+  @ApiProperty({ enum: Shop, enumName: 'Shop', required: false })
+  shop?: Shop;
+
   @IsInt()
   @Min(0)
   @Max(6)
@@ -110,6 +128,11 @@ export class SetSlotDayDto {
 }
 
 export class CloseDayDto {
+  @IsOptional()
+  @IsEnum(Shop)
+  @ApiProperty({ enum: Shop, enumName: 'Shop', required: false })
+  shop?: Shop;
+
   @Matches(DATE_PATTERN, { message: 'Date attendue au format AAAA-MM-JJ' })
   date!: string;
 

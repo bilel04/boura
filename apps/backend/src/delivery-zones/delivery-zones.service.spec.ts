@@ -1,3 +1,5 @@
+import { In } from 'typeorm';
+import { Shop } from '../common/shop';
 import { Test, TestingModule } from '@nestjs/testing';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { getRepositoryToken } from '@nestjs/typeorm';
@@ -30,6 +32,8 @@ const mockRepo = {
   create: jest.fn(),
   save: jest.fn(),
   remove: jest.fn(),
+  // La boutique de Houmt Souk n'est pas activée
+  manager: { findOne: jest.fn().mockResolvedValue(null) },
 };
 
 // ── Suite ─────────────────────────────────────────────────────────────────────
@@ -60,7 +64,7 @@ describe('DeliveryZonesService', () => {
       const result = await service.findAll();
 
       expect(mockRepo.find).toHaveBeenCalledWith({
-        where: { isActive: true },
+        where: { isActive: true, shop: In([Shop.MIDOUN]) },
         order: { price: 'ASC' },
       });
       expect(result).toEqual(zones);

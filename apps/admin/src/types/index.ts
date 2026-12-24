@@ -67,3 +67,5 @@ export interface PaginationParams {
   limit?: number;
   search?: string;
 }
+
+export type Shop = Schemas["Shop"];

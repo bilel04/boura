@@ -1,10 +1,11 @@
 "use client";
 
+import { ShopSelect } from "@/components/shared/ShopSelect";
 import { Header } from "@/components/shared/Header/Header";
 import { Button } from "@/components/ui/button";
 import { useCatalogMutation, useSlotCalendar, useSlots } from "@/queries/slots";
 import { slotsService } from "@/services/slots";
-import type { CalendarSlot, ClosedDay, Slot } from "@/types";
+import type { CalendarSlot, ClosedDay, Shop, Slot } from "@/types";
 import { format } from "date-fns";
 import Link from "next/link";
 import { useState, type FormEvent, type ReactNode } from "react";
@@ -32,7 +33,7 @@ function Check({ label, checked, onChange }: { readonly label: string; readonly 
   );
 }
 
-function SlotForm({ slot, weekday, day }: { readonly slot?: Slot; readonly weekday: number; readonly day: string }) {
+function SlotForm({ slot, weekday, day, shop }: { readonly slot?: Slot; readonly weekday: number; readonly day: string; readonly shop: Shop }) {
   const [startTime, setStartTime] = useState(slot?.startTime ?? "09:00");
   const [endTime, setEndTime] = useState(slot?.endTime ?? "12:00");
   const [capacity, setCapacity] = useState(String(slot?.capacity ?? 5));
@@ -41,7 +42,7 @@ function SlotForm({ slot, weekday, day }: { readonly slot?: Slot; readonly weekd
   const [isActive, setActive] = useState(slot?.isActive ?? true);
   const save = useCatalogMutation(() => {
     const dto = { startTime, endTime, capacity: Number(capacity), allowsDelivery, allowsPickup, isActive };
-    return slot ? slotsService.update(slot.id, dto) : slotsService.create({ weekday, ...dto });
+    return slot ? slotsService.update(slot.id, dto) : slotsService.create({ shop, weekday, ...dto });
   });
 
   async function submit(event: FormEvent) {
@@ -108,10 +109,11 @@ function DaySlot({ slot, date, closed }: { readonly slot: CalendarSlot; readonly
   );
 }
 
-function Exceptions() {
+function Exceptions({ shop }: { readonly shop: Shop }) {
   const [date, setDate] = useState(() => format(new Date(), "yyyy-MM-dd"));
   const [closed, setClosed] = useState<ClosedDay>();
-  const calendar = useSlotCalendar(date);
+  const [both, setBoth] = useState(false);
+  const calendar = useSlotCalendar(date, shop);
   const close = useCatalogMutation(slotsService.closeDay);
   const reopen = useCatalogMutation(slotsService.reopenDay);
   const slots = calendar.data?.[0]?.slots ?? [];
@@ -136,15 +138,16 @@ function Exceptions() {
           variant="outline"
           className="min-h-11 rounded-full"
           disabled={!date || close.isPending}
-          onClick={() => close.mutateAsync(date).then(setClosed, failed)}
+          onClick={() => close.mutateAsync({ date, shop: both ? undefined : shop }).then(setClosed, failed)}
         >
           Fermer cette journée
         </Button>
+        <Check label="Les deux boutiques" checked={both} onChange={setBoth} />
         <Button
           variant="link"
           className="min-h-11"
           disabled={!date || reopen.isPending}
-          onClick={() => reopen.mutateAsync(date).then(() => setClosed(undefined), failed)}
+          onClick={() => reopen.mutateAsync({ date, shop: both ? undefined : shop }).then(() => setClosed(undefined), failed)}
         >
           Rouvrir
         </Button>
@@ -179,29 +182,32 @@ function Exceptions() {
 
 export function SlotsView() {
   const slots = useSlots();
+  const [shop, setShop] = useState<Shop>("MIDOUN");
+  const shopSlots = slots.data?.filter((slot) => slot.shop === shop);
   return (
     <>
       <Header title="Créneaux" />
       <main className="grid gap-3 bg-herbier-canvas px-4 pt-2 pb-6 sm:px-6">
-        <Exceptions />
+        <ShopSelect value={shop} onChange={setShop} />
+        <Exceptions key={shop} shop={shop} />
         <h2 className="font-heading text-lg text-primary">Semaine type</h2>
         {slots.isPending && <p>Chargement…</p>}
         {slots.isError && (
           <Button variant="outline" onClick={() => void slots.refetch()}>Recharger les créneaux</Button>
         )}
-        {slots.data &&
+        {shopSlots &&
           WEEK.map(([weekday, day]) => (
             <details key={weekday} className="rounded-2xl border bg-card p-4">
               <summary className="min-h-11 cursor-pointer content-center font-semibold">
-                {day} · {slots.data.filter((slot) => slot.weekday === weekday && slot.isActive).length} créneau(x)
+                {day} · {shopSlots.filter((slot) => slot.weekday === weekday && slot.isActive).length} créneau(x)
               </summary>
               <div className="space-y-4 pt-3">
-                {slots.data
+                {shopSlots
                   .filter((slot) => slot.weekday === weekday)
-                  .map((slot) => <SlotForm key={slot.id} slot={slot} weekday={weekday} day={day} />)}
+                  .map((slot) => <SlotForm key={slot.id} slot={slot} weekday={weekday} day={day} shop={shop} />)}
                 <div className="border-t pt-3">
                   <p className="pb-2 text-sm font-medium">Nouveau créneau</p>
-                  <SlotForm weekday={weekday} day={day} />
+                  <SlotForm key={shop} weekday={weekday} day={day} shop={shop} />
                 </div>
               </div>
             </details>

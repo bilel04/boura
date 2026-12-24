@@ -1,5 +1,6 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
-import { ApiCreatedResponse, ApiNoContentResponse, ApiOkResponse } from '@nestjs/swagger';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, ParseEnumPipe, Patch, Post, Put, Query } from '@nestjs/common';
+import { Shop } from '../common/shop';
+import { ApiQuery, ApiCreatedResponse, ApiNoContentResponse, ApiOkResponse } from '@nestjs/swagger';
 import { Public } from '../auth/decorators/public.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { Role } from '../users/entities/user.entity';
@@ -53,14 +54,18 @@ export class SlotsAdminController {
   @Post('closures')
   @ApiCreatedResponse({ type: ClosedDayDto })
   closeDay(@Body() dto: CloseDayDto): Promise<ClosedDayDto> {
-    return this.slots.closeDay(dto.date, dto.note);
+    return this.slots.closeDay(dto.date, dto.note, dto.shop);
   }
 
   @Delete('closures/:date')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiNoContentResponse()
-  reopenDay(@Param('date', new DatePipe(DATE_PATTERN)) date: string): Promise<void> {
-    return this.slots.reopenDay(date);
+  @ApiQuery({ name: 'shop', enum: Shop, enumName: 'Shop', required: false })
+  reopenDay(
+    @Param('date', new DatePipe(DATE_PATTERN)) date: string,
+    @Query('shop', new ParseEnumPipe(Shop, { optional: true })) shop?: Shop,
+  ): Promise<void> {
+    return this.slots.reopenDay(date, shop);
   }
 
   @Patch(':id')

@@ -1,5 +1,6 @@
 "use client";
 
+import { ShopSelect } from "@/components/shared/ShopSelect";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -10,7 +11,7 @@ import {
 import { ApiError } from "@/lib/api/axios";
 import { STATUS_TRANSITIONS } from "@/lib/order-status.config";
 import { useUpdateOrderStatus } from "@/queries/orders";
-import type { Order, OrderStatus } from "@/types";
+import type { Order, OrderStatus, Shop } from "@/types";
 import { ArrowRight, Package } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState } from "react";
@@ -35,6 +36,7 @@ export function OrderStatusActions({ order }: { readonly order: Order }) {
   const [refundChoice, setRefundChoice] = useState<"NOW" | "LATER" | "NONE">();
   const [refundReason, setRefundReason] = useState("");
   const [refundHandedTo, setRefundHandedTo] = useState("");
+  const [refundShop, setRefundShop] = useState<Shop>(order.shop);
   const locked = useRef(false);
   const cancelTrigger = useRef<HTMLButtonElement>(null);
   const available = STATUS_TRANSITIONS[order.status];
@@ -57,6 +59,7 @@ export function OrderStatusActions({ order }: { readonly order: Order }) {
     setRefundChoice(undefined);
     setRefundReason("");
     setRefundHandedTo("");
+    setRefundShop(order.shop);
     setError("");
   }
 
@@ -77,6 +80,8 @@ export function OrderStatusActions({ order }: { readonly order: Order }) {
         refundReason:
           status === "CANCELLED" && owed > 0 ? refundReason.trim() : undefined,
         refundAmount: status === "CANCELLED" && owed > 0 ? owed / 100 : undefined,
+        refundShop:
+          status === "CANCELLED" && owed > 0 && refundChoice === "NOW" ? refundShop : undefined,
         refundHandedTo:
           status === "CANCELLED" && owed > 0 && refundChoice === "NOW"
             ? refundHandedTo.trim() || undefined
@@ -231,6 +236,9 @@ export function OrderStatusActions({ order }: { readonly order: Order }) {
                     {label}
                   </label>
                 ))}
+                {refundChoice === "NOW" && (
+                  <ShopSelect label="Caisse qui rend l’argent" value={refundShop} onChange={setRefundShop} />
+                )}
                 {refundChoice === "NOW" && (
                   <label className="mb-2 grid gap-1.5 font-medium">
                     Remis à, si ce n’est pas l’acheteur (facultatif)

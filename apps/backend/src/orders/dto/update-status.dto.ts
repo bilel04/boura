@@ -1,3 +1,5 @@
+import { Shop } from '../../common/shop';
+import { ApiProperty } from '@nestjs/swagger';
 import { IsEnum, IsIn, IsOptional, IsString, MaxLength, IsNumber } from 'class-validator';
 import { Transform } from 'class-transformer';
 import { OrderStatus } from '../entities/order.entity';
@@ -40,4 +42,10 @@ export class UpdateStatusDto {
   @IsString()
   @MaxLength(120)
   refundHandedTo?: string;
+
+  /** Avec NOW : la caisse d'où sort l'argent ; celle de la commande à défaut. */
+  @IsOptional()
+  @IsEnum(Shop)
+  @ApiProperty({ enum: Shop, enumName: 'Shop', required: false })
+  refundShop?: Shop;
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { SHOP_LABELS } from "@/components/shared/ShopSelect";
 import { Header } from "@/components/shared/Header/Header";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -127,6 +128,7 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
                 ? "Retrait en magasin"
                 : "Livraison à domicile"}
             </p>
+            <p>Préparée à {SHOP_LABELS[order.shop]}</p>
             {order.deliveryZone && (
               <p className="break-words">{order.deliveryZone}</p>
             )}

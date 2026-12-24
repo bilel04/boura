@@ -1,3 +1,4 @@
+import { Shop } from '../../common/shop';
 import { ApiProperty } from '@nestjs/swagger';
 import { ProductType } from '../entities/order-item.entity';
 import { DeliveryType, OrderSource, OrderStatus, PaymentChoice } from '../entities/order.entity';
@@ -91,6 +92,9 @@ export class PublicOrderDto {
 }
 
 export class AdminOrderDto extends PublicOrderDto {
+  @ApiProperty({ enum: Shop, enumName: 'Shop' })
+  shop!: Shop;
+
   stockTakenAt?: Date | null;
   closedAt?: Date | null;
   clientRequestId?: string | null;

@@ -94,6 +94,7 @@ export default function CheckoutPage() {
     formData.deliveryType ?? DeliveryType.LIVRAISON,
     quantity,
     cartState.items.flatMap((item) => (item.bouquetId ? [item.bouquetId] : [])),
+    formData.deliveryType === DeliveryType.MAGASIN ? undefined : formData.deliveryZone,
   );
   const openSlots = slots.data?.filter((slot) => slot.available) ?? [];
   const selectedSlot = openSlots.find((slot) => slot.slotId === formData.slotId);

@@ -2066,6 +2066,8 @@ export interface components {
             /** Format: date-time */
             updatedAt?: string;
         };
+        /** @enum {string} */
+        Shop: "MIDOUN" | "HOUMT_SOUK";
         OrderStatusEventDto: {
             status: components["schemas"]["OrderStatus"];
             changedAt: string;
@@ -2080,6 +2082,22 @@ export interface components {
             paymentStatus: components["schemas"]["PaymentStatus"];
             paymentChoice?: components["schemas"]["PaymentChoice"] | null;
             orderSource: components["schemas"]["OrderSource"];
+            shop: components["schemas"]["Shop"];
+            /** Format: date-time */
+            stockTakenAt?: string | null;
+            /** Format: date-time */
+            closedAt?: string | null;
+            clientRequestId?: string | null;
+            refundedAmount: number;
+            refundPending: boolean;
+            refundClosedReason?: string | null;
+            refundClosedBy?: string | null;
+            /** Format: date-time */
+            refundClosedAt?: string | null;
+            notes?: string | null;
+            discountNotes?: string | null;
+            createdBy?: string | null;
+            statusHistory?: components["schemas"]["OrderStatusEventDto"][];
             id: string;
             orderNumber: string;
             verificationToken: string;
@@ -2111,21 +2129,6 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt?: string;
-            /** Format: date-time */
-            stockTakenAt?: string | null;
-            /** Format: date-time */
-            closedAt?: string | null;
-            clientRequestId?: string | null;
-            refundedAmount: number;
-            refundPending: boolean;
-            refundClosedReason?: string | null;
-            refundClosedBy?: string | null;
-            /** Format: date-time */
-            refundClosedAt?: string | null;
-            notes?: string | null;
-            discountNotes?: string | null;
-            createdBy?: string | null;
-            statusHistory?: components["schemas"]["OrderStatusEventDto"][];
         };
         PaginatedOrdersDto: {
             data: components["schemas"]["AdminOrderDto"][];
@@ -2134,7 +2137,14 @@ export interface components {
             limit: number;
             totalPages: number;
         };
+        CashBoxDto: {
+            shop: components["schemas"]["Shop"];
+            cashIn: number;
+            refunded: number;
+            netCash: number;
+        };
         DailyRefundDto: {
+            shop: components["schemas"]["Shop"];
             orderNumber: string;
             customerName: string;
             id: string;
@@ -2155,6 +2165,7 @@ export interface components {
         /** @enum {string} */
         PaymentType: "DEPOSIT" | "PAYMENT";
         PaymentHistoryItemDto: {
+            shop: components["schemas"]["Shop"];
             paymentMethod: components["schemas"]["PaymentMethod"];
             paymentType: components["schemas"]["PaymentType"];
             paymentStatus: components["schemas"]["PaymentStatus"];
@@ -2185,6 +2196,7 @@ export interface components {
             paymentHistory: components["schemas"]["PaymentHistoryItemDto"][];
         };
         DailyPaymentsSummaryDto: {
+            cashBoxes: components["schemas"]["CashBoxDto"][];
             totalRefunded: number;
             netCollected: number;
             netCash: number;
@@ -2197,6 +2209,7 @@ export interface components {
             orders: components["schemas"]["DailyPaymentItemDto"][];
         };
         UpdateStatusDto: {
+            refundShop?: components["schemas"]["Shop"];
             /** @enum {string} */
             status: "DRAFT" | "PENDING" | "AWAITING_PAYMENT" | "CONFIRMED" | "PREPARING" | "READY" | "DELIVERED" | "CANCELLED";
             notes?: string;
@@ -2238,6 +2251,7 @@ export interface components {
             saveBouquet?: components["schemas"]["SaveBouquetDto"];
         };
         CreateDraftOrderDto: {
+            shop?: components["schemas"]["Shop"];
             customerName: string;
             /** Format: email */
             customerEmail?: string;
@@ -2263,6 +2277,15 @@ export interface components {
             notes?: string;
         };
         CreateWalkInOrderDto: {
+            shop?: components["schemas"]["Shop"];
+            cashShop?: components["schemas"]["Shop"];
+            paymentAmount: number;
+            /** @enum {string} */
+            paymentStatus: "PENDING" | "PARTIAL" | "PAID" | "FAILED" | "REFUNDED" | "CANCELLED";
+            /** @enum {string} */
+            paymentMethod?: "CASH" | "CARD" | "VIREMENT" | "CHEQUE" | "WESTERN_UNION" | "MONEYGRAM";
+            discountAmount?: number;
+            paymentNotes?: string;
             customerName: string;
             /** Format: email */
             customerEmail?: string;
@@ -2286,15 +2309,9 @@ export interface components {
             /** @enum {string} */
             orderSource: "APP" | "PHONE" | "MAGASIN" | "FACEBOOK" | "INSTAGRAM";
             notes?: string;
-            paymentAmount: number;
-            /** @enum {string} */
-            paymentStatus: "PENDING" | "PARTIAL" | "PAID" | "FAILED" | "REFUNDED" | "CANCELLED";
-            /** @enum {string} */
-            paymentMethod?: "CASH" | "CARD" | "VIREMENT" | "CHEQUE" | "WESTERN_UNION" | "MONEYGRAM";
-            discountAmount?: number;
-            paymentNotes?: string;
         };
         ConfirmDraftWithItemsDto: {
+            shop?: components["schemas"]["Shop"];
             items: components["schemas"]["OrderItemDto"][];
             paymentAmount: number;
             /** @enum {string} */
@@ -2306,6 +2323,7 @@ export interface components {
             overbook?: boolean;
         };
         DeliveryZoneDto: {
+            shop: components["schemas"]["Shop"];
             id: string;
             name: string;
             price: number;
@@ -2317,6 +2335,7 @@ export interface components {
             updatedAt?: string;
         };
         CreateDeliveryZoneDto: {
+            shop?: components["schemas"]["Shop"];
             /**
              * @description Nom de la zone de livraison
              * @example Houmet souk
@@ -2339,6 +2358,7 @@ export interface components {
             isActive?: boolean;
         };
         UpdateDeliveryZoneDto: {
+            shop?: components["schemas"]["Shop"];
             /**
              * @description Nom de la zone de livraison
              * @example Houmet souk
@@ -2452,6 +2472,7 @@ export interface components {
             expiresAt?: string | null;
         };
         OrderPaymentDto: {
+            shop: components["schemas"]["Shop"];
             paymentMethod: components["schemas"]["PaymentMethod"];
             paymentType: components["schemas"]["PaymentType"];
             paymentStatus: components["schemas"]["PaymentStatus"];
@@ -2467,6 +2488,7 @@ export interface components {
             createdAt: string;
         };
         CreateOrderPaymentDto: {
+            shop?: components["schemas"]["Shop"];
             amount: number;
             discountAmount?: number;
             /** @enum {string} */
@@ -2476,12 +2498,14 @@ export interface components {
             notes?: string;
         };
         CreateDepositDto: {
+            shop?: components["schemas"]["Shop"];
             amount: number;
             /** @enum {string} */
             paymentMethod?: "CASH" | "CARD" | "VIREMENT" | "CHEQUE" | "WESTERN_UNION" | "MONEYGRAM";
             notes?: string;
         };
         RefundDto: {
+            shop: components["schemas"]["Shop"];
             id: string;
             orderId: string;
             amount: number;
@@ -2496,6 +2520,7 @@ export interface components {
             voidReason?: string | null;
         };
         CreateRefundDto: {
+            shop?: components["schemas"]["Shop"];
             amount: number;
             reason: string;
             handedTo?: string;
@@ -2557,6 +2582,7 @@ export interface components {
             handledAt?: string | null;
         };
         CollectTransferDto: {
+            shop?: components["schemas"]["Shop"];
             amount: number;
         };
         RejectTransferDto: {
@@ -2578,6 +2604,7 @@ export interface components {
             allowsPickup: boolean;
         };
         SlotDto: {
+            shop: components["schemas"]["Shop"];
             id: string;
             weekday: number;
             startTime: string;
@@ -2588,6 +2615,7 @@ export interface components {
             isActive: boolean;
         };
         CreateSlotDto: {
+            shop?: components["schemas"]["Shop"];
             weekday: number;
             startTime: string;
             endTime: string;
@@ -2597,6 +2625,7 @@ export interface components {
             isActive?: boolean;
         };
         CalendarSlotDto: {
+            shop: components["schemas"]["Shop"];
             slotId: string;
             startTime: string;
             endTime: string;
@@ -2613,10 +2642,12 @@ export interface components {
             slots: components["schemas"]["CalendarSlotDto"][];
         };
         CloseDayDto: {
+            shop?: components["schemas"]["Shop"];
             date: string;
             note?: string;
         };
         ClosedDayOrderDto: {
+            shop: components["schemas"]["Shop"];
             id: string;
             orderNumber: string;
             customerName: string;
@@ -2761,6 +2792,10 @@ export interface components {
             hours: string;
             instagram: string;
             facebook: string;
+            houmtSoukActive: string;
+            houmtSoukAddress: string;
+            houmtSoukPhone: string;
+            houmtSoukHours: string;
         };
         UpdateShopInfoDto: {
             openingAnnouncement?: string | null;
@@ -2771,6 +2806,11 @@ export interface components {
             hours?: string | null;
             instagram?: string | null;
             facebook?: string | null;
+            /** @enum {string|null} */
+            houmtSoukActive?: "true" | "false" | null;
+            houmtSoukAddress?: string | null;
+            houmtSoukPhone?: string | null;
+            houmtSoukHours?: string | null;
         };
     };
     responses: never;
@@ -4950,7 +4990,9 @@ export interface operations {
     SlotsPublicController_availability: {
         parameters: {
             query: {
+                shop?: components["schemas"]["Shop"];
                 type: "MAGASIN" | "LIVRAISON";
+                zone?: string;
                 quantity: number;
                 bouquets?: string;
                 prepaid?: "true" | "false";
@@ -5037,6 +5079,7 @@ export interface operations {
     SlotsAdminController_calendar: {
         parameters: {
             query: {
+                shop?: components["schemas"]["Shop"];
                 from: string;
                 to: string;
             };
@@ -5081,7 +5124,9 @@ export interface operations {
     };
     SlotsAdminController_reopenDay: {
         parameters: {
-            query?: never;
+            query?: {
+                shop?: components["schemas"]["Shop"];
+            };
             header?: never;
             path: {
                 date: string;

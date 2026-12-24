@@ -122,3 +122,9 @@ Pour une installation qui tournait avec les jetons :
 - Dans l'admin, « Réglages » : saisir le bénéficiaire, le RIB et le délai de paiement (48 h par défaut). Sans ces champs, virement et mandat ne sont pas proposés.
 - Le site ne propose pas encore ces moyens de paiement (C5), et sa page de suivi ne permet pas encore de saisir la référence d'un mandat : ne pas les activer avant.
 - DC6 : obtenir l'accord écrit de Western Union et MoneyGram avant de proposer le mandat.
+
+## Deux boutiques (lot 3, C13)
+
+- La migration rattache l'existant à Midoun et copie la semaine type pour Houmt Souk, inactive : activer la boutique active ces créneaux (sauf si vous en avez déjà activé vous-même).
+- Pour ouvrir Houmt Souk : dans les réglages, saisir l'adresse et le téléphone, cocher « Proposer la boutique de Houmt Souk » et enregistrer, puis rattacher ses zones dans « Zones de livraison » et vérifier ses créneaux.
+- Le choix de la boutique de retrait sur le site arrive avec C5 : d'ici là, un retrait commandé en ligne se fait à Midoun.

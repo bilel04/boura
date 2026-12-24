@@ -1,4 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { Shop } from '../common/shop';
+import { DeliverySlot } from '../slots/entities/delivery-slot.entity';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { Setting } from '../settings/entities/setting.entity';
@@ -36,6 +38,14 @@ export class ShopInfoService {
 
   /** Écrit les champs présents ; `null` (ou vide) rétablit la valeur par défaut. */
   async update(dto: UpdateShopInfoDto): Promise<ShopInfo> {
+    const next = { ...(await this.get()) };
+    for (const key of SHOP_INFO_KEYS) {
+      if (dto[key] !== undefined) next[key] = dto[key]?.trim() || SHOP_INFO_DEFAULTS[key];
+    }
+    // Le site ne propose pas une boutique sans adresse ni téléphone
+    if (next.houmtSoukActive === 'true' && (!next.houmtSoukAddress || !next.houmtSoukPhone)) {
+      throw new BadRequestException('Indiquez l’adresse et le téléphone de Houmt Souk avant de l’activer');
+    }
     for (const key of SHOP_INFO_KEYS) {
       const value = dto[key];
       if (value === undefined) continue;
@@ -44,6 +54,14 @@ export class ShopInfoService {
       if (!clean) await this.settingsRepository.delete({ key: rowKey });
       else await this.settingsRepository.upsert({ key: rowKey, value: clean }, ['key']);
     }
+    if (dto.houmtSoukActive === 'true') await this.activateHoumtSoukSlots();
     return this.get();
+  }
+
+  /** Activer la boutique active sa semaine type, sauf si quelqu'un a déjà choisi des créneaux. */
+  private async activateHoumtSoukSlots(): Promise<void> {
+    const { manager } = this.settingsRepository;
+    if (await manager.existsBy(DeliverySlot, { shop: Shop.HOUMT_SOUK, isActive: true })) return;
+    await manager.update(DeliverySlot, { shop: Shop.HOUMT_SOUK }, { isActive: true });
   }
 }
