@@ -4,7 +4,8 @@ import { logout } from "@/services/account";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCurrentUser } from "@/lib/session";
-import { CalendarClock, MapPin,
+import { homeFor } from "@/lib/home";
+import { Bike, CalendarClock, MapPin, Truck, Wallet,
   LayoutDashboard,
   ScrollText,
   Flower2,
@@ -24,7 +25,10 @@ import { useSidebar } from "./SidebarContext";
 const NAV_ITEMS: { href: string; icon: LucideIcon; label: string; adminOnly?: boolean }[] = [
   { href: "/dashboard", icon: LayoutDashboard, label: "Tableau de bord" },
   { href: "/workshop", icon: Scissors, label: "Atelier" },
+  { href: "/tour", icon: Bike, label: "Ma tournée" },
   { href: "/orders", icon: ScrollText, label: "Commandes" },
+  { href: "/tours", icon: Truck, label: "Tournées", adminOnly: true },
+  { href: "/cash", icon: Wallet, label: "Caisse des livreurs", adminOnly: true },
   { href: "/bouquets", icon: Flower2, label: "Bouquets" },
   { href: "/categories", icon: Tag, label: "Catégories" },
   { href: "/colors", icon: Palette, label: "Couleurs" },
@@ -108,7 +112,9 @@ export function Sidebar() {
 
         {/* Nav */}
         <nav aria-label="Navigation du backoffice" className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
-          {NAV_ITEMS.filter((item) => (user?.role === "FLEURISTE" ? item.href === "/workshop" : !item.adminOnly || user?.role === "ADMIN")).map((item) => {
+          {NAV_ITEMS.filter((item) => (user && user.role !== "ADMIN"
+            ? item.href === homeFor(user.role)
+            : item.href !== "/tour" && (!item.adminOnly || user?.role === "ADMIN"))).map((item) => {
             const isActive =
               pathname === item.href || pathname.startsWith(item.href + "/");
 

@@ -3,13 +3,14 @@
 import { Header } from "@/components/shared/Header/Header";
 import { ShopSelect } from "@/components/shared/ShopSelect";
 import { Button } from "@/components/ui/button";
+import { useNow } from "@/hooks/useNow";
 import { useWorkshopSignal } from "@/hooks/useWorkshopSignal";
 import { ApiError } from "@/lib/api/axios";
 import { useCurrentUser } from "@/lib/session";
 import { useWorkshopDay, useWorkshopMove, workshopKeys } from "@/queries/workshop";
 import type { Shop, WorkshopOrder } from "@/types";
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { PrintArea, reference, type PrintJob } from "./PrintArea";
 
 const COLUMNS = [
@@ -22,22 +23,6 @@ const STEPS = COLUMNS.map((column) => column.status);
 
 const shopDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis" });
 const shopTime = new Intl.DateTimeFormat("fr-FR", { timeZone: "Africa/Tunis", hour: "2-digit", minute: "2-digit" });
-
-/** L'écran reste ouvert toute la journée : l'heure avance même quand rien d'autre ne bouge. */
-function useNow() {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const tick = () => setNow(new Date());
-    const timer = setInterval(tick, 30_000);
-    // Une tablette qui sort de veille n'attend pas le prochain tour
-    document.addEventListener("visibilitychange", tick);
-    return () => {
-      clearInterval(timer);
-      document.removeEventListener("visibilitychange", tick);
-    };
-  }, []);
-  return now;
-}
 
 /** L'heure du créneau est passée et le bouquet n'est pas prêt. */
 function isLate(order: WorkshopOrder, now: Date) {
