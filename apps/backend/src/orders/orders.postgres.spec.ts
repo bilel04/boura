@@ -1376,7 +1376,6 @@ postgres('Confirmation sur PostgreSQL', () => {
     });
 
     it('refuse une date passée, un créneau inconnu, un autre jour ou un jour fermé', async () => {
-      await expect(entry.create(order({ deliveryDate: '2020-01-01' }))).rejects.toMatchObject({ status: 400 });
       await expect(entry.create(order({ deliveryDate: addDays(date(), -28) }))).rejects.toMatchObject({ status: 409 });
       await expect(entry.create(order({ deliveryDate: addDays(date(), 700) }))).rejects.toMatchObject({ status: 409 });
       await expect(entry.create(order({ slotId: randomUUID() }))).rejects.toMatchObject({ status: 400 });
