@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   robots: { index: true, follow: true },
 };
 
-const LAST_UPDATED = "25 juin 2026";
+const LAST_UPDATED = "24 décembre 2026";
 
 const sections = [
   { id: "responsable", title: "1. Responsable du traitement" },
@@ -109,11 +109,13 @@ export default function PolitiqueConfidentialitePage() {
               <ul className="space-y-2 text-gray-700">
                 {[
                   ["Nom et prénom", "identification lors de la commande et de la livraison"],
-                  ["Adresse e-mail", "confirmation de commande et communications"],
+                  ["Adresse e-mail", "suivi de la commande par e-mail"],
                   ["Numéro de téléphone", "contact en cas de besoin lié à votre commande"],
                   ["Adresse de livraison", "uniquement si vous choisissez la livraison à domicile"],
                   ["Date et heure de livraison souhaitées", "organisation de la livraison"],
                   ["Données du destinataire (commande cadeau)", "nom, adresse et téléphone du destinataire lorsque vous offrez un produit à un tiers"],
+                  ["Paiement par mandat", "nom et pays de l’expéditeur et référence du mandat, pour encaisser le paiement"],
+                  ["Remise et annulation", "nom de la personne qui réceptionne le bouquet, note en cas d’échec de livraison, motif d’annulation"],
                   ["Données de connexion", "adresse IP, type de navigateur, pages consultées — à des fins techniques et statistiques uniquement"],
                 ].map(([champ, raison]) => (
                   <li key={champ} className="flex items-start gap-2">
@@ -125,7 +127,7 @@ export default function PolitiqueConfidentialitePage() {
                 ))}
               </ul>
               <p className="mt-4 text-gray-600 text-sm">
-                Nous ne collectons aucune donnée de carte bancaire. Les règlements s&rsquo;effectuent à la livraison (espèces), par virement bancaire ou en boutique ; aucun numéro de carte n&rsquo;est saisi ni stocké sur ce site.
+                Nous ne collectons aucune donnée de carte bancaire. Les règlements s&rsquo;effectuent à la livraison (espèces), en boutique, par virement bancaire ou par mandat ; aucun numéro de carte n&rsquo;est saisi ni stocké sur ce site.
               </p>
             </section>
 
@@ -145,7 +147,7 @@ export default function PolitiqueConfidentialitePage() {
                   <tbody className="divide-y divide-gray-100">
                     {[
                       ["Traitement et préparation de votre commande", "Exécution du contrat (Art. 6(1)(b) RGPD)"],
-                      ["Envoi de la confirmation de commande par e-mail", "Exécution du contrat (Art. 6(1)(b) RGPD)"],
+                      ["Envoi des messages de suivi (e-mail ou WhatsApp)", "Exécution du contrat (Art. 6(1)(b) RGPD)"],
                       ["Contact en cas de problème lié à la commande", "Intérêt légitime (Art. 6(1)(f) RGPD)"],
                       ["Organisation de la livraison", "Exécution du contrat (Art. 6(1)(b) RGPD)"],
                     ].map(([finalite, base]) => (
@@ -165,7 +167,7 @@ export default function PolitiqueConfidentialitePage() {
                 4. Destinataires
               </h2>
               <p className="text-gray-700 leading-relaxed">
-                Vos données sont accessibles uniquement par notre équipe interne pour le traitement des commandes. Nous ne vendons, ne louons et ne partageons jamais vos données personnelles avec des tiers à des fins commerciales.
+                Vos données sont accessibles à notre équipe pour le traitement des commandes. Le livreur, qui peut être extérieur à la boutique, reçoit le nom, le téléphone et l’adresse nécessaires à la livraison. Nous ne vendons, ne louons et ne partageons jamais vos données personnelles avec des tiers à des fins commerciales.
               </p>
               <p className="mt-3 text-gray-700 leading-relaxed">
                 Nous faisons appel aux sous-traitants techniques suivants, soumis à des obligations strictes de confidentialité :
@@ -173,11 +175,15 @@ export default function PolitiqueConfidentialitePage() {
               <ul className="mt-3 space-y-2 text-gray-700">
                 <li className="flex items-start gap-2">
                   <span className="mt-1.5 w-2 h-2 rounded-full bg-brand shrink-0" />
-                  <span><span className="font-medium">Hébergeur</span> — stockage sécurisé des données de commande.</span>
+                  <span><span className="font-medium">Hébergeurs (Netlify, Railway, Supabase)</span> — site, application et stockage des données de commande.</span>
                 </li>
                 <li className="flex items-start gap-2">
                   <span className="mt-1.5 w-2 h-2 rounded-full bg-brand shrink-0" />
-                  <span><span className="font-medium">Service d&rsquo;envoi d&rsquo;e-mails (Resend)</span> — acheminement de la confirmation de commande.</span>
+                  <span><span className="font-medium">Service d&rsquo;envoi d&rsquo;e-mails (Resend)</span> — acheminement des e-mails de commande.</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <span className="mt-1.5 w-2 h-2 rounded-full bg-brand shrink-0" />
+                  <span><span className="font-medium">WhatsApp</span> — si vous n’avez pas laissé d’e-mail, la boutique peut vous y écrire au sujet de votre commande.</span>
                 </li>
                 <li className="flex items-start gap-2">
                   <span className="mt-1.5 w-2 h-2 rounded-full bg-brand shrink-0" />
@@ -195,7 +201,7 @@ export default function PolitiqueConfidentialitePage() {
                 Vos données personnelles liées aux commandes sont conservées pendant <span className="font-semibold">3 ans</span> à compter de la date de votre dernière commande, conformément aux obligations légales comptables et commerciales.
               </p>
               <p className="mt-3 text-gray-700 leading-relaxed">
-                Au-delà de cette période, vos données sont anonymisées ou supprimées de manière sécurisée. Pour une commande cadeau, le nom, le téléphone et l’adresse de la personne qui reçoit, ainsi que le mot sur la carte, sont effacés 90 jours après la fin de la commande.
+                Au-delà de cette période, vos données sont anonymisées ou supprimées de manière sécurisée. Certaines données sont effacées bien plus tôt, 90 jours après la fin de la commande : pour un cadeau, le nom, le téléphone et l’adresse de la personne qui reçoit et le mot sur la carte ; pour toute commande, le nom de la personne qui a réceptionné le bouquet, l’expéditeur et la référence d’un mandat, et le motif d’annulation.
               </p>
             </section>
 
@@ -211,7 +217,7 @@ export default function PolitiqueConfidentialitePage() {
                 {[
                   "Connexion sécurisée HTTPS sur l'ensemble du site",
                   "Contrôle des accès aux données limité au personnel habilité",
-                  "Hébergement sur infrastructure sécurisée (Netlify)",
+                  "Lien de suivi personnel, fermé 90 jours après la fin de la commande (sauf remboursement en attente)",
                   "Aucune donnée de carte bancaire collectée ou stockée",
                 ].map((item) => (
                   <li key={item} className="flex items-start gap-2">

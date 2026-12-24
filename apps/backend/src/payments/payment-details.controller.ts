@@ -23,14 +23,14 @@ export class PaymentOptionsController {
   @Get()
   @ApiOkResponse({ type: PaymentOptionsDto })
   async options(@Query() { date, slotId }: PaymentOptionsQueryDto): Promise<PaymentOptionsDto> {
-    const { beneficiary, rib } = await this.details.get();
+    const { beneficiary, rib, mandate } = await this.details.get();
     const { paymentHours, prepHours } = await this.settings.getAll();
     const slot = date && slotId
       ? await this.dataSource.manager.findOne(DeliverySlot, { where: { id: slotId, isActive: true } })
       : null;
     return {
       bankTransfer: Boolean(beneficiary && rib),
-      moneyTransfer: Boolean(beneficiary),
+      moneyTransfer: Boolean(beneficiary && mandate),
       paymentHours,
       // L'échéance qu'aurait une commande passée maintenant ; `null` si le créneau est trop proche
       ...(slot && { dueAt: paymentDueAt(date!, slot.startTime, { paymentHours, prepHours }) }),

@@ -54,7 +54,7 @@ Aucun composant ne lit `process.env` directement. Les points où l'interrupteur 
 | 1 | `components/layout/header.tsx` | Icône panier avec compteur ; lien « Suivre ma commande ». | Icône panier absente. Lien « Suivre ma commande » absent. |
 | 2 | `components/layout/footer.tsx` | Liens « Suivre ma commande » et « CGV ». | Les deux absents. |
 | 3 | `components/cards/product-card.tsx` | Deux boutons d'ajout au panier (survol bureau, bouton mobile). | Boutons absents. La carte reste un lien vers le détail. |
-| 4 | `app/panier/`, `app/checkout/`, `app/order-verify/`, `app/order-confirmation/` | Accessibles. | Redirection vers `/commande-en-ligne` (décision D4 : le site n'a jamais été en production, aucun lien d'e-mail n'est à préserver). |
+| 4 | `app/panier/`, `app/checkout/`, `app/order-verify/`, `app/order-confirmation/` | Accessibles. | `panier` et `checkout` redirigent vers `/commande-en-ligne` ; le suivi (`order-verify`, `order-confirmation`) reste accessible pour les commandes déjà passées (lot 3, C9 ; remplace la décision D4). |
 | 5 | `app/bouquets/[slug]/` (à créer) | N'existe pas : 404. | Fiche du bouquet avec le bloc d'annonce à la place du bouton d'achat. |
 | 6 | `app/commande-en-ligne/` (à créer) | — | Page d'annonce. |
 | 7 | `app/layout.tsx` | Description et Open Graph : « Commandez vos bouquets en ligne… ». | Texte de vitrine : « Découvrez nos bouquets… ». |
@@ -73,7 +73,7 @@ export function PurchaseAction(props: PurchaseActionProps) {
 
 La carte produit et la fiche bouquet utilisent toutes deux `PurchaseAction`. À la réouverture, rien n'est à modifier dans ces deux écrans.
 
-**Routes fermées.** `panier`, `checkout`, `order-verify` et `order-confirmation` sont déplacés dans un groupe de routes `app/(commande)/`, ce qui ne change pas leurs URL. Le `layout.tsx` de ce groupe redirige vers `/commande-en-ligne` quand l'interrupteur est fermé. Le contenu des quatre pages n'est pas modifié.
+**Routes fermées.** `panier` et `checkout`, sous `app/(commande)/`, redirigent vers `/commande-en-ligne` quand l'interrupteur est fermé (un `layout.tsx` chacun). `order-verify` et `order-confirmation` restent ouverts : refermer la commande ne doit pas couper le suivi des commandes en cours.
 
 > `apps/client/AGENTS.md` impose de lire `node_modules/next/dist/docs/` avant d'écrire du code : Next 16 a changé des conventions (l'admin utilise par exemple `proxy.ts` et non `middleware.ts`). Vérifier le comportement des groupes de routes et de `redirect()` dans cette version avant de coder ce point.
 
@@ -181,7 +181,7 @@ Remettre `NEXT_PUBLIC_ORDERING_ENABLED=false` et redéployer le client, puis `OR
 - [ ] Aucune icône panier dans l'en-tête, en bureau comme dans le menu mobile.
 - [ ] Aucun bouton d'ajout au panier sur l'accueil ni sur `/bouquets`.
 - [ ] Une carte produit ouvre la fiche du bouquet, qui affiche l'annonce et les moyens de contact.
-- [ ] `/panier`, `/checkout`, `/order-verify` et `/order-confirmation/<n°>` redirigent vers `/commande-en-ligne`.
+- [ ] `/panier` et `/checkout` redirigent vers `/commande-en-ligne` ; `/order-verify` et `/order-confirmation/<n°>` restent accessibles.
 - [ ] Six envois du formulaire de contact en quinze minutes : le dernier reçoit `429`.
 - [ ] `POST /api/orders` répond `503`.
 - [ ] Une commande créée depuis l'admin (brouillon, vente en magasin) fonctionne.

@@ -14,7 +14,7 @@ export function assertChoiceAllowed(
   if (choice === PaymentChoice.BANK_TRANSFER && !(details.beneficiary && details.rib)) {
     throw new BadRequestException('Le virement bancaire n’est pas proposé pour le moment');
   }
-  if (choice === PaymentChoice.MONEY_TRANSFER && !details.beneficiary) {
+  if (choice === PaymentChoice.MONEY_TRANSFER && !(details.beneficiary && details.mandate)) {
     throw new BadRequestException('Le paiement par mandat n’est pas proposé pour le moment');
   }
 }

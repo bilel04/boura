@@ -90,7 +90,7 @@ postgres('Paiement d’avance sur PostgreSQL', () => {
 
     slot = await db.manager.save(DeliverySlot, { weekday: weekdayOf(date), startTime: '09:00', endTime: '12:00', capacity: 2 });
     product = await db.manager.save(Product, { name: 'Rose', description: '', price: 10, stockQuantity: 100, stockAlertThreshold: 0 });
-    await db.query(`INSERT INTO settings (key, value) VALUES ('payment.beneficiary', 'Boura'), ('payment.rib', '00 111')`);
+    await db.query(`INSERT INTO settings (key, value) VALUES ('payment.mandate', 'true'), ('payment.beneficiary', 'Boura'), ('payment.rib', '00 111')`);
   }, 60000);
 
   afterEach(async () => {
@@ -137,6 +137,16 @@ postgres('Paiement d’avance sur PostgreSQL', () => {
       [due.toISOString(), orderId],
     );
   };
+
+  it('ne propose pas le mandat tant qu’il n’est pas activé, sans gêner le virement', async () => {
+    await db.query(`UPDATE settings SET value = 'false' WHERE key = 'payment.mandate'`);
+    try {
+      await expect(order(PaymentChoice.MONEY_TRANSFER)).rejects.toThrow('mandat');
+      await expect(order(PaymentChoice.BANK_TRANSFER)).resolves.toBeDefined();
+    } finally {
+      await db.query(`UPDATE settings SET value = 'true' WHERE key = 'payment.mandate'`);
+    }
+  });
 
   it('réserve la place sans dire « confirmée » tant que rien n’est payé', async () => {
     const created = await order(PaymentChoice.SHOP);

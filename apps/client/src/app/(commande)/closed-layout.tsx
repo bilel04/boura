@@ -1,9 +1,9 @@
 import { redirect } from "next/navigation";
 import { ORDERING_ENABLED } from "@/lib/features";
 
-// Every ordering screen lives in this group, so closing online ordering is
-// this one redirect and none of the pages has to know about it.
-export default function CommandeLayout({
+// Closing online ordering closes the way to a new order, nothing else: the
+// tracking pages stay open for the orders already placed.
+export function ClosedWhenNotOrdering({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   if (!ORDERING_ENABLED) {

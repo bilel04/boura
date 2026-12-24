@@ -96,6 +96,8 @@ function validateNumber(raw: string, setting: Setting) {
     return `Entre ${setting.min} et ${setting.max}`;
 }
 
+const trimmed = (value: string | boolean | undefined) => (typeof value === "string" ? value.trim() : value);
+
 export function SettingsView() {
   const settings = useSettings();
   const shop = useShopInfo();
@@ -182,7 +184,7 @@ function SettingsForm({
     ]),
   );
   const changedPayment = (Object.keys(paymentDraft) as (keyof PaymentDetails)[]).filter(
-    (key) => paymentDraft[key]?.trim() !== payment.data?.[key],
+    (key) => trimmed(paymentDraft[key]) !== payment.data?.[key],
   );
   const invalid = [
     ...changedNumbers.filter((key) => numberErrors[key]),
@@ -251,7 +253,7 @@ function SettingsForm({
         ),
       changedPayment.length &&
         updatePayment.mutateAsync(
-          Object.fromEntries(changedPayment.map((key) => [key, paymentDraft[key]?.trim() ?? ""])),
+          Object.fromEntries(changedPayment.map((key) => [key, trimmed(paymentDraft[key])])),
         ),
     ]);
     if (numbers.status === "fulfilled") setNumberDraft({});

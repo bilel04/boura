@@ -9246,11 +9246,15 @@
           },
           "rib": {
             "type": "string"
+          },
+          "mandate": {
+            "type": "boolean"
           }
         },
         "required": [
           "beneficiary",
-          "rib"
+          "rib",
+          "mandate"
         ]
       },
       "UpdatePaymentDetailsDto": {
@@ -9265,6 +9269,9 @@
             "type": "string",
             "nullable": true,
             "maxLength": 60
+          },
+          "mandate": {
+            "type": "boolean"
           }
         }
       },

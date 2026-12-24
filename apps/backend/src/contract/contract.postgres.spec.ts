@@ -268,7 +268,7 @@ postgres('Contrat : réponses réelles sur PostgreSQL', () => {
     await call('GET', '/admin/orders', { query: '?refundPending=true' });
 
     // ── Paiement d'avance par mandat ──
-    await call('PATCH', '/admin/payment-details', { body: { beneficiary: 'Boura SARL', rib: '00 000 0000000000000 00' } });
+    await call('PATCH', '/admin/payment-details', { body: { beneficiary: 'Boura SARL', rib: '00 000 0000000000000 00', mandate: true } });
     await call('GET', '/admin/payment-details');
     await call('GET', '/payment-options');
     const prepaid = await call('POST', '/orders', {

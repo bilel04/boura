@@ -2058,7 +2058,7 @@ try {
       { shop: "MIDOUN", id: "o2", orderNumber: "BOU-C12-0002", customerName: "Sonia Démo", customerPhone: "+21620000002", startTime: null },
     ];
     let jobs = [{ id: "job", type: "EMAIL", reference: "Confirmation · n° C12", lastError: "Adresse refusée par le serveur", createdAt: "2026-12-09T10:00:00Z", failedAt: "2026-12-09T11:00:00Z" }];
-    let payment = { beneficiary: "", rib: "" };
+    let payment = { beneficiary: "", rib: "", mandate: false };
     await admin.route("**/fixture-api/**", async route => {
       const { pathname, searchParams } = new URL(route.request().url());
       const method = route.request().method();

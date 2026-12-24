@@ -2861,10 +2861,12 @@ export interface components {
         PaymentDetailsDto: {
             beneficiary: string;
             rib: string;
+            mandate: boolean;
         };
         UpdatePaymentDetailsDto: {
             beneficiary?: string | null;
             rib?: string | null;
+            mandate?: boolean;
         };
         /** @enum {string} */
         TransferStatus: "DECLARED" | "COLLECTED" | "REJECTED";
