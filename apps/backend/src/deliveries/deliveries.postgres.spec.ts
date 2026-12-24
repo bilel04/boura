@@ -140,7 +140,12 @@ postgres('Tournées et caisse des livreurs sur PostgreSQL', () => {
     await expect(save(karim, [other.id], [], { shop: Shop.HOUMT_SOUK })).rejects.toThrow('une seule boutique');
     // Retirer et réordonner d'un seul geste
     await save(karim, [first.id], [second.id, first.id]);
-    expect(await db.manager.countBy(Delivery, { orderId: second.id })).toBe(0);
+    // Retiré avant départ : l'arrêt est clos, gardé, et ne se voit plus nulle part
+    expect(await db.manager.findBy(Delivery, { orderId: second.id })).toMatchObject([
+      { status: DeliveryStatus.FAILED, failureReason: FailureReason.RECALLED, departedAt: null },
+    ]);
+    expect((await courier.tour(karim.id)).stops.map((stop) => stop.orderNumber)).toEqual([first.orderNumber]);
+    expect((await tours.day(today, Shop.MIDOUN)).orders.find((one) => one.id === second.id)!.delivery).toBeNull();
     await expect(save(admin, [second.id])).rejects.toThrow('livreur actif');
   });
 
@@ -195,6 +200,48 @@ postgres('Tournées et caisse des livreurs sur PostgreSQL', () => {
 
     await db.manager.update(User, karim.id, { isActive: false });
     await lifecycle.updateStatus(gone.id, { status: OrderStatus.PREPARING });
+  });
+
+  it('alerte quand un livreur envoie la remise d’un arrêt retiré entre-temps', async () => {
+    const target = await order();
+    await save(karim, [target.id]);
+    const stop = await stopOf(target.id);
+    // Le livreur est parti hors ligne ; la boutique retire l'arrêt et le donne à un collègue
+    await save(karim, [], [target.id]);
+    await save(mehdi, [target.id]);
+    const before = await alerts(NotificationType.DELIVERY_REFUSED);
+    await expect(courier.depart(karim.id, stop.id, { actionId: randomUUID() })).rejects.toThrow('déjà terminé');
+    await expect(courier.deliver(karim.id, stop.id, remise(68))).rejects.toThrow('La boutique est prévenue');
+    expect(await alerts(NotificationType.DELIVERY_REFUSED)).toBe(before + 1);
+    expect(await receipts(target.id)).toEqual([]);
+  });
+
+  it('laisse reprendre les arrêts d’un compte qui n’est plus livreur', async () => {
+    const { order: target } = await departed(karim);
+    await db.manager.update(User, karim.id, { role: Role.FLEURISTE });
+    const day = await tours.day(today, Shop.MIDOUN);
+    expect(day.couriers.find((one) => one.id === karim.id)).toMatchObject({ available: false });
+    expect(day.orders.find((one) => one.id === target.id)!.delivery).toMatchObject({ stranded: true });
+    await save(mehdi, [target.id]);
+    expect(await stopOf(target.id)).toMatchObject({ courierId: mehdi.id });
+  });
+
+  it('passe à un collègue la commande d’un livreur coupé en route', async () => {
+    const { order: target } = await departed(karim);
+    await expect(save(mehdi, [target.id])).rejects.toThrow('affectée');
+    await db.manager.update(User, karim.id, { isActive: false });
+    await save(mehdi, [target.id]);
+    expect(await stopOf(target.id)).toMatchObject({ courierId: mehdi.id });
+    expect(await db.manager.countBy(Delivery, {
+      orderId: target.id, courierId: karim.id, status: DeliveryStatus.FAILED, failureReason: FailureReason.RECALLED,
+    })).toBe(1);
+  });
+
+  it('ne marque pas livrée une commande partie tant que le livreur peut répondre', async () => {
+    const { order: target, stopId } = await departed(karim);
+    await expect(lifecycle.updateStatus(target.id, { status: OrderStatus.DELIVERED })).rejects.toThrow('en route avec Karim');
+    await courier.deliver(karim.id, stopId, remise(68));
+    expect(await receipts(target.id)).toHaveLength(1);
   });
 
   it('écrit une seule livraison et un seul encaissement pour une remise envoyée deux fois', async () => {

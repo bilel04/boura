@@ -3133,6 +3133,7 @@ export interface components {
             id: string;
             courierId: string;
             courierName: string;
+            stranded: boolean;
             position: number;
             failureNote: string | null;
             /** Format: date-time */

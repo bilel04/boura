@@ -48,6 +48,8 @@ function HandoverForm({ cash, shop }: { readonly cash: CourierCash; readonly sho
   const save = useMutation({
     mutationFn: (dto: Schemas["CreateHandoverDto"]) => handoversService.create(dto),
     onSuccess: () => {
+      // La remise suivante est une autre remise, même à montant égal
+      request.current = undefined;
       toast.success(`Remise de ${cash.courierName} enregistrée`);
       setCounted("");
       setNote("");
@@ -79,7 +81,8 @@ function HandoverForm({ cash, shop }: { readonly cash: CourierCash; readonly sho
       note: gap === 0 ? undefined : note.trim(),
     };
     // La même saisie renvoyée après une panne n'enregistre qu'une remise
-    const content = JSON.stringify(dto);
+    // Les encaissements soldés font partie de la saisie : d'autres sommes, un autre envoi
+    const content = JSON.stringify([dto, cash.payments.map((payment) => payment.id)]);
     if (request.current?.content !== content) request.current = { content, id: crypto.randomUUID() };
     save.mutate({ ...dto, requestId: request.current.id });
   }

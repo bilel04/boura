@@ -58,6 +58,8 @@ export class TourDeliveryDto {
   @ApiProperty({ enum: DeliveryStatus, enumName: 'DeliveryStatus' })
   status!: DeliveryStatus;
 
+  /** Le livreur ne peut plus répondre : la commande peut être confiée à un autre. */
+  stranded!: boolean;
   position!: number;
 
   @ApiProperty({ enum: FailureReason, enumName: 'FailureReason', nullable: true })

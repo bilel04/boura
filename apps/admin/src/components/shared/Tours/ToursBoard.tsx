@@ -73,14 +73,16 @@ function SlotTour({ data, slot, draft, onDraft }: {
     .filter((order) => order.delivery?.courierId === courierId)
     .sort((a, b) => a.delivery!.position - b.delivery!.position);
   const courierId = draft.courierId
-    ?? orders.find((order) => order.delivery?.status === "ASSIGNED")?.delivery?.courierId
+    ?? orders.find((order) => order.delivery?.status === "ASSIGNED" && !order.delivery.stranded)?.delivery?.courierId
     ?? data.couriers.find((courier) => courier.available)?.id;
   const courier = data.couriers.find((item) => item.id === courierId);
   const mine = courierId ? stopsOf(courierId) : [];
   const assigned = mine.filter((order) => order.delivery!.status === "ASSIGNED");
   const gone = mine.filter((order) => order.delivery!.status !== "ASSIGNED");
+  // Libres : sans arrêt, après un échec, ou chez un livreur qui ne peut plus répondre
   const free = orders.filter((order) =>
-    order.status !== "DELIVERED" && (!order.delivery || order.delivery.status === "FAILED"));
+    order.status !== "DELIVERED" && (!order.delivery || order.delivery.status === "FAILED"
+      || (order.delivery.stranded && order.delivery.courierId !== courierId)));
 
   const previous = assigned.map((order) => order.id);
   const kept = assigned.filter((order) => !draft.removed.includes(order.id));
@@ -139,7 +141,8 @@ function SlotTour({ data, slot, draft, onDraft }: {
         {!free.length && <p className="text-sm text-muted-foreground">Tout est affecté.</p>}
         <ul className="space-y-2">
           {free.map((order) => {
-            const failed = order.delivery;
+            const failed = order.delivery?.status === "FAILED" ? order.delivery : null;
+            const stranded = order.delivery?.stranded ? order.delivery : null;
             return (
               <li key={order.id} className="rounded-xl border bg-card p-3 text-sm">
                 <label className="flex min-h-11 items-start gap-3">
@@ -150,6 +153,11 @@ function SlotTour({ data, slot, draft, onDraft }: {
                       : { added: draft.added.filter((id) => id !== order.id) })} />
                   <Summary order={order} />
                 </label>
+                {stranded && (
+                  <p className="mt-1 text-destructive">
+                    Chez {stranded.courierName}, qui ne peut plus répondre : cochez pour la reprendre.
+                  </p>
+                )}
                 {failed && (
                   <p className="mt-1 text-destructive">
                     {failed.closedAt && `À ${time.format(new Date(failed.closedAt))} : `}
@@ -198,7 +206,9 @@ function SlotTour({ data, slot, draft, onDraft }: {
           {gone.map((order) => (
             <li key={order.id} className="flex items-start gap-3 rounded-lg bg-muted p-3">
               <Summary order={order} />
-              <span className="font-semibold">{STOPS[order.delivery!.status]}</span>
+              <span className="font-semibold">
+                {order.delivery!.failureReason === "RECALLED" ? "Repris" : STOPS[order.delivery!.status]}
+              </span>
             </li>
           ))}
           {stops.map((order, index) => (

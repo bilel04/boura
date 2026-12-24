@@ -1,8 +1,17 @@
 import type { EntityManager } from 'typeorm';
 import { OrderPayment } from '../orders/entities/order-payment.entity';
+import { accessOpen, Role, User } from '../users/entities/user.entity';
+import { Delivery, DeliveryStatus, FailureReason } from './entities/delivery.entity';
 import type { Order } from '../orders/entities/order.entity';
 
 const cents = (amount: number) => Math.round(amount * 100);
+
+/** Peut-il encore répondre pour ses arrêts ? Sinon, la boutique les reprend. */
+export const canAnswer = (user: User) => user.role === Role.COURIER && accessOpen(user);
+
+/** Arrêt clos avant d'être parti : gardé pour entendre un envoi tardif, mais plus montré. */
+export const wasRemoved = (delivery: Delivery) =>
+  delivery.status === DeliveryStatus.FAILED && delivery.failureReason === FailureReason.RECALLED && !delivery.departedAt;
 
 /** Ce qu'il reste à recevoir sur une commande, en centimes. */
 export const dueCents = (order: Pick<Order, 'finalAmount' | 'paidAmount'>) =>

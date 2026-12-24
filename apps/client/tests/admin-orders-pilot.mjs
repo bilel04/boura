@@ -2437,6 +2437,8 @@ try {
     let owed = 143;
     let stale = true;
     let loadFails = true;
+    let paymentId = "p1";
+    let moreMoney = true;
     const couriers = [{ id: "karim", name: "Karim", accessEndsOn: null, available: true }];
     const account = { id: "karim", email: "karim@example.test", name: "Karim", role: "COURIER", shop: "MIDOUN", isActive: true, mustChangePassword: false, createdAt: "2026-12-01T09:00:00Z" };
     await boss.route("**/fixture-api/**", route => {
@@ -2464,7 +2466,7 @@ try {
       }
       if (pathname.endsWith("/admin/cash-handovers/pending")) {
         return route.fulfill({ json: owed ? [{ courierId: "karim", courierName: "Karim", total: owed, payments: [
-          { id: "p1", orderId: "o18", orderNumber: "BR-7-018", amount: owed, paidAt: `${today}T08:42:00Z` },
+          { id: paymentId, orderId: "o18", orderNumber: "BR-7-018", amount: owed, paidAt: `${today}T08:42:00Z` },
         ] }] : [] });
       }
       if (pathname.endsWith("/admin/cash-handovers")) {
@@ -2475,7 +2477,11 @@ try {
           owed = 211;
           return route.fulfill({ status: 409, json: { message: "Le total a changé : un encaissement a été ajouté ou la remise est déjà enregistrée" } });
         }
-        owed = 0;
+        // Une première remise passe, et la même somme est aussitôt encaissée de nouveau
+        if (moreMoney) {
+          moreMoney = false;
+          paymentId = "p2";
+        } else owed = 0;
         return route.fulfill({ json: {} });
       }
       if (pathname.endsWith("/daily-payments")) {
@@ -2501,6 +2507,13 @@ try {
     expect(saved).toEqual([{ courierId: "karim", date: today, shop: "MIDOUN", slotStart: "09:00", orderIds: ["o21", "o18"], previous: [] }]);
     await expect(tour.getByRole("list", { name: "Arrêts" }).getByRole("listitem")).toHaveCount(2);
 
+    // Un livreur qui ne peut plus répondre : sa commande se reprend d'ici
+    orders[0].delivery = { ...orders[0].delivery, courierId: "ex", courierName: "Yassine", status: "OUT", stranded: true };
+    await boss.reload();
+    await expect(free).toContainText("Chez Yassine, qui ne peut plus répondre");
+    await free.getByLabel(/n° 018/).check();
+    await expect(tour.getByRole("button", { name: "Affecter à Karim" })).toBeEnabled();
+
     // Caisse : l'écart s'explique, et un total périmé est refusé
     await boss.goto(origin + "/cash");
     const handover = boss.getByRole("article", { name: "Remise de Karim" });
@@ -2522,7 +2535,14 @@ try {
     await counted.fill("211");
     await record.click();
     await confirm.getByRole("button", { name: "Enregistrer" }).click();
+    await expect(counted).toHaveValue("");
+    // Même montant, autres sommes : c'est une autre remise
+    await counted.fill("211");
+    await record.click();
+    await confirm.getByRole("button", { name: "Enregistrer" }).click();
     await expect(boss.getByText("Tout est rentré")).toBeVisible();
+    expect(handovers[1].requestId).not.toBe(handovers[2].requestId);
+    handovers.pop();
     expect(handovers.map(({ expectedAmount, countedAmount, note }) => [expectedAmount, countedAmount, note])).toEqual([
       [143, 138, "Billet manquant"], [211, 211, undefined],
     ]);

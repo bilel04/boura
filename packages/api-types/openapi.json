@@ -10434,6 +10434,9 @@
           "courierName": {
             "type": "string"
           },
+          "stranded": {
+            "type": "boolean"
+          },
           "position": {
             "type": "number"
           },
@@ -10453,6 +10456,7 @@
           "id",
           "courierId",
           "courierName",
+          "stranded",
           "position",
           "failureNote",
           "closedAt"

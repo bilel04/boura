@@ -7,9 +7,10 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { DeliverySlot } from '../slots/entities/delivery-slot.entity';
 import { weekdayOf } from '../slots/slot-rules';
 import { Role, User } from '../users/entities/user.entity';
-import { dueCents, heldCents, recipientOf } from './delivery-rules';
+import { canAnswer, dueCents, heldCents, recipientOf, wasRemoved } from './delivery-rules';
 import type { CourierLoadDto, SaveTourDto, ToursDto } from './dto/tours.dto';
 import { Delivery, DeliveryStatus } from './entities/delivery.entity';
+import { recall, recallStranded } from './order-deliveries';
 
 /** Une commande qu'on peut mettre dans une tournée, prête ou non. */
 const ASSIGNABLE = [OrderStatus.CONFIRMED, OrderStatus.PREPARING, OrderStatus.READY];
@@ -45,7 +46,9 @@ export class ToursService {
         })
       : [];
     // Le dernier arrêt de chaque commande est celui qui compte
-    const latest = new Map(deliveries.map((delivery) => [delivery.orderId, delivery]));
+    const latest = new Map(
+      deliveries.filter((delivery) => !wasRemoved(delivery)).map((delivery) => [delivery.orderId, delivery]),
+    );
     // Livrée sans tournée (au comptoir, par la fiche) : rien à montrer ici
     const shown = orders.filter((order) => order.status !== OrderStatus.DELIVERED || latest.has(order.id));
     const planned = await manager.find(DeliverySlot, {
@@ -57,8 +60,11 @@ export class ToursService {
       const start = order.slotStart ?? null;
       if (!slots.has(start)) slots.set(start, { start, end: order.slotEnd ?? null });
     }
-    const couriers = await manager.find(User, { where: { role: Role.COURIER }, order: { name: 'ASC' } });
     const assigned = new Set([...latest.values()].map((delivery) => delivery.courierId));
+    // Un compte qui a changé de rôle reste listé tant qu'il porte des arrêts
+    const couriers = await manager.find(User, {
+      where: [{ role: Role.COURIER }, { id: In([...assigned]) }], order: { name: 'ASC' },
+    });
     return {
       date,
       shop,
@@ -81,6 +87,9 @@ export class ToursService {
                 courierId: delivery.courierId,
                 courierName: delivery.courier!.name,
                 status: delivery.status,
+                // Son livreur ne peut plus répondre : la commande peut passer à un autre
+                stranded: (delivery.status === DeliveryStatus.ASSIGNED || delivery.status === DeliveryStatus.OUT)
+                  && !canAnswer(delivery.courier!),
                 position: delivery.position,
                 failureReason: delivery.failureReason ?? null,
                 failureNote: delivery.failureNote ?? null,
@@ -137,7 +146,10 @@ export class ToursService {
       }
       await this.lockOrders(manager, [...new Set([...added, ...current])]);
       const slots = new Map<string, Pick<Order, 'slotStart' | 'slotEnd'>>();
-      for (const id of added) slots.set(id, await this.assignable(manager, id, dto));
+      for (const id of added) {
+        await recallStranded(manager, id);
+        slots.set(id, await this.assignable(manager, id, dto));
+      }
       // Un arrêt parti entre la lecture et les verrous ne bouge plus
       if (current.size) {
         const still = await manager.count(Delivery, {
@@ -146,7 +158,7 @@ export class ToursService {
         if (still !== current.size) throw new ConflictException(CHANGED);
       }
       const removed = movable.filter((delivery) => !wanted.includes(delivery.orderId));
-      if (removed.length) await manager.delete(Delivery, { id: In(removed.map((delivery) => delivery.id)) });
+      await recall(manager, removed.map((delivery) => delivery.id));
       // La suite se place après les arrêts partis ou terminés
       const start = Math.max(0, ...mine.filter((delivery) => !current.has(delivery.orderId)).map((delivery) => delivery.position));
       for (const [index, orderId] of wanted.entries()) {

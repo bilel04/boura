@@ -7,7 +7,7 @@ import { Order, OrderStatus } from '../orders/entities/order.entity';
 import { createStatusEvent } from '../orders/status-history';
 import { PaymentsService } from '../payments/payments.service';
 import { User } from '../users/entities/user.entity';
-import { dueCents, heldCents, recipientOf } from './delivery-rules';
+import { dueCents, heldCents, recipientOf, wasRemoved } from './delivery-rules';
 import type { CourierActionDto, CourierStopDto, CourierTourDto, DeliverDto, FailDeliveryDto } from './dto/courier.dto';
 import { Delivery, DeliveryStatus } from './entities/delivery.entity';
 
@@ -44,9 +44,9 @@ export class CourierService {
       cashHeld: (await heldCents(manager, courierId)) / 100,
       stops: deliveries
         .map((delivery) => ({ delivery, order: delivery.order! }))
-        // Une commande annulée après un échec n'a plus rien à dire au livreur
+        // Ni les arrêts retirés avant départ, ni une commande annulée après un échec
         .filter(({ delivery, order }) =>
-          order.status !== OrderStatus.CANCELLED || delivery.status !== DeliveryStatus.FAILED)
+          !wasRemoved(delivery) && (order.status !== OrderStatus.CANCELLED || delivery.status !== DeliveryStatus.FAILED))
         .sort((a, b) =>
           `${a.delivery.date} ${a.delivery.slotStart ?? '99'}`.localeCompare(`${b.delivery.date} ${b.delivery.slotStart ?? '99'}`)
           || a.delivery.position - b.delivery.position)
