@@ -83,6 +83,15 @@ describe('Exposition de l’API', () => {
     ]);
   });
 
+  it('n’ouvre à un livreur que sa tournée', () => {
+    expect(all.filter((r) => r.roles?.includes('COURIER')).map((r) => r.name).sort()).toEqual([
+      'GET /courier/tour',
+      'POST /courier/deliveries/:id/deliver',
+      'POST /courier/deliveries/:id/depart',
+      'POST /courier/deliveries/:id/fail',
+    ]);
+  });
+
   it('ne laisse aucune route protégée sans règle d’accès', () => {
     expect(
       all.filter((r) => !r.isPublic && !r.anyAccount && !r.roles?.length),

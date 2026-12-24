@@ -7,6 +7,7 @@
 - Accès administrateur à Supabase, Render et GitHub ; `psql` et `pg_dump` installés.
 - L'ancienne `DATABASE_URL` notée dans un gestionnaire de mots de passe : elle sert au retour arrière.
 - Une sauvegarde **restaurée avec succès** ([procédure](backup-restore.md)). Avant `roles.sql`, la faire avec l'utilisateur `postgres`.
+- La migration `Deliveries` (livreurs) peut être déjà appliquée ou passer en même temps que `SecureTables` : les deux cas sont couverts.
 - Si la base n'a pas encore toutes les migrations de `develop`, lire les précautions de [mise en ligne](../mise-en-ligne.md) : certaines modifient des données.
 
 ## Étapes
@@ -18,7 +19,7 @@
 | 3 | `roles.sql` dans le SQL Editor, puis `\password` des deux rôles | L'API répond toujours ; connexion possible avec les deux rôles | Aucun effet sur `postgres` |
 | 4 | GitHub : environnement `production` et secrets | | |
 | 5 | Fusionner dans la branche déployée. Le déploiement automatique **échoue** tant que les migrations manquent : c'est voulu, l'ancienne version reste en service | Journal Render : « Migrations à appliquer » | |
-| 6 | *Actions → Migrations production* | « Migrations appliquées : …, SecureTables1761700000000 » | `migration:revert` avec `MIGRATION_DATABASE_URL` |
+| 6 | *Actions → Migrations production* | « Migrations appliquées : …, SecureTables1761750000000 » | `migration:revert` avec `MIGRATION_DATABASE_URL` |
 | 7 | *Manual Deploy* (ou crochet) ; l'API utilise encore `postgres` | `/api/health`, connexion admin, une commande d'essai | Redéployer la version précédente |
 | 8 | Render : `DATABASE_URL` de `boura_api` | Mêmes vérifications, plus une photo envoyée et un e-mail reçu | Remettre l'ancienne `DATABASE_URL` |
 | 9 | Supabase : SSL imposé, puis Data API désactivée | Site, admin et photos | Réactiver |

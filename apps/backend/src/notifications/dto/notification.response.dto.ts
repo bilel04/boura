@@ -41,12 +41,22 @@ export class EmailFailedPayloadDto {
   reference!: string;
 }
 
+export class DeliveryAlertPayloadDto {
+  orderId!: string;
+  orderNumber!: string;
+  customerName!: string;
+  totalAmount!: number;
+  courierName!: string;
+  detail!: string;
+}
+
 const PAYLOADS = [
   NewOrderPayloadDto,
   OrderCancelledPayloadDto,
   LowStockPayloadDto,
   DraftOrderConfirmedPayloadDto,
   EmailFailedPayloadDto,
+  DeliveryAlertPayloadDto,
 ];
 
 @ApiExtraModels(...PAYLOADS)
@@ -62,7 +72,8 @@ class NotificationBaseDto {
     | OrderCancelledPayloadDto
     | LowStockPayloadDto
     | DraftOrderConfirmedPayloadDto
-    | EmailFailedPayloadDto;
+    | EmailFailedPayloadDto
+    | DeliveryAlertPayloadDto;
 
   createdAt!: Date;
   expiresAt?: Date | null;

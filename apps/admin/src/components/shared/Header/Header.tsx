@@ -29,6 +29,9 @@ export function AdminHeader() {
     pathname === "/slots" ||
     pathname === "/zones" ||
     pathname === "/workshop" ||
+    pathname === "/tour" ||
+    pathname === "/tours" ||
+    pathname === "/cash" ||
     pathname === "/team"
   )
     return null;

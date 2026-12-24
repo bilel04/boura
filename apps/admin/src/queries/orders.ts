@@ -40,11 +40,12 @@ export function useDashboardStats() {
   });
 }
 
-export function useDailyPayments(date?: string, enabled = true) {
+export function useDailyPayments(date?: string, enabled = true, refetchInterval?: number) {
   return useQuery<DailyPaymentsSummary>({
     queryKey: dashboardKeys.dailyPayments(date),
     queryFn: () => dailyPaymentsService.getSummary(date),
     enabled,
+    refetchInterval,
   });
 }
 

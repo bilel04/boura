@@ -22,6 +22,8 @@ export class GdprDeliveryDto {
   time!: string | null;
   notes!: string | null;
   zone!: string | null;
+  /** Nom donné au livreur à la remise. */
+  receivedBy!: string | null;
 }
 
 export class GdprGiftDto {

@@ -11,7 +11,7 @@ import { DataSource } from 'typeorm';
 const ADMIN = 'boura_test_admin';
 const PASSWORD = 'test-only';
 const EXPOSED = ['anon', 'authenticated', 'service_role'];
-const SECURE_TIMESTAMP = 1761700000000;
+const SECURE_TIMESTAMP = 1761750000000;
 
 export const rolesScript = () =>
   readFileSync(join(__dirname, '../../../../scripts/security/roles.sql'), 'utf8');
@@ -43,7 +43,13 @@ export async function withConnection<T>(url: string, run: (db: DataSource) => Pr
   }
 }
 
-export async function createSecuredDatabase(serverUrl: string, database: string, seed?: (db: DataSource) => Promise<void>) {
+export async function createSecuredDatabase(
+  serverUrl: string,
+  database: string,
+  seed?: (db: DataSource) => Promise<void>,
+  /** Les migrations d'avant ce numéro étaient déjà appliquées par l'administrateur. */
+  appliedBefore = SECURE_TIMESTAMP,
+) {
   const adminUrl = urlFor(serverUrl, database, ADMIN);
   await withConnection(serverUrl, async (server) => {
     // Un seul montage à la fois : la création des rôles n'est pas concurrente
@@ -67,7 +73,7 @@ export async function createSecuredDatabase(serverUrl: string, database: string,
         }
         await db.query(`GRANT USAGE ON SCHEMA public TO ${EXPOSED.join(', ')}`);
       });
-      await withConnection(adminUrl, (db) => db.runMigrations(), migrations((t) => t < SECURE_TIMESTAMP));
+      await withConnection(adminUrl, (db) => db.runMigrations(), migrations((t) => t < appliedBefore));
       if (seed) await withConnection(adminUrl, seed);
       await withConnection(adminUrl, (db) => db.query(rolesScript()));
       for (const role of ['boura_api', 'boura_migrator']) {

@@ -4,15 +4,18 @@ import { Header } from "@/components/shared/Header/Header";
 import { SHOP_LABELS, ShopSelect } from "@/components/shared/ShopSelect";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { formatPrice } from "@/lib/format";
 import { useCurrentUser, type CurrentUser } from "@/lib/session";
 import { teamService } from "@/services/team";
+import { toursService } from "@/services/tours";
 import type { Role, Shop } from "@/types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
 const field = "min-h-11 w-full rounded-lg border border-herbier-field bg-background px-3 py-2";
-const ROLES: Record<Role, string> = { ADMIN: "Admin", FLEURISTE: "Fleuriste" };
+const ROLES: Record<Role, string> = { ADMIN: "Admin", FLEURISTE: "Fleuriste", COURIER: "Livreur" };
 const teamKey = ["team"] as const;
 
 const shopDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis" });
@@ -41,6 +44,52 @@ function suggestPassword() {
   return chars.join("");
 }
 
+/** Avertit, sans bloquer : un livreur peut avoir des arrêts à faire et de l'argent sur lui. */
+function CutConfirmation({ account, pending, onCut, onKeep }: {
+  readonly account: CurrentUser;
+  readonly pending: boolean;
+  readonly onCut: () => void;
+  readonly onKeep: () => void;
+}) {
+  const courier = account.role === "COURIER";
+  const load = useQuery({
+    queryKey: ["courier-load", account.id],
+    queryFn: () => toursService.load(account.id),
+    enabled: courier,
+    staleTime: 0,
+  });
+  const busy = !!load.data && (load.data.pendingDeliveries > 0 || load.data.cashHeld > 0);
+  const unread = courier && load.isError;
+  return (
+    <div className="space-y-2 text-sm">
+      <p>Couper l’accès de {account.name} ? La session se ferme aussitôt. Le compte et son historique restent.</p>
+      {courier && load.isPending && <p role="status">Vérification de ses livraisons et de son argent…</p>}
+      {unread && <p role="alert" className="text-destructive">Impossible de vérifier ses livraisons et son argent.</p>}
+      {busy && load.data && (
+        <div role="alert" className="space-y-1 rounded-lg bg-error-container p-3 text-on-error-container">
+          <p>
+            {load.data.pendingDeliveries} livraison{load.data.pendingDeliveries > 1 ? "s" : ""} à faire
+            et {formatPrice(load.data.cashHeld)} chez {account.name}.
+          </p>
+          <p className="flex flex-wrap gap-x-4">
+            <Link href="/tours" className="inline-flex min-h-11 items-center underline">Réaffecter les livraisons</Link>
+            <Link href="/cash" className="inline-flex min-h-11 items-center underline">Voir la remise de caisse</Link>
+          </p>
+        </div>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" variant="destructive" className="min-h-11 rounded-full"
+          disabled={pending || (courier && load.isPending)} onClick={onCut}>
+          {busy || unread ? "Couper quand même" : "Couper"}
+        </Button>
+        <Button type="button" variant="outline" className="min-h-11 rounded-full" onClick={onKeep}>
+          Garder l’accès
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 function AccountDialog({ account, self, onClose }: {
   readonly account: CurrentUser | null;
   readonly self: boolean;
@@ -62,7 +111,8 @@ function AccountDialog({ account, self, onClose }: {
     mutationFn: (change: { isActive?: boolean }) => {
       const dto = {
         name: name.trim(), email: email.trim(), role,
-        ...(role === "FLEURISTE" ? { shop, accessEndsOn: endsOn || null } : {}),
+        ...(role === "FLEURISTE" ? { shop } : {}),
+        ...(role !== "ADMIN" ? { accessEndsOn: endsOn || null } : {}),
         ...(password ? { password } : {}),
         ...change,
       };
@@ -104,17 +154,16 @@ function AccountDialog({ account, self, onClose }: {
             <select className={field} value={role} disabled={self} onChange={(event) => setRole(event.target.value as Role)}>
               <option value="ADMIN">Admin : tout, y compris réglages et équipe</option>
               <option value="FLEURISTE">Fleuriste : l’atelier seulement, sans montant ni coordonnées</option>
+              <option value="COURIER">Livreur : sa tournée du jour</option>
             </select>
           </label>
-          {role === "FLEURISTE" && (
-            <>
-              <ShopSelect label="Atelier" value={shop} onChange={setShop} />
+          {role === "FLEURISTE" && <ShopSelect label="Atelier" value={shop} onChange={setShop} />}
+          {role !== "ADMIN" && (
               <label className="grid gap-1.5">
                 {ended ? "Nouvelle date de fin (facultative)" : "Accès jusqu’au (facultatif)"}
                 <input type="date" className={field} min={today} value={endsOn} onChange={(event) => setEndsOn(event.target.value)} />
                 <span className="font-normal text-muted-foreground">Inclus. Vide : sans limite.</span>
               </label>
-            </>
           )}
           <label className="grid gap-1.5">
             {account ? "Nouveau mot de passe provisoire (facultatif)" : "Mot de passe provisoire"}
@@ -141,18 +190,8 @@ function AccountDialog({ account, self, onClose }: {
         {account && !self && state?.open && (
           <div className="border-t pt-3">
             {cutting ? (
-              <div className="space-y-2 text-sm">
-                <p>Couper l’accès de {account.name} ? La session se ferme aussitôt. Le compte et son historique restent.</p>
-                <div className="flex flex-wrap gap-2">
-                  <Button type="button" variant="destructive" className="min-h-11 rounded-full" disabled={save.isPending}
-                    onClick={() => save.mutate({ isActive: false })}>
-                    Couper
-                  </Button>
-                  <Button type="button" variant="outline" className="min-h-11 rounded-full" onClick={() => setCutting(false)}>
-                    Garder l’accès
-                  </Button>
-                </div>
-              </div>
+              <CutConfirmation account={account} pending={save.isPending}
+                onCut={() => save.mutate({ isActive: false })} onKeep={() => setCutting(false)} />
             ) : (
               <Button type="button" variant="outline" className="min-h-11 rounded-full border-destructive text-destructive" onClick={() => setCutting(true)}>
                 Couper l’accès

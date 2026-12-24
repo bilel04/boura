@@ -2,10 +2,10 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
 
 /** Les tables de cette date ; les suivantes appellent `boura_secure_table` dans leur migration. */
 const TABLES = [
-  'bouquet_colors', 'bouquet_compositions', 'bouquets', 'categories', 'closed_dates', 'colors',
-  'delivery_slots', 'delivery_zones', 'emails', 'jobs', 'migrations', 'money_transfers',
-  'notifications', 'order_items', 'order_payments', 'order_refunds', 'orders', 'products',
-  'sessions', 'settings', 'slot_days', 'stock_movements', 'users',
+  'bouquet_colors', 'bouquet_compositions', 'bouquets', 'cash_handovers', 'categories', 'closed_dates',
+  'colors', 'deliveries', 'delivery_slots', 'delivery_zones', 'emails', 'jobs', 'migrations',
+  'money_transfers', 'notifications', 'order_items', 'order_payments', 'order_refunds', 'orders',
+  'products', 'sessions', 'settings', 'slot_days', 'stock_movements', 'users',
 ];
 
 /**
@@ -14,8 +14,8 @@ const TABLES = [
  * Cette politique laisse passer toutes les lignes : l'isolation entre clients et les
  * droits des administrateurs et fleuristes restent l'affaire de NestJS.
  */
-export class SecureTables1761700000000 implements MigrationInterface {
-  name = 'SecureTables1761700000000';
+export class SecureTables1761750000000 implements MigrationInterface {
+  name = 'SecureTables1761750000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     const [{ supabase, api, migrator }] = (await queryRunner.query(`

@@ -4,7 +4,7 @@
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
 import { DataSource, type QueryRunner } from 'typeorm';
-import { SecureTables1761700000000 } from '../migrations/1761700000000-SecureTables';
+import { SecureTables1761750000000 } from '../migrations/1761750000000-SecureTables';
 import { pendingMigrations } from './migrate';
 import { createSecuredDatabase, migrations, rolesScript, withConnection } from './secured-database.fixture';
 
@@ -16,7 +16,7 @@ const OPERATIONS = ['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFEREN
 describe('migration de sécurisation', () => {
   it('s’arrête sur Supabase tant que les rôles ne sont pas créés', async () => {
     const query = jest.fn().mockResolvedValue([{ supabase: true, api: false, migrator: false }]);
-    await expect(new SecureTables1761700000000().up({ query } as unknown as QueryRunner)).rejects.toThrow(/roles\.sql/);
+    await expect(new SecureTables1761750000000().up({ query } as unknown as QueryRunner)).rejects.toThrow(/roles\.sql/);
     expect(query).toHaveBeenCalledTimes(1);
   });
 });
@@ -179,6 +179,30 @@ postgres('Droits PostgreSQL : ancien schéma sécurisé', () => {
     }
     expect(await pendingMigrations(options([...migrations(), Prochaine1999999999999]))).toEqual(['Prochaine1999999999999']);
   });
+
+  it('passe aussi quand les livraisons et la sécurisation arrivent ensemble par le migrateur', async () => {
+    // Autre état possible de la production : arrêtée avant les livraisons
+    const other = `${database}_c7`;
+    const later = await createSecuredDatabase(url!, other, undefined, 1761700000000);
+    try {
+      await withConnection(later.apiUrl, async (db) => {
+        for (const table of ['deliveries', 'cash_handovers']) {
+          expect(await db.query(`SELECT count(*)::int AS n FROM ${table}`)).toEqual([{ n: 0 }]);
+        }
+      });
+      await withConnection(later.ownerUrl, async (db) => {
+        for (const role of EXPOSED) {
+          const [{ allowed }] = await db.query(
+            `SELECT has_table_privilege($1, 'public.deliveries', 'SELECT') OR has_table_privilege($1, 'public.cash_handovers', 'SELECT') AS allowed`,
+            [role],
+          );
+          expect([role, allowed]).toEqual([role, false]);
+        }
+      });
+    } finally {
+      await withConnection(url!, (db) => db.query(`DROP DATABASE IF EXISTS ${other} WITH (FORCE)`));
+    }
+  }, 60000);
 
   it('s’annule et se rejoue', async () => {
     await withConnection(urls.migratorUrl, async (db) => {

@@ -3510,6 +3510,61 @@
         ]
       }
     },
+    "/api/admin/cash-handovers/pending": {
+      "get": {
+        "operationId": "HandoversController_pending",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CourierCashDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Handovers"
+        ]
+      }
+    },
+    "/api/admin/cash-handovers": {
+      "post": {
+        "operationId": "HandoversController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateHandoverDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HandoverDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Handovers"
+        ]
+      }
+    },
     "/api/slots": {
       "get": {
         "operationId": "SlotsPublicController_availability",
@@ -4178,6 +4233,244 @@
           "ShopInfoAdmin"
         ]
       }
+    },
+    "/api/admin/tours": {
+      "get": {
+        "operationId": "ToursController_day",
+        "parameters": [
+          {
+            "name": "shop",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/Shop"
+            }
+          },
+          {
+            "name": "date",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToursDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Tours"
+        ]
+      },
+      "put": {
+        "operationId": "ToursController_save",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveTourDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToursDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Tours"
+        ]
+      }
+    },
+    "/api/admin/tours/couriers/{id}/load": {
+      "get": {
+        "operationId": "ToursController_load",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourierLoadDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Tours"
+        ]
+      }
+    },
+    "/api/courier/tour": {
+      "get": {
+        "operationId": "CourierController_tour",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourierTourDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Courier"
+        ]
+      }
+    },
+    "/api/courier/deliveries/{id}/depart": {
+      "post": {
+        "operationId": "CourierController_depart",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CourierActionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourierStopDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Courier"
+        ]
+      }
+    },
+    "/api/courier/deliveries/{id}/deliver": {
+      "post": {
+        "operationId": "CourierController_deliver",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeliverDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourierStopDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Courier"
+        ]
+      }
+    },
+    "/api/courier/deliveries/{id}/fail": {
+      "post": {
+        "operationId": "CourierController_fail",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FailDeliveryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourierStopDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Courier"
+        ]
+      }
     }
   },
   "info": {
@@ -4228,7 +4521,8 @@
         "type": "string",
         "enum": [
           "ADMIN",
-          "FLEURISTE"
+          "FLEURISTE",
+          "COURIER"
         ]
       },
       "AuthUserDto": {
@@ -4396,7 +4690,8 @@
             "type": "string",
             "enum": [
               "ADMIN",
-              "FLEURISTE"
+              "FLEURISTE",
+              "COURIER"
             ]
           },
           "isActive": {
@@ -4443,7 +4738,8 @@
             "type": "string",
             "enum": [
               "ADMIN",
-              "FLEURISTE"
+              "FLEURISTE",
+              "COURIER"
             ]
           },
           "isActive": {
@@ -6454,6 +6750,22 @@
           "createdAt"
         ]
       },
+      "HandedOverDto": {
+        "type": "object",
+        "properties": {
+          "to": {
+            "type": "string"
+          },
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "to",
+          "at"
+        ]
+      },
       "PublicOrderDto": {
         "type": "object",
         "properties": {
@@ -6603,6 +6915,14 @@
           "updatedAt": {
             "format": "date-time",
             "type": "string"
+          },
+          "handedOver": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HandedOverDto"
+              }
+            ]
           }
         },
         "required": [
@@ -6805,6 +7125,14 @@
             "format": "date-time",
             "type": "string"
           },
+          "handedOver": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HandedOverDto"
+              }
+            ]
+          },
           "stockTakenAt": {
             "format": "date-time",
             "type": "string",
@@ -6945,6 +7273,59 @@
           "netCash"
         ]
       },
+      "HandoverDto": {
+        "type": "object",
+        "properties": {
+          "shop": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Shop"
+              }
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "courierId": {
+            "type": "string"
+          },
+          "courierName": {
+            "type": "string"
+          },
+          "expectedAmount": {
+            "type": "number"
+          },
+          "countedAmount": {
+            "type": "number"
+          },
+          "gap": {
+            "type": "number"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "receivedByName": {
+            "type": "string"
+          },
+          "receivedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "shop",
+          "id",
+          "courierId",
+          "courierName",
+          "expectedAmount",
+          "countedAmount",
+          "gap",
+          "note",
+          "receivedByName",
+          "receivedAt"
+        ]
+      },
       "DailyRefundDto": {
         "type": "object",
         "properties": {
@@ -7072,6 +7453,14 @@
           "paidAt": {
             "format": "date-time",
             "type": "string"
+          },
+          "courierName": {
+            "type": "string",
+            "nullable": true
+          },
+          "handedOver": {
+            "type": "boolean",
+            "nullable": true
           }
         },
         "required": [
@@ -7201,6 +7590,15 @@
           "netCash": {
             "type": "number"
           },
+          "withCouriers": {
+            "type": "number"
+          },
+          "handovers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HandoverDto"
+            }
+          },
           "refunds": {
             "type": "array",
             "items": {
@@ -7234,6 +7632,8 @@
           "totalRefunded",
           "netCollected",
           "netCash",
+          "withCouriers",
+          "handovers",
           "refunds",
           "date",
           "totalOrders",
@@ -8253,6 +8653,37 @@
           "reference"
         ]
       },
+      "DeliveryAlertPayloadDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "totalAmount": {
+            "type": "number"
+          },
+          "courierName": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "orderId",
+          "orderNumber",
+          "customerName",
+          "totalAmount",
+          "courierName",
+          "detail"
+        ]
+      },
       "NotificationType": {
         "type": "string",
         "enum": [
@@ -8262,7 +8693,9 @@
           "DRAFT_ORDER_CONFIRMED",
           "EMAIL_FAILED",
           "PAYMENT_DECLARED",
-          "PAYMENT_OVERDUE"
+          "PAYMENT_OVERDUE",
+          "DELIVERY_FAILED",
+          "DELIVERY_REFUSED"
         ]
       },
       "InboxNotificationDto": {
@@ -8291,6 +8724,9 @@
               },
               {
                 "$ref": "#/components/schemas/EmailFailedPayloadDto"
+              },
+              {
+                "$ref": "#/components/schemas/DeliveryAlertPayloadDto"
               }
             ]
           },
@@ -8344,6 +8780,9 @@
               },
               {
                 "$ref": "#/components/schemas/EmailFailedPayloadDto"
+              },
+              {
+                "$ref": "#/components/schemas/DeliveryAlertPayloadDto"
               }
             ]
           },
@@ -8417,6 +8856,14 @@
             "type": "number"
           },
           "notes": {
+            "type": "string",
+            "nullable": true
+          },
+          "courierId": {
+            "type": "string",
+            "nullable": true
+          },
+          "handoverId": {
             "type": "string",
             "nullable": true
           },
@@ -8869,6 +9316,99 @@
         },
         "required": [
           "reason"
+        ]
+      },
+      "HeldPaymentDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "orderId": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "paidAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "orderId",
+          "orderNumber",
+          "amount",
+          "paidAt"
+        ]
+      },
+      "CourierCashDto": {
+        "type": "object",
+        "properties": {
+          "courierId": {
+            "type": "string"
+          },
+          "courierName": {
+            "type": "string"
+          },
+          "total": {
+            "type": "number"
+          },
+          "payments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HeldPaymentDto"
+            }
+          }
+        },
+        "required": [
+          "courierId",
+          "courierName",
+          "total",
+          "payments"
+        ]
+      },
+      "CreateHandoverDto": {
+        "type": "object",
+        "properties": {
+          "shop": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Shop"
+              }
+            ]
+          },
+          "courierId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expectedAmount": {
+            "type": "number",
+            "minimum": 0
+          },
+          "countedAmount": {
+            "type": "number",
+            "minimum": 0
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "shop",
+          "courierId",
+          "expectedAmount",
+          "countedAmount",
+          "requestId"
         ]
       },
       "AvailableSlotDto": {
@@ -9493,6 +10033,10 @@
           "zone": {
             "type": "string",
             "nullable": true
+          },
+          "receivedBy": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -9501,7 +10045,8 @@
           "address",
           "time",
           "notes",
-          "zone"
+          "zone",
+          "receivedBy"
         ]
       },
       "GdprAmountsDto": {
@@ -9824,6 +10369,487 @@
             "maxLength": 200
           }
         }
+      },
+      "TourSlotDto": {
+        "type": "object",
+        "properties": {
+          "start": {
+            "type": "string",
+            "nullable": true
+          },
+          "end": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "start",
+          "end"
+        ]
+      },
+      "DeliveryStatus": {
+        "type": "string",
+        "enum": [
+          "ASSIGNED",
+          "OUT",
+          "DELIVERED",
+          "FAILED"
+        ]
+      },
+      "FailureReason": {
+        "type": "string",
+        "enum": [
+          "NOBODY",
+          "ADDRESS_NOT_FOUND",
+          "REFUSED",
+          "NO_CASH",
+          "OTHER",
+          "RECALLED"
+        ]
+      },
+      "TourDeliveryDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DeliveryStatus"
+              }
+            ]
+          },
+          "failureReason": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FailureReason"
+              }
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "courierId": {
+            "type": "string"
+          },
+          "courierName": {
+            "type": "string"
+          },
+          "stranded": {
+            "type": "boolean"
+          },
+          "position": {
+            "type": "number"
+          },
+          "failureNote": {
+            "type": "string",
+            "nullable": true
+          },
+          "closedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "status",
+          "failureReason",
+          "id",
+          "courierId",
+          "courierName",
+          "stranded",
+          "position",
+          "failureNote",
+          "closedAt"
+        ]
+      },
+      "TourOrderDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrderStatus"
+              }
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "slotStart": {
+            "type": "string",
+            "nullable": true
+          },
+          "name": {
+            "type": "string"
+          },
+          "zone": {
+            "type": "string",
+            "nullable": true
+          },
+          "bouquets": {
+            "type": "number"
+          },
+          "amountDue": {
+            "type": "number"
+          },
+          "isGift": {
+            "type": "boolean"
+          },
+          "delivery": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TourDeliveryDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "id",
+          "orderNumber",
+          "slotStart",
+          "name",
+          "zone",
+          "bouquets",
+          "amountDue",
+          "isGift",
+          "delivery"
+        ]
+      },
+      "TourCourierDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "accessEndsOn": {
+            "type": "string",
+            "nullable": true
+          },
+          "available": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "accessEndsOn",
+          "available"
+        ]
+      },
+      "ToursDto": {
+        "type": "object",
+        "properties": {
+          "shop": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Shop"
+              }
+            ]
+          },
+          "date": {
+            "type": "string"
+          },
+          "slots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TourSlotDto"
+            }
+          },
+          "orders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TourOrderDto"
+            }
+          },
+          "couriers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TourCourierDto"
+            }
+          }
+        },
+        "required": [
+          "shop",
+          "date",
+          "slots",
+          "orders",
+          "couriers"
+        ]
+      },
+      "SaveTourDto": {
+        "type": "object",
+        "properties": {
+          "shop": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Shop"
+              }
+            ]
+          },
+          "slotStart": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^\\d{2}:\\d{2}$"
+          },
+          "courierId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "date": {
+            "type": "string"
+          },
+          "orderIds": {
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "previous": {
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "shop",
+          "slotStart",
+          "courierId",
+          "date",
+          "orderIds",
+          "previous"
+        ]
+      },
+      "CourierLoadDto": {
+        "type": "object",
+        "properties": {
+          "pendingDeliveries": {
+            "type": "number"
+          },
+          "cashHeld": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "pendingDeliveries",
+          "cashHeld"
+        ]
+      },
+      "CourierStopDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DeliveryStatus"
+              }
+            ]
+          },
+          "shop": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Shop"
+              }
+            ]
+          },
+          "failureReason": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FailureReason"
+              }
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "slotStart": {
+            "type": "string",
+            "nullable": true
+          },
+          "slotEnd": {
+            "type": "string",
+            "nullable": true
+          },
+          "cancelled": {
+            "type": "boolean"
+          },
+          "ready": {
+            "type": "boolean"
+          },
+          "blocked": {
+            "type": "string",
+            "nullable": true
+          },
+          "name": {
+            "type": "string"
+          },
+          "bouquets": {
+            "type": "number"
+          },
+          "amountDue": {
+            "type": "number"
+          },
+          "address": {
+            "type": "string",
+            "nullable": true
+          },
+          "zone": {
+            "type": "string",
+            "nullable": true
+          },
+          "landmark": {
+            "type": "string",
+            "nullable": true
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "deliveredTo": {
+            "type": "string",
+            "nullable": true
+          },
+          "collected": {
+            "type": "number"
+          },
+          "closedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "status",
+          "shop",
+          "failureReason",
+          "id",
+          "orderNumber",
+          "date",
+          "slotStart",
+          "slotEnd",
+          "cancelled",
+          "ready",
+          "blocked",
+          "name",
+          "bouquets",
+          "amountDue",
+          "address",
+          "zone",
+          "landmark",
+          "phone",
+          "deliveredTo",
+          "collected",
+          "closedAt"
+        ]
+      },
+      "CourierTourDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "cashHeld": {
+            "type": "number"
+          },
+          "stops": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CourierStopDto"
+            }
+          }
+        },
+        "required": [
+          "date",
+          "cashHeld",
+          "stops"
+        ]
+      },
+      "CourierActionDto": {
+        "type": "object",
+        "properties": {
+          "actionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "actionId"
+        ]
+      },
+      "DeliverDto": {
+        "type": "object",
+        "properties": {
+          "actionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "at": {
+            "type": "string"
+          },
+          "deliveredTo": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 100
+          },
+          "collected": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "actionId",
+          "deliveredTo",
+          "collected"
+        ]
+      },
+      "FailDeliveryDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FailureReason"
+              }
+            ]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "actionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "actionId"
+        ]
       }
     }
   }

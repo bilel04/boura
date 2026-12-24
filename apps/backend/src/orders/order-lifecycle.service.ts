@@ -12,6 +12,7 @@ import { MIN_PAYMENT_HOURS, paymentDueAt } from '../payments/payment-due';
 import { schedulePayment } from '../payments/payment-schedule';
 import { SettingsService } from '../settings/settings.service';
 import { RescheduleOrderDto } from './dto/reschedule-order.dto';
+import { assertNotOut, closeByShop, releaseDeliveries } from '../deliveries/order-deliveries';
 import { ApplyDiscountDto } from './dto/apply-discount.dto';
 import { UpdateStatusDto } from './dto/update-status.dto';
 import { OrderItem } from './entities/order-item.entity';
@@ -73,6 +74,9 @@ export class OrderLifecycleService {
       let stockTakenAt = current.stockTakenAt ?? null;
       // « Revenir » depuis l'atelier : les tiges rentrent, rien n'est annoncé au client
       const undone = newStatus === OrderStatus.CONFIRMED && current.status === OrderStatus.PREPARING;
+      // Partie en livraison : elle ne retourne pas à l'atelier
+      if (undone || newStatus === OrderStatus.PREPARING) await assertNotOut(manager, id);
+      if (newStatus === OrderStatus.DELIVERED) await closeByShop(manager, id);
       if (undone) {
         await this.stock.returnForOrder(manager, current, 'remise à préparer');
         stockTakenAt = null;
@@ -186,13 +190,17 @@ export class OrderLifecycleService {
     await this.dataSource.transaction(async (manager) => {
       const order = await manager.findOne(Order, {
         where: { id },
-        select: { id: true, status: true, deliveryType: true, paymentDueAt: true },
+        select: { id: true, status: true, deliveryType: true, paymentDueAt: true, deliveryDate: true, slotId: true },
         loadEagerRelations: false,
         lock: { mode: 'pessimistic_write' },
       });
       if (!order) throw new NotFoundException(`Commande ${id} introuvable`);
       if (order.status === OrderStatus.DELIVERED || order.status === OrderStatus.CANCELLED) {
         throw new BadRequestException('Cette commande est terminée : elle ne se déplace plus');
+      }
+      // Déplacée, elle quitte la tournée où elle était
+      if (dto.deliveryDate !== String(order.deliveryDate).slice(0, 10) || dto.slotId !== order.slotId) {
+        await releaseDeliveries(manager, id);
       }
       const items = await manager.find(OrderItem, { where: { orderId: id }, select: { id: true, quantity: true } });
       const slot = await this.slots.reserve(

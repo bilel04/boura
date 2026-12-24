@@ -23,6 +23,7 @@ import { GdprModule } from './gdpr/gdpr.module';
 import { SettingsModule } from './settings/settings.module';
 import { ShopInfoModule } from './shop-info/shop-info.module';
 import { SlotsModule } from './slots/slots.module';
+import { DeliveriesModule } from './deliveries/deliveries.module';
 import { APP_GUARD } from '@nestjs/core';
 import { RateLimitGuard } from './common/rate-limit/rate-limit.guard';
 import { RateLimitModule } from './common/rate-limit/rate-limit.module';
@@ -61,6 +62,7 @@ import { RolesGuard } from './auth/guards/roles.guard';
     SettingsModule,
     ShopInfoModule,
     SlotsModule,
+    DeliveriesModule,
 
     // Modules métier (à ajouter au fur et à mesure)
     // UsersModule,

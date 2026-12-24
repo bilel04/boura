@@ -27,7 +27,7 @@ export class CreateUserDto {
   @MinLength(2, { message: 'Le nom doit contenir au moins 2 caractères' })
   name!: string;
 
-  @IsEnum(Role, { message: 'Rôle invalide. Doit être ADMIN ou FLEURISTE' })
+  @IsEnum(Role, { message: 'Rôle invalide. Doit être ADMIN, FLEURISTE ou COURIER' })
   role!: Role;
 
   @IsBoolean()

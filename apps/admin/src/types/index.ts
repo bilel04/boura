@@ -24,6 +24,13 @@ export type OrderSource = Schemas["OrderSource"];
 export type WorkshopDay = Schemas["WorkshopDayDto"];
 export type WorkshopOrder = Schemas["WorkshopOrderDto"];
 export type Role = Schemas["Role"];
+export type CourierTour = Schemas["CourierTourDto"];
+export type CourierStop = Schemas["CourierStopDto"];
+export type FailureReason = Schemas["FailureReason"];
+export type Tours = Schemas["ToursDto"];
+export type TourOrder = Schemas["TourOrderDto"];
+export type CourierCash = Schemas["CourierCashDto"];
+export type Handover = Schemas["HandoverDto"];
 export type ProductType = Schemas["ProductType"];
 
 export interface OrderFilters {

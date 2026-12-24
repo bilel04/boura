@@ -10,7 +10,7 @@ Certitude : **C** confirmé dans le code ou par essai, **H** hypothèse, **V** �
 
 | Niv. | Constat | Fichier | Impact métier | Cert. | Correction | Conséquence de la correction |
 |---|---|---|---|---|---|---|
-| P0 | Aucune RLS sur les 23 tables | `migrations/` | Lecture ou effacement des clients et commandes par la Data API | C (code), V (exposition) | Migration `SecureTables` | Toute nouvelle table doit appeler `boura_secure_table` |
+| P0 | Aucune RLS sur aucune table (25 avec les livraisons, C7) | `migrations/` | Lecture ou effacement des clients et commandes par la Data API | C (code), V (exposition) | Migration `SecureTables` | Toute nouvelle table doit appeler `boura_secure_table` |
 | P0 | Certificat du serveur jamais vérifié | `typeorm.config.ts:34-39` | Interception des données et du mot de passe | C | `config/database-ssl.ts` | Démarrage refusé si la configuration est faible |
 | P0 | Aucune sauvegarde en plan Free ; aucune restauration essayée | `docs/mise-en-ligne.md` | Perte définitive des commandes | V (plan) | [Sauvegarde et restauration](backup-restore.md) | À planifier et surveiller |
 | P1 | Un seul compte pour l'API et les migrations | `render.yaml` | Une faille de l'API permet de détruire le schéma | C | `roles.sql`, `MIGRATION_DATABASE_URL` | Migrations lancées à part |

@@ -32,7 +32,7 @@ Les droits des futurs objets dépendent de leur créateur (`ALTER DEFAULT PRIVIL
 
 ## RLS
 
-- Activée sur les 23 tables, une politique `boura_api_all` par table, réservée à `boura_api` ; aucune pour `PUBLIC`.
+- Activée sur les 25 tables, une politique `boura_api_all` par table, réservée à `boura_api` ; aucune pour `PUBLIC`.
 - `USING (true)` : ce n'est **pas** une isolation entre clients. `auth.uid()` n'a pas de sens ici, les connexions de TypeORM ne portent pas l'identité du visiteur.
 - Pas de `FORCE ROW LEVEL SECURITY` : le propriétaire (migrations, sauvegarde) doit voir toutes les lignes, et l'API n'est pas propriétaire.
 - Compatible avec les transactions et le pooler : aucune variable de session n'est utilisée.
@@ -72,6 +72,7 @@ Le lien envoyé au client porte le jeton en clair ; la file des travaux ne conti
 |---|---|
 | Destinataire d'un cadeau, message de carte | effacés 90 jours après la fin de la commande |
 | Expéditeur d'un mandat | idem |
+| Personne qui a reçu la livraison, note d'un échec | idem |
 | Sessions | 24 h d'inactivité, 30 jours au plus |
 | Travaux terminés / en échec | 7 jours / 30 jours |
 | Commandes (acheteur) et messages de contact | **sans limite : durée à décider** avec les obligations comptables |

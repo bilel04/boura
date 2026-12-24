@@ -1,5 +1,6 @@
 import { formatPrice } from "@/lib/format";
 import type {
+  DeliveryAlertPayload,
   DraftOrderConfirmedPayload,
   EmailFailedPayload,
   LowStockPayload,
@@ -7,7 +8,7 @@ import type {
   Notification,
   OrderCancelledPayload,
 } from "@/types/notification";
-import { AlertTriangle, CheckCircle, MailWarning, Package, Wallet, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle, MailWarning, Package, Truck, Wallet, XCircle } from "lucide-react";
 
 const labels = {
   NEW_ORDER: {
@@ -32,6 +33,16 @@ const labels = {
   },
   PAYMENT_OVERDUE: {
     title: "Paiement en retard",
+    Icon: AlertTriangle,
+    color: "text-destructive",
+  },
+  DELIVERY_FAILED: {
+    title: "Livraison manquée",
+    Icon: Truck,
+    color: "text-destructive",
+  },
+  DELIVERY_REFUSED: {
+    title: "Remise refusée",
     Icon: AlertTriangle,
     color: "text-destructive",
   },
@@ -87,6 +98,21 @@ export function describeNotification(
       fields: [["Envoi", failure.reference]],
       href: "/settings",
       action: "Voir dans Réglages",
+    };
+  }
+
+  if (type === "DELIVERY_FAILED" || type === "DELIVERY_REFUSED") {
+    const delivery = payload as DeliveryAlertPayload;
+    return {
+      ...labels[type],
+      summary: `${delivery.orderNumber} · ${delivery.courierName}`,
+      fields: [
+        ["Commande", delivery.orderNumber],
+        ["Livreur", delivery.courierName],
+        ["Détail", delivery.detail],
+      ],
+      href: `/orders/${encodeURIComponent(delivery.orderId)}`,
+      action: "Voir la commande",
     };
   }
 

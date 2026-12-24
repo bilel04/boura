@@ -17,6 +17,10 @@ import { readTrackingToken, trackingPath } from "@/lib/tracking-link";
 import { PageShell } from "@/components/ui/page-shell";
 import { Container } from "@/components/ui/container";
 
+// L'heure de la boutique, quel que soit le fuseau du visiteur
+const handoverDay = new Intl.DateTimeFormat("fr-FR", { timeZone: "Africa/Tunis", weekday: "long", day: "numeric", month: "long" });
+const handoverTime = new Intl.DateTimeFormat("fr-FR", { timeZone: "Africa/Tunis", hour: "2-digit", minute: "2-digit" });
+
 export default function OrderConfirmationPage() {
   const params = useParams();
   const router = useRouter();
@@ -174,6 +178,16 @@ export default function OrderConfirmationPage() {
           <h2 className="mt-3 font-semibold">Vos coordonnées</h2>
           <p className="break-words">{order.customerName} · {order.customerEmail} · {order.customerPhone}</p>
         </div>
+
+        {order.handedOver && (
+          <div className="mb-6 rounded-lg border border-border bg-surface p-4">
+            <h2 className="font-semibold">Remise</h2>
+            <p className="break-words">Remis à {order.handedOver.to}</p>
+            <p className="first-letter:uppercase">
+              {handoverDay.format(new Date(order.handedOver.at))} à {handoverTime.format(new Date(order.handedOver.at))}
+            </p>
+          </div>
+        )}
 
         {/* Order Items */}
         <div className="bg-white rounded-lg shadow-sm p-6 md:p-8 mb-6">

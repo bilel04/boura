@@ -30,7 +30,7 @@ export class UpdateUserDto {
   @IsOptional()
   name?: string;
 
-  @IsEnum(Role, { message: 'Rôle invalide. Doit être ADMIN ou FLEURISTE' })
+  @IsEnum(Role, { message: 'Rôle invalide. Doit être ADMIN, FLEURISTE ou COURIER' })
   @IsOptional()
   role?: Role;
 
