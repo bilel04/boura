@@ -43,6 +43,13 @@ export function validateEnv(
   if (value('TRACKING_TOKEN_KEY') && !KEY_PATTERN.test(value('TRACKING_TOKEN_KEY'))) {
     problems.push('TRACKING_TOKEN_KEY : 64 caractères hexadécimaux');
   }
+  // Une autre écriture que « true » laisserait les jetons en clair sans le dire
+  if (!['', 'true', 'false'].includes(value('TRACKING_TOKEN_ENCRYPT'))) {
+    problems.push('TRACKING_TOKEN_ENCRYPT : « true » ou « false »');
+  }
+  if (value('TRACKING_TOKEN_ENCRYPT') === 'true' && !value('TRACKING_TOKEN_KEY')) {
+    problems.push('TRACKING_TOKEN_KEY : absente alors que le chiffrement est activé');
+  }
   // Le compte qui modifie le schéma n'a rien à faire dans le processus de l'API
   if (value('MIGRATION_DATABASE_URL')) {
     problems.push('MIGRATION_DATABASE_URL : à retirer de l’environnement de l’API');

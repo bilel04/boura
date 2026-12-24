@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { DataSource } from 'typeorm';
+import { DataSource, QueryRunner } from 'typeorm';
 
 /**
  * Base jetable montée comme en production : schéma d'avant la sécurisation, droits
@@ -10,6 +10,7 @@ import { DataSource } from 'typeorm';
  */
 const ADMIN = 'boura_test_admin';
 const PASSWORD = 'test-only';
+const ACCOUNTS = ['boura_api', 'boura_migrator', 'boura_backup'];
 const EXPOSED = ['anon', 'authenticated', 'service_role'];
 const SECURE_TIMESTAMP = 1761750000000;
 
@@ -43,6 +44,20 @@ export async function withConnection<T>(url: string, run: (db: DataSource) => Pr
   }
 }
 
+/** Les rôles sont communs au serveur : un seul `roles.sql` à la fois. */
+export async function withRolesLock<T>(serverUrl: string, run: (lock: QueryRunner) => Promise<T>): Promise<T> {
+  return withConnection(serverUrl, async (server) => {
+    const lock = server.createQueryRunner();
+    await lock.query('SELECT pg_advisory_lock(761700)');
+    try {
+      return await run(lock);
+    } finally {
+      await lock.query('SELECT pg_advisory_unlock(761700)');
+      await lock.release();
+    }
+  });
+}
+
 export async function createSecuredDatabase(
   serverUrl: string,
   database: string,
@@ -51,52 +66,45 @@ export async function createSecuredDatabase(
   appliedBefore = SECURE_TIMESTAMP,
 ) {
   const adminUrl = urlFor(serverUrl, database, ADMIN);
-  await withConnection(serverUrl, async (server) => {
-    // Un seul montage à la fois : la création des rôles n'est pas concurrente
-    const lock = server.createQueryRunner();
-    await lock.query('SELECT pg_advisory_lock(761700)');
-    try {
-      const exists = async (role: string) => ((await lock.query('SELECT to_regrole($1) IS NOT NULL AS yes', [role])) as { yes: boolean }[])[0].yes;
-      if (!(await exists(ADMIN))) await lock.query(`CREATE ROLE ${ADMIN} LOGIN CREATEROLE PASSWORD '${PASSWORD}'`);
-      for (const role of ['boura_api', 'boura_migrator']) {
-        if (await exists(role)) await lock.query(`GRANT ${role} TO ${ADMIN} WITH ADMIN OPTION`);
-      }
-      // Comme « postgres » chez Supabase, qui a les extensions dans son chemin
-      await lock.query(`ALTER ROLE ${ADMIN} SET search_path = "$user", public, extensions`);
-      await lock.query(`CREATE DATABASE ${database} OWNER ${ADMIN}`);
-      await withConnection(urlFor(serverUrl, database), async (db) => {
-        await db.query('CREATE SCHEMA extensions');
-        await db.query('CREATE EXTENSION "uuid-ossp" WITH SCHEMA extensions');
-        await db.query(`GRANT USAGE ON SCHEMA extensions TO ${ADMIN} WITH GRANT OPTION`);
-      });
-      // Les rôles de Boura d'abord : la migration refuse `anon` sans `boura_api`
-      await withConnection(adminUrl, (db) => db.query(rolesScript()));
-      for (const role of EXPOSED) {
-        if (!(await exists(role))) await lock.query(`CREATE ROLE ${role} NOLOGIN${role === 'service_role' ? ' BYPASSRLS' : ''}`);
-      }
-      await withConnection(adminUrl, async (db) => {
-        for (const kind of ['TABLES', 'SEQUENCES']) {
-          await db.query(`ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON ${kind} TO ${EXPOSED.join(', ')}`);
-        }
-        await db.query(`GRANT USAGE ON SCHEMA public TO ${EXPOSED.join(', ')}`);
-      });
-      await withConnection(adminUrl, (db) => db.runMigrations(), migrations((t) => t < appliedBefore));
-      if (seed) await withConnection(adminUrl, seed);
-      await withConnection(adminUrl, (db) => db.query(rolesScript()));
-      for (const role of ['boura_api', 'boura_migrator']) {
-        await lock.query(`ALTER ROLE ${role} PASSWORD '${PASSWORD}'`);
-      }
-      // Comme en production : la suite passe par le compte migrateur
-      await withConnection(urlFor(serverUrl, database, 'boura_migrator'), (db) => db.runMigrations(), migrations());
-    } finally {
-      await lock.query('SELECT pg_advisory_unlock(761700)');
-      await lock.release();
+  await withRolesLock(serverUrl, async (lock) => {
+    const exists = async (role: string) => ((await lock.query('SELECT to_regrole($1) IS NOT NULL AS yes', [role])) as { yes: boolean }[])[0].yes;
+    if (!(await exists(ADMIN))) await lock.query(`CREATE ROLE ${ADMIN} LOGIN CREATEROLE PASSWORD '${PASSWORD}'`);
+    for (const role of ACCOUNTS) {
+      if (await exists(role)) await lock.query(`GRANT ${role} TO ${ADMIN} WITH ADMIN OPTION`);
     }
+    // Comme « postgres » chez Supabase, qui a les extensions dans son chemin
+    await lock.query(`ALTER ROLE ${ADMIN} SET search_path = "$user", public, extensions`);
+    await lock.query(`CREATE DATABASE ${database} OWNER ${ADMIN}`);
+    await withConnection(urlFor(serverUrl, database), async (db) => {
+      await db.query('CREATE SCHEMA extensions');
+      await db.query('CREATE EXTENSION "uuid-ossp" WITH SCHEMA extensions');
+      await db.query(`GRANT USAGE ON SCHEMA extensions TO ${ADMIN} WITH GRANT OPTION`);
+    });
+    // Les rôles de Boura d'abord : la migration refuse `anon` sans `boura_api`
+    await withConnection(adminUrl, (db) => db.query(rolesScript()));
+    for (const role of EXPOSED) {
+      if (!(await exists(role))) await lock.query(`CREATE ROLE ${role} NOLOGIN${role === 'service_role' ? ' BYPASSRLS' : ''}`);
+    }
+    await withConnection(adminUrl, async (db) => {
+      for (const kind of ['TABLES', 'SEQUENCES']) {
+        await db.query(`ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON ${kind} TO ${EXPOSED.join(', ')}`);
+      }
+      await db.query(`GRANT USAGE ON SCHEMA public TO ${EXPOSED.join(', ')}`);
+    });
+    await withConnection(adminUrl, (db) => db.runMigrations(), migrations((t) => t < appliedBefore));
+    if (seed) await withConnection(adminUrl, seed);
+    await withConnection(adminUrl, (db) => db.query(rolesScript()));
+    for (const role of ACCOUNTS) {
+      await lock.query(`ALTER ROLE ${role} PASSWORD '${PASSWORD}'`);
+    }
+    // Comme en production : la suite passe par le compte migrateur
+    await withConnection(urlFor(serverUrl, database, 'boura_migrator'), (db) => db.runMigrations(), migrations());
   });
   return {
     adminUrl,
     apiUrl: urlFor(serverUrl, database, 'boura_api'),
     migratorUrl: urlFor(serverUrl, database, 'boura_migrator'),
+    backupUrl: urlFor(serverUrl, database, 'boura_backup'),
     ownerUrl: urlFor(serverUrl, database),
   };
 }

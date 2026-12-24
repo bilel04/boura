@@ -2,9 +2,11 @@ import { createCipheriv, createDecipheriv, createHmac, timingSafeEqual } from 'n
 
 /**
  * Chiffrement du jeton de suivi d'une commande dans la base : une copie de celle-ci
- * ne suffit plus à ouvrir les commandes. Facultatif : sans `TRACKING_TOKEN_KEY`, le
- * jeton est enregistré tel quel. Les e-mails différés ont besoin de le relire, d'où un
- * chiffrement et non une empreinte.
+ * ne suffit plus à ouvrir les commandes. Les e-mails différés ont besoin de le relire,
+ * d'où un chiffrement et non une empreinte.
+ *
+ * Deux réglages, pour que toutes les instances sachent lire avant que l'une écrive :
+ * `TRACKING_TOKEN_KEY` permet de lire, `TRACKING_TOKEN_ENCRYPT=true` fait chiffrer.
  */
 export const SEALED_PREFIX = 'enc1:';
 
@@ -17,11 +19,12 @@ function key(): Buffer | null {
   return Buffer.from(value, 'hex');
 }
 
-export const trackingKeyConfigured = (): boolean => key() !== null;
+export const trackingEncryptionEnabled = (): boolean => process.env.TRACKING_TOKEN_ENCRYPT === 'true';
 
 export function sealToken(token: string): string {
+  if (!trackingEncryptionEnabled() || !token || token.startsWith(SEALED_PREFIX)) return token;
   const secret = key();
-  if (!secret || !token || token.startsWith(SEALED_PREFIX)) return token;
+  if (!secret) throw new Error('TRACKING_TOKEN_ENCRYPT sans TRACKING_TOKEN_KEY');
   // Vecteur tiré du jeton : un même jeton donne toujours le même texte, sans quoi
   // TypeORM réécrirait la colonne à chaque enregistrement. Les jetons sont uniques.
   const iv = createHmac('sha256', secret).update(token).digest().subarray(0, 12);

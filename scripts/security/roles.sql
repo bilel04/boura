@@ -1,9 +1,11 @@
 -- Rôles PostgreSQL de Boura, à exécuter par l'administrateur (« postgres » sur Supabase),
 -- dans le SQL Editor ou avec psql. Rejouable sans risque. Aucun mot de passe ici :
--- les définir ensuite avec `\password boura_api` et `\password boura_migrator`.
+-- les définir ensuite avec `\password boura_api`, `\password boura_migrator` et
+-- `\password boura_backup`.
 --
 --   boura_api      : l'API. Lit et écrit les données, ne touche pas au schéma.
 --   boura_migrator : les migrations. Possède les objets.
+--   boura_backup   : la sauvegarde. Lit tout, n'écrit rien.
 
 BEGIN;
 
@@ -11,18 +13,20 @@ DO $$
 BEGIN
   IF to_regrole('boura_migrator') IS NULL THEN CREATE ROLE boura_migrator LOGIN; END IF;
   IF to_regrole('boura_api') IS NULL THEN CREATE ROLE boura_api LOGIN; END IF;
+  IF to_regrole('boura_backup') IS NULL THEN CREATE ROLE boura_backup LOGIN; END IF;
 END $$;
 
 -- Supabase range les extensions dans « extensions » : sans lui dans leur chemin de
 -- recherche, les migrations échouent sur uuid_generate_v4(). Sans effet ailleurs.
 ALTER ROLE boura_migrator SET search_path = "$user", public, extensions;
 ALTER ROLE boura_api SET search_path = "$user", public, extensions;
+ALTER ROLE boura_backup SET search_path = "$user", public, extensions;
 
 -- L'administrateur garde la main sur ce que le migrateur possède (et l'ancienne
 -- DATABASE_URL continue de fonctionner, pour revenir en arrière)
 GRANT boura_migrator TO CURRENT_USER;
 
-GRANT USAGE ON SCHEMA public TO boura_api;
+GRANT USAGE ON SCHEMA public TO boura_api, boura_backup;
 GRANT USAGE, CREATE ON SCHEMA public TO boura_migrator;
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 
@@ -33,7 +37,7 @@ DECLARE
 BEGIN
   -- Supabase range les extensions (uuid_generate_v4) dans ce schéma
   IF to_regnamespace('extensions') IS NOT NULL THEN
-    GRANT USAGE ON SCHEMA extensions TO boura_api, boura_migrator;
+    GRANT USAGE ON SCHEMA extensions TO boura_api, boura_migrator, boura_backup;
   END IF;
 
   -- Les futurs objets n'accordent rien aux rôles exposés par la Data API
@@ -71,12 +75,22 @@ ALTER DEFAULT PRIVILEGES FOR ROLE boura_migrator IN SCHEMA public
   GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO boura_api;
 ALTER DEFAULT PRIVILEGES FOR ROLE boura_migrator IN SCHEMA public
   GRANT USAGE, SELECT ON SEQUENCES TO boura_api;
+ALTER DEFAULT PRIVILEGES FOR ROLE boura_migrator IN SCHEMA public GRANT SELECT ON TABLES TO boura_backup;
+ALTER DEFAULT PRIVILEGES FOR ROLE boura_migrator IN SCHEMA public GRANT SELECT ON SEQUENCES TO boura_backup;
 ALTER DEFAULT PRIVILEGES FOR ROLE boura_migrator REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
+-- pg_dump lit aussi la valeur des séquences déjà là
+GRANT SELECT ON ALL SEQUENCES IN SCHEMA public TO boura_backup;
 
--- Si la migration de sécurisation est déjà passée : droits et politiques de l'API
+-- Si la migration de sécurisation est déjà passée : droits et politiques des comptes
 DO $$
+DECLARE exposed text;
 BEGIN
   IF to_regprocedure('public.boura_secure_table(regclass)') IS NOT NULL THEN
+    -- Une restauration recrée la fonction sans ses droits : PUBLIC pourrait l'exécuter
+    REVOKE ALL ON FUNCTION public.boura_secure_table(regclass) FROM PUBLIC;
+    FOR exposed IN SELECT rolname FROM pg_roles WHERE rolname IN ('anon', 'authenticated', 'service_role') LOOP
+      EXECUTE format('REVOKE ALL ON FUNCTION public.boura_secure_table(regclass) FROM %I', exposed);
+    END LOOP;
     PERFORM public.boura_secure_table(c.oid) FROM pg_class c
     WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p')
       AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = c.oid AND d.classid = 'pg_class'::regclass AND d.deptype = 'e');

@@ -66,7 +66,7 @@ L'API et les migrations refusent un certificat qu'elles ne peuvent pas vérifier
 
 ### Rôles et RLS
 
-Avant la première migration, exécuter [`roles.sql`](../scripts/security/roles.sql) dans le SQL Editor, puis définir les mots de passe de `boura_api` et `boura_migrator`. L'API n'utilise que `boura_api` (pooler : utilisateur `boura_api.<référence du projet>`). L'ordre complet est dans le [runbook](security/deployment-runbook.md).
+Avant la première migration, exécuter [`roles.sql`](../scripts/security/roles.sql) dans le SQL Editor, puis définir les mots de passe de `boura_api`, `boura_migrator` et `boura_backup`. L'API n'utilise que `boura_api` (pooler : utilisateur `boura_api.<référence du projet>`). L'ordre complet est dans le [runbook](security/deployment-runbook.md).
 
 ### Appliquer les migrations
 

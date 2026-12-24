@@ -10,8 +10,8 @@ const TABLES = [
 
 /**
  * Ferme l'accès direct aux données : RLS sur chaque table, plus aucun droit pour les
- * rôles de la Data API Supabase, et une politique pour le seul compte de l'API.
- * Cette politique laisse passer toutes les lignes : l'isolation entre clients et les
+ * rôles de la Data API Supabase, et une politique pour le compte de l'API (et une,
+ * en lecture, pour la sauvegarde). Celle de l'API laisse passer toutes les lignes : l'isolation entre clients et les
  * droits des administrateurs et fleuristes restent l'affaire de NestJS.
  */
 export class SecureTables1761750000000 implements MigrationInterface {
@@ -38,6 +38,12 @@ export class SecureTables1761750000000 implements MigrationInterface {
         FOR exposed IN SELECT rolname FROM pg_roles WHERE rolname IN ('anon', 'authenticated', 'service_role') LOOP
           EXECUTE format('REVOKE ALL ON TABLE %s FROM %I', target, exposed);
         END LOOP;
+        -- La sauvegarde lit tout et n'écrit rien
+        IF to_regrole('boura_backup') IS NOT NULL THEN
+          EXECUTE format('GRANT SELECT ON TABLE %s TO boura_backup', target);
+          EXECUTE format('DROP POLICY IF EXISTS boura_backup_read ON %s', target);
+          EXECUTE format('CREATE POLICY boura_backup_read ON %s FOR SELECT TO boura_backup USING (true)', target);
+        END IF;
         IF to_regrole('boura_api') IS NULL THEN
           RETURN;
         END IF;
@@ -76,6 +82,7 @@ export class SecureTables1761750000000 implements MigrationInterface {
   public async down(queryRunner: QueryRunner): Promise<void> {
     for (const table of TABLES) {
       await queryRunner.query(`DROP POLICY IF EXISTS boura_api_all ON public."${table}"`);
+      await queryRunner.query(`DROP POLICY IF EXISTS boura_backup_read ON public."${table}"`);
       await queryRunner.query(`ALTER TABLE public."${table}" DISABLE ROW LEVEL SECURITY`);
     }
     await queryRunner.query(`DROP FUNCTION public.boura_secure_table(regclass)`);

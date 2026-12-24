@@ -19,13 +19,13 @@ Suivre les étapes dans l'ordre, et ne passer à la suivante que si la vérifica
 | 2 | Choisir la branche déployée : `develop`, ou `main` après y avoir fusionné `develop` | Elle contient `render.yaml` avec `DB_SSL` |
 | 3 | Générer les secrets et les garder dans le gestionnaire | Voir ci-dessous |
 
-Une commande par secret : deux mots de passe de rôles, `JWT_SECRET`, `INTERNAL_API_SECRET`, `TRACKING_TOKEN_KEY` (64 caractères hexadécimaux). Des mots de passe hexadécimaux s'écrivent tels quels dans une URL.
+Une commande par secret : trois mots de passe de rôles, `JWT_SECRET`, `INTERNAL_API_SECRET`, `TRACKING_TOKEN_KEY` (64 caractères hexadécimaux). Des mots de passe hexadécimaux s'écrivent tels quels dans une URL.
 
 ```bash
 openssl rand -hex 32
 ```
 
-`TRACKING_TOKEN_KEY` se donne **dès le départ** : les jetons de suivi ne sont alors jamais enregistrés en clair. Cette clé perdue, les jetons le sont aussi ([détail](database-architecture.md#jeton-de-suivi-des-commandes)).
+`TRACKING_TOKEN_KEY` et `TRACKING_TOKEN_ENCRYPT=true` se donnent **dès le départ** : les jetons de suivi ne sont alors jamais enregistrés en clair. Cette clé perdue, les jetons le sont aussi ([détail](database-architecture.md#jeton-de-suivi-des-commandes)).
 
 ## 2. Supabase
 
@@ -35,7 +35,7 @@ openssl rand -hex 32
 | 5 | Désactiver la Data API (*Enable Data API*) : rien ne l'utilise | *Integrations → Data API* la montre désactivée |
 | 6 | Comparer l'empreinte du certificat ([commandes](../mise-en-ligne.md#connexion-à-la-base--avant-le-premier-déploiement)), puis *Enforce SSL on incoming connections* | Les deux empreintes sont identiques |
 | 7 | SQL Editor : [`roles.sql`](../../scripts/security/roles.sql) | « Success » |
-| 8 | Avec `psql`, définir les mots de passe : `\password boura_api`, puis `\password boura_migrator` | Connexion possible avec les deux rôles |
+| 8 | Avec `psql`, définir les mots de passe : `\password boura_api`, `\password boura_migrator`, `\password boura_backup` | Connexion possible avec les trois rôles |
 | 9 | Storage : créer les buckets `bouquets`, `categories`, `products` | Publics en lecture, 5 Mo, images seulement, aucune politique d'écriture |
 
 Pour `psql`, copier la chaîne *Session pooler* du bouton *Connect*, sans mot de passe (il est demandé), et vérifier le certificat :
@@ -44,7 +44,7 @@ Pour `psql`, copier la chaîne *Session pooler* du bouton *Connect*, sans mot de
 PGSSLMODE=verify-full PGSSLROOTCERT=apps/backend/certs/supabase-prod-ca-2021.crt psql "host=<hôte du pooler> port=5432 user=postgres.<référence> dbname=postgres"
 ```
 
-L'utilisateur est `<rôle>.<référence du projet>` : `boura_api.…`, `boura_migrator.…`.
+L'utilisateur est `<rôle>.<référence du projet>` : `boura_api.…`, `boura_migrator.…`, `boura_backup.…`.
 
 ## 3. Créer le schéma
 
@@ -74,6 +74,7 @@ Si l'e-mail de l'étape 15 ne part pas, le compte est retiré : corriger Resend 
 | `DB_SSL` | Render (`render.yaml`) | `true` |
 | `DB_SSL_CA` | Render | seulement si le certificat diffère de celui livré |
 | `TRACKING_TOKEN_KEY` | Render | étape 3 |
+| `TRACKING_TOKEN_ENCRYPT` | Render | `true` |
 | `JWT_SECRET`, `INTERNAL_API_SECRET` | Render (le second aussi dans le site client) | étape 3 |
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Render | projet de l'étape 4 |
 | `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `ADMIN_EMAIL` | Render | |
@@ -84,7 +85,7 @@ Si l'e-mail de l'étape 15 ne part pas, le compte est retiré : corriger Resend 
 
 ## 5. Avant les premiers vrais clients
 
-- [ ] Sauvegarde nocturne planifiée et **une restauration réussie** ([procédure](backup-restore.md)) : le plan Free n'en fait aucune.
+- [ ] Sauvegarde nocturne planifiée avec `boura_backup` et **une restauration réussie** ([procédure](backup-restore.md)) : le plan Free n'en fait aucune.
 - [ ] Données et comptes d'essai supprimés.
 - [ ] Audit de l'étape 12 refait, Security Advisor sans erreur.
 - [ ] [Liste de contrôle](supabase-production-checklist.md) parcourue.

@@ -5,20 +5,23 @@ import { DataSource } from 'typeorm';
 import { TransfersService } from '../payments/transfers.service';
 import { Order, OrderSource } from './entities/order.entity';
 import { OrderQueriesService } from './order-queries.service';
-import { rewriteTokens, TrackingTokenService } from './tracking-token.service';
+import { decryptTokens, TrackingTokenService } from './tracking-token.service';
 
 const url = process.env.BOURA_TEST_DATABASE_URL;
 const postgres = url ? describe : describe.skip;
 
 postgres('Jeton de suivi chiffré sur PostgreSQL', () => {
   const schema = 'test_tokens_' + randomUUID().replace(/-/g, '');
-  const previous = process.env.TRACKING_TOKEN_KEY;
+  const previous = { key: process.env.TRACKING_TOKEN_KEY, encrypt: process.env.TRACKING_TOKEN_ENCRYPT };
   let db: DataSource;
   let queries: OrderQueriesService;
   let legacy: Order;
   let legacyToken: string;
 
-  const use = (value: string) => (process.env.TRACKING_TOKEN_KEY = value);
+  const use = (value: string, encrypt = value !== '') => {
+    process.env.TRACKING_TOKEN_KEY = value;
+    process.env.TRACKING_TOKEN_ENCRYPT = encrypt ? 'true' : '';
+  };
   const KEY = '0f'.repeat(32);
   const column = async (id: string) =>
     (await db.query('SELECT verification_token AS token, updated_at FROM orders WHERE id = $1', [id]))[0] as
@@ -46,11 +49,20 @@ postgres('Jeton de suivi chiffré sur PostgreSQL', () => {
   }, 30000);
 
   afterAll(async () => {
-    use(previous ?? '');
+    process.env.TRACKING_TOKEN_KEY = previous.key ?? '';
+    process.env.TRACKING_TOKEN_ENCRYPT = previous.encrypt ?? '';
     if (db?.isInitialized) {
       try { await db.query(`DROP SCHEMA "${schema}" CASCADE`); }
       finally { await db.destroy(); }
     }
+  });
+
+  it('avec la clé seule, n’écrit rien de chiffré : l’ancienne instance reste servie', async () => {
+    use(KEY, false);
+    await new TrackingTokenService(db).onApplicationBootstrap();
+    const created = await order();
+    for (const id of [legacy.id, created.id]) expect((await column(id)).token).not.toMatch(/^enc1:/);
+    await db.getRepository(Order).delete({ id: created.id });
   });
 
   it('chiffre les nouvelles commandes et retrouve les anciennes comme les nouvelles', async () => {
@@ -88,9 +100,25 @@ postgres('Jeton de suivi chiffré sur PostgreSQL', () => {
     }
   });
 
-  it('rend les jetons en clair pour un retour arrière', async () => {
+  it('chiffrement retiré, lit encore le chiffré sans le réécrire et écrit en clair', async () => {
+    use(KEY, false);
+    const before = await column(legacy.id);
+    await db.getRepository(Order).save(await db.getRepository(Order).findOneByOrFail({ id: legacy.id }));
+    expect(await column(legacy.id)).toEqual(before);
+    expect((await tracked(legacy.orderNumber, legacyToken))?.orderNumber).toBe(legacy.orderNumber);
+    const created = await order();
+    expect((await column(created.id)).token).toBe(created.verificationToken);
+    await db.getRepository(Order).delete({ id: created.id });
+  });
+
+  it('ne déchiffre pas tant que le chiffrement est activé', async () => {
     use(KEY);
-    expect(await rewriteTokens(db, 'open')).toBe(2);
+    await expect(decryptTokens(db)).rejects.toThrow(/TRACKING_TOKEN_ENCRYPT/);
+  });
+
+  it('rend les jetons en clair pour un retour arrière', async () => {
+    use(KEY, false);
+    expect(await decryptTokens(db)).toBe(2);
     expect((await column(legacy.id)).token).toBe(legacyToken);
   });
 });

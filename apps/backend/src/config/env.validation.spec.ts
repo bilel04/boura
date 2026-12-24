@@ -52,6 +52,13 @@ describe('Configuration en production', () => {
     expect(() => validateEnv({ ...complete, TRACKING_TOKEN_KEY: 'courte' })).toThrow(/TRACKING_TOKEN_KEY/);
   });
 
+  it('n’accepte le chiffrement qu’avec la clé, et écrit « true »', () => {
+    const key = 'ab'.repeat(32);
+    expect(() => validateEnv({ ...complete, TRACKING_TOKEN_KEY: key, TRACKING_TOKEN_ENCRYPT: 'true' })).not.toThrow();
+    expect(() => validateEnv({ ...complete, TRACKING_TOKEN_ENCRYPT: 'true' })).toThrow(/TRACKING_TOKEN_KEY/);
+    expect(() => validateEnv({ ...complete, TRACKING_TOKEN_KEY: key, TRACKING_TOKEN_ENCRYPT: '1' })).toThrow(/TRACKING_TOKEN_ENCRYPT/);
+  });
+
   it('ne demande rien en développement', () => {
     expect(() => validateEnv({ NODE_ENV: 'development' })).not.toThrow();
   });

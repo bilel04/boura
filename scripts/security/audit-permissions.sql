@@ -12,7 +12,7 @@ WITH
 watched AS (
   SELECT oid, rolname FROM pg_roles
   WHERE rolname IN ('anon', 'authenticated', 'service_role', 'authenticator',
-                    'postgres', 'boura_api', 'boura_migrator', current_user)
+                    'postgres', 'boura_api', 'boura_migrator', 'boura_backup', current_user)
 ),
 schemas AS (
   SELECT oid, nspname, nspowner, nspacl FROM pg_namespace

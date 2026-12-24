@@ -45,8 +45,11 @@ services:
         sync: false
       - key: ADMIN_EMAIL
         sync: false
-      # Facultative : chiffre les jetons de suivi (voir docs/security)
+      # Facultatif : jetons de suivi chiffrés. La clé lit, « true » fait chiffrer
+      # (ordre d'activation dans docs/security/database-architecture.md)
       - key: TRACKING_TOKEN_KEY
+        sync: false
+      - key: TRACKING_TOKEN_ENCRYPT
         sync: false
       - key: INTERNAL_API_SECRET
         sync: false

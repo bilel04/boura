@@ -56,19 +56,34 @@ async function* list(bucket, prefix = '') {
   }
 }
 
+/** Un fichier en erreur n'empêche pas de copier les autres ; l'échec est rendu à la fin. */
 async function download() {
+  let failures = 0;
+  const failed = (error) => {
+    failures++;
+    console.error(error.message);
+  };
   for (const bucket of BUCKETS) {
     let count = 0;
     await mkdir(join(folder, bucket), { recursive: true });
-    for await (const path of list(bucket)) {
-      const response = await ok(await request(`object/${bucket}/${encoded(path)}`), `${bucket}/${path}`);
-      const file = join(folder, bucket, ...path.split('/'));
-      await mkdir(dirname(file), { recursive: true });
-      await writeFile(file, Buffer.from(await response.arrayBuffer()));
-      count++;
+    try {
+      for await (const path of list(bucket)) {
+        try {
+          const response = await ok(await request(`object/${bucket}/${encoded(path)}`), `${bucket}/${path}`);
+          const file = join(folder, bucket, ...path.split('/'));
+          await mkdir(dirname(file), { recursive: true });
+          await writeFile(file, Buffer.from(await response.arrayBuffer()));
+          count++;
+        } catch (error) {
+          failed(error);
+        }
+      }
+    } catch (error) {
+      failed(error);
     }
     console.log(`${bucket} : ${count} fichier(s)`);
   }
+  if (failures) throw new Error(`${failures} échec(s) : copie des photos incomplète`);
 }
 
 async function upload() {

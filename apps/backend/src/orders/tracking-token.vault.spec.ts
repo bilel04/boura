@@ -1,17 +1,35 @@
-import { openToken, sealToken, tokenMatches, trackingKeyConfigured } from './tracking-token.vault';
+import { openToken, sealToken, tokenMatches } from './tracking-token.vault';
 
 const TOKEN = 'a1'.repeat(32);
 
 describe('jeton de suivi chiffré', () => {
-  const previous = process.env.TRACKING_TOKEN_KEY;
-  const use = (value: string) => (process.env.TRACKING_TOKEN_KEY = value);
-  afterEach(() => use(previous ?? ''));
+  const previous = { key: process.env.TRACKING_TOKEN_KEY, encrypt: process.env.TRACKING_TOKEN_ENCRYPT };
+  const use = (value: string, encrypt = value !== '') => {
+    process.env.TRACKING_TOKEN_KEY = value;
+    process.env.TRACKING_TOKEN_ENCRYPT = encrypt ? 'true' : '';
+  };
+  afterEach(() => {
+    process.env.TRACKING_TOKEN_KEY = previous.key ?? '';
+    process.env.TRACKING_TOKEN_ENCRYPT = previous.encrypt ?? '';
+  });
 
   it('reste en clair sans clé', () => {
     use('');
-    expect(trackingKeyConfigured()).toBe(false);
     expect(sealToken(TOKEN)).toBe(TOKEN);
     expect(openToken(TOKEN)).toBe(TOKEN);
+  });
+
+  it('avec la clé seule, lit sans chiffrer', () => {
+    use('0f'.repeat(32));
+    const sealed = sealToken(TOKEN);
+    use('0f'.repeat(32), false);
+    expect(sealToken(TOKEN)).toBe(TOKEN);
+    expect(openToken(sealed)).toBe(TOKEN);
+  });
+
+  it('ne chiffre pas sans clé, même demandé', () => {
+    use('', true);
+    expect(() => sealToken(TOKEN)).toThrow(/TRACKING_TOKEN_KEY/);
   });
 
   it('se chiffre toujours de la même façon, et se relit', () => {

@@ -1,10 +1,10 @@
 import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { DataSource } from 'typeorm';
-import { openToken, sealToken, SEALED_PREFIX, trackingKeyConfigured } from './tracking-token.vault';
+import { openToken, sealToken, SEALED_PREFIX, trackingEncryptionEnabled } from './tracking-token.vault';
 
 /**
- * Au démarrage : avec une clé, chiffre les jetons encore en clair ; refuse de
- * démarrer si la clé ne permet pas de relire ceux qui sont chiffrés.
+ * Au démarrage : refuse de démarrer si la clé ne permet pas de relire les jetons
+ * chiffrés ; si le chiffrement est activé, chiffre ceux encore en clair.
  */
 @Injectable()
 export class TrackingTokenService implements OnApplicationBootstrap {
@@ -25,7 +25,7 @@ export class TrackingTokenService implements OnApplicationBootstrap {
     }
     // Lève si la clé manque ou n'est pas la bonne : mieux vaut ne pas démarrer
     if (sealed.length) openToken(sealed[0].token);
-    if (trackingKeyConfigured()) {
+    if (trackingEncryptionEnabled()) {
       const count = await rewriteTokens(this.dataSource, 'seal');
       if (count) this.logger.log(`${count} jeton(s) de suivi chiffré(s)`);
     }
@@ -47,4 +47,18 @@ export async function rewriteTokens(dataSource: DataSource, mode: 'seal' | 'open
     );
   }
   return rows.length;
+}
+
+/** Retour arrière : tout déchiffrer, une fois que plus personne ne chiffre. */
+export async function decryptTokens(dataSource: DataSource): Promise<number> {
+  if (trackingEncryptionEnabled()) {
+    throw new Error('Retirer d’abord TRACKING_TOKEN_ENCRYPT de l’API et attendre son redéploiement.');
+  }
+  const count = await rewriteTokens(dataSource, 'open');
+  const [{ left }]: { left: number }[] = await dataSource.query(
+    `SELECT count(*)::int AS left FROM orders WHERE verification_token LIKE $1`,
+    [`${SEALED_PREFIX}%`],
+  );
+  if (left) throw new Error(`${left} jeton(s) de nouveau chiffré(s) : une instance de l’API chiffre encore.`);
+  return count;
 }

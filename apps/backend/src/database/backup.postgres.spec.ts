@@ -23,12 +23,14 @@ postgres('Sauvegarde chiffrée et restauration', () => {
   /** Faux Supabase Storage : une photo dans un sous-dossier, et ce qui lui est renvoyé. */
   const uploaded = new Map<string, string>();
   let storage: Server;
+  /** Fichiers que le faux Storage refuse de rendre. */
+  const broken = new Set<string>();
   let env: NodeJS.ProcessEnv;
   let targetAdminUrl: string;
   let dump: string;
 
   beforeAll(async () => {
-    const { adminUrl, migratorUrl } = await createSecuredDatabase(url!, source, async (db) => {
+    const { adminUrl, backupUrl } = await createSecuredDatabase(url!, source, async (db) => {
       await db.query(`INSERT INTO users (email, password_hash, name, role) VALUES ('cliente@boura.test', 'x', 'Cliente', 'ADMIN')`);
     });
     await withConnection(url!, (db) => db.query(`CREATE DATABASE ${target} OWNER boura_test_admin`));
@@ -47,6 +49,7 @@ postgres('Sauvegarde chiffrée et restauration', () => {
           uploaded.set(path, body);
           response.end('{}');
         } else {
+          if (broken.has(path)) response.statusCode = 500;
           response.end('image');
         }
       });
@@ -60,7 +63,7 @@ postgres('Sauvegarde chiffrée et restauration', () => {
       ...process.env,
       GNUPGHOME,
       PGSSLMODE: 'disable',
-      BACKUP_DATABASE_URL: migratorUrl,
+      BACKUP_DATABASE_URL: backupUrl,
       BACKUP_DIR: out,
       BACKUP_GPG_RECIPIENT: 'sauvegarde@boura.test',
       SUPABASE_URL: `http://127.0.0.1:${(storage.address() as AddressInfo).port}`,
@@ -91,6 +94,34 @@ postgres('Sauvegarde chiffrée et restauration', () => {
     await expect(run(join(scripts, 'backup.sh'), [], { env: { ...env, BACKUP_DIR: scripts } })).rejects.toThrow(/dans le dépôt/);
   });
 
+  it('garde la base quand une photo échoue, et le signale', async () => {
+    const partial = join(folder, 'partielles');
+    broken.add('bouquets/bouquets/rose.png');
+    try {
+      await expect(run(join(scripts, 'backup.sh'), [], { env: { ...env, BACKUP_DIR: partial } })).rejects.toThrow(/INCOMPLÈTE/);
+    } finally {
+      broken.clear();
+    }
+    const files = readdirSync(partial);
+    expect(files.filter((file) => file.endsWith('.sql.gz.gpg'))).toHaveLength(1);
+    // Sous un autre nom : jamais prise pour une copie entière des photos
+    expect(files.filter((file) => file.endsWith('.photos.tar.gpg'))).toEqual([]);
+    expect(files.filter((file) => file.endsWith('.photos-partielles.tar.gpg'))).toHaveLength(1);
+    expect(files.filter((file) => file.startsWith('.'))).toEqual([]);
+  }, 60000);
+
+  it('refuse de sauvegarder une table que le compte ne voit pas', async () => {
+    const hidden = join(folder, 'masquees');
+    const owner = urlFor(url!, source);
+    await withConnection(owner, (db) => db.query('DROP POLICY boura_backup_read ON users'));
+    try {
+      await expect(run(join(scripts, 'backup.sh'), [], { env: { ...env, BACKUP_DIR: hidden } })).rejects.toThrow(/illisible/);
+    } finally {
+      await withConnection(owner, (db) => db.query(`SELECT boura_secure_table('users')`));
+    }
+    expect(readdirSync(hidden)).toEqual([]);
+  }, 60000);
+
   it('restaure les données, les droits et la RLS dans une base vide', async () => {
     // Même verrou que le montage des bases : les rôles sont communs au serveur
     await withConnection(url!, async (db) => {
@@ -108,6 +139,15 @@ postgres('Sauvegarde chiffrée et restauration', () => {
     await withConnection(urlFor(url!, target, 'boura_api'), async (db) => {
       expect(await db.query('SELECT email FROM users')).toEqual([{ email: 'cliente@boura.test' }]);
       await expect(db.query('CREATE TABLE intrus (id int)')).rejects.toThrow(/permission denied/);
+    });
+    await withConnection(urlFor(url!, target), async (db) => {
+      // Personne d'autre que les propriétaires ne doit pouvoir rouvrir ou refermer une table
+      expect(
+        await db.query(
+          `SELECT r AS role FROM unnest(ARRAY['anon', 'authenticated', 'service_role', 'boura_api', 'boura_backup']) r
+           WHERE has_function_privilege(r, 'public.boura_secure_table(regclass)', 'EXECUTE')`,
+        ),
+      ).toEqual([]);
     });
   }, 60000);
 

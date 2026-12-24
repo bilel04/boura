@@ -4,6 +4,7 @@
 Navigateur ─▶ Next.js ─▶ API NestJS ──(boura_api, TLS vérifié)──▶ PostgreSQL
                             └──(clé service_role)──▶ Supabase Storage
 Workflow « Migrations production » ──(boura_migrator)──▶ PostgreSQL
+Sauvegarde nocturne ──(boura_backup, lecture seule)──▶ PostgreSQL
 Administrateur ──(postgres, exceptionnel)──▶ PostgreSQL
 ```
 
@@ -14,27 +15,28 @@ La Data API (PostgREST, GraphQL), Supabase Auth, Realtime et les RPC ne sont pas
 | Rôle | Usage | Attributs |
 |---|---|---|
 | `boura_api` | API | Connexion seule : ni superutilisateur, ni `CREATEDB`, `CREATEROLE`, `BYPASSRLS`, ni propriétaire |
-| `boura_migrator` | Migrations et sauvegardes | Propriétaire des objets, mêmes restrictions |
+| `boura_migrator` | Migrations | Propriétaire des objets, mêmes restrictions |
+| `boura_backup` | Sauvegardes | Mêmes restrictions ; lit, n'écrit rien |
 | `postgres` | Administration ; membre de `boura_migrator` | Géré par Supabase |
 | `anon`, `authenticated`, `service_role` | Data API | Aucun droit sur les tables de Boura |
 
 ## Droits
 
-| Objet | `boura_api` | `boura_migrator` | rôles Data API, `PUBLIC` |
-|---|---|---|---|
-| Tables métier | lire, ajouter, modifier, supprimer | propriétaire | aucun |
-| Table `migrations` | lire | propriétaire | aucun |
-| Séquences futures | utiliser | propriétaire | aucun |
-| Schéma `public` | utiliser | utiliser, créer | `USAGE` de Supabase conservé, sans création |
-| `boura_secure_table()` | aucun | propriétaire | aucun |
+| Objet | `boura_api` | `boura_backup` | `boura_migrator` | rôles Data API, `PUBLIC` |
+|---|---|---|---|---|
+| Tables métier | lire, ajouter, modifier, supprimer | lire | propriétaire | aucun |
+| Table `migrations` | lire | lire | propriétaire | aucun |
+| Séquences | utiliser | lire | propriétaire | aucun |
+| Schéma `public` | utiliser | utiliser | utiliser, créer | `USAGE` de Supabase conservé, sans création |
+| `boura_secure_table()` | aucun | aucun | propriétaire | aucun |
 
 Les droits des futurs objets dépendent de leur créateur (`ALTER DEFAULT PRIVILEGES`) : `roles.sql` les règle pour `postgres` et pour `boura_migrator`. Un objet créé par un autre rôle (`supabase_admin`) n'est pas couvert.
 
 ## RLS
 
-- Activée sur les 25 tables, une politique `boura_api_all` par table, réservée à `boura_api` ; aucune pour `PUBLIC`.
+- Activée sur les 25 tables, avec deux politiques par table : `boura_api_all`, réservée à `boura_api`, et `boura_backup_read`, en lecture, à `boura_backup` ; aucune pour `PUBLIC`.
 - `USING (true)` : ce n'est **pas** une isolation entre clients. `auth.uid()` n'a pas de sens ici, les connexions de TypeORM ne portent pas l'identité du visiteur.
-- Pas de `FORCE ROW LEVEL SECURITY` : le propriétaire (migrations, sauvegarde) doit voir toutes les lignes, et l'API n'est pas propriétaire.
+- Pas de `FORCE ROW LEVEL SECURITY` : le propriétaire (migrations, restauration) doit voir toutes les lignes, et les deux autres comptes ne sont pas propriétaires.
 - Compatible avec les transactions et le pooler : aucune variable de session n'est utilisée.
 - Nouvelle table : la migration appelle `SELECT boura_secure_table('table')`. Les tests échouent sinon.
 
@@ -50,19 +52,27 @@ Un schéma privé n'est pas retenu non plus : désactiver la Data API et retirer
 
 ## Jeton de suivi des commandes
 
-Avec `TRACKING_TOKEN_KEY`, le jeton est chiffré (AES-256-GCM) dans la base : une copie de celle-ci, sauvegarde comprise, n'ouvre plus les commandes. Les liens déjà envoyés restent valides, les e-mails différés aussi. Sans la clé, rien ne change.
+Le jeton peut être chiffré (AES-256-GCM) dans la base : une copie de celle-ci, sauvegarde comprise, n'ouvre alors plus les commandes. Les liens déjà envoyés restent valides, les e-mails différés aussi.
 
-Activer **après** une période sans problème sur la version déployée :
+| Variable | Effet |
+|---|---|
+| `TRACKING_TOKEN_KEY` (`openssl rand -hex 32`) | permet de **lire** les jetons chiffrés |
+| `TRACKING_TOKEN_ENCRYPT=true` | fait **chiffrer** les jetons ; demande la clé |
 
-1. `openssl rand -hex 32`, conserver la valeur dans le gestionnaire de mots de passe.
-2. L'ajouter à Render. Au redémarrage, l'API chiffre les jetons existants.
+Sans elles, rien ne change. Sur une **installation neuve**, donner les deux dès le départ.
+
+Sur une API **déjà en service**, l'ancienne instance tourne encore pendant qu'une nouvelle démarre : elle doit savoir lire avant que quelque chose soit chiffré.
+
+1. Ajouter la clé seule, et attendre que le déploiement soit terminé.
+2. Ajouter `TRACKING_TOKEN_ENCRYPT=true` : au démarrage, l'API chiffre les jetons existants.
+3. Une fois l'ancienne instance arrêtée, redéployer une fois : les jetons écrits en clair pendant la bascule sont chiffrés à leur tour.
 
 Ensuite :
 
 - **Clé perdue** : l'API ne démarre plus, et les jetons sont irrécupérables. Elle ne doit pas être seulement dans Render.
 - **Restaurer une sauvegarde** demande la clé qui était active.
-- **Revenir à une version antérieure** : d'abord `pnpm --filter backend tracking-tokens:decrypt` (avec la clé et la base), puis retirer la clé de Render et redéployer.
-- **Changer de clé** : déchiffrer, remplacer la clé, redémarrer.
+- **Revenir à une version antérieure**, dans cet ordre : retirer `TRACKING_TOKEN_ENCRYPT` en gardant la clé, et attendre le redéploiement ; lancer `pnpm --filter backend tracking-tokens:decrypt` (avec la clé et la base) ; déployer l'ancienne version et retirer la clé. Déchiffrer pendant que l'API chiffre encore est refusé.
+- **Changer de clé** : retirer l'activation, déchiffrer, remplacer la clé, réactiver.
 
 Le lien envoyé au client porte le jeton en clair ; la file des travaux ne contient que l'identifiant de la commande.
 
@@ -86,6 +96,7 @@ Aucune suppression nouvelle n'a été ajoutée : une durée se décide avant d'e
 |---|---|---|
 | `DATABASE_URL` (`boura_api`) | Render | `\password boura_api`, puis Render |
 | `MIGRATION_DATABASE_URL` | GitHub, environnement `production` | `\password boura_migrator`, puis le secret |
+| `BACKUP_DATABASE_URL` (`boura_backup`) | Poste de sauvegarde | `\password boura_backup`, puis le poste |
 | `SUPABASE_SERVICE_ROLE_KEY` | Render, poste de sauvegarde | Dashboard Supabase, *API Keys* : créer la nouvelle, remplacer partout, révoquer l'ancienne |
 | `TRACKING_TOKEN_KEY` | Render et gestionnaire de mots de passe | Voir ci-dessus |
 | `JWT_SECRET` | Render | Remplacer : seuls les liens d'export de données en cours expirent |

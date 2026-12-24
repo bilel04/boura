@@ -25,7 +25,11 @@ Puis, avec les variables décrites en tête du script (dans un fichier privé, h
 scripts/security/backup.sh
 ```
 
-Il produit la base (schéma `public`) et les photos, chiffrées, avec leur empreinte. Planifier chaque nuit (`cron` ou planificateur de tâches) sur une machine toujours allumée, avec une alerte en cas d'échec, et copier vers un stockage **privé** distinct de Supabase (`BACKUP_RCLONE_REMOTE`). La conservation distante se règle chez ce fournisseur : le script ne supprime que ses fichiers locaux.
+`BACKUP_DATABASE_URL` utilise le compte `boura_backup`, qui lit tout et n'écrit rien. Il produit la base (schéma `public`) et les photos, chiffrées, avec leur empreinte.
+
+La base est mise à l'abri, et copiée à distance, **avant** les photos. Si une photo ou la copie distante échoue, le script sort en erreur (`INCOMPLÈTE`) : la base est bien là, les photos récupérées sont sous le nom `…photos-partielles…`, et les anciennes copies entières des photos ne sont pas supprimées. Il refuse de commencer si le compte ne peut pas lire une des tables.
+
+Le poste détient aussi la clé `service_role`, nécessaire pour les photos : elle a tous les droits sur le stockage. Le protéger comme un serveur. Planifier chaque nuit (`cron` ou planificateur de tâches) sur une machine toujours allumée, avec une alerte en cas d'échec, et copier vers un stockage **privé** distinct de Supabase (`BACKUP_RCLONE_REMOTE`). La conservation distante se règle chez ce fournisseur : le script ne supprime que ses fichiers locaux.
 
 Jamais de sauvegarde dans le dépôt, dans un artefact GitHub Actions ni dans un lien public.
 

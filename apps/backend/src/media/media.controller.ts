@@ -69,9 +69,11 @@ export class MediaController {
     @Param('bucket', new ParseEnumPipe(BucketType)) bucket: BucketType,
     @Param('path') segments: string[],
   ): Promise<void> {
-    if (segments.some((segment) => ['', '.', '..'].includes(segment) || segment.includes('\\'))) {
+    // Les segments arrivent décodés : « ..%2F » en devient un seul qui contient « / »
+    const path = segments.join('/');
+    if (path.split(/[/\\]/).some((part) => ['', '.', '..'].includes(part))) {
       throw new BadRequestException('Chemin de fichier invalide');
     }
-    return this.mediaService.deleteFile(bucket, segments.join('/'));
+    return this.mediaService.deleteFile(bucket, path);
   }
 }

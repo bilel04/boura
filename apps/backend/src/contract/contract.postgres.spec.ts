@@ -87,6 +87,7 @@ postgres('Contrat : réponses réelles sur PostgreSQL', () => {
       POPULARITY_MIN_ORDERS: '0',
       // Tout le parcours avec les jetons de suivi chiffrés
       TRACKING_TOKEN_KEY: '5a'.repeat(32),
+      TRACKING_TOKEN_ENCRYPT: 'true',
     };
     // Chargés après la configuration : la connexion est lue à l'importation
     const { AppModule } = jest.requireActual<typeof import('../app.module')>('../app.module');

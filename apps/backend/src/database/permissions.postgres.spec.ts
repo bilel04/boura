@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { DataSource, type QueryRunner } from 'typeorm';
 import { SecureTables1761750000000 } from '../migrations/1761750000000-SecureTables';
 import { pendingMigrations } from './migrate';
-import { createSecuredDatabase, migrations, rolesScript, withConnection } from './secured-database.fixture';
+import { createSecuredDatabase, migrations, rolesScript, withConnection, withRolesLock } from './secured-database.fixture';
 
 const url = process.env.BOURA_TEST_DATABASE_URL;
 const postgres = url ? describe : describe.skip;
@@ -62,14 +62,20 @@ postgres('Droits PostgreSQL : ancien schéma sécurisé', () => {
     await withConnection(url!, (db) => db.query(`DROP DATABASE IF EXISTS ${database} WITH (FORCE)`));
   });
 
-  it('active la RLS partout, avec une seule politique, réservée à l’API', async () => {
+  it('active la RLS partout, avec une politique pour l’API et une pour la sauvegarde', async () => {
     const unprotected = await owner.query(
       `SELECT relname FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind IN ('r','p') AND NOT relrowsecurity`,
     );
     expect(unprotected).toEqual([]);
-    const policies = await owner.query(`SELECT tablename, roles::text FROM pg_policies WHERE schemaname = 'public' ORDER BY 1`);
-    expect(policies.map((p: { tablename: string }) => p.tablename)).toEqual(await tables());
-    expect(new Set((policies as { roles: string }[]).map((p) => p.roles))).toEqual(new Set(['{boura_api}']));
+    const policies = (await owner.query(
+      `SELECT tablename, policyname, cmd, roles::text FROM pg_policies WHERE schemaname = 'public' ORDER BY 1, 2`,
+    ));
+    type Policy = { tablename: string; policyname: string; cmd: string; roles: string };
+    const of = (name: string) => (policies as Policy[]).filter((p) => p.policyname === name);
+    for (const name of ['boura_api_all', 'boura_backup_read']) expect(of(name).map((p) => p.tablename)).toEqual(await tables());
+    expect(policies).toHaveLength(2 * (await tables()).length);
+    expect(new Set(of('boura_api_all').map((p) => p.roles))).toEqual(new Set(['{boura_api}']));
+    expect(new Set(of('boura_backup_read').map((p) => `${p.roles} ${p.cmd}`))).toEqual(new Set(['{boura_backup} SELECT']));
   });
 
   it.each(EXPOSED)('ne laisse aucun droit à %s', async (role) => {
@@ -128,13 +134,26 @@ postgres('Droits PostgreSQL : ancien schéma sécurisé', () => {
     await expect(api.query(statement)).rejects.toThrow(/permission denied|must be|not permitted/);
   });
 
-  it('ne donne à aucun des deux comptes de privilège d’administration', async () => {
+  it.each([
+    'INSERT INTO settings (key, value) VALUES (\'x\', \'y\')',
+    'UPDATE users SET name = \'x\'',
+    'DELETE FROM users',
+    'CREATE TABLE intrus (id int)',
+    'SET ROLE boura_migrator',
+  ])('laisse la sauvegarde lire, pas %s', async (statement) => {
+    await withConnection(urls.backupUrl, async (db) => {
+      expect(await db.query('SELECT email FROM users')).toEqual([{ email: 'ancien@boura.test' }]);
+      await expect(db.query(statement)).rejects.toThrow(/permission denied/);
+    });
+  });
+
+  it('ne donne à aucun des trois comptes de privilège d’administration', async () => {
     const roles = await owner.query(
       `SELECT rolname, rolsuper, rolcreatedb, rolcreaterole, rolbypassrls, rolreplication,
               (SELECT count(*)::int FROM pg_auth_members m WHERE m.member = r.oid) AS memberships
-       FROM pg_roles r WHERE rolname IN ('boura_api', 'boura_migrator')`,
+       FROM pg_roles r WHERE rolname IN ('boura_api', 'boura_migrator', 'boura_backup')`,
     );
-    expect(roles).toHaveLength(2);
+    expect(roles).toHaveLength(3);
     for (const role of roles) {
       expect(role).toMatchObject({ rolsuper: false, rolcreatedb: false, rolcreaterole: false, rolbypassrls: false, rolreplication: false, memberships: 0 });
     }
@@ -154,6 +173,7 @@ postgres('Droits PostgreSQL : ancien schéma sécurisé', () => {
     await migrator.query(`SELECT boura_secure_table('future')`);
     await api.query(`INSERT INTO future (note) VALUES ('ok')`);
     expect(await api.query('SELECT note FROM future')).toEqual([{ note: 'ok' }]);
+    await withConnection(urls.backupUrl, async (db) => expect(await db.query('SELECT note FROM future')).toEqual([{ note: 'ok' }]));
     await migrator.query('DROP TABLE future');
   });
 
@@ -164,10 +184,12 @@ postgres('Droits PostgreSQL : ancien schéma sécurisé', () => {
   });
 
   it('se rejoue sans erreur et laisse l’ancienne connexion utilisable', async () => {
-    await withConnection(urls.adminUrl, async (db) => {
-      await db.query(rolesScript());
-      expect(await db.query(`SELECT email FROM users`)).toEqual([{ email: 'ancien@boura.test' }]);
-    });
+    await withRolesLock(url!, () =>
+      withConnection(urls.adminUrl, async (db) => {
+        await db.query(rolesScript());
+        expect(await db.query(`SELECT email FROM users`)).toEqual([{ email: 'ancien@boura.test' }]);
+      }),
+    );
   });
 
   it('dit à l’API, avec son compte, s’il manque une migration', async () => {
