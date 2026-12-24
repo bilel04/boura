@@ -2,18 +2,22 @@ import {
   IsEmail,
   IsString,
   MinLength,
+  Matches,
   IsEnum,
   IsOptional,
   IsBoolean,
 } from 'class-validator';
 import { Role } from '../entities/user.entity';
-import { AdminChosenPassword } from './password.rules';
 
 export class CreateUserDto {
   @IsEmail({}, { message: 'Email invalide' })
   email!: string;
 
-  @AdminChosenPassword()
+  @IsString()
+  @MinLength(12, { message: 'Le mot de passe doit contenir au moins 12 caractères' })
+  @Matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[\W_]).+$/, {
+    message: 'Le mot de passe doit contenir au moins une majuscule, une minuscule, un chiffre et un caractère spécial',
+  })
   password!: string;
 
   @IsString()
