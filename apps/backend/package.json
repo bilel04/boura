@@ -22,6 +22,7 @@
     "migration:run:prod": "typeorm migration:run -d dist/typeorm.config.js",
     "migration:deploy": "node dist/database/migrate.js",
     "migration:verify:prod": "node dist/database/migrate.js --verify",
+    "tracking-tokens:decrypt": "node dist/orders/tracking-token.decrypt.js",
     "migration:check": "typeorm migration:generate dist/check -d dist/typeorm.config.js --check",
     "migration:revert": "npm run typeorm -- migration:revert -d src/typeorm.config.ts",
     "migration:create": "npm run typeorm -- migration:create",

@@ -17,7 +17,8 @@ Certitude : **C** confirmé dans le code ou par essai, **H** hypothèse, **V** �
 | P1 | Droits par défaut de Supabase sur `public` | base | Table future exposée | H, V | `roles.sql` | Aucune |
 | P1 | `main` : ni `DB_SSL` ni migrations dans `render.yaml` | `render.yaml` de `main` | Connexion en clair si Render suit `main` sans réglage manuel | C (fichier), V (service) | Déployer la version corrigée | Vérifier la branche suivie par Render |
 | P1 | `sslmode` dans `DATABASE_URL` annule la vérification ; une adresse IP fait comparer le certificat à `localhost` | `pg` | Contournement silencieux | C (essais) | Refus au démarrage | Retirer ces paramètres de Render |
-| P2 | Jeton de suivi de commande en clair | `order.entity.ts` | Une fuite de la base donne accès aux commandes | C | Lot séparé | Les liens existants doivent rester valides |
+| P2 | Jeton de suivi de commande en clair | `order.entity.ts` | Une fuite de la base donne accès aux commandes | C | Chiffrement facultatif (`TRACKING_TOKEN_KEY`) | Clé à conserver ; reste en clair tant qu'elle n'est pas donnée |
+| P2 | Suppression de photo : bucket et chemin non contrôlés (administrateur seul) | `media.controller.ts` | La clé du stockage ouvre tous les buckets | C | Bucket et chemin validés, taille limitée à la réception | Au-delà de 6 Mo, réponse 413 |
 | P2 | `SUPABASE_ANON_KEY` configurée mais inutilisée | `supabase.config.ts` | Secret sans usage | C | La retirer de Render | Aucune |
 | P3 | Requêtes SQL journalisées en développement, paramètres compris | `typeorm.config.ts` | Données réelles dans un journal local | C | Ne pas copier de données de production en local | |
 
@@ -38,8 +39,9 @@ Certitude : **C** confirmé dans le code ou par essai, **H** hypothèse, **V** �
 | 2 | Rôles à moindre privilège, RLS, droits des futurs objets |
 | 3 | Migrations sous leur propre compte, hors de l'API |
 | 4 | Sauvegarde chiffrée, restauration testée, documentation |
+| 5 | Chiffrement facultatif du jeton de suivi, contrôle des suppressions de photos |
 
-Restent : protection du jeton de suivi, durées de conservation, revue des chemins de fichiers du stockage (lot 5).
+Restent : durées de conservation des commandes et des messages de contact, à décider.
 
 ## À vérifier dans Supabase et Render
 

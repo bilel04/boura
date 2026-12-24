@@ -39,13 +39,14 @@ services:
         sync: false
       - key: SUPABASE_SERVICE_ROLE_KEY
         sync: false
-      - key: SUPABASE_ANON_KEY
-        sync: false
       - key: RESEND_API_KEY
         sync: false
       - key: RESEND_FROM_EMAIL
         sync: false
       - key: ADMIN_EMAIL
+        sync: false
+      # Facultative : chiffre les jetons de suivi (voir docs/security)
+      - key: TRACKING_TOKEN_KEY
         sync: false
       - key: INTERNAL_API_SECRET
         sync: false

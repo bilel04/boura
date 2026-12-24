@@ -48,6 +48,37 @@ Un schéma privé n'est pas retenu non plus : désactiver la Data API et retirer
 - Autorités : celles de Node et la racine « Supabase Root 2021 CA » (`apps/backend/certs/`, expire en avril 2031), ou `DB_SSL_CA`.
 - Refusés : paramètres `ssl…` dans l'URL, adresse IP, `NODE_TLS_REJECT_UNAUTHORIZED=0`.
 
+## Jeton de suivi des commandes
+
+Avec `TRACKING_TOKEN_KEY`, le jeton est chiffré (AES-256-GCM) dans la base : une copie de celle-ci, sauvegarde comprise, n'ouvre plus les commandes. Les liens déjà envoyés restent valides, les e-mails différés aussi. Sans la clé, rien ne change.
+
+Activer **après** une période sans problème sur la version déployée :
+
+1. `openssl rand -hex 32`, conserver la valeur dans le gestionnaire de mots de passe.
+2. L'ajouter à Render. Au redémarrage, l'API chiffre les jetons existants.
+
+Ensuite :
+
+- **Clé perdue** : l'API ne démarre plus, et les jetons sont irrécupérables. Elle ne doit pas être seulement dans Render.
+- **Restaurer une sauvegarde** demande la clé qui était active.
+- **Revenir à une version antérieure** : d'abord `pnpm --filter backend tracking-tokens:decrypt` (avec la clé et la base), puis retirer la clé de Render et redéployer.
+- **Changer de clé** : déchiffrer, remplacer la clé, redémarrer.
+
+Le lien envoyé au client porte le jeton en clair ; la file des travaux ne contient que l'identifiant de la commande.
+
+## Conservation des données personnelles
+
+| Donnée | Durée actuelle |
+|---|---|
+| Destinataire d'un cadeau, message de carte | effacés 90 jours après la fin de la commande |
+| Expéditeur d'un mandat | idem |
+| Sessions | 24 h d'inactivité, 30 jours au plus |
+| Travaux terminés / en échec | 7 jours / 30 jours |
+| Commandes (acheteur) et messages de contact | **sans limite : durée à décider** avec les obligations comptables |
+| Sauvegardes | 30 jours |
+
+Aucune suppression nouvelle n'a été ajoutée : une durée se décide avant d'effacer des données existantes.
+
 ## Secrets
 
 | Variable | Où | Rotation |
@@ -55,6 +86,7 @@ Un schéma privé n'est pas retenu non plus : désactiver la Data API et retirer
 | `DATABASE_URL` (`boura_api`) | Render | `\password boura_api`, puis Render |
 | `MIGRATION_DATABASE_URL` | GitHub, environnement `production` | `\password boura_migrator`, puis le secret |
 | `SUPABASE_SERVICE_ROLE_KEY` | Render, poste de sauvegarde | Dashboard Supabase, *API Keys* : créer la nouvelle, remplacer partout, révoquer l'ancienne |
+| `TRACKING_TOKEN_KEY` | Render et gestionnaire de mots de passe | Voir ci-dessus |
 | `JWT_SECRET` | Render | Remplacer : seuls les liens d'export de données en cours expirent |
 | `INTERNAL_API_SECRET` | Render et site client | Remplacer aux deux endroits à la suite |
 | `RESEND_API_KEY` | Render | Créer, remplacer, révoquer |

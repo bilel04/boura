@@ -1,3 +1,5 @@
+import { KEY_PATTERN } from '../orders/tracking-token.vault';
+
 /** Variables sans lesquelles l'API ne doit pas démarrer en production. */
 export const REQUIRED_IN_PRODUCTION = [
   'DATABASE_URL',
@@ -37,6 +39,9 @@ export function validateEnv(
     } else if (value(name) && value(name).length < MIN_SECRET_LENGTH) {
       problems.push(`${name} : ${MIN_SECRET_LENGTH} caractères au moins`);
     }
+  }
+  if (value('TRACKING_TOKEN_KEY') && !KEY_PATTERN.test(value('TRACKING_TOKEN_KEY'))) {
+    problems.push('TRACKING_TOKEN_KEY : 64 caractères hexadécimaux');
   }
   // Le compte qui modifie le schéma n'a rien à faire dans le processus de l'API
   if (value('MIGRATION_DATABASE_URL')) {

@@ -5,6 +5,7 @@ import { FindAllOrdersDto } from './dto/find-all-orders.dto';
 import type { PublicOrderDto } from './dto/order.response.dto';
 import { PaginatedResponseDto } from './dto/paginated-orders.dto';
 import { Order } from './entities/order.entity';
+import { tokenMatches } from './tracking-token.vault';
 import { toPublicOrder } from './public-order';
 
 /** Liste, détail et suivi public des commandes. Lecture seule. */
@@ -90,14 +91,13 @@ export class OrderQueriesService {
     orderNumber: string,
     verificationToken: string,
   ): Promise<PublicOrderDto | null> {
+    if (!orderNumber) return null;
+    // Cherchée par son numéro seul : le jeton enregistré peut être chiffré
     const order = await this.ordersRepository.findOne({
-      where: {
-        orderNumber: orderNumber,
-        verificationToken: verificationToken,
-      },
+      where: { orderNumber },
       relations: ['items'],
     });
-    return order && toPublicOrder(order);
+    return order && tokenMatches(order.verificationToken, verificationToken) ? toPublicOrder(order) : null;
   }
 
   /**

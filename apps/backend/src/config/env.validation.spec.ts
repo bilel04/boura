@@ -46,6 +46,12 @@ describe('Configuration en production', () => {
     expect(run).not.toThrow(/mdp-secret/);
   });
 
+  it('n’exige pas de clé des jetons de suivi, mais la refuse mal formée', () => {
+    expect(() => validateEnv({ ...complete, TRACKING_TOKEN_KEY: '' })).not.toThrow();
+    expect(() => validateEnv({ ...complete, TRACKING_TOKEN_KEY: 'ab'.repeat(32) })).not.toThrow();
+    expect(() => validateEnv({ ...complete, TRACKING_TOKEN_KEY: 'courte' })).toThrow(/TRACKING_TOKEN_KEY/);
+  });
+
   it('ne demande rien en développement', () => {
     expect(() => validateEnv({ NODE_ENV: 'development' })).not.toThrow();
   });

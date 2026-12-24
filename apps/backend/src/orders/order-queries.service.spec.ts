@@ -113,13 +113,13 @@ describe('OrderQueriesService', () => {
       // La vue publique ne porte que les champs publiés : les paiements n'en font pas partie
       expect(result).toEqual({ ...order, payments: undefined });
       expect(mockOrdersRepo.findOne).toHaveBeenCalledWith({
-        where: { orderNumber: 'BOU-001', verificationToken: 'tok' },
+        where: { orderNumber: 'BOU-001' },
         relations: ['items'],
       });
     });
 
     it('retourne null si le token ne correspond pas', async () => {
-      mockOrdersRepo.findOne.mockResolvedValue(null);
+      mockOrdersRepo.findOne.mockResolvedValue(makeOrder());
 
       const result = await service.findByOrderNumberWithToken('BOU-001', 'mauvais-token');
 

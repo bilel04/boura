@@ -17,6 +17,7 @@ import * as crypto from 'crypto';
 import { OrderPayment } from './order-payment.entity';
 import { PaymentStatus } from '../enums/payment-status.enum';
 import { decimalTransformer } from '../../common/decimal.transformer';
+import { openToken, sealToken } from '../tracking-token.vault';
 
 export enum OrderStatus {
   DRAFT = 'DRAFT',
@@ -78,7 +79,8 @@ export class Order {
   @Column({ unique: true, name: 'order_number' })
   orderNumber!: string;
 
-  @Column({ unique: true, name: 'verification_token' })
+  /** Chiffré dans la base quand une clé est donnée : ne jamais le chercher par SQL. */
+  @Column({ unique: true, name: 'verification_token', transformer: { to: sealToken, from: openToken } })
   verificationToken!: string;
 
   // Informations client

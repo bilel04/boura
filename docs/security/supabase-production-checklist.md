@@ -22,7 +22,7 @@ Les noms de menus changent : en cas d'écart, chercher le réglage par son nom. 
 - [ ] `DB_SSL=true`, `NODE_ENV=production`.
 - [ ] `DATABASE_URL` : nom d'hôte, sans paramètre `ssl…`, utilisateur `boura_api.<référence du projet>` après la bascule.
 - [ ] Pas de `MIGRATION_DATABASE_URL` sur le service (l'API refuserait de démarrer).
-- [ ] Retirer `SUPABASE_ANON_KEY`.
+- [ ] Retirer `SUPABASE_ANON_KEY`, que le code ne lit plus.
 - [ ] Double authentification du compte Render.
 - [ ] *Deploy Hook* copié dans le secret GitHub `RENDER_DEPLOY_HOOK` (facultatif).
 

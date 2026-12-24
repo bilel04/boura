@@ -8,6 +8,8 @@ import {
   Param,
   HttpCode,
   HttpStatus,
+  BadRequestException,
+  ParseEnumPipe,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiCookieAuth, ApiBody, ApiConsumes, ApiCreatedResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
@@ -45,7 +47,8 @@ export class MediaController {
       required: ['file', 'bucket'],
     },
   })
-  @UseInterceptors(FileInterceptor('file'))
+  // Coupe l'envoi avant de tout garder en mémoire ; la limite de 5 Mo reste dite par le service
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 6 * 1024 * 1024, files: 1 } }))
   @ApiCreatedResponse({ type: UploadedFileResponseDto })
   async uploadFile(
     @UploadedFile() file: Express.Multer.File,
@@ -62,9 +65,13 @@ export class MediaController {
   @ApiOperation({ summary: 'Supprimer un fichier' })
   @HttpCode(HttpStatus.NO_CONTENT)
   async deleteFile(
-    @Param('bucket') bucket: BucketType,
+    // La clé du stockage ouvre tous les buckets : seuls ceux des photos sont acceptés
+    @Param('bucket', new ParseEnumPipe(BucketType)) bucket: BucketType,
     @Param('path') segments: string[],
   ): Promise<void> {
+    if (segments.some((segment) => ['', '.', '..'].includes(segment) || segment.includes('\\'))) {
+      throw new BadRequestException('Chemin de fichier invalide');
+    }
     return this.mediaService.deleteFile(bucket, segments.join('/'));
   }
 }

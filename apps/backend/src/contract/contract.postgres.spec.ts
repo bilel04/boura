@@ -85,6 +85,8 @@ postgres('Contrat : réponses réelles sur PostgreSQL', () => {
       SUPABASE_SERVICE_ROLE_KEY: 'contrat',
       RESEND_API_KEY: 're_contrat',
       POPULARITY_MIN_ORDERS: '0',
+      // Tout le parcours avec les jetons de suivi chiffrés
+      TRACKING_TOKEN_KEY: '5a'.repeat(32),
     };
     // Chargés après la configuration : la connexion est lue à l'importation
     const { AppModule } = jest.requireActual<typeof import('../app.module')>('../app.module');
