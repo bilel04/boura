@@ -619,6 +619,66 @@ postgres('Confirmation sur PostgreSQL', () => {
     expect(lines).not.toHaveBeenCalled();
   });
 
+  it('n’annonce pas les seuls frais de livraison comme le prix d’une réservation', async () => {
+    const { product } = await pendingSale(5);
+    const order = await entry.create(webOrder(product, 'Réservée'));
+    await db.manager.update(Order, order.id, { totalAmount: 8, finalAmount: 8, deliveryPrice: 8 });
+    expect(await messageJob().sent(order, 'RECEIVED')).not.toContain('Total');
+  });
+
+  it('dit que le reste d’un remboursement partiel est gardé', async () => {
+    const { product } = await pendingSale(5);
+    const order = await entry.create(webOrder(product, 'Partiel'));
+    await db.manager.update(Order, order.id, { paidAmount: product.price, refundedAmount: 1 });
+    await lifecycle.updateStatus(order.id, { status: OrderStatus.CANCELLED, refundChoice: 'NONE', refundReason: 'Rupture' });
+    const text = await messageJob().sent(order, 'CANCELLED');
+    expect(text).toContain('1,000 TND vous ont été rendus');
+    expect(text).toContain('restants ne sont pas remboursés');
+  });
+
+  it('prévient quand seule la fin du créneau change', async () => {
+    const { product } = await pendingSale(5);
+    const order = await entry.create(webOrder(product, 'Raccourcie'));
+    const { deliveryDate } = booking();
+    const shorter = await db.manager.save(DeliverySlot, {
+      weekday: weekdayOf(deliveryDate), startTime: '09:00', endTime: '10:00', capacity: 1000,
+    });
+    try {
+      await lifecycle.reschedule(order.id, { deliveryDate, slotId: shorter.id });
+      expect(await messageJob().sent(order, 'MOVED')).toContain('entre 9 h et 10 h');
+    } finally {
+      await db.manager.update(DeliverySlot, shorter.id, { isActive: false });
+    }
+  });
+
+  it('garde le message du nouveau créneau quand une livraison change ensuite d’atelier', async () => {
+    const { product } = await pendingSale(5);
+    const order = await entry.create(webOrder(product, 'Atelier'));
+    await db.manager.update(Order, order.id, { deliveryType: DeliveryType.LIVRAISON });
+    const { deliveryDate, slotId } = booking(3);
+    await lifecycle.reschedule(order.id, { deliveryDate, slotId });
+    await db.manager.update(Order, order.id, { shop: Shop.HOUMT_SOUK });
+    expect(await messageJob().sent(order, 'MOVED')).toContain('est déplacée');
+  });
+
+  it('ferme le lien de suivi 90 jours après la remise, sauf remboursement dû', async () => {
+    const { product } = await pendingSale(5);
+    const order = await entry.create(webOrder(product, 'Ancienne'));
+    const open = async () => [
+      await queries.findByOrderNumberWithToken(order.orderNumber, order.verificationToken),
+      await queries.findByOrderNumberAndEmail(order.orderNumber, 'client@example.test'),
+    ].map(Boolean);
+    const closed = (days: number, refundPending = false) => db.manager.update(Order, order.id, {
+      status: OrderStatus.DELIVERED, closedAt: new Date(Date.now() - days * 86_400_000), refundPending,
+    });
+    await closed(89);
+    expect(await open()).toEqual([true, true]);
+    await closed(91);
+    expect(await open()).toEqual([false, false]);
+    await closed(91, true);
+    expect(await open()).toEqual([true, true]);
+  });
+
   it('prépare pour WhatsApp un texte sans référence de mandat, bloqué si le bénéficiaire manque', async () => {
     const { product } = await pendingSale(5);
     const order = await entry.create(webOrder(product, 'Mandat'));

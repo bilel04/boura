@@ -12,7 +12,7 @@ import { Order, OrderStatus } from './entities/order.entity';
 import {
   awaitsPayment, MESSAGE_TITLES, MessageFacts, messageLines, MessageKind, missingPayTo,
 } from './order-messages';
-import { slotRef } from './order-notice';
+import { appointmentRef } from './order-notice';
 import { trackingUrl } from './tracking-url';
 
 const CLOSED = [OrderStatus.DELIVERED, OrderStatus.CANCELLED];
@@ -47,7 +47,7 @@ export class OrderMessageJob implements JobHandler<JobType.ORDER_MESSAGE>, OnMod
       DELIVERED: order.status === OrderStatus.DELIVERED,
       CANCELLED: order.status === OrderStatus.CANCELLED,
       REFUNDED: !!refund,
-      MOVED: !CLOSED.includes(order.status) && slotRef(order) === ref,
+      MOVED: !CLOSED.includes(order.status) && appointmentRef(order) === ref,
     };
     if (!stillTrue[kind]) return;
     await this.emailService.sendOrderMessage({

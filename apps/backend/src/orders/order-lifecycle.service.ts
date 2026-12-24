@@ -6,7 +6,7 @@ import { NotificationType } from '../notifications/entities/notification.entity'
 import { NotificationsService } from '../notifications/notifications.service';
 import { StockService } from '../stock/stock.service';
 import { SlotsService } from '../slots/slots.service';
-import { announce, announceConfirmed, slotRef } from './order-notice';
+import { announce, announceConfirmed, appointmentRef } from './order-notice';
 import { MIN_PAYMENT_HOURS, paymentDueAt } from '../payments/payment-due';
 import { schedulePayment } from '../payments/payment-schedule';
 import { SettingsService } from '../settings/settings.service';
@@ -15,7 +15,7 @@ import { assertNotOut, closeByShop, releaseDeliveries } from '../deliveries/orde
 import { ApplyDiscountDto } from './dto/apply-discount.dto';
 import { UpdateStatusDto } from './dto/update-status.dto';
 import { OrderItem } from './entities/order-item.entity';
-import { DeliveryType, Order, OrderStatus } from './entities/order.entity';
+import { Order, OrderStatus } from './entities/order.entity';
 import { PaymentStatus } from './enums/payment-status.enum';
 import { discountAmounts } from './order-amounts';
 import { OrderQueriesService } from './order-queries.service';
@@ -192,7 +192,7 @@ export class OrderLifecycleService {
     await this.dataSource.transaction(async (manager) => {
       const order = await manager.findOne(Order, {
         where: { id },
-        select: { id: true, status: true, deliveryType: true, paymentDueAt: true, deliveryDate: true, slotId: true, slotStart: true, shop: true },
+        select: { id: true, status: true, deliveryType: true, paymentDueAt: true, deliveryDate: true, slotId: true, slotStart: true, slotEnd: true, shop: true },
         loadEagerRelations: false,
         lock: { mode: 'pessimistic_write' },
       });
@@ -221,12 +221,8 @@ export class OrderLifecycleService {
         deliveryTime: slot.slotStart,
         ...slot,
       });
-      // Le client n'est prévenu que si son rendez-vous change : jour, heure, ou boutique de retrait
-      const after = slotRef({ deliveryDate: dto.deliveryDate as unknown as Date, slotStart: slot.slotStart, shop: slot.shop });
-      const sameForClient = order.deliveryType === DeliveryType.MAGASIN
-        ? after === slotRef(order)
-        : after.split('|', 2).join() === slotRef(order).split('|', 2).join();
-      if (!sameForClient) await announce(manager, id, 'MOVED', { ref: after, once: `${after}:${Date.now()}` });
+      const after = appointmentRef({ ...order, ...slot, deliveryDate: dto.deliveryDate as unknown as Date });
+      if (after !== appointmentRef(order)) await announce(manager, id, 'MOVED', { ref: after, once: `${after}:${Date.now()}` });
       // Une commande avancée ne garde pas une échéance postérieure à sa préparation
       if (order.status === OrderStatus.AWAITING_PAYMENT && order.paymentDueAt) {
         const due = paymentDueAt(dto.deliveryDate, slot.slotStart, { paymentHours, prepHours })

@@ -9,6 +9,7 @@ import { Order, OrderStatus } from './entities/order.entity';
 import { Delivery, DeliveryStatus } from '../deliveries/entities/delivery.entity';
 import { tokenMatches } from './tracking-token.vault';
 import { toPublicOrder } from './public-order';
+import { trackingExpired } from './tracking-access';
 
 /** Liste, détail et suivi public des commandes. Lecture seule. */
 @Injectable()
@@ -99,7 +100,9 @@ export class OrderQueriesService {
       where: { orderNumber },
       relations: ['items'],
     });
-    return order && tokenMatches(order.verificationToken, verificationToken) ? this.publicView(order) : null;
+    return order && tokenMatches(order.verificationToken, verificationToken) && !trackingExpired(order)
+      ? this.publicView(order)
+      : null;
   }
 
   /**
@@ -116,7 +119,7 @@ export class OrderQueriesService {
       },
       relations: ['items'],
     });
-    return order && this.publicView(order);
+    return order && !trackingExpired(order) ? this.publicView(order) : null;
   }
 
   private async publicView(order: Order): Promise<PublicOrderDto> {

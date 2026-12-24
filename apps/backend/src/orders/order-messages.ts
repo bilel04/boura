@@ -81,8 +81,10 @@ function moneyAfterCancel(order: Order): string | null {
   const paid = Math.round(order.paidAmount * 100);
   const refunded = Math.round((order.refundedAmount ?? 0) * 100);
   if (order.refundPending) return `${money((paid - refunded) / 100)} vous seront rendus : nous vous appelons.`;
-  if (refunded > 0) return `${money(refunded / 100)} vous ont été rendus.`;
-  return paid > 0 ? `Les ${money(paid / 100)} encaissés ne sont pas remboursés.` : null;
+  if (refunded <= 0) return paid > 0 ? `Les ${money(paid / 100)} encaissés ne sont pas remboursés.` : null;
+  // Rendu en partie : le reste gardé se dit aussi
+  const kept = paid > refunded ? ` Les ${money((paid - refunded) / 100)} restants ne sont pas remboursés.` : '';
+  return `${money(refunded / 100)} vous ont été rendus.${kept}`;
 }
 
 export function messageLines(kind: MessageKind, facts: MessageFacts): string[] {
@@ -91,8 +93,8 @@ export function messageLines(kind: MessageKind, facts: MessageFacts): string[] {
   switch (kind) {
     case 'RECEIVED': {
       const first = `Nous avons bien reçu votre commande ${ref} : ${appointment(order)}.`;
-      // Une réservation sans article n'a pas encore de prix
-      const total = order.finalAmount > 0 ? `Total : ${money(order.finalAmount)}` : null;
+      // Une réservation sans article n'a pas encore de prix : les frais de zone n'en sont pas un
+      const total = order.totalAmount > order.deliveryPrice && order.finalAmount > 0 ? `Total : ${money(order.finalAmount)}` : null;
       if (awaitsPayment(order)) {
         return [first, ...(total ? [`${total}.`] : []), `À payer avant le ${paymentDeadline(order.paymentDueAt!)} :`, ...payLines(facts)];
       }

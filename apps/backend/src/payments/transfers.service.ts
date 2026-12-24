@@ -12,6 +12,7 @@ import { MIN_PAYMENT_HOURS, paymentDueAt } from './payment-due';
 import { schedulePayment } from './payment-schedule';
 import { PaymentsService } from './payments.service';
 import { tokenMatches } from '../orders/tracking-token.vault';
+import { trackingExpired } from '../orders/tracking-access';
 
 const METHODS: Record<TransferService, PaymentMethod> = {
   [TransferService.WESTERN_UNION]: PaymentMethod.WESTERN_UNION,
@@ -140,7 +141,7 @@ export class TransfersService {
     const order = orderNumber
       ? await manager.findOne(Order, { where: { orderNumber }, loadEagerRelations: false })
       : null;
-    if (!order || !tokenMatches(order.verificationToken, token)) throw new NotFoundException('Commande introuvable');
+    if (!order || !tokenMatches(order.verificationToken, token) || trackingExpired(order)) throw new NotFoundException('Commande introuvable');
     return order;
   }
 
