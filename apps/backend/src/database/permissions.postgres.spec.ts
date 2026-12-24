@@ -3,8 +3,11 @@
    @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-return */
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { DataSource, type QueryRunner } from 'typeorm';
 import { SecureTables1761750000000 } from '../migrations/1761750000000-SecureTables';
+import { RestrictMigrationsJournal1761850000000 } from '../migrations/1761850000000-RestrictMigrationsJournal';
 import { applyMigrations, pendingMigrations } from './migrate';
 import { createSecuredDatabase, migrations, rolesScript, withConnection, withRolesLock } from './secured-database.fixture';
 
@@ -12,6 +15,27 @@ const url = process.env.BOURA_TEST_DATABASE_URL;
 const postgres = url ? describe : describe.skip;
 const EXPOSED = ['anon', 'authenticated', 'service_role'];
 const OPERATIONS = ['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER'];
+const JOURNAL_FIX = 1761850000000;
+
+/** Ce que le rôle peut vraiment faire sur la table, RLS mise à part. */
+async function privileges(db: DataSource, role: string, table = 'public.migrations') {
+  const [{ version }] = await db.query(`SELECT current_setting('server_version_num')::int AS version`);
+  const granted: string[] = [];
+  for (const operation of [...OPERATIONS, ...(version >= 170000 ? ['MAINTAIN'] : [])]) {
+    const [{ allowed }] = await db.query('SELECT has_table_privilege($1, $2, $3) AS allowed', [role, table, operation]);
+    if (allowed) granted.push(operation);
+  }
+  return granted;
+}
+
+const DATA = ['SELECT', 'INSERT', 'UPDATE', 'DELETE'];
+
+describe('migration du journal', () => {
+  it('s’arrête si l’API peut encore écrire le journal', async () => {
+    const query = jest.fn().mockResolvedValue([{ api: true, writable: true }]);
+    await expect(new RestrictMigrationsJournal1761850000000().up({ query } as unknown as QueryRunner)).rejects.toThrow(/écrire public\.migrations/);
+  });
+});
 
 describe('migration de sécurisation', () => {
   it('s’arrête sur Supabase tant que les rôles ne sont pas créés', async () => {
@@ -237,6 +261,7 @@ postgres('Droits PostgreSQL : ancien schéma sécurisé', () => {
              FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind IN ('r', 'p')`,
           ),
         ).toEqual([{ open: 0, foreign_owner: 0 }]);
+        expect(await privileges(db, 'boura_api')).toEqual(['SELECT']);
       });
     } finally {
       await withConnection(url!, (db) => db.query(`DROP DATABASE IF EXISTS ${other} WITH (FORCE)`));
@@ -273,5 +298,118 @@ postgres('Droits PostgreSQL : ancien schéma sécurisé', () => {
       await db.runMigrations();
     }, migrations());
     expect((await api.query('SELECT count(*)::int AS n FROM users'))[0].n).toBe(1);
+  });
+});
+
+// Les cas se suivent sur la même base : l'état de production, puis sa correction
+postgres('Journal des migrations : compte de l’API', () => {
+  const database = 'boura_journal_' + randomUUID().replace(/-/g, '').slice(0, 16);
+  let urls: Awaited<ReturnType<typeof createSecuredDatabase>>;
+  let owner: DataSource;
+  let api: DataSource;
+
+  const options = (user: string, classes: (new () => object)[] = migrations()) =>
+    ({ type: 'postgres' as const, url: user, migrations: classes });
+  const rerunRoles = () => withRolesLock(url!, () => withConnection(urls.adminUrl, (db) => db.query(rolesScript())));
+
+  async function expectReadOnlyJournal() {
+    expect(await privileges(owner, 'boura_api')).toEqual(['SELECT']);
+    for (const statement of [
+      `INSERT INTO migrations (timestamp, name) VALUES (1, 'x')`,
+      `UPDATE migrations SET name = name`,
+      'DELETE FROM migrations',
+      'TRUNCATE migrations',
+    ]) {
+      await expect(api.query(statement)).rejects.toThrow(/permission denied/);
+    }
+  }
+
+  beforeAll(async () => {
+    // Base neuve : le journal est créé par le migrateur et hérite de ses droits par défaut
+    urls = await createSecuredDatabase(url!, database, undefined, 0, JOURNAL_FIX);
+    owner = await new DataSource({ type: 'postgres', url: urls.ownerUrl }).initialize();
+    api = await new DataSource({ type: 'postgres', url: urls.apiUrl }).initialize();
+  }, 60000);
+
+  afterAll(async () => {
+    for (const db of [owner, api]) {
+      if (db?.isInitialized) await db.destroy();
+    }
+    await withConnection(url!, (db) => db.query(`DROP DATABASE IF EXISTS ${database} WITH (FORCE)`));
+  });
+
+  it('part de l’état observé en production : l’API peut aussi écrire le journal', async () => {
+    expect(await privileges(owner, 'boura_api')).toEqual(DATA);
+  });
+
+  it('ne laisse que la lecture à l’API après la migration', async () => {
+    expect(await applyMigrations(options(urls.migratorUrl))).toContain('RestrictMigrationsJournal1761850000000');
+    await expectReadOnlyJournal();
+  });
+
+  it('garde les droits de la sauvegarde, du migrateur et des tables métier', async () => {
+    expect(await privileges(owner, 'boura_backup')).toEqual(['SELECT']);
+    expect(await privileges(owner, 'boura_migrator')).toEqual(expect.arrayContaining([...DATA, 'TRUNCATE']));
+    for (const role of EXPOSED) expect(await privileges(owner, role)).toEqual([]);
+    const tables = await owner.query(
+      `SELECT tablename, rowsecurity FROM pg_tables WHERE schemaname = 'public' AND tablename <> 'migrations'`,
+    );
+    for (const { tablename, rowsecurity } of tables) {
+      expect([tablename, rowsecurity, await privileges(owner, 'boura_api', `public.${tablename}`)])
+        .toEqual([tablename, true, DATA]);
+    }
+  });
+
+  it('tient quand roles.sql est rejoué', async () => {
+    await rerunRoles();
+    await expectReadOnlyJournal();
+  });
+
+  it('laisse l’API vérifier les migrations et le migrateur appliquer la suivante', async () => {
+    class Suivante1999999999999 {
+      up = () => Promise.resolve();
+      down = () => Promise.resolve();
+    }
+    const next = [...migrations(), Suivante1999999999999];
+    expect(await pendingMigrations(options(urls.apiUrl))).toEqual([]);
+    expect(await pendingMigrations(options(urls.apiUrl, next))).toEqual(['Suivante1999999999999']);
+    expect(await applyMigrations(options(urls.migratorUrl, next))).toEqual(['Suivante1999999999999']);
+    expect(await api.query(`SELECT name FROM migrations WHERE timestamp = 1999999999999`)).toEqual([{ name: 'Suivante1999999999999' }]);
+    await withConnection(urls.migratorUrl, (db) => db.query(`DELETE FROM migrations WHERE timestamp = 1999999999999`));
+  });
+
+  it('donne le résultat attendu au contrôle d’après déploiement', async () => {
+    const script = readFileSync(join(__dirname, '../../../../scripts/security/verify-journal.sql'), 'utf8');
+    await owner.query('CREATE SCHEMA storage');
+    await owner.query('CREATE TABLE storage.buckets (name text, public boolean, file_size_limit bigint, allowed_mime_types text[])');
+    await owner.query(`INSERT INTO storage.buckets VALUES ('products', true, 5242880, ARRAY['image/png', 'image/gif'])`);
+    const runner = owner.createQueryRunner();
+    await runner.startTransaction();
+    try {
+      await runner.query('SET TRANSACTION READ ONLY');
+      const rows = (await runner.query(script)) as { section: string; object: string; detail: string }[];
+      const of = (section: string, object: string) => rows.find((r) => r.section.startsWith(section) && r.object === object)?.detail;
+      expect(of('1', 'appliquées')).toContain('RestrictMigrationsJournal1761850000000');
+      expect(of('2', 'boura_api')).toBe('SELECT');
+      expect(of('2', 'boura_backup')).toBe('SELECT');
+      expect(of('2', 'anon')).toBe('aucun');
+      expect(of('3', 'boura_api')).toBe('USAGE,SELECT');
+      expect(of('4', 'tables du schéma public')).toMatch(/sans RLS : aucune$/);
+      expect(of('5', 'sur public.migrations : boura_api_all')).toBe('SELECT pour boura_api');
+      expect(of('6', 'products')).toBe('public=true | taille max=5242880 | 2 types : image/png,image/gif');
+    } finally {
+      await runner.rollbackTransaction();
+      await runner.release();
+    }
+  });
+
+  it('ne rend aucun droit d’écriture à l’annulation', async () => {
+    await withConnection(urls.migratorUrl, async (db) => {
+      await db.undoLastMigration();
+      await expectReadOnlyJournal();
+      await db.runMigrations();
+    }, migrations());
+    await rerunRoles();
+    await expectReadOnlyJournal();
   });
 });

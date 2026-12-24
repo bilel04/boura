@@ -33,6 +33,8 @@ postgres('Sauvegarde chiffrée et restauration', () => {
     const { adminUrl, backupUrl } = await createSecuredDatabase(url!, source, async (db) => {
       await db.query(`INSERT INTO users (email, password_hash, name, role) VALUES ('cliente@boura.test', 'x', 'Cliente', 'ADMIN')`);
     });
+    // Une sauvegarde prise avant la restriction du journal porte encore ces droits
+    await withConnection(urlFor(url!, source), (db) => db.query('GRANT INSERT, UPDATE, DELETE ON migrations TO boura_api'));
     await withConnection(url!, (db) => db.query(`CREATE DATABASE ${target} OWNER boura_test_admin`));
     targetAdminUrl = urlFor(url!, target, new URL(adminUrl).username);
 
@@ -148,6 +150,13 @@ postgres('Sauvegarde chiffrée et restauration', () => {
            WHERE has_function_privilege(r, 'public.boura_secure_table(regclass)', 'EXECUTE')`,
         ),
       ).toEqual([]);
+      // roles.sql, rejoué par restore.sh, a retiré les droits en trop de la sauvegarde
+      expect(
+        await db.query(
+          `SELECT p AS privilege FROM unnest(ARRAY['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE']) p
+           WHERE has_table_privilege('boura_api', 'public.migrations', p)`,
+        ),
+      ).toEqual([{ privilege: 'SELECT' }]);
     });
   }, 60000);
 
