@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { BOUQUETS, ORDER_NUMBER, SLOT_ID, ZONES } from "./support/api";
+import { BOUQUETS, ORDER_NUMBER, ORDER_TOKEN, SLOT_ID, ZONES } from "./support/api";
 import { ORDERING_OPEN } from "./support/env";
 import { expect, test } from "./support/test";
 
@@ -54,7 +54,7 @@ test.describe("ordering flow", () => {
 
     await page.getByRole("button", { name: "Confirmer la commande" }).click();
 
-    await expect(page).toHaveURL(new RegExp(`/order-confirmation/${ORDER_NUMBER}\\?token=`));
+    await expect(page).toHaveURL(new RegExp(`/order-confirmation/${ORDER_NUMBER}#token=`));
     await expect(page.getByRole("heading", { level: 1, name: "Merci pour votre commande !" })).toBeVisible();
 
     expect(api.createdOrders).toHaveLength(1);
@@ -107,7 +107,16 @@ test.describe("ordering flow", () => {
     await page.getByRole("main").locator('input[type="email"]').fill("client@example.com");
     await page.getByRole("main").locator('button[type="submit"]').click();
 
-    await expect(page).toHaveURL(new RegExp(`/order-confirmation/${ORDER_NUMBER}\\?token=`));
+    await expect(page).toHaveURL(new RegExp(`/order-confirmation/${ORDER_NUMBER}#token=`));
+    await expect(page.getByText(ORDER_NUMBER).first()).toBeVisible();
+  });
+
+  test("an old ?token= link still opens, and the token leaves the address sent to servers", async ({ page }) => {
+    const read = page.waitForRequest((request) => request.url().endsWith(`/orders/number/${ORDER_NUMBER}`));
+    await page.goto(`/order-confirmation/${ORDER_NUMBER}?token=${ORDER_TOKEN}`);
+
+    expect((await read).headers()["x-tracking-token"]).toBe(ORDER_TOKEN);
+    await expect(page).toHaveURL(new RegExp(`/order-confirmation/${ORDER_NUMBER}#token=${ORDER_TOKEN}$`));
     await expect(page.getByText(ORDER_NUMBER).first()).toBeVisible();
   });
 });

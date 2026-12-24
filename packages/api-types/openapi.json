@@ -1972,12 +1972,11 @@
             }
           },
           {
-            "name": "token",
+            "name": "x-tracking-token",
             "required": true,
-            "in": "query",
+            "in": "header",
             "description": "Token de vérification (reçu par email)",
             "schema": {
-              "example": "a3f5d8c9e2b1...",
               "type": "string"
             }
           }
@@ -3187,9 +3186,9 @@
             }
           },
           {
-            "name": "token",
+            "name": "x-tracking-token",
             "required": true,
-            "in": "query",
+            "in": "header",
             "schema": {
               "type": "string"
             }
@@ -4147,9 +4146,7 @@
             "format": "email"
           },
           "password": {
-            "type": "string",
-            "minLength": 12,
-            "pattern": "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[\\W_]).+$"
+            "type": "string"
           },
           "name": {
             "type": "string",
@@ -4182,8 +4179,7 @@
             "format": "email"
           },
           "password": {
-            "type": "string",
-            "minLength": 6
+            "type": "string"
           },
           "name": {
             "type": "string",

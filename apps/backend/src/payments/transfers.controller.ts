@@ -1,5 +1,6 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
-import { ApiCreatedResponse, ApiNoContentResponse, ApiOkResponse } from '@nestjs/swagger';
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Post, Headers } from '@nestjs/common';
+import { TRACKING_TOKEN_HEADER } from '../common/tracking-token';
+import { ApiCreatedResponse, ApiHeader, ApiNoContentResponse, ApiOkResponse } from '@nestjs/swagger';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Public } from '../auth/decorators/public.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -15,8 +16,9 @@ export class OrderPaymentLinkController {
 
   @Public()
   @Get('payment')
+  @ApiHeader({ name: TRACKING_TOKEN_HEADER, required: true })
   @ApiOkResponse({ type: OrderPaymentInfoDto })
-  info(@Param('orderNumber') orderNumber: string, @Query('token') token: string): Promise<OrderPaymentInfoDto> {
+  info(@Param('orderNumber') orderNumber: string, @Headers(TRACKING_TOKEN_HEADER) token: string): Promise<OrderPaymentInfoDto> {
     return this.transfers.paymentInfo(orderNumber, token);
   }
 

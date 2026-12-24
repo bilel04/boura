@@ -6,6 +6,7 @@ import helmet from 'helmet';
 import { AdminCorsIoAdapter } from './common/adapters/admin-cors-io.adapter';
 import { GlobalExceptionFilter } from './common/global-exception.filter';
 import { setQueryParser } from './common/query-parser';
+import { TRACKING_TOKEN_HEADER } from './common/tracking-token';
 
 /** Tout ce qui façonne les requêtes et les réponses : partagé avec le test du contrat. */
 export function setupApp(app: NestExpressApplication, allowedOrigins: string[]): void {
@@ -24,7 +25,7 @@ export function setupApp(app: NestExpressApplication, allowedOrigins: string[]):
     origin: allowedOrigins,
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
+    allowedHeaders: ['Content-Type', 'Authorization', TRACKING_TOKEN_HEADER],
   });
 
   app.setGlobalPrefix('api');

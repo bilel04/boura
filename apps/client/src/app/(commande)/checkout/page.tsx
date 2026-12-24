@@ -32,6 +32,7 @@ import { format } from "date-fns/format";
 import { useDeliveryZones, getDeliveryPrice } from "@/hooks/use-delivery-zones";
 import { useSlots } from "@/hooks/use-slots";
 import { formatPrice } from "@/lib/format";
+import { trackingPath } from "@/lib/tracking-link";
 import { PageShell } from "@/components/ui/page-shell";
 import { Container } from "@/components/ui/container";
 
@@ -235,9 +236,7 @@ export default function CheckoutPage() {
     try {
       const order = await createOrderMutation.mutateAsync(orderData);
       clearCart();
-      router.push(
-        `/order-confirmation/${order.orderNumber}?token=${order.verificationToken}`,
-      );
+      router.push(trackingPath(order.orderNumber, order.verificationToken));
     } catch (error) {
       if (error instanceof ApiError) {
         // Un 409 peut aussi dire « créneau complet » : seul le prix demande une relecture

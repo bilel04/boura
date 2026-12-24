@@ -572,7 +572,7 @@ postgres('Confirmation sur PostgreSQL', () => {
         finalAmount: product.price,
         discountAmount: 0,
         items: [expect.objectContaining({ bouquetName: 'Composition', subtotal: product.price })],
-        secureUrl: `https://boura.tn/order-confirmation/${order.orderNumber}?token=${order.verificationToken}`,
+        secureUrl: `https://boura.tn/order-confirmation/${order.orderNumber}#token=${order.verificationToken}`,
       }),
       job.id,
     );

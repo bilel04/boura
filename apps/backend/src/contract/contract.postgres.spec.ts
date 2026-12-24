@@ -32,7 +32,7 @@ postgres('Contrat : réponses réelles sur PostgreSQL', () => {
   const verified = new Set<string>();
 
   async function call(method: string, route: string, options: {
-    params?: Record<string, string>; query?: string; body?: unknown; anonymous?: boolean; status?: number;
+    params?: Record<string, string>; query?: string; headers?: Record<string, string>; body?: unknown; anonymous?: boolean; status?: number;
   } = {}): Promise<Json> {
     const operation = document.paths['/api' + route]?.[method.toLowerCase()];
     expect([route, operation !== undefined]).toEqual([route, true]);
@@ -42,6 +42,7 @@ postgres('Contrat : réponses réelles sur PostgreSQL', () => {
       method,
       headers: {
         origin: ADMIN_URL,
+        ...options.headers,
         ...(cookie && !options.anonymous && { cookie }),
         ...(options.body !== undefined && { 'content-type': 'application/json' }),
       },
@@ -278,7 +279,7 @@ postgres('Contrat : réponses réelles sur PostgreSQL', () => {
       body: { token: prepaid.verificationToken, service: 'WESTERN_UNION', reference: '1234567890', senderName: 'Marie' },
     });
     await call('GET', '/orders/number/{orderNumber}/payment', {
-      anonymous: true, params: link, query: `?token=${prepaid.verificationToken}`,
+      anonymous: true, params: link, headers: { 'x-tracking-token': prepaid.verificationToken },
     });
     const [declared] = await call('GET', '/admin/orders/{orderId}/transfers', { params: { orderId: prepaid.id } });
     await call('POST', '/admin/orders/{orderId}/transfers/{transferId}/reject', {
@@ -355,7 +356,7 @@ postgres('Contrat : réponses réelles sur PostgreSQL', () => {
     }
     await call('GET', '/categories/{slug}', { params: { slug: category.slug } });
     await call('GET', '/orders/number/{orderNumber}', {
-      params: { orderNumber: online.orderNumber }, query: `?token=${online.verificationToken}`,
+      params: { orderNumber: online.orderNumber }, headers: { 'x-tracking-token': online.verificationToken },
     });
     await call('GET', '/orders/verify', {
       query: `?orderNumber=${online.orderNumber}&email=amal@boura.test`,

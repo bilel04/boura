@@ -5,7 +5,6 @@ import type { CreateOrderDTO, Order } from "./types";
 const ENDPOINTS = {
   ORDERS: "/orders",
   ORDER_BY_NUMBER: (orderNumber: string) => `/orders/number/${orderNumber}`,
-  ORDER_BY_NUMBER_WITH_TOKEN: (orderNumber: string, token: string) => `/orders/number/${orderNumber}?token=${token}`,
   VERIFY_ORDER: (orderNumber: string, email: string) => `/orders/verify?orderNumber=${orderNumber}&email=${email}`,
 };
 
@@ -39,7 +38,8 @@ export const ordersService = {
 
   async getOrderByNumberWithToken(orderNumber: string, token: string) {
     const response = await apiClient.get<Order>(
-      ENDPOINTS.ORDER_BY_NUMBER_WITH_TOKEN(orderNumber, token),
+      ENDPOINTS.ORDER_BY_NUMBER(orderNumber),
+      { headers: { "X-Tracking-Token": token } },
     );
     return response.data;
   },
