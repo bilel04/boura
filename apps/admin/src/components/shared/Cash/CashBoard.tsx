@@ -1,6 +1,7 @@
 "use client";
 
 import { Header } from "@/components/shared/Header/Header";
+import { EmptyState, ListSkeleton, LoadError } from "@/components/shared/LoadState";
 import { SHOP_LABELS, ShopSelect } from "@/components/shared/ShopSelect";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -218,7 +219,8 @@ export function CashBoard() {
   // L'écran reste ouvert : le journal suit le jour
   const today = shopDay.format(useNow());
   const [shop, setShop] = useCashShop();
-  const journal = useDailyPayments(today);
+  // Relu au même rythme que l'argent des livreurs : les deux se comparent
+  const journal = useDailyPayments(today, true, 30_000);
   const pending = useQuery({
     queryKey: pendingKey,
     queryFn: handoversService.pending,
@@ -247,18 +249,10 @@ export function CashBoard() {
             ))}
           </div>
         </dl>
-        {pending.isPending && <p role="status">Chargement…</p>}
-        {pending.isError && (
-          <div role="alert" className="space-y-2">
-            <p>Impossible de lire l’argent des livreurs.</p>
-            <Button type="button" className="min-h-11 rounded-full" onClick={() => pending.refetch()}>Réessayer</Button>
-          </div>
-        )}
-        {pending.data && !pending.data.length && (
-          <div className="rounded-xl border bg-card p-6 text-center">
-            <p className="font-semibold">Tout est rentré</p>
-            <p className="text-muted-foreground">Aucun livreur n’a d’argent à remettre.</p>
-          </div>
+        {pending.isPending && <ListSkeleton label="Chargement de la caisse" />}
+        {pending.isError && <LoadError title="Impossible de lire l’argent des livreurs" onRetry={() => void pending.refetch()} />}
+        {pending.data && !pending.isError && !pending.data.length && (
+          <EmptyState title="Tout est rentré" text="Aucun livreur n’a d’argent à remettre." />
         )}
         {!!pending.data?.length && (
           <>
@@ -270,13 +264,8 @@ export function CashBoard() {
             </div>
           </>
         )}
-        {journal.isError && (
-          <div role="alert" className="space-y-2">
-            <p>Impossible de charger le journal du jour.</p>
-            <Button type="button" className="min-h-11 rounded-full" onClick={() => journal.refetch()}>Réessayer</Button>
-          </div>
-        )}
-        {journal.data && <Journal data={journal.data} />}
+        {journal.isError && <LoadError title="Impossible de charger le journal du jour" onRetry={() => void journal.refetch()} />}
+        {journal.data && !journal.isError && <Journal data={journal.data} />}
       </main>
     </>
   );

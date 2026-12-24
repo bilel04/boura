@@ -104,17 +104,12 @@ export function useCourierQueue(userId: string, onAnswer: (action: CourierAction
             setUnreachable(true);
             break;
           }
+          // Ce qui suit part quand même : si une somme a été reçue, l'API doit
+          // l'apprendre pour prévenir la boutique, même après un départ refusé
           update((current) => ({
             ...current,
-            // Ce qui suivait sur le même arrêt n'a plus de sens ; ce qui était encaissé se dit
-            queue: current.queue.filter((item) => item.deliveryId !== deliveryId),
-            refusals: [
-              ...current.refusals,
-              ...current.queue
-                .filter((item) => item.deliveryId === deliveryId
-                  && (item.actionId === actionId || item.kind === "deliver"))
-                .map((item) => ({ id: item.actionId, message: refusalMessage(item, error as ApiError) })),
-            ],
+            queue: current.queue.filter((item) => item.actionId !== actionId),
+            refusals: [...current.refusals, { id: actionId, message: refusalMessage(action, error as ApiError) }],
           }));
           onAnswer(action);
         }

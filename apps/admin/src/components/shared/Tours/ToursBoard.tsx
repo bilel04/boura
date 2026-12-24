@@ -1,6 +1,7 @@
 "use client";
 
 import { Header } from "@/components/shared/Header/Header";
+import { EmptyState, ListSkeleton, LoadError } from "@/components/shared/LoadState";
 import { SHOP_LABELS, ShopSelect } from "@/components/shared/ShopSelect";
 import { Button } from "@/components/ui/button";
 import { useNow } from "@/hooks/useNow";
@@ -127,12 +128,7 @@ function SlotTour({ data, slot, draft, onDraft }: {
   }
 
   if (!orders.length) {
-    return (
-      <div className="rounded-xl border bg-card p-6 text-center">
-        <p className="font-semibold">Aucune livraison sur ce créneau</p>
-        <p className="text-muted-foreground">Choisissez un autre créneau ou un autre jour.</p>
-      </div>
-    );
+    return <EmptyState title="Aucune livraison sur ce créneau" text="Choisissez un autre créneau ou un autre jour." />;
   }
   const others = data.couriers.filter((item) => item.id !== courierId && stopsOf(item.id).length > 0);
 
@@ -285,14 +281,14 @@ export function ToursBoard() {
             Des choix faits sur un autre créneau, un autre jour ou une autre boutique ne sont pas enregistrés.
           </p>
         )}
-        {tours.isPending && <p role="status">Chargement…</p>}
+        {tours.isPending && <ListSkeleton label="Chargement des tournées" />}
         {tours.isError && (
-          <div role="alert" className="space-y-2">
-            <p>{data ? "La liste n’a pas pu être actualisée." : "Impossible de charger les tournées. Vérifiez votre connexion."}</p>
-            <Button type="button" className="min-h-11 rounded-full" onClick={() => tours.refetch()}>Réessayer</Button>
-          </div>
+          <LoadError title={data ? "La liste n’a pas pu être actualisée" : "Impossible de charger les tournées"}
+            onRetry={() => void tours.refetch()} />
         )}
-        {data && !slots.length && <p>Aucune livraison prévue à {SHOP_LABELS[shop]} ce jour-là.</p>}
+        {data && !tours.isError && !slots.length && (
+          <EmptyState title={`Aucune livraison à ${SHOP_LABELS[shop]}`} text="Choisissez une autre boutique ou un autre jour." />
+        )}
         {data && slot && (
           <>
             <div role="group" aria-label="Créneau" className="flex flex-wrap gap-2">

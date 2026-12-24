@@ -274,7 +274,7 @@ function Tour({ userId }: { readonly userId: string }) {
             <Button type="button" className="min-h-11 rounded-full" onClick={() => tour.refetch()}>Réessayer</Button>
           </div>
         )}
-        {tour.data && !stops.length && <p>Aucune livraison pour aujourd’hui.</p>}
+        {tour.data && !tour.isError && !stops.length && <p>Aucune livraison pour aujourd’hui.</p>}
 
         {stops.map((stop, index) => {
           const day = `${heading.format(new Date(`${stop.date}T12:00:00Z`))} · ${slotLabel(stop)}`;
