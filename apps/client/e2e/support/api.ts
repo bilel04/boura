@@ -117,8 +117,8 @@ export const FACETS: BouquetFacets = {
 };
 
 export const ZONES: DeliveryZone[] = [
-  { id: "z1", name: "Houmt Souk", price: 7, description: "Centre", isActive: true, createdAt: DATE },
-  { id: "z2", name: "Midoun", price: 10, description: "Est de l'île", isActive: true, createdAt: DATE },
+  { id: "z1", name: "Houmt Souk", price: 7, description: "Centre", shop: "MIDOUN", isActive: true, createdAt: DATE },
+  { id: "z2", name: "Midoun", price: 10, description: "Est de l'île", shop: "MIDOUN", isActive: true, createdAt: DATE },
 ];
 
 export const SLOT_ID = "5e3f6c1a-0000-4000-8000-000000000001";

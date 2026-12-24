@@ -7,7 +7,7 @@ import { DataSource } from 'typeorm';
 import { shopDay } from '../common/shop-day';
 import { addDays, weekdayOf } from '../slots/slot-rules';
 
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-argument */
+/* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-return */
 
 const url = process.env.BOURA_TEST_DATABASE_URL;
 const ADMIN_URL = 'http://admin.boura.test';

@@ -1,5 +1,6 @@
 "use client";
 
+import type { Shop } from "@/types";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -107,6 +108,8 @@ function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
   }, [step]);
   const [withDeposit, setWithDeposit] = useState(false);
   const [overbook, setOverbook] = useState(false);
+  // Sans choix : la boutique de la zone, sinon Midoun
+  const [pickedShop, setPickedShop] = useState<Shop>();
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("CASH");
   const [amount, setAmount] = useState("");
   const [paymentNotes, setPaymentNotes] = useState("");
@@ -140,6 +143,7 @@ function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
   const selectedZone = pickup
     ? undefined
     : zones.data?.find((zone) => zone.name === values.deliveryZone);
+  const shop: Shop = pickedShop ?? (values.deliveryType === "LIVRAISON" ? zones.data?.find((one) => one.name === values.deliveryZone)?.shop : undefined) ?? "MIDOUN";
 
   function selectDate(choice: (typeof dateChoices)[number]["value"]) {
     setDateChoice(choice);
@@ -195,6 +199,7 @@ function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
         deliveryZone: pickup ? undefined : values.deliveryZone,
         deliveryNotes: values.deliveryNotes || undefined,
         notes: values.notes || undefined,
+        shop,
         ...orderExtras(values, overbook),
       });
       savedId = order.id;
@@ -202,7 +207,7 @@ function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
       if (withDeposit && payment.success) {
         await deposit.mutateAsync({
           orderId: order.id,
-          dto: { ...payment.data, paymentMethod },
+          dto: { ...payment.data, paymentMethod, shop },
         });
       }
       toast.success(`Réservation ${order.orderNumber} créée`);
@@ -492,6 +497,8 @@ function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                         />
                       </Field>
                       <SlotPicker
+                        shop={shop}
+                        onShop={setPickedShop}
                         date={form.watch("deliveryDate")}
                         type={values.deliveryType}
                         value={form.watch("slotId") ?? ""}

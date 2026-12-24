@@ -1,3 +1,4 @@
+import type { Shop } from "@/types";
 import { orderPaymentsService, ordersService, refundsService, transfersService } from "@/services/orders";
 import type { ApplyDiscountDto, CreateDepositDto, CreateOrderPaymentDto, CreateRefundDto, Order, OrderPayment, Refund, Transfer } from "@/types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -104,10 +105,10 @@ export function useOrderTransfers(orderId: string, enabled: boolean) {
 /** Retirer ou refuser un mandat change la fiche, les reçus, les listes et le tableau de bord. */
 export function useHandleTransfer(orderId: string) {
   const queryClient = useQueryClient();
-  return useMutation<Transfer, Error, { transferId: string; amount?: number; reason?: string }>({
-    mutationFn: ({ transferId, amount, reason }) =>
+  return useMutation<Transfer, Error, { transferId: string; amount?: number; shop?: Shop; reason?: string }>({
+    mutationFn: ({ transferId, amount, shop, reason }) =>
       reason === undefined
-        ? transfersService.collect(orderId, transferId, amount ?? 0)
+        ? transfersService.collect(orderId, transferId, amount ?? 0, shop)
         : transfersService.reject(orderId, transferId, reason),
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ["transfers", orderId] });

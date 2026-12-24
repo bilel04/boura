@@ -35,7 +35,7 @@ async function checkDialogKeyboard(page, opener, name) {
   await expect(opener).toBeFocused();
 }
 const order = {
-  id: "pilot", orderNumber: "BR-TEST-1284", customerName: "Cliente Démo", customerPhone: "20000000",
+  shop: "MIDOUN", id: "pilot", orderNumber: "BR-TEST-1284", customerName: "Cliente Démo", customerPhone: "20000000",
   customerEmail: "client@example.test", orderSource: "PHONE", deliveryType: "MAGASIN",
   deliveryDate: "2026-12-12", createdAt: "2026-12-09T10:00:00Z", status: "CONFIRMED",
   paymentStatus: "PARTIAL", finalAmount: 185, totalAmount: 185, paidAmount: 80,
@@ -152,11 +152,12 @@ try {
   const journal = {
     date: "2026-12-09", totalCollected: 125.5, fullyPaid: 0, partiallyPaid: 125.5, totalOrders: 1,
     totalRefunded: 10, netCollected: 115.5, netCash: 70,
+    cashBoxes: [{ shop: "MIDOUN", cashIn: 80, refunded: 10, netCash: 70 }, { shop: "HOUMT_SOUK", cashIn: 0, refunded: 0, netCash: 0 }],
     refunds: [{ id: "refund", orderId: "pilot", orderNumber: order.orderNumber, customerName: order.customerName,
       amount: 10, reason: "Geste commercial", refundedAt: "2026-12-09T11:00:00Z", voidedAt: null }],
     orders: [{ ...order, paymentLabel: "Partiellement payé", paymentHistory: [
-      { id: "deposit", amount: 80, paidAt: "2026-12-09T09:00:00Z", paymentType: "DEPOSIT", paymentMethod: "CASH" },
-      { id: "card", amount: 45.5, paidAt: "2026-12-09T10:00:00Z", paymentType: "PAYMENT", paymentMethod: "CARD" },
+      { id: "deposit", amount: 80, paidAt: "2026-12-09T09:00:00Z", paymentType: "DEPOSIT", paymentMethod: "CASH", shop: "MIDOUN" },
+      { id: "card", amount: 45.5, paidAt: "2026-12-09T10:00:00Z", paymentType: "PAYMENT", paymentMethod: "CARD", shop: "MIDOUN" },
     ] }],
   };
   const category = { id: "2c09c5b1-e244-4aa5-a284-73e048666f13", name: "Anniversaire", slug: "anniversaire", isActive: true, bouquetCount: 2 };
@@ -458,7 +459,7 @@ try {
       if (rejectDeposit) return route.fulfill({ status: 409, json: { message: "Encaissement à vérifier" } });
       data = { id: "payment" };
     } else if (url.pathname.endsWith("/delivery-zones")) {
-      data = [{ id: "zone", name: "Houmt Souk", price: 5 }];
+      data = [{ id: "zone", name: "Houmt Souk", price: 5, shop: "HOUMT_SOUK" }];
     } else if (url.pathname.endsWith("/admin/orders")) {
       const applied = ["status", "paymentStatus", "deliveryDateFrom", "deliveryDateTo"].some(key => url.searchParams.has(key));
       if (applied) orderFilterRequests.push(Object.fromEntries(url.searchParams));
@@ -770,8 +771,8 @@ try {
     if (delivery) expect(drafts.at(-1).deliveryZone).toBe("Houmt Souk");
   }
   expect(deposits).toEqual([
-    { amount: 50.120, paymentMethod: "VIREMENT", notes: "Terminal comptoir" },
-    { amount: 50.120, paymentMethod: "CASH" },
+    { amount: 50.120, paymentMethod: "VIREMENT", notes: "Terminal comptoir", shop: "HOUMT_SOUK" },
+    { amount: 50.120, paymentMethod: "CASH", shop: "MIDOUN" },
   ]);
 
   await page.goto(origin + "/orders");

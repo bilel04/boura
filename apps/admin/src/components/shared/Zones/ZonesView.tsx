@@ -1,10 +1,11 @@
 "use client";
 
+import { ShopSelect } from "@/components/shared/ShopSelect";
 import { Header } from "@/components/shared/Header/Header";
 import { Button } from "@/components/ui/button";
 import { useCatalogMutation, useZones } from "@/queries/slots";
 import { zonesService } from "@/services/slots";
-import type { DeliveryZone } from "@/types";
+import type { DeliveryZone, Shop } from "@/types";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
@@ -14,8 +15,9 @@ function ZoneForm({ zone }: { readonly zone?: DeliveryZone }) {
   const [name, setName] = useState(zone?.name ?? "");
   const [price, setPrice] = useState(zone ? String(zone.price) : "");
   const [active, setActive] = useState(zone?.isActive ?? true);
+  const [shop, setShop] = useState<Shop>(zone?.shop ?? "MIDOUN");
   const save = useCatalogMutation(() => {
-    const dto = { name: name.trim(), price: Number(price), isActive: active };
+    const dto = { name: name.trim(), price: Number(price), isActive: active, shop };
     return zone ? zonesService.update(zone.id, dto) : zonesService.create(dto);
   });
 
@@ -37,7 +39,7 @@ function ZoneForm({ zone }: { readonly zone?: DeliveryZone }) {
     <form
       onSubmit={submit}
       aria-label={zone ? `Zone ${zone.name}` : "Nouvelle zone"}
-      className="grid items-end gap-3 rounded-2xl border bg-card p-4 sm:grid-cols-[minmax(0,1fr)_8rem_auto_auto]"
+      className="grid items-end gap-3 rounded-2xl border bg-card p-4 sm:grid-cols-[minmax(0,1fr)_8rem_10rem_auto_auto]"
     >
       <label className="grid gap-1.5 text-sm font-medium">
         {zone ? "Nom" : "Nouvelle zone"}
@@ -47,6 +49,7 @@ function ZoneForm({ zone }: { readonly zone?: DeliveryZone }) {
         Prix (TND)
         <input className={input} type="number" required min="0" step="0.001" value={price} onChange={(e) => setPrice(e.target.value)} />
       </label>
+      <ShopSelect label="Préparée à" value={shop} onChange={setShop} />
       <label className="flex min-h-11 items-center gap-2 text-sm">
         <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} />
         Proposée

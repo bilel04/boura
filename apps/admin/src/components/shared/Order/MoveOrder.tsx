@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { useCatalogMutation } from "@/queries/slots";
 import { orderKeys } from "@/queries/orders";
 import { slotsService } from "@/services/slots";
-import type { Order } from "@/types";
+import type { Order, Shop } from "@/types";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
@@ -18,6 +18,7 @@ export function MoveOrder({ order }: { readonly order: Order }) {
   const [date, setDate] = useState(order.deliveryDate?.slice(0, 10) ?? "");
   const [slotId, setSlotId] = useState(order.slotId ?? "");
   const [overbook, setOverbook] = useState(false);
+  const [shop, setShop] = useState<Shop>(order.shop);
   const queryClient = useQueryClient();
   const move = useCatalogMutation(() =>
     slotsService.reschedule(order.id, { deliveryDate: date, slotId, overbook: overbook || undefined }),
@@ -59,6 +60,8 @@ export function MoveOrder({ order }: { readonly order: Order }) {
         />
       </label>
       <SlotPicker
+        shop={shop}
+        onShop={setShop}
         date={date}
         type={order.deliveryType}
         value={slotId}

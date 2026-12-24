@@ -1,3 +1,4 @@
+import type { Shop } from "@/types";
 import { api } from "@/lib/api/axios";
 import type {
   ApplyDiscountDto,
@@ -178,8 +179,8 @@ export const transfersService = {
     const { data } = await api.get<Transfer[]>(`/admin/orders/${orderId}/transfers`);
     return data;
   },
-  async collect(orderId: string, transferId: string, amount: number): Promise<Transfer> {
-    const { data } = await api.post<Transfer>(`/admin/orders/${orderId}/transfers/${transferId}/collect`, { amount });
+  async collect(orderId: string, transferId: string, amount: number, shop?: Shop): Promise<Transfer> {
+    const { data } = await api.post<Transfer>(`/admin/orders/${orderId}/transfers/${transferId}/collect`, { amount, shop });
     return data;
   },
   async reject(orderId: string, transferId: string, reason: string): Promise<Transfer> {
