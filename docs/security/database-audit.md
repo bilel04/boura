@@ -1,0 +1,54 @@
+# Audit de la base PostgreSQL / Supabase
+
+Audit statique du code de `develop` et essais sur un PostgreSQL 16 local, en décembre 2026. **Aucun accès au projet Supabase ni au service Render** : leurs réglages réels restent à vérifier.
+
+> Ce document décrit des faiblesses qui restent ouvertes tant que les opérations du [runbook](deployment-runbook.md) ne sont pas faites. Le dépôt est public : appliquer en production dès que la branche est poussée.
+
+## Matrice des risques
+
+Certitude : **C** confirmé dans le code ou par essai, **H** hypothèse, **V** à vérifier dans un dashboard. Les lignes citées sont celles de `develop` avant correction.
+
+| Niv. | Constat | Fichier | Impact métier | Cert. | Correction | Conséquence de la correction |
+|---|---|---|---|---|---|---|
+| P0 | Aucune RLS sur les 23 tables | `migrations/` | Lecture ou effacement des clients et commandes par la Data API | C (code), V (exposition) | Migration `SecureTables` | Toute nouvelle table doit appeler `boura_secure_table` |
+| P0 | Certificat du serveur jamais vérifié | `typeorm.config.ts:34-39` | Interception des données et du mot de passe | C | `config/database-ssl.ts` | Démarrage refusé si la configuration est faible |
+| P0 | Aucune sauvegarde en plan Free ; aucune restauration essayée | `docs/mise-en-ligne.md` | Perte définitive des commandes | V (plan) | [Sauvegarde et restauration](backup-restore.md) | À planifier et surveiller |
+| P1 | Un seul compte pour l'API et les migrations | `render.yaml` | Une faille de l'API permet de détruire le schéma | C | `roles.sql`, `MIGRATION_DATABASE_URL` | Migrations lancées à part |
+| P1 | Droits par défaut de Supabase sur `public` | base | Table future exposée | H, V | `roles.sql` | Aucune |
+| P1 | `main` : ni `DB_SSL` ni migrations dans `render.yaml` | `render.yaml` de `main` | Connexion en clair si Render suit `main` sans réglage manuel | C (fichier), V (service) | Déployer la version corrigée | Vérifier la branche suivie par Render |
+| P1 | `sslmode` dans `DATABASE_URL` annule la vérification ; une adresse IP fait comparer le certificat à `localhost` | `pg` | Contournement silencieux | C (essais) | Refus au démarrage | Retirer ces paramètres de Render |
+| P2 | Jeton de suivi de commande en clair | `order.entity.ts` | Une fuite de la base donne accès aux commandes | C | Lot séparé | Les liens existants doivent rester valides |
+| P2 | `SUPABASE_ANON_KEY` configurée mais inutilisée | `supabase.config.ts` | Secret sans usage | C | La retirer de Render | Aucune |
+| P3 | Requêtes SQL journalisées en développement, paramètres compris | `typeorm.config.ts` | Données réelles dans un journal local | C | Ne pas copier de données de production en local | |
+
+## Protections déjà présentes
+
+- Sessions : jeton aléatoire haché en SHA-256, cookie `HttpOnly` et `SameSite=Strict`, contrôle d'origine.
+- Mots de passe hachés avec bcrypt ; colonnes sensibles exclues des réponses ; réponse publique d'une commande composée champ par champ.
+- Requêtes SQL paramétrées ; `synchronize: false`.
+- Journal des erreurs sans corps ni paramètres de requête ; configuration de production validée sans afficher de valeur.
+- Photos : type détecté sur le contenu, 5 Mo au plus, nom généré, écriture et suppression réservées à l'administrateur.
+- Effacement des destinataires et des expéditeurs de mandat après 90 jours ; purge des tâches terminées.
+
+## Corrections réalisées
+
+| Lot | Contenu |
+|---|---|
+| 1 | SSL strict (API, migrations, scripts), script d'audit en lecture seule |
+| 2 | Rôles à moindre privilège, RLS, droits des futurs objets |
+| 3 | Migrations sous leur propre compte, hors de l'API |
+| 4 | Sauvegarde chiffrée, restauration testée, documentation |
+
+Restent : protection du jeton de suivi, durées de conservation, revue des chemins de fichiers du stockage (lot 5).
+
+## À vérifier dans Supabase et Render
+
+Voir la [liste de contrôle](supabase-production-checklist.md). En premier : résultat de `audit-permissions.sql`, Data API, plan, politiques des buckets, branche et commande de démarrage de Render.
+
+## Risques résiduels
+
+- La RLS n'isole pas les clients entre eux : `boura_api` voit toutes les lignes. Les droits métier restent ceux de NestJS.
+- Une faille de l'API permet toujours de lire et modifier les données (pas le schéma).
+- La clé `SUPABASE_SERVICE_ROLE_KEY` donne tous les droits sur le stockage.
+- Le compte `postgres` et le dashboard contournent tout : les protéger par un mot de passe unique et la double authentification.
+- Les sauvegardes gardent les données effacées jusqu'à leur expiration.

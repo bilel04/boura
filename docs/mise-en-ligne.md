@@ -1,13 +1,14 @@
 # Mise en ligne (lot 1, T10)
 
 Guide d'exécution de la tâche T10 de [spec-lot1-mise-en-ligne.md](spec-lot1-mise-en-ligne.md).
+Sécurité de la base : suivre le [runbook](security/deployment-runbook.md).
 La commande en ligne reste fermée. Rien ici n'a encore été essayé chez les hébergeurs.
 
 ## 1. Comptes et réglages
 
 | Où | À faire |
 |---|---|
-| Supabase | Base de production et stockage des photos. Activer la sauvegarde automatique et **essayer une restauration**. |
+| Supabase | Base de production et stockage des photos. Le plan Free n'a **aucune sauvegarde** : voir [sauvegarde et restauration](security/backup-restore.md). |
 | Resend | Vérifier le domaine d'envoi (SPF, DKIM). |
 | Render | Service créé depuis `render.yaml`. |
 | Netlify | Deux sites sur le même dépôt (ci-dessous). |
