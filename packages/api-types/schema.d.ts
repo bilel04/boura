@@ -2278,6 +2278,14 @@ export interface components {
         };
         CreateWalkInOrderDto: {
             shop?: components["schemas"]["Shop"];
+            cashShop?: components["schemas"]["Shop"];
+            paymentAmount: number;
+            /** @enum {string} */
+            paymentStatus: "PENDING" | "PARTIAL" | "PAID" | "FAILED" | "REFUNDED" | "CANCELLED";
+            /** @enum {string} */
+            paymentMethod?: "CASH" | "CARD" | "VIREMENT" | "CHEQUE" | "WESTERN_UNION" | "MONEYGRAM";
+            discountAmount?: number;
+            paymentNotes?: string;
             customerName: string;
             /** Format: email */
             customerEmail?: string;
@@ -2301,13 +2309,6 @@ export interface components {
             /** @enum {string} */
             orderSource: "APP" | "PHONE" | "MAGASIN" | "FACEBOOK" | "INSTAGRAM";
             notes?: string;
-            paymentAmount: number;
-            /** @enum {string} */
-            paymentStatus: "PENDING" | "PARTIAL" | "PAID" | "FAILED" | "REFUNDED" | "CANCELLED";
-            /** @enum {string} */
-            paymentMethod?: "CASH" | "CARD" | "VIREMENT" | "CHEQUE" | "WESTERN_UNION" | "MONEYGRAM";
-            discountAmount?: number;
-            paymentNotes?: string;
         };
         ConfirmDraftWithItemsDto: {
             shop?: components["schemas"]["Shop"];

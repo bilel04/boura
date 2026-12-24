@@ -7277,6 +7277,46 @@
               }
             ]
           },
+          "cashShop": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Shop"
+              }
+            ]
+          },
+          "paymentAmount": {
+            "type": "number",
+            "minimum": 0
+          },
+          "paymentStatus": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "PARTIAL",
+              "PAID",
+              "FAILED",
+              "REFUNDED",
+              "CANCELLED"
+            ]
+          },
+          "paymentMethod": {
+            "type": "string",
+            "enum": [
+              "CASH",
+              "CARD",
+              "VIREMENT",
+              "CHEQUE",
+              "WESTERN_UNION",
+              "MONEYGRAM"
+            ]
+          },
+          "discountAmount": {
+            "type": "number",
+            "minimum": 0
+          },
+          "paymentNotes": {
+            "type": "string"
+          },
           "customerName": {
             "type": "string",
             "maxLength": 100
@@ -7353,49 +7393,16 @@
           },
           "notes": {
             "type": "string"
-          },
-          "paymentAmount": {
-            "type": "number",
-            "minimum": 0
-          },
-          "paymentStatus": {
-            "type": "string",
-            "enum": [
-              "PENDING",
-              "PARTIAL",
-              "PAID",
-              "FAILED",
-              "REFUNDED",
-              "CANCELLED"
-            ]
-          },
-          "paymentMethod": {
-            "type": "string",
-            "enum": [
-              "CASH",
-              "CARD",
-              "VIREMENT",
-              "CHEQUE",
-              "WESTERN_UNION",
-              "MONEYGRAM"
-            ]
-          },
-          "discountAmount": {
-            "type": "number",
-            "minimum": 0
-          },
-          "paymentNotes": {
-            "type": "string"
           }
         },
         "required": [
+          "paymentAmount",
+          "paymentStatus",
           "customerName",
           "customerPhone",
           "deliveryType",
           "deliveryDate",
-          "orderSource",
-          "paymentAmount",
-          "paymentStatus"
+          "orderSource"
         ]
       },
       "ConfirmDraftWithItemsDto": {

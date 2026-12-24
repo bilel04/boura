@@ -1,3 +1,5 @@
+import { ApiProperty } from '@nestjs/swagger';
+import { Shop } from '../../common/shop';
 import { IsEnum, IsNumber, IsOptional, IsString, Min } from 'class-validator';
 import { PaymentMethod } from '../entities/order-payment.entity';
 import { CreateDraftOrderDto } from './create-draft.dto';
@@ -23,4 +25,10 @@ export class CreateWalkInOrderDto extends CreateDraftOrderDto {
   @IsString()
   @IsOptional()
   paymentNotes?: string;
+
+  /** La caisse qui encaisse : la boutique qui vend, pas forcément celle qui prépare. */
+  @IsOptional()
+  @IsEnum(Shop)
+  @ApiProperty({ enum: Shop, enumName: 'Shop', required: false })
+  cashShop?: Shop;
 }

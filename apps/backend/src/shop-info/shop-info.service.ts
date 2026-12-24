@@ -1,3 +1,5 @@
+import { Shop } from '../common/shop';
+import { DeliverySlot } from '../slots/entities/delivery-slot.entity';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
@@ -52,6 +54,14 @@ export class ShopInfoService {
       if (!clean) await this.settingsRepository.delete({ key: rowKey });
       else await this.settingsRepository.upsert({ key: rowKey, value: clean }, ['key']);
     }
+    if (dto.houmtSoukActive === 'true') await this.activateHoumtSoukSlots();
     return this.get();
+  }
+
+  /** Activer la boutique active sa semaine type, sauf si quelqu'un a déjà choisi des créneaux. */
+  private async activateHoumtSoukSlots(): Promise<void> {
+    const { manager } = this.settingsRepository;
+    if (await manager.existsBy(DeliverySlot, { shop: Shop.HOUMT_SOUK, isActive: true })) return;
+    await manager.update(DeliverySlot, { shop: Shop.HOUMT_SOUK }, { isActive: true });
   }
 }

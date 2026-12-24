@@ -202,7 +202,7 @@ export class OrderEntryService {
       // ─── 1. Prix de livraison ────────────────────────────────────────────────
       const { price: deliveryPrice, shop: zoneShop } = await this.deliveryFor(manager, dto);
 
-      const slot = await this.bookForAdmin(manager, dto);
+      const slot = await this.bookForAdmin(manager, dto, dto.shop ?? zoneShop);
 
       // ─── 2. Créer la commande DRAFT ──────────────────────────────────────────
       // Pas de vérification stock — les items ne sont pas encore choisis
@@ -284,7 +284,7 @@ export class OrderEntryService {
       }
 
       const totalAmount = grossCents / 100;
-      const slot = await this.bookForAdmin(manager, dto);
+      const slot = await this.bookForAdmin(manager, dto, dto.shop ?? zoneShop);
 
       const order = manager.create(Order, {
         customerName: dto.customerName,
@@ -329,7 +329,7 @@ export class OrderEntryService {
         method: dto.paymentMethod,
         notes: dto.paymentNotes,
         createdBy: adminId,
-        shop: dto.shop ?? savedOrder.shop,
+        shop: dto.cashShop ?? savedOrder.shop,
       });
 
       // ─── 6. Alerte ─────────────────────────────────────────────────────────
@@ -447,7 +447,7 @@ export class OrderEntryService {
     });
   }
 
-  private bookForAdmin(manager: EntityManager, dto: CreateDraftOrderDto) {
+  private bookForAdmin(manager: EntityManager, dto: CreateDraftOrderDto, shop?: Shop) {
     if (!dto.slotId) return undefined;
     return this.slots.reserve(
       manager,
@@ -456,6 +456,8 @@ export class OrderEntryService {
         date: dto.deliveryDate.slice(0, 10),
         type: dto.deliveryType,
         quantity: quantityOf(dto.items ?? []),
+        // La boutique annoncée et celle du créneau doivent concorder
+        shop,
       },
       { web: false, overbook: dto.overbook },
     );

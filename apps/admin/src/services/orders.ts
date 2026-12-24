@@ -135,8 +135,9 @@ export const dailyPaymentsService = {
 
 export const deliveryZonesService = {
   getAll: async (): Promise<DeliveryZone[]> => {
-    const { data } = await api.get<DeliveryZone[]>("/delivery-zones");
-    return data;
+    // Liste admin : les zones d'une boutique pas encore ouverte au public en font partie
+    const { data } = await api.get<DeliveryZone[]>("/admin/delivery-zones");
+    return data.filter((zone) => zone.isActive);
   },
 };
 

@@ -125,6 +125,6 @@ Pour une installation qui tournait avec les jetons :
 
 ## Deux boutiques (lot 3, C13)
 
-- La migration rattache l'existant à Midoun et copie la semaine type pour Houmt Souk.
-- Pour ouvrir Houmt Souk : dans les réglages, saisir l'adresse et le téléphone, cocher « Proposer la boutique de Houmt Souk », puis rattacher ses zones dans « Zones de livraison » et vérifier ses créneaux.
+- La migration rattache l'existant à Midoun et copie la semaine type pour Houmt Souk, inactive : activer la boutique active ces créneaux (sauf si vous en avez déjà activé vous-même).
+- Pour ouvrir Houmt Souk : dans les réglages, saisir l'adresse et le téléphone, cocher « Proposer la boutique de Houmt Souk » et enregistrer, puis rattacher ses zones dans « Zones de livraison » et vérifier ses créneaux.
 - Le choix de la boutique de retrait sur le site arrive avec C5 : d'ici là, un retrait commandé en ligne se fait à Midoun.

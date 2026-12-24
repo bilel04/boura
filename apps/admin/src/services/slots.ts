@@ -13,7 +13,7 @@ export const slotsService = {
   /** Sans boutique, les deux ferment. */
   closeDay: async ({ date, shop }: { date: string; shop?: Shop }) =>
     (await api.post<ClosedDay>("/admin/slots/closures", { date, shop })).data,
-  reopenDay: async ({ date, shop }: { date: string; shop: Shop }) => {
+  reopenDay: async ({ date, shop }: { date: string; shop?: Shop }) => {
     await api.delete(`/admin/slots/closures/${date}`, { params: { shop } });
   },
   reschedule: async (orderId: string, dto: RescheduleOrderDto) =>

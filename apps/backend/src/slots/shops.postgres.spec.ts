@@ -124,6 +124,10 @@ const PASSWORD = 'Motdepasse-1!';
 
     expect((await draft(midoun)).status).toBe(409);
     expect((await draft(houmtSouk)).status).toBe(201);
+    // Le site, lui aussi, garde les créneaux de l'autre boutique
+    await openHoumtSouk();
+    expect(await publicSlots('type=MAGASIN&shop=HOUMT_SOUK')).toEqual([houmtSouk]);
+    expect(await publicSlots('type=MAGASIN')).toEqual([]);
     await call('DELETE', `/admin/slots/closures/${day}?shop=MIDOUN`);
     expect((await draft(midoun)).status).toBe(201);
   });
@@ -154,6 +158,42 @@ const PASSWORD = 'Motdepasse-1!';
     expect(moved.body.shop).toBe('MIDOUN');
     const [calendar] = (await call('GET', `/admin/slots/calendar?from=${day}&to=${day}&shop=HOUMT_SOUK`)).body;
     expect(calendar.slots[0].taken).toBe(0);
+  });
+
+  it('refuse un créneau d’une autre boutique que celle annoncée', async () => {
+    await call('POST', '/delivery-zones', { name: 'Port', price: 8, shop: 'HOUMT_SOUK' });
+    const delivery = { deliveryType: 'LIVRAISON', deliveryZone: 'Port' };
+
+    expect((await draft(midoun, delivery)).status).toBe(400);
+    expect((await draft(midoun, { shop: 'HOUMT_SOUK' })).status).toBe(400);
+    expect((await draft(midoun, { ...delivery, shop: 'MIDOUN' })).body.shop).toBe('MIDOUN');
+  });
+
+  it('active la semaine type de Houmt Souk avec la boutique, sans revenir sur un choix', async () => {
+    const active = async () =>
+      (await db.query(`SELECT is_active FROM delivery_slots WHERE shop = 'HOUMT_SOUK' ORDER BY start_time`))
+        .map((row: any) => row.is_active);
+    await db.query(`UPDATE delivery_slots SET is_active = false WHERE shop = 'HOUMT_SOUK'`);
+
+    await openHoumtSouk();
+    expect(await active()).toEqual([true]);
+
+    await slot('HOUMT_SOUK', '14:00', '16:00');
+    await db.query(`UPDATE delivery_slots SET is_active = false WHERE id = $1`, [houmtSouk]);
+    await openHoumtSouk();
+    expect(await active()).toEqual([false, true]);
+  });
+
+  it('signale un remboursement renvoyé vers une autre caisse', async () => {
+    const order = (await draft(midoun)).body;
+    await call('POST', `/admin/orders/${order.id}/payments/deposit`, { amount: 30 });
+    await db.query(`UPDATE orders SET status = 'CANCELLED' WHERE id = $1`, [order.id]);
+    const refund = { amount: 10, reason: 'Geste', requestId: randomUUID() };
+    const send = (shop: string) => call('POST', `/admin/orders/${order.id}/refunds`, { ...refund, shop });
+
+    expect((await send('MIDOUN')).status).toBe(201);
+    expect((await send('MIDOUN')).status).toBe(201);
+    expect((await send('HOUMT_SOUK')).status).toBe(409);
   });
 
   it('tient une caisse par boutique, remboursement depuis l’autre compris', async () => {

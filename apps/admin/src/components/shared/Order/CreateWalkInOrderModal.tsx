@@ -1,5 +1,7 @@
 "use client";
 
+import { ShopSelect } from "@/components/shared/ShopSelect";
+import { useCashShop } from "@/hooks/useCashShop";
 import type { Shop } from "@/types";
 import { Button } from "@/components/ui/button";
 import {
@@ -122,7 +124,8 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
   const submitting = useRef(false);
   const [overbook, setOverbook] = useState(false);
   // Sans choix : la boutique de la zone, sinon Midoun
-  const [pickedShop, setPickedShop] = useState<Shop>();
+  const [picked, setPicked] = useState<{ place: string; shop: Shop }>();
+  const [cashShop, setCashShop] = useCashShop();
   const { mutateAsync, isPending } = useCreateWalkInOrder();
   const zones = useDeliveryZones();
   const today = formatDate(new Date(), "yyyy-MM-dd");
@@ -152,7 +155,8 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
   const zone = isDelivery
     ? zones.data?.find((zone) => zone.name === order.deliveryZone)
     : undefined;
-  const shop: Shop = pickedShop ?? zone?.shop ?? "MIDOUN";
+  const place = order.deliveryType === "LIVRAISON" ? `LIVRAISON ${order.deliveryZone}` : "MAGASIN";
+  const shop: Shop = picked?.place === place ? picked.shop : (zone?.shop ?? "MIDOUN");
   // Les montants de la caisse sont persistés avec deux décimales.
   const subtotal = items.reduce(
     (sum, item) => sum + Math.round(item.quantity * item.unitPrice * 100),
@@ -263,6 +267,7 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
         paymentAmount: received / 100,
         paymentStatus: savedStatus,
         paymentMethod: received > 0 ? method : undefined,
+        cashShop: received > 0 ? cashShop : undefined,
         paymentNotes:
           received > 0 ? paymentNotes.trim() || undefined : undefined,
       });
@@ -564,7 +569,7 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                         </Field>
                         <SlotPicker
                           shop={shop}
-                          onShop={setPickedShop}
+                          onShop={(next) => setPicked({ place, shop: next })}
                           date={orderForm.watch("deliveryDate")}
                           type={order.deliveryType}
                           value={orderForm.watch("slotId") ?? ""}
@@ -623,6 +628,7 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                                   />
                                 </Field>
                               )}
+                              <ShopSelect label="Caisse qui encaisse" value={cashShop} onChange={setCashShop} />
                               <Field label="Moyen de paiement">
                                 <select
                                   className={inputClass}

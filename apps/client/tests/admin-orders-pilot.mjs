@@ -459,7 +459,7 @@ try {
       if (rejectDeposit) return route.fulfill({ status: 409, json: { message: "Encaissement à vérifier" } });
       data = { id: "payment" };
     } else if (url.pathname.endsWith("/delivery-zones")) {
-      data = [{ id: "zone", name: "Houmt Souk", price: 5, shop: "HOUMT_SOUK" }];
+      data = [{ id: "zone", name: "Houmt Souk", price: 5, shop: "HOUMT_SOUK", isActive: true }];
     } else if (url.pathname.endsWith("/admin/orders")) {
       const applied = ["status", "paymentStatus", "deliveryDateFrom", "deliveryDateTo"].some(key => url.searchParams.has(key));
       if (applied) orderFilterRequests.push(Object.fromEntries(url.searchParams));
@@ -771,7 +771,7 @@ try {
     if (delivery) expect(drafts.at(-1).deliveryZone).toBe("Houmt Souk");
   }
   expect(deposits).toEqual([
-    { amount: 50.120, paymentMethod: "VIREMENT", notes: "Terminal comptoir", shop: "HOUMT_SOUK" },
+    { amount: 50.120, paymentMethod: "VIREMENT", notes: "Terminal comptoir", shop: "MIDOUN" },
     { amount: 50.120, paymentMethod: "CASH", shop: "MIDOUN" },
   ]);
 

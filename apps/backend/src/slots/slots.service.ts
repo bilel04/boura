@@ -360,7 +360,7 @@ export class SlotsService {
     const [slots, exceptions, closedDates, taken] = await Promise.all([
       manager.find(DeliverySlot, { where: { shop }, order: { startTime: 'ASC' } }),
       manager.createQueryBuilder(SlotDay, 'day').where('day.date BETWEEN :from AND :to', { from, to }).getMany(),
-      manager.findBy(ClosedDate, { date: Between(from, to) }),
+      manager.findBy(ClosedDate, { date: Between(from, to), shop }),
       this.takenPlaces(manager, from, to),
     ]);
     const closedSet = new Set(closedDates.map(({ date }) => date));

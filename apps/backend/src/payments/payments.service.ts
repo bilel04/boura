@@ -307,6 +307,11 @@ export class PaymentsService {
         if (existing.orderId !== orderId || cents(existing.amount) !== cents(dto.amount)) {
           throw new ConflictException('Cette saisie a déjà servi à un autre remboursement');
         }
+        if (dto.shop && existing.shop !== dto.shop) {
+          throw new ConflictException(
+            `Ce remboursement est déjà enregistré sur la caisse ${existing.shop === Shop.MIDOUN ? 'de Midoun' : 'de Houmt Souk'}`,
+          );
+        }
         return existing;
       }
       if (order.status !== OrderStatus.DELIVERED && order.status !== OrderStatus.CANCELLED) {

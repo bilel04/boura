@@ -147,7 +147,7 @@ function Exceptions({ shop }: { readonly shop: Shop }) {
           variant="link"
           className="min-h-11"
           disabled={!date || reopen.isPending}
-          onClick={() => reopen.mutateAsync({ date, shop }).then(() => setClosed(undefined), failed)}
+          onClick={() => reopen.mutateAsync({ date, shop: both ? undefined : shop }).then(() => setClosed(undefined), failed)}
         >
           Rouvrir
         </Button>
