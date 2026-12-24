@@ -37,7 +37,7 @@ Ne sont pas sauvegardés : les mots de passe des rôles, les réglages du dashbo
 
 ## Essayer une restauration
 
-Dans une base **vide** et isolée (PostgreSQL local), jamais dans la production :
+Dans une base **vide** et isolée (PostgreSQL local), jamais dans la production. Prendre un serveur d'une version au moins égale à celle de la base sauvegardée (voir l'audit), et un `psql` au moins aussi récent que le `pg_dump` qui a fait la sauvegarde :
 
 ```bash
 createdb boura_restauration

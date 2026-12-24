@@ -28,7 +28,11 @@ schema=$(cat "${dump%.sql.gz.gpg}.schema-extension")
 
 sql -f "$root/scripts/security/roles.sql" > /dev/null
 sql -c "CREATE SCHEMA IF NOT EXISTS $schema" -c "CREATE EXTENSION IF NOT EXISTS \"uuid-ossp\" WITH SCHEMA $schema"
-gpg --quiet --decrypt "$dump" | gunzip | sed '/^CREATE SCHEMA public;$/d' | sql --single-transaction -f - > /dev/null
+# Deux lignes écartées : le schéma existe déjà, et pg_dump 17 ou plus récent écrit
+# un réglage (à sa valeur par défaut) qu'un serveur 16 ne connaît pas
+gpg --quiet --decrypt "$dump" | gunzip \
+  | sed -e '/^CREATE SCHEMA public;$/d' -e '1,40{/^SET transaction_timeout = 0;$/d;}' \
+  | sql --single-transaction -f - > /dev/null
 sql -f "$root/scripts/security/roles.sql" > /dev/null
 
 echo "Lignes par table :"
