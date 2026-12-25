@@ -1,6 +1,7 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
+import { LoadErrorScreen } from "@/components/shared/LoadError/LoadErrorScreen";
+import { useLoadFailure } from "@/components/shared/LoadError/useLoadFailure";
 import { type CurrentUser, useCurrentUser } from "@/lib/session";
 import { homeFor } from "@/lib/home";
 import { LoaderCircle } from "lucide-react";
@@ -26,8 +27,10 @@ function redirectFor(user: CurrentUser | null, pathname: string): string | null 
 export function SessionGate({ children }: { readonly children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { data: user, isPending, isError, refetch } = useCurrentUser();
-  const target = isPending || isError ? null : redirectFor(user, pathname);
+  const query = useCurrentUser();
+  const { data: user, isPending, isError } = query;
+  const failure = useLoadFailure(query);
+  const target = failure || isPending || isError ? null : redirectFor(user, pathname);
 
   useEffect(() => {
     if (target) router.replace(target);
@@ -36,16 +39,7 @@ export function SessionGate({ children }: { readonly children: React.ReactNode }
   // La connexion s'affiche sans attendre, même quand l'API tarde à répondre
   if (pathname.startsWith("/login") && !target) return children;
 
-  if (isError) {
-    return (
-      <div role="alert" className="mx-auto grid max-w-sm gap-3 p-6 text-center">
-        <p>Le serveur ne répond pas.</p>
-        <Button type="button" className="min-h-11 rounded-full" onClick={() => refetch()}>
-          Réessayer
-        </Button>
-      </div>
-    );
-  }
+  if (failure) return <LoadErrorScreen {...failure} />;
   if (isPending || target) {
     return (
       <div role="status" className="grid min-h-screen w-full place-items-center">
