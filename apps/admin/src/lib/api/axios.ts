@@ -8,6 +8,7 @@ export interface ApiErrorResponse {
   message: string | string[];
   error: string;
   details?: unknown;
+  requestId?: string;
 }
 
 export class ApiError extends Error {
@@ -16,6 +17,8 @@ export class ApiError extends Error {
     public messages: string[],
     public error: string,
     public path?: string,
+    /** Retrouve l'erreur dans les journaux de l'API. */
+    public requestId?: string,
   ) {
     super(Array.isArray(messages) ? messages.join(", ") : messages[0]);
     this.name = "ApiError";
@@ -52,7 +55,7 @@ api.interceptors.response.use(
       });
     }
 
-    const apiError = new ApiError(status, messages, data.error, data.path);
+    const apiError = new ApiError(status, messages, data.error, data.path, data.requestId);
 
     switch (status) {
       // Session close ou expirée : retour à la connexion, mémoire vidée. La
