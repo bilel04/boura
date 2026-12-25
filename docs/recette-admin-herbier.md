@@ -16,6 +16,16 @@ Utiliser une base de test avec 12 roses et un bouquet de trois roses, vendu 25,0
 | Acompte refusé après création | Ouvrir la fiche depuis le message d’erreur et vérifier le journal avant de retenter l’encaissement. La réservation existe déjà. |
 | Séparation des rôles | Rejouer l’accès direct à `/settings` en FLEURISTE. La page affiche « Accès réservé ». Les opérations admin du tableau ci-dessous répondent 403. |
 
+## Unités, magasins et paiements
+
+| Étape | Résultat attendu |
+|---|---|
+| Produits, « Unités » | Ajouter « Rouleau », puis le retirer. Une unité utilisée par un produit, ou la dernière, est refusée avec un message. |
+| Champ numérique à 0 | Taper 5 donne 5. Ajouter un 0 devant 5, puis un point, donne 0.5. |
+| Nouveau bouquet, composition | Un produit déjà choisi affiche « Ajouté ». Le prix de vente se saisit ; vide, il est calculé. |
+| Commandes | Chaque magasin a sa couleur de ligne et le filtre « Magasin » ne montre que le sien. |
+| Encaissement par mandat poste, puis par D17 | Le mandat poste entre dans la caisse et dans ses lignes, pas D17. |
+
 ## Accès vérifiés par la CI
 
 | Opération | Sans session | FLEURISTE | ADMIN |
