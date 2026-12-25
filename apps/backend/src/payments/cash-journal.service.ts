@@ -14,7 +14,7 @@ import { toHandoverDto } from './handovers.service';
 import { DailyPaymentItemDto, DailyPaymentsSummaryDto } from './dto/daily-payment.dto';
 
 /** Ce qui a été encaissé un jour donné, à l'heure de la boutique. Lecture seule. */
-const CASH_METHODS = [PaymentMethod.CASH, PaymentMethod.WESTERN_UNION, PaymentMethod.MONEYGRAM];
+const CASH_METHODS = [PaymentMethod.CASH, PaymentMethod.WESTERN_UNION, PaymentMethod.MONEYGRAM, PaymentMethod.MANDAT_POSTE];
 
 @Injectable()
 export class CashJournalService {

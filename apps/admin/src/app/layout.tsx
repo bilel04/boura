@@ -20,6 +20,8 @@ const playfair = Playfair_Display({
 export const metadata: Metadata = {
   title: "Boura Admin",
   description: "Administration Boura - Gestion fleuriste",
+  // Le back-office n'a rien à faire dans les résultats de recherche
+  robots: { index: false, follow: false },
 };
 
 export default async function RootLayout({

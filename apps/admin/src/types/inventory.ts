@@ -15,7 +15,8 @@ export type SortOrder = "ASC" | "DESC";
 
 export type StockOperation = Schemas["UpdateStockDto"]["operation"];
 
-export type UnitType = "TIGE" | "BOUQUET" | "PIECE" | "PAPIER";
+/** La liste des unités est paramétrable : voir `useUnits`. */
+export type UnitType = string;
 
 export type InventoryItem = Schemas["ProductDto"];
 export type PaginatedInventory = Schemas["PaginatedProductsDto"];
@@ -65,13 +66,14 @@ export function countActiveFilters(filters: InventoryFilters): number {
   return count;
 }
 
-export const INVENTORY_UNITS = { TIGE: "Tige", BOUQUET: "Bouquet", PAPIER: "Papier", PIECE: "Pièce" } as const;
+// Libellés des unités d'origine ; une unité ajoutée s'affiche telle quelle
+export const INVENTORY_UNITS: Record<string, string> = { TIGE: "Tige", BOUQUET: "Bouquet", PAPIER: "Papier", PIECE: "Pièce" };
 
 export function inventoryUnitLabel(unit: InventoryItem["unit"]) {
   if (unit === "piece") return INVENTORY_UNITS.PIECE;
   if (unit === "stem") return INVENTORY_UNITS.TIGE;
   if (unit === "bunch") return INVENTORY_UNITS.BOUQUET;
-  return INVENTORY_UNITS[unit as UnitType] ?? unit;
+  return INVENTORY_UNITS[unit] ?? unit;
 }
 
 export type StockMovement = Schemas["StockMovementDto"];

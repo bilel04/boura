@@ -140,6 +140,9 @@ postgres('Contrat : réponses réelles sur PostgreSQL', () => {
     await call('PATCH', '/admin/users/{id}', { params: { id: user.id }, body: { name: 'Fleuriste 2' } });
 
     // ── Catalogue ──
+    await call('GET', '/admin/products/units');
+    await call('POST', '/admin/products/units', { body: { name: 'Mètre' } });
+    await call('DELETE', '/admin/products/units/{unit}', { params: { unit: 'M%C3%A8tre' } });
     const category = await call('POST', '/admin/categories', {
       body: { name: 'Anniversaire', description: 'Pour un anniversaire' },
     });

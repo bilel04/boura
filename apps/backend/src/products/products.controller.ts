@@ -14,6 +14,7 @@ import { ProductsService, PaginatedProducts } from './products.service';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { UpdateStockDto } from './dto/update-stock.dto';
+import { CreateUnitDto } from './dto/unit.dto';
 import { QueryProductsDto } from './dto/query-products.dto';
 import { Product } from './entities/product.entity';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -33,6 +34,24 @@ import { PaginatedProductsDto, ProductDto, StockMovementDto } from './dto/produc
 @Roles(Role.ADMIN)
 export class ProductsAdminController {
   constructor(private readonly productsService: ProductsService) {}
+
+  @Get('units')
+  @ApiOkResponse({ type: [String] })
+  async listUnits(): Promise<string[]> {
+    return this.productsService.listUnits();
+  }
+
+  @Post('units')
+  @ApiCreatedResponse({ type: [String] })
+  async addUnit(@Body() dto: CreateUnitDto): Promise<string[]> {
+    return this.productsService.addUnit(dto.name);
+  }
+
+  @Delete('units/:unit')
+  @ApiOkResponse({ type: [String] })
+  async removeUnit(@Param('unit') unit: string): Promise<string[]> {
+    return this.productsService.removeUnit(unit);
+  }
 
   @Get()
   @ApiOkResponse({

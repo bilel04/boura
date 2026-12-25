@@ -332,7 +332,7 @@ describe('BouquetsService — SQL de findAllPaginated', () => {
       expect(captured.sql).toContain("o.status IN ('CONFIRMED', 'PREPARING', 'READY', 'DELIVERED')");
       expect(captured.sql).not.toContain("'DRAFT'");
       expect(captured.sql).not.toContain("'CANCELLED'");
-      expect(captured.sql).toContain('WHERE oi.bouquet_id = bouquet.id');
+      expect(captured.sql).toContain('WHERE oi.bouquet_id = bouquet.id::text');
 
       const since = captured.parameters.find((value) => value instanceof Date) as Date;
       const days = (Date.now() - since.getTime()) / (24 * 60 * 60 * 1000);

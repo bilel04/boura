@@ -197,3 +197,11 @@ Pour une installation qui tournait avec les jetons :
 - La migration rattache l'existant à Midoun et copie la semaine type pour Houmt Souk, inactive : activer la boutique active ces créneaux (sauf si vous en avez déjà activé vous-même).
 - Pour ouvrir Houmt Souk : dans les réglages, saisir l'adresse et le téléphone, cocher « Proposer la boutique de Houmt Souk » et enregistrer, puis rattacher ses zones dans « Zones de livraison » et vérifier ses créneaux.
 - Le choix de la boutique de retrait sur le site arrive avec C5 : d'ici là, un retrait commandé en ligne se fait à Midoun.
+
+## Unités, magasins et paiements de l'admin (décembre 2026)
+
+- Aucune migration. Déployer l'API puis l'admin à la suite : le nouvel admin appelle `/admin/products/units` et envoie le filtre `shop`, l'ancienne API les refuse.
+- La liste des unités est gardée dans la table `settings` (clé `catalog.units`). Sans modification : tige, bouquet, pièce, papier.
+- Nouveaux moyens d'encaissement dans l'admin : D17 et mandat poste. Le mandat poste compte comme des **espèces** dans la caisse, comme Western Union et MoneyGram ; D17 n'y compte pas. **Prévenir la boutique.** Le choix proposé à l'acheteur sur le site ne change pas.
+- L'admin demande à ne pas être indexé. S'il apparaît déjà dans Google, demander son retrait dans la Search Console.
+- Le tri par popularité ne répond plus en erreur 500 : déployer l'API suffit.

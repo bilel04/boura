@@ -1,6 +1,7 @@
 "use client";
 
 import { useDebounce } from "@/hooks/useDebounce";
+import { inventoryUnitLabel } from "@/types/inventory";
 import { formatPrice } from "@/lib/format";
 import { useCategories } from "@/queries/categories";
 import { Button } from "@/components/ui/button";
@@ -201,7 +202,7 @@ function ProductAutocomplete({
                     {product.name}
                   </p>
                   <p className="text-xs text-primary font-medium">
-                    {formatPrice(product.price)} / {product.unit}
+                    {formatPrice(product.price)} / {inventoryUnitLabel(product.unit)}
                   </p>
                 </div>
                 <span className="shrink-0 rounded-full border border-primary px-2.5 py-1 text-xs font-medium text-primary">

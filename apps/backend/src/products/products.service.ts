@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, EntityManager, Repository } from 'typeorm';
 import { CreateProductDto } from './dto/create-product.dto';
 import { QueryProductsDto } from './dto/query-products.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
@@ -31,6 +31,8 @@ const SORT_COLUMN_WHITELIST: Record<string, string> = {
   created_at: 'product.createdAt',
 };
 import { StockService } from '../stock/stock.service';
+import { Setting } from '../settings/entities/setting.entity';
+import { parseUnits, serializeUnits, unitKey, UNITS_KEY } from './units';
 
 @Injectable()
 export class ProductsService {
@@ -87,8 +89,14 @@ export class ProductsService {
     }
 
     if (unit) {
-      const aliases = { TIGE: 'STEM', BOUQUET: 'BUNCH', PIECE: 'PIECE', PAPIER: 'PAPIER' };
-      queryBuilder.andWhere('UPPER(product.unit) IN (:...units)', { units: [...new Set([unit, aliases[unit]])] });
+      // Anciens noms anglais encore possibles sur de vieux produits
+      const aliases: Record<string, string> = { TIGE: 'STEM', BOUQUET: 'BUNCH' };
+      const name = unit.toUpperCase();
+      // La casse est ramenée par la base des deux côtés : JS et PostgreSQL ne traitent pas les accents pareil
+      queryBuilder.andWhere('UPPER(product.unit) IN (UPPER(:unit), UPPER(:alias))', {
+        unit,
+        alias: aliases[name] ?? unit,
+      });
     }
     if (stockStatus === 'out_of_stock') {
       queryBuilder.andWhere('product.stock_quantity = 0');
@@ -143,12 +151,56 @@ export class ProductsService {
     return product;
   }
 
+  async listUnits(manager: EntityManager = this.dataSource.manager): Promise<string[]> {
+    const row = await manager.getRepository(Setting).findOneBy({ key: UNITS_KEY });
+    return parseUnits(row?.value);
+  }
+
+  async addUnit(name: string): Promise<string[]> {
+    return this.editUnits((units) => {
+      if (units.some((unit) => unitKey(unit) === unitKey(name))) {
+        throw new BadRequestException('Cette unité existe déjà');
+      }
+      return [...units, name];
+    });
+  }
+
+  async removeUnit(name: string): Promise<string[]> {
+    return this.editUnits(async (units, manager) => {
+      if (!units.includes(name)) throw new NotFoundException('Unité introuvable');
+      if (units.length === 1) throw new BadRequestException('Gardez au moins une unité');
+      const used = await manager.count(Product, { where: { unit: name } });
+      if (used > 0) {
+        throw new BadRequestException(`Impossible de retirer cette unité : ${used} produit(s) l’utilisent`);
+      }
+      return units.filter((unit) => unit !== name);
+    });
+  }
+
+  /** La liste tient sur une ligne : le verrou évite que deux modifications s'écrasent. */
+  private async editUnits(
+    change: (units: string[], manager: EntityManager) => string[] | Promise<string[]>,
+  ): Promise<string[]> {
+    return this.dataSource.transaction(async (manager) => {
+      await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [UNITS_KEY]);
+      const units = await change(await this.listUnits(manager), manager);
+      await manager.getRepository(Setting).upsert({ key: UNITS_KEY, value: serializeUnits(units) }, ['key']);
+      return units;
+    });
+  }
+
+  private async checkUnit(unit: string): Promise<void> {
+    if (!(await this.listUnits()).includes(unit)) throw new BadRequestException('Unité inconnue');
+  }
+
   async create(createProductDto: CreateProductDto): Promise<Product> {
+    if (createProductDto.unit) await this.checkUnit(createProductDto.unit);
+    const unit = createProductDto.unit ?? (await this.listUnits())[0];
     if ((createProductDto.stockQuantity ?? 0) > createProductDto.maxStock) {
       throw new BadRequestException('Le stock initial dépasse le stock maximum');
     }
     return this.productsRepository.manager.transaction(async manager => {
-      const product = manager.create(Product, { ...createProductDto, description: createProductDto.description ?? '' });
+      const product = manager.create(Product, { ...createProductDto, unit, description: createProductDto.description ?? '' });
       const saved = await manager.save(product);
 
       await this.stock.recordInitialStock(manager, saved);
@@ -161,7 +213,8 @@ export class ProductsService {
     id: string,
     updateProductDto: UpdateProductDto,
   ): Promise<Product> {
-    await this.findOne(id); // Vérifier existence
+    const current = await this.findOne(id); // Vérifier existence
+    if (updateProductDto.unit && updateProductDto.unit !== current.unit) await this.checkUnit(updateProductDto.unit);
 
     await this.productsRepository.update(id, updateProductDto);
     if (updateProductDto.stockAlertThreshold != null) await this.stock.syncBouquets(id);

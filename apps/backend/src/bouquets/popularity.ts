@@ -45,7 +45,7 @@ export function popularitySql(alias = 'bouquet'): string {
     SELECT COUNT(*)
     FROM order_items oi
     JOIN orders o ON o.id = oi.order_id
-    WHERE oi.bouquet_id = ${alias}.id
+    WHERE oi.bouquet_id = ${alias}.id::text
       AND o.status IN (${COUNTED_STATUSES})
       AND o.created_at >= :${POPULARITY_SINCE_PARAM}
   )`;
