@@ -67,6 +67,8 @@ const mockStockMovementsRepo = {
 
 const mockDataSource = {
   query: jest.fn(),
+  manager: { getRepository: () => ({ findOneBy: () => Promise.resolve(null) }) },
+  transaction: jest.fn(),
 };
 
 // ── Suite ─────────────────────────────────────────────────────────────────────
@@ -345,6 +347,50 @@ describe('ProductsService', () => {
         expect(mockDataSource.query).toHaveBeenCalledTimes(1);
         expect(mockDataSource.query.mock.calls[0][1]).toEqual([['prod-uuid'], []]);
       });
+    });
+  });
+
+  // ── Unités ────────────────────────────────────────────────────────────────
+
+  describe('unités', () => {
+    let stored: string | undefined;
+    const upsert = jest.fn();
+    const count = jest.fn();
+
+    beforeEach(() => {
+      stored = undefined;
+      count.mockResolvedValue(0);
+      const manager = {
+        query: jest.fn(),
+        count,
+        getRepository: () => ({ findOneBy: () => Promise.resolve(stored ? { value: stored } : null), upsert }),
+      };
+      mockDataSource.transaction.mockImplementation((cb: (m: typeof manager) => unknown) => cb(manager));
+    });
+
+    it('ajoute une unité à la liste', async () => {
+      await expect(service.addUnit('Mètre')).resolves.toContain('Mètre');
+      expect(upsert).toHaveBeenCalled();
+    });
+
+    it('refuse un doublon à la casse et aux accents près', async () => {
+      await expect(service.addUnit('pièce')).rejects.toThrow('existe déjà');
+      expect(upsert).not.toHaveBeenCalled();
+    });
+
+    it('refuse de retirer une unité utilisée', async () => {
+      count.mockResolvedValue(2);
+      await expect(service.removeUnit('TIGE')).rejects.toThrow('2 produit(s)');
+    });
+
+    it('garde au moins une unité', async () => {
+      stored = '["TIGE"]';
+      await expect(service.removeUnit('TIGE')).rejects.toThrow('au moins une');
+    });
+
+    it('refuse une liste qui dépasse la colonne', async () => {
+      stored = JSON.stringify(Array.from({ length: 12 }, (_, i) => `Unité de mesure ${i}`));
+      await expect(service.addUnit('Une unité en trop !!')).rejects.toThrow('pleine');
     });
   });
 

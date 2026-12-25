@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, useEffect } from "react";
 import { toast } from "sonner";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -38,19 +38,13 @@ import type {
   CreateInventoryItemDto,
   CreateInventoryItemInput,
 } from "@/schemas/inventory.schema";
-import { useCreateProduct } from "@/queries/inventory";
+import { useCreateProduct, useUnits } from "@/queries/inventory";
+import { inventoryUnitLabel } from "@/types/inventory";
 
 interface CreateInventoryDrawerProps {
   open: boolean;
   onClose: () => void;
 }
-
-const UNIT_OPTIONS = [
-  { value: "TIGE", label: "Tige" },
-  { value: "BOUQUET", label: "Bouquet" },
-  { value: "PIECE", label: "Pièce" },
-  { value: "PAPIER", label: "Papier" },
-] as const;
 
 const DEFAULT_VALUES: CreateInventoryItemInput = {
   name: "",
@@ -64,11 +58,15 @@ const DEFAULT_VALUES: CreateInventoryItemInput = {
   isAvailable: true,
 };
 
+const NO_UNITS: string[] = [];
+
 export function CreateInventoryDrawer({
   open,
   onClose,
 }: CreateInventoryDrawerProps) {
   const mutation = useCreateProduct();
+  const unitsQuery = useUnits();
+  const units = unitsQuery.data ?? NO_UNITS;
   const locked = useRef(false);
 
   const form = useForm<
@@ -79,6 +77,12 @@ export function CreateInventoryDrawer({
     resolver: zodResolver(createInventoryItemSchema),
     defaultValues: DEFAULT_VALUES,
   });
+
+  // « Pièce » peut avoir été retirée de la liste
+  const unit = form.watch("unit");
+  useEffect(() => {
+    if (unit && units.length > 0 && !units.includes(unit)) form.setValue("unit", units[0]);
+  }, [form, unit, units]);
 
   function handleSubmit(dto: CreateInventoryItemDto) {
     if (locked.current) return;
@@ -207,7 +211,7 @@ export function CreateInventoryDrawer({
                         <FormLabel>Unité</FormLabel>
                         <Select
                           onValueChange={field.onChange}
-                          defaultValue={field.value}
+                          value={field.value}
                         >
                           <FormControl>
                             <SelectTrigger className="min-h-11 border-herbier-field">
@@ -215,9 +219,9 @@ export function CreateInventoryDrawer({
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
-                            {UNIT_OPTIONS.map((opt) => (
-                              <SelectItem key={opt.value} value={opt.value}>
-                                {opt.label}
+                            {units.map((unit) => (
+                              <SelectItem key={unit} value={unit}>
+                                {inventoryUnitLabel(unit)}
                               </SelectItem>
                             ))}
                           </SelectContent>
@@ -227,6 +231,20 @@ export function CreateInventoryDrawer({
                     )}
                   />
                 </div>
+
+                {unitsQuery.isError && (
+                  <div role="alert" className="flex items-center justify-between gap-3 text-sm text-destructive">
+                    <p>Impossible de charger les unités.</p>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="min-h-11 rounded-full"
+                      onClick={() => unitsQuery.refetch()}
+                    >
+                      Réessayer
+                    </Button>
+                  </div>
+                )}
 
                 {/* Stock initial + Seuil alerte */}
                 <div className="grid grid-cols-2 gap-3">
@@ -334,7 +352,7 @@ export function CreateInventoryDrawer({
                 <DrawerFooter className="px-0 pt-2">
                   <Button
                     type="submit"
-                    disabled={mutation.isPending}
+                    disabled={mutation.isPending || units.length === 0}
                     className="min-h-11 w-full rounded-full"
                   >
                     {mutation.isPending ? "Création..." : "Créer le produit"}

@@ -15,6 +15,7 @@ import { InventoryFiltersBar } from "./InventoryFiltersBar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { InventorySkeleton } from "./InventorySkeleton";
 import { InventoryTable } from "./InventoryTable";
+import { UnitsDialog } from "./UnitsDialog";
 
 const CreateInventoryDrawer = dynamic(
   () =>
@@ -50,6 +51,7 @@ function InventoryContent({
     ...(initialLowStock && { lowStock: true, available: true }),
   });
   const [createOpen, setCreateOpen] = useState(false);
+  const [unitsOpen, setUnitsOpen] = useState(false);
   const [showFilters, setShowFilters] = useState(initialLowStock);
   const products = useInventoryItems(filters);
   const stats = useInventoryStats();
@@ -65,11 +67,14 @@ function InventoryContent({
       <Header
         title="Produits"
         actions={
-          <div className="fixed inset-x-0 bottom-0 border-t bg-card px-4 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:static lg:border-0 lg:bg-transparent lg:p-0">
+          <div className="fixed inset-x-0 bottom-0 flex gap-2 border-t bg-card px-4 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:static lg:border-0 lg:bg-transparent lg:p-0">
+            <Button type="button" variant="outline" className="min-h-11 rounded-full" onClick={() => setUnitsOpen(true)}>
+              Unités
+            </Button>
             <Button
               type="button"
               onClick={() => setCreateOpen(true)}
-              className="min-h-11 w-full rounded-full lg:w-auto"
+              className="min-h-11 flex-1 rounded-full lg:flex-none"
             >
               <Plus aria-hidden className="size-4" /> Nouveau produit
             </Button>
@@ -215,6 +220,7 @@ function InventoryContent({
             )}
           </>
         )}
+        {unitsOpen && <UnitsDialog open onClose={() => setUnitsOpen(false)} />}
         {createOpen && (
           <CreateInventoryDrawer open onClose={() => setCreateOpen(false)} />
         )}

@@ -19,8 +19,9 @@ import { cn } from "@/lib/utils";
 import {
   countActiveFilters,
   DEFAULT_FILTERS,
-  INVENTORY_UNITS,
+  inventoryUnitLabel,
 } from "@/types/inventory";
+import { useUnits } from "@/queries/inventory";
 import type {
   InventoryFilters,
   SortOption,
@@ -28,7 +29,7 @@ import type {
   UnitType,
 } from "@/types/inventory";
 import { ChevronDown, SlidersHorizontal, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 
 interface InventoryFiltersBarProps {
@@ -57,9 +58,18 @@ export function InventoryFiltersBar({
   const activeCount =
     countActiveFilters(filters) + Number(Boolean(filters.search));
 
+  const { data: units } = useUnits();
+
   function set(patch: Partial<InventoryFilters>) {
     onChange({ ...filters, ...patch });
   }
+
+  // L'unité filtrée vient d'être retirée de la liste : le filtre tombe avec elle
+  useEffect(() => {
+    if (filters.unit && units && !units.includes(filters.unit)) {
+      onChange({ ...filters, unit: undefined });
+    }
+  }, [filters, units, onChange]);
 
   function setAvailability(value: boolean | undefined) {
     if (value) return false;
@@ -146,9 +156,9 @@ export function InventoryFiltersBar({
               }
             >
               <option value="">Toutes</option>
-              {Object.entries(INVENTORY_UNITS).map(([value, label]) => (
+              {units?.map((value) => (
                 <option key={value} value={value}>
-                  {label}
+                  {inventoryUnitLabel(value)}
                 </option>
               ))}
             </select>
