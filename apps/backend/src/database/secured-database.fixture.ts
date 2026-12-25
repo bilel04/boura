@@ -64,6 +64,8 @@ export async function createSecuredDatabase(
   seed?: (db: DataSource) => Promise<void>,
   /** Les migrations d'avant ce numéro étaient déjà appliquées par l'administrateur. */
   appliedBefore = SECURE_TIMESTAMP,
+  /** Arrête le migrateur avant ce numéro, pour monter un état intermédiaire. */
+  upTo = Number.POSITIVE_INFINITY,
 ) {
   const adminUrl = urlFor(serverUrl, database, ADMIN);
   await withRolesLock(serverUrl, async (lock) => {
@@ -91,14 +93,17 @@ export async function createSecuredDatabase(
       }
       await db.query(`GRANT USAGE ON SCHEMA public TO ${EXPOSED.join(', ')}`);
     });
-    await withConnection(adminUrl, (db) => db.runMigrations(), migrations((t) => t < appliedBefore));
+    // Sans rien à appliquer, TypeORM créerait quand même le journal, au nom de l'administrateur :
+    // sur une base neuve, c'est le migrateur qui doit le créer
+    const earlier = migrations((t) => t < appliedBefore);
+    if (earlier.length) await withConnection(adminUrl, (db) => db.runMigrations(), earlier);
     if (seed) await withConnection(adminUrl, seed);
     await withConnection(adminUrl, (db) => db.query(rolesScript()));
     for (const role of ACCOUNTS) {
       await lock.query(`ALTER ROLE ${role} PASSWORD '${PASSWORD}'`);
     }
     // Comme en production : la suite passe par le compte migrateur
-    await withConnection(urlFor(serverUrl, database, 'boura_migrator'), (db) => db.runMigrations(), migrations());
+    await withConnection(urlFor(serverUrl, database, 'boura_migrator'), (db) => db.runMigrations(), migrations((t) => t < upTo));
   });
   return {
     adminUrl,
