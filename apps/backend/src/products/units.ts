@@ -4,6 +4,13 @@ import { BadRequestException } from '@nestjs/common';
 export const DEFAULT_UNITS = ['TIGE', 'BOUQUET', 'PIECE', 'PAPIER'];
 export const UNITS_KEY = 'catalog.units';
 
+/** Noms sous lesquels de vieux produits portent encore une unité. */
+const LEGACY_NAMES: Record<string, string> = { TIGE: 'stem', BOUQUET: 'bunch', PIECE: 'piece' };
+
+export function storedNames(unit: string): string[] {
+  return LEGACY_NAMES[unit] ? [unit, LEGACY_NAMES[unit]] : [unit];
+}
+
 /** Compare sans casse ni accents : « Pièce » désigne l'unité PIECE. */
 export function unitKey(name: string): string {
   return name.trim().normalize('NFD').replace(/\p{Diacritic}/gu, '').toUpperCase();

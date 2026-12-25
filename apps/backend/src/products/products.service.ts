@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, Repository } from 'typeorm';
+import { DataSource, EntityManager, In, Repository } from 'typeorm';
 import { CreateProductDto } from './dto/create-product.dto';
 import { QueryProductsDto } from './dto/query-products.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
@@ -32,7 +32,7 @@ const SORT_COLUMN_WHITELIST: Record<string, string> = {
 };
 import { StockService } from '../stock/stock.service';
 import { Setting } from '../settings/entities/setting.entity';
-import { parseUnits, serializeUnits, unitKey, UNITS_KEY } from './units';
+import { parseUnits, serializeUnits, storedNames, unitKey, UNITS_KEY } from './units';
 
 @Injectable()
 export class ProductsService {
@@ -169,7 +169,7 @@ export class ProductsService {
     return this.editUnits(async (units, manager) => {
       if (!units.includes(name)) throw new NotFoundException('Unité introuvable');
       if (units.length === 1) throw new BadRequestException('Gardez au moins une unité');
-      const used = await manager.count(Product, { where: { unit: name } });
+      const used = await manager.count(Product, { where: { unit: In(storedNames(name)) } });
       if (used > 0) {
         throw new BadRequestException(`Impossible de retirer cette unité : ${used} produit(s) l’utilisent`);
       }
@@ -189,17 +189,24 @@ export class ProductsService {
     });
   }
 
-  private async checkUnit(unit: string): Promise<void> {
-    if (!(await this.listUnits()).includes(unit)) throw new BadRequestException('Unité inconnue');
+  /**
+   * La liste des unités, figée jusqu'à la fin de la transaction : le verrou partagé
+   * laisse écrire les produits en parallèle, mais fait attendre un retrait d'unité.
+   */
+  private async lockUnits(manager: EntityManager, unit?: string): Promise<string[]> {
+    await manager.query('SELECT pg_advisory_xact_lock_shared(hashtext($1))', [UNITS_KEY]);
+    const units = await this.listUnits(manager);
+    if (unit && !units.includes(unit)) throw new BadRequestException('Unité inconnue');
+    return units;
   }
 
   async create(createProductDto: CreateProductDto): Promise<Product> {
-    if (createProductDto.unit) await this.checkUnit(createProductDto.unit);
-    const unit = createProductDto.unit ?? (await this.listUnits())[0];
     if ((createProductDto.stockQuantity ?? 0) > createProductDto.maxStock) {
       throw new BadRequestException('Le stock initial dépasse le stock maximum');
     }
     return this.productsRepository.manager.transaction(async manager => {
+      const units = await this.lockUnits(manager, createProductDto.unit);
+      const unit = createProductDto.unit ?? units[0];
       const product = manager.create(Product, { ...createProductDto, unit, description: createProductDto.description ?? '' });
       const saved = await manager.save(product);
 
@@ -214,9 +221,15 @@ export class ProductsService {
     updateProductDto: UpdateProductDto,
   ): Promise<Product> {
     const current = await this.findOne(id); // Vérifier existence
-    if (updateProductDto.unit && updateProductDto.unit !== current.unit) await this.checkUnit(updateProductDto.unit);
-
-    await this.productsRepository.update(id, updateProductDto);
+    const { unit } = updateProductDto;
+    if (unit && unit !== current.unit) {
+      await this.productsRepository.manager.transaction(async (manager) => {
+        await this.lockUnits(manager, unit);
+        await manager.update(Product, id, updateProductDto);
+      });
+    } else {
+      await this.productsRepository.update(id, updateProductDto);
+    }
     if (updateProductDto.stockAlertThreshold != null) await this.stock.syncBouquets(id);
 
     return this.findOne(id);
