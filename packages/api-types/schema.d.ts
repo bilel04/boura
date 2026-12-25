@@ -292,6 +292,38 @@ export interface paths {
         patch: operations["ColorsAdminController_activate"];
         trace?: never;
     };
+    "/api/admin/products/units": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ProductsAdminController_listUnits"];
+        put?: never;
+        post: operations["ProductsAdminController_addUnit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/products/units/{unit}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["ProductsAdminController_removeUnit"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/products": {
         parameters: {
             query?: never;
@@ -1869,6 +1901,9 @@ export interface components {
             limit: number;
             totalPages: number;
         };
+        CreateUnitDto: {
+            name: string;
+        };
         CreateProductDto: {
             name: string;
             description?: string;
@@ -1878,11 +1913,7 @@ export interface components {
             stockQuantity: number;
             /** @default 10 */
             stockAlertThreshold: number;
-            /**
-             * @default PIECE
-             * @enum {string}
-             */
-            unit: "TIGE" | "BOUQUET" | "PIECE" | "PAPIER";
+            unit?: string;
             images?: string[];
             /** @default true */
             isAvailable: boolean;
@@ -1914,8 +1945,7 @@ export interface components {
             description?: string;
             price?: number;
             stockAlertThreshold?: number;
-            /** @enum {string} */
-            unit?: "TIGE" | "BOUQUET" | "PIECE" | "PAPIER";
+            unit?: string;
             images?: string[];
             isAvailable?: boolean;
         };
@@ -2409,7 +2439,7 @@ export interface components {
             voidReason?: string | null;
         };
         /** @enum {string} */
-        PaymentMethod: "CASH" | "CARD" | "VIREMENT" | "CHEQUE" | "WESTERN_UNION" | "MONEYGRAM";
+        PaymentMethod: "CASH" | "CARD" | "VIREMENT" | "CHEQUE" | "WESTERN_UNION" | "MONEYGRAM" | "D17" | "MANDAT_POSTE";
         /** @enum {string} */
         PaymentType: "DEPOSIT" | "PAYMENT";
         PaymentHistoryItemDto: {
@@ -2550,7 +2580,7 @@ export interface components {
             /** @enum {string} */
             paymentStatus: "PENDING" | "PARTIAL" | "PAID" | "FAILED" | "REFUNDED" | "CANCELLED";
             /** @enum {string} */
-            paymentMethod?: "CASH" | "CARD" | "VIREMENT" | "CHEQUE" | "WESTERN_UNION" | "MONEYGRAM";
+            paymentMethod?: "CASH" | "CARD" | "VIREMENT" | "CHEQUE" | "WESTERN_UNION" | "MONEYGRAM" | "D17" | "MANDAT_POSTE";
             discountAmount?: number;
             paymentNotes?: string;
             customerName: string;
@@ -2584,7 +2614,7 @@ export interface components {
             /** @enum {string} */
             paymentStatus: "PENDING" | "PARTIAL" | "PAID" | "FAILED" | "REFUNDED" | "CANCELLED";
             /** @enum {string} */
-            paymentMethod?: "CASH" | "CARD" | "VIREMENT" | "CHEQUE" | "WESTERN_UNION" | "MONEYGRAM";
+            paymentMethod?: "CASH" | "CARD" | "VIREMENT" | "CHEQUE" | "WESTERN_UNION" | "MONEYGRAM" | "D17" | "MANDAT_POSTE";
             discountAmount?: number;
             paymentNotes?: string;
             overbook?: boolean;
@@ -2809,7 +2839,7 @@ export interface components {
             amount: number;
             discountAmount?: number;
             /** @enum {string} */
-            paymentMethod: "CASH" | "CARD" | "VIREMENT" | "CHEQUE" | "WESTERN_UNION" | "MONEYGRAM";
+            paymentMethod: "CASH" | "CARD" | "VIREMENT" | "CHEQUE" | "WESTERN_UNION" | "MONEYGRAM" | "D17" | "MANDAT_POSTE";
             /** @enum {string} */
             paymentStatus: "PAID" | "PARTIAL";
             notes?: string;
@@ -2818,7 +2848,7 @@ export interface components {
             shop?: components["schemas"]["Shop"];
             amount: number;
             /** @enum {string} */
-            paymentMethod?: "CASH" | "CARD" | "VIREMENT" | "CHEQUE" | "WESTERN_UNION" | "MONEYGRAM";
+            paymentMethod?: "CASH" | "CARD" | "VIREMENT" | "CHEQUE" | "WESTERN_UNION" | "MONEYGRAM" | "D17" | "MANDAT_POSTE";
             notes?: string;
         };
         RefundDto: {
@@ -3847,6 +3877,69 @@ export interface operations {
             };
         };
     };
+    ProductsAdminController_listUnits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
+                };
+            };
+        };
+    };
+    ProductsAdminController_addUnit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateUnitDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
+                };
+            };
+        };
+    };
+    ProductsAdminController_removeUnit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unit: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
+                };
+            };
+        };
+    };
     ProductsAdminController_findAll: {
         parameters: {
             query?: {
@@ -3858,7 +3951,7 @@ export interface operations {
                 available?: "true" | "false";
                 lowStock?: boolean;
                 stockStatus?: "low_stock" | "out_of_stock";
-                unit?: "TIGE" | "BOUQUET" | "PIECE" | "PAPIER";
+                unit?: string;
                 sortBy?: "name" | "price" | "stock_quantity" | "created_at";
                 order?: "ASC" | "DESC";
             };
@@ -4541,6 +4634,8 @@ export interface operations {
                 status?: "DRAFT" | "PENDING" | "AWAITING_PAYMENT" | "CONFIRMED" | "PREPARING" | "READY" | "DELIVERED" | "CANCELLED";
                 /** @description Filtrer par statut de paiement */
                 paymentStatus?: "PENDING" | "PARTIAL" | "PAID" | "FAILED" | "REFUNDED" | "CANCELLED";
+                /** @description Filtrer par magasin */
+                shop?: components["schemas"]["Shop"];
                 /** @description Seulement les commandes à rembourser */
                 refundPending?: "true";
                 /** @description Date de livraison minimum (YYYY-MM-DD) */

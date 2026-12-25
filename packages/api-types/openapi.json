@@ -774,6 +774,95 @@
         ]
       }
     },
+    "/api/admin/products/units": {
+      "get": {
+        "operationId": "ProductsAdminController_listUnits",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ProductsAdmin"
+        ]
+      },
+      "post": {
+        "operationId": "ProductsAdminController_addUnit",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateUnitDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ProductsAdmin"
+        ]
+      }
+    },
+    "/api/admin/products/units/{unit}": {
+      "delete": {
+        "operationId": "ProductsAdminController_removeUnit",
+        "parameters": [
+          {
+            "name": "unit",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ProductsAdmin"
+        ]
+      }
+    },
     "/api/admin/products": {
       "get": {
         "operationId": "ProductsAdminController_findAll",
@@ -861,13 +950,7 @@
             "required": false,
             "in": "query",
             "schema": {
-              "type": "string",
-              "enum": [
-                "TIGE",
-                "BOUQUET",
-                "PIECE",
-                "PAPIER"
-              ]
+              "type": "string"
             }
           },
           {
@@ -2078,6 +2161,15 @@
                 "REFUNDED",
                 "CANCELLED"
               ]
+            }
+          },
+          {
+            "name": "shop",
+            "required": false,
+            "in": "query",
+            "description": "Filtrer par magasin",
+            "schema": {
+              "$ref": "#/components/schemas/Shop"
             }
           },
           {
@@ -5275,6 +5367,20 @@
           "totalPages"
         ]
       },
+      "CreateUnitDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20,
+            "pattern": "^[\\p{L}\\p{N}][\\p{L}\\p{N} .’'()-]*$"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
       "CreateProductDto": {
         "type": "object",
         "properties": {
@@ -5304,14 +5410,7 @@
             "minimum": 1
           },
           "unit": {
-            "type": "string",
-            "default": "PIECE",
-            "enum": [
-              "TIGE",
-              "BOUQUET",
-              "PIECE",
-              "PAPIER"
-            ]
+            "type": "string"
           },
           "images": {
             "type": "array",
@@ -5446,13 +5545,7 @@
             "minimum": 1
           },
           "unit": {
-            "type": "string",
-            "enum": [
-              "TIGE",
-              "BOUQUET",
-              "PIECE",
-              "PAPIER"
-            ]
+            "type": "string"
           },
           "images": {
             "type": "array",
@@ -7467,7 +7560,9 @@
           "VIREMENT",
           "CHEQUE",
           "WESTERN_UNION",
-          "MONEYGRAM"
+          "MONEYGRAM",
+          "D17",
+          "MANDAT_POSTE"
         ]
       },
       "PaymentType": {
@@ -8080,7 +8175,9 @@
               "VIREMENT",
               "CHEQUE",
               "WESTERN_UNION",
-              "MONEYGRAM"
+              "MONEYGRAM",
+              "D17",
+              "MANDAT_POSTE"
             ]
           },
           "discountAmount": {
@@ -8218,7 +8315,9 @@
               "VIREMENT",
               "CHEQUE",
               "WESTERN_UNION",
-              "MONEYGRAM"
+              "MONEYGRAM",
+              "D17",
+              "MANDAT_POSTE"
             ]
           },
           "discountAmount": {
@@ -9044,7 +9143,9 @@
               "VIREMENT",
               "CHEQUE",
               "WESTERN_UNION",
-              "MONEYGRAM"
+              "MONEYGRAM",
+              "D17",
+              "MANDAT_POSTE"
             ]
           },
           "paymentStatus": {
@@ -9086,7 +9187,9 @@
               "VIREMENT",
               "CHEQUE",
               "WESTERN_UNION",
-              "MONEYGRAM"
+              "MONEYGRAM",
+              "D17",
+              "MANDAT_POSTE"
             ]
           },
           "notes": {
