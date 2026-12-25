@@ -18,8 +18,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { SHOP_LABELS, SHOP_ROW_CLASSES } from "@/components/shared/ShopSelect";
 import { useDebounce } from "@/hooks/useDebounce";
 import { formatPrice } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import { useAllOrders } from "@/queries/orders";
 import type { OrderFilters } from "@/types";
 import { format } from "date-fns";
@@ -70,6 +72,7 @@ export function OrdersTable() {
     deliveryDateFrom: dateRange?.from,
     deliveryDateTo: dateRange?.to,
     refundPending: criteria.refundPending,
+    shop: criteria.shop === "all" ? undefined : criteria.shop,
     page,
     limit: LIMIT,
   };
@@ -94,6 +97,7 @@ export function OrdersTable() {
     Number(criteria.status !== "all") +
     Number(criteria.paymentStatus !== "all") +
     Number(criteria.delivery !== null) +
+    Number(criteria.shop !== "all") +
     Number(criteria.refundPending);
   const filtered = Boolean(search || activeCriteriaCount);
 
@@ -123,7 +127,7 @@ export function OrdersTable() {
                 className="min-h-11 border-herbier-field pl-9"
               />
             </div>
-            <div className="hidden min-w-0 lg:block lg:w-96">
+            <div className="hidden min-w-0 lg:block lg:w-[36rem]">
               <OrderStatusFields
                 compact
                 criteria={criteria}
@@ -239,13 +243,13 @@ export function OrdersTable() {
               <Link
                 href={`/orders/${order.id}`}
                 key={order.id}
-                className="block space-y-1 rounded-xl border bg-card p-3 hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-inset"
+                className={cn("block space-y-1 rounded-xl border p-3 focus-visible:ring-2 focus-visible:ring-inset", SHOP_ROW_CLASSES[order.shop])}
               >
                 <div className="flex items-baseline justify-between gap-3">
                   <strong className="min-w-0 break-words">{order.customerName}</strong>
                   <strong className="shrink-0 tabular-nums">{formatPrice(order.finalAmount)}</strong>
                 </div>
-                <p className="text-sm text-muted-foreground">{order.orderNumber} · {order.customerPhone}</p>
+                <p className="text-sm text-muted-foreground">{order.orderNumber} · {order.customerPhone} · {SHOP_LABELS[order.shop]}</p>
                 <p className="text-sm">Livraison ou retrait le {format(new Date(order.deliveryDate), "d MMM yyyy", { locale: fr })}</p>
                 <div className="flex flex-wrap justify-between gap-2">
                   <OrderStatusBadge status={order.status} size="sm" />
@@ -261,6 +265,7 @@ export function OrdersTable() {
             <TableHeader>
               <TableRow>
                 <TableHead>Référence</TableHead>
+                <TableHead>Magasin</TableHead>
                 <TableHead>Client</TableHead>
                 <TableHead>Contact</TableHead>
                 <TableHead>Créée</TableHead>
@@ -277,7 +282,7 @@ export function OrdersTable() {
               {isLoading &&
                 Array.from({ length: 8 }).map((_, i) => (
                   <TableRow key={i}>
-                    {Array.from({ length: 8 }).map((_, j) => (
+                    {Array.from({ length: 9 }).map((_, j) => (
                       <TableCell key={j}>
                         <Skeleton className="h-4 w-full" />
                       </TableCell>
@@ -288,12 +293,13 @@ export function OrdersTable() {
                 data?.data?.map((order) => (
                   <TableRow
                     key={order.id}
-                    className="cursor-pointer hover:bg-muted/50"
+                    className={cn("cursor-pointer", SHOP_ROW_CLASSES[order.shop])}
                     onClick={() => router.push(`/orders/${order.id}`)}
                   >
                     <TableCell className="font-medium">
                       <Link className="inline-flex min-h-11 items-center text-primary underline-offset-4 hover:underline" href={`/orders/${order.id}`} onClick={event => event.stopPropagation()}>{order.orderNumber}</Link>
                     </TableCell>
+                    <TableCell className="text-sm font-medium">{SHOP_LABELS[order.shop]}</TableCell>
                     <TableCell>
                       <p className="text-sm font-medium">
                         {order.customerName}

@@ -9,7 +9,8 @@ import {
 import { cn } from "@/lib/utils";
 import { ORDER_STATUS_CONFIG } from "@/lib/order-status.config";
 import { PAYMENT_STATUS_CONFIG } from "@/lib/payment-status.config";
-import type { OrderStatus, PaymentStatus } from "@/types";
+import type { OrderStatus, PaymentStatus, Shop } from "@/types";
+import { SHOP_LABELS, SHOPS } from "../ShopSelect";
 import { useId } from "react";
 
 type DeliveryDatePreset = "today" | "tomorrow" | "this-week" | "this-weekend";
@@ -19,6 +20,7 @@ export interface OrderCriteria {
   paymentStatus: PaymentStatus | "all";
   delivery: DeliveryDatePreset | null;
   refundPending: boolean;
+  shop: Shop | "all";
 }
 
 export const DEFAULT_ORDER_CRITERIA: OrderCriteria = {
@@ -26,6 +28,7 @@ export const DEFAULT_ORDER_CRITERIA: OrderCriteria = {
   paymentStatus: "all",
   delivery: null,
   refundPending: false,
+  shop: "all",
 };
 
 const dates: { id: DeliveryDatePreset | null; label: string }[] = [
@@ -82,7 +85,7 @@ export function OrderStatusFields({
 }: FilterFieldProps) {
   const id = useId();
   return (
-    <div className={cn("grid gap-3", compact && "grid-cols-2")}>
+    <div className={cn("grid gap-3", compact && "grid-cols-3")}>
       <div className="space-y-1">
         <label
           htmlFor={`${id}-status`}
@@ -147,6 +150,36 @@ export function OrderStatusFields({
                 </SelectItem>
               ),
             )}
+          </SelectContent>
+        </Select>
+      </div>
+      <div className="space-y-1">
+        <label
+          htmlFor={`${id}-shop`}
+          className={cn("text-sm font-medium", compact && "sr-only")}
+        >
+          Magasin
+        </label>
+        <Select
+          value={criteria.shop}
+          onValueChange={(value) =>
+            onChange({ ...criteria, shop: value as OrderCriteria["shop"] })
+          }
+        >
+          <SelectTrigger
+            id={`${id}-shop`}
+            aria-label="Magasin"
+            className="min-h-11 w-full border-herbier-field"
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Tous les magasins</SelectItem>
+            {SHOPS.map((shop) => (
+              <SelectItem key={shop} value={shop}>
+                {SHOP_LABELS[shop]}
+              </SelectItem>
+            ))}
           </SelectContent>
         </Select>
       </div>

@@ -26,6 +26,7 @@ export class OrderQueriesService {
       status,
       paymentStatus,
       refundPending,
+      shop,
       search,
       deliveryDateFrom,
       deliveryDateTo,
@@ -47,6 +48,10 @@ export class OrderQueriesService {
 
     if (paymentStatus) {
       qb.andWhere('order.paymentStatus = :paymentStatus', { paymentStatus });
+    }
+
+    if (shop) {
+      qb.andWhere('order.shop = :shop', { shop });
     }
 
     if (refundPending) {

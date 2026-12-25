@@ -40,6 +40,7 @@ export interface OrderFilters {
   deliveryDateFrom?: string;
   deliveryDateTo?: string;
   refundPending?: boolean;
+  shop?: Schemas["Shop"];
   page?: number;
   limit?: number;
 }
