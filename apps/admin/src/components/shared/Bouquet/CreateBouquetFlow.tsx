@@ -259,13 +259,34 @@ function BouquetForm({ onClose, triggerRef }: Omit<Props, "open">) {
                   <>
                     <div className="order-last space-y-1 border-t pt-2">
                       <p className="font-semibold">{name}</p>
-                      <p className="text-sm">
-                        Prix de vente · {formatPrice(price ?? subtotal)}
+                      <label className="flex flex-wrap items-center gap-2 text-sm">
+                        Prix de vente (TND)
+                        <Input
+                          type="number"
+                          min={0}
+                          step={0.01}
+                          className="min-h-11 w-32 border-herbier-field"
+                          placeholder={subtotal.toFixed(2)}
+                          value={price ?? ""}
+                          onChange={(event) =>
+                            form.setValue(
+                              "price",
+                              event.target.value === ""
+                                ? undefined
+                                : Number.parseFloat(event.target.value),
+                            )
+                          }
+                        />
                         {compareAtPrice != null && (
-                          <del className="ml-2 text-muted-foreground">
+                          <del className="text-muted-foreground">
                             {formatPrice(compareAtPrice)}
                           </del>
                         )}
+                      </label>
+                      <p className="text-xs text-muted-foreground">
+                        {price === undefined
+                          ? `Calculé depuis la composition : ${formatPrice(subtotal)}`
+                          : "Laisser vide = calculé depuis la composition"}
                       </p>
                     </div>
                     <Input
@@ -309,18 +330,21 @@ function BouquetForm({ onClose, triggerRef }: Omit<Props, "open">) {
                                 {formatPrice(product.price)}
                               </p>
                             </div>
-                            <Button
-                              type="button"
-                              variant="outline"
-                              className="min-h-11 rounded-full"
-                              aria-label={`Ajouter ${product.name}`}
-                              disabled={lines.some(
-                                (line) => line.product.id === product.id,
-                              )}
-                              onClick={() => add(product)}
-                            >
-                              Ajouter
-                            </Button>
+                            {lines.some((line) => line.product.id === product.id) ? (
+                              <span className="flex min-h-11 items-center gap-1 px-3 text-sm font-semibold text-primary">
+                                <Check aria-hidden className="size-5" /> Ajouté
+                              </span>
+                            ) : (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                className="min-h-11 rounded-full"
+                                aria-label={`Ajouter ${product.name}`}
+                                onClick={() => add(product)}
+                              >
+                                Ajouter
+                              </Button>
+                            )}
                           </div>
                         ))}
                         {products.hasNextPage && (
