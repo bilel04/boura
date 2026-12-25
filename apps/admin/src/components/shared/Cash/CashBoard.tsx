@@ -21,7 +21,7 @@ const field = "min-h-11 w-full rounded-lg border border-herbier-field bg-backgro
 const shopDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis" });
 const time = new Intl.DateTimeFormat("fr-FR", { timeZone: "Africa/Tunis", hour: "numeric", minute: "2-digit" });
 const pendingKey = ["cash-handovers"] as const;
-const CASH = ["CASH", "WESTERN_UNION", "MONEYGRAM"];
+const CASH = ["CASH", "WESTERN_UNION", "MONEYGRAM", "MANDAT_POSTE"];
 
 const reference = (orderNumber: string) => orderNumber.split("-").at(-1);
 const signed = (cents: number) => `${cents > 0 ? "+ " : "− "}${formatPrice(Math.abs(cents) / 100)}`;

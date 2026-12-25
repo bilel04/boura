@@ -4,6 +4,7 @@ import { OrderPayment } from '../orders/entities/order-payment.entity';
 import { OrderRefund } from '../orders/entities/order-refund.entity';
 import { Order } from '../orders/entities/order.entity';
 import { CashJournalService } from './cash-journal.service';
+import { Shop } from '../common/shop';
 
 const mockOrderPaymentsRepo = { createQueryBuilder: jest.fn() };
 
@@ -47,6 +48,16 @@ describe('CashJournalService', () => {
   });
 
   describe('getDailyPayments()', () => {
+    it.each([['MANDAT_POSTE', 40], ['D17', 0]])('%s compte %i TND dans la caisse', async (paymentMethod, inTill) => {
+      const order = makeOrder({ finalAmount: 40, paidAmount: 40, totalAmount: 40 });
+      mockOrderPaymentsRepo.createQueryBuilder.mockReturnValue(makeQb([{
+        order, orderId: order.id, amount: 40, paidAt: new Date(), shop: Shop.MIDOUN,
+        paymentType: 'PAYMENT', paymentStatus: 'PAID', paymentMethod,
+      }]));
+      const result = await service.getDailyPayments('2026-10-01');
+      expect(result.cashBoxes.find((box) => box.shop === Shop.MIDOUN)?.cashIn).toBe(inTill);
+    });
+
     it.each([[110, 110, 0], [0, 0, 0], [110, 90, 20]])(
       'sépare le montant du jour du solde cumulé (%i, %i)',
       async (finalAmount, paidAmount, remainingAmount) => {

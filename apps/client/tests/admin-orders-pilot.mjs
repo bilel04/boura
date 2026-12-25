@@ -742,9 +742,9 @@ try {
       const cash = methods.getByRole("radio", { name: "Espèces", exact: true });
       await expect(cash).toBeChecked();
       if (delivery) {
-        await expect(methods.getByRole("radio")).toHaveCount(5);
+        await expect(methods.getByRole("radio")).toHaveCount(7);
         await cash.press("ArrowRight");
-        const card = methods.getByRole("radio", { name: "Virement", exact: true });
+        const card = methods.getByRole("radio", { name: "Virement / versement", exact: true });
         await expect(card).toBeChecked();
         await dialog.getByLabel("Note d’encaissement (facultatif)").fill("Terminal comptoir");
         await dialog.getByRole("button", { name: "Retour" }).click();
@@ -868,7 +868,7 @@ try {
   const collection = confirmationPage.getByRole("group", { name: "Encaissement", exact: true });
   const paymentMethods = confirmationPage.getByRole("group", { name: "Moyen de paiement", exact: true });
   const confirmationCash = paymentMethods.getByRole("radio", { name: "Espèces", exact: true });
-  const confirmationCard = paymentMethods.getByRole("radio", { name: "Virement", exact: true });
+  const confirmationCard = paymentMethods.getByRole("radio", { name: "Virement / versement", exact: true });
   await expect(collection.getByRole("radio", { name: "Aucun nouvel encaissement" })).toBeChecked();
   await expect(paymentMethods).toBeHidden();
   await collection.getByText("Encaisser le solde", { exact: true }).click();
@@ -1118,7 +1118,7 @@ try {
   const cash = paymentDialog.getByRole("radio", { name: "Espèces", exact: true });
   await cash.focus();
   await page.keyboard.press("ArrowRight");
-  await expect(paymentDialog.getByRole("radio", { name: "Virement", exact: true })).toBeChecked();
+  await expect(paymentDialog.getByRole("radio", { name: "Virement / versement", exact: true })).toBeChecked();
   await capture(page, "paiement-fiche-mobile.png");
   await page.setViewportSize({ width: 1280, height: 960 });
   await expect.poll(() => paymentDialog.evaluate(element => {
