@@ -1,7 +1,7 @@
 "use client";
 
 import { Header } from "@/components/shared/Header/Header";
-import { EmptyState, ListSkeleton, LoadError } from "@/components/shared/LoadState";
+import { EmptyState, ListSkeleton, ListError } from "@/components/shared/LoadState";
 import { SHOP_LABELS } from "@/components/shared/ShopSelect";
 import { Button } from "@/components/ui/button";
 import { formatPrice } from "@/lib/format";
@@ -39,7 +39,7 @@ export function ZonesView() {
           {zones.data && zones.data.length > 0 && add}
         </div>
         {zones.isPending && <ListSkeleton label="Chargement des zones" />}
-        {zones.isError && <LoadError title="Impossible de charger les zones" onRetry={() => void zones.refetch()} />}
+        {zones.isError && <ListError title="Impossible de charger les zones" onRetry={() => void zones.refetch()} />}
         {zones.data && !zones.data.length && (
           <EmptyState title="Aucune zone" text="Sans zone, le site ne peut pas proposer la livraison.">
             {add}

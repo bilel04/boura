@@ -1,5 +1,6 @@
 "use client";
 
+import { Segmented } from "@/components/shared/Segmented";
 import { Header } from "@/components/shared/Header/Header";
 import { Button } from "@/components/ui/button";
 import {
@@ -19,7 +20,7 @@ import {
   BOUQUET_STATUS_CONFIG,
   DEFAULT_BOUQUET_FILTERS,
 } from "@/types/bouquet";
-import type { Bouquet, BouquetFilters, BouquetStatus } from "@/types/bouquet";
+import type { Bouquet, BouquetFilters } from "@/types/bouquet";
 import { AlertTriangle, Flower2, Plus, RotateCcw, Search } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useRef, useState } from "react";
@@ -173,31 +174,17 @@ export function BouquetsView() {
                 : "hidden flex-wrap items-center gap-2 sm:flex"
             }
           >
-            <div
-              role="group"
-              aria-label="Disponibilité des bouquets"
-              className="flex flex-wrap gap-1 rounded-xl bg-secondary-fixed p-1"
-            >
-              {([undefined, ...statuses] as (BouquetStatus | undefined)[]).map(
-                (status) => (
-                  <Button
-                    type="button"
-                    key={status ?? "all"}
-                    variant="ghost"
-                    className="min-h-11 rounded-lg aria-pressed:border-primary aria-pressed:bg-card aria-pressed:text-primary"
-                    aria-pressed={filters.status === status}
-                    onClick={() => changeFilters({ status })}
-                  >
-                    {status ? BOUQUET_STATUS_CONFIG[status].label : "Tous"}
-                  </Button>
-                ),
-              )}
-            </div>
+            <Segmented
+              label="Disponibilité des bouquets"
+              options={[undefined, ...statuses].map((status) => [status, status ? BOUQUET_STATUS_CONFIG[status].label : "Tous"] as const)}
+              value={filters.status}
+              onChange={(status) => changeFilters({ status })}
+            />
             <label className="flex min-h-11 items-center gap-2 text-sm">
               Tri
               <select
                 value={`${filters.sortBy}:${filters.order}`}
-                className="min-h-11 rounded-lg border border-herbier-field bg-background px-2"
+                className="min-h-11 rounded-lg border border-input bg-card px-2"
                 onChange={(event) => {
                   const [sortBy, order] = event.target.value.split(":") as [
                     BouquetFilters["sortBy"],
@@ -337,7 +324,7 @@ export function BouquetsView() {
               <div className="flex flex-wrap justify-end gap-2">
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="neutral"
                   className="min-h-11 rounded-full"
                   disabled={changing}
                   onClick={closeConfirmation}

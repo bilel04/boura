@@ -105,7 +105,7 @@ function MessageDialog({ order, preferred, onClose }: {
           </>
         )}
         <div className="flex flex-wrap justify-end gap-2">
-          <Button type="button" variant="outline" className="min-h-11 rounded-full" onClick={onClose}>Fermer</Button>
+          <Button type="button" variant="neutral" className="min-h-11 rounded-full" onClick={onClose}>Fermer</Button>
           {message && !message.blocked && (
             <>
               <Button type="button" variant="outline" className="min-h-11 rounded-full" onClick={() => void copy(message.text)}>

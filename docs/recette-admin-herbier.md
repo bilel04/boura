@@ -59,6 +59,15 @@ Utiliser une base de test avec 12 roses et un bouquet de trois roses, vendu 25,0
 
 Sur les couleurs du thème clair, le contraste vert profond sur rose poudré atteint 6,76:1. La bordure mauve sur fond ivoire atteint 3,86:1. Ces mesures portent sur ces paires de couleurs.
 
+## Charte commune (U1)
+
+Référence : les maquettes `01-Systeme-de-design`. Les captures du pilote ont été relues à 390 et 1280 px.
+
+- Contrastes mesurés sur les paires de la charte : textes des badges de 6,7:1 à 7,7:1, texte gris de 5,0:1 à 5,5:1, bord de champ 3,9:1 à 4,1:1, focus 5,2:1.
+- La pile des notifications reste en bas à droite, remontée au-dessus des messages temporaires.
+- La croix d’un message reste utilisable quand une fenêtre est ouverte.
+- `AmountBox` est prêt mais ne sera visible qu’avec les tâches U2 à U5 ; `Notice` sert déjà dans la fiche zone. L’état vide de la liste des commandes et les alertes de stock seront repris en U4.
+
 ## Validation en boutique
 
 - Sur la tablette de la boutique, utiliser le compte et les données de test pour rejouer le parcours Réservation → Confirmation → Encaissement en portrait puis en paysage. Vérifier la lecture des cartes, l’accès aux boutons avec le clavier virtuel affiché et le retour à l’étape précédente.

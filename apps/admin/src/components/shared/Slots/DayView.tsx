@@ -1,12 +1,12 @@
 "use client";
 
-import { EmptyState, ListSkeleton, LoadError } from "@/components/shared/LoadState";
+import { DayNavigator } from "@/components/shared/DayNavigator";
+import { EmptyState, ListSkeleton, ListError } from "@/components/shared/LoadState";
 import { Button } from "@/components/ui/button";
-import { addDaysTo, capitalize, formatHours, formatShortDay } from "@/lib/format";
+import { formatHours, formatShortDay } from "@/lib/format";
 import { useCatalogMutation, useSlotCalendar } from "@/queries/slots";
 import { slotsService } from "@/services/slots";
 import type { CalendarSlot, Shop } from "@/types";
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { CloseDayDialog, ClosedDayPanel } from "./CloseDay";
@@ -62,32 +62,6 @@ function DaySlot({ slot, date }: { readonly slot: CalendarSlot; readonly date: s
   );
 }
 
-function DateNavigator({ date, onDate }: { readonly date: string; readonly onDate: (date: string) => void }) {
-  const arrow = "size-11 shrink-0 rounded-full";
-  return (
-    <div className="flex items-center gap-2">
-      <Button type="button" variant="outline" size="icon" className={arrow} aria-label="Jour précédent" onClick={() => onDate(addDaysTo(date, -1))}>
-        <ChevronLeft aria-hidden className="size-5" />
-      </Button>
-      {/* Le champ date couvre le libellé : un appui ouvre le calendrier, pour un jour éloigné */}
-      <label className="relative min-h-11 flex-1 content-center rounded-full border bg-card text-center font-semibold focus-within:outline-2 focus-within:outline-ring sm:max-w-56">
-        <span aria-hidden>{capitalize(formatShortDay(date))}</span>
-        <input
-          type="date"
-          aria-label="Choisir une date"
-          className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-          value={date}
-          onClick={(event) => event.currentTarget.showPicker?.()}
-          onChange={(event) => event.target.value && onDate(event.target.value)}
-        />
-      </label>
-      <Button type="button" variant="outline" size="icon" className={arrow} aria-label="Jour suivant" onClick={() => onDate(addDaysTo(date, 1))}>
-        <ChevronRight aria-hidden className="size-5" />
-      </Button>
-    </div>
-  );
-}
-
 export function DayView({ shop, date, onDate, onWeek }: {
   readonly shop: Shop;
   readonly date: string;
@@ -108,9 +82,9 @@ export function DayView({ shop, date, onDate, onWeek }: {
 
   return (
     <div className="grid gap-3">
-      <DateNavigator date={date} onDate={onDate} />
+      <DayNavigator date={date} onDate={onDate} />
       {calendar.isPending && <ListSkeleton label="Chargement des créneaux" />}
-      {calendar.isError && <LoadError title="Impossible de charger les créneaux" onRetry={() => void calendar.refetch()} />}
+      {calendar.isError && <ListError title="Impossible de charger les créneaux" onRetry={() => void calendar.refetch()} />}
       {day?.closed && <ClosedDayPanel key={`${date}-${shop}`} date={date} shop={shop} />}
       {day && !day.closed && !day.slots.length && (
         <EmptyState title="Aucun créneau ce jour" text="Ajoutez-en dans la semaine type.">

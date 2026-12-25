@@ -12,7 +12,7 @@ import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { refundableCents } from "./OrderRefunds";
 
-const field = "min-h-11 w-full rounded-lg border border-herbier-field bg-background px-3 py-2";
+const field = "min-h-11 w-full rounded-lg border border-input bg-card px-3 py-2";
 
 const MONEY = [
   ["NOW", "Je le rends maintenant", "En espèces"],
@@ -96,8 +96,8 @@ export function CancelOrder({ order }: { readonly order: Order }) {
       <Button
         ref={trigger}
         type="button"
-        variant="outline"
-        className="min-h-11 w-full rounded-full border-destructive text-destructive sm:w-auto"
+        variant="destructiveOutline"
+        className="min-h-11 w-full rounded-full sm:w-auto"
         onClick={() => setOpen(true)}
       >
         Annuler la commande
@@ -150,7 +150,7 @@ export function CancelOrder({ order }: { readonly order: Order }) {
             <p id="cancel-reason-hint" className="-mt-2 text-xs text-muted-foreground">{order.customerEmail ? "Le client le reçoit dans l’e-mail d’annulation." : "Le client le lira si vous lui envoyez le message WhatsApp."}</p>
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
             <div className="flex flex-wrap justify-end gap-2">
-              <Button type="button" variant="outline" className="min-h-11 rounded-full" onClick={close} disabled={mutation.isPending}>
+              <Button type="button" variant="neutral" className="min-h-11 rounded-full" onClick={close} disabled={mutation.isPending}>
                 Garder la commande
               </Button>
               <Button type="button" variant="destructive" className="min-h-11 rounded-full" disabled={mutation.isPending} onClick={() => void cancel()}>

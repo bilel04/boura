@@ -12,7 +12,7 @@ import { toast } from "sonner";
 import { PaymentSheet } from "./PaymentSheet";
 
 const field =
-  "min-h-11 w-full rounded-lg border border-herbier-field bg-background px-3 py-2";
+  "min-h-11 w-full rounded-lg border border-input bg-card px-3 py-2";
 
 const shopDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis" });
 
@@ -201,7 +201,7 @@ function RefundRow({ orderId, refund }: { orderId: string; refund: Refund }) {
       {!refund.voidedAt && today && !correcting && (
         <Button
           type="button"
-          variant="outline"
+          variant="destructiveOutline"
           className="min-h-11 rounded-full"
           onClick={() => setCorrecting(true)}
         >
@@ -227,7 +227,7 @@ function RefundRow({ orderId, refund }: { orderId: string; refund: Refund }) {
             </Button>
             <Button
               type="button"
-              variant="outline"
+              variant="neutral"
               className="min-h-11 rounded-full"
               onClick={() => setCorrecting(false)}
               disabled={cancel.isPending}
@@ -295,7 +295,7 @@ function CloseRefund({ orderId }: { orderId: string }) {
         </Button>
         <Button
           type="button"
-          variant="outline"
+          variant="neutral"
           className="min-h-11 rounded-full"
           onClick={() => setAsking(false)}
           disabled={close.isPending}

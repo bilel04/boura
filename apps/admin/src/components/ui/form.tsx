@@ -11,6 +11,7 @@ import {
   type FieldValues,
 } from "react-hook-form"
 
+import { FieldError } from "@/components/shared/FieldError"
 import { cn } from "@/lib/utils"
 
 const Form = FormProvider
@@ -126,21 +127,17 @@ function FormDescription({
 
 function FormMessage({
   className,
-  ...props
-}: React.HTMLAttributes<HTMLParagraphElement>) {
+  children,
+}: Pick<React.HTMLAttributes<HTMLParagraphElement>, "className" | "children">) {
   const { error, formMessageId } = useFormField()
-  const body = error ? String(error?.message ?? "") : props.children
+  const body = error ? String(error?.message ?? "") : children
 
   if (!body) return null
 
   return (
-    <p
-      id={formMessageId}
-      className={cn("text-sm font-medium text-destructive", className)}
-      {...props}
-    >
+    <FieldError id={formMessageId} className={className}>
       {body}
-    </p>
+    </FieldError>
   )
 }
 

@@ -61,7 +61,7 @@ const dateChoices = (): { value: DateChoice; label: string; date?: string }[] =>
   ];
 };
 const input =
-  "min-h-11 w-full rounded-lg border border-herbier-field bg-background px-3 py-2 text-foreground";
+  "min-h-11 w-full rounded-lg border border-input bg-card px-3 py-2 text-foreground";
 
 function Field({
   label,
@@ -427,7 +427,7 @@ function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                         <legend className="mb-1.5 font-medium">
                           Origine
                         </legend>
-                        <div className="grid grid-cols-2 gap-1 rounded-xl bg-secondary-fixed p-1 lg:grid-cols-4">
+                        <div className="grid grid-cols-2 gap-1 rounded-xl bg-segment p-1 lg:grid-cols-4">
                           {ORDER_SOURCES.map((source) => (
                             <OrderChoice
                               key={source}
@@ -450,7 +450,7 @@ function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                     <>
                       <fieldset className="min-w-0">
                         <legend className="sr-only">Mode de remise</legend>
-                        <div className="grid grid-cols-2 gap-1 rounded-xl bg-secondary-fixed p-1">
+                        <div className="grid grid-cols-2 gap-1 rounded-xl bg-segment p-1">
                           {DELIVERY_TYPES.map((type) => (
                             <OrderChoice
                               key={type}
@@ -480,7 +480,7 @@ function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                             aria-describedby={errors.deliveryZone ? `${formId}-zone-error` : undefined}
                           >
                             <legend className="mb-1.5 font-medium">Zone</legend>
-                            <div className="grid gap-1 rounded-xl bg-secondary-fixed p-1 sm:grid-cols-2">
+                            <div className="grid gap-1 rounded-xl bg-segment p-1 sm:grid-cols-2">
                               {zones.data?.map((zone) => (
                                 <OrderChoice
                                   key={zone.id}
@@ -510,7 +510,7 @@ function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                       )}
                       <fieldset className="min-w-0">
                         <legend className="mb-1.5 font-medium">Date</legend>
-                        <div className="grid grid-cols-2 gap-1 rounded-xl bg-secondary-fixed p-1 sm:grid-cols-4">
+                        <div className="grid grid-cols-2 gap-1 rounded-xl bg-segment p-1 sm:grid-cols-4">
                           {dateChoices().map((choice) => (
                             <OrderChoice
                               key={choice.value}
@@ -613,7 +613,7 @@ function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                             <legend className="mb-1.5 text-sm font-medium">
                               Moyen de paiement
                             </legend>
-                            <div className="grid grid-cols-2 gap-1 rounded-xl bg-secondary-fixed p-1 lg:grid-cols-4">
+                            <div className="grid grid-cols-2 gap-1 rounded-xl bg-segment p-1 lg:grid-cols-4">
                               {PAYMENT_METHODS.map((method) => (
                                 <OrderChoice
                                   key={method}
@@ -690,7 +690,7 @@ function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
             {step > 0 && !needsReview && (
               <Button
                 type="button"
-                variant="outline"
+                variant="neutral"
                 className="mr-auto min-h-11 rounded-full"
                 disabled={busy}
                 onClick={goBack}

@@ -1,6 +1,7 @@
 "use client";
 
-import { EmptyState, ListSkeleton, LoadError } from "@/components/shared/LoadState";
+import { Segmented } from "@/components/shared/Segmented";
+import { EmptyState, ListSkeleton, ListError } from "@/components/shared/LoadState";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { SHOP_LABELS } from "@/components/shared/ShopSelect";
@@ -14,7 +15,7 @@ import { toast } from "sonner";
 import { failed } from "./failed";
 import { Stepper } from "./Stepper";
 
-const input = "min-h-11 w-full rounded-lg border border-herbier-field bg-background px-3 py-2 text-foreground";
+const input = "min-h-11 w-full rounded-lg border border-input bg-card px-3 py-2 text-foreground";
 // Lundi d'abord ; 0 reste dimanche pour l'API
 const WEEK = [
   [1, "Lun", "lundi"], [2, "Mar", "mardi"], [3, "Mer", "mercredi"], [4, "Jeu", "jeudi"],
@@ -200,28 +201,23 @@ export function WeekView({ shop, weekday, onWeekday, drafts, onDraft }: {
 
   return (
     <div className="grid gap-3">
-      <div role="group" aria-label="Jour de la semaine" className="grid grid-cols-7 gap-1 rounded-xl bg-secondary-fixed p-1">
-        {WEEK.map(([value, short]) => (
-          <button
-            key={value}
-            type="button"
-            aria-pressed={value === weekday}
-            className="min-h-11 rounded-lg border border-transparent text-sm font-medium aria-pressed:border-primary aria-pressed:bg-card aria-pressed:text-primary"
-            onClick={() => {
-              setAdding(false);
-              onWeekday(value);
-            }}
-          >
-            {short}
-          </button>
-        ))}
-      </div>
+      <Segmented
+        label="Jour de la semaine"
+        options={WEEK.map(([value, short]) => [value, short] as const)}
+        value={weekday}
+        onChange={(value) => {
+          setAdding(false);
+          onWeekday(value);
+        }}
+        className="grid grid-cols-7"
+        itemClassName="px-0"
+      />
       {pending.length > 0 && (
         <p role="status" className="text-sm font-medium text-destructive">Non enregistré : {pending.join(", ")}.</p>
       )}
       <h2 className="font-heading text-lg text-primary">Chaque {day}</h2>
       {slots.isPending && <ListSkeleton label="Chargement des créneaux" />}
-      {slots.isError && <LoadError title="Impossible de charger les créneaux" onRetry={() => void slots.refetch()} />}
+      {slots.isError && <ListError title="Impossible de charger les créneaux" onRetry={() => void slots.refetch()} />}
       {daySlots && !daySlots.length && !adding && (
         <EmptyState title="Aucun créneau ce jour" text={`Le site ne propose rien le ${day}.`} />
       )}

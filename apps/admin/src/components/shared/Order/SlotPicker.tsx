@@ -16,7 +16,7 @@ interface SlotPickerProps {
   readonly onOverbook: (overbook: boolean) => void;
 }
 
-const input = "min-h-11 w-full rounded-lg border border-herbier-field bg-background px-3 py-2 text-foreground";
+const input = "min-h-11 w-full rounded-lg border border-input bg-card px-3 py-2 text-foreground";
 
 /** Créneaux d'une date, avec leurs places. L'admin peut dépasser, après l'avoir coché. */
 export function SlotPicker({ shop, onShop, date, type, value, overbook, onChange, onOverbook }: SlotPickerProps) {

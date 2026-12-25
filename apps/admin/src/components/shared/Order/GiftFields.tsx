@@ -10,7 +10,7 @@ export interface GiftValues {
   cardAnonymous?: boolean;
 }
 
-const input = "min-h-11 w-full rounded-lg border border-herbier-field bg-background px-3 py-2 text-foreground";
+const input = "min-h-11 w-full rounded-lg border border-input bg-card px-3 py-2 text-foreground";
 
 export function GiftFields({ form }: { readonly form: UseFormReturn<GiftValues> }) {
   const errors = form.formState.errors;

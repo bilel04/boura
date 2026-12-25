@@ -210,7 +210,7 @@ export function DailyPaymentsModal({
           </div>
           <Button
             type="button"
-            variant="outline"
+            variant="neutral"
             className="min-h-11 rounded-full"
             onClick={() => onOpenChange(false)}
           >

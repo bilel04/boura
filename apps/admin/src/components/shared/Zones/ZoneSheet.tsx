@@ -1,5 +1,7 @@
 "use client";
 
+import { FieldError } from "@/components/shared/FieldError";
+import { Notice } from "@/components/shared/Notice";
 import { PaymentSheet } from "@/components/shared/Order/PaymentSheet";
 import { ShopSelect } from "@/components/shared/ShopSelect";
 import {
@@ -20,7 +22,7 @@ import type { DeliveryZone, Shop } from "@/types";
 import { useState, type FormEvent, type RefObject } from "react";
 import { toast } from "sonner";
 
-const input = "min-h-11 w-full rounded-lg border border-herbier-field bg-background px-3 py-2 text-foreground aria-invalid:border-destructive";
+const input = "min-h-11 w-full rounded-lg border border-input bg-card px-3 py-2 text-foreground aria-invalid:border-destructive";
 const DUPLICATE = "Une zone porte déjà ce nom";
 
 const amountOf = (raw: string) => Number(raw.trim().replace(",", "."));
@@ -65,9 +67,6 @@ export function ZoneSheet({ zone, zones, triggerRef, onClose }: {
         toast.success(zone ? "Zone enregistrée" : "Zone ajoutée");
         onClose();
       },
-      onError: (error) => {
-        if (!(error instanceof ApiError && error.statusCode === 409)) toast.error(error.message);
-      },
     });
   }
 
@@ -89,9 +88,13 @@ export function ZoneSheet({ zone, zones, triggerRef, onClose }: {
         onClose={onClose}
         onSubmit={submit}
         footer={
-          <Button type="submit" className="min-h-11 flex-1 rounded-full" disabled={save.isPending}>
-            {zone ? "Enregistrer" : "Ajouter la zone"}
-          </Button>
+          <>
+            {/* Dans la fiche : un message temporaire passerait dessous */}
+            {save.isError && !refused && <Notice tone="red" className="w-full">{save.error.message}</Notice>}
+            <Button type="submit" className="min-h-11 flex-1 rounded-full" disabled={save.isPending}>
+              {zone ? "Enregistrer" : "Ajouter la zone"}
+            </Button>
+          </>
         }
       >
         <div className="grid gap-1.5 text-sm font-medium">
@@ -110,7 +113,7 @@ export function ZoneSheet({ zone, zones, triggerRef, onClose }: {
               }}
             />
           </label>
-          {nameError && <p id="zone-name-error" role="alert" className="text-destructive">{nameError}</p>}
+          <FieldError id="zone-name-error">{nameError}</FieldError>
         </div>
         <div className="grid gap-1.5 text-sm font-medium">
           <label className="grid gap-1.5">
@@ -125,7 +128,7 @@ export function ZoneSheet({ zone, zones, triggerRef, onClose }: {
               onChange={(event) => setPrice(event.target.value)}
             />
           </label>
-          {priceError && <p id="zone-price-error" role="alert" className="text-destructive">{priceError}</p>}
+          <FieldError id="zone-price-error">{priceError}</FieldError>
         </div>
         <ShopSelect label="Préparée à" value={shop} onChange={setShop} />
         <label className="flex min-h-11 items-center justify-between gap-3 text-sm font-medium">

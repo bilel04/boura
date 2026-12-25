@@ -106,7 +106,7 @@ export function CloseDayDialog({ date, shop, triggerRef, onClose }: {
           <label className="grid gap-1.5 text-sm font-medium">
             Raison (facultatif)
             <input
-              className="min-h-11 w-full rounded-lg border border-herbier-field bg-background px-3 py-2 text-foreground"
+              className="min-h-11 w-full rounded-lg border border-input bg-card px-3 py-2 text-foreground"
               placeholder="Ex. inventaire"
               maxLength={200}
               value={note}
@@ -114,7 +114,7 @@ export function CloseDayDialog({ date, shop, triggerRef, onClose }: {
             />
           </label>
           <div className="flex flex-wrap justify-end gap-2">
-            <Button type="button" variant="outline" className="min-h-11 rounded-full" onClick={onClose}>Garder ouverte</Button>
+            <Button type="button" variant="neutral" className="min-h-11 rounded-full" onClick={onClose}>Garder ouverte</Button>
             <Button type="submit" className="min-h-11 rounded-full" disabled={!orders.data || close.isPending}>Fermer la journée</Button>
           </div>
         </form>

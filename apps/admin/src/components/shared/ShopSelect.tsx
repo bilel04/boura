@@ -20,7 +20,7 @@ export function ShopSelect({ label = "Boutique", value, onChange, disabled }: {
     <label className="grid gap-1.5 text-sm font-medium">
       {label}
       <select
-        className="min-h-11 w-full rounded-lg border border-herbier-field bg-background px-3 py-2 text-foreground"
+        className="min-h-11 w-full rounded-lg border border-input bg-card px-3 py-2 text-foreground"
         value={value}
         disabled={disabled}
         onChange={(event) => onChange(event.target.value as Shop)}

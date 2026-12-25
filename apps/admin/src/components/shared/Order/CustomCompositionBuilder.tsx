@@ -134,7 +134,7 @@ function ProductAutocomplete({
           onFocus={() => setIsOpen(true)}
           aria-label="Rechercher un produit"
           placeholder="Ajouter un produit…"
-          className="w-full min-h-11 rounded-lg border border-herbier-field bg-background pl-11 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+          className="w-full min-h-11 rounded-lg border border-input bg-card pl-11 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
         />
         {inputValue && (
           <button
@@ -257,7 +257,7 @@ function CompositionProductRow({
             value={item.unitPrice}
             aria-label={`Prix unitaire de ${item.productName} (TND)`}
             onChange={(event) => onUnitPriceChange(Number(event.target.value))}
-            className="min-h-11 w-20 rounded-lg border border-herbier-field bg-background px-2 text-sm text-foreground"
+            className="min-h-11 w-20 rounded-lg border border-input bg-card px-2 text-sm text-foreground"
           />
         </label>
         <div className="flex flex-wrap items-center gap-1.5">
@@ -358,7 +358,7 @@ function SaveAsBouquetPanel({
               value={value?.name ?? ""}
               onChange={(e) => handleField("name", e.target.value)}
               placeholder="Ex: Bouquet romantique"
-              className="min-h-11 w-full rounded-lg border border-herbier-field bg-background px-3 py-2"
+              className="min-h-11 w-full rounded-lg border border-input bg-card px-3 py-2"
             />
             {errors.name && (
               <p className="text-error text-xs mt-1">{errors.name}</p>
@@ -373,7 +373,7 @@ function SaveAsBouquetPanel({
               value={value?.categoryId ?? ""}
               onChange={(e) => handleField("categoryId", e.target.value)}
               disabled={isLoading}
-              className="min-h-11 w-full rounded-lg border border-herbier-field bg-background px-3 py-2"
+              className="min-h-11 w-full rounded-lg border border-input bg-card px-3 py-2"
             >
               <option value="">
                 {isLoading ? "Chargement..." : "Sélectionner une catégorie"}
@@ -398,7 +398,7 @@ function SaveAsBouquetPanel({
               value={value?.description ?? ""}
               onChange={(e) => handleField("description", e.target.value)}
               placeholder="Ex: Bouquet de roses rouges et lys blancs"
-              className="min-h-11 w-full rounded-lg border border-herbier-field bg-background px-3 py-2"
+              className="min-h-11 w-full rounded-lg border border-input bg-card px-3 py-2"
             />
           </div>
         </div>
@@ -570,7 +570,7 @@ export function CustomCompositionBuilder({
             aria-label="Nom de l’article dans la commande"
             {...register("bouquetName")}
             placeholder="Ex: Bouquet mariage"
-            className="min-h-11 w-full rounded-lg border border-herbier-field bg-background px-3 py-2"
+            className="min-h-11 w-full rounded-lg border border-input bg-card px-3 py-2"
           />
           {errors.bouquetName && (
             <p className="text-error text-xs mt-1">
@@ -587,7 +587,7 @@ export function CustomCompositionBuilder({
             min={0}
             step="0.01"
             {...register("unitPrice", { valueAsNumber: true })}
-            className="min-h-11 w-full rounded-lg border border-herbier-field bg-background px-3 py-2"
+            className="min-h-11 w-full rounded-lg border border-input bg-card px-3 py-2"
           />
           {errors.unitPrice && (
             <p className="text-error text-xs mt-1">
@@ -603,7 +603,7 @@ export function CustomCompositionBuilder({
             type="number"
             min={1}
             {...register("quantity", { valueAsNumber: true })}
-            className="min-h-11 w-full rounded-lg border border-herbier-field bg-background px-3 py-2"
+            className="min-h-11 w-full rounded-lg border border-input bg-card px-3 py-2"
           />
           {errors.quantity && (
             <p className="text-error text-xs mt-1">{errors.quantity.message}</p>
