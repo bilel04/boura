@@ -1,15 +1,4 @@
-# robots.txt pour Boura
-
-# Permettre tous les robots
+# Administration Boura : aucune page ne doit apparaître dans les moteurs de recherche.
+# L'exploration reste permise, sinon les robots ne liraient jamais la consigne « noindex ».
 User-agent: *
 Allow: /
-
-# Bloquer les pages admin et API
-Disallow: /admin/
-Disallow: /api/
-
-# Bloquer les pages de compte utilisateur
-Disallow: /compte/
-
-# Sitemap
-Sitemap: https://boura.tn/sitemap.xml
