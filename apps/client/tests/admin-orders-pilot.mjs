@@ -363,6 +363,7 @@ try {
         totalPages: Math.ceil(items.length / limit), page, limit,
       } });
     }
+    if (url.pathname.endsWith("/admin/products/units")) return route.fulfill({ json: ["TIGE", "BOUQUET", "PIECE", "PAPIER"] });
     if (url.pathname.endsWith("/admin/products/stats")) {
       const items = [product, uncappedProduct, ...stockSamples];
       return route.fulfill({ json: {
@@ -1417,6 +1418,13 @@ try {
     const maximum = await creation.getByLabel("Stock maximum").boundingBox();
     return initial && maximum && Math.abs(initial.y - maximum.y) <= 1 && maximum.x > initial.x;
   }).toBe(true);
+  // L'unité se choisit en pastilles, une seule active
+  const unitChoice = creation.getByRole("group", { name: "Unité" });
+  await expect(unitChoice.getByRole("button", { pressed: true })).toHaveCount(1);
+  const stemUnit = unitChoice.getByRole("button").first();
+  await stemUnit.click();
+  await expect(stemUnit).toHaveAttribute("aria-pressed", "true");
+  await expect(unitChoice.getByRole("button", { pressed: true })).toHaveCount(1);
   await capture(page, "nouveau-produit-bureau.png");
   await page.keyboard.press("Escape");
   await expect(creation).toBeHidden();
@@ -2666,6 +2674,24 @@ try {
     expect(sent.filter(entry => entry.id === "d2" && entry.kind === "deliver").length).toBeGreaterThan(0);
     await refusal.getByRole("button", { name: "J’ai vu" }).click();
     await expect(refusal).toHaveCount(0);
+    // L'en-tête suit la livraison en cours ; le titre du premier créneau, passé, reste lisible
+    const yesterday = new Date(Date.parse(`${today}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+    const done = stop("d4", "030", { ...closed, status: "DELIVERED", deliveredTo: "Sonia", closedAt: `${today}T09:00:00Z` });
+    stops.splice(0, stops.length, done, stop("d5", "031", { slotStart: "14:00", slotEnd: "16:00", status: "OUT" }));
+    await courier.reload();
+    const banner = courier.locator("header").first();
+    await expect(banner).toContainText("14 h – 16 h");
+    await expect(banner).not.toContainText("9 h – 12 h");
+    await expect(courier.getByRole("heading", { level: 2, name: /9 h – 12 h/ })).not.toHaveClass(/sr-only/);
+    await expect(courier.getByRole("heading", { level: 2, name: /14 h – 16 h/ })).not.toHaveClass(/sr-only/);
+    // Un arrêt d'hier encore en route ne change pas la date de l'en-tête
+    const dayNumber = date => new RegExp(`\\b${Number(date.slice(8))}\\b`);
+    stops.splice(0, stops.length, stop("d6", "032", { date: yesterday, status: "OUT" }));
+    await courier.reload();
+    await expect(courier.getByRole("article", { name: "Arrêt 032" })).toBeVisible();
+    await expect(banner).toContainText(dayNumber(today));
+    await expect(banner).not.toContainText("9 h – 12 h");
+    await expect(courier.getByRole("heading", { level: 2, name: dayNumber(yesterday) })).not.toHaveClass(/sr-only/);
     // Un livreur n'a que sa tournée
     await courier.goto(origin + "/cash");
     await courier.waitForURL("**/tour");

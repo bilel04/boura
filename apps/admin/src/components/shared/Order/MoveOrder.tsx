@@ -6,7 +6,7 @@ import { Notice } from "@/components/shared/Notice";
 import { ShopSelect } from "@/components/shared/ShopSelect";
 import { chipClass } from "@/components/shared/Segmented";
 import { Button } from "@/components/ui/button";
-import { formatHour, formatHours } from "@/lib/format";
+import { capitalize, formatHour, formatHours } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useCatalogMutation, useSlotCalendar } from "@/queries/slots";
 import { orderKeys } from "@/queries/orders";
@@ -109,7 +109,7 @@ export function MoveOrder({ order, onMoved }: { readonly order: Order; readonly 
                 const value = plus(today, offset);
                 return (
                   <button key={value} type="button" className={chipClass} aria-pressed={!other && date === value} onClick={() => { setOther(false); pick(value); }}>
-                    {offset === 0 ? "Aujourd’hui" : short.format(new Date(value))}
+                    {offset === 0 ? "Aujourd’hui" : capitalize(short.format(new Date(value)))}
                   </button>
                 );
               })}

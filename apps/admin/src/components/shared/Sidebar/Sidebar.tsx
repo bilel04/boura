@@ -1,5 +1,6 @@
 "use client";
 
+import { initialsOf } from "@/lib/format";
 import { logout } from "@/services/account";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -66,13 +67,7 @@ export function Sidebar() {
   const { data: user } = useCurrentUser();
   const { isOpen, close } = useSidebar();
 
-  const initials =
-    user?.name
-      ?.split(" ")
-      .map((n) => n[0])
-      .join("")
-      .toUpperCase()
-      .slice(0, 2) ?? "AD";
+  const initials = user?.name ? initialsOf(user.name) : "AD";
 
   // La fleuriste et le livreur n'ont qu'un écran : une entrée seule, sans titre de groupe
   const single = user && user.role !== "ADMIN" ? homeFor(user.role) : null;

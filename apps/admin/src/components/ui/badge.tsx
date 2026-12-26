@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
-const TONES = {
+export const TONES = {
   blue: "bg-info-soft text-info-ink",
   teal: "bg-teal-soft text-teal-ink",
   violet: "bg-violet-soft text-violet-ink",

@@ -22,7 +22,7 @@ import {
 } from "@/components/ui/table";
 import { SHOP_LABELS, SHOP_ROW_CLASSES } from "@/components/shared/ShopSelect";
 import { useSearchInAddress } from "@/hooks/useSearchInAddress";
-import { formatDeliveryDay, formatMoment, formatPrice } from "@/lib/format";
+import { formatDeliveryDay, formatMoment, formatPrice, uncapitalize } from "@/lib/format";
 import {
   DEFAULT_ORDER_CRITERIA,
   EMPTY_ORDER_LIST,
@@ -284,7 +284,10 @@ export function OrdersTable() {
                   <strong className="shrink-0 tabular-nums">{total(order)}</strong>
                 </div>
                 <p className="text-sm text-muted-foreground">{order.orderNumber} · {order.customerPhone} · {SHOP_LABELS[order.shop]}</p>
-                <p className="text-sm">Livraison ou retrait : {formatDeliveryDay(order.deliveryDate)}</p>
+                <p className="text-sm">
+                  Créée {formatMoment(order.createdAt)} · {order.deliveryType === "MAGASIN" ? "retrait" : "livraison"}{" "}
+                  {uncapitalize(formatDeliveryDay(order.deliveryDate))}
+                </p>
                 <div className="flex flex-wrap justify-between gap-2">
                   <OrderStatusBadge status={order.status} size="sm" />
                   <PaymentStatusBadge status={order.paymentStatus} size="sm" />

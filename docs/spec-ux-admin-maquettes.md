@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Statut** | Validée — U1 à U5 fusionnées ; écarts de cohérence repris dans `feat/admin-coherence` |
+| **Statut** | Validée — U1 à U5 fusionnées ; écarts de cohérence fusionnés, finitions dans `feat/admin-finitions` |
 | **Objectif** | Appliquer partout la charte des maquettes et corriger les écarts qui gênent le travail quotidien |
 | **Périmètre** | `apps/admin` ; petits ajouts dans `apps/backend` et `packages/api-types` (U2, U3, U4, U5) |
 | **Source** | Comparaison des [maquettes](design/boura-maquettes) avec le code, le 25 décembre 2026 |
