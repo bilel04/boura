@@ -1,7 +1,7 @@
 import { Shop } from '../../common/shop';
 import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { ArrayMinSize, IsArray, IsEnum, IsNumber, IsOptional, IsString, Min, ValidateNested, IsBoolean } from 'class-validator';
+import { ArrayMinSize, IsArray, IsEnum, IsNumber, IsOptional, IsString, MaxLength, Min, ValidateNested, IsBoolean } from 'class-validator';
 import { PaymentMethod } from '../entities/order-payment.entity';
 import { PaymentStatus } from '../enums/payment-status.enum';
 import { OrderItemDto } from './create-order.dto';
@@ -34,6 +34,12 @@ export class ConfirmDraftWithItemsDto {
   @Min(0)
   @IsOptional()
   discountAmount?: number;
+
+  /** Pourquoi cette remise ; lu dans la fiche. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  discountNotes?: string;
 
   @IsString()
   @IsOptional()

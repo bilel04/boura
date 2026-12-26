@@ -1,11 +1,14 @@
 "use client";
 
+import { AmountBox } from "@/components/shared/AmountBox";
+import { Fold } from "@/components/shared/Fold";
 import { ShopSelect } from "@/components/shared/ShopSelect";
 import type { Shop } from "@/types";
 import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api/axios";
 import { PAYMENT_METHODS } from "@/lib/enums";
 import type { PaymentMethod } from "@/lib/enums";
+import { DISCOUNT_BEYOND_ITEMS } from "@/lib/discount";
 import { formatDate, formatPrice } from "@/lib/format";
 import {
   useOrderPayments,
@@ -13,12 +16,14 @@ import {
   useRecordPayment,
 } from "@/queries/payments";
 import type { Order, OrderPayment } from "@/types";
+import { Banknote } from "lucide-react";
 import { useRef, useState } from "react";
 import type { FormEvent, MouseEvent, RefObject } from "react";
 import { toast } from "sonner";
 import { ApplyDiscountModal } from "./ApplyDiscountModal";
 import { OrderRefunds } from "./OrderRefunds";
 import { moneyNow } from "./OrderNow";
+import { awaitsMandate } from "./OrderTransfers";
 import { PAYMENT_METHOD_LABELS } from "./order-payments.helpers";
 import { PaymentSheet } from "./PaymentSheet";
 import { PaymentStatusBadge } from "./PaymentStatusBadget";
@@ -60,7 +65,8 @@ export function RecordPaymentDialog({
   const receivedCents = Math.round(Number(amount) * 100);
   const discountCents = Math.round(Number(discount) * 100);
   const settlementCents = receivedCents + discountCents;
-  const title = deposit ? "Enregistrer un acompte" : "Enregistrer un paiement";
+  const itemsLeft = Math.max(0, Math.round((order.finalAmount - (order.deliveryPrice ?? 0)) * 100));
+  const title = deposit ? "Enregistrer un acompte" : "Encaisser";
 
   function close() {
     if (!locked.current) onClose();
@@ -73,6 +79,10 @@ export function RecordPaymentDialog({
       setError(
         `Le paiement et la remise dépassent le solde de ${formatPrice(remaining / 100)}.`,
       );
+      return;
+    }
+    if (!deposit && discountCents > itemsLeft) {
+      setError(DISCOUNT_BEYOND_ITEMS);
       return;
     }
     setError("");
@@ -279,135 +289,88 @@ export function OrderPaymentsPanel({ order }: { order: Order }) {
   if (!isDraft && !cancelled && remaining > 0 && status === "PAID") {
     status = order.paidAmount > 0 ? "PARTIAL" : "PENDING";
   }
+  const money = moneyNow(order);
+  const rows = payments.data ?? [];
+  const received = rows.reduce((sum, row) => sum + row.amount - (row.discountAmount ?? 0), 0);
+  const heading = (
+    <>
+      Encaissements{" "}
+      <span className="font-sans">
+        <PaymentStatusBadge status={status} size="sm" />
+      </span>
+    </>
+  );
 
   return (
-    <section
-      aria-label="Paiements de la commande"
-      className="overflow-hidden rounded-2xl border bg-card"
-    >
-      <div className="space-y-3 bg-[color-mix(in_srgb,var(--secondary-container)_42%,var(--card))] p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-heading text-xl text-primary">Paiements</h2>
-          <PaymentStatusBadge status={status} size="sm" />
+    <section aria-label="Paiements de la commande" className="space-y-3 rounded-2xl border bg-card p-4">
+      <AmountBox label={money.label} amount={formatPrice(money.amount)} tone={money.due ? "due" : "settled"}>
+        {money.detail}
+      </AmountBox>
+      {isDraft && (
+        <Button variant="outline" className="w-full" onClick={(event) => openAction(event, "deposit")}>
+          <Banknote aria-hidden />
+          Enregistrer un acompte
+        </Button>
+      )}
+      {canPay && (
+        // Un mandat attendu a son propre bouton principal ; celui-ci reste pour un paiement au comptoir
+        <Button
+          variant={awaitsMandate(order) ? "link" : "outline"}
+          className="w-full"
+          onClick={(event) => openAction(event, "payment")}
+        >
+          <Banknote aria-hidden />
+          Encaisser
+        </Button>
+      )}
+      {canDiscount && (
+        <Button variant="link" className="px-0" onClick={(event) => openAction(event, "discount")}>
+          {order.discountAmount > 0 ? "Modifier la remise" : "Appliquer une remise"}
+        </Button>
+      )}
+      {order.discountAmount > 0 && (
+        <p className="text-sm break-words text-muted-foreground">
+          Remise sur les articles · {formatPrice(order.discountAmount)}
+          {order.discountNotes && ` · ${order.discountNotes}`}
+        </p>
+      )}
+      <OrderRefunds order={order} />
+      {payments.isPending && (
+        <p role="status" className="text-sm text-muted-foreground">
+          Chargement des paiements…
+        </p>
+      )}
+      {payments.isError && (
+        <div className="flex flex-wrap items-center gap-2">
+          <p role="alert" className="text-sm text-destructive">
+            L’historique des paiements est indisponible.
+          </p>
+          <Button type="button" variant="outline" onClick={() => payments.refetch()}>
+            Réessayer
+          </Button>
         </div>
-        <dl className="grid grid-cols-2 gap-3 text-sm">
-          <div className="col-span-2">
-            <dt>{moneyNow(order).label}</dt>
-            <dd className="font-heading text-3xl font-semibold text-primary tabular-nums">
-              {formatPrice(moneyNow(order).amount)}
-            </dd>
-          </div>
-
-          <div>
-            <dt>{isDraft ? "Reste à confirmer" : "Total à régler"}</dt>
-            <dd className="font-semibold tabular-nums">
-              {isDraft ? "À confirmer" : formatPrice(order.finalAmount)}
-            </dd>
-          </div>
-          <div>
-            <dt>Acompte reçu</dt>
-            <dd className="font-semibold tabular-nums">
-              {formatPrice(order.depositAmount)}
-            </dd>
-          </div>
-          <div>
-            <dt>Total encaissé</dt>
-            <dd className="font-semibold tabular-nums">
-              {formatPrice(order.paidAmount)}
-            </dd>
-          </div>
-        </dl>
-        {order.finalAmount > 0 && (
-          <progress
-            aria-label="Part du total encaissée"
-            value={Math.min(
-              order.finalAmount,
-              Math.max(0, order.paidAmount),
-            )}
-            max={order.finalAmount}
-            className="block h-1.5 w-full overflow-hidden rounded-full bg-card accent-primary [&::-webkit-progress-bar]:bg-card [&::-webkit-progress-value]:bg-primary [&::-moz-progress-bar]:bg-primary"
-          />
-        )}
-      </div>
-      <div className="space-y-3 p-4">
-        {(isDraft || canPay || canDiscount) && (
-          <div className="flex flex-wrap gap-2">
-            {isDraft && (
-              <Button
-                className="min-h-11 rounded-full"
-                onClick={(event) => openAction(event, "deposit")}
-              >
-                Enregistrer un acompte
-              </Button>
-            )}
-            {canPay && (
-              <Button
-                className="min-h-11 rounded-full"
-                onClick={(event) => openAction(event, "payment")}
-              >
-                Enregistrer un paiement
-              </Button>
-            )}
-            {canDiscount && (
-              <Button
-                variant="outline"
-                className="min-h-11 rounded-full"
-                onClick={(event) => openAction(event, "discount")}
-              >
-                {order.discountAmount > 0
-                  ? "Modifier la remise"
-                  : "Appliquer une remise"}
-              </Button>
-            )}
-          </div>
-        )}
-        {order.discountAmount > 0 && (
-          <p className="text-sm text-muted-foreground">
-            Remise commande · {formatPrice(order.discountAmount)}
-            {order.discountNotes && ` · ${order.discountNotes}`}
-          </p>
-        )}
-        {payments.isPending && (
-          <p role="status" className="text-sm text-muted-foreground">
-            Chargement des paiements…
-          </p>
-        )}
-        {payments.isError && (
-          <div className="flex flex-wrap items-center gap-2">
-            <p role="alert" className="text-sm text-destructive">
-              L’historique des paiements est indisponible.
+      )}
+      {payments.isSuccess &&
+        (rows.length > 0 ? (
+          <Fold
+            title={heading}
+            summary={`${rows.length} encaissement${rows.length > 1 ? "s" : ""} · ${formatPrice(received)}`}
+            className="-mx-4 -mb-4 rounded-t-none border-0 border-t bg-transparent"
+          >
+            <ul aria-label="Encaissements" className="divide-y">
+              {rows.map((payment) => (
+                <PaymentRow key={payment.id} payment={payment} />
+              ))}
+            </ul>
+          </Fold>
+        ) : (
+          <div className="border-t pt-3">
+            <h2 className="flex flex-wrap items-center gap-2 font-heading text-lg text-primary">{heading}</h2>
+            <p className="text-sm text-muted-foreground">
+              {isDraft ? "Aucun acompte enregistré" : "Aucun paiement enregistré"}
             </p>
-            <Button
-              type="button"
-              variant="outline"
-              className="min-h-11 rounded-full"
-              onClick={() => payments.refetch()}
-            >
-              Réessayer
-            </Button>
           </div>
-        )}
-        {payments.isSuccess &&
-          (payments.data.length > 0 ? (
-            <details className="border-t">
-              <summary className="min-h-11 cursor-pointer py-3 text-sm font-medium">
-                Historique des paiements ({payments.data.length})
-              </summary>
-              <ul className="divide-y">
-                {payments.data.map((payment) => (
-                  <PaymentRow key={payment.id} payment={payment} />
-                ))}
-              </ul>
-            </details>
-          ) : (
-            <p className="border-t pt-3 text-sm text-muted-foreground">
-              {isDraft
-                ? "Aucun acompte enregistré"
-                : "Aucun paiement enregistré"}
-            </p>
-          ))}
-        <OrderRefunds order={order} />
-      </div>
+        ))}
       {action === "discount" && (
         <ApplyDiscountModal
           order={order}

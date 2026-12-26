@@ -10,7 +10,14 @@ const cents = (amount: number) => Math.round(amount * 100);
 const itemsCents = (items: Line[]) =>
   items.reduce((sum, item) => sum + cents(item.quantity * item.unitPrice), 0);
 
-/** Vente sur place : la remise ne dépasse pas la vente, ni l'encaissement le total. */
+/** Une remise porte sur les articles : la livraison reste due. */
+function refuseBeyondItems(discountCents: number, itemsTotalCents: number) {
+  if (discountCents > itemsTotalCents) {
+    throw new BadRequestException('La remise dépasse le montant des articles');
+  }
+}
+
+/** Vente sur place : la remise ne dépasse pas les articles, ni l'encaissement le total. */
 export function walkInAmounts(sale: {
   items: Line[];
   deliveryPrice: number;
@@ -19,9 +26,7 @@ export function walkInAmounts(sale: {
 }): { grossCents: number; discountCents: number; finalCents: number; receivedCents: number } {
   const grossCents = itemsCents(sale.items) + cents(sale.deliveryPrice);
   const discountCents = cents(sale.discountAmount ?? 0);
-  if (discountCents > grossCents) {
-    throw new BadRequestException('La remise dépasse le montant de la commande');
-  }
+  refuseBeyondItems(discountCents, itemsCents(sale.items));
   const finalCents = grossCents - discountCents;
   const receivedCents = cents(sale.paymentAmount);
   if (receivedCents > finalCents) {
@@ -30,7 +35,7 @@ export function walkInAmounts(sale: {
   return { grossCents, discountCents, finalCents, receivedCents };
 }
 
-/** Confirmation d'une réservation : l'encaissement ne dépasse pas ce qui reste dû. */
+/** Confirmation d'une réservation : mêmes limites, sur ce qui reste dû. */
 export function confirmationAmounts(sale: {
   items: Line[];
   deliveryPrice: number;
@@ -39,7 +44,8 @@ export function confirmationAmounts(sale: {
   paymentAmount: number;
 }): { totalCents: number; finalCents: number; paymentCents: number; paidCents: number } {
   const totalCents = itemsCents(sale.items) + cents(sale.deliveryPrice);
-  const finalCents = Math.max(0, totalCents - cents(sale.discountAmount));
+  refuseBeyondItems(cents(sale.discountAmount), itemsCents(sale.items));
+  const finalCents = totalCents - cents(sale.discountAmount);
   const previousCents = cents(sale.paidAmount);
   const paymentCents = cents(sale.paymentAmount);
   if (paymentCents > Math.max(0, finalCents - previousCents)) {
@@ -54,6 +60,8 @@ export function confirmationAmounts(sale: {
  * descendre sous ce qui est déjà encaissé.
  */
 export function discountAmounts(order: {
+  totalAmount: number;
+  deliveryPrice?: number;
   finalAmount: number;
   discountAmount: number;
   paidAmount: number;
@@ -61,6 +69,8 @@ export function discountAmounts(order: {
   const baseCents = Math.round((order.finalAmount + order.discountAmount) * 100);
   const paidCents = cents(order.paidAmount);
   const discountCents = cents(discountAmount);
+  // La base compte la livraison et a déjà perdu les remises des encaissements
+  refuseBeyondItems(discountCents, Math.max(0, baseCents - cents(order.deliveryPrice ?? 0)));
   if (discountCents > Math.max(0, baseCents - paidCents)) {
     throw new BadRequestException('La remise dépasse le reste à payer');
   }

@@ -126,6 +126,11 @@ export class PaymentsService {
           'Le paiement doit être positif et le paiement avec remise ne peut pas dépasser le solde.',
         );
       }
+      // Les deux sortes de remise portent sur les articles : la livraison reste due
+      const itemsLeftCents = Math.round((order.finalAmount - (order.deliveryPrice ?? 0)) * 100);
+      if (discountCents > Math.max(0, itemsLeftCents)) {
+        throw new BadRequestException('La remise dépasse le montant des articles');
+      }
       const paymentStatus = settlementCents === remainingCents
         ? PaymentStatus.PAID
         : PaymentStatus.PARTIAL;
