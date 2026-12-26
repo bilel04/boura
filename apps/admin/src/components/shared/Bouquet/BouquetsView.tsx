@@ -275,7 +275,6 @@ export function BouquetsView() {
             bouquets={query.data.data}
             total={query.data.total}
             page={query.data.page}
-            totalPages={query.data.totalPages}
             onPageChange={setPage}
             onEdit={openEdit}
             onAvailabilityChange={setTarget}

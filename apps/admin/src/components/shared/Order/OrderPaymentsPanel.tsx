@@ -25,7 +25,7 @@ import { OrderRefunds } from "./OrderRefunds";
 import { moneyNow } from "./OrderNow";
 import { awaitsMandate } from "./OrderTransfers";
 import { PAYMENT_METHOD_LABELS } from "./order-payments.helpers";
-import { PaymentSheet } from "./PaymentSheet";
+import { FormSheet } from "@/components/shared/FormSheet";
 import { PaymentStatusBadge } from "./PaymentStatusBadget";
 
 type PaymentKind = "payment" | "deposit";
@@ -123,7 +123,7 @@ export function RecordPaymentDialog({
   }
 
   return (
-    <PaymentSheet
+    <FormSheet
       title={title}
       description={
         deposit
@@ -227,7 +227,7 @@ export function RecordPaymentDialog({
           {error}
         </p>
       )}
-    </PaymentSheet>
+    </FormSheet>
   );
 }
 

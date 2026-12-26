@@ -2,7 +2,7 @@
 
 import { FieldError } from "@/components/shared/FieldError";
 import { Notice } from "@/components/shared/Notice";
-import { PaymentSheet } from "@/components/shared/Order/PaymentSheet";
+import { FormSheet } from "@/components/shared/FormSheet";
 import { ShopSelect } from "@/components/shared/ShopSelect";
 import {
   AlertDialog,
@@ -80,7 +80,7 @@ export function ZoneSheet({ zone, zones, triggerRef, onClose }: {
 
   return (
     <>
-      <PaymentSheet
+      <FormSheet
         title={zone ? "Modifier la zone" : "Nouvelle zone"}
         description="Les commandes déjà prises gardent leur prix."
         pending={save.isPending}
@@ -135,7 +135,7 @@ export function ZoneSheet({ zone, zones, triggerRef, onClose }: {
           Proposée sur le site
           <Switch checked={active} onCheckedChange={setActive} />
         </label>
-      </PaymentSheet>
+      </FormSheet>
       <AlertDialog open={confirming} onOpenChange={setConfirming}>
         <AlertDialogContent>
           <AlertDialogTitle>Désactiver {zone?.name} ?</AlertDialogTitle>

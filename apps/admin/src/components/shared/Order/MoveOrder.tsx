@@ -13,7 +13,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Clock } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import { PaymentSheet } from "./PaymentSheet";
+import { FormSheet } from "@/components/shared/FormSheet";
 import { placesLabel } from "./ReservationSlots";
 
 const shopDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis" });
@@ -80,7 +80,7 @@ export function MoveOrder({ order, onMoved }: { readonly order: Order; readonly 
         Déplacer
       </Button>
       {open && (
-        <PaymentSheet
+        <FormSheet
           side
           title={`Déplacer n° ${order.orderNumber.split("-").pop()}`}
           description={order.customerName}
@@ -158,7 +158,7 @@ export function MoveOrder({ order, onMoved }: { readonly order: Order; readonly 
             <Notice tone="ochre">Pas d’e-mail : prévenez-le sur WhatsApp après le déplacement.</Notice>
           )}
           {move.isError && <p role="alert" className="text-destructive">{move.error.message}</p>}
-        </PaymentSheet>
+        </FormSheet>
       )}
     </>
   );

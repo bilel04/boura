@@ -11,6 +11,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatDate, formatPrice } from "@/lib/format";
 import { useDailyPayments } from "@/queries/orders";
+import { X } from "lucide-react";
 import type { DailyPaymentsSummary } from "@/types";
 import Link from "next/link";
 import type { RefObject } from "react";
@@ -21,6 +22,35 @@ const receiptTime = new Intl.DateTimeFormat("fr-TN", {
   hour: "2-digit",
   minute: "2-digit",
 });
+
+function Figures({ label, items, className }: {
+  readonly label: string;
+  readonly items: readonly { label: string; value: string; detail?: string; highlight?: boolean }[];
+  readonly className?: string;
+}) {
+  return (
+    <dl aria-label={label} className={`grid grid-cols-2 gap-2 sm:grid-cols-4 ${className ?? ""}`}>
+      {items.map((item) => (
+        <div
+          key={item.label}
+          className={`min-w-0 space-y-1 rounded-xl border p-3 ${item.highlight ? "bg-rose-soft" : "bg-card"}`}
+        >
+          <dt className="text-sm text-muted-foreground">{item.label}</dt>
+          {item.highlight ? (
+            <dd className="font-heading text-2xl text-primary tabular-nums">
+              {item.value.replace(/ TND$/, "")}<span className="text-sm"> TND</span>
+            </dd>
+          ) : (
+            <dd className="font-semibold tabular-nums">{item.value}</dd>
+          )}
+          {item.detail && <dd className="text-xs text-muted-foreground">{item.detail}</dd>}
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+const orderCount = (count: number) => `${count} commande${count !== 1 ? "s" : ""}`;
 
 function PaymentJournal({ data }: { data: DailyPaymentsSummary }) {
   const settled = data.orders.filter(
@@ -36,42 +66,25 @@ function PaymentJournal({ data }: { data: DailyPaymentsSummary }) {
 
   return (
     <>
-      <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {[
-          { label: "Total encaissé", amount: formatPrice(data.totalCollected) },
-          { label: "Remboursé", amount: formatPrice(data.totalRefunded) },
-          { label: "Net", amount: formatPrice(data.netCollected) },
-          { label: "Net en espèces", amount: formatPrice(data.netCash) },
-          { label: "Chez les livreurs", amount: formatPrice(data.withCouriers) },
-          {
-            label: "Commandes payées",
-            amount: formatPrice(data.fullyPaid),
-            count: settled,
-          },
-          {
-            label: "Acomptes et partiels",
-            amount: formatPrice(data.partiallyPaid),
-            count: data.totalOrders - settled,
-          },
-          {
-            label: "Commandes avec paiement",
-            amount: String(data.totalOrders),
-          },
-        ].map(({ label, amount, count }) => (
-          <div
-            key={label}
-            className="min-w-0 space-y-1 rounded-xl border bg-card p-3"
-          >
-            <dt className="text-sm text-muted-foreground">{label}</dt>
-            <dd className="font-semibold tabular-nums">{amount}</dd>
-            {count !== undefined && (
-              <dd className="text-xs text-muted-foreground">
-                {count} commande{count !== 1 ? "s" : ""}
-              </dd>
-            )}
-          </div>
-        ))}
-      </dl>
+      <Figures
+        label="Encaissements"
+        items={[
+          { label: "Total encaissé", value: formatPrice(data.totalCollected), highlight: true },
+          { label: "Commandes payées", value: formatPrice(data.fullyPaid), detail: orderCount(settled) },
+          { label: "Acomptes et partiels", value: formatPrice(data.partiallyPaid), detail: orderCount(data.totalOrders - settled) },
+          { label: "Commandes avec paiement", value: String(data.totalOrders) },
+        ]}
+      />
+      <h3 className="font-heading text-lg text-primary">Caisses</h3>
+      <Figures
+        label="Totaux des caisses"
+        items={[
+          { label: "Remboursé", value: formatPrice(data.totalRefunded) },
+          { label: "Net", value: formatPrice(data.netCollected) },
+          { label: "Net en espèces", value: formatPrice(data.netCash) },
+          { label: "Chez les livreurs", value: formatPrice(data.withCouriers) },
+        ]}
+      />
       <ul aria-label="Caisses en espèces" className="grid gap-2 sm:grid-cols-2">
         {data.cashBoxes.map((box) => (
           <li key={box.shop} className="rounded-xl border bg-card p-3">
@@ -197,7 +210,7 @@ export function DailyPaymentsModal({
         showCloseButton={false}
         className="max-h-[92dvh] overflow-y-auto bg-herbier-canvas p-5 sm:max-w-3xl"
       >
-        <header className="flex flex-wrap items-start justify-between gap-2">
+        <header className="flex items-start justify-between gap-2">
           <div className="space-y-2">
             <DialogTitle className="font-heading text-2xl text-primary">
               Revenus du jour
@@ -210,11 +223,13 @@ export function DailyPaymentsModal({
           </div>
           <Button
             type="button"
-            variant="neutral"
-            className="min-h-11 rounded-full"
+            variant="outline"
+            size="icon"
+            className="size-11 shrink-0"
+            aria-label="Fermer la fenêtre"
             onClick={() => onOpenChange(false)}
           >
-            Fermer
+            <X aria-hidden className="size-5" />
           </Button>
         </header>
         {query.isPending ? (
@@ -242,6 +257,11 @@ export function DailyPaymentsModal({
         ) : (
           query.data && <PaymentJournal data={query.data} />
         )}
+        <footer className="flex justify-end">
+          <Button type="button" variant="neutral" onClick={() => onOpenChange(false)}>
+            Fermer
+          </Button>
+        </footer>
       </DialogContent>
     </Dialog>
   );

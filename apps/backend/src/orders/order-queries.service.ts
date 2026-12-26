@@ -5,7 +5,8 @@ import { Repository, IsNull } from 'typeorm';
 import { FindAllOrdersDto } from './dto/find-all-orders.dto';
 import type { PublicOrderDto } from './dto/order.response.dto';
 import { PaginatedResponseDto } from './dto/paginated-orders.dto';
-import { Order, OrderStatus } from './entities/order.entity';
+import { DeliveryType, Order, OrderStatus } from './entities/order.entity';
+import { TO_DELIVER_STATUSES } from './order-transitions';
 import { Delivery, DeliveryStatus } from '../deliveries/entities/delivery.entity';
 import { tokenMatches } from './tracking-token.vault';
 import { toPublicOrder } from './public-order';
@@ -26,6 +27,7 @@ export class OrderQueriesService {
       status,
       paymentStatus,
       refundPending,
+      toDeliver,
       shop,
       search,
       deliveryDateFrom,
@@ -56,6 +58,13 @@ export class OrderQueriesService {
 
     if (refundPending) {
       qb.andWhere('order.refundPending = true');
+    }
+
+    if (toDeliver) {
+      qb.andWhere('order.deliveryType = :type AND order.status IN (:...remaining)', {
+        type: DeliveryType.LIVRAISON,
+        remaining: TO_DELIVER_STATUSES,
+      });
     }
 
     if (deliveryDateFrom) {

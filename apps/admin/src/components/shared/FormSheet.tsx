@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 import { X } from "lucide-react";
 import type { FormEventHandler, ReactNode, RefObject } from "react";
 
-interface PaymentSheetProps {
+interface FormSheetProps {
   title: string;
   description: string;
   open?: boolean;
@@ -27,7 +27,7 @@ interface PaymentSheetProps {
   children: ReactNode;
 }
 
-export function PaymentSheet({
+export function FormSheet({
   title,
   description,
   open = true,
@@ -39,7 +39,7 @@ export function PaymentSheet({
   onSubmit,
   footer,
   children,
-}: PaymentSheetProps) {
+}: FormSheetProps) {
   return (
     <Dialog
       open={open}

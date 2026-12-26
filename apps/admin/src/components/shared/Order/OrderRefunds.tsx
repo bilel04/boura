@@ -9,7 +9,7 @@ import type { Order, Refund, Shop } from "@/types";
 import { useRef, useState } from "react";
 import type { FormEvent, RefObject } from "react";
 import { toast } from "sonner";
-import { PaymentSheet } from "./PaymentSheet";
+import { FormSheet } from "@/components/shared/FormSheet";
 
 const field =
   "min-h-11 w-full rounded-lg border border-input bg-card px-3 py-2";
@@ -90,7 +90,7 @@ function RefundDialog({
   }
 
   return (
-    <PaymentSheet
+    <FormSheet
       title="Rembourser en espèces"
       description={`À rendre au plus · ${formatPrice(available / 100)}`}
       pending={refund.isPending}
@@ -160,7 +160,7 @@ function RefundDialog({
           {error}
         </p>
       )}
-    </PaymentSheet>
+    </FormSheet>
   );
 }
 

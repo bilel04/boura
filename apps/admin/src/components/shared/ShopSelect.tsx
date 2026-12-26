@@ -1,7 +1,8 @@
+import { SHOPS } from "@/lib/enums";
 import type { Shop } from "@/types";
 
 export const SHOP_LABELS: Record<Shop, string> = { MIDOUN: "Midoun", HOUMT_SOUK: "Houmt Souk" };
-export const SHOPS = Object.keys(SHOP_LABELS) as Shop[];
+export { SHOPS };
 
 /** Couleur de chaque magasin dans la liste des commandes. */
 export const SHOP_ROW_CLASSES: Record<Shop, string> = {

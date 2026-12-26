@@ -2185,6 +2185,18 @@
             }
           },
           {
+            "name": "toDeliver",
+            "required": false,
+            "in": "query",
+            "description": "Seulement les livraisons encore à faire",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            }
+          },
+          {
             "name": "deliveryDateFrom",
             "required": false,
             "in": "query",

@@ -4641,6 +4641,8 @@ export interface operations {
                 shop?: components["schemas"]["Shop"];
                 /** @description Seulement les commandes à rembourser */
                 refundPending?: "true";
+                /** @description Seulement les livraisons encore à faire */
+                toDeliver?: "true";
                 /** @description Date de livraison minimum (YYYY-MM-DD) */
                 deliveryDateFrom?: string;
                 /** @description Date de livraison maximum (YYYY-MM-DD) */

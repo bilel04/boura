@@ -4,7 +4,7 @@ import { AmountBox } from "@/components/shared/AmountBox";
 import { FieldError } from "@/components/shared/FieldError";
 import { Header } from "@/components/shared/Header/Header";
 import { Notice } from "@/components/shared/Notice";
-import { PaymentSheet } from "@/components/shared/Order/PaymentSheet";
+import { FormSheet } from "@/components/shared/FormSheet";
 import { SHOP_LABELS } from "@/components/shared/ShopSelect";
 import { Badge, type Tone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -97,7 +97,7 @@ function DeliverSheet({ stop, triggerRef, onClose, onSubmit }: SheetProps & {
   }
 
   return (
-    <PaymentSheet title="Remise au destinataire" description={about(stop)} pending={false} keepOnOutside
+    <FormSheet title="Remise au destinataire" description={about(stop)} pending={false} keepOnOutside
       triggerRef={triggerRef} onClose={onClose} onSubmit={submit}
       footer={<Button type="submit" className={big}>Confirmer la remise</Button>}>
       <div className="grid gap-1.5">
@@ -122,7 +122,7 @@ function DeliverSheet({ stop, triggerRef, onClose, onSubmit }: SheetProps & {
           {tried && received === null && <FieldError>Cochez la somme reçue</FieldError>}
         </div>
       )}
-    </PaymentSheet>
+    </FormSheet>
   );
 }
 
@@ -140,7 +140,7 @@ function FailSheet({ stop, triggerRef, onClose, onSubmit }: SheetProps & {
   }
 
   return (
-    <PaymentSheet title="Non remis" description={about(stop)} pending={false} keepOnOutside
+    <FormSheet title="Non remis" description={about(stop)} pending={false} keepOnOutside
       triggerRef={triggerRef} onClose={onClose} onSubmit={submit}
       footer={<Button type="submit" className={big}>Signaler à la boutique</Button>}>
       <fieldset className="text-base">
@@ -157,7 +157,7 @@ function FailSheet({ stop, triggerRef, onClose, onSubmit }: SheetProps & {
         Précision
         <textarea className={field} maxLength={300} placeholder="Facultative" value={note} onChange={(event) => setNote(event.target.value)} />
       </label>
-    </PaymentSheet>
+    </FormSheet>
   );
 }
 

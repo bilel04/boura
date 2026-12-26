@@ -11,7 +11,7 @@ import { Check, Clock, Copy, X } from "lucide-react";
 import { useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { toast } from "sonner";
-import { PaymentSheet } from "./PaymentSheet";
+import { FormSheet } from "@/components/shared/FormSheet";
 
 const CHOICES = {
   CASH: "Espèces à la remise",
@@ -159,7 +159,7 @@ function TransferRow({ order, transfer }: { readonly order: Order; readonly tran
         </>
       )}
       {collecting && (
-        <PaymentSheet
+        <FormSheet
           title="Encaisser le mandat"
           description={order.status === "CANCELLED" ? "Commande annulée" : `Reste à payer · ${formatPrice(due)}`}
           pending={handle.isPending}
@@ -185,7 +185,7 @@ function TransferRow({ order, transfer }: { readonly order: Order; readonly tran
             </Notice>
           )}
           {handle.isError && <p role="alert" className="text-destructive">{handle.error.message}</p>}
-        </PaymentSheet>
+        </FormSheet>
       )}
     </li>
   );
