@@ -125,6 +125,7 @@ Suite à la comparaison écran par écran faite après U5. Les captures du pilot
 - Commandes sur téléphone : date de création, puis « retrait » ou « livraison » et son jour.
 - Notifications : le même rond de couleur dans la liste, le détail et l'alerte. Équipe sur téléphone : initiales dans un rond rose.
 - Nouveau produit : l'unité se choisit en pastilles.
+- Confirmation d'une pré-commande : un motif de remise effacé est bien effacé (**API à déployer**).
 - « Passer cette étape » n'est pas ajouté au nouveau bouquet : « Créer sans composition » existe déjà.
 
 ## Validation en boutique
