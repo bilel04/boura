@@ -98,6 +98,15 @@ Références : `02-Tableau-de-bord-et-revenus`, `03-Commandes/Liste.png`, `04-Ca
 - Écarts gardés : la colonne « Magasin » ; « Total (TND) » sans devise dans les cellules ; le logo en mot manuscrit, faute d’un pictogramme seul.
 - Reste à essayer contre la vraie API : la recherche, la pagination sur une longue liste et la fenêtre des revenus d’une journée chargée.
 
+## Tournées, caisse, équipe et finitions (U5)
+
+Références : `09-Tournees-et-caisse/B4-Affectation` et `B6-Caisse`, `11-Equipe-et-WhatsApp`, `10-Ecrans-existants-redessines`. Les captures du pilote ont été relues à 390 et 1440 px.
+
+- Le pilote couvre : trois arrêts composés et ordonnés à 390 px sans défilement horizontal, puis Échap ; « Saisi par » au journal et une ligne ancienne sans auteur ; l’écart sans note refusé ; la somme affichée avant « Couper quand même » ; les comptes en cartes puis en tableau ; la caisse à 390 px sans défilement horizontal ; la coupure qui n’envoie que la coupure ; aucune affectation à un accès fermé, avec l’explication des cases grisées ; Échap après « Retirer ».
+- Le journal renvoie le nom de l’auteur (`recordedByName`). Il reste vide pour l’historique. Si l’API n’est pas encore à jour, l’écran s’affiche sans « Saisi par ».
+- Écarts gardés : le choix de la boutique reste sur les Tournées ; un arrêt montre aussi la somme à encaisser, et le statut tant que la commande n’est pas prête ; sur téléphone, le second temps reste sur la page au lieu d’un plein écran ; la caisse garde les formulaires de remise visibles, sans bouton « Recevoir de… ».
+- Reste à essayer contre la vraie API et sur un téléphone : la tournée en deux temps, la copie du mot de passe et une journée de caisse chargée.
+
 ## Validation en boutique
 
 - Sur la tablette de la boutique, utiliser le compte et les données de test pour rejouer le parcours Réservation → Confirmation → Encaissement en portrait puis en paysage. Vérifier la lecture des cartes, l’accès aux boutons avec le clavier virtuel affiché et le retour à l’étape précédente.

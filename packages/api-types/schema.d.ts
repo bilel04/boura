@@ -2425,6 +2425,7 @@ export interface components {
             shop: components["schemas"]["Shop"];
             orderNumber: string;
             customerName: string;
+            recordedByName?: string | null;
             id: string;
             orderId: string;
             amount: number;
@@ -2454,6 +2455,7 @@ export interface components {
             paidAt: string;
             courierName?: string | null;
             handedOver?: boolean | null;
+            recordedByName?: string | null;
         };
         DailyPaymentItemDto: {
             status: components["schemas"]["OrderStatus"];

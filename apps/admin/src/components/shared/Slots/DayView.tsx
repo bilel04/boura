@@ -2,11 +2,13 @@
 
 import { DayNavigator } from "@/components/shared/DayNavigator";
 import { EmptyState, ListSkeleton, ListError } from "@/components/shared/LoadState";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatHours, formatShortDay } from "@/lib/format";
 import { useCatalogMutation, useSlotCalendar } from "@/queries/slots";
 import { slotsService } from "@/services/slots";
 import type { CalendarSlot, Shop } from "@/types";
+import { TriangleAlert } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { CloseDayDialog, ClosedDayPanel } from "./CloseDay";
@@ -29,9 +31,7 @@ function DaySlot({ slot, date }: { readonly slot: CalendarSlot; readonly date: s
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-heading text-xl text-primary">{hours}</h2>
         {(full || over) && (
-          <span className={`rounded-full px-3 py-1 text-xs font-semibold ${over ? "bg-destructive/10 text-destructive" : "bg-[var(--secondary-container)] text-primary"}`}>
-            {over ? "Dépassé" : "Complet"}
-          </span>
+          <Badge tone={over ? "red" : "ochre"} icon={TriangleAlert} size="sm">{over ? "Dépassé" : "Complet"}</Badge>
         )}
       </div>
       <p className="text-sm">
@@ -48,7 +48,7 @@ function DaySlot({ slot, date }: { readonly slot: CalendarSlot; readonly date: s
         className="h-2 overflow-hidden rounded-full bg-secondary-fixed"
       >
         <div
-          className={`h-full ${over ? "bg-destructive" : "bg-primary"}`}
+          className={`h-full ${over ? "bg-destructive" : full ? "bg-warning" : "bg-primary"}`}
           style={{ width: `${slot.capacity > 0 ? Math.min(100, (slot.taken / slot.capacity) * 100) : slot.taken > 0 ? 100 : 0}%` }}
         />
       </div>
@@ -82,7 +82,14 @@ export function DayView({ shop, date, onDate, onWeek }: {
 
   return (
     <div className="grid gap-3">
-      <DayNavigator date={date} onDate={onDate} />
+      <div className="flex flex-wrap items-center gap-2">
+        <DayNavigator date={date} onDate={onDate} />
+        {day && !day.closed && day.slots.length > 0 && (
+          <Button ref={closeRef} type="button" variant="destructiveOutline" className="max-sm:w-full" onClick={() => setClosing(true)}>
+            Fermer le {short.replace(/ [^ ]+$/, "")}
+          </Button>
+        )}
+      </div>
       {calendar.isPending && <ListSkeleton label="Chargement des créneaux" />}
       {calendar.isError && <ListError title="Impossible de charger les créneaux" onRetry={() => void calendar.refetch()} />}
       {day?.closed && <ClosedDayPanel key={`${date}-${shop}`} date={date} shop={shop} />}
@@ -96,22 +103,12 @@ export function DayView({ shop, date, onDate, onWeek }: {
           <ul aria-label="Créneaux du jour" className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {day.slots.map((slot) => <DaySlot key={slot.slotId} slot={slot} date={date} />)}
           </ul>
-          <div className="flex flex-wrap justify-end gap-2">
-            {exceptions.length > 0 && (
-              <Button
-                type="button"
-                variant="link"
-                className="min-h-11"
-                disabled={reset.isPending}
-                onClick={() => reset.mutate(exceptions)}
-              >
-                Revenir à la semaine type
-              </Button>
-            )}
-            <Button ref={closeRef} type="button" variant="outline" className="min-h-11 rounded-full" onClick={() => setClosing(true)}>
-              Fermer le {short.replace(/ [^ ]+$/, "")}
+          {exceptions.length > 0 && (
+            <Button type="button" variant="link" className="justify-self-end" disabled={reset.isPending}
+              onClick={() => reset.mutate(exceptions)}>
+              Revenir à la semaine type
             </Button>
-          </div>
+          )}
         </>
       )}
       {closing && <CloseDayDialog date={date} shop={shop} triggerRef={closeRef} onClose={() => setClosing(false)} />}

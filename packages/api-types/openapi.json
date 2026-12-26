@@ -7515,6 +7515,10 @@
           "customerName": {
             "type": "string"
           },
+          "recordedByName": {
+            "type": "string",
+            "nullable": true
+          },
           "id": {
             "type": "string"
           },
@@ -7635,6 +7639,10 @@
           },
           "handedOver": {
             "type": "boolean",
+            "nullable": true
+          },
+          "recordedByName": {
+            "type": "string",
             "nullable": true
           }
         },
