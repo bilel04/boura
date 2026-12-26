@@ -6,7 +6,7 @@ import { useSlotCalendar } from "@/queries/slots";
 import type { CalendarSlot, DeliveryType, Shop } from "@/types";
 import { useEffect } from "react";
 
-const placesLabel = (slot: CalendarSlot) => {
+export const placesLabel = (slot: CalendarSlot) => {
   const left = slot.capacity - slot.taken;
   return left > 0
     ? `${left} place${left > 1 ? "s" : ""} sur ${slot.capacity}`
@@ -46,7 +46,7 @@ export function useReservationSlot({ date, shop, type, value, onStale }: {
   };
 }
 
-const card =
+export const slotCard =
   "flex min-h-14 cursor-pointer flex-col justify-center rounded-xl border px-3 py-2 peer-checked:border-primary peer-checked:bg-[var(--secondary-container)] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring";
 
 /** Créneaux en cartes. Le dépassement n'est proposé que si le créneau choisi est complet. */
@@ -90,7 +90,7 @@ export function ReservationSlots({ state, value, dropped, overbook, onChange, on
                 checked={selected?.slotId === slot.slotId}
                 onChange={() => onChange(slot.slotId)}
               />
-              <span className={card}>
+              <span className={slotCard}>
                 <span className="font-semibold">{formatHours(slot.startTime, slot.endTime)}</span>
                 <span className="text-xs text-muted-foreground">{placesLabel(slot)}</span>
               </span>
@@ -104,7 +104,7 @@ export function ReservationSlots({ state, value, dropped, overbook, onChange, on
               checked={!value}
               onChange={() => onChange("")}
             />
-            <span className={card}>
+            <span className={slotCard}>
               <span className="font-semibold">Sans créneau</span>
               <span className="text-xs text-muted-foreground">Heure libre</span>
             </span>

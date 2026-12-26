@@ -2582,6 +2582,7 @@ export interface components {
             /** @enum {string} */
             paymentMethod?: "CASH" | "CARD" | "VIREMENT" | "CHEQUE" | "WESTERN_UNION" | "MONEYGRAM" | "D17" | "MANDAT_POSTE";
             discountAmount?: number;
+            discountNotes?: string;
             paymentNotes?: string;
             customerName: string;
             /** Format: email */
@@ -2616,6 +2617,7 @@ export interface components {
             /** @enum {string} */
             paymentMethod?: "CASH" | "CARD" | "VIREMENT" | "CHEQUE" | "WESTERN_UNION" | "MONEYGRAM" | "D17" | "MANDAT_POSTE";
             discountAmount?: number;
+            discountNotes?: string;
             paymentNotes?: string;
             overbook?: boolean;
         };

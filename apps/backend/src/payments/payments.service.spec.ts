@@ -344,6 +344,17 @@ describe('PaymentsService', () => {
       expect(mockManager.save).not.toHaveBeenCalled();
     });
 
+    it('ne laisse pas la remise d’un encaissement entamer la livraison', async () => {
+      // 30 TND d'articles après les remises précédentes, et 7 TND de livraison
+      setupOrder({ totalAmount: 37, finalAmount: 37, deliveryPrice: 7 });
+
+      await expect(service.recordPayment(ORDER_ID, { ...dto, amount: 37, discountAmount: 30.01 }))
+        .rejects.toThrow('dépasse le montant des articles');
+      expect(mockManager.save).not.toHaveBeenCalled();
+      await expect(service.recordPayment(ORDER_ID, { ...dto, amount: 37, discountAmount: 30 }))
+        .resolves.toBeDefined();
+    });
+
     it('retourne le paiement créé', async () => {
       const createdPayment = { id: 'pay-uuid', amount: 100 };
       mockManager.create.mockReturnValueOnce(createdPayment);

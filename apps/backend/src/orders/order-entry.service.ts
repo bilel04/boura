@@ -313,6 +313,7 @@ export class OrderEntryService {
         totalAmount,
         finalAmount: finalCents / 100,
         discountAmount: discountCents / 100,
+        discountNotes: discountCents > 0 ? dto.discountNotes?.trim() : undefined,
         notes: dto.notes ?? '',
         status: OrderStatus.CONFIRMED,
         statusHistory: [createStatusEvent(OrderStatus.CONFIRMED, undefined, adminId)],
@@ -431,6 +432,7 @@ export class OrderEntryService {
         totalAmount,
         finalAmount: finalCents / 100,
         discountAmount,
+        ...(discountAmount > 0 && dto.discountNotes && { discountNotes: dto.discountNotes.trim() }),
         paymentStatus,
       });
 

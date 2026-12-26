@@ -1,7 +1,7 @@
 import { SHOP_LABELS } from "@/components/shared/ShopSelect";
-import { formatPrice } from "@/lib/format";
+import { formatHours, formatPrice } from "@/lib/format";
 import type { Order } from "@/types";
-import { returnableCents } from "./OrderRefunds";
+import { owedCents } from "./OrderRefunds";
 import { OrderStatusBadge } from "./StatusBadge";
 
 const CHOICES = {
@@ -22,20 +22,27 @@ function fromToday(date: string) {
 
 const day = new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" });
 
-/** L'argent de la commande en une ligne : ce qu'il reste à recevoir, ou à rendre. */
-export function moneyNow(order: Order): { label: string; amount: number; detail: string } {
+/** L'argent de la commande : ce qu'il reste à recevoir, ou à rendre. */
+export function moneyNow(order: Order): { label: string; amount: number; detail: string; due: boolean } {
   const paid = order.paidAmount;
-  if (order.status === "DRAFT") return { label: "Montant provisoire", amount: order.finalAmount, detail: "" };
+  const owed = order.refundPending ? owedCents(order) : 0;
+  if (owed > 0) {
+    const price = order.status === "CANCELLED" ? "" : ` sur ${formatPrice(order.finalAmount)}`;
+    const refunded = order.refundedAmount ?? 0;
+    return {
+      label: "À rembourser",
+      amount: owed / 100,
+      detail: `Encaissé ${formatPrice(paid)}${price}${refunded > 0 ? ` · déjà rendu ${formatPrice(refunded)}` : ""}`,
+      due: true,
+    };
+  }
+  if (order.status === "DRAFT") {
+    const detail = paid > 0 ? `Encaissé ${formatPrice(paid)}` : "";
+    return { label: "Montant provisoire", amount: order.finalAmount, detail, due: false };
+  }
   if (order.status === "CANCELLED") {
-    if (order.refundPending) {
-      const refunded = order.refundedAmount ?? 0;
-      return {
-        label: "À rembourser",
-        amount: returnableCents(order) / 100,
-        detail: `Encaissé ${formatPrice(paid)}${refunded > 0 ? ` · déjà rendu ${formatPrice(refunded)}` : ""}`,
-      };
-    }
-    return { label: "Rendu", amount: order.refundedAmount ?? 0, detail: paid > 0 ? `Encaissé ${formatPrice(paid)}` : "Rien n’a été encaissé" };
+    const detail = paid > 0 ? `Encaissé ${formatPrice(paid)}` : "Rien n’a été encaissé";
+    return { label: "Rendu", amount: order.refundedAmount ?? 0, detail, due: false };
   }
   const remaining = Math.max(0, Math.round((order.finalAmount - paid) * 100)) / 100;
   const choice = order.paymentChoice ? ` · ${CHOICES[order.paymentChoice]}` : "";
@@ -43,34 +50,31 @@ export function moneyNow(order: Order): { label: string; amount: number; detail:
     label: "Reste à payer",
     amount: remaining,
     detail: `Encaissé ${formatPrice(paid)} sur ${formatPrice(order.finalAmount)}${choice}`,
+    due: remaining > 0,
   };
 }
 
-/** En haut de la fiche : statut, créneau, somme. */
+/** En haut de la fiche : statut, créneau, mode. */
 export function OrderNow({ order }: { readonly order: Order }) {
-  const money = moneyNow(order);
   const date = order.deliveryDate?.slice(0, 10);
-  const time = order.slotStart && order.slotEnd ? `${order.slotStart} – ${order.slotEnd}` : order.deliveryTime;
+  const time = order.slotStart && order.slotEnd ? formatHours(order.slotStart, order.slotEnd) : order.deliveryTime;
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-1">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <OrderStatusBadge status={order.status} />
-        {date && !["DELIVERED", "CANCELLED"].includes(order.status) && <span className="text-sm font-medium">{fromToday(date)}</span>}
+        {date && !["DELIVERED", "CANCELLED"].includes(order.status) && (
+          <span className="text-sm font-semibold text-muted-foreground">{fromToday(date)}</span>
+        )}
       </div>
       {date && (
-        <p className="font-heading text-xl text-primary first-letter:uppercase">
+        <p className="text-xl font-bold first-letter:uppercase">
           {day.format(new Date(date))}{time && ` · ${time}`}
         </p>
       )}
-      <p className="text-sm text-muted-foreground">
+      <p className="text-muted-foreground">
         {order.deliveryType === "MAGASIN" ? "Retrait" : "Livraison"} · {order.deliveryZone || SHOP_LABELS[order.shop]}
       </p>
-      <div>
-        <p className="text-xs font-medium uppercase">{money.label}</p>
-        <p className="font-heading text-3xl font-semibold text-primary tabular-nums">{formatPrice(money.amount)}</p>
-        {money.detail && <p className="text-sm text-muted-foreground">{money.detail}</p>}
-      </div>
     </div>
   );
 }

@@ -7,9 +7,8 @@ import { useUpdateOrderStatus } from "@/queries/orders";
 import type { Order, OrderStatus } from "@/types";
 import { ArrowRight, Package, Phone } from "lucide-react";
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { RecordPaymentDialog } from "./OrderPaymentsPanel";
 import { awaitsMandate } from "./OrderTransfers";
 
 const actionLabel: Partial<Record<OrderStatus, string>> = {
@@ -19,19 +18,19 @@ const actionLabel: Partial<Record<OrderStatus, string>> = {
   DELIVERED: "Marquer comme livrée",
 };
 
-export function OrderStatusActions({ order }: { readonly order: Order }) {
+export function OrderStatusActions({ order, children }: {
+  readonly order: Order;
+  /** Les autres gestes de la même rangée. */
+  readonly children?: ReactNode;
+}) {
   const mutation = useUpdateOrderStatus(order.id);
   const [error, setError] = useState("");
   const [statusNotes, setStatusNotes] = useState("");
-  const [paying, setPaying] = useState(false);
   const locked = useRef(false);
-  const payTrigger = useRef<HTMLButtonElement>(null);
   const available = STATUS_TRANSITIONS[order.status];
   const next = available.find((status) => status !== "CANCELLED");
   // Un mandat attendu : encaisser est l'action principale, confirmer sans argent l'exception
   const mandate = awaitsMandate(order);
-  const remaining = Math.round((order.finalAmount - order.paidAmount) * 100);
-  const canPay = !["DRAFT", "CANCELLED"].includes(order.status) && remaining > 0 && !mandate;
   const phone = order.customerPhone?.replace(/[^+0-9]/g, "") ?? "";
 
   async function changeStatus(status: OrderStatus) {
@@ -57,7 +56,7 @@ export function OrderStatusActions({ order }: { readonly order: Order }) {
     <>
       <div className="mt-3 grid gap-2 sm:flex sm:flex-wrap">
         {order.status === "DRAFT" ? (
-          <Button asChild className="min-h-11 rounded-full">
+          <Button asChild>
             <Link href={`/orders/${encodeURIComponent(order.id)}/confirm`}>
               <Package aria-hidden className="size-4" /> Choisir les articles et confirmer
             </Link>
@@ -67,7 +66,7 @@ export function OrderStatusActions({ order }: { readonly order: Order }) {
             <Button
               type="button"
               variant={mandate ? "link" : "default"}
-              className={mandate ? "order-last min-h-11 underline" : "min-h-11 rounded-full"}
+              className={mandate ? "order-last underline" : undefined}
               disabled={mutation.isPending}
               onClick={() => void changeStatus(next)}
             >
@@ -76,18 +75,14 @@ export function OrderStatusActions({ order }: { readonly order: Order }) {
             </Button>
           )
         )}
-        {canPay && (
-          <Button ref={payTrigger} type="button" variant="outline" className="min-h-11 rounded-full" onClick={() => setPaying(true)}>
-            Encaisser
-          </Button>
-        )}
         {/[0-9]/.test(phone) && (
-          <Button asChild variant="outline" className="min-h-11 rounded-full border-primary text-primary">
+          <Button asChild variant="outline">
             <a href={`tel:${phone}`}>
               <Phone aria-hidden className="size-4" /> Appeler {order.customerPhone}
             </a>
           </Button>
         )}
+        {children}
       </div>
       {next && order.status !== "DRAFT" && (
         <details className="mt-1">
@@ -106,9 +101,6 @@ export function OrderStatusActions({ order }: { readonly order: Order }) {
         </details>
       )}
       {error && <p role="alert" className="mt-2 text-sm text-destructive">{error}</p>}
-      {paying && (
-        <RecordPaymentDialog order={order} kind="payment" triggerRef={payTrigger} onClose={() => setPaying(false)} />
-      )}
     </>
   );
 }

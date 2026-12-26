@@ -635,23 +635,30 @@ try {
   await expect(page.getByText("Aucun résultat", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Réinitialiser les filtres" }).click();
   await card.click();
-  const summary = page.locator("dl").filter({ hasText: "Acompte reçu" });
-  await expect(summary).toContainText("80,000 TND");
+  const summary = page.getByRole("region", { name: "Paiements de la commande" });
+  await expect(summary).toContainText("Encaissé 80,000 TND sur 185,000 TND");
   await expect(summary).toContainText("105,000 TND");
+  await expect(summary).toContainText("Acompte");
   const detailSections = [
     page.getByRole("region", { name: "Suivi de commande" }),
     page.getByRole("region", { name: "Paiements de la commande" }),
     page.getByRole("region", { name: "Client et livraison" }),
     page.getByRole("region", { name: "Articles" }),
   ];
-  const [statusSection, detailPayments, , itemsSection] = detailSections;
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Commande BR-TEST-1284");
+  const [statusSection, , , itemsSection] = detailSections;
+  const timeline = page.getByRole("region", { name: "Historique de la commande" });
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Commande n° 1284");
+  await expect(page.getByText(`BR-TEST-1284 · ${order.customerName}`)).toBeVisible();
+  // La somme et le geste d’encaissement ne sont écrits qu’une fois
+  const onceEach = async () => {
+    await expect(page.getByText("Reste à payer", { exact: true })).toHaveCount(1);
+    await expect(page.getByRole("button", { name: "Encaisser", exact: true })).toHaveCount(1);
+  };
+  await onceEach();
   await expect(page.getByRole("link", { name: "Retour aux commandes" })).toHaveAttribute("href", "/orders");
   await expect(statusSection.getByRole("link", { name: "Appeler 20000000" })).toHaveAttribute("href", "tel:20000000");
   await expect(itemsSection).toContainText("Composition personnalisée");
-  await expect(statusSection.locator('[aria-current="step"]')).toContainText("Confirmée");
-  await expect(detailPayments.getByRole("progressbar")).toHaveAttribute("value", "80");
-  await expect(detailPayments.getByRole("progressbar")).toHaveAttribute("max", "185");
+  await expect(timeline.locator('[aria-current="step"]')).toContainText("Confirmée");
   await expect.poll(async () => {
     const bounds = await Promise.all(detailSections.map(region => region.boundingBox()));
     return bounds.every((box, index) => index === 0 || box.y >= bounds[index - 1].y + bounds[index - 1].height);
@@ -660,9 +667,10 @@ try {
   await page.setViewportSize({ width: 1280, height: 980 });
   await expect.poll(async () => {
     const [status, payments, client] = await Promise.all(detailSections.slice(0, 3).map(region => region.boundingBox()));
-    return status && payments && client && payments.y > status.y &&
-      Math.abs(payments.y - client.y) <= 1 && payments.x > client.x + client.width;
+    return status && payments && client && client.y > status.y &&
+      Math.abs(payments.y - status.y) <= 1 && payments.x > status.x + status.width;
   }).toBe(true);
+  await onceEach();
   await capture(page, "detail-commande-bureau.png", true);
   await page.setViewportSize({ width: 820, height: 1180 });
   await capture(page, "detail-acompte-tablette.png", true);
@@ -690,7 +698,7 @@ try {
       const email = dialog.getByRole("textbox", { name: "E-mail (facultatif)" });
       await email.fill("invalide");
       await dialog.getByRole("button", { name: "Continuer" }).click();
-      await expect(email).toHaveAccessibleDescription("Email invalide");
+      await expect(email).toHaveAccessibleDescription("Adresse e-mail invalide");
       await email.fill("client@example.com");
       await originGroup.getByRole("radio", { name: "Téléphone", exact: true }).press("ArrowRight");
       await expect(originGroup.getByRole("radio", { name: "En boutique" })).toBeChecked();
@@ -864,7 +872,8 @@ try {
   await expect(amountDiscount).toBeChecked();
   await amountDiscount.press("ArrowRight");
   await expect(percentDiscount).toBeChecked();
-  await confirmationPage.getByLabel("Remise (facultatif)").fill("10");
+  await confirmationPage.getByLabel("Remise sur les articles (facultatif)").fill("10");
+  await confirmationPage.getByLabel("Motif de la remise (facultatif)").fill("Cliente fidèle");
   const collection = confirmationPage.getByRole("group", { name: "Encaissement", exact: true });
   const paymentMethods = confirmationPage.getByRole("group", { name: "Moyen de paiement", exact: true });
   const confirmationCash = paymentMethods.getByRole("radio", { name: "Espèces", exact: true });
@@ -872,13 +881,13 @@ try {
   await expect(collection.getByRole("radio", { name: "Aucun nouvel encaissement" })).toBeChecked();
   await expect(paymentMethods).toBeHidden();
   await collection.getByText("Encaisser le solde", { exact: true }).click();
-  await expect(confirmationPage.locator("aside")).toContainText("124,000 TND");
+  await expect(confirmationPage.locator("aside")).toContainText("125,000 TND");
   await expect(confirmationCash).toBeChecked();
   await confirmationCash.press("ArrowRight");
   await expect(confirmationCard).toBeChecked();
   await collection.getByText("Encaisser une partie du solde", { exact: true }).click();
   await confirmationPage.getByLabel("Montant encaissé (TND)").fill("30");
-  await expect(confirmationPage.locator("aside")).toContainText("94,000 TND");
+  await expect(confirmationPage.locator("aside")).toContainText("95,000 TND");
   await confirmationPage.getByRole("button", { name: "Retour", exact: true }).click();
   await expect(articlesStep).toBeFocused();
   await expect(confirmationPage.locator("aside")).toContainText("2 × Lys royal");
@@ -908,7 +917,7 @@ try {
   await confirm.dblclick();
   await expect(page).toHaveURL(/\/orders\/preorder$/);
   await expect(page.getByRole("link", { name: "Choisir les articles et confirmer" })).toBeHidden();
-  await page.getByRole("region", { name: "Suivi de commande" }).getByText("Suivi", { exact: true }).click();
+  await page.getByRole("region", { name: "Historique de la commande" }).getByText("Suivi", { exact: true }).click();
   const confirmationTimeline = page.getByRole("list", { name: "Étapes de la commande" });
   await expect(confirmationTimeline.locator("time")).toHaveCount(2);
   await expect(confirmationTimeline.locator('[aria-current="step"] time')).toHaveAttribute("datetime", "2026-12-09T12:30:00Z");
@@ -918,7 +927,8 @@ try {
     paymentAmount: 30,
     paymentMethod: "VIREMENT",
     paymentStatus: "PARTIAL",
-    discountAmount: 16,
+    discountAmount: 15,
+    discountNotes: "Cliente fidèle",
   });
   await page.goto(origin + "/orders/preorder/confirm");
   await expect(page.getByRole("heading", { name: "Confirmation indisponible" })).toBeVisible();
@@ -951,7 +961,7 @@ try {
   await next.click();
   await expect(saleProgress).toHaveAttribute("value", "1");
   await expect(customerEmail).toHaveAttribute("aria-invalid", "true");
-  await expect(cashier.getByText("Email invalide", { exact: true })).toBeVisible();
+  await expect(cashier.getByText("Adresse e-mail invalide", { exact: true })).toBeVisible();
   await capture(page, "vente-sur-place-client-mobile.png");
   await customerEmail.clear();
   await expect(customerEmail).toHaveAttribute("aria-invalid", "false");
@@ -968,8 +978,9 @@ try {
   await next.click();
   await expect(saleProgress).toHaveAttribute("value", "2");
   await expect(cashier.getByText("La zone de livraison est requise", { exact: true })).toBeVisible();
-  const deliveryZone = cashier.getByRole("combobox", { name: "Zone de livraison", exact: true });
-  await deliveryZone.selectOption("Houmt Souk");
+  const deliveryZone = cashier.getByRole("group", { name: "Zone de livraison", exact: true });
+  await deliveryZone.getByText("Houmt Souk · 5,000", { exact: true }).click();
+  await cashier.getByLabel("Adresse (facultatif)").fill("8 rue des Oliviers");
   await expect(cashier.getByText("La zone de livraison est requise", { exact: true })).toBeHidden();
   await dateChoices.getByText("Demain", { exact: true }).click();
   const tomorrow = new Date(today + "T12:00:00Z");
@@ -988,7 +999,8 @@ try {
   await next.click();
   await expect(cashier.getByRole("heading", { name: "Livraison", exact: true })).toBeFocused();
   await expect(modesOfDelivery.getByRole("radio", { name: "Livraison", exact: true })).toBeChecked();
-  await expect(cashier.getByRole("combobox", { name: "Zone de livraison", exact: true })).toHaveValue("Houmt Souk");
+  await expect(deliveryZone.getByRole("radio", { name: "Houmt Souk · 5,000", exact: true })).toBeChecked();
+  await expect(cashier.getByLabel("Adresse (facultatif)")).toHaveValue("8 rue des Oliviers");
   await expect(dateField).toHaveValue(date);
   await expect(dateChoices.getByRole("radio", { name: "Autre date", exact: true })).toBeChecked();
   await capture(page, "vente-sur-place-livraison-mobile.png");
@@ -1049,7 +1061,8 @@ try {
   await expect(units.getByRole("radio", { name: "%", exact: true })).toBeChecked();
   await expect(discountInput).toHaveValue("");
   await discountInput.fill("10");
-  await expect(balanceAmount).toHaveText("42,000 TND");
+  await expect(balanceAmount).toHaveText("42,500 TND");
+  await cashier.getByLabel("Motif de la remise (facultatif)").fill("Geste commercial");
   await cashier.getByRole("button", { name: "Retour", exact: true }).click();
   await expect(cashier.locator("aside")).toContainText("1 × Lys royal");
   await next.click();
@@ -1058,7 +1071,7 @@ try {
   await expect(partial).toBeChecked();
   await expect(units.getByRole("radio", { name: "%", exact: true })).toBeChecked();
   await expect(discountInput).toHaveValue("10");
-  await expect(balanceAmount).toHaveText("42,000 TND");
+  await expect(balanceAmount).toHaveText("42,500 TND");
   expect(walkInRequests).toHaveLength(0);
   await page.setViewportSize({ width: 320, height: 680 });
   const createSale = cashier.getByRole("button", { name: "Créer la commande" });
@@ -1086,7 +1099,8 @@ try {
   expect(walkInRequests[0]).toMatchObject({
     orderSource: "MAGASIN", deliveryType: "LIVRAISON", deliveryZone: "Houmt Souk", deliveryDate: date,
     items: [{ bouquetId: bouquet.id, quantity: 1, unitPrice: 75 }],
-    paymentStatus: "PARTIAL", paymentAmount: 30, paymentMethod: "VIREMENT", discountAmount: 8,
+    paymentStatus: "PARTIAL", paymentAmount: 30, paymentMethod: "VIREMENT", discountAmount: 7.5,
+    discountNotes: "Geste commercial", deliveryAddress: "8 rue des Oliviers",
   });
 
   await page.setViewportSize({ width: 390, height: 844 });
@@ -1106,14 +1120,14 @@ try {
   await discountDialog.getByRole("button", { name: "Appliquer la remise" }).click();
   await expect(paymentPanel).toContainText("87,500 TND");
 
-  const paymentTrigger = paymentPanel.getByRole("button", { name: "Enregistrer un paiement" });
+  const paymentTrigger = paymentPanel.getByRole("button", { name: "Encaisser", exact: true });
   await paymentTrigger.click();
-  const paymentDialog = page.getByRole("dialog", { name: "Enregistrer un paiement" });
+  const paymentDialog = page.getByRole("dialog", { name: "Encaisser", exact: true });
   await expect(page.locator("[data-sonner-toaster]").first()).toHaveCSS("z-index", "49");
   await paymentDialog.getByLabel("Montant reçu (TND)").fill("30");
   await page.setViewportSize({ width: 320, height: 680 });
   await expect.poll(() => atBottom(paymentDialog)).toBe(true);
-  await expectWithinViewport(paymentDialog.getByRole("button", { name: "Enregistrer un paiement" }));
+  await expectWithinViewport(paymentDialog.getByRole("button", { name: "Encaisser", exact: true }));
   await page.setViewportSize({ width: 390, height: 844 });
   const cash = paymentDialog.getByRole("radio", { name: "Espèces", exact: true });
   await cash.focus();
@@ -1128,11 +1142,11 @@ try {
   await capture(page, "paiement-fiche-bureau.png");
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(paymentDialog.getByText(/Nouveau solde/)).toContainText("57,500 TND");
-  await paymentDialog.getByRole("button", { name: "Enregistrer un paiement" }).dblclick();
+  await paymentDialog.getByRole("button", { name: "Encaisser", exact: true }).dblclick();
   await expect(paymentDialog).toBeHidden();
   await expect(paymentTrigger).toBeFocused();
   await expect(paymentPanel).toContainText("57,500 TND");
-  await paymentPanel.getByText("Historique des paiements (2)").click();
+  await paymentPanel.getByText("2 encaissements", { exact: false }).click();
   await expect(paymentPanel).toContainText("Paiement · Virement");
   expect(paymentRequests).toHaveLength(1);
   expect(paymentRequests[0]).toMatchObject({ amount: 30, paymentMethod: "VIREMENT", paymentStatus: "PARTIAL" });
@@ -1149,9 +1163,10 @@ try {
   await statusSection.getByText("Ajouter une note", { exact: true }).click();
   await statusNote.fill("  Préparer avant 16 h  ");
   await statusSection.getByRole("button", { name: "Passer en préparation", exact: true }).dblclick();
-  await expect(statusSection.locator('[aria-current="step"]')).toContainText("En préparation");
+  const step = page.getByRole("region", { name: "Historique de la commande" }).locator('[aria-current="step"]');
+  await expect(step).toContainText("En préparation");
   await expect(statusSection.getByRole("button", { name: "Marquer prête à livrer", exact: true })).toBeVisible();
-  await expect(statusSection.locator('[aria-current="step"]')).toContainText("Préparer avant 16 h");
+  await expect(step).toContainText("Préparer avant 16 h");
   await expect(statusNote).toHaveValue("");
   expect(statusRequests).toEqual([{ status: "PREPARING", notes: "Préparer avant 16 h" }]);
   await cancelOrder.click();
@@ -1161,7 +1176,8 @@ try {
   await expect(cancellation.getByRole("alert")).toHaveText("Choisissez ce que deviennent les fleurs");
   await cancellation.getByRole("radio", { name: "Remettre en stock" }).check();
   // De l'argent a été reçu : son sort et un motif sont exigés
-  await expect(cancellation).toContainText("Déjà encaissé : 110,000 TND");
+  await expect(cancellation).toContainText("Déjà encaissé");
+  await expect(cancellation).toContainText("110,000 TND");
   await confirmCancel.click();
   await expect(cancellation.getByRole("alert")).toHaveText("Choisissez ce que devient l’argent");
   await cancellation.getByRole("radio", { name: "Je le rendrai plus tard" }).check();
@@ -1172,10 +1188,10 @@ try {
   await capture(page, "annulation-commande-mobile.png");
   await cancellation.getByRole("button", { name: "Annuler · 110,000 TND à rembourser" }).dblclick();
   await expect(cancellation).toBeHidden();
-  await expect(statusSection.locator('[aria-current="step"]')).toContainText("Annulée");
+  await expect(step).toContainText("Annulée");
   await expect(cancelOrder).toHaveCount(0);
-  await expect(statusSection.getByText("Prête à livrer", { exact: true })).toHaveCount(0);
-  await expect(statusSection.locator('[aria-current="step"]')).toContainText("Cliente absente");
+  await expect(page.getByRole("region", { name: "Historique de la commande" }).getByText("Prête à livrer", { exact: true })).toHaveCount(0);
+  await expect(step).toContainText("Cliente absente");
   expect(statusRequests).toEqual([
     { status: "PREPARING", notes: "Préparer avant 16 h" },
     { status: "CANCELLED", stockDisposition: "RETURN",
@@ -1191,6 +1207,8 @@ try {
   const transfer = { id: "t1", service: "WESTERN_UNION", reference: "0000000000", senderName: "Sophie", country: "France", status: "DECLARED", createdAt };
   const collected = [];
   const moves = [];
+  let answerMove;
+  const moveAnswer = new Promise(resolve => { answerMove = resolve; });
   await page.route("**/fixture-api/admin/orders/mandate**", route => {
     const path = new URL(route.request().url()).pathname;
     if (path.endsWith("/collect")) {
@@ -1200,7 +1218,7 @@ try {
     }
     if (path.endsWith("/schedule")) {
       moves.push(route.request().postDataJSON());
-      return route.fulfill({ json: mandate });
+      return moveAnswer.then(() => route.fulfill({ json: mandate }));
     }
     if (path.endsWith("/transfers")) return route.fulfill({ json: [transfer] });
     if (path.endsWith("/payments") || path.endsWith("/refunds")) return route.fulfill({ json: [] });
@@ -1220,6 +1238,8 @@ try {
   await expect(now.getByRole("button", { name: "Confirmer sans paiement" })).toBeVisible();
   await expect(now.getByRole("button", { name: "Encaisser", exact: true })).toHaveCount(0);
   await capture(page, "fiche-mandat-mobile.png", true);
+  await expect(now).toContainText("Mandat Western Union");
+  await expect(now.getByRole("button", { name: "Copier" })).toBeVisible();
   await now.getByRole("button", { name: "Encaisser le mandat" }).click();
   const collect = page.getByRole("dialog", { name: "Encaisser le mandat" });
   await collect.getByLabel("Montant remis par l’agence (TND)").fill("50");
@@ -1234,27 +1254,61 @@ try {
   expect(collected).toEqual([{ amount: 65, shop: "MIDOUN" }, { amount: 65, shop: "MIDOUN" }]);
 
   await page.getByRole("button", { name: "Déplacer" }).click();
-  const move = page.getByRole("form", { name: "Déplacer la commande" });
+  const move = page.getByRole("dialog", { name: /^Déplacer n°/ });
   await expect(move.getByRole("button", { name: "Choisir un créneau" })).toBeDisabled();
   await expect(move).toContainText("La date de paiement peut être avancée");
-  await expect(move.getByRole("radio", { name: /^09:00/ })).toBeDisabled();
-  await move.getByRole("radio", { name: /^14:00/ }).check();
+  await expect(move.getByRole("radio", { name: /^9 h/ })).toBeDisabled();
+  await move.getByRole("radio", { name: /^14 h/ }).check();
   // Créneau plein : il faut cocher le dépassement
-  const confirmMove = move.getByRole("button", { name: /^Déplacer au .* 14:00$/ });
+  const confirmMove = move.getByRole("button", { name: /^Déplacer au .* 14 h$/ });
   await expect(confirmMove).toBeDisabled();
-  await move.getByRole("radio", { name: /^18:00/ }).check();
+  await move.getByRole("radio", { name: /^18 h/ }).check();
   await capture(page, "deplacer-commande-mobile.png", true);
-  await move.getByRole("button", { name: /^Déplacer au .* 18:00$/ }).click();
+  // Sur ordinateur, un volet collé à droite
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect.poll(() => move.evaluate(panel => {
+    const box = panel.getBoundingClientRect();
+    return Math.abs(box.right - window.innerWidth) <= 1 && Math.abs(box.top) <= 1 && box.left > window.innerWidth / 2;
+  })).toBe(true);
+  await capture(page, "deplacer-commande-bureau.png");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await move.getByRole("button", { name: /^Déplacer au .* 18 h$/ }).click();
+  // Envoi en cours : ni Échap ni un appui à côté ne font disparaître la réponse
+  await expect(move.getByRole("button", { name: "Fermer" })).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await page.mouse.click(10, 10);
+  await expect(move).toHaveAttribute("data-state", "open");
+  answerMove();
   await expect(move).toBeHidden();
   expect(moves).toEqual([{ deliveryDate: "2030-01-15", slotId: "evening" }]);
+
+  // Trop-perçu sur une commande en cours, puis livrée : l'écart à rendre reste affiché
+  const money = page.getByRole("region", { name: "Paiements de la commande" });
+  for (const status of ["CONFIRMED", "DELIVERED"]) {
+    mandate = { ...mandate, status, paymentStatus: "PAID", paidAmount: 65, refundPending: true };
+    await page.reload();
+    await expect(page.getByText("À rembourser", { exact: true })).toHaveCount(1);
+    await expect(money).toContainText("5,000 TND");
+    await expect(money).toContainText("Encaissé 65,000 TND sur 60,000 TND");
+    await expect(money).not.toContainText("Reste à payer");
+    await money.getByRole("button", { name: "Rembourser", exact: true }).click();
+    // Le trop-perçu est proposé, pas tout l'encaissé, même après la livraison
+    const refund = page.getByRole("dialog");
+    await expect(refund.getByLabel(/^Montant/)).toHaveValue("5.00");
+    await refund.getByRole("button", { name: "Fermer" }).click();
+  }
 
   // Annulée avec de l'argent à rendre : plus de « reste à payer 0 »
   mandate = { ...mandate, status: "CANCELLED", paidAmount: 67, refundedAmount: 20, refundPending: true };
   await page.reload();
-  await expect(now).toContainText("À rembourser");
-  await expect(now).toContainText("47,000 TND");
-  await expect(now).toContainText("déjà rendu 20,000 TND");
-  await expect(page.getByRole("region", { name: "Paiements de la commande" })).not.toContainText("Reste à payer");
+  const owed = page.getByRole("region", { name: "Paiements de la commande" });
+  await expect(page.getByText("À rembourser", { exact: true })).toHaveCount(1);
+  await expect(owed).toContainText("À rembourser");
+  await expect(owed).toContainText("47,000 TND");
+  await expect(owed).toContainText("déjà rendu 20,000 TND");
+  await expect(owed).not.toContainText("Reste à payer");
+  await expect(owed.getByRole("button", { name: "Rembourser", exact: true })).toBeVisible();
+  await capture(page, "fiche-remboursement-mobile.png", true);
 
   // Mandat arrivé sur une commande annulée : elle ne sera pas « Confirmée »
   await now.getByRole("button", { name: "Encaisser le mandat" }).click();

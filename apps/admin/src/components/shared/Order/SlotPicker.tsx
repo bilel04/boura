@@ -3,7 +3,9 @@
 import { ShopSelect } from "@/components/shared/ShopSelect";
 import { useSlotCalendar } from "@/queries/slots";
 import type { DeliveryType, Shop } from "@/types";
-import { useEffect } from "react";
+import { formatHours } from "@/lib/format";
+import { useEffect, useId } from "react";
+import { placesLabel, slotCard } from "./ReservationSlots";
 
 interface SlotPickerProps {
   readonly shop: Shop;
@@ -16,10 +18,9 @@ interface SlotPickerProps {
   readonly onOverbook: (overbook: boolean) => void;
 }
 
-const input = "min-h-11 w-full rounded-lg border border-input bg-card px-3 py-2 text-foreground";
-
-/** Créneaux d'une date, avec leurs places. L'admin peut dépasser, après l'avoir coché. */
+/** Créneaux d'une date, en cartes avec leurs places. L'admin peut dépasser, après l'avoir coché. */
 export function SlotPicker({ shop, onShop, date, type, value, overbook, onChange, onOverbook }: SlotPickerProps) {
+  const name = useId();
   const calendar = useSlotCalendar(date, shop);
   const slots = (calendar.data?.[0]?.slots ?? []).filter((slot) =>
     type === "LIVRAISON" ? slot.allowsDelivery : slot.allowsPickup,
@@ -37,25 +38,33 @@ export function SlotPicker({ shop, onShop, date, type, value, overbook, onChange
   return (
     <div className="grid gap-1.5 text-sm font-medium">
       <ShopSelect label="Boutique qui prépare" value={shop} onChange={onShop} />
-      <label className="grid gap-1.5">
-        Créneau
-        <select
-          className={input}
-          value={selected ? value : ""}
-          onChange={(event) => {
-            onChange(event.target.value);
-            onOverbook(false);
-          }}
-        >
-          <option value="">{calendar.isFetching ? "Chargement…" : "Sans créneau (heure libre)"}</option>
-          {slots.map((slot) => (
-            <option key={slot.slotId} value={slot.slotId}>
-              {slot.startTime} – {slot.endTime} · {slot.taken}/{slot.capacity}
-              {slot.taken >= slot.capacity ? " (complet)" : ""}
-            </option>
+      <fieldset className="min-w-0">
+        <legend className="mb-1.5">Créneau</legend>
+        {calendar.isFetching && !calendar.data && <p role="status">Chargement…</p>}
+        <div className="grid gap-2 sm:grid-cols-2">
+          {[
+            ...slots.map((slot) => ({ id: slot.slotId, title: formatHours(slot.startTime, slot.endTime), hint: placesLabel(slot) })),
+            { id: "", title: "Sans créneau", hint: "Heure libre" },
+          ].map((choice) => (
+            <label key={choice.id}>
+              <input
+                type="radio"
+                name={name}
+                className="peer sr-only"
+                checked={(selected ? value : "") === choice.id}
+                onChange={() => {
+                  onChange(choice.id);
+                  onOverbook(false);
+                }}
+              />
+              <span className={slotCard}>
+                <span className="font-semibold">{choice.title}</span>
+                <span className="text-xs font-normal text-muted-foreground">{choice.hint}</span>
+              </span>
+            </label>
           ))}
-        </select>
-      </label>
+        </div>
+      </fieldset>
       {calendar.isError && <p role="alert" className="text-destructive">Créneaux indisponibles.</p>}
       {calendar.data?.[0]?.closed && <p role="status">Journée fermée.</p>}
       {/* Le nombre de bouquets n'est pas toujours connu ici : la case reste proposée */}

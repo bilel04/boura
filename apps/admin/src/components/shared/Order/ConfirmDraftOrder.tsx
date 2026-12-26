@@ -5,6 +5,7 @@ import type { Shop } from "@/types";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/api/axios";
+import { DISCOUNT_BEYOND_ITEMS, discountCents } from "@/lib/discount";
 import { PAYMENT_METHODS, type PaymentMethod } from "@/lib/enums";
 import { formatDate, formatPrice } from "@/lib/format";
 import { useConfirmDraftWithItems } from "@/queries/order-creation";
@@ -34,10 +35,7 @@ const paymentOptions = [
   { value: "partial", label: "Encaisser une partie du solde" },
   { value: "full", label: "Encaisser le solde" },
 ] as const;
-const discountOptions = [
-  { value: "amount", label: "TND" },
-  { value: "percent", label: "%" },
-] as const;
+const discountOptions = ["TND", "%"] as const;
 
 export function ConfirmDraftOrder({ orderId }: { orderId: string }) {
   const query = useOrder(orderId);
@@ -128,11 +126,11 @@ function Confirmation({
   const [paymentMode, setPaymentMode] =
     useState<(typeof paymentOptions)[number]["value"]>("none");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("CASH");
-  const [discountMode, setDiscountMode] =
-    useState<(typeof discountOptions)[number]["value"]>("amount");
+  const [discountMode, setDiscountMode] = useState<(typeof discountOptions)[number]>("TND");
   const [discount, setDiscount] = useState(
     String(order.discountAmount || ""),
   );
+  const [discountNotes, setDiscountNotes] = useState(order.discountNotes ?? "");
   const [partialAmount, setPartialAmount] = useState("");
   const [notes, setNotes] = useState("");
   const [error, setError] = useState("");
@@ -167,10 +165,7 @@ function Confirmation({
   const delivery = Math.round((order.deliveryPrice ?? 0) * 100);
   const previouslyPaid = Math.round((order.paidAmount ?? 0) * 100);
   const beforeDiscount = subtotal + delivery;
-  const discountAmount =
-    discountMode === "percent"
-      ? Math.round((beforeDiscount * Number(discount)) / 100)
-      : Math.round(Number(discount) * 100);
+  const discountAmount = discountCents(discountMode, discount, subtotal);
   const total = Math.max(0, beforeDiscount - discountAmount);
   const balance = Math.max(0, total - previouslyPaid);
   const payment =
@@ -193,8 +188,8 @@ function Confirmation({
     event.preventDefault();
     if (locked.current) return;
     setError("");
-    if (discountAmount > beforeDiscount) {
-      setError("La remise ne peut pas dépasser le montant de la commande.");
+    if (discountAmount > subtotal) {
+      setError(DISCOUNT_BEYOND_ITEMS);
       return;
     }
     if (paymentMode === "partial" && (payment <= 0 || payment >= balance)) {
@@ -221,6 +216,7 @@ function Confirmation({
               ? "PARTIAL"
               : "PENDING",
         discountAmount: discountAmount / 100,
+        discountNotes: discountAmount > 0 ? discountNotes.trim() || undefined : undefined,
         overbook: overbook || undefined,
         paymentNotes: payment > 0 ? notes.trim() || undefined : undefined,
       });
@@ -377,10 +373,10 @@ function Confirmation({
                 <fieldset className="grid min-w-0 gap-2">
                   <legend className="mb-1.5 font-medium">Unité de remise</legend>
                   <div className="grid grid-cols-2 gap-1 rounded-xl bg-segment p-1">
-                    {discountOptions.map(({ value, label }) => (
+                    {discountOptions.map((value) => (
                       <OrderChoice
                         key={value}
-                        label={label}
+                        label={value}
                         selected={discountMode === value}
                       >
                         <input
@@ -398,17 +394,28 @@ function Confirmation({
                   </div>
                 </fieldset>
                 <label className="grid gap-1.5 font-medium">
-                  Remise (facultatif)
+                  Remise sur les articles (facultatif)
                   <input
                     type="number"
                     min="0"
-                    max={discountMode === "percent" ? 100 : undefined}
+                    max={discountMode === "%" ? 100 : undefined}
                     step="0.01"
                     value={discount}
                     onChange={(event) => setDiscount(event.target.value)}
                     className={inputClass}
                   />
                 </label>
+                {discountAmount > 0 && (
+                  <label className="grid gap-1.5 font-medium">
+                    Motif de la remise (facultatif)
+                    <input
+                      value={discountNotes}
+                      maxLength={500}
+                      onChange={(event) => setDiscountNotes(event.target.value)}
+                      className={inputClass}
+                    />
+                  </label>
+                )}
                 {payment > 0 && (
                   <label className="grid gap-1.5 font-medium">
                     Note d’encaissement (facultatif)
@@ -471,8 +478,8 @@ function Confirmation({
             </div>
             {discountAmount > 0 && (
               <div className="flex justify-between gap-2">
-                <dt>Remise</dt>
-                <dd>−{formatPrice(discountAmount / 100)}</dd>
+                <dt>Remise sur les articles</dt>
+                <dd className="whitespace-nowrap">−{formatPrice(discountAmount / 100)}</dd>
               </div>
             )}
             <div className="flex justify-between gap-2 font-semibold">

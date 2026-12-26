@@ -43,7 +43,7 @@ export const orderSchema = z
     customerPhone: buyerPhone,
     ...giftShape,
     customerEmail: z
-      .email({ error: "Email invalide" })
+      .email({ error: "Adresse e-mail invalide" })
       .optional()
       .or(z.literal("")),
 
@@ -78,7 +78,7 @@ export const walkInOrderSchema = z
     customerPhone: buyerPhone,
     ...giftShape,
     customerEmail: z
-      .email({ error: "Email invalide" })
+      .email({ error: "Adresse e-mail invalide" })
       .optional()
       .or(z.literal("")),
 
