@@ -360,7 +360,7 @@ export function CreateInventoryDrawer({
                   <DrawerClose asChild>
                     <Button
                       type="button"
-                      variant="outline"
+                      variant="neutral"
                       disabled={mutation.isPending}
                       className="min-h-11 w-full rounded-full"
                     >

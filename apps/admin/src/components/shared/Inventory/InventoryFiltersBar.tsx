@@ -1,6 +1,6 @@
 "use client";
 
-import { Badge } from "@/components/ui/badge";
+import { Segmented } from "@/components/shared/Segmented";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -116,37 +116,17 @@ export function InventoryFiltersBar({
             !showFilters && "hidden sm:flex",
           )}
         >
-          <div
-            className="flex flex-wrap gap-1 rounded-xl bg-secondary-fixed p-1"
-            role="group"
-            aria-label="État du stock"
-          >
-            {(
-              [
-                { value: undefined, label: "Tous" },
-                { value: "low_stock", label: "Stock faible" },
-                { value: "out_of_stock", label: "Rupture" },
-              ] as const
-            ).map(({ value, label }) => (
-              <Button
-                type="button"
-                key={label}
-                variant="ghost"
-                aria-pressed={
-                  filters.stockStatus === value && !filters.lowStock
-                }
-                className="min-h-11 rounded-lg aria-pressed:border-primary aria-pressed:bg-card aria-pressed:text-primary"
-                onClick={() => set({ stockStatus: value, lowStock: undefined })}
-              >
-                {label}
-              </Button>
-            ))}
-          </div>
+          <Segmented
+            label="État du stock"
+            options={[[undefined, "Tous"], ["low_stock", "Stock faible"], ["out_of_stock", "Rupture"]] as const}
+            value={filters.lowStock ? null : filters.stockStatus}
+            onChange={(stockStatus) => set({ stockStatus, lowStock: undefined })}
+          />
           <label className="flex min-h-11 items-center gap-2 text-sm">
             Unité
             <select
               value={filters.unit ?? ""}
-              className="min-h-11 rounded-lg border border-herbier-field bg-background px-2"
+              className="min-h-11 rounded-lg border border-input bg-card px-2"
               onChange={(event) =>
                 set({
                   unit: (event.target.value || undefined) as
@@ -168,17 +148,14 @@ export function InventoryFiltersBar({
           {activeCount > 0 && (
             <Button
               onClick={resetAll}
-              className="flex items-center gap-1.5 min-h-11 px-3 rounded-lg text-sm text-gray-600 hover:text-gray-600 transition-colors"
+              className="flex items-center gap-1.5 min-h-11 px-3 rounded-lg text-sm transition-colors"
               variant="outline"
             >
               <X className="h-3.5 w-3.5" />
               Réinitialiser les filtres
-              <Badge
-                variant="destructive"
-                className="h-4 min-w-4 px-1 text-[10px] rounded-full"
-              >
+              <span className="grid min-w-5 place-items-center rounded-full bg-destructive px-1 text-xs text-white">
                 {activeCount}
-              </Badge>
+              </span>
             </Button>
           )}
         </div>
@@ -228,14 +205,15 @@ export function InventoryFiltersBar({
               available: setAvailability(filters.available),
             })
           }
+          variant="outline"
           className={cn(
             "flex items-center gap-2 min-h-11 px-3 rounded-lg border text-sm font-medium transition-all",
             filters.available === true &&
               "bg-accent border-primary text-primary",
             filters.available === false &&
-              "bg-gray-100 border-gray-400 text-gray-600",
+              "bg-gray-100 border-gray-400 text-gray-600 hover:bg-gray-100 hover:text-gray-600",
             filters.available === undefined &&
-              "bg-white border-herbier-field text-gray-600 hover:border-gray-300",
+              "bg-white border-herbier-field text-gray-600 hover:bg-white hover:border-gray-300",
           )}
         >
           <span

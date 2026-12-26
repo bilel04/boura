@@ -26,7 +26,7 @@ import { OrderChoice } from "./OrderChoice";
 import { Step3Items } from "./Step3Items";
 
 const inputClass =
-  "min-h-11 w-full rounded-lg border border-herbier-field bg-background px-3 py-2";
+  "min-h-11 w-full rounded-lg border border-input bg-card px-3 py-2";
 
 const steps = ["Choix des articles", "Paiement"] as const;
 const paymentOptions = [
@@ -96,7 +96,7 @@ export function ConfirmDraftOrder({ orderId }: { orderId: string }) {
           Confirmation indisponible
         </h1>
         <p>La commande {query.data.orderNumber} n’est plus une précommande.</p>
-        <Button asChild variant="outline" className="min-h-11 rounded-full">
+        <Button asChild variant="neutral" className="min-h-11 rounded-full">
           <Link href={orderHref}>Retour à la commande</Link>
         </Button>
       </section>
@@ -315,7 +315,7 @@ function Confirmation({
                   <legend className="mb-1.5 font-medium">
                     Encaissement
                   </legend>
-                  <div className="grid gap-1 rounded-xl bg-secondary-fixed p-1 sm:grid-cols-3">
+                  <div className="grid gap-1 rounded-xl bg-segment p-1 sm:grid-cols-3">
                     {paymentOptions.map(({ value, label }) => (
                       <OrderChoice
                         key={value}
@@ -352,7 +352,7 @@ function Confirmation({
                     <legend className="mb-1.5 font-medium">
                       Moyen de paiement
                     </legend>
-                    <div className="grid grid-cols-2 gap-1 rounded-xl bg-secondary-fixed p-1 lg:grid-cols-4">
+                    <div className="grid grid-cols-2 gap-1 rounded-xl bg-segment p-1 lg:grid-cols-4">
                       {PAYMENT_METHODS.map((method) => (
                         <OrderChoice
                           key={method}
@@ -376,7 +376,7 @@ function Confirmation({
                 )}
                 <fieldset className="grid min-w-0 gap-2">
                   <legend className="mb-1.5 font-medium">Unité de remise</legend>
-                  <div className="grid grid-cols-2 gap-1 rounded-xl bg-secondary-fixed p-1">
+                  <div className="grid grid-cols-2 gap-1 rounded-xl bg-segment p-1">
                     {discountOptions.map(({ value, label }) => (
                       <OrderChoice
                         key={value}
@@ -504,7 +504,7 @@ function Confirmation({
           <div className="flex flex-wrap justify-end gap-2 border-t pt-4 md:col-span-2">
             <Button
               type="button"
-              variant="outline"
+              variant="neutral"
               className="min-h-11 rounded-full"
               disabled={isPending}
               onClick={() => {

@@ -17,7 +17,7 @@ import { toast } from "sonner";
 import { StockBar } from "./StockBar";
 
 const inputClass =
-  "min-h-11 w-full rounded-lg border border-herbier-field bg-background px-3 py-2";
+  "min-h-11 w-full rounded-lg border border-input bg-card px-3 py-2";
 
 export function UpdateStockDrawer({
   item,
@@ -210,7 +210,7 @@ export function UpdateStockDrawer({
           <div className="flex flex-wrap justify-end gap-2">
             <Button
               type="button"
-              variant="outline"
+              variant="neutral"
               className="min-h-11 rounded-full"
               disabled={mutation.isPending}
               onClick={close}

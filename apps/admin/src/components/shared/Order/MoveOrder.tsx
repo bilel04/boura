@@ -92,7 +92,7 @@ export function MoveOrder({ order, onMoved }: { readonly order: Order; readonly 
           <button type="button" className={chip} aria-pressed={other} onClick={() => setOther(true)}>Autre date</button>
         </div>
         {other && (
-          <input type="date" aria-label="Autre date" min={today} className="min-h-11 rounded-lg border border-herbier-field bg-background px-3" value={date}
+          <input type="date" aria-label="Autre date" min={today} className="min-h-11 rounded-lg border border-input bg-card px-3" value={date}
             onChange={(event) => event.target.value && pick(event.target.value)} />
         )}
       </fieldset>
@@ -136,7 +136,7 @@ export function MoveOrder({ order, onMoved }: { readonly order: Order; readonly 
       </p>
       {move.isError && <p role="alert" className="text-destructive">{move.error.message}</p>}
       <div className="flex flex-wrap justify-end gap-2">
-        <Button type="button" variant="outline" className="min-h-11 rounded-full" onClick={() => setOpen(false)}>
+        <Button type="button" variant="neutral" className="min-h-11 rounded-full" onClick={() => setOpen(false)}>
           Fermer
         </Button>
         <Button type="submit" className="min-h-11 rounded-full" disabled={!selected || move.isPending || (full && !overbook)}>

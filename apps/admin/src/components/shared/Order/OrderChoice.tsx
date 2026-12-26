@@ -1,8 +1,9 @@
 import { Check } from "lucide-react";
 import type { ReactNode } from "react";
+import { segmentClass } from "@/components/shared/Segmented";
 
 const optionClass =
-  "flex min-h-11 cursor-pointer items-center justify-center gap-1 rounded-lg border border-transparent px-1 text-center text-sm font-medium peer-checked:border-primary peer-checked:bg-card peer-checked:text-primary peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring peer-disabled:cursor-default";
+  `${segmentClass} px-1 peer-checked:border-primary peer-checked:bg-card peer-checked:text-primary peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring peer-disabled:cursor-default`;
 
 export function OrderChoice({
   label,

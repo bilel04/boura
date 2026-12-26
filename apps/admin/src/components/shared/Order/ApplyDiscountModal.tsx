@@ -8,6 +8,7 @@ import { useRef, useState } from "react";
 import type { FormEvent, RefObject } from "react";
 import { toast } from "sonner";
 import { PaymentSheet } from "./PaymentSheet";
+import { OrderChoice } from "./OrderChoice";
 
 export function ApplyDiscountModal({
   order,
@@ -45,7 +46,7 @@ export function ApplyDiscountModal({
   const exceedsItems = discount > items;
   const finalAmount = Math.max(0, base - discount);
   const inputClass =
-    "min-h-11 w-full rounded-lg border border-herbier-field bg-background px-3 py-2";
+    "min-h-11 w-full rounded-lg border border-input bg-card px-3 py-2";
 
   function close() {
     if (!locked.current) onClose();
@@ -95,10 +96,10 @@ export function ApplyDiscountModal({
     >
       <fieldset disabled={isPending} className="grid gap-3">
         <legend className="sr-only">Remise sur les articles</legend>
-        <fieldset className="grid min-w-0 grid-cols-2 gap-1 rounded-xl bg-secondary-fixed p-1">
+        <fieldset className="grid min-w-0 grid-cols-2 gap-1 rounded-xl bg-segment p-1">
           <legend className="sr-only">Unité de la remise</legend>
           {["%", "TND"].map((option) => (
-            <label key={option} className="block min-w-0">
+            <OrderChoice key={option} label={option} selected={unit === option}>
               <input
                 type="radio"
                 name="discount-unit"
@@ -110,10 +111,7 @@ export function ApplyDiscountModal({
                   setError("");
                 }}
               />
-              <span className="grid min-h-11 cursor-pointer place-items-center rounded-lg border border-transparent px-2 font-medium peer-checked:border-primary peer-checked:bg-card peer-checked:text-primary peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring">
-                {option}
-              </span>
-            </label>
+            </OrderChoice>
           ))}
         </fieldset>
         <label className="grid gap-1.5 font-medium">

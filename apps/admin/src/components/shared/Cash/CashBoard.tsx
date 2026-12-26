@@ -1,7 +1,8 @@
 "use client";
 
+import { FieldError } from "@/components/shared/FieldError";
 import { Header } from "@/components/shared/Header/Header";
-import { EmptyState, ListSkeleton, LoadError } from "@/components/shared/LoadState";
+import { EmptyState, ListSkeleton, ListError } from "@/components/shared/LoadState";
 import { SHOP_LABELS, ShopSelect } from "@/components/shared/ShopSelect";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -17,7 +18,7 @@ import Link from "next/link";
 import { useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
-const field = "min-h-11 w-full rounded-lg border border-herbier-field bg-background px-3 py-2";
+const field = "min-h-11 w-full rounded-lg border border-input bg-card px-3 py-2";
 const shopDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis" });
 const time = new Intl.DateTimeFormat("fr-FR", { timeZone: "Africa/Tunis", hour: "numeric", minute: "2-digit" });
 const pendingKey = ["cash-handovers"] as const;
@@ -108,20 +109,25 @@ function HandoverForm({ cash, shop }: { readonly cash: CourierCash; readonly sho
         <label className="grid gap-1.5 font-medium">
           Montant compté (TND)
           <input className={field} inputMode="decimal" value={counted} aria-invalid={tried && amount === null}
+            aria-describedby={tried && amount === null ? `${cash.courierId}-counted-error` : undefined}
             onChange={(event) => { setCounted(event.target.value); setSeen(undefined); save.reset(); }} />
         </label>
-        {tried && amount === null && <p role="alert" className="text-destructive">Saisissez le montant compté</p>}
+        {tried && amount === null && <FieldError id={`${cash.courierId}-counted-error`}>Saisissez le montant compté</FieldError>}
         {amount !== null && (
           <p role="status" className={gap ? "font-semibold text-destructive" : ""}>
             {gap ? `Écart : ${signed(gap)}` : "Le compte est juste."}
           </p>
         )}
         {gap !== 0 && (
-          <label className="grid gap-1.5 font-medium">
-            Note sur l’écart
-            <textarea className={field} maxLength={300} value={note} onChange={(event) => setNote(event.target.value)} />
-            {tried && !note.trim() && <span role="alert" className="font-normal text-destructive">Expliquez l’écart</span>}
-          </label>
+          <div className="grid gap-1.5">
+            <label className="grid gap-1.5 font-medium">
+              Note sur l’écart
+              <textarea className={field} maxLength={300} value={note} aria-invalid={tried && !note.trim()}
+                aria-describedby={tried && !note.trim() ? `${cash.courierId}-note-error` : undefined}
+                onChange={(event) => setNote(event.target.value)} />
+            </label>
+            {tried && !note.trim() && <FieldError id={`${cash.courierId}-note-error`}>Expliquez l’écart</FieldError>}
+          </div>
         )}
         {seen !== undefined && seen !== expected && (
           <p role="alert" className="text-destructive">Le total a changé : vérifiez puis recomptez.</p>
@@ -145,7 +151,7 @@ function HandoverForm({ cash, shop }: { readonly cash: CourierCash; readonly sho
             dans la caisse de {SHOP_LABELS[shop]}.{gap !== 0 && ` Écart : ${signed(gap)}.`} La remise ne pourra plus être modifiée.
           </DialogDescription>
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="outline" className="min-h-11 rounded-full" disabled={save.isPending} onClick={() => setConfirming(false)}>
+            <Button type="button" variant="neutral" className="min-h-11 rounded-full" disabled={save.isPending} onClick={() => setConfirming(false)}>
               Retour
             </Button>
             <Button type="button" className="min-h-11 rounded-full" disabled={save.isPending} onClick={confirm}>
@@ -253,7 +259,7 @@ export function CashBoard() {
           </div>
         </dl>
         {pending.isPending && <ListSkeleton label="Chargement de la caisse" />}
-        {pending.isError && <LoadError title="Impossible de lire l’argent des livreurs" onRetry={() => void pending.refetch()} />}
+        {pending.isError && <ListError title="Impossible de lire l’argent des livreurs" onRetry={() => void pending.refetch()} />}
         {pending.data && !pending.isError && !pending.data.length && (
           <EmptyState title="Tout est rentré" text="Aucun livreur n’a d’argent à remettre." />
         )}
@@ -267,7 +273,7 @@ export function CashBoard() {
             </div>
           </>
         )}
-        {journal.isError && <LoadError title="Impossible de charger le journal du jour" onRetry={() => void journal.refetch()} />}
+        {journal.isError && <ListError title="Impossible de charger le journal du jour" onRetry={() => void journal.refetch()} />}
         {journal.data && !journal.isError && <Journal data={journal.data} />}
       </main>
     </>

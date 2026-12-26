@@ -29,7 +29,7 @@ export function WorkshopNote({ order }: { readonly order: Order }) {
       <label className="grid gap-1.5 font-medium">
         Consigne pour l’atelier
         <textarea rows={2} maxLength={300} value={note} onChange={(event) => setNote(event.target.value)}
-          className="w-full rounded-lg border border-herbier-field bg-background px-3 py-2 font-normal" />
+          className="w-full rounded-lg border border-input bg-card px-3 py-2 font-normal" />
       </label>
       {save.isError && <p role="alert" className="text-destructive">{save.error.message}</p>}
       {note.trim() !== saved && (

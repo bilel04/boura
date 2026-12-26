@@ -214,7 +214,7 @@ export function EditCategoryDrawer({
                   <DrawerClose asChild>
                     <Button
                       type="button"
-                      variant="outline"
+                      variant="neutral"
                       onClick={handleClose}
                       disabled={mutation.isPending}
                       className="mb-6 min-h-11 w-full rounded-full"

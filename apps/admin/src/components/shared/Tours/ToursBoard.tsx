@@ -1,7 +1,7 @@
 "use client";
 
 import { Header } from "@/components/shared/Header/Header";
-import { EmptyState, ListSkeleton, LoadError } from "@/components/shared/LoadState";
+import { EmptyState, ListSkeleton, ListError } from "@/components/shared/LoadState";
 import { SHOP_LABELS, ShopSelect } from "@/components/shared/ShopSelect";
 import { Button } from "@/components/ui/button";
 import { useNow } from "@/hooks/useNow";
@@ -18,7 +18,7 @@ import { toast } from "sonner";
 
 const shopDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis" });
 const time = new Intl.DateTimeFormat("fr-FR", { timeZone: "Africa/Tunis", hour: "numeric", minute: "2-digit" });
-const field = "min-h-11 rounded-lg border border-herbier-field bg-background px-3";
+const field = "min-h-11 rounded-lg border border-input bg-card px-3";
 
 const STATUSES: Record<string, string> = { CONFIRMED: "À préparer", PREPARING: "En préparation", READY: "Prête" };
 const STOPS: Record<string, string> = { OUT: "Parti", DELIVERED: "Livrée", FAILED: "Absent" };
@@ -293,7 +293,7 @@ export function ToursBoard() {
         )}
         {tours.isPending && <ListSkeleton label="Chargement des tournées" />}
         {tours.isError && (
-          <LoadError title={data ? "La liste n’a pas pu être actualisée" : "Impossible de charger les tournées"}
+          <ListError title={data ? "La liste n’a pas pu être actualisée" : "Impossible de charger les tournées"}
             onRetry={() => void tours.refetch()} />
         )}
         {data && !tours.isError && !slots.length && (

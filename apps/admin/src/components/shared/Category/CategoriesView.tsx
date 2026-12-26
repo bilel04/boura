@@ -1,5 +1,6 @@
 "use client";
 
+import { Segmented } from "@/components/shared/Segmented";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -150,7 +151,7 @@ export function CategoriesView() {
             Tri
             <select
               value={filters.sort}
-              className="min-h-11 rounded-lg border border-herbier-field bg-background px-2"
+              className="min-h-11 rounded-lg border border-input bg-card px-2"
               onChange={(event) => {
                 setFilters({
                   ...filters,
@@ -166,24 +167,14 @@ export function CategoriesView() {
               ))}
             </select>
           </label>
-          <div
-            className="flex w-full gap-1 rounded-xl bg-secondary-fixed p-1 sm:w-auto"
-            role="group"
-            aria-label="Affichage des catégories"
-          >
-            {(["grid", "list"] as const).map((mode) => (
-              <Button
-                type="button"
-                key={mode}
-                aria-pressed={viewMode === mode}
-                variant="ghost"
-                className="min-h-11 flex-1 rounded-lg aria-pressed:border-primary aria-pressed:bg-card aria-pressed:text-primary sm:flex-none"
-                onClick={() => setViewMode(mode)}
-              >
-                {mode === "grid" ? "Grille" : "Liste"}
-              </Button>
-            ))}
-          </div>
+          <Segmented
+            label="Affichage des catégories"
+            options={[["grid", "Grille"], ["list", "Liste"]]}
+            value={viewMode}
+            onChange={setViewMode}
+            className="w-full sm:w-auto"
+            itemClassName="flex-1 sm:flex-none"
+          />
         </div>
         {query.isPending ? (
           <CategoriesSkeleton viewMode={viewMode} />

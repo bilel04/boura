@@ -83,7 +83,7 @@ export function NotificationToastContainer({ adminId }: { adminId: string }) {
   const toasts = useNotificationsStore((state) => state.toasts);
   if (!toasts.length) return null;
   return (
-    <div className="fixed bottom-4 right-3 z-40 grid w-80 max-w-[calc(100vw-1.5rem)] gap-2 sm:right-5">
+    <div className="fixed right-3 bottom-28 z-40 grid w-80 max-w-[calc(100vw-1.5rem)] gap-2 sm:right-5">
       {toasts.map((notification) => (
         <ToastItem
           key={notification.id}

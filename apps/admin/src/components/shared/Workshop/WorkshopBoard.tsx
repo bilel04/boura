@@ -69,7 +69,7 @@ export function WorkshopBoard() {
         <div className="flex flex-wrap items-end gap-3">
           <label className="grid gap-1.5 text-sm font-medium">
             Jour
-            <input type="date" className="min-h-11 rounded-lg border border-herbier-field bg-background px-3" value={date}
+            <input type="date" className="min-h-11 rounded-lg border border-input bg-card px-3" value={date}
               onChange={(event) => event.target.value && setDate(event.target.value === today ? undefined : event.target.value)} />
           </label>
           {admin && <ShopSelect value={shop} onChange={setShop} />}
@@ -78,7 +78,7 @@ export function WorkshopBoard() {
         {failure && (
           <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg bg-error-container p-3 text-on-error-container">
             <p className="flex-1">{failureMessage}</p>
-            <Button type="button" variant="outline" className="min-h-11 rounded-full" onClick={() => move.reset()}>Fermer</Button>
+            <Button type="button" variant="neutral" className="min-h-11 rounded-full" onClick={() => move.reset()}>Fermer</Button>
           </div>
         )}
         {cancelled.length > 0 && (

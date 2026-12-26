@@ -59,7 +59,7 @@ const dateChoices = [
   { value: "custom", label: "Autre date" },
 ] as const;
 const inputClass =
-  "min-h-11 w-full rounded-lg border border-herbier-field bg-background px-3 py-2";
+  "min-h-11 w-full rounded-lg border border-input bg-card px-3 py-2";
 
 function Field({
   label,
@@ -440,7 +440,7 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                           <legend className="mb-1.5 font-medium">
                             Origine de la commande
                           </legend>
-                          <div className="grid grid-cols-2 gap-1 rounded-xl bg-secondary-fixed p-1 lg:grid-cols-4">
+                          <div className="grid grid-cols-2 gap-1 rounded-xl bg-segment p-1 lg:grid-cols-4">
                             {ORDER_SOURCES.map((source) => (
                               <OrderChoice
                                 key={source}
@@ -463,7 +463,7 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                       <>
                         <fieldset className="min-w-0">
                           <legend className="sr-only">Mode de remise</legend>
-                          <div className="grid grid-cols-2 gap-1 rounded-xl bg-secondary-fixed p-1">
+                          <div className="grid grid-cols-2 gap-1 rounded-xl bg-segment p-1">
                             {DELIVERY_TYPES.map((type) => (
                               <OrderChoice
                                 key={type}
@@ -535,7 +535,7 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                         )}
                         <fieldset className="min-w-0">
                           <legend className="mb-1.5 font-medium">Date</legend>
-                          <div className="grid grid-cols-3 gap-1 rounded-xl bg-secondary-fixed p-1">
+                          <div className="grid grid-cols-3 gap-1 rounded-xl bg-segment p-1">
                             {dateChoices.map(({ value, label }) => (
                               <OrderChoice
                                 key={value}
@@ -588,7 +588,7 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                     )}
                     {step === 3 && (
                       <>
-                        <fieldset className="grid min-w-0 grid-cols-3 gap-1 rounded-xl bg-secondary-fixed p-1">
+                        <fieldset className="grid min-w-0 grid-cols-3 gap-1 rounded-xl bg-segment p-1">
                           <legend className="sr-only">
                             Statut du paiement
                           </legend>
@@ -662,7 +662,7 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                           <legend className="mb-1.5 font-medium">
                             Remise (facultatif)
                           </legend>
-                          <fieldset className="grid min-w-0 grid-cols-2 gap-1 rounded-xl bg-secondary-fixed p-1">
+                          <fieldset className="grid min-w-0 grid-cols-2 gap-1 rounded-xl bg-segment p-1">
                             <legend className="sr-only">
                               Unité de la remise
                             </legend>
@@ -806,7 +806,7 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
         <footer className="flex shrink-0 flex-wrap justify-end gap-2 border-t bg-card px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6">
           <Button
             type="button"
-            variant="outline"
+            variant="neutral"
             className="mr-auto min-h-11 rounded-full"
             disabled={isPending}
             onClick={step === 0 || verifySale ? close : back}

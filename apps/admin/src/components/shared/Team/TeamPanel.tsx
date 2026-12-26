@@ -14,7 +14,7 @@ import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
-const field = "min-h-11 w-full rounded-lg border border-herbier-field bg-background px-3 py-2";
+const field = "min-h-11 w-full rounded-lg border border-input bg-card px-3 py-2";
 const ROLES: Record<Role, string> = { ADMIN: "Admin", FLEURISTE: "Fleuriste", COURIER: "Livreur" };
 const teamKey = ["team"] as const;
 
@@ -82,7 +82,7 @@ function CutConfirmation({ account, pending, onCut, onKeep }: {
           disabled={pending || (courier && load.isPending)} onClick={onCut}>
           {busy || unread ? "Couper quand même" : "Couper"}
         </Button>
-        <Button type="button" variant="outline" className="min-h-11 rounded-full" onClick={onKeep}>
+        <Button type="button" variant="neutral" className="min-h-11 rounded-full" onClick={onKeep}>
           Garder l’accès
         </Button>
       </div>
@@ -179,7 +179,7 @@ function AccountDialog({ account, self, onClose }: {
           {self && <p className="font-normal text-muted-foreground">Vous ne pouvez pas changer votre rôle ni couper votre propre accès.</p>}
           {save.isError && <p role="alert" className="text-destructive">{save.error.message}</p>}
           <div className="flex flex-wrap justify-end gap-2">
-            <Button type="button" variant="outline" className="min-h-11 rounded-full" disabled={save.isPending} onClick={onClose}>
+            <Button type="button" variant="neutral" className="min-h-11 rounded-full" disabled={save.isPending} onClick={onClose}>
               Annuler
             </Button>
             <Button type="submit" className="min-h-11 rounded-full" disabled={save.isPending}>
@@ -193,7 +193,7 @@ function AccountDialog({ account, self, onClose }: {
               <CutConfirmation account={account} pending={save.isPending}
                 onCut={() => save.mutate({ isActive: false })} onKeep={() => setCutting(false)} />
             ) : (
-              <Button type="button" variant="outline" className="min-h-11 rounded-full border-destructive text-destructive" onClick={() => setCutting(true)}>
+              <Button type="button" variant="destructiveOutline" className="min-h-11 rounded-full" onClick={() => setCutting(true)}>
                 Couper l’accès
               </Button>
             )}

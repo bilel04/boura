@@ -25,7 +25,7 @@ import { PaymentStatusBadge } from "./PaymentStatusBadget";
 
 type PaymentKind = "payment" | "deposit";
 const field =
-  "min-h-11 w-full rounded-lg border border-herbier-field bg-background px-3 py-2";
+  "min-h-11 w-full rounded-lg border border-input bg-card px-3 py-2";
 
 export function RecordPaymentDialog({
   order,
@@ -128,7 +128,7 @@ export function RecordPaymentDialog({
         verifyEntry ? (
           <Button
             type="button"
-            variant="outline"
+            variant="neutral"
             className="min-h-11 w-full rounded-full"
             onClick={close}
           >

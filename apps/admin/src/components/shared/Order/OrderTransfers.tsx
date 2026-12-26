@@ -18,7 +18,7 @@ const CHOICES = {
 };
 const SERVICES = { WESTERN_UNION: "Western Union", MONEYGRAM: "MoneyGram" };
 const STATUSES = { DECLARED: "À retirer", COLLECTED: "Retiré", REJECTED: "Refusé" };
-const field = "min-h-11 w-full min-w-0 rounded-lg border border-herbier-field bg-background px-3";
+const field = "min-h-11 w-full min-w-0 rounded-lg border border-input bg-card px-3";
 
 const shopTime = new Intl.DateTimeFormat("fr-TN", {
   timeZone: "Africa/Tunis", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23",

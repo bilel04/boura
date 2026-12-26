@@ -1,6 +1,6 @@
 "use client";
 
-import { LoadError } from "@/components/shared/LoadState";
+import { ListError } from "@/components/shared/LoadState";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -106,7 +106,7 @@ export function SettingsView() {
     if (!settings.isError && !shop.isError) return <SettingsSkeleton />;
     return (
       <div className="mx-auto max-w-lg">
-        <LoadError
+        <ListError
           title="Impossible de charger les réglages"
           onRetry={() => {
             if (!settings.data) void settings.refetch();

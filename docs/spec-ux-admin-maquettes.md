@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Statut** | À valider — une décision à confirmer au § 3 (DU1) |
+| **Statut** | Validée — U1 développée (`feat/admin-charte-herbier`) |
 | **Objectif** | Appliquer partout la charte des maquettes et corriger les écarts qui gênent le travail quotidien |
 | **Périmètre** | `apps/admin` ; petits ajouts dans `apps/backend` et `packages/api-types` (U2, U3, U5) |
 | **Source** | Comparaison des [maquettes](design/boura-maquettes) avec le code, le 25 décembre 2026 |
@@ -35,7 +35,7 @@ Les parcours demandés existent. L'écart porte sur la présentation : couleurs 
 
 | # | Question | Choix retenu |
 |---|---|---|
-| **DU1** | Sur quoi porte une remise ? | **Les articles, sans la livraison. À confirmer avant U3** : le montant payé change (voir U3) |
+| **DU1** | Sur quoi porte une remise ? | **Les articles, sans la livraison** (confirmé le 25 décembre 2026) : le montant payé change (voir U3) |
 | DU2 | Le motif de la remise est-il obligatoire ? | Non, comme dans la fiche commande actuelle |
 | DU3 | La fleuriste voit-elle la zone de livraison ? | Oui, le nom de la zone seulement. Jamais l'adresse ni le téléphone |
 | DU4 | Où garder le « J'ai vu » d'une annulation à l'atelier ? | Sur l'appareil. Un autre poste affiche encore l'annulation |

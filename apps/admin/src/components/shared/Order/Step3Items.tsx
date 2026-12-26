@@ -1,5 +1,6 @@
 "use client";
 
+import { Segmented } from "@/components/shared/Segmented";
 import type { Schemas } from "@boura/api-types";
 import { Button } from "@/components/ui/button";
 import { useDebounce } from "@/hooks/useDebounce";
@@ -115,7 +116,7 @@ function BouquetAutocomplete({
           onFocus={() => setIsOpen(true)}
           aria-label="Rechercher un bouquet"
           placeholder="Rechercher un bouquet…"
-          className="w-full min-h-11 rounded-lg border border-herbier-field bg-background pl-11 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+          className="w-full min-h-11 rounded-lg border border-input bg-card pl-11 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
         />
         {inputValue && (
           <button
@@ -380,23 +381,13 @@ export function Step3Items({
         </h3>
 
         {/* ── Toggle de mode ── */}
-        <div
-          role="group"
-          aria-label="Choisir le type d’article"
-          className="grid grid-cols-2 gap-1 rounded-xl bg-secondary-fixed p-1"
-        >
-          {(["BOUQUET", "CUSTOM"] as const).map((m) => (
-            <button
-              key={m}
-              type="button"
-              aria-pressed={mode === m}
-              onClick={() => setMode(m)}
-              className="inline-flex min-h-11 min-w-0 items-center justify-center gap-1 rounded-lg border border-transparent p-2 text-center text-sm font-medium aria-pressed:border-primary aria-pressed:bg-card aria-pressed:text-primary focus-visible:outline-2 focus-visible:outline-ring"
-            >
-              {m === "BOUQUET" ? "Bouquets" : "Composition"}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          label="Choisir le type d’article"
+          options={[["BOUQUET", "Bouquets"], ["CUSTOM", "Composition"]]}
+          value={mode}
+          onChange={setMode}
+          className="grid grid-cols-2"
+        />
 
         {/* ── Zone d'ajout selon le mode ── */}
         {mode === "BOUQUET" ? (
