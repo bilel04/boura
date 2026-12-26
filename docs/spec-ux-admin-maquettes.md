@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Statut** | Validée — U1 et U2 fusionnées ; U3 développée (`feat/admin-fiche-commande`) |
+| **Statut** | Validée — U1, U2 et U3 fusionnées ; U4 développée (`feat/admin-listes-menu`) |
 | **Objectif** | Appliquer partout la charte des maquettes et corriger les écarts qui gênent le travail quotidien |
-| **Périmètre** | `apps/admin` ; petits ajouts dans `apps/backend` et `packages/api-types` (U2, U3, U5) |
+| **Périmètre** | `apps/admin` ; petits ajouts dans `apps/backend` et `packages/api-types` (U2, U3, U4, U5) |
 | **Source** | Comparaison des [maquettes](design/boura-maquettes) avec le code, le 25 décembre 2026 |
 | **Dépend de** | L'écran d'erreur au chargement, en cours de développement (voir § 2) |
 
@@ -47,7 +47,7 @@ Les parcours demandés existent. L'écart porte sur la présentation : couleurs 
 | 1 | U1 | Charte commune | admin | Moyenne | Écran d'erreur fusionné |
 | 2 | U2 | Tournée du livreur et atelier | admin, backend | Grande | U1 |
 | 3 | U3 | Fiche commande, remises, remboursement | admin, backend | Grande | U1, DU1 |
-| 4 | U4 | Listes, tableau de bord et menu | admin | Moyenne | U1 |
+| 4 | U4 | Listes, tableau de bord et menu | admin, backend | Moyenne | U1 |
 | 5 | U5 | Tournées, caisse, équipe et finitions | admin, backend | Moyenne | U1 |
 
 Une branche et une pull request par tâche. U2 à U5 sont indépendantes entre elles.
@@ -283,7 +283,7 @@ Maquettes : `02-Tableau-de-bord-et-revenus`, `03-Commandes/Liste.png`, `04-Catal
 4. « Nouveau produit » et « Mettre à jour » : volet à droite, feuille en bas sur mobile. Stock maximum placé à côté du stock initial.
 
 **Tableau de bord**
-1. « En attente » et « À livrer aujourd'hui » ouvrent la liste des commandes filtrée. Dépend du point 3 de Commandes.
+1. « En attente » et « À livrer aujourd'hui » ouvrent la liste des commandes filtrée. Dépend du point 3 de Commandes. **API** : filtre `toDeliver` sur la liste, pour qu'elle montre les commandes que le compteur compte.
 2. « Stock faible » : badge ocre « À réapprovisionner ».
 3. Montant principal en Playfair 36 px.
 
@@ -355,7 +355,7 @@ Maquettes : `02-Tableau-de-bord-et-revenus`, `03-Commandes/Liste.png`, `04-Catal
 
 - **Parcours navigateur** : `apps/client/tests/admin-orders-pilot.mjs` vérifie des libellés que cette spec change (« Enregistrer un paiement », « Marquer prêt », « Revenir »). Les mettre à jour dans la même pull request, sans retirer de vérification.
 - **Remises** : cas ajoutés à `order-amounts.spec.ts`, puis sur PostgreSQL pour les trois opérations.
-- **API modifiée** (U2, U3, U5) : `pnpm api:types` et tests de contrat dans la même pull request.
+- **API modifiée** (U2, U3, U4, U5) : `pnpm api:types` et tests de contrat dans la même pull request.
 - **Accessibilité** : chaque écran touché est parcouru au clavier et à 390 px. Volets et feuilles se ferment avec Échap et rendent le focus au bouton d'origine.
 - **Recette** : compléter [recette-admin-herbier.md](recette-admin-herbier.md) et joindre à la pull request une capture à côté de sa maquette.
 - **Sur place** : essayer U2 sur la tablette de l'atelier et le téléphone d'un livreur, dehors, avant la mise en service.

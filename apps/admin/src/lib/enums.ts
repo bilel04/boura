@@ -19,5 +19,9 @@ export type OrderSource = (typeof ORDER_SOURCES)[number];
 export const DELIVERY_TYPES = ["LIVRAISON", "MAGASIN"] as const;
 export type DeliveryType = (typeof DELIVERY_TYPES)[number];
 
+export const SHOPS = ["MIDOUN", "HOUMT_SOUK"] as const;
+
+export const ROLE_LABELS = { ADMIN: "Admin", FLEURISTE: "Fleuriste", COURIER: "Livreur" } as const;
+
 export const PRODUCT_TYPES = ["BOUQUET", "CUSTOM"] as const;
 export type ProductType = (typeof PRODUCT_TYPES)[number];

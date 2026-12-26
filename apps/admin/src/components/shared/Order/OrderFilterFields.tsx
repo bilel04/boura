@@ -9,27 +9,13 @@ import {
 import { cn } from "@/lib/utils";
 import { ORDER_STATUS_CONFIG } from "@/lib/order-status.config";
 import { PAYMENT_STATUS_CONFIG } from "@/lib/payment-status.config";
-import type { OrderStatus, PaymentStatus, Shop } from "@/types";
+import {
+  type DeliveryDatePreset,
+  type OrderCriteria,
+} from "@/lib/order-list";
+import type { OrderStatus, PaymentStatus } from "@/types";
 import { SHOP_LABELS, SHOPS } from "../ShopSelect";
 import { useId } from "react";
-
-type DeliveryDatePreset = "today" | "tomorrow" | "this-week" | "this-weekend";
-
-export interface OrderCriteria {
-  status: OrderStatus | "all";
-  paymentStatus: PaymentStatus | "all";
-  delivery: DeliveryDatePreset | null;
-  refundPending: boolean;
-  shop: Shop | "all";
-}
-
-export const DEFAULT_ORDER_CRITERIA: OrderCriteria = {
-  status: "all",
-  paymentStatus: "all",
-  delivery: null,
-  refundPending: false,
-  shop: "all",
-};
 
 const dates: { id: DeliveryDatePreset | null; label: string }[] = [
   { id: null, label: "Toutes" },
@@ -233,6 +219,15 @@ export function OrderDeliveryFields({
           }
         >
           À rembourser
+        </Button>
+        <Button
+          type="button"
+          variant={criteria.toDeliver ? "default" : "outline"}
+          aria-pressed={criteria.toDeliver}
+          className="min-h-11 rounded-full"
+          onClick={() => onChange({ ...criteria, toDeliver: !criteria.toDeliver })}
+        >
+          À livrer
         </Button>
       </div>
     </div>

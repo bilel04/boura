@@ -459,6 +459,9 @@ postgres('Confirmation sur PostgreSQL', () => {
     const journal = await cashJournal().getDailyPayments('2026-12-18');
     expect(snapshot.today).toMatchObject({ date: '2026-12-18', count: 1, orderDelta: 0, revenue: 95 });
     expect(snapshot.toDeliverToday).toBe(1);
+    // Le compteur ouvre une liste qui montre exactement ces commandes
+    const remaining = await queries.findAllPaginated({ toDeliver: 'true', deliveryDateFrom: '2026-12-18', deliveryDateTo: '2026-12-18' });
+    expect(remaining.data.map((order) => order.id)).toEqual([todaysOrder.id]);
     expect(snapshot.weeklySales).toHaveLength(7);
     expect(snapshot.weeklySales.at(-2)?.revenue).toBe(20);
     expect(journal.totalCollected).toBe(snapshot.today.revenue);

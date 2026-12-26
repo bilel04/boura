@@ -114,6 +114,18 @@ describe('OrderQueriesService', () => {
 
       expect(qb.andWhere).toHaveBeenCalledWith('order.shop = :shop', { shop: Shop.HOUMT_SOUK });
     });
+
+    it('ne garde que les livraisons encore à faire', async () => {
+      const qb = makeQb();
+      mockOrdersRepo.createQueryBuilder.mockReturnValue(qb);
+
+      await service.findAllPaginated({ toDeliver: 'true' });
+
+      expect(qb.andWhere).toHaveBeenCalledWith(
+        'order.deliveryType = :type AND order.status IN (:...remaining)',
+        { type: DeliveryType.LIVRAISON, remaining: [OrderStatus.CONFIRMED, OrderStatus.PREPARING, OrderStatus.READY] },
+      );
+    });
   });
 
   // ── findByOrderNumberWithToken() ───────────────────────────────────────────

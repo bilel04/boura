@@ -8,7 +8,7 @@ import type { Order } from "@/types";
 import { useRef, useState } from "react";
 import type { FormEvent, RefObject } from "react";
 import { toast } from "sonner";
-import { PaymentSheet } from "./PaymentSheet";
+import { FormSheet } from "@/components/shared/FormSheet";
 import { OrderChoice } from "./OrderChoice";
 
 export function ApplyDiscountModal({
@@ -77,7 +77,7 @@ export function ApplyDiscountModal({
   }
 
   return (
-    <PaymentSheet
+    <FormSheet
       title="Appliquer une remise"
       description={`Commande ${order.orderNumber}`}
       open={open}
@@ -166,6 +166,6 @@ export function ApplyDiscountModal({
               : error}
         </p>
       )}
-    </PaymentSheet>
+    </FormSheet>
   );
 }

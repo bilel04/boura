@@ -28,7 +28,7 @@ import type {
   SortOrder,
   UnitType,
 } from "@/types/inventory";
-import { ChevronDown, SlidersHorizontal, X } from "lucide-react";
+import { SlidersHorizontal, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 
@@ -51,10 +51,6 @@ export function InventoryFiltersBar({
   searchControl,
   showFilters,
 }: InventoryFiltersBarProps) {
-  const [priceOpen, setPriceOpen] = useState(false);
-  const [localMin, setLocalMin] = useState(filters.minPrice?.toString() ?? "");
-  const [localMax, setLocalMax] = useState(filters.maxPrice?.toString() ?? "");
-
   const activeCount =
     countActiveFilters(filters) + Number(Boolean(filters.search));
 
@@ -71,228 +67,151 @@ export function InventoryFiltersBar({
     }
   }, [filters, units, onChange]);
 
-  function setAvailability(value: boolean | undefined) {
-    if (value) return false;
-    if (value === undefined) return true;
-    return undefined;
-  }
-
-  function setAvailabilityValue(filter: boolean | undefined) {
-    if (filter) return "Disponibles";
-    if (filter === undefined) return "Disponibilité";
-    return "Indisponibles";
-  }
-
-  function applyPrice() {
-    const min = localMin === "" ? undefined : Number.parseFloat(localMin);
-    const max = localMax === "" ? undefined : Number.parseFloat(localMax);
-    set({ minPrice: min, maxPrice: max });
-    setPriceOpen(false);
-  }
-
-  function clearPrice() {
-    setLocalMin("");
-    setLocalMax("");
-    set({ minPrice: undefined, maxPrice: undefined });
-    setPriceOpen(false);
-  }
-
-  function resetAll() {
-    setLocalMin("");
-    setLocalMax("");
-    onChange(DEFAULT_FILTERS);
-  }
-
-  const hasPriceFilter =
-    filters.minPrice !== undefined || filters.maxPrice !== undefined;
-
   return (
-    <div className="grid gap-2">
-      <div className="grid gap-2 lg:flex lg:flex-wrap lg:items-center">
-        {searchControl}
-        <div
-          className={cn(
-            "flex flex-wrap items-center gap-2",
-            !showFilters && "hidden sm:flex",
-          )}
-        >
-          <Segmented
-            label="État du stock"
-            options={[[undefined, "Tous"], ["low_stock", "Stock faible"], ["out_of_stock", "Rupture"]] as const}
-            value={filters.lowStock ? null : filters.stockStatus}
-            onChange={(stockStatus) => set({ stockStatus, lowStock: undefined })}
-          />
-          <label className="flex min-h-11 items-center gap-2 text-sm">
-            Unité
-            <select
-              value={filters.unit ?? ""}
-              className="min-h-11 rounded-lg border border-input bg-card px-2"
-              onChange={(event) =>
-                set({
-                  unit: (event.target.value || undefined) as
-                    | UnitType
-                    | undefined,
-                })
-              }
-            >
-              <option value="">Toutes</option>
-              {units?.map((value) => (
-                <option key={value} value={value}>
-                  {inventoryUnitLabel(value)}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          {/* ── Reset all ────────────────────────────────────────────────────── */}
-          {activeCount > 0 && (
-            <Button
-              onClick={resetAll}
-              className="flex items-center gap-1.5 min-h-11 px-3 rounded-lg text-sm transition-colors"
-              variant="outline"
-            >
-              <X className="h-3.5 w-3.5" />
-              Réinitialiser les filtres
-              <span className="grid min-w-5 place-items-center rounded-full bg-destructive px-1 text-xs text-white">
-                {activeCount}
-              </span>
-            </Button>
-          )}
-        </div>
-      </div>
+    <div className="grid gap-2 lg:flex lg:flex-wrap lg:items-center">
+      {searchControl}
       <div
         className={cn(
           "flex flex-wrap items-center gap-2",
           !showFilters && "hidden sm:flex",
         )}
       >
-        {/* ── Sort ─────────────────────────────────────────────────────────── */}
-        <div className="flex items-center gap-2">
+        <Segmented
+          label="État du stock"
+          options={[[undefined, "Tous"], ["low_stock", "Stock faible"], ["out_of_stock", "Rupture"]] as const}
+          value={filters.lowStock ? null : filters.stockStatus}
+          onChange={(stockStatus) => set({ stockStatus, lowStock: undefined })}
+        />
+        <label className="flex min-h-11 items-center gap-2 text-sm">
+          Unité
+          <select
+            value={filters.unit ?? ""}
+            className="min-h-11 rounded-lg border border-input bg-card px-2"
+            onChange={(event) =>
+              set({
+                unit: (event.target.value || undefined) as
+                  | UnitType
+                  | undefined,
+              })
+            }
+          >
+            <option value="">Toutes</option>
+            {units?.map((value) => (
+              <option key={value} value={value}>
+                {inventoryUnitLabel(value)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <MoreFilters filters={filters} onChange={set} />
+        {activeCount > 0 && (
+          <Button type="button" variant="outline" onClick={() => onChange(DEFAULT_FILTERS)}>
+            <X aria-hidden />
+            Réinitialiser les filtres
+            <span className="grid min-w-5 place-items-center rounded-full bg-destructive px-1 text-xs text-white">
+              {activeCount}
+            </span>
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Tri, disponibilité et prix : utiles de temps en temps, rangés derrière un bouton. */
+function MoreFilters({ filters, onChange }: {
+  readonly filters: InventoryFilters;
+  readonly onChange: (patch: Partial<InventoryFilters>) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [min, setMin] = useState("");
+  const [max, setMax] = useState("");
+  const hasPrice = filters.minPrice !== undefined || filters.maxPrice !== undefined;
+  const sorted = filters.sortBy !== DEFAULT_FILTERS.sortBy || filters.order !== DEFAULT_FILTERS.order;
+  const count = Number(sorted) + Number(filters.available !== undefined) + Number(hasPrice);
+
+  function toggle(next: boolean) {
+    // Les champs repartent du filtre en cours, même s'il a été réinitialisé entre-temps
+    if (next) {
+      setMin(filters.minPrice?.toString() ?? "");
+      setMax(filters.maxPrice?.toString() ?? "");
+    }
+    setOpen(next);
+  }
+
+  const price = (value: string) => (value === "" ? undefined : Number.parseFloat(value));
+
+  return (
+    <Popover open={open} onOpenChange={toggle}>
+      <PopoverTrigger asChild>
+        <Button
+          type="button"
+          variant="outline"
+          aria-label={count ? `Plus de filtres · ${count} actif${count > 1 ? "s" : ""}` : "Plus de filtres"}
+        >
+          <SlidersHorizontal aria-hidden />
+          Plus de filtres
+          {count > 0 && (
+            <span aria-hidden className="rounded-full bg-primary px-1.5 text-xs text-primary-foreground">{count}</span>
+          )}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="grid w-80 max-w-[calc(100vw-2rem)] gap-3 p-4" align="start" aria-label="Plus de filtres">
+        <div className="grid gap-1.5">
+          <p className="text-sm font-medium">Tri</p>
           <Select
             value={`${filters.sortBy}:${filters.order}`}
-            onValueChange={(v) => {
-              const [sortBy, order] = v.split(":") as [SortOption, SortOrder];
-              set({ sortBy, order });
+            onValueChange={(value) => {
+              const [sortBy, order] = value.split(":") as [SortOption, SortOrder];
+              onChange({ sortBy, order });
             }}
           >
-            <SelectTrigger
-              aria-label="Tri des produits"
-              className="min-h-11 gap-1.5 text-sm border-herbier-field w-auto"
-            >
-              <SlidersHorizontal className="h-3.5 w-3.5 text-gray-400" />
+            <SelectTrigger aria-label="Tri des produits" className="min-h-11 w-full border-herbier-field">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {SORT_OPTIONS.flatMap((opt) => [
-                <SelectItem key={`${opt.value}:ASC`} value={`${opt.value}:ASC`}>
-                  {opt.label} ↑
-                </SelectItem>,
-                <SelectItem
-                  key={`${opt.value}:DESC`}
-                  value={`${opt.value}:DESC`}
-                >
-                  {opt.label} ↓
-                </SelectItem>,
+              {SORT_OPTIONS.flatMap((option) => [
+                <SelectItem key={`${option.value}:ASC`} value={`${option.value}:ASC`}>{option.label} ↑</SelectItem>,
+                <SelectItem key={`${option.value}:DESC`} value={`${option.value}:DESC`}>{option.label} ↓</SelectItem>,
               ])}
             </SelectContent>
           </Select>
         </div>
-
-        {/* ── Disponible ───────────────────────────────────────────────────── */}
-        <Button
-          onClick={() =>
-            set({
-              available: setAvailability(filters.available),
-            })
-          }
-          variant="outline"
-          className={cn(
-            "flex items-center gap-2 min-h-11 px-3 rounded-lg border text-sm font-medium transition-all",
-            filters.available === true &&
-              "bg-accent border-primary text-primary",
-            filters.available === false &&
-              "bg-gray-100 border-gray-400 text-gray-600 hover:bg-gray-100 hover:text-gray-600",
-            filters.available === undefined &&
-              "bg-white border-herbier-field text-gray-600 hover:bg-white hover:border-gray-300",
-          )}
-        >
-          <span
-            className={cn(
-              "h-2 w-2 rounded-full",
-              filters.available === true && "bg-primary",
-              filters.available === false && "bg-gray-400",
-              filters.available === undefined && "bg-gray-300",
-            )}
+        <div className="grid gap-1.5">
+          <p className="text-sm font-medium">Disponibilité en composition</p>
+          <Segmented
+            label="Disponibilité en composition"
+            options={[[undefined, "Tous"], ["true", "Disponibles"], ["false", "Indisponibles"]] as const}
+            value={filters.available === undefined ? undefined : filters.available ? "true" : "false"}
+            onChange={(value) => onChange({ available: value === undefined ? undefined : value === "true" })}
+            itemClassName="flex-auto px-2"
           />
-          {setAvailabilityValue(filters.available)}
-        </Button>
-
-        {/* ── Prix ─────────────────────────────────────────────────────────── */}
-        <Popover open={priceOpen} onOpenChange={setPriceOpen}>
-          <PopoverTrigger asChild>
-            <button
-              className={cn(
-                "flex items-center gap-2 min-h-11 px-3 rounded-lg border text-sm font-medium transition-all",
-                hasPriceFilter
-                  ? "bg-accent border-primary text-primary"
-                  : "bg-white border-herbier-field text-gray-600 hover:border-gray-300",
-              )}
-            >
-              Prix
-              {hasPriceFilter ? (
-                <span className="text-xs">
-                  {filters.minPrice ?? "0"} – {filters.maxPrice ?? "∞"} TND
-                </span>
-              ) : (
-                <ChevronDown className="h-3.5 w-3.5 text-gray-400" />
-              )}
-            </button>
-          </PopoverTrigger>
-          <PopoverContent className="w-64 p-4" align="start">
-            <p className="text-xs font-semibold uppercase tracking-widest text-gray-400 mb-3">
-              Fourchette de prix (TND)
-            </p>
-            <div className="flex items-center gap-2">
-              <Input
-                type="number"
-                min={0}
-                placeholder="Min"
-                value={localMin}
-                onChange={(e) => setLocalMin(e.target.value)}
-                className="h-8 text-sm"
-              />
-              <span className="text-gray-400 text-sm">–</span>
-              <Input
-                type="number"
-                min={0}
-                placeholder="Max"
-                value={localMax}
-                onChange={(e) => setLocalMax(e.target.value)}
-                className="h-8 text-sm"
-              />
-            </div>
-            <div className="flex gap-2 mt-3">
-              <Button
-                size="sm"
-                onClick={applyPrice}
-                className="flex-1 bg-primary hover:bg-primary/90 text-white h-8"
-              >
-                Appliquer
+        </div>
+        <form
+          className="grid gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            onChange({ minPrice: price(min), maxPrice: price(max) });
+            setOpen(false);
+          }}
+        >
+          <p className="text-sm font-medium">Prix (TND)</p>
+          <div className="grid grid-cols-2 gap-2">
+            <Input type="number" min={0} step="0.01" aria-label="Prix minimum" placeholder="Min" value={min}
+              onChange={(event) => setMin(event.target.value)} className="min-h-11" />
+            <Input type="number" min={0} step="0.01" aria-label="Prix maximum" placeholder="Max" value={max}
+              onChange={(event) => setMax(event.target.value)} className="min-h-11" />
+          </div>
+          <div className="flex flex-wrap justify-end gap-2">
+            {hasPrice && (
+              <Button type="button" variant="neutral" onClick={() => { setMin(""); setMax(""); onChange({ minPrice: undefined, maxPrice: undefined }); }}>
+                Effacer les prix
               </Button>
-              {hasPriceFilter && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={clearPrice}
-                  className="h-8"
-                >
-                  Effacer
-                </Button>
-              )}
-            </div>
-          </PopoverContent>
-        </Popover>
-      </div>
-    </div>
+            )}
+            <Button type="submit">Appliquer les prix</Button>
+          </div>
+        </form>
+      </PopoverContent>
+    </Popover>
   );
 }

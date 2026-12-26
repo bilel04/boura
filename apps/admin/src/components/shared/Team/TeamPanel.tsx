@@ -8,6 +8,7 @@ import { formatPrice } from "@/lib/format";
 import { useCurrentUser, type CurrentUser } from "@/lib/session";
 import { teamService } from "@/services/team";
 import { toursService } from "@/services/tours";
+import { ROLE_LABELS } from "@/lib/enums";
 import type { Role, Shop } from "@/types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
@@ -15,7 +16,6 @@ import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
 const field = "min-h-11 w-full rounded-lg border border-input bg-card px-3 py-2";
-const ROLES: Record<Role, string> = { ADMIN: "Admin", FLEURISTE: "Fleuriste", COURIER: "Livreur" };
 const teamKey = ["team"] as const;
 
 const shopDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis" });
@@ -233,7 +233,7 @@ export function TeamPanel() {
               <div className="min-w-0 text-sm">
                 <p className="break-words font-semibold">{user.name}{user.id === me?.id && " (vous)"}</p>
                 <p className="text-muted-foreground">
-                  {ROLES[user.role]}{user.role === "FLEURISTE" && ` · ${SHOP_LABELS[user.shop]}`} · {access(user).label}
+                  {ROLE_LABELS[user.role]}{user.role === "FLEURISTE" && ` · ${SHOP_LABELS[user.shop]}`} · {access(user).label}
                 </p>
                 <p className="text-muted-foreground">
                   {user.lastLoginAt ? `Dernière connexion : ${when.format(new Date(user.lastLoginAt))}` : "Jamais connecté"}

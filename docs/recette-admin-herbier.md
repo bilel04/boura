@@ -89,6 +89,15 @@ Références : `10-Ecrans-existants-redessines`, dossiers A1, A3, A7 et A8. Les 
 - Le motif enregistré est vérifié par `orders.postgres.spec.ts`, qui demande une base PostgreSQL.
 - Reste à essayer contre la vraie API : une vente avec remise et motif, puis leur relecture dans la fiche ; la copie de la référence d’un mandat.
 
+## Listes, tableau de bord et menu (U4)
+
+Références : `02-Tableau-de-bord-et-revenus`, `03-Commandes/Liste.png`, `04-Catalogue-et-stock`. Les captures du pilote ont été relues à 390 et 1280 px.
+
+- Le pilote couvre : filtres et page retrouvés au retour d’une fiche (bouton et retour du navigateur), « Demain » à 23 h 30 à Tunis, les neuf colonnes sans défilement et les treize entrées du menu à 1280 × 800, les compteurs cliquables, les volets produit et « Plus de filtres ».
+- « À livrer aujourd’hui » ouvre exactement les commandes comptées, grâce au filtre « À livrer » ajouté à l’API (`toDeliver`). **L’API doit être mise en ligne avant l’admin**, sinon la liste filtrée est refusée.
+- Écarts gardés : la colonne « Magasin » ; « Total (TND) » sans devise dans les cellules ; le logo en mot manuscrit, faute d’un pictogramme seul.
+- Reste à essayer contre la vraie API : la recherche, la pagination sur une longue liste et la fenêtre des revenus d’une journée chargée.
+
 ## Validation en boutique
 
 - Sur la tablette de la boutique, utiliser le compte et les données de test pour rejouer le parcours Réservation → Confirmation → Encaissement en portrait puis en paysage. Vérifier la lecture des cartes, l’accès aux boutons avec le clavier virtuel affiché et le retour à l’étape précédente.

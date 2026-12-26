@@ -26,6 +26,11 @@ export class FindAllOrdersDto {
   @IsIn(['true'])
   refundPending?: 'true';
 
+  @ApiPropertyOptional({ enum: ['true'], description: 'Seulement les livraisons encore à faire' })
+  @IsOptional()
+  @IsIn(['true'])
+  toDeliver?: 'true';
+
   @ApiPropertyOptional({ description: 'Date de livraison minimum (YYYY-MM-DD)' })
   @IsOptional()
   @IsDateString()

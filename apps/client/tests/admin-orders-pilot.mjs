@@ -515,7 +515,10 @@ try {
   await page.keyboard.press("Enter");
   const revenue = page.getByRole("dialog", { name: "Revenus du jour" });
   await expect(revenue.getByRole("list", { name: "Encaissements du jour" }).getByRole("listitem")).toHaveCount(2);
-  await expect(revenue.locator("dl")).toContainText("125,500 TND");
+  await expect(revenue.locator('dl[aria-label="Encaissements"]')).toContainText("125,500 TND");
+  // Les caisses suivent le total, sans qu'aucun chiffre disparaisse
+  await expect(revenue.locator('dl[aria-label="Totaux des caisses"]')).toContainText("Chez les livreurs");
+  await expect(revenue.getByRole("button", { name: "Fermer", exact: true })).toBeVisible();
   await expect(revenue).toContainText("Paiement · Carte");
   await expect(revenue).toContainText("Acompte · Espèces");
   expect(paymentJournalLoads).toBe(1);
@@ -634,6 +637,84 @@ try {
   await findOrder.fill("absente");
   await expect(page.getByText("Aucun résultat", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Réinitialiser les filtres" }).click();
+  await expect(card).toBeVisible();
+
+  // La liste garde filtres et page au retour d'une fiche, et dit les dates en clair
+  const pagedList = /\/fixture-api\/admin\/orders\?/;
+  const pagedRequests = [];
+  await page.route(pagedList, route => {
+    const query = Object.fromEntries(new URL(route.request().url()).searchParams);
+    pagedRequests.push(query);
+    return route.fulfill({ json: { data: [{ ...order, deliveryDate: "2026-12-13", status: "DRAFT", customerEmail: "prenom.nom-tres-long@exemple-boutique.test" }], total: 26, page: Number(query.page), limit: 10 } });
+  });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  // 23 h 30 à Tunis : la livraison du lendemain reste « Demain »
+  await page.clock.setFixedTime(new Date("2026-12-12T22:30:00Z"));
+  await page.goto(origin + "/orders?status=PENDING&page=2");
+  const paged = page.getByRole("table");
+  await expect(paged).toContainText("Demain, 13 déc.");
+  await expect(paged).toContainText("≈ 185,000");
+  // Les neuf colonnes tiennent sans défilement horizontal
+  await expect.poll(() => paged.evaluate(table => table.scrollWidth <= table.parentElement.clientWidth)).toBe(true);
+  await capture(page, "liste-paginee-bureau.png");
+  await expect(page.getByText("11–20 sur 26 commandes")).toBeVisible();
+  expect(pagedRequests.at(-1)).toMatchObject({ status: "PENDING", page: "2" });
+  await page.getByRole("button", { name: "Page 3", exact: true }).click();
+  await expect(page).toHaveURL(/\/orders\?status=PENDING&page=3$/);
+  // Chercher ramène à la première page
+  await findOrder.fill("Amira");
+  await expect(page).toHaveURL(/\/orders\?search=Amira&status=PENDING$/);
+  await page.getByRole("button", { name: "Page 2", exact: true }).click();
+  await expect(page).toHaveURL(/page=2$/);
+  const reference = paged.getByRole("link", { name: order.orderNumber });
+  const back = page.getByRole("link", { name: "Retour aux commandes" });
+  await reference.click();
+  await expect(back).toHaveAttribute("href", "/orders?search=Amira&status=PENDING&page=2");
+  await back.click();
+  await expect(findOrder).toHaveValue("Amira");
+  await expect(page.getByRole("button", { name: "Page 2", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("combobox", { name: "Statut de commande" })).toContainText("En attente");
+  await reference.click();
+  await expect(back).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/orders\?search=Amira&status=PENDING&page=2$/);
+  await expect(findOrder).toHaveValue("Amira");
+
+  // Ouvrir une commande juste après avoir tapé : la recherche différée n'annule pas la navigation
+  // Le préchargement de la fiche se termine d'abord : seule la navigation est ralentie
+  await page.goto(origin + "/orders?status=PENDING", { waitUntil: "networkidle" });
+  await expect(reference).toBeVisible();
+  const fiche = url => url.pathname === "/orders/pilot";
+  await page.route(fiche, async route => {
+    await new Promise(resolve => setTimeout(resolve, 1500));
+    await route.continue();
+  });
+  await findOrder.fill("Amira");
+  await reference.click();
+  await expect(page).toHaveURL(/\/orders\/pilot$/);
+  await expect(back).toHaveAttribute("href", "/orders?search=Amira&status=PENDING");
+  await page.unroute(fiche);
+  await back.click();
+  await expect(findOrder).toHaveValue("Amira");
+
+  // Les treize entrées du menu tiennent à 1280 × 800
+  await expect(navigation.getByRole("link")).toHaveCount(13);
+  await expect.poll(() => navigation.evaluate(menu => menu.scrollHeight <= menu.clientHeight)).toBe(true);
+  await capture(page, "menu-bureau.png");
+
+  // Les compteurs du tableau de bord ouvrent la liste filtrée
+  await page.getByRole("link", { name: "Tableau de bord", exact: true }).click();
+  await page.getByRole("link", { name: "Voir les commandes du jour" }).click();
+  await expect(page).toHaveURL(/\/orders\?delivery=today&todo=1$/);
+  await expect(page.getByRole("button", { name: "À livrer", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(() => pagedRequests.at(-1)).toMatchObject({ toDeliver: "true", deliveryDateFrom: "2026-12-12" });
+  await page.getByRole("link", { name: "Tableau de bord", exact: true }).click();
+  await page.getByRole("link", { name: "Voir les commandes en attente" }).click();
+  await expect(page).toHaveURL(/\/orders\?status=PENDING$/);
+  await page.unroute(pagedList);
+  await page.clock.setFixedTime(new Date(dateBeforeFilters));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(origin + "/orders");
   await card.click();
   const summary = page.getByRole("region", { name: "Paiements de la commande" });
   await expect(summary).toContainText("Encaissé 80,000 TND sur 185,000 TND");
@@ -1324,6 +1405,20 @@ try {
   const stockTitle = page.getByRole("heading", { name: "Produits", level: 1 });
   await expect(stockTitle).toBeVisible();
   await expect(page.getByText("Stock faible · 3 produits")).toBeVisible();
+  await expect(page.getByText(/^Rose rouge, .*Papier kraft/)).toBeVisible();
+  // Le volet de création : à droite, stock maximum à côté du stock initial
+  await newProduct.click();
+  const creation = page.getByRole("dialog", { name: "Nouveau produit" });
+  await expect.poll(() => creation.evaluate(panel => Math.abs(panel.getBoundingClientRect().right - window.innerWidth) <= 1)).toBe(true);
+  await expect.poll(async () => {
+    const initial = await creation.getByLabel("Stock initial").boundingBox();
+    const maximum = await creation.getByLabel("Stock maximum").boundingBox();
+    return initial && maximum && Math.abs(initial.y - maximum.y) <= 1 && maximum.x > initial.x;
+  }).toBe(true);
+  await capture(page, "nouveau-produit-bureau.png");
+  await page.keyboard.press("Escape");
+  await expect(creation).toBeHidden();
+  await expect(newProduct).toBeFocused();
   await expect.poll(async () => {
     const title = await stockTitle.boundingBox();
     const button = await newProduct.boundingBox();
@@ -1363,6 +1458,14 @@ try {
   await page.getByRole("button", { name: "Rupture", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Aucun résultat" })).toBeVisible();
   await page.getByRole("button", { name: "Réinitialiser les filtres", exact: true }).last().click();
+  await page.getByRole("button", { name: "Plus de filtres", exact: true }).click();
+  const moreFilters = page.getByRole("dialog", { name: "Plus de filtres" });
+  await expect(moreFilters.getByRole("combobox", { name: "Tri des produits" })).toBeVisible();
+  await moreFilters.getByRole("button", { name: "Indisponibles", exact: true }).click();
+  await capture(page, "produits-filtres-mobile.png");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Plus de filtres · 1 actif" })).toBeVisible();
+  await page.getByRole("button", { name: /^Réinitialiser les filtres/ }).click();
   const restockButton = page.getByRole("button", { name: "Réapprovisionner Rose rouge" });
   await restockButton.click();
   const stockDialog = page.getByRole("dialog", { name: "Réapprovisionner le stock" });
@@ -2051,11 +2154,11 @@ try {
 
   // Sans réponse de l'API, le cookie reste : la déconnexion ne doit pas faire semblant
   floristAuth.unavailable = true;
-  await florist.getByRole("button", { name: "logout" }).click();
+  await florist.getByRole("button", { name: "Déconnexion" }).click();
   await expect(florist.getByText("Déconnexion impossible", { exact: false })).toBeVisible();
   await expect(florist).toHaveURL(/\/workshop$/);
   floristAuth.unavailable = false;
-  await florist.getByRole("button", { name: "logout" }).click();
+  await florist.getByRole("button", { name: "Déconnexion" }).click();
   await florist.waitForURL("**/login");
   await florist.goto(origin + "/workshop");
   await florist.waitForURL("**/login");

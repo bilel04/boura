@@ -5,6 +5,7 @@ import {
   utcStartOfShopDaySql,
 } from '../common/shop-day';
 import { DeliveryType, OrderStatus } from '../orders/entities/order.entity';
+import { TO_DELIVER_STATUSES } from '../orders/order-transitions';
 import { DataSource } from 'typeorm';
 import type {
   DashboardStatsDto,
@@ -76,7 +77,7 @@ export class DashboardService {
         COUNT(*) FILTER (WHERE status = $4) AS preparing,
         COUNT(*) FILTER (WHERE status = $5) AS ready,
         COUNT(*) FILTER (WHERE delivery_date = $1::date AND delivery_type = $6
-                           AND status IN ($4, $5, $7)) AS deliveries,
+                           AND status::text = ANY($7::text[])) AS deliveries,
         (SELECT COUNT(*) FROM products
          WHERE is_available AND stock_quantity <= stock_alert_threshold) AS low_stock
       FROM orders
@@ -88,7 +89,7 @@ export class DashboardService {
         OrderStatus.PREPARING,
         OrderStatus.READY,
         DeliveryType.LIVRAISON,
-        OrderStatus.CONFIRMED,
+        TO_DELIVER_STATUSES,
       ],
     );
     return row;

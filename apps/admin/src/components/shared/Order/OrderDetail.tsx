@@ -9,13 +9,14 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/api/axios";
 import { ORDER_STATUS_CONFIG } from "@/lib/order-status.config";
 import { formatDate, formatPrice } from "@/lib/format";
+import { lastOrderListHref } from "@/lib/order-list";
 import { useOrder } from "@/queries/orders";
 import type { Order } from "@/types";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { Gift, Package, SearchX } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { CancelOrder } from "./CancelOrder";
 import { CustomerMessage } from "./CustomerMessage";
 import { MoveOrder } from "./MoveOrder";
@@ -32,11 +33,15 @@ interface OrderDetailProps {
   readonly initialMessage?: string;
 }
 
+// La dernière liste vue ne change pas pendant qu'on lit la fiche
+const noChange = () => () => {};
+
 /** La fin de la référence : ce que l'équipe dit à voix haute. */
 const shortReference = (order: Order) => order.orderNumber.split("-").pop();
 
 export function OrderDetail({ orderId, initialMessage }: OrderDetailProps) {
   const [message, setMessage] = useState<string | null>(initialMessage ?? null);
+  const backHref = useSyncExternalStore(noChange, lastOrderListHref, () => "/orders");
   const { data: order, isLoading, isError, error, refetch } = useOrder(orderId);
 
   function closeMessage() {
@@ -48,7 +53,7 @@ export function OrderDetail({ orderId, initialMessage }: OrderDetailProps) {
   if (isLoading)
     return (
       <>
-        <Header title="Commande" backHref="/orders" />
+        <Header title="Commande" backHref={backHref} />
         <main className="bg-herbier-canvas px-4 pt-2 sm:px-6">
           <OrderDetailSkeleton />
         </main>
@@ -59,7 +64,7 @@ export function OrderDetail({ orderId, initialMessage }: OrderDetailProps) {
     const is404 = error instanceof ApiError && error.statusCode === 404;
     return (
       <>
-        <Header title="Commande" backHref="/orders" />
+        <Header title="Commande" backHref={backHref} />
         <main className="bg-herbier-canvas px-4 py-6 sm:px-6">
           {is404 ? (
             <EmptyState title="Commande introuvable" text="Elle n’existe pas ou le lien est faux." icon={SearchX}>
@@ -84,7 +89,7 @@ export function OrderDetail({ orderId, initialMessage }: OrderDetailProps) {
       <Header
         title={`Commande n° ${shortReference(order)}`}
         subtitle={`${order.orderNumber} · ${order.customerName}`}
-        backHref="/orders"
+        backHref={backHref}
       />
       {/* La carte argent longe toute la colonne ; sur mobile elle suit la carte « maintenant » */}
       <main className="grid min-w-0 gap-3 bg-herbier-canvas px-4 pt-2 pb-6 sm:px-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:grid-rows-[repeat(5,auto)_1fr] lg:gap-x-4">

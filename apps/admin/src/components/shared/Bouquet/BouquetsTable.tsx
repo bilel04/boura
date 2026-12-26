@@ -1,12 +1,11 @@
 "use client";
 
+import { Pagination } from "@/components/shared/Pagination";
 import { Button } from "@/components/ui/button";
 import { formatPrice } from "@/lib/format";
 import { PAGE_SIZE_BOUQUET } from "@/types/bouquet";
 import type { Bouquet } from "@/types/bouquet";
 import {
-  ChevronLeft,
-  ChevronRight,
   Flower2,
   Pencil,
   Power,
@@ -19,7 +18,6 @@ interface Props {
   bouquets: Bouquet[];
   total: number;
   page: number;
-  totalPages: number;
   onPageChange: (page: number) => void;
   onEdit: (bouquet: Bouquet, trigger: HTMLButtonElement) => void;
   onAvailabilityChange: (bouquet: Bouquet) => void;
@@ -152,17 +150,10 @@ export function BouquetsTable({
   bouquets,
   total,
   page,
-  totalPages,
   onPageChange,
   onEdit,
   onAvailabilityChange,
 }: Props) {
-  const firstPage = Math.max(1, Math.min(page - 1, totalPages - 2));
-  const visiblePages = Array.from(
-    { length: Math.min(3, totalPages) },
-    (_, index) => firstPage + index,
-  );
-
   return (
     <div className="lg:rounded-2xl lg:border lg:bg-card">
       <ul
@@ -212,7 +203,7 @@ export function BouquetsTable({
                 <th
                   scope="col"
                   key={label}
-                  className="px-3 py-3 font-medium last:text-right"
+                  className={`px-3 py-3 font-medium last:text-right${label === "Prix de vente" ? " text-right" : ""}`}
                 >
                   {label}
                 </th>
@@ -229,7 +220,7 @@ export function BouquetsTable({
                 <td className="p-3">
                   <Composition bouquet={bouquet} />
                 </td>
-                <td className="p-3">
+                <td className="p-3 text-right">
                   <Price bouquet={bouquet} />
                 </td>
                 <td className="p-3">
@@ -255,56 +246,8 @@ export function BouquetsTable({
           </tbody>
         </table>
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm text-muted-foreground lg:border-t lg:px-3">
-        <p>
-          {(page - 1) * PAGE_SIZE_BOUQUET + 1}–
-          {Math.min(page * PAGE_SIZE_BOUQUET, total)} sur {total} bouquet
-          {total > 1 ? "s" : ""}
-        </p>
-        {totalPages > 1 && (
-          <nav
-            aria-label="Pages des bouquets"
-            className="flex items-center gap-1.5"
-          >
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              className="size-11"
-              aria-label="Page précédente"
-              disabled={page <= 1}
-              onClick={() => onPageChange(page - 1)}
-            >
-              <ChevronLeft aria-hidden className="size-4" />
-            </Button>
-            {visiblePages.map((number) => (
-              <Button
-                key={number}
-                type="button"
-                variant="outline"
-                size="icon"
-                className="size-11 aria-[current=page]:border-primary aria-[current=page]:bg-[var(--secondary-container)] aria-[current=page]:text-primary"
-                aria-label={`Page ${number}`}
-                aria-current={page === number ? "page" : undefined}
-                onClick={() => onPageChange(number)}
-              >
-                {number}
-              </Button>
-            ))}
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              className="size-11"
-              aria-label="Page suivante"
-              disabled={page >= totalPages}
-              onClick={() => onPageChange(page + 1)}
-            >
-              <ChevronRight aria-hidden className="size-4" />
-            </Button>
-          </nav>
-        )}
-      </div>
+      <Pagination page={page} total={total} pageSize={PAGE_SIZE_BOUQUET} noun="bouquet"
+        label="Pages des bouquets" onPageChange={onPageChange} />
     </div>
   );
 }
