@@ -334,7 +334,8 @@ export function OrdersTable() {
                       <Link className="inline-flex min-h-11 items-center text-primary underline-offset-4 hover:underline" href={`/orders/${order.id}`} onClick={event => event.stopPropagation()}>{order.orderNumber}</Link>
                     </TableCell>
                     <TableCell className="text-sm font-medium">{SHOP_LABELS[order.shop]}</TableCell>
-                    <TableCell>
+                    {/* Seul le nom passe à la ligne quand la place manque */}
+                    <TableCell className="whitespace-normal">
                       <p className="text-sm font-medium">
                         {order.customerName}
                       </p>
@@ -343,7 +344,7 @@ export function OrdersTable() {
                       <p className="text-sm font-medium">
                         {order.customerPhone}
                       </p>
-                      <p className="max-w-32 truncate text-xs text-muted-foreground" title={order.customerEmail ?? undefined}>
+                      <p className="max-w-28 truncate text-xs text-muted-foreground" title={order.customerEmail ?? undefined}>
                         {order.customerEmail}
                       </p>
                     </TableCell>
