@@ -1,10 +1,10 @@
 import { defineConfig, devices } from "@playwright/test";
-import { MOCK_API_URL, ORDERING_OPEN } from "./e2e/support/env";
+import { COMING_SOON, MOCK_API_URL, ORDERING_OPEN } from "./e2e/support/env";
 
 // NEXT_PUBLIC_* is inlined at build time, so each ordering mode is its own
 // build. It goes to a separate directory because Next refuses two instances
 // sharing one, and `pnpm dev` already owns .next.
-const port = ORDERING_OPEN ? 3101 : 3102;
+const port = COMING_SOON ? 3103 : ORDERING_OPEN ? 3101 : 3102;
 const baseURL = `http://localhost:${port}`;
 
 export default defineConfig({
@@ -29,7 +29,12 @@ export default defineConfig({
   projects: [
     {
       name: "smoke",
-      testIgnore: /visual\.spec\.ts/,
+      testIgnore: /(visual|coming-soon)\.spec\.ts/,
+      use: { ...devices["Desktop Chrome"] },
+    },
+    {
+      name: "coming-soon",
+      testMatch: /coming-soon\.spec\.ts/,
       use: { ...devices["Desktop Chrome"] },
     },
     {
@@ -56,6 +61,7 @@ export default defineConfig({
     env: {
       NEXT_DIST_DIR: ".next-e2e",
       NEXT_PUBLIC_ORDERING_ENABLED: String(ORDERING_OPEN),
+      COMING_SOON_ENABLED: String(COMING_SOON),
       NEXT_PUBLIC_API_URL: MOCK_API_URL,
       API_URL: MOCK_API_URL,
       INTERNAL_API_SECRET: "e2e-fixture-only",

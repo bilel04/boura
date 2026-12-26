@@ -2,13 +2,14 @@ import type { NextConfig } from "next";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseEnv } from "node:util";
+import { isComingSoon } from "./src/lib/features";
 
 // The monorepo keeps a single .env at its root, shared with the backend.
 // This app takes the public variables, the two its server needs to call the
 // API, and the Supabase address for the photos. Nothing but NEXT_PUBLIC_* is ever inlined into the browser bundle.
 // Variables already set (hosting dashboard, test runner) are left alone.
 const ROOT_ENV = join(process.cwd(), "../../.env");
-const SHARED_PREFIXES = ["NEXT_PUBLIC_", "API_URL", "INTERNAL_API_SECRET", "SUPABASE_URL"];
+const SHARED_PREFIXES = ["NEXT_PUBLIC_", "API_URL", "INTERNAL_API_SECRET", "SUPABASE_URL", "COMING_SOON_ENABLED"];
 
 if (existsSync(ROOT_ENV)) {
   for (const [key, value] of Object.entries(parseEnv(readFileSync(ROOT_ENV, "utf8")))) {
@@ -35,8 +36,28 @@ const nextConfig: NextConfig = {
   distDir: process.env.NEXT_DIST_DIR || ".next",
   // Métadonnées toujours dans <head>, sans JavaScript et pour tous les robots
   htmlLimitedBots: /.*/,
+  // Page de pré-lancement : seuls les fichiers *.prelaunch.* sont compilés, la boutique
+  // est absente du site. Toute autre adresse affiche la page par une réécriture, jamais
+  // une redirection, que le navigateur garderait après l'ouverture.
+  ...(isComingSoon() && {
+    pageExtensions: ["prelaunch.tsx", "prelaunch.ts"],
+    // Next.js répond sinon par une redirection permanente à /panier/
+    skipTrailingSlashRedirect: true,
+    async rewrites() {
+      return [{ source: "/:path*", destination: "/" }];
+    },
+  }),
   async headers() {
     return [
+      // La même page sous toutes les adresses : seul l'accueil est à indexer, avec les fichiers
+      ...(isComingSoon()
+        ? [
+            {
+              source: "/:path((?!_next/|.*\\.(?:ico|svg|png|jpg|webp|txt|xml|webmanifest)$).+)",
+              headers: [{ key: "X-Robots-Tag", value: "noindex" }],
+            },
+          ]
+        : []),
       {
         source: "/:path*",
         headers: [

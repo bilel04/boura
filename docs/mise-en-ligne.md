@@ -36,7 +36,7 @@ openssl rand -hex 32
 | Application | Variables |
 |---|---|
 | API (Railway) | liste du [runbook](security/deployment-runbook.md#variables-service-railway) |
-| Client | `API_URL`, `NEXT_PUBLIC_API_URL`, `INTERNAL_API_SECRET`, `SUPABASE_URL`, `NEXT_PUBLIC_ORDERING_ENABLED=false` |
+| Client | `API_URL`, `NEXT_PUBLIC_API_URL`, `INTERNAL_API_SECRET`, `SUPABASE_URL`, `NEXT_PUBLIC_ORDERING_ENABLED=false`, `COMING_SOON_ENABLED` (page de pré-lancement) |
 | Admin | `NEXT_PUBLIC_API_URL`, `SUPABASE_URL` |
 
 - `INTERNAL_API_SECRET` est le même dans l'API et le site client.
@@ -131,6 +131,14 @@ node scripts/recette.mjs https://api.boura.tn/api https://boura.tn https://admin
 - [ ] Commande non payée, expirée, place rendue.
 - [ ] Créneau rempli par téléphone, affiché complet sur le site.
 - [ ] Une journée complète dans chaque atelier.
+
+### Page de pré-lancement
+
+`COMING_SOON_ENABLED=true` sur le site client remplace toutes les pages publiques par une page unique, suivi de commande et pages légales compris. Pour ouvrir la boutique, retirer la variable. Dans les deux sens, **redéployer** : la valeur est lue à la compilation.
+
+En local, supprimer `apps/client/.next` et `.next-e2e` après avoir changé la valeur : les types d'une compilation précédente feraient échouer la suivante.
+
+Tant qu'elle est active, `scripts/recette.mjs` signale des échecs sur les fiches bouquet : c'est attendu.
 
 ### Bascule
 

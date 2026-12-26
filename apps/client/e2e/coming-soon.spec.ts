@@ -1,0 +1,79 @@
+import { expect, test } from "@playwright/test";
+
+// The build made with COMING_SOON_ENABLED=true: one page at every address.
+const PATHS = [
+  "/", "/bouquets", "/bouquets/rosee-du-matin", "/panier", "/panier/", "/checkout",
+  "/order-verify", "/order-confirmation/BOU-1", "/cgv", "/politique-de-confidentialite/export",
+  "/nimporte/quoi", "/ancienne-page.php",
+];
+
+for (const path of PATHS) {
+  test(`${path} shows the pre-launch page and nothing of the shop`, async ({ page }) => {
+    const requests: string[] = [];
+    page.on("request", (request) => requests.push(request.url()));
+    const response = await page.goto(path, { waitUntil: "networkidle" });
+
+    expect(response?.status()).toBe(200);
+    expect(response?.request().redirectedFrom()).toBeNull();
+    expect(response?.headers()["x-robots-tag"]).toBe(path === "/" ? undefined : "noindex");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Bientôt en fleurs.");
+    await expect(page.locator("h1")).toHaveCount(1);
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", "https://boura.tn");
+
+    expect(await response!.text()).not.toMatch(/panier|Rosee du Matin|\/categories|"\/bouquets/i);
+    expect(requests.filter((url) => url.includes("/api/"))).toEqual([]);
+    expect(requests.filter((url) => /coming-soon-(paysage|portrait)/.test(url))).toHaveLength(1);
+  });
+}
+
+test("the contact links open the right numbers, with the message ready", async ({ page }) => {
+  await page.goto("/");
+
+  const whatsapp = new URL((await page.getByRole("link", { name: "Commander sur WhatsApp" }).getAttribute("href"))!);
+  expect(whatsapp.origin + whatsapp.pathname).toBe("https://wa.me/21627273760");
+  expect(whatsapp.searchParams.get("text")).toBe(
+    "Bonjour Boura, je souhaite commander un bouquet de fleurs. Pourriez-vous me renseigner sur les compositions disponibles ?",
+  );
+  await expect(page.getByRole("link", { name: "Nous appeler au +216 27 273 760" })).toHaveAttribute("href", "tel:+21627273760");
+});
+
+test("static files and the sitemap stay reachable, without the catalogue", async ({ request }) => {
+  for (const file of ["/robots.txt", "/logo.svg", "/favicon.ico", "/images/coming-soon-partage.jpg"]) {
+    const response = await request.get(file);
+    expect(response.status()).toBe(200);
+    expect(response.headers()["content-type"]).not.toContain("text/html");
+  }
+  const sitemap = await (await request.get("/sitemap.xml")).text();
+  expect(sitemap.match(/<loc>[^<]*/g)).toEqual(["<loc>https://boura.tn"]);
+});
+
+for (const [width, height] of [[1440, 900], [390, 844], [320, 568], [844, 390], [640, 360], [320, 256]]) {
+  test(`nothing overflows at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    const cut = await page.locator("h1, p, a").evaluateAll((elements) =>
+      elements.filter((element) => {
+        const { left, right } = element.getBoundingClientRect();
+        return left < 0 || right > window.innerWidth;
+      }).length,
+    );
+    expect(cut).toBe(0);
+  });
+}
+
+test("every link is reached with the keyboard, in order, with a visible ring", async ({ page }) => {
+  await page.goto("/");
+  for (const name of [/WhatsApp/, /Nous appeler/, "Instagram", "Facebook"]) {
+    await page.keyboard.press("Tab");
+    const link = page.getByRole("link", { name });
+    await expect(link).toBeFocused();
+    await expect(link).toHaveCSS("outline", "2px solid rgb(29, 92, 90)");
+    expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  }
+});
+
+test("reduced motion shows a still and complete page", async ({ page }) => {
+  await page.goto("/");
+  expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+  await expect(page.locator("main p").first()).toHaveCSS("opacity", "1");
+});
