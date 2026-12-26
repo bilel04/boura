@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Statut** | Validée — U1, U2 et U3 fusionnées ; U4 développée (`feat/admin-listes-menu`) |
+| **Statut** | Validée — U1 à U4 fusionnées ; U5 développée (`feat/admin-tournees-finitions`) |
 | **Objectif** | Appliquer partout la charte des maquettes et corriger les écarts qui gênent le travail quotidien |
 | **Périmètre** | `apps/admin` ; petits ajouts dans `apps/backend` et `packages/api-types` (U2, U3, U4, U5) |
 | **Source** | Comparaison des [maquettes](design/boura-maquettes) avec le code, le 25 décembre 2026 |

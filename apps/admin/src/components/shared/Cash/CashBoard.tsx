@@ -3,28 +3,33 @@
 import { FieldError } from "@/components/shared/FieldError";
 import { Header } from "@/components/shared/Header/Header";
 import { EmptyState, ListSkeleton, ListError } from "@/components/shared/LoadState";
+import { Notice } from "@/components/shared/Notice";
+import { chipClass } from "@/components/shared/Segmented";
 import { SHOP_LABELS, ShopSelect } from "@/components/shared/ShopSelect";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useCashShop } from "@/hooks/useCashShop";
 import { useNow } from "@/hooks/useNow";
-import { formatPrice } from "@/lib/format";
+import { formatInstantHour, formatPrice } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import { dashboardKeys, orderKeys, useDailyPayments } from "@/queries/orders";
 import { handoversService } from "@/services/tours";
 import type { CourierCash, DailyPaymentsSummary, Shop } from "@/types";
 import type { Schemas } from "@boura/api-types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Banknote } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
 const field = "min-h-11 w-full rounded-lg border border-input bg-card px-3 py-2";
 const shopDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis" });
-const time = new Intl.DateTimeFormat("fr-FR", { timeZone: "Africa/Tunis", hour: "numeric", minute: "2-digit" });
 const pendingKey = ["cash-handovers"] as const;
 const CASH = ["CASH", "WESTERN_UNION", "MONEYGRAM", "MANDAT_POSTE"];
 
 const reference = (orderNumber: string) => orderNumber.split("-").at(-1);
+const recordedBy = (name?: string | null) => (name ? `Saisi par ${name} · ` : "");
 const signed = (cents: number) => `${cents > 0 ? "+ " : "− "}${formatPrice(Math.abs(cents) / 100)}`;
 
 /** « 138 », « 138,5 » ou « 138,000 » en centimes ; rien pour le reste. */
@@ -90,12 +95,15 @@ function HandoverForm({ cash, shop }: { readonly cash: CourierCash; readonly sho
 
   return (
     <article aria-label={`Remise de ${cash.courierName}`} className="space-y-3 rounded-xl border bg-card p-4 text-sm">
-      <h2 className="font-heading text-xl text-primary">{cash.courierName}</h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-heading text-xl text-primary">{cash.courierName}</h2>
+        <Badge tone="ochre" icon={Banknote} size="sm">Chez le livreur</Badge>
+      </div>
       <ul aria-label="Chez le livreur" className="divide-y">
         {cash.payments.map((payment) => (
           <li key={payment.id} className="flex items-center justify-between gap-3">
             <Link href={`/orders/${payment.orderId}`} className="flex min-h-11 items-center underline">
-              n° {reference(payment.orderNumber)} · {time.format(new Date(payment.paidAt))}
+              n° {reference(payment.orderNumber)} · {formatInstantHour(payment.paidAt)}
             </Link>
             <span className="font-semibold tabular-nums">{formatPrice(payment.amount)}</span>
           </li>
@@ -114,9 +122,7 @@ function HandoverForm({ cash, shop }: { readonly cash: CourierCash; readonly sho
         </label>
         {tried && amount === null && <FieldError id={`${cash.courierId}-counted-error`}>Saisissez le montant compté</FieldError>}
         {amount !== null && (
-          <p role="status" className={gap ? "font-semibold text-destructive" : ""}>
-            {gap ? `Écart : ${signed(gap)}` : "Le compte est juste."}
-          </p>
+          <Notice tone={gap ? "red" : "teal"}>{gap ? `Écart : ${signed(gap)}` : "Le compte est juste."}</Notice>
         )}
         {gap !== 0 && (
           <div className="grid gap-1.5">
@@ -164,7 +170,10 @@ function HandoverForm({ cash, shop }: { readonly cash: CourierCash; readonly sho
   );
 }
 
+const VIEWS = [["till", "En caisse"], ["couriers", "Chez les livreurs"]] as const;
+
 function Journal({ data }: { readonly data: DailyPaymentsSummary }) {
+  const [view, setView] = useState<(typeof VIEWS)[number][0]>("till");
   const receipts = data.orders.flatMap((order) => order.paymentHistory.map((payment) => ({ order, payment })));
   const counter = [
     ...data.handovers.map((handover) => ({
@@ -177,50 +186,70 @@ function Journal({ data }: { readonly data: DailyPaymentsSummary }) {
       .filter(({ payment }) => !payment.courierName && CASH.includes(payment.paymentMethod))
       .map(({ order, payment }) => ({
         id: payment.id, at: payment.paidAt, amount: payment.amount,
-        title: `Encaissement · n° ${reference(order.orderNumber)}`, detail: SHOP_LABELS[payment.shop],
+        title: `Encaissement · n°\u00a0${reference(order.orderNumber)}`,
+        detail: recordedBy(payment.recordedByName) + SHOP_LABELS[payment.shop],
       })),
     ...data.refunds.filter((refund) => !refund.voidedAt).map((refund) => ({
       id: refund.id, at: refund.refundedAt, amount: -refund.amount,
-      title: `Remboursement · n° ${reference(refund.orderNumber)}`, detail: SHOP_LABELS[refund.shop],
+      title: `Remboursement · n°\u00a0${reference(refund.orderNumber)}`,
+      detail: recordedBy(refund.recordedByName) + SHOP_LABELS[refund.shop],
     })),
   ];
   const carried = receipts
     .filter(({ payment }) => payment.courierName)
     .map(({ order, payment }) => ({
       id: payment.id, at: payment.paidAt, amount: payment.amount,
-      title: `n° ${reference(order.orderNumber)} · espèces`,
+      title: `n°\u00a0${reference(order.orderNumber)} · espèces`,
       detail: `${payment.courierName}${payment.handedOver ? " · remis" : ""}`,
     }));
 
+  const rows = (view === "till" ? counter : carried).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  const title = VIEWS.find(([key]) => key === view)![1];
+
   return (
-    <section aria-label="Journal du jour" className="space-y-3">
-      <h2 className="font-heading text-lg text-primary">Journal du jour</h2>
-      <div className="grid gap-4 lg:grid-cols-2">
-        {[
-          { title: "En caisse", rows: counter },
-          { title: "Chez les livreurs", rows: carried },
-        ].map(({ title, rows }) => (
-          <div key={title} className="space-y-1">
-            <h3 className="font-semibold">{title}</h3>
-            {!rows.length ? <p className="text-sm text-muted-foreground">Rien aujourd’hui.</p> : (
-              <ul aria-label={title} className="divide-y rounded-xl border bg-card text-sm">
-                {rows.sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).map((row) => (
-                  <li key={row.id} className="flex items-start justify-between gap-3 px-3 py-2">
-                    <span className="min-w-0">
-                      <span className="block break-words font-medium">{time.format(new Date(row.at))} · {row.title}</span>
-                      <span className="block break-words text-muted-foreground">{row.detail}</span>
-                    </span>
-                    <span className="whitespace-nowrap font-semibold tabular-nums">
-                      {row.amount < 0 ? signed(Math.round(row.amount * 100)) : formatPrice(row.amount)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        ))}
+    <section aria-label="Journal du jour" className="space-y-2 rounded-xl border bg-card p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-heading text-lg text-primary">Journal du jour</h2>
+        <div role="group" aria-label="Argent suivi" className="flex flex-wrap gap-2">
+          {VIEWS.map(([key, label]) => (
+            <button key={key} type="button" className={chipClass} aria-pressed={view === key} onClick={() => setView(key)}>
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
+      {!rows.length ? <p className="text-sm text-muted-foreground">Rien aujourd’hui.</p> : (
+        <ul aria-label={title} className="divide-y text-sm">
+          {rows.map((row) => (
+            <li key={row.id} className="flex items-start gap-3 py-2">
+              <span className="w-14 shrink-0 pt-px text-muted-foreground tabular-nums">{formatInstantHour(row.at)}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block break-words font-semibold">{row.title}</span>
+                <span className="block break-words text-muted-foreground">{row.detail}</span>
+              </span>
+              <span className={cn("font-bold whitespace-nowrap tabular-nums", row.amount < 0 && "text-destructive")}>
+                {row.amount < 0 ? signed(Math.round(row.amount * 100)) : formatPrice(row.amount)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
+  );
+}
+
+function Total({ label, amount, highlight, children }: {
+  readonly label: string;
+  readonly amount?: number;
+  readonly highlight?: boolean;
+  readonly children: React.ReactNode;
+}) {
+  return (
+    <div className={cn("rounded-xl border p-4", highlight ? "bg-rose-soft" : "bg-card")}>
+      <dt className="text-sm font-semibold text-mauve">{label}</dt>
+      <dd className="font-heading text-4xl text-primary tabular-nums">{amount === undefined ? "—" : formatPrice(amount)}</dd>
+      {children}
+    </div>
   );
 }
 
@@ -243,38 +272,38 @@ export function CashBoard() {
       <Header title="Caisse des livreurs" />
       <main className="space-y-4 p-4 sm:p-6">
         <dl className="grid gap-3 sm:grid-cols-2">
-          <div className="rounded-xl border bg-card p-4">
-            <dt className="text-sm text-muted-foreground">En caisse (espèces), aujourd’hui</dt>
-            <dd className="text-2xl font-bold tabular-nums">{journal.data ? formatPrice(journal.data.netCash) : "—"}</dd>
+          <Total label="En caisse (espèces), aujourd’hui" amount={journal.data?.netCash} highlight>
             <dd className="text-xs text-muted-foreground">Encaissements et remises, moins remboursements</dd>
-          </div>
-          <div className="rounded-xl border bg-card p-4">
-            <dt className="text-sm text-muted-foreground">Chez les livreurs</dt>
-            <dd className="text-2xl font-bold tabular-nums">{pending.data ? formatPrice(outside / 100) : "—"}</dd>
+          </Total>
+          <Total label="Chez les livreurs" amount={pending.data && outside / 100}>
             {pending.data?.map((cash) => (
               <dd key={cash.courierId} className="text-xs text-muted-foreground">
                 {cash.courierName} · {cash.payments.length} encaissement{cash.payments.length > 1 ? "s" : ""}
               </dd>
             ))}
-          </div>
+            {pending.data && !pending.data.length && <dd className="text-xs text-muted-foreground">Aucune somme dehors</dd>}
+          </Total>
         </dl>
-        {pending.isPending && <ListSkeleton label="Chargement de la caisse" />}
-        {pending.isError && <ListError title="Impossible de lire l’argent des livreurs" onRetry={() => void pending.refetch()} />}
-        {pending.data && !pending.isError && !pending.data.length && (
-          <EmptyState title="Tout est rentré" text="Aucun livreur n’a d’argent à remettre." />
-        )}
-        {!!pending.data?.length && (
-          <>
-            <div className="max-w-xs">
-              <ShopSelect label="Caisse qui reçoit" value={shop} onChange={setShop} />
-            </div>
-            <div className="grid gap-4 lg:grid-cols-2">
-              {pending.data.map((cash) => <HandoverForm key={cash.courierId} cash={cash} shop={shop} />)}
-            </div>
-          </>
-        )}
-        {journal.isError && <ListError title="Impossible de charger le journal du jour" onRetry={() => void journal.refetch()} />}
-        {journal.data && !journal.isError && <Journal data={journal.data} />}
+        {/* Sur ordinateur : ce qu'il reste à recevoir à gauche, ce qui s'est passé à droite */}
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+          <div className="space-y-3">
+            {pending.isPending && <ListSkeleton label="Chargement de la caisse" />}
+            {pending.isError && <ListError title="Impossible de lire l’argent des livreurs" onRetry={() => void pending.refetch()} />}
+            {pending.data && !pending.isError && !pending.data.length && (
+              <EmptyState title="Tout est rentré" text="Aucun livreur n’a d’argent à remettre." />
+            )}
+            {!!pending.data?.length && (
+              <>
+                <ShopSelect label="Caisse qui reçoit" value={shop} onChange={setShop} />
+                {pending.data.map((cash) => <HandoverForm key={cash.courierId} cash={cash} shop={shop} />)}
+              </>
+            )}
+          </div>
+          <div>
+            {journal.isError && <ListError title="Impossible de charger le journal du jour" onRetry={() => void journal.refetch()} />}
+            {journal.data && !journal.isError && <Journal data={journal.data} />}
+          </div>
+        </div>
       </main>
     </>
   );

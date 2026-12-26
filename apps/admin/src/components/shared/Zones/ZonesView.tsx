@@ -3,11 +3,13 @@
 import { Header } from "@/components/shared/Header/Header";
 import { EmptyState, ListSkeleton, ListError } from "@/components/shared/LoadState";
 import { SHOP_LABELS } from "@/components/shared/ShopSelect";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatPrice } from "@/lib/format";
 import { useShopInfo } from "@/queries/shop-info";
 import { useZones } from "@/queries/slots";
 import type { DeliveryZone } from "@/types";
+import { Check, EyeOff, Plus, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { ZoneSheet } from "./ZoneSheet";
 
@@ -26,6 +28,7 @@ export function ZonesView() {
 
   const add = (
     <Button type="button" className="min-h-11 rounded-full" onClick={(event) => open(event.currentTarget)}>
+      <Plus aria-hidden />
       Ajouter une zone
     </Button>
   );
@@ -63,8 +66,17 @@ export function ZonesView() {
                     <span className="block text-xs font-normal text-muted-foreground">Préparée à {SHOP_LABELS[zone.shop]}</span>
                   </th>
                   <td className="text-right font-semibold text-primary tabular-nums lg:px-4 lg:py-3 lg:text-left">{formatPrice(zone.price)}</td>
-                  <td className={`lg:px-4 lg:py-3 ${zone.isActive ? "text-primary" : "text-muted-foreground"}`}>
-                    {!zone.isActive ? "Désactivée" : zone.shop === hidden ? "Masquée : boutique fermée au public" : "Proposée"}
+                  <td className="lg:px-4 lg:py-3">
+                    {!zone.isActive ? (
+                      <Badge tone="mauve" icon={X} size="sm">Désactivée</Badge>
+                    ) : zone.shop === hidden ? (
+                      <>
+                        <Badge tone="ochre" icon={EyeOff} size="sm">Masquée</Badge>
+                        <span className="block text-xs text-muted-foreground">Boutique fermée au public</span>
+                      </>
+                    ) : (
+                      <Badge tone="teal" icon={Check} size="sm">Proposée</Badge>
+                    )}
                   </td>
                   <td className="text-right lg:px-4 lg:py-3">
                     <Button type="button" variant="outline" className="min-h-11 rounded-full" aria-label={`Modifier · ${zone.name}`} onClick={(event) => open(event.currentTarget, zone)}>

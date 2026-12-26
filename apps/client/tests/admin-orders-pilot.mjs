@@ -2232,7 +2232,9 @@ try {
   await account.getByLabel("E-mail de connexion").fill("nour@example.test");
   await account.getByRole("combobox", { name: "Atelier", exact: true }).selectOption("HOUMT_SOUK");
   await account.getByLabel("Accès jusqu’au").fill("2030-01-31");
-  await account.getByRole("button", { name: "Proposer un mot de passe" }).click();
+  await expect(account.getByRole("button", { name: "Copier" })).toBeDisabled();
+  await account.getByRole("button", { name: "Proposer" }).click();
+  await expect(account.getByRole("button", { name: "Copier" })).toBeEnabled();
   await expect(account.getByLabel("Mot de passe provisoire")).toHaveValue(/^.{14}$/);
   await capture(manager, "equipe-creation-mobile.png");
   await account.getByRole("button", { name: "Créer le compte" }).click();
@@ -2240,8 +2242,14 @@ try {
   expect(created).toEqual([expect.objectContaining({
     name: "Nour Haddad", role: "FLEURISTE", shop: "HOUMT_SOUK", accessEndsOn: "2030-01-31", isActive: true,
   })]);
-  await expect(manager.getByRole("list", { name: "Comptes" })).toContainText("Accès jusqu’au 31/01/2030 inclus");
+  await expect(manager.getByRole("list", { name: "Comptes" })).toContainText("Jusqu’au 31 janv. 2030");
+  await expect(manager.getByRole("list", { name: "Comptes" })).toContainText("Accès terminé");
   await capture(manager, "equipe-mobile.png", true);
+  // Sur ordinateur, les mêmes comptes en tableau
+  await manager.setViewportSize({ width: 1280, height: 800 });
+  await expect(manager.getByRole("table", { name: "Comptes" }).getByRole("row")).toHaveCount(accounts.length + 1);
+  await capture(manager, "equipe-bureau.png", true);
+  await manager.setViewportSize({ width: 390, height: 844 });
   // Rétablir un accès terminé ne doit pas renvoyer l'ancienne date de fin
   await manager.getByRole("button", { name: "Ouvrir le compte de Yassine" }).click();
   const ended = manager.getByRole("dialog", { name: "Yassine" });
@@ -2670,6 +2678,7 @@ try {
     const orders = [entry("o18", "018"), entry("o21", "021", { name: "Amal Démo", amountDue: 0, status: "PREPARING" })];
     const saved = [];
     const handovers = [];
+    const accountChanges = [];
     let owed = 143;
     let stale = true;
     let loadFails = true;
@@ -2677,6 +2686,9 @@ try {
     let moreMoney = true;
     const couriers = [{ id: "karim", name: "Karim", accessEndsOn: null, available: true }];
     const account = { id: "karim", email: "karim@example.test", name: "Karim", role: "COURIER", shop: "MIDOUN", isActive: true, mustChangePassword: false, createdAt: "2026-12-01T09:00:00Z" };
+    const till = (id, amount, recordedByName) => ({
+      id, amount, recordedByName, shop: "MIDOUN", paymentMethod: "CASH", paidAt: `${today}T10:15:00Z`,
+    });
     await boss.route("**/fixture-api/**", route => {
       const { pathname, searchParams } = new URL(route.request().url());
       const method = route.request().method();
@@ -2723,10 +2735,16 @@ try {
       if (pathname.endsWith("/daily-payments")) {
         return route.fulfill({ json: {
           date: today, totalCollected: 143, fullyPaid: 143, partiallyPaid: 0, totalOrders: 0, totalRefunded: 0,
-          netCollected: 143, netCash: 0, withCouriers: owed, cashBoxes: [], refunds: [], orders: [], handovers: [],
+          netCollected: 143, netCash: 0, withCouriers: owed, cashBoxes: [], handovers: [],
+          orders: [{ id: "o17", orderNumber: "BR-7-017", paymentHistory: [till("s1", 45, "Sana"), till("s0", 10, null)] }],
+          refunds: [{ id: "r1", orderNumber: "BR-7-009", amount: 30, shop: "MIDOUN", refundedAt: `${today}T09:02:00Z`, recordedByName: "Sana" }],
         } });
       }
       if (pathname.endsWith("/admin/users")) return route.fulfill({ json: [account] });
+      if (pathname.endsWith("/admin/users/karim") && method === "PATCH") {
+        accountChanges.push(route.request().postDataJSON());
+        return route.fulfill({ json: account });
+      }
       return route.fulfill({ json: [] });
     });
     await boss.route("**/fixture-api/auth/**", fakeAuth());
@@ -2743,6 +2761,33 @@ try {
     expect(saved).toEqual([{ courierId: "karim", date: today, shop: "MIDOUN", slotStart: "09:00", orderIds: ["o21", "o18"], previous: [] }]);
     await expect(tour.getByRole("list", { name: "Arrêts" }).getByRole("listitem")).toHaveCount(2);
 
+    // Sur téléphone, deux temps : cocher, puis ordonner, sans défilement horizontal
+    await boss.setViewportSize({ width: 390, height: 844 });
+    orders.push(entry("o16", "016", { name: "Mme Gharbi", zone: "Houmt Souk", amountDue: 0 }));
+    await boss.reload();
+    await expect(tour).toBeHidden();
+    await free.getByLabel(/n° 016/).check();
+    const compose = free.getByRole("button", { name: "Composer la tournée · 3" });
+    const fits = () => boss.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+    expect(await fits()).toBe(true);
+    await capture(boss, "c7-affectation-mobile.png", true);
+    await compose.click();
+    await expect(free).toBeHidden();
+    await tour.getByRole("button", { name: "Monter la n° 016" }).click();
+    await expect(tour.getByRole("list", { name: "Arrêts" }).getByRole("listitem").nth(1)).toContainText("n° 016");
+    expect(await fits()).toBe(true);
+    await capture(boss, "c7-tournee-mobile.png", true);
+    // En tête de liste « Monter » se désactive, puis « Retirer » disparaît : Échap ferme quand même
+    await tour.getByRole("button", { name: "Monter la n° 016" }).click();
+    await boss.keyboard.press("Escape");
+    await expect(compose).toBeFocused();
+    await compose.click();
+    await tour.getByRole("button", { name: "Retirer la n° 016" }).click();
+    await boss.keyboard.press("Escape");
+    await expect(free.getByRole("button", { name: "Composer la tournée · 2" })).toBeFocused();
+    orders.pop();
+    await boss.setViewportSize({ width: 1440, height: 1000 });
+
     // Un livreur qui ne peut plus répondre : sa commande se reprend d'ici
     orders[0].delivery = { ...orders[0].delivery, courierId: "ex", courierName: "Yassine", status: "OUT", stranded: true };
     await boss.reload();
@@ -2750,11 +2795,41 @@ try {
     await free.getByLabel(/n° 018/).check();
     await expect(tour.getByRole("button", { name: "Affecter à Karim" })).toBeEnabled();
 
+    couriers.push({ id: "ex", name: "Yassine", accessEndsOn: null, available: false });
+    orders.push(entry("o16", "016", { name: "Mme Gharbi" }));
+    await boss.reload();
+    await free.getByLabel(/n° 016/).check();
+    await tour.getByRole("button", { name: /Yassine/ }).click();
+    await expect(tour.getByRole("button", { name: "Affecter à Yassine" })).toBeDisabled();
+    await expect(free).toContainText("L’accès de Yassine est fermé");
+    await free.getByLabel(/n° 016/).uncheck();
+    await expect(free.getByLabel(/n° 016/)).toBeDisabled();
+
+    // Sur téléphone, sans aucun livreur disponible : les cases grisées s'expliquent
+    couriers[0].available = false;
+    await boss.setViewportSize({ width: 390, height: 844 });
+    await boss.reload();
+    await expect(free.getByLabel(/n° 016/)).toBeDisabled();
+    await expect(free).toContainText("Aucun livreur disponible");
+    couriers[0].available = true;
+    couriers.pop();
+    orders.pop();
+    await boss.setViewportSize({ width: 1440, height: 1000 });
+
     // Caisse : l'écart s'explique, et un total périmé est refusé
     await boss.goto(origin + "/cash");
     const handover = boss.getByRole("article", { name: "Remise de Karim" });
     const counted = handover.getByLabel("Montant compté (TND)");
     const record = handover.getByRole("button", { name: "Enregistrer la remise" });
+    const journal = boss.getByRole("list", { name: "En caisse" });
+    await expect(journal.getByRole("listitem").filter({ hasText: "45,000" })).toContainText("Saisi par Sana · Midoun");
+    await expect(journal.getByRole("listitem").filter({ hasText: "10,000" })).toContainText("Midoun");
+    await expect(journal.getByRole("listitem").filter({ hasText: "10,000" })).not.toContainText("Saisi par");
+    await expect(journal.getByRole("listitem").filter({ hasText: "Remboursement" })).toContainText("− 30,000");
+    await boss.setViewportSize({ width: 390, height: 844 });
+    expect(await fits()).toBe(true);
+    await capture(boss, "c7-caisse-mobile.png", true);
+    await boss.setViewportSize({ width: 1440, height: 1000 });
     await record.click();
     await expect(handover.getByText("Saisissez le montant compté")).toBeVisible();
     await counted.fill("138,000");
@@ -2789,14 +2864,20 @@ try {
     await boss.goto(origin + "/team");
     await boss.getByRole("button", { name: "Ouvrir le compte de Karim" }).click();
     const sheet = boss.getByRole("dialog", { name: "Karim" });
+    // Une saisie restée à moitié ne part pas avec la coupure
+    await sheet.getByLabel("E-mail de connexion").fill("karim@");
     await sheet.getByRole("button", { name: "Couper l’accès" }).click();
     await expect(sheet.getByText("Impossible de vérifier ses livraisons et son argent.")).toBeVisible();
     loadFails = false;
-    await sheet.getByRole("button", { name: "Garder l’accès" }).click();
+    await sheet.getByRole("button", { name: "Annuler" }).click();
+    await expect(sheet.getByRole("button", { name: "Couper l’accès" })).toBeFocused();
     await sheet.getByRole("button", { name: "Couper l’accès" }).click();
     await expect(sheet).toContainText("2 livraisons à faire et 143,000");
     await expect(sheet.getByRole("button", { name: "Couper quand même" })).toBeVisible();
     await capture(boss, "c7-coupure.png");
+    await sheet.getByRole("button", { name: "Couper quand même" }).click();
+    await expect(boss.getByText("Accès coupé", { exact: true })).toBeVisible();
+    expect(accountChanges).toEqual([{ isActive: false }]);
     await boss.close();
   }
 

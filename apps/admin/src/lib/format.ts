@@ -59,3 +59,17 @@ export function formatMoment(instant: string, today = shopToday()): string {
   const day = dayInTunis.format(date);
   return `${dayMonth.format(new Date(day))}${yearIfOther(day, today)} ${hourInTunis.format(date)}`;
 }
+
+/** « 9 h 42 », à l'heure de Tunis. */
+export const formatInstantHour = (instant: string) => formatHour(hourInTunis.format(new Date(instant)));
+
+/** « 31 déc. », avec l'année si elle diffère de celle en cours. */
+export const formatDayMonth = (date: string, today = shopToday()) =>
+  dayMonth.format(new Date(date.slice(0, 10))) + yearIfOther(date, today);
+
+/** « Aujourd’hui 8 h 02 », « Hier 17 h 30 », « 15 déc. 18 h 05 », à l'heure de Tunis. */
+export function formatSeen(instant: string, today = shopToday()): string {
+  const day = dayInTunis.format(new Date(instant));
+  const name = day === today ? "Aujourd’hui" : day === addDaysTo(today, -1) ? "Hier" : formatDayMonth(day, today);
+  return `${name} ${formatInstantHour(instant)}`;
+}

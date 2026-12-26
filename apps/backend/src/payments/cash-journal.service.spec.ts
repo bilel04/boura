@@ -7,6 +7,8 @@ import { CashJournalService } from './cash-journal.service';
 import { Shop } from '../common/shop';
 
 const mockOrderPaymentsRepo = { createQueryBuilder: jest.fn() };
+const findUsers = jest.fn();
+const findRefunds = jest.fn((): unknown[] => []);
 
 function makeQb(rows: unknown[]) {
   const qb = {
@@ -37,9 +39,9 @@ describe('CashJournalService', () => {
         {
           provide: getRepositoryToken(OrderRefund),
           useValue: {
-            createQueryBuilder: () => makeQb([]),
+            createQueryBuilder: () => makeQb(findRefunds()),
             // Ni remise de caisse ni argent chez un livreur ce jour-là
-            manager: { createQueryBuilder: () => makeQb([]), query: () => Promise.resolve([{ total: '0' }]) },
+            manager: { createQueryBuilder: () => makeQb([]), find: findUsers, query: () => Promise.resolve([{ total: '0' }]) },
           },
         },
       ],
@@ -56,6 +58,24 @@ describe('CashJournalService', () => {
       }]));
       const result = await service.getDailyPayments('2026-10-01');
       expect(result.cashBoxes.find((box) => box.shop === Shop.MIDOUN)?.cashIn).toBe(inTill);
+    });
+
+    it('nomme qui a saisi un encaissement ou un remboursement, et laisse vide l’historique', async () => {
+      const order = makeOrder({ finalAmount: 40, paidAmount: 40, totalAmount: 40 });
+      const paid = { order, orderId: order.id, amount: 20, shop: Shop.MIDOUN, paymentType: 'PAYMENT', paymentStatus: 'PAID', paymentMethod: 'CASH' };
+      mockOrderPaymentsRepo.createQueryBuilder.mockReturnValue(makeQb([
+        { ...paid, id: 'new', paidAt: new Date('2026-10-01T10:00:00Z'), createdBy: 'sana' },
+        { ...paid, id: 'old', paidAt: new Date('2026-10-01T09:00:00Z'), createdBy: null },
+      ]));
+      const refunded = { order, orderId: order.id, amount: 5, shop: Shop.MIDOUN, refundedAt: new Date('2026-10-01T11:00:00Z') };
+      findRefunds.mockReturnValueOnce([
+        { ...refunded, id: 'r-new', createdBy: 'mehdi' },
+        { ...refunded, id: 'r-old', createdBy: null },
+      ]);
+      findUsers.mockResolvedValue([{ id: 'sana', name: 'Sana' }, { id: 'mehdi', name: 'Mehdi' }]);
+      const result = await service.getDailyPayments('2026-10-01');
+      expect(result.orders[0].paymentHistory.map((p) => [p.id, p.recordedByName])).toEqual([['new', 'Sana'], ['old', null]]);
+      expect(result.refunds.map((r) => [r.id, r.recordedByName])).toEqual([['r-new', 'Mehdi'], ['r-old', null]]);
     });
 
     it.each([[110, 110, 0], [0, 0, 0], [110, 90, 20]])(

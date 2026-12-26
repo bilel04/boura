@@ -28,6 +28,8 @@ export class PaymentHistoryItemDto {
   courierName?: string | null;
   /** Vide pour un encaissement en boutique, faux tant que l'argent est chez le livreur. */
   handedOver?: boolean | null;
+  /** Qui a saisi l'encaissement ; vide pour l'historique. */
+  recordedByName?: string | null;
 }
 
 export class DailyPaymentItemDto {
@@ -67,6 +69,8 @@ export class DailyPaymentItemDto {
 export class DailyRefundDto extends RefundDto {
   orderNumber!: string;
   customerName!: string;
+  /** Qui a saisi le remboursement ; vide pour l'historique. */
+  recordedByName?: string | null;
 }
 
 /** Les espèces d'une boutique sur la journée. */

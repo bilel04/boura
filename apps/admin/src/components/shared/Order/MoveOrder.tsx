@@ -2,6 +2,7 @@
 
 import { Notice } from "@/components/shared/Notice";
 import { ShopSelect } from "@/components/shared/ShopSelect";
+import { chipClass } from "@/components/shared/Segmented";
 import { Button } from "@/components/ui/button";
 import { formatHour, formatHours } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -21,9 +22,6 @@ const short = new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", weekday: "shor
 const long = new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" });
 
 const plus = (date: string, days: number) => new Date(Date.parse(date) + days * 86_400_000).toISOString().slice(0, 10);
-
-const chip =
-  "min-h-11 cursor-pointer rounded-full border border-input px-4 font-semibold aria-pressed:border-primary aria-pressed:bg-rose-soft aria-pressed:text-primary focus-visible:outline-2 focus-visible:outline-ring";
 
 /** Changer la date ou le créneau d'une commande encore ouverte, dans un volet. */
 export function MoveOrder({ order, onMoved }: { readonly order: Order; readonly onMoved: () => void }) {
@@ -108,12 +106,12 @@ export function MoveOrder({ order, onMoved }: { readonly order: Order; readonly 
               {[0, 1, 2].map((offset) => {
                 const value = plus(today, offset);
                 return (
-                  <button key={value} type="button" className={chip} aria-pressed={!other && date === value} onClick={() => { setOther(false); pick(value); }}>
+                  <button key={value} type="button" className={chipClass} aria-pressed={!other && date === value} onClick={() => { setOther(false); pick(value); }}>
                     {offset === 0 ? "Aujourd’hui" : short.format(new Date(value))}
                   </button>
                 );
               })}
-              <button type="button" className={chip} aria-pressed={other} onClick={() => setOther(true)}>Autre date</button>
+              <button type="button" className={chipClass} aria-pressed={other} onClick={() => setOther(true)}>Autre date</button>
             </div>
             {other && (
               <input type="date" aria-label="Autre date" min={today} className="min-h-11 rounded-lg border border-input bg-card px-3" value={date}

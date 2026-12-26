@@ -1,5 +1,6 @@
 "use client";
 
+import { Notice } from "@/components/shared/Notice";
 import { Button } from "@/components/ui/button";
 import { formatHours } from "@/lib/format";
 import { useSlotCalendar } from "@/queries/slots";
@@ -112,14 +113,14 @@ export function ReservationSlots({ state, value, dropped, overbook, onChange, on
         </div>
       </fieldset>
       {full && (
-        <div className="grid gap-1 rounded-xl bg-[var(--secondary-container)] p-3">
-          <p role="status" className="font-medium">Ce créneau est complet.</p>
+        <Notice tone="ochre">
+          <p>Ce créneau est complet.</p>
           <label className="flex min-h-11 items-center gap-2">
-            <input type="checkbox" checked={overbook} onChange={(event) => onOverbook(event.target.checked)} />
+            <input type="checkbox" className="size-5 accent-primary" checked={overbook} onChange={(event) => onOverbook(event.target.checked)} />
             Dépasser la capacité (gérant)
           </label>
-          {!overbook && <p className="text-sm">Cochez pour continuer</p>}
-        </div>
+          {!overbook && <p>Cochez pour continuer</p>}
+        </Notice>
       )}
     </div>
   );
