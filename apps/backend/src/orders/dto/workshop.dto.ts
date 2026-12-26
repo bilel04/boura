@@ -65,6 +65,9 @@ export class WorkshopOrderDto {
   @ApiProperty({ enum: DeliveryType, enumName: 'DeliveryType' })
   deliveryType!: DeliveryType;
 
+  /** Nom de la zone seulement ; vide pour un retrait. */
+  deliveryZone!: string | null;
+
   recipientName!: string | null;
   cardMessage!: string | null;
   /** Nom à signer sur la carte ; vide si l'envoi est anonyme. */

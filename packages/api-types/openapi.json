@@ -8408,6 +8408,10 @@
             "type": "string",
             "nullable": true
           },
+          "deliveryZone": {
+            "type": "string",
+            "nullable": true
+          },
           "recipientName": {
             "type": "string",
             "nullable": true
@@ -8439,6 +8443,7 @@
           "date",
           "slotStart",
           "slotEnd",
+          "deliveryZone",
           "recipientName",
           "cardMessage",
           "signature",

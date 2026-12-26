@@ -1586,7 +1586,10 @@ postgres('Confirmation sur PostgreSQL', () => {
     it('ne montre ni montant ni coordonnées, et garde une fleuriste dans sa boutique', async () => {
       const { id, product } = await waiting('Vue');
       await lifecycle.setWorkshopNote(id, 'Sans ruban rose');
+      // Un retrait n’a pas de zone
+      expect((await workshop().day(florist(), '2026-12-15')).orders.find((order) => order.id === id)?.deliveryZone).toBeNull();
       await db.manager.update(Order, id, {
+        deliveryType: DeliveryType.LIVRAISON, deliveryZone: 'Aghir',
         notes: 'interne 20000000', isGift: true, recipientName: 'Ines', recipientPhone: '21000000',
         cardMessage: 'Joyeux anniversaire', cardAnonymous: true, deliveryAddress: 'Rue des Jasmins',
       });
@@ -1595,10 +1598,10 @@ postgres('Confirmation sur PostgreSQL', () => {
       expect(day.shop).toBe(Shop.MIDOUN);
       const card = day.orders.find((order) => order.id === id)!;
       expect(Object.keys(card).sort()).toEqual([
-        'cardMessage', 'date', 'deliveryType', 'id', 'lines', 'orderNumber', 'recipientName',
+        'cardMessage', 'date', 'deliveryType', 'deliveryZone', 'id', 'lines', 'orderNumber', 'recipientName',
         'signature', 'slotEnd', 'slotStart', 'status', 'workshopNote',
       ]);
-      expect(card).toMatchObject({ workshopNote: 'Sans ruban rose', recipientName: 'Ines', signature: null });
+      expect(card).toMatchObject({ workshopNote: 'Sans ruban rose', recipientName: 'Ines', signature: null, deliveryZone: 'Aghir' });
       expect(card.lines[0].composition).toEqual([{ name: 'Lys', quantity: 6 }]);
       expect(JSON.stringify(day)).not.toMatch(/20000000|21000000|Jasmins|example\.test/);
       expect(day.stems.find((stem) => stem.productId === product.id))

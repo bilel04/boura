@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Statut** | Validée — U1 développée (`feat/admin-charte-herbier`) |
+| **Statut** | Validée — U1 fusionnée ; U2 développée (`feat/admin-tournee-atelier`) |
 | **Objectif** | Appliquer partout la charte des maquettes et corriger les écarts qui gênent le travail quotidien |
 | **Périmètre** | `apps/admin` ; petits ajouts dans `apps/backend` et `packages/api-types` (U2, U3, U5) |
 | **Source** | Comparaison des [maquettes](design/boura-maquettes) avec le code, le 25 décembre 2026 |
@@ -175,7 +175,7 @@ Maquettes : `09-Tournees-et-caisse/B5-Tournee`. Fichier : [CourierTour.tsx](../a
 Maquettes : `08-Atelier-du-jour/B3-Atelier`. Fichier : [WorkshopBoard.tsx](../apps/admin/src/components/shared/Workshop/WorkshopBoard.tsx).
 
 1. **Jour** : `DayNavigator` avec « Aujourd'hui » au centre, à la place du champ date.
-2. **Fraîcheur** : badge sarcelle « À jour · 8 h 12 ». Si la lecture échoue ou si l'appareil est hors ligne : badge ocre « Mise à jour interrompue », `Notice` « Les commandes affichées datent de 8 h 12. Les boutons reviennent avec la connexion. » et boutons d'avancement désactivés.
+2. **Fraîcheur** : badge sarcelle « À jour · 8 h 12 ». Si la lecture échoue ou si l'appareil est hors ligne : badge ocre « Mise à jour interrompue », `Notice` « Les commandes affichées datent de 8 h 12. Les boutons reviennent avec la connexion. » et boutons d'avancement désactivés. Si l'appareil est en ligne, la `Notice` dit que l'atelier n'a pas pu être actualisé et propose « Réessayer ».
 3. **Mobile (moins de 768 px)** : onglets « À préparer · 2 », « En cours · 1 », « Prêt · 1 ». Une seule colonne à la fois. L'onglet choisi reste après une mise à jour.
 4. **Tiges du jour** : section repliable. Badge rouge « Il manque 4 pivoines » ou sarcelle « Stock suffisant », visible même repliée. Ouverte d'office s'il manque des tiges. Une tuile par fleur : « 12 à sortir · 8 en stock », en rouge s'il en manque. Préciser que le stock est celui des deux boutiques, comme le prévoit le [plan](plan-developpement.md).
 5. **Carte de commande**, dans cet ordre : échéance et n°, mode et zone, bouquets et composition, consigne, message de la carte, impressions, actions.

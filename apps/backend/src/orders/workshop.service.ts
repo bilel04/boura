@@ -7,7 +7,7 @@ import { Product } from '../products/entities/product.entity';
 import { Role } from '../users/entities/user.entity';
 import { WORKSHOP_STEPS, WorkshopDayDto, WorkshopNeedDto, WorkshopOrderDto } from './dto/workshop.dto';
 import { OrderItem, ProductType } from './entities/order-item.entity';
-import { Order, OrderStatus } from './entities/order.entity';
+import { DeliveryType, Order, OrderStatus } from './entities/order.entity';
 import { OrderLifecycleService } from './order-lifecycle.service';
 
 export interface WorkshopActor {
@@ -48,7 +48,7 @@ export class WorkshopService {
       ],
       select: {
         id: true, orderNumber: true, status: true, statusHistory: true, deliveryDate: true,
-        deliveryTime: true, slotStart: true, slotEnd: true, deliveryType: true, isGift: true,
+        deliveryTime: true, slotStart: true, slotEnd: true, deliveryType: true, deliveryZone: true, isGift: true,
         recipientName: true, cardMessage: true, cardAnonymous: true, customerName: true,
         workshopNote: true, stockTakenAt: true,
       },
@@ -118,6 +118,7 @@ export class WorkshopService {
       slotStart: order.slotStart ?? order.deliveryTime ?? null,
       slotEnd: order.slotEnd ?? null,
       deliveryType: order.deliveryType,
+      deliveryZone: order.deliveryType === DeliveryType.LIVRAISON ? (order.deliveryZone ?? null) : null,
       recipientName: order.isGift ? (order.recipientName ?? null) : null,
       cardMessage: order.cardMessage ?? null,
       signature: order.cardMessage && !order.cardAnonymous ? order.customerName : null,
