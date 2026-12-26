@@ -1,5 +1,6 @@
 "use client";
 
+import { Header } from "@/components/shared/Header/Header";
 import { ListError } from "@/components/shared/LoadState";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,7 +17,7 @@ import type {
 } from "@/types/settings";
 import type { ShopInfo, ShopInfoKey } from "@/types/shop-info";
 import { AlertTriangle, CheckCircle2, Loader2 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { FormEvent, ReactNode } from "react";
 import { FailedEmails } from "./FailedEmails";
@@ -103,9 +104,9 @@ export function SettingsView() {
   const shop = useShopInfo();
 
   if (!settings.data || !shop.data) {
-    if (!settings.isError && !shop.isError) return <SettingsSkeleton />;
+    if (!settings.isError && !shop.isError) return <SettingsPageFrame><SettingsSkeleton /></SettingsPageFrame>;
     return (
-      <div className="mx-auto max-w-lg">
+      <SettingsPageFrame>
         <ListError
           title="Impossible de charger les réglages"
           onRetry={() => {
@@ -113,11 +114,21 @@ export function SettingsView() {
             if (!shop.data) void shop.refetch();
           }}
         />
-      </div>
+      </SettingsPageFrame>
     );
   }
 
   return <SettingsForm settings={settings.data} shop={shop.data} />;
+}
+
+/** Le titre et, sur ordinateur, le bouton d’enregistrement dans l’en-tête. */
+function SettingsPageFrame({ actions, children }: { readonly actions?: ReactNode; readonly children: ReactNode }) {
+  return (
+    <>
+      <Header title="Réglages" actions={actions} />
+      <div className="min-w-0 bg-herbier-canvas p-4 sm:p-6">{children}</div>
+    </>
+  );
 }
 
 function SettingsForm({
@@ -127,6 +138,7 @@ function SettingsForm({
   settings: AdminSettings;
   shop: ShopInfo;
 }) {
+  const formId = useId();
   const updateSettings = useUpdateSettings();
   const updateShop = useUpdateShopInfo();
   const payment = usePaymentDetails();
@@ -412,21 +424,25 @@ function SettingsForm({
     emails: <FailedEmails />,
   };
 
+  const saveButton = (className: string) => (
+    <Button type="submit" form={formId} disabled={!dirty || saving} className={className}>
+      {saving && <Loader2 aria-hidden className="size-4 animate-spin" />}
+      {saving ? "Enregistrement…" : "Enregistrer les réglages"}
+    </Button>
+  );
+
   return (
+    <SettingsPageFrame actions={saveButton("hidden rounded-full lg:inline-flex")}>
     <form
+      id={formId}
       ref={formRef}
       className="mx-auto grid max-w-5xl content-start items-start gap-4 pb-[var(--settings-actions-height,4.5rem)] lg:grid-cols-[14rem_minmax(0,1fr)] lg:pb-0"
       onSubmit={save}
       noValidate
     >
-      <div className="self-center">
-        <h1 className="font-heading text-3xl text-primary">Réglages</h1>
-        <p className="hidden text-sm text-muted-foreground lg:block">Réservé à l’administrateur</p>
-      </div>
-
       <div
         ref={actionsRef}
-        className="fixed inset-x-0 bottom-0 z-20 flex max-h-[45dvh] flex-wrap items-center justify-end gap-3 overflow-y-auto border-t bg-herbier-canvas px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:static lg:col-start-2 lg:row-start-1 sm:px-6 lg:max-h-none lg:overflow-visible lg:border-0 lg:px-0 lg:py-0"
+        className={`fixed inset-x-0 bottom-0 z-20 flex max-h-[45dvh] flex-wrap items-center justify-end gap-3 overflow-y-auto border-t bg-herbier-canvas px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:static lg:col-span-2 sm:px-6 lg:max-h-none lg:overflow-visible lg:border-0 lg:px-0 lg:py-0${feedback || dirty ? "" : " lg:hidden"}`}
       >
         {feedback ? (
           <p
@@ -447,14 +463,7 @@ function SettingsForm({
             </p>
           )
         )}
-        <Button
-          type="submit"
-          disabled={!dirty || saving}
-          className="min-h-11 w-full rounded-full lg:w-auto"
-        >
-          {saving && <Loader2 aria-hidden className="size-4 animate-spin" />}
-          {saving ? "Enregistrement…" : "Enregistrer les réglages"}
-        </Button>
+        {saveButton("min-h-11 w-full rounded-full lg:hidden")}
       </div>
 
       {failedCount > 0 && (
@@ -503,6 +512,7 @@ function SettingsForm({
         ))}
       </fieldset>
     </form>
+    </SettingsPageFrame>
   );
 }
 

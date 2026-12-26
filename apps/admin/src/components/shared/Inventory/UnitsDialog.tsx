@@ -1,5 +1,7 @@
 "use client";
 
+import { FieldError } from "@/components/shared/FieldError";
+
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -61,7 +63,7 @@ export function UnitsDialog({ open, onClose }: { readonly open: boolean; readonl
           />
           <Button type="submit" className="min-h-11 rounded-full" disabled={pending || !name.trim()}>Ajouter</Button>
         </form>
-        {error && <p role="alert" className="text-destructive">{error.message}</p>}
+        {error && <FieldError>{error.message}</FieldError>}
       </DialogContent>
     </Dialog>
   );

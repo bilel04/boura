@@ -1,5 +1,7 @@
 "use client";
 
+import { FieldError } from "@/components/shared/FieldError";
+
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Eye, EyeOff } from "lucide-react";
@@ -65,9 +67,9 @@ export function PasswordField({
         </p>
       )}
       {error && (
-        <p id={`${id}-error`} role="alert" className="text-sm text-destructive">
+        <FieldError id={`${id}-error`}>
           {error}
-        </p>
+        </FieldError>
       )}
     </div>
   );

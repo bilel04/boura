@@ -1,5 +1,7 @@
 "use client";
 
+import { FieldError } from "@/components/shared/FieldError";
+
 import { Button } from "@/components/ui/button";
 import { DISCOUNT_BEYOND_ITEMS, discountCents } from "@/lib/discount";
 import { formatPrice } from "@/lib/format";
@@ -97,10 +99,10 @@ export function ApplyDiscountModal({
     >
       <fieldset disabled={isPending} className="grid gap-3">
         <legend className="sr-only">Remise sur les articles</legend>
-        <fieldset className="grid min-w-0 grid-cols-2 gap-1 rounded-xl bg-segment p-1">
+        <fieldset className="grid min-w-0 grid-cols-2 gap-2">
           <legend className="sr-only">Unité de la remise</legend>
           {["%", "TND"].map((option) => (
-            <OrderChoice key={option} label={option} selected={unit === option}>
+            <OrderChoice key={option} label={option}>
               <input
                 type="radio"
                 name="discount-unit"
@@ -156,7 +158,7 @@ export function ApplyDiscountModal({
         </div>
       </dl>
       {(exceedsBalance || exceedsItems || error) && (
-        <p role="alert" className="text-destructive">
+        <FieldError>
           {exceedsBalance
             ? "La remise dépasse le reste à payer."
             : exceedsItems
@@ -164,7 +166,7 @@ export function ApplyDiscountModal({
                 ? `La remise dépasse les articles : ${formatPrice(atPayment / 100)} déjà remis à l’encaissement.`
                 : DISCOUNT_BEYOND_ITEMS
               : error}
-        </p>
+        </FieldError>
       )}
     </FormSheet>
   );

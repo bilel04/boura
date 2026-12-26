@@ -1,5 +1,7 @@
 "use client";
 
+import { FieldError } from "@/components/shared/FieldError";
+
 import { Notice } from "@/components/shared/Notice";
 import { ShopSelect } from "@/components/shared/ShopSelect";
 import { Badge } from "@/components/ui/badge";
@@ -151,7 +153,7 @@ function TransferRow({ order, transfer }: { readonly order: Order; readonly tran
                 <input required maxLength={300} className={field} value={reason}
                   onChange={(event) => setReason(event.target.value)} />
               </label>
-              <Button type="submit" variant="outline" className="min-h-11 rounded-full" disabled={handle.isPending}>
+              <Button type="submit" variant="destructive" className="min-h-11 rounded-full" disabled={handle.isPending}>
                 Refuser le mandat
               </Button>
             </form>
@@ -184,7 +186,7 @@ function TransferRow({ order, transfer }: { readonly order: Order; readonly tran
               {effectOf(order.status, cents, Math.round(due * 100))}
             </Notice>
           )}
-          {handle.isError && <p role="alert" className="text-destructive">{handle.error.message}</p>}
+          {handle.isError && <FieldError>{handle.error.message}</FieldError>}
         </FormSheet>
       )}
     </li>

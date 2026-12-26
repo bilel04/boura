@@ -115,7 +115,7 @@ export function CloseDayDialog({ date, shop, triggerRef, onClose }: {
           </label>
           <div className="flex flex-wrap justify-end gap-2">
             <Button type="button" variant="neutral" className="min-h-11 rounded-full" onClick={onClose}>Garder ouverte</Button>
-            <Button type="submit" className="min-h-11 rounded-full" disabled={!orders.data || close.isPending}>Fermer la journée</Button>
+            <Button type="submit" variant="destructive" className="min-h-11 rounded-full" disabled={!orders.data || close.isPending}>Fermer la journée</Button>
           </div>
         </form>
       </DialogContent>

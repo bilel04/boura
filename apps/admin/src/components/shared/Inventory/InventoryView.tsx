@@ -1,5 +1,7 @@
 "use client";
 
+import { EmptyState, ListError } from "@/components/shared/LoadState";
+
 import { Header } from "@/components/shared/Header/Header";
 import { Notice } from "@/components/shared/Notice";
 import { Button } from "@/components/ui/button";
@@ -185,31 +187,21 @@ function InventoryContent({
         {products.isPending ? (
           <InventorySkeleton />
         ) : products.isError && items.length === 0 ? (
-          <div className="rounded-xl border bg-card p-6 text-center">
-            <p role="alert">Impossible de charger les produits.</p>
-            <Button
-              variant="outline"
-              className="mt-3 min-h-11 rounded-full"
-              onClick={() => products.refetch()}
-            >
-              Réessayer
-            </Button>
-          </div>
+          <ListError title="Impossible de charger les produits" onRetry={() => void products.refetch()} />
         ) : items.length === 0 ? (
-          <div className="rounded-xl border bg-card p-8 text-center">
-            <h2 className="font-heading text-xl">
-              {hasFilters ? "Aucun résultat" : "Aucun produit"}
-            </h2>
+          <EmptyState
+            title={hasFilters ? "Aucun résultat" : "Aucun produit"}
+            text={hasFilters ? "Aucun produit ne correspond à ces filtres." : "Ajoutez votre premier produit."}
+            icon={hasFilters ? Search : undefined}
+          >
             <Button
+              type="button"
               variant="outline"
-              className="mt-3 min-h-11 rounded-full"
-              onClick={(event) =>
-                hasFilters ? setFilters(DEFAULT_FILTERS) : openCreate(event)
-              }
+              onClick={(event) => (hasFilters ? setFilters(DEFAULT_FILTERS) : openCreate(event))}
             >
               {hasFilters ? "Réinitialiser les filtres" : "Nouveau produit"}
             </Button>
-          </div>
+          </EmptyState>
         ) : (
           <>
             <InventoryTable items={items} total={total} />

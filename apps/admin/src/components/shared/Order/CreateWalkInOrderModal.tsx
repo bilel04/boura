@@ -1,5 +1,9 @@
 "use client";
 
+import { FieldError } from "@/components/shared/FieldError";
+
+import { Stepper } from "@/components/shared/Stepper";
+
 import { ShopSelect } from "@/components/shared/ShopSelect";
 import { useCashShop } from "@/hooks/useCashShop";
 import type { Shop } from "@/types";
@@ -29,7 +33,7 @@ import type {
 } from "@/schemas/order.schema";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { addDays } from "date-fns";
-import { Check, ChevronLeft, X } from "lucide-react";
+import { ChevronLeft, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import type { FormEvent, ReactNode, RefObject } from "react";
@@ -80,9 +84,9 @@ function Field({
         {children}
       </label>
       {error && (
-        <span id={errorId} role="alert" className="text-destructive">
+        <FieldError id={errorId}>
           {error}
-        </span>
+        </FieldError>
       )}
     </div>
   );
@@ -330,29 +334,7 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
             max={steps.length}
             className="mt-2 block h-1.5 w-full overflow-hidden rounded-full bg-secondary-fixed accent-primary sm:hidden [&::-webkit-progress-bar]:bg-secondary-fixed [&::-webkit-progress-value]:bg-primary [&::-moz-progress-bar]:bg-primary"
           />
-          <ol
-            aria-label="Étapes de la commande sur place"
-            className="mt-3 hidden grid-cols-4 gap-3 sm:grid"
-          >
-            {steps.map((label, index) => (
-              <li
-                key={label}
-                aria-current={step === index ? "step" : undefined}
-                className={`flex items-center gap-2 rounded-lg border-t-2 pt-2 text-sm ${index <= step ? "border-primary font-semibold text-primary" : "border-border text-muted-foreground"}`}
-              >
-                <span
-                  className={`grid size-7 shrink-0 place-items-center rounded-full border ${index < step ? "border-primary bg-primary text-primary-foreground" : index === step ? "border-primary bg-[var(--secondary-container)] text-primary" : "bg-card"}`}
-                >
-                  {index < step ? (
-                    <Check aria-hidden className="size-4" />
-                  ) : (
-                    index + 1
-                  )}
-                </span>
-                {label}
-              </li>
-            ))}
-          </ol>
+          <Stepper label="Étapes de la commande sur place" steps={steps} current={step} className="mt-3 hidden grid-cols-4 sm:grid" />
         </header>
         <div
           ref={formBody}
@@ -441,12 +423,11 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                           <legend className="mb-1.5 font-medium">
                             Origine de la commande
                           </legend>
-                          <div className="grid grid-cols-2 gap-1 rounded-xl bg-segment p-1 lg:grid-cols-4">
+                          <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
                             {ORDER_SOURCES.map((source) => (
                               <OrderChoice
                                 key={source}
                                 label={sourceLabels[source]}
-                                selected={order.orderSource === source}
                               >
                                 <input
                                   type="radio"
@@ -464,12 +445,11 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                       <>
                         <fieldset className="min-w-0">
                           <legend className="sr-only">Mode de remise</legend>
-                          <div className="grid grid-cols-2 gap-1 rounded-xl bg-segment p-1">
+                          <div className="grid grid-cols-2 gap-2">
                             {DELIVERY_TYPES.map((type) => (
                               <OrderChoice
                                 key={type}
                                 label={deliveryLabels[type]}
-                                selected={order.deliveryType === type}
                               >
                                 <input
                                   type="radio"
@@ -490,12 +470,11 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                             >
                               <legend className="mb-1.5 font-medium">Zone de livraison</legend>
                               {zones.isPending && <p role="status">Chargement des zones…</p>}
-                              <div className="grid gap-1 rounded-xl bg-segment p-1 sm:grid-cols-2">
+                              <div className="grid gap-2 sm:grid-cols-2">
                                 {zones.data?.map((zone) => (
                                   <OrderChoice
                                     key={zone.id}
                                     label={`${zone.name} · ${formatPrice(zone.price).replace(" TND", "")}`}
-                                    selected={order.deliveryZone === zone.name}
                                   >
                                     <input
                                       type="radio"
@@ -513,9 +492,9 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                                 ))}
                               </div>
                               {errors.deliveryZone && (
-                                <p id={`${formId}-zone-error`} role="alert" className="mt-1 text-destructive">
+                                <FieldError id={`${formId}-zone-error`} className="mt-1">
                                   {errors.deliveryZone.message}
-                                </p>
+                                </FieldError>
                               )}
                             </fieldset>
                             {zones.isError && (
@@ -545,12 +524,11 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                         )}
                         <fieldset className="min-w-0">
                           <legend className="mb-1.5 font-medium">Date</legend>
-                          <div className="grid grid-cols-3 gap-1 rounded-xl bg-segment p-1">
+                          <div className="grid grid-cols-3 gap-2">
                             {dateChoices.map(({ value, label }) => (
                               <OrderChoice
                                 key={value}
                                 label={label}
-                                selected={dateChoice === value}
                               >
                                 <input
                                   type="radio"
@@ -598,7 +576,7 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                     )}
                     {step === 3 && (
                       <>
-                        <fieldset className="grid min-w-0 grid-cols-3 gap-1 rounded-xl bg-segment p-1">
+                        <fieldset className="grid min-w-0 grid-cols-3 gap-2">
                           <legend className="sr-only">
                             Statut du paiement
                           </legend>
@@ -606,7 +584,6 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                             <OrderChoice
                               key={status}
                               label={statusLabels[status]}
-                              selected={paymentStatus === status}
                             >
                               <input
                                 type="radio"
@@ -639,23 +616,22 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                                 </Field>
                               )}
                               <ShopSelect label="Caisse qui encaisse" value={cashShop} onChange={setCashShop} />
-                              <Field label="Moyen de paiement">
-                                <select
-                                  className={inputClass}
-                                  value={method}
-                                  onChange={(event) =>
-                                    setMethod(
-                                      event.target.value as PaymentMethod,
-                                    )
-                                  }
-                                >
-                                  {PAYMENT_METHODS.map((method) => (
-                                    <option key={method} value={method}>
-                                      {PAYMENT_METHOD_LABELS[method]}
-                                    </option>
+                              <fieldset className="min-w-0 md:col-span-full">
+                                <legend className="mb-1.5 font-medium">Moyen de paiement</legend>
+                                <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+                                  {PAYMENT_METHODS.map((option) => (
+                                    <OrderChoice key={option} label={PAYMENT_METHOD_LABELS[option]}>
+                                      <input
+                                        type="radio"
+                                        name={`${formId}-payment-method`}
+                                        className="peer sr-only"
+                                        checked={method === option}
+                                        onChange={() => setMethod(option)}
+                                      />
+                                    </OrderChoice>
                                   ))}
-                                </select>
-                              </Field>
+                                </div>
+                              </fieldset>
                             </div>
                             <Field label="Notes de paiement (facultatif)">
                               <input
@@ -672,7 +648,7 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                           <legend className="mb-1.5 font-medium">
                             Remise sur les articles (facultatif)
                           </legend>
-                          <fieldset className="grid min-w-0 grid-cols-2 gap-1 rounded-xl bg-segment p-1">
+                          <fieldset className="grid min-w-0 grid-cols-2 gap-2">
                             <legend className="sr-only">
                               Unité de la remise
                             </legend>
@@ -680,7 +656,6 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                               <OrderChoice
                                 key={unit}
                                 label={unit}
-                                selected={discountUnit === unit}
                               >
                                 <input
                                   type="radio"
@@ -755,9 +730,9 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                     )}
                   </fieldset>
                   {error && (
-                    <p role="alert" className="text-destructive">
+                    <FieldError>
                       {error}
-                    </p>
+                    </FieldError>
                   )}
                 </form>
               )}

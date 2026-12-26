@@ -1,5 +1,7 @@
 "use client";
 
+import { ListError } from "@/components/shared/LoadState";
+
 import { SHOP_LABELS } from "@/components/shared/ShopSelect";
 import { Button } from "@/components/ui/button";
 import {
@@ -243,17 +245,7 @@ export function DailyPaymentsModal({
             ))}
           </div>
         ) : query.isError ? (
-          <div className="rounded-xl border bg-card p-4">
-            <p role="alert">Impossible de charger les encaissements.</p>
-            <Button
-              type="button"
-              variant="outline"
-              className="mt-3 min-h-11 rounded-full"
-              onClick={() => query.refetch()}
-            >
-              Réessayer
-            </Button>
-          </div>
+          <ListError title="Impossible de charger les encaissements" onRetry={() => void query.refetch()} />
         ) : (
           query.data && <PaymentJournal data={query.data} />
         )}

@@ -1,5 +1,8 @@
 "use client";
 
+import { EmptyState, ListError } from "@/components/shared/LoadState";
+
+import { Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -110,31 +113,17 @@ export function ColorsView() {
             ))}
           </div>
         ) : query.isError ? (
-          <div className="rounded-xl border bg-card p-8 text-center">
-            <p role="alert">Impossible de charger les couleurs.</p>
-            <Button
-              type="button"
-              variant="outline"
-              className="mt-3 min-h-11 rounded-full"
-              onClick={() => query.refetch()}
-            >
-              Réessayer
-            </Button>
-          </div>
+          <ListError title="Impossible de charger les couleurs" onRetry={() => void query.refetch()} />
         ) : colors.length === 0 ? (
-          <div className="rounded-xl border bg-card p-8 text-center">
-            <h2 className="font-heading text-xl">
-              {term ? "Aucun résultat" : "Aucune couleur"}
-            </h2>
-            <Button
-              type="button"
-              variant="outline"
-              className="mt-3 min-h-11 rounded-full"
-              onClick={() => (term ? setSearch("") : setDraft({ color: null }))}
-            >
+          <EmptyState
+            title={term ? "Aucun résultat" : "Aucune couleur"}
+            text={term ? "Aucune couleur ne correspond à cette recherche." : "Ajoutez votre première couleur."}
+            icon={term ? Search : undefined}
+          >
+            <Button type="button" variant="outline" onClick={() => (term ? setSearch("") : setDraft({ color: null }))}>
               {term ? "Réinitialiser les filtres" : "Créer une couleur"}
             </Button>
-          </div>
+          </EmptyState>
         ) : (
           <>
             <ul

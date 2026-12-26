@@ -925,12 +925,12 @@ try {
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/orders\/preorder\/confirm$/);
   const confirmationPage = page.getByRole("main");
-  await expect(confirmationPage.getByRole("heading", { name: "Confirmer la précommande" })).toBeVisible();
+  await expect(confirmationPage.getByRole("heading", { name: "Confirmer la pré-commande" })).toBeVisible();
   await confirmationPage.getByRole("button", { name: "Retour à la commande" }).tap();
   await expect(page).toHaveURL(/\/orders\/preorder$/);
   expect(confirmations).toHaveLength(0);
   await confirmationTrigger.tap();
-  await expectWithinViewport(confirmationPage.getByRole("heading", { name: "Confirmer la précommande" }));
+  await expectWithinViewport(confirmationPage.getByRole("heading", { name: "Confirmer la pré-commande" }));
   const steps = confirmationPage.getByRole("list", { name: "Étapes de confirmation" }).getByRole("listitem");
   await expect(steps.first()).toHaveAttribute("aria-current", "step");
   const articlesStep = confirmationPage.getByRole("heading", { name: "Choix des articles", exact: true });
@@ -1132,7 +1132,9 @@ try {
   await expect(balanceAmount).toHaveText("0,000 TND");
   await statuses.getByRole("radio", { name: "Payé", exact: true }).press("ArrowLeft");
   await expect(partial).toBeChecked();
-  await cashier.getByLabel("Moyen de paiement").selectOption("VIREMENT");
+  const walkInMethods = cashier.getByRole("group", { name: "Moyen de paiement", exact: true });
+  const walkInTransfer = walkInMethods.getByRole("radio", { name: "Virement / versement", exact: true });
+  await walkInMethods.getByText("Virement / versement", { exact: true }).click();
   await cashier.getByLabel("Montant reçu (TND)").fill("30");
   const units = cashier.getByRole("group", { name: "Unité de la remise" });
   const discountInput = cashier.getByLabel("Valeur de la remise");
@@ -1147,7 +1149,7 @@ try {
   await cashier.getByRole("button", { name: "Retour", exact: true }).click();
   await expect(cashier.locator("aside")).toContainText("1 × Lys royal");
   await next.click();
-  await expect(cashier.getByLabel("Moyen de paiement")).toHaveValue("VIREMENT");
+  await expect(walkInTransfer).toBeChecked();
   await expect(cashier.getByLabel("Montant reçu (TND)")).toHaveValue("30");
   await expect(partial).toBeChecked();
   await expect(units.getByRole("radio", { name: "%", exact: true })).toBeChecked();

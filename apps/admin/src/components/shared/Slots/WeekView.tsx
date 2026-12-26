@@ -1,5 +1,7 @@
 "use client";
 
+import { FieldError } from "@/components/shared/FieldError";
+
 import { Segmented } from "@/components/shared/Segmented";
 import { EmptyState, ListSkeleton, ListError } from "@/components/shared/LoadState";
 import { Button } from "@/components/ui/button";
@@ -51,7 +53,7 @@ function Hours({ start, end, onStart, onEnd }: {
           <input className={input} type="time" required aria-invalid={invalid} value={end} onChange={(event) => onEnd(event.target.value)} />
         </label>
       </div>
-      {invalid && <p role="alert" className="text-sm text-destructive">{END_BEFORE_START}</p>}
+      {invalid && <FieldError>{END_BEFORE_START}</FieldError>}
     </div>
   );
 }
@@ -176,7 +178,7 @@ function NewSlot({ shop, weekday, day, onClose }: {
         <Check label="Livraison" checked={allowsDelivery} onChange={setDelivery} />
         <Check label="Retrait" checked={allowsPickup} onChange={setPickup} />
       </div>
-      {create.isError && <p role="alert" className="text-destructive">{create.error.message}</p>}
+      {create.isError && <FieldError>{create.error.message}</FieldError>}
       <Button type="submit" className="min-h-11 w-full rounded-full" disabled={create.isPending}>Ajouter le créneau</Button>
     </form>
   );
@@ -209,8 +211,6 @@ export function WeekView({ shop, weekday, onWeekday, drafts, onDraft }: {
           setAdding(false);
           onWeekday(value);
         }}
-        className="grid grid-cols-7"
-        itemClassName="px-0"
       />
       {pending.length > 0 && (
         <p role="status" className="text-sm font-medium text-destructive">Non enregistré : {pending.join(", ")}.</p>

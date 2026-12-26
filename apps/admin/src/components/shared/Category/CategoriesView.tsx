@@ -1,6 +1,9 @@
 "use client";
 
+import { EmptyState, ListError } from "@/components/shared/LoadState";
+
 import { Segmented } from "@/components/shared/Segmented";
+import { Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -179,31 +182,17 @@ export function CategoriesView() {
         {query.isPending ? (
           <CategoriesSkeleton viewMode={viewMode} />
         ) : query.isError ? (
-          <div className="rounded-xl border bg-card p-8 text-center">
-            <p role="alert">Impossible de charger les catégories.</p>
-            <Button
-              type="button"
-              className="mt-3 min-h-11 rounded-full"
-              variant="outline"
-              onClick={() => query.refetch()}
-            >
-              Réessayer
-            </Button>
-          </div>
+          <ListError title="Impossible de charger les catégories" onRetry={() => void query.refetch()} />
         ) : categories.length === 0 ? (
-          <div className="rounded-xl border bg-card p-8 text-center">
-            <h2 className="font-heading text-xl">
-              {hasFilters ? "Aucun résultat" : "Aucune catégorie"}
-            </h2>
-            <Button
-              type="button"
-              className="mt-3 min-h-11 rounded-full"
-              variant="outline"
-              onClick={hasFilters ? reset : () => setCreateOpen(true)}
-            >
+          <EmptyState
+            title={hasFilters ? "Aucun résultat" : "Aucune catégorie"}
+            text={hasFilters ? "Aucune catégorie ne correspond à ces filtres." : "Ajoutez votre première catégorie."}
+            icon={hasFilters ? Search : undefined}
+          >
+            <Button type="button" variant="outline" onClick={hasFilters ? reset : () => setCreateOpen(true)}>
               {hasFilters ? "Réinitialiser les filtres" : "Créer une catégorie"}
             </Button>
-          </div>
+          </EmptyState>
         ) : (
           <>
             <CategoriesList

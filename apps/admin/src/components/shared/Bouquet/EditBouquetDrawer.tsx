@@ -4,7 +4,7 @@ import { useRef } from "react";
 import type { RefObject } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { X } from "lucide-react";
+import { TriangleAlert, X } from "lucide-react";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -152,8 +152,9 @@ export function EditBouquetDrawer({
             {errorMessage && (
               <p
                 role="alert"
-                className="shrink-0 border-t bg-error-container px-4 py-2 text-sm text-on-error-container sm:px-5"
+                className="flex shrink-0 items-start gap-2 border-t bg-error-container px-4 py-2 text-sm text-on-error-container sm:px-5"
               >
+                <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
                 {errorMessage}
               </p>
             )}

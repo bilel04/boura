@@ -204,7 +204,7 @@ export function BouquetInfoFields({ form }: BouquetInfoFieldsProps) {
                         aria-pressed={isSelected}
                         className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-medium transition-colors ${
                           isSelected
-                            ? "border-primary bg-accent text-primary"
+                            ? "border-primary bg-rose text-primary"
                             : "border-herbier-field text-foreground hover:bg-muted"
                         }`}
                       >

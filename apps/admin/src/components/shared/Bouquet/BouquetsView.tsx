@@ -1,5 +1,9 @@
 "use client";
 
+import { FieldError } from "@/components/shared/FieldError";
+
+import { EmptyState, ListError } from "@/components/shared/LoadState";
+
 import { Segmented } from "@/components/shared/Segmented";
 import { Header } from "@/components/shared/Header/Header";
 import { Button } from "@/components/ui/button";
@@ -21,7 +25,7 @@ import {
   DEFAULT_BOUQUET_FILTERS,
 } from "@/types/bouquet";
 import type { Bouquet, BouquetFilters } from "@/types/bouquet";
-import { AlertTriangle, Flower2, Plus, RotateCcw, Search } from "lucide-react";
+import { Flower2, Plus, RotateCcw, Search } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useRef, useState } from "react";
 import type { MouseEvent } from "react";
@@ -215,46 +219,16 @@ export function BouquetsView() {
         {query.isPending ? (
           <BouquetsSkeleton />
         ) : query.isError ? (
-          <div className="rounded-3xl border border-dashed p-8 text-center">
-            <AlertTriangle
-              aria-hidden
-              className="mx-auto mb-3 size-8 text-primary"
-            />
-            <h2 className="font-heading text-xl text-primary">
-              Chargement impossible
-            </h2>
-            <p role="alert" className="mt-1 text-sm text-muted-foreground">
-              Impossible de charger les bouquets.
-            </p>
-            <Button
-              type="button"
-              variant="outline"
-              className="mt-3 min-h-11 rounded-full"
-              onClick={() => query.refetch()}
-            >
-              Réessayer
-            </Button>
-          </div>
+          <ListError title="Impossible de charger les bouquets" onRetry={() => void query.refetch()} />
         ) : query.data.data.length === 0 ? (
-          <div className="rounded-3xl border border-dashed p-8 text-center">
-            {hasFilters ? (
-              <Search
-                aria-hidden
-                className="mx-auto mb-3 size-8 text-primary"
-              />
-            ) : (
-              <Flower2
-                aria-hidden
-                className="mx-auto mb-3 size-8 text-primary"
-              />
-            )}
-            <h2 className="font-heading text-xl text-primary">
-              {hasFilters ? "Aucun résultat" : "Aucun bouquet"}
-            </h2>
+          <EmptyState
+            title={hasFilters ? "Aucun résultat" : "Aucun bouquet"}
+            text={hasFilters ? "Aucun bouquet ne correspond à ces filtres." : "Ajoutez votre premier bouquet."}
+            icon={hasFilters ? Search : Flower2}
+          >
             <Button
               type="button"
               variant="outline"
-              className="mt-3 min-h-11 rounded-full"
               onClick={(event) =>
                 page > 1
                   ? setPage(1)
@@ -269,7 +243,7 @@ export function BouquetsView() {
                   ? "Réinitialiser les filtres"
                   : "Créer un bouquet"}
             </Button>
-          </div>
+          </EmptyState>
         ) : (
           <BouquetsTable
             bouquets={query.data.data}
@@ -316,9 +290,9 @@ export function BouquetsView() {
                   : `« ${target.name} » disparaîtra du site et ne reviendra pas avec un réassort.`}
               </DialogDescription>
               {actionError && (
-                <p role="alert" className="text-destructive">
+                <FieldError>
                   {actionError}
-                </p>
+                </FieldError>
               )}
               <div className="flex flex-wrap justify-end gap-2">
                 <Button

@@ -20,7 +20,6 @@
   --color-ink: var(--ink);
   --color-ink-soft: var(--ink-soft);
   --color-line: var(--line);
-  --color-segment: var(--segment);
   --color-info-soft: var(--info-soft);
   --color-info-ink: var(--info-ink);
   --color-teal-soft: var(--teal-soft);
@@ -147,7 +146,6 @@
   --ink: #1e2b2b;
   --ink-soft: #5d6867;
   --line: #e8e0e2;
-  --segment: #f3eded;
 
   /* Statuts et encadrés : fond pâle et son texte */
   --info-soft: #dbe9f8;
