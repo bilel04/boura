@@ -1,19 +1,27 @@
 "use client";
 
+import { AmountBox } from "@/components/shared/AmountBox";
+import { FieldError } from "@/components/shared/FieldError";
 import { Header } from "@/components/shared/Header/Header";
+import { Notice } from "@/components/shared/Notice";
+import { PaymentSheet } from "@/components/shared/Order/PaymentSheet";
 import { SHOP_LABELS } from "@/components/shared/ShopSelect";
+import { Badge, type Tone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { describeAction, useCourierQueue, type CourierAction, type NewCourierAction } from "@/hooks/useCourierQueue";
 import { useWorkshopSignal } from "@/hooks/useWorkshopSignal";
-import { formatPrice } from "@/lib/format";
+import { formatHour, formatHours, formatPrice } from "@/lib/format";
 import { useCurrentUser } from "@/lib/session";
 import { courierService } from "@/services/tours";
 import type { CourierStop, CourierTour as TourData, FailureReason } from "@/types";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useState, type FormEvent } from "react";
+import { Check, MapPin, Phone, Truck, WifiOff, X, type LucideIcon } from "lucide-react";
+import { useCallback, useRef, useState, type FormEvent, type RefObject } from "react";
+import { cn } from "@/lib/utils";
 
-const field = "min-h-11 w-full rounded-lg border border-input bg-card px-3 py-2";
-const big = "min-h-12 flex-1 rounded-full";
+const field = "min-h-11 w-full rounded-lg border border-input bg-card px-3 py-2 text-base";
+// Des cibles de 56 px : le livreur touche l'écran dehors, en marchant
+const big = "h-14 w-full text-base";
 const time = new Intl.DateTimeFormat("fr-FR", { timeZone: "Africa/Tunis", hour: "numeric", minute: "2-digit" });
 const heading = new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" });
 
@@ -29,11 +37,22 @@ const reasonLabel = (reason: string | null) =>
 
 const referenceOf = (stop: CourierStop) => stop.orderNumber.split("-").at(-1)!;
 const slotLabel = (stop: CourierStop) =>
-  stop.slotStart ? `${stop.slotStart} – ${stop.slotEnd ?? ""}` : "Heure libre";
+  !stop.slotStart ? "Heure libre"
+  : stop.slotEnd ? formatHours(stop.slotStart, stop.slotEnd) : formatHour(stop.slotStart);
 const isOpen = (stop: CourierStop) =>
   !stop.cancelled && (stop.status === "ASSIGNED" || stop.status === "OUT");
 
 type ShownStop = CourierStop & { waiting: boolean };
+type FormKind = "deliver" | "fail";
+
+/** Le statut d'un arrêt ; rien tant qu'on n'est pas parti. */
+function statusOf(stop: ShownStop): { tone: Tone; icon: LucideIcon; label: string } | null {
+  if (stop.cancelled) return { tone: "red", icon: X, label: "Annulée" };
+  if (stop.status === "OUT") return { tone: "mauve", icon: Truck, label: "En route" };
+  if (stop.status === "DELIVERED") return { tone: "teal", icon: Check, label: "Livrée" };
+  if (stop.status === "FAILED") return { tone: "red", icon: X, label: "Absent" };
+  return null;
+}
 
 /** L'arrêt tel qu'il sera une fois les actions en attente envoyées. */
 function withPending(stop: CourierStop, queue: CourierAction[]): ShownStop {
@@ -51,10 +70,17 @@ function withPending(stop: CourierStop, queue: CourierAction[]): ShownStop {
     }, { ...stop, waiting: false });
 }
 
-function DeliverForm({ stop, onSubmit, onBack }: {
+interface SheetProps {
   readonly stop: CourierStop;
+  /** Le bouton qui a ouvert la feuille : il retrouve le focus à la fermeture. */
+  readonly triggerRef: RefObject<HTMLButtonElement | null>;
+  readonly onClose: () => void;
+}
+
+const about = (stop: CourierStop) => `n° ${referenceOf(stop)} · pour ${stop.name}`;
+
+function DeliverSheet({ stop, triggerRef, onClose, onSubmit }: SheetProps & {
   readonly onSubmit: (deliveredTo: string, collected: number) => void;
-  readonly onBack: () => void;
 }) {
   const [deliveredTo, setDeliveredTo] = useState("");
   // La somme cochée, pas une simple case : si elle change, il faut recocher
@@ -71,38 +97,37 @@ function DeliverForm({ stop, onSubmit, onBack }: {
   }
 
   return (
-    <form onSubmit={submit} noValidate className="grid gap-3 border-t pt-3">
-      <h3 className="font-heading text-lg text-primary">Remise au destinataire</h3>
-      <label className="grid gap-1.5 font-medium">
-        Remis à
-        <input className={field} value={deliveredTo} maxLength={100} autoComplete="off" autoFocus
-          aria-invalid={tried && !named} onChange={(event) => setDeliveredTo(event.target.value)} />
-        {tried && !named && <span role="alert" className="font-normal text-destructive">Indiquez qui a reçu le bouquet</span>}
-      </label>
+    <PaymentSheet title="Remise au destinataire" description={about(stop)} pending={false} keepOnOutside
+      triggerRef={triggerRef} onClose={onClose} onSubmit={submit}
+      footer={<Button type="submit" className={big}>Confirmer la remise</Button>}>
+      <div className="grid gap-1.5">
+        <label className="grid gap-1.5 text-base font-medium">
+          Remis à
+          <input className={field} value={deliveredTo} maxLength={100} autoComplete="off" autoFocus
+            aria-invalid={tried && !named} aria-describedby={tried && !named ? "delivered-to-error" : undefined}
+            onChange={(event) => setDeliveredTo(event.target.value)} />
+        </label>
+        {tried && !named && <FieldError id="delivered-to-error">Indiquez qui a reçu le bouquet</FieldError>}
+      </div>
       {due > 0 && (
-        <div>
-          <label className="flex min-h-11 items-center gap-3 font-medium">
-            <input type="checkbox" className="size-5" checked={received === due}
+        <div className="space-y-2">
+          <label className="flex min-h-14 items-center gap-3 rounded-xl bg-warning-soft p-3 text-base font-semibold text-warning-ink">
+            <input type="checkbox" className="size-6 shrink-0 accent-primary" checked={received === due}
               onChange={(event) => setReceived(event.target.checked ? due : null)} />
             J’ai reçu {formatPrice(due)} en espèces
           </label>
           {received !== null && received !== due && (
-            <p role="alert" className="text-destructive">Le montant à encaisser a changé : vérifiez et cochez à nouveau.</p>
+            <FieldError>Le montant à encaisser a changé : vérifiez et cochez à nouveau.</FieldError>
           )}
-          {tried && received === null && <p role="alert" className="text-destructive">Cochez la somme reçue</p>}
+          {tried && received === null && <FieldError>Cochez la somme reçue</FieldError>}
         </div>
       )}
-      <div className="flex gap-2">
-        <Button type="button" variant="neutral" className="min-h-12 rounded-full" onClick={onBack}>Retour</Button>
-        <Button type="submit" className={big}>Confirmer la remise</Button>
-      </div>
-    </form>
+    </PaymentSheet>
   );
 }
 
-function FailForm({ onSubmit, onBack }: {
+function FailSheet({ stop, triggerRef, onClose, onSubmit }: SheetProps & {
   readonly onSubmit: (reason: FailureReason, note: string) => void;
-  readonly onBack: () => void;
 }) {
   const [reason, setReason] = useState<FailureReason>();
   const [note, setNote] = useState("");
@@ -115,87 +140,71 @@ function FailForm({ onSubmit, onBack }: {
   }
 
   return (
-    <form onSubmit={submit} noValidate className="grid gap-3 border-t pt-3">
-      <h3 className="font-heading text-lg text-primary">Non remis</h3>
-      <fieldset>
-        <legend className="font-medium">Pourquoi ?</legend>
+    <PaymentSheet title="Non remis" description={about(stop)} pending={false} keepOnOutside
+      triggerRef={triggerRef} onClose={onClose} onSubmit={submit}
+      footer={<Button type="submit" className={big}>Signaler à la boutique</Button>}>
+      <fieldset className="text-base">
+        <legend className="font-semibold">Pourquoi ?</legend>
         {REASONS.map(([value, label]) => (
-          <label key={value} className="flex min-h-11 items-center gap-3">
-            <input type="radio" name="reason" className="size-5" checked={reason === value} onChange={() => setReason(value)} />
+          <label key={value} className="flex min-h-12 items-center gap-3">
+            <input type="radio" name="reason" className="size-5 accent-primary" checked={reason === value} onChange={() => setReason(value)} />
             {label}
           </label>
         ))}
       </fieldset>
-      {tried && !reason && <p role="alert" className="text-destructive">Choisissez une raison</p>}
-      <label className="grid gap-1.5 font-medium">
+      {tried && !reason && <FieldError>Choisissez une raison</FieldError>}
+      <label className="grid gap-1.5 text-base font-medium">
         Précision
-        <textarea className={field} maxLength={300} value={note} onChange={(event) => setNote(event.target.value)} />
+        <textarea className={field} maxLength={300} placeholder="Facultative" value={note} onChange={(event) => setNote(event.target.value)} />
       </label>
-      <div className="flex gap-2">
-        <Button type="button" variant="neutral" className="min-h-12 rounded-full" onClick={onBack}>Retour</Button>
-        <Button type="submit" className={big}>Signaler à la boutique</Button>
-      </div>
-    </form>
+    </PaymentSheet>
   );
 }
 
-function StopDetails({ stop, form, onForm, onAction }: {
+function StopDetails({ stop, onForm, onDepart }: {
   readonly stop: ShownStop;
-  readonly form: "deliver" | "fail" | null;
-  readonly onForm: (form: "deliver" | "fail" | null) => void;
-  readonly onAction: (action: Omit<NewCourierAction, "deliveryId" | "reference">) => void;
+  readonly onForm: (kind: FormKind, trigger: HTMLButtonElement) => void;
+  readonly onDepart: () => void;
 }) {
   const map = [stop.address, stop.zone, "Djerba"].filter(Boolean).join(", ");
   return (
     <div className="space-y-3">
+      <p>
+        Pour {stop.name} · {stop.bouquets} bouquet{stop.bouquets > 1 ? "s" : ""}
+      </p>
       <div>
-        <p className="font-semibold">
-          Pour {stop.name} · {stop.bouquets} bouquet{stop.bouquets > 1 ? "s" : ""}
-        </p>
-        <p className="break-words">{stop.address}{stop.zone && `, ${stop.zone}`}</p>
-        {stop.landmark && <p className="break-words text-muted-foreground">Repère : {stop.landmark}</p>}
+        <p className="text-lg font-semibold break-words">{stop.address}{stop.zone && `, ${stop.zone}`}</p>
+        {stop.landmark && <p className="break-words">Repère : {stop.landmark}</p>}
       </div>
       <div className="flex gap-2">
         {stop.phone && (
-          <Button asChild variant="outline" className={big}>
-            <a href={`tel:${stop.phone}`}>Appeler</a>
+          <Button asChild variant="outline" className="h-14 flex-1 text-base">
+            <a href={`tel:${stop.phone}`}><Phone aria-hidden />Appeler</a>
           </Button>
         )}
-        <Button asChild variant="outline" className={big}>
+        <Button asChild variant="outline" className="h-14 flex-1 text-base">
           <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(map)}`} target="_blank" rel="noreferrer">
-            Itinéraire
+            <MapPin aria-hidden />Itinéraire
           </a>
         </Button>
       </div>
       {stop.amountDue > 0 ? (
-        <p className="rounded-lg bg-muted p-3">
-          <span className="block text-xs font-semibold uppercase">À encaisser en espèces</span>
-          <span className="text-2xl font-bold tabular-nums">{formatPrice(stop.amountDue)}</span>
-        </p>
-      ) : !stop.blocked && <p>Déjà payé : rien à encaisser.</p>}
-      {stop.blocked && <p role="alert" className="rounded-lg bg-error-container p-3 text-on-error-container">{stop.blocked}</p>}
+        <AmountBox tone="due" label="À encaisser en espèces" amount={formatPrice(stop.amountDue)} />
+      ) : !stop.blocked && <Notice tone="teal" className="text-base">Déjà payé : rien à encaisser.</Notice>}
+      {stop.blocked && <Notice tone="red" className="text-base">{stop.blocked}</Notice>}
       {stop.status === "ASSIGNED" && (
         <>
           {!stop.ready && <p className="text-muted-foreground">Le bouquet n’est pas encore prêt.</p>}
-          <Button type="button" className="min-h-12 w-full rounded-full" disabled={!stop.ready || !!stop.blocked}
-            onClick={() => onAction({ kind: "depart" })}>
-            Je pars
-          </Button>
+          <Button type="button" className={big} disabled={!stop.ready || !!stop.blocked} onClick={onDepart}>Je pars</Button>
         </>
       )}
-      {stop.status === "OUT" && !form && (
-        <div className="flex gap-2">
-          <Button type="button" className={big} onClick={() => onForm("deliver")}>Remis à…</Button>
-          <Button type="button" variant="outline" className={big} onClick={() => onForm("fail")}>Absent</Button>
+      {stop.status === "OUT" && (
+        <div className="grid gap-2">
+          <Button type="button" className={big} onClick={(event) => onForm("deliver", event.currentTarget)}>
+            <Check aria-hidden />Remis à…
+          </Button>
+          <Button type="button" variant="outline" className={big} onClick={(event) => onForm("fail", event.currentTarget)}>Absent</Button>
         </div>
-      )}
-      {stop.status === "OUT" && form === "deliver" && (
-        <DeliverForm stop={stop} onBack={() => onForm(null)}
-          onSubmit={(deliveredTo, collected) => onAction({ kind: "deliver", deliveredTo, collected })} />
-      )}
-      {stop.status === "OUT" && form === "fail" && (
-        <FailForm onBack={() => onForm(null)}
-          onSubmit={(reason, note) => onAction({ kind: "fail", reason, note: note || undefined })} />
       )}
     </div>
   );
@@ -230,7 +239,8 @@ function Tour({ userId }: { readonly userId: string }) {
   }, [queryClient, userId, refresh]);
   const queue = useCourierQueue(userId, answered);
   const [chosen, setChosen] = useState<string>();
-  const [form, setForm] = useState<{ stop: string; kind: "deliver" | "fail" }>();
+  const [form, setForm] = useState<{ stop: string; kind: FormKind }>();
+  const trigger = useRef<HTMLButtonElement>(null);
 
   const stops = (tour.data?.stops ?? [])
     .map((stop) => withPending(stop, queue.queue))
@@ -238,6 +248,8 @@ function Tour({ userId }: { readonly userId: string }) {
   // La livraison en cours est ouverte ; à défaut, la prochaine
   const current = stops.find((stop) => isOpen(stop) && stop.status === "OUT") ?? stops.find(isOpen);
   const opened = stops.find((stop) => stop.id === (form?.stop ?? chosen) && isOpen(stop))?.id ?? current?.id;
+  // La feuille suit l'arrêt : une mise à jour ne la ferme pas, une annulation si
+  const filling = stops.find((stop) => stop.id === form?.stop && stop.status === "OUT" && !stop.cancelled);
   // L'argent reçu et pas encore envoyé est aussi dans la poche du livreur
   const pendingCash = queue.queue.reduce((sum, action) => sum + Math.round((action.collected ?? 0) * 100), 0);
   const held = (Math.round((tour.data?.cashHeld ?? 0) * 100) + pendingCash) / 100;
@@ -250,28 +262,28 @@ function Tour({ userId }: { readonly userId: string }) {
 
   return (
     <>
-      <Header title="Ma tournée" />
-      <main className="mx-auto max-w-xl space-y-4 p-4">
-        {queue.offline && <p role="status" className="rounded-lg bg-muted p-3 font-semibold">Hors ligne</p>}
+      <Header title="Ma tournée" actions={queue.offline && (
+        <span role="status"><Badge tone="ochre" icon={WifiOff}>Hors ligne</Badge></span>
+      )} />
+      <main className="mx-auto max-w-xl space-y-4 p-4 text-base">
         {queue.queue.length > 0 && (
-          <p role="status" className="rounded-lg border p-3 text-sm">
+          <Notice tone="ochre">
             En attente d’envoi : {queue.queue.map((action) => `${describeAction(action)}, ${time.format(new Date(action.at))}`).join(" ; ")}.
-          </p>
+          </Notice>
         )}
         {queue.refusals.map((refusal) => (
-          <div key={refusal.id} role="alert" className="space-y-2 rounded-lg bg-error-container p-3 text-on-error-container">
-            <p>{refusal.message}</p>
-            <Button type="button" variant="outline" className="min-h-11 rounded-full" onClick={() => queue.dismissRefusal(refusal.id)}>
-              J’ai vu
-            </Button>
-          </div>
+          <Notice key={refusal.id} tone="red" className="flex-wrap text-base" action={
+            <Button type="button" variant="neutral" onClick={() => queue.dismissRefusal(refusal.id)}>J’ai vu</Button>
+          }>
+            {refusal.message}
+          </Notice>
         ))}
 
         {tour.isPending && <p role="status">Chargement…</p>}
         {tour.isError && (
           <div role="alert" className="space-y-2">
             <p>{tour.data ? "La tournée n’a pas pu être actualisée." : "Impossible de charger votre tournée."}</p>
-            <Button type="button" className="min-h-11 rounded-full" onClick={() => tour.refetch()}>Réessayer</Button>
+            <Button type="button" onClick={() => tour.refetch()}>Réessayer</Button>
           </div>
         )}
         {tour.data && !tour.isError && !stops.length && <p>Aucune livraison pour aujourd’hui.</p>}
@@ -281,45 +293,41 @@ function Tour({ userId }: { readonly userId: string }) {
           const previous = stops[index - 1];
           const startsGroup = !previous || previous.date !== stop.date || previous.slotStart !== stop.slotStart;
           const rank = stops.slice(0, index + 1).filter((item) => item.date === stop.date && item.slotStart === stop.slotStart).length;
-          const badge = stop.cancelled ? "Annulée"
-            : stop.status === "OUT" ? "En route"
-            : stop.status === "DELIVERED" ? "Livrée"
-            : stop.status === "FAILED" ? "Absent" : null;
+          const status = statusOf(stop);
           return (
             <div key={stop.id} className="space-y-2">
-              {startsGroup && <h2 className="font-heading text-lg text-primary first-letter:uppercase">{day}</h2>}
-              <article aria-label={`Arrêt ${referenceOf(stop)}`} className="space-y-2 rounded-xl border bg-card p-4 text-sm">
+              {startsGroup && <h2 className="font-semibold first-letter:uppercase">{day}</h2>}
+              <article aria-label={`Arrêt ${referenceOf(stop)}`}
+                className={cn("space-y-3 rounded-2xl border bg-card p-4", stop.id === opened && "border-primary", stop.cancelled && "border-destructive")}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="font-heading text-lg text-primary">
-                    {rank} · {SHOP_LABELS[stop.shop]} · n° {referenceOf(stop)}
-                  </h3>
-                  {badge && <span className="rounded-full bg-muted px-2 py-0.5 font-semibold">{badge}</span>}
+                  <h3 className="text-xl font-bold">{rank} · {SHOP_LABELS[stop.shop]}</h3>
+                  <span className="flex items-center gap-2">
+                    {status && <Badge tone={status.tone} icon={status.icon}>{status.label}</Badge>}
+                    <span className="text-sm font-semibold text-muted-foreground tabular-nums">n° {referenceOf(stop)}</span>
+                  </span>
                 </div>
                 {stop.cancelled && (
                   <>
-                    <p role="alert" className="font-semibold text-destructive">
-                      Annulée : ne la remettez pas. Rapportez le bouquet à la boutique.
-                    </p>
-                    <Button type="button" variant="outline" className="min-h-11 rounded-full" onClick={() => queue.dismissCancelled(stop.id)}>
-                      J’ai vu
-                    </Button>
+                    <Notice tone="red" className="text-base">Annulée : ne la remettez pas. Rapportez le bouquet à la boutique.</Notice>
+                    <Button type="button" variant="outline" className={big} onClick={() => queue.dismissCancelled(stop.id)}>J’ai vu</Button>
                   </>
                 )}
                 {!stop.cancelled && stop.status === "DELIVERED" && (
-                  <p>
+                  <p className="text-muted-foreground">
                     Remis à {stop.deliveredTo ?? stop.name}{stop.closedAt && ` à ${time.format(new Date(stop.closedAt))}`}
                     {stop.collected > 0 && ` · ${formatPrice(stop.collected)} reçus`}
                   </p>
                 )}
                 {!stop.cancelled && stop.status === "FAILED" && (
-                  <p>{reasonLabel(stop.failureReason)} · signalé à la boutique</p>
+                  <p className="text-muted-foreground">{reasonLabel(stop.failureReason)} · signalé à la boutique</p>
                 )}
                 {isOpen(stop) && (stop.id === opened ? (
-                  <StopDetails stop={stop} form={form?.stop === stop.id ? form.kind : null}
-                    onForm={(kind) => setForm(kind ? { stop: stop.id, kind } : undefined)}
-                    onAction={(action) => act(stop, action)} />
+                  <StopDetails stop={stop}
+                    onForm={(kind, button) => { trigger.current = button; setForm({ stop: stop.id, kind }); }}
+                    onDepart={() => act(stop, { kind: "depart" })} />
                 ) : (
-                  <button type="button" className="min-h-11 w-full text-left" onClick={() => { setChosen(stop.id); setForm(undefined); }}>
+                  <button type="button" className="min-h-11 w-full cursor-pointer text-left text-muted-foreground"
+                    onClick={() => { setChosen(stop.id); setForm(undefined); }}>
                     Pour {stop.name} · {stop.bouquets} bouquet{stop.bouquets > 1 ? "s" : ""}
                     {stop.amountDue === 0 && !stop.blocked && " · déjà payé"}
                     <span className="block text-primary underline">Voir l’arrêt</span>
@@ -331,13 +339,17 @@ function Tour({ userId }: { readonly userId: string }) {
         })}
 
         {tour.data && stops.length > 0 && !stops.some(isOpen) && <p className="font-semibold">Tournée terminée</p>}
-        {held > 0 && (
-          <p className="rounded-xl border bg-card p-4">
-            <span className="block text-xs font-semibold uppercase">À remettre à la boutique</span>
-            <span className="text-2xl font-bold tabular-nums">{formatPrice(held)}</span>
-          </p>
-        )}
+        {held > 0 && <AmountBox tone="due" label="À remettre à la boutique" amount={formatPrice(held)} />}
       </main>
+
+      {filling && form?.kind === "deliver" && (
+        <DeliverSheet key={filling.id} stop={filling} triggerRef={trigger} onClose={() => setForm(undefined)}
+          onSubmit={(deliveredTo, collected) => act(filling, { kind: "deliver", deliveredTo, collected })} />
+      )}
+      {filling && form?.kind === "fail" && (
+        <FailSheet key={filling.id} stop={filling} triggerRef={trigger} onClose={() => setForm(undefined)}
+          onSubmit={(reason, note) => act(filling, { kind: "fail", reason, note: note || undefined })} />
+      )}
     </>
   );
 }

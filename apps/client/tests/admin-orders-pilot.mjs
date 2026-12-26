@@ -1863,6 +1863,7 @@ try {
   const otherAdminRequests = [];
   const workshopMoves = [];
   let shortage = true;
+  let serverDown = false;
   const card = {
     id: "w14", orderNumber: "BOU-20261224-000014", status: "CONFIRMED", date: "2030-01-15", slotStart: "14:00", slotEnd: "18:00",
     deliveryType: "MAGASIN", recipientName: "Ines", cardMessage: "Joyeux anniversaire, ma chère Ines !", signature: "Salma",
@@ -1872,6 +1873,7 @@ try {
   await florist.route("**/fixture-api/**", route => {
     const { pathname } = new URL(route.request().url());
     if (pathname.endsWith("/admin/workshop")) {
+      if (serverDown) return route.fulfill({ status: 500, json: { message: "Erreur interne" } });
       return route.fulfill({ json: {
         date: "2030-01-15", shop: "MIDOUN", orders: [card, { ...card, id: "w15", orderNumber: "BOU-20261224-000015", status: "CANCELLED" }],
         stems: [{ productId: "p", name: "Pivoine", needed: 12, inStock: 8, missing: 4 }],
@@ -1902,21 +1904,78 @@ try {
   await signIn();
   const todo = florist.getByRole("region", { name: "À préparer" });
   await expect(todo.getByRole("article", { name: "Commande 000014" })).toContainText("Par bouquet : 6 Pivoine");
-  await expect(florist.getByRole("list", { name: "Commandes annulées" })).toContainText("n° 000015 annulée");
+  const cancellations = florist.getByRole("list", { name: "Commandes annulées" });
+  await expect(cancellations.getByRole("article", { name: "Commande 000015" })).toContainText("Annulée : ne pas préparer");
   await expect(florist.getByText("il en manque 4")).toBeVisible();
   await capture(florist, "atelier-tablette.png", true);
+  await florist.setViewportSize({ width: 390, height: 844 });
+  await expect(florist.getByRole("group", { name: "Colonne" })).toBeVisible();
+  await expect(cancellations).toBeVisible();
+  expect(await florist.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  await capture(florist, "atelier-mobile.png", true);
+  await florist.setViewportSize({ width: 834, height: 1112 });
   await todo.getByRole("button", { name: "Commencer" }).click();
-  await expect(florist.getByRole("alert").filter({ hasText: "Stock insuffisant" })).toBeVisible();
+  const refused = florist.getByRole("alertdialog", { name: "Le geste n’a pas été enregistré" });
+  await expect(refused).toContainText("Stock insuffisant");
+  await refused.getByRole("button", { name: "Fermer" }).click();
   await todo.getByRole("button", { name: "Commencer" }).click();
   const doing = florist.getByRole("region", { name: "En cours" });
-  await expect(doing.getByRole("button", { name: "Marquer prêt" })).toBeVisible();
-  await doing.getByRole("button", { name: "Revenir" }).click();
+  await expect(doing.getByRole("button", { name: "Prêt", exact: true })).toBeVisible();
+  await doing.getByRole("button", { name: "Remettre à préparer" }).click();
   await expect(todo.getByRole("button", { name: "Commencer" })).toBeVisible();
   expect(workshopMoves).toEqual([
     { from: "CONFIRMED", status: "PREPARING" },
     { from: "CONFIRMED", status: "PREPARING" },
     { from: "PREPARING", status: "CONFIRMED" },
   ]);
+  // « Annuler » reprend le dernier geste
+  const undo = florist.getByRole("button", { name: "Annuler", exact: true });
+  // Un écran court : la barre reste sous les yeux, page remontée comprise
+  await florist.setViewportSize({ width: 834, height: 500 });
+  await todo.getByRole("button", { name: "Commencer" }).click();
+  await doing.getByRole("button", { name: "Prêt", exact: true }).click();
+  await expect(florist.getByRole("status").filter({ hasText: "n° 000014 marquée « Prête »" })).toBeVisible();
+  await florist.evaluate(() => window.scrollTo(0, 0));
+  await expect(undo).toBeInViewport();
+  await capture(florist, "atelier-annuler.png");
+  await undo.click();
+  await expect(doing.getByRole("button", { name: "Prêt", exact: true })).toBeVisible();
+  await expect(undo).toHaveCount(0);
+  await doing.getByRole("button", { name: "Remettre à préparer" }).click();
+  await expect(todo.getByRole("button", { name: "Commencer" })).toBeVisible();
+  await florist.setViewportSize({ width: 834, height: 1112 });
+  expect(workshopMoves.slice(3)).toEqual([
+    { from: "CONFIRMED", status: "PREPARING" },
+    { from: "PREPARING", status: "READY" },
+    { from: "READY", status: "PREPARING" },
+    { from: "PREPARING", status: "CONFIRMED" },
+  ]);
+  // Sans réseau : les commandes restent lisibles, sans aucun geste
+  await florist.context().setOffline(true);
+  await expect(florist.getByText("Mise à jour interrompue")).toBeVisible();
+  await expect(florist.getByText("Les commandes affichées datent de", { exact: false })).toBeVisible();
+  await expect(todo.getByRole("button", { name: "Commencer" })).toBeDisabled();
+  await capture(florist, "atelier-hors-ligne.png");
+  await florist.context().setOffline(false);
+  await expect(todo.getByRole("button", { name: "Commencer" })).toBeEnabled();
+  // Une panne du serveur ne se fait pas passer pour une coupure, et se réessaie
+  serverDown = true;
+  await florist.context().setOffline(true);
+  await florist.context().setOffline(false);
+  const outage = florist.getByRole("alert").filter({ hasText: "L’atelier n’a pas pu être actualisé." });
+  await expect(outage).toBeVisible();
+  await expect(todo.getByRole("button", { name: "Commencer" })).toBeDisabled();
+  await capture(florist, "atelier-panne.png");
+  serverDown = false;
+  await outage.getByRole("button", { name: "Réessayer" }).click();
+  await expect(outage).toHaveCount(0);
+  await expect(todo.getByRole("button", { name: "Commencer" })).toBeEnabled();
+  // « J’ai vu » vaut aussi après rechargement
+  await cancellations.getByRole("button", { name: "J’ai vu" }).click();
+  await expect(cancellations).toHaveCount(0);
+  await florist.reload();
+  await expect(todo.getByRole("article", { name: "Commande 000014" })).toBeVisible();
+  await expect(cancellations).toHaveCount(0);
   // La carte seule à l'impression, au format 8,5 × 5,5 cm
   await florist.evaluate(() => { window.print = () => { window.printed = (window.printed ?? 0) + 1; }; });
   await todo.getByRole("button", { name: "Imprimer la carte" }).click();
@@ -1952,7 +2011,7 @@ try {
   await expect(florist.getByRole("article", { name: "Commande 000014" })).toBeVisible();
   floristAuth.expire();
   await florist.route("**/fixture-api/admin/**", route => route.fulfill({ status: 401, json: { message: "Session expirée" } }));
-  await florist.getByLabel("Jour").fill("2030-01-16");
+  await florist.getByLabel("Choisir une date").fill("2030-01-16");
   await florist.waitForURL("**/login");
   await florist.close();
 
@@ -1976,7 +2035,7 @@ try {
   await wall.clock.fastForward("02:00");
   await expect(wall.getByText("En retard")).toBeVisible();
   await wall.clock.fastForward("10:00:00"); // 00 h 01 à Tunis, le 16
-  await expect(wall.getByLabel("Jour")).toHaveValue("2030-01-16");
+  await expect(wall.getByLabel("Choisir une date")).toHaveValue("2030-01-16");
   await expect.poll(() => requestedDays.at(-1)).toBe("2030-01-16");
   await wall.close();
 
@@ -2381,14 +2440,33 @@ try {
     await courier.getByRole("article", { name: "Arrêt 014" }).getByRole("button", { name: "J’ai vu" }).click();
     await expect(courier.getByRole("article", { name: "Arrêt 014" })).toHaveCount(0);
     await first.getByRole("button", { name: "Je pars" }).click();
-    await first.getByRole("button", { name: "Remis à…" }).click();
-    await first.getByRole("button", { name: "Confirmer la remise" }).click();
-    await expect(first.getByText("Indiquez qui a reçu le bouquet")).toBeVisible();
-    await expect(first.getByText("Cochez la somme reçue")).toBeVisible();
+    const giving = courier.getByRole("dialog", { name: "Remise au destinataire" });
+    const hand = first.getByRole("button", { name: "Remis à…" });
+    await hand.click();
+    // Échap ferme la feuille et rend le focus au bouton qui l’a ouverte
+    await courier.keyboard.press("Escape");
+    await expect(giving).toHaveCount(0);
+    await expect(hand).toBeFocused();
+    await first.getByRole("button", { name: "Absent" }).click();
+    const absent = courier.getByRole("dialog", { name: "Non remis" });
+    await absent.getByRole("button", { name: "Signaler à la boutique" }).click();
+    await expect(absent.getByText("Choisissez une raison")).toBeVisible();
+    await absent.getByRole("button", { name: "Fermer" }).click();
+    await expect(absent).toHaveCount(0);
+    await hand.click();
+    await giving.getByRole("button", { name: "Confirmer la remise" }).click();
+    await expect(giving.getByText("Indiquez qui a reçu le bouquet")).toBeVisible();
+    await expect(giving.getByText("Cochez la somme reçue")).toBeVisible();
+    await capture(courier, "c7-feuille-remise.png");
+    // Un appui à côté de la feuille ne la ferme pas et ne perd pas la saisie
+    await giving.getByLabel("Remis à").fill("Sonia");
+    await courier.mouse.click(10, 10);
+    await expect(giving.getByLabel("Remis à")).toHaveValue("Sonia");
     offline = true;
-    await first.getByLabel("Remis à").fill("Sonia Jlassi");
-    await first.getByLabel(/J’ai reçu/).check();
-    await first.getByRole("button", { name: "Confirmer la remise" }).click();
+    await giving.getByLabel("Remis à").fill("Sonia Jlassi");
+    await giving.getByLabel(/J’ai reçu/).check();
+    await giving.getByRole("button", { name: "Confirmer la remise" }).click();
+    await expect(giving).toHaveCount(0);
     await expect(courier.getByText("Hors ligne", { exact: true })).toBeVisible();
     await expect(courier.getByRole("status").filter({ hasText: "En attente d’envoi : la remise de la n° 018" })).toBeVisible();
     await expect(first).toContainText("Remis à Sonia Jlassi");
@@ -2406,12 +2484,13 @@ try {
     expect(deliveries.at(-1)).toMatchObject({ deliveredTo: "Sonia Jlassi", collected: 68 });
     expect(cashHeld).toBe(68);
     const second = courier.getByRole("article", { name: "Arrêt 021" });
+    await expect(second).toContainText("Déjà payé : rien à encaisser.");
     // Départ et remise faits hors ligne sur une commande annulée entre-temps
     offline = true;
     await second.getByRole("button", { name: "Je pars" }).click();
     await second.getByRole("button", { name: "Remis à…" }).click();
-    await second.getByLabel("Remis à").fill("Amal");
-    await second.getByRole("button", { name: "Confirmer la remise" }).click();
+    await giving.getByLabel("Remis à").fill("Amal");
+    await giving.getByRole("button", { name: "Confirmer la remise" }).click();
     offline = false;
     await courier.evaluate(() => window.dispatchEvent(new Event("online")));
     const refusal = courier.getByRole("alert").filter({ hasText: "Refusé : la remise de la n° 021" });

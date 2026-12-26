@@ -2636,6 +2636,7 @@ export interface components {
             date: string;
             slotStart: string | null;
             slotEnd: string | null;
+            deliveryZone: string | null;
             recipientName: string | null;
             cardMessage: string | null;
             signature: string | null;

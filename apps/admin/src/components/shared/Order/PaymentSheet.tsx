@@ -14,6 +14,8 @@ interface PaymentSheetProps {
   title: string;
   description: string;
   open?: boolean;
+  /** Un appui à côté ne ferme pas : la saisie ne se perd pas sur un geste involontaire. */
+  keepOnOutside?: boolean;
   pending: boolean;
   triggerRef?: RefObject<HTMLButtonElement | null>;
   onClose: () => void;
@@ -26,6 +28,7 @@ export function PaymentSheet({
   title,
   description,
   open = true,
+  keepOnOutside,
   pending,
   triggerRef,
   onClose,
@@ -44,6 +47,7 @@ export function PaymentSheet({
         data-dialog-over-toasts
         showCloseButton={false}
         restoreFocusTo={triggerRef}
+        onInteractOutside={keepOnOutside ? (event) => event.preventDefault() : undefined}
         className="flex max-h-[92dvh] flex-col gap-0 overflow-hidden bg-card p-0 max-sm:inset-x-0 max-sm:top-auto max-sm:bottom-0 max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-t-2xl max-sm:rounded-b-none sm:max-w-md"
       >
         <header className="flex shrink-0 items-start justify-between gap-2 border-b px-4 py-3 sm:px-5">

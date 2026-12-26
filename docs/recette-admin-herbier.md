@@ -68,6 +68,15 @@ Référence : les maquettes `01-Systeme-de-design`. Les captures du pilote ont �
 - La croix d’un message reste utilisable quand une fenêtre est ouverte.
 - `AmountBox` est prêt mais ne sera visible qu’avec les tâches U2 à U5 ; `Notice` sert déjà dans la fiche zone. L’état vide de la liste des commandes et les alertes de stock seront repris en U4.
 
+## Tournée du livreur et atelier (U2)
+
+Références : `08-Atelier-du-jour` et `09-Tournees-et-caisse/B5-Tournee`. Les captures du pilote ont été relues à 390 et 834 px.
+
+- Le pilote couvre : la feuille de remise (Échap rend le focus), « Non remis », la remise hors ligne envoyée une seule fois, « Annuler » après « Prêt » (barre à l’écran même page remontée), l’atelier sans réseau puis en panne du serveur (« Réessayer »), « J’ai vu » après rechargement et l’appui à côté d’une feuille.
+- Écarts gardés : le nom des fleurs n’est pas mis au pluriel (« Il manque 4 × Pivoine ») et les onglets de l’atelier gardent le style commun aux autres écrans (choix blanc, bordé et coché).
+- La zone de livraison à l’atelier est vérifiée par `orders.postgres.spec.ts`, qui demande une base PostgreSQL.
+- Reste à faire sur place : la tablette de l’atelier (dont les deux impressions) et le téléphone d’un livreur, dehors, avec une vraie coupure de réseau.
+
 ## Validation en boutique
 
 - Sur la tablette de la boutique, utiliser le compte et les données de test pour rejouer le parcours Réservation → Confirmation → Encaissement en portrait puis en paysage. Vérifier la lecture des cartes, l’accès aux boutons avec le clavier virtuel affiché et le retour à l’étape précédente.
