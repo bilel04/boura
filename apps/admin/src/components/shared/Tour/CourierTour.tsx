@@ -39,6 +39,8 @@ const referenceOf = (stop: CourierStop) => stop.orderNumber.split("-").at(-1)!;
 const slotLabel = (stop: CourierStop) =>
   !stop.slotStart ? "Heure libre"
   : stop.slotEnd ? formatHours(stop.slotStart, stop.slotEnd) : formatHour(stop.slotStart);
+const groupLabel = (stop: CourierStop) =>
+  `${heading.format(new Date(`${stop.date}T12:00:00Z`))} · ${slotLabel(stop)}`;
 const isOpen = (stop: CourierStop) =>
   !stop.cancelled && (stop.status === "ASSIGNED" || stop.status === "OUT");
 
@@ -248,6 +250,8 @@ function Tour({ userId }: { readonly userId: string }) {
   // La livraison en cours est ouverte ; à défaut, la prochaine
   const current = stops.find((stop) => isOpen(stop) && stop.status === "OUT") ?? stops.find(isOpen);
   const opened = stops.find((stop) => stop.id === (form?.stop ?? chosen) && isOpen(stop))?.id ?? current?.id;
+  // L’en-tête annonce la livraison en cours si elle est d’aujourd’hui ; sinon il garde la date du jour
+  const headerGroup = current && current.date === tour.data?.date ? groupLabel(current) : undefined;
   // La feuille suit l'arrêt : une mise à jour ne la ferme pas, une annulation si
   const filling = stops.find((stop) => stop.id === form?.stop && stop.status === "OUT" && !stop.cancelled);
   // L'argent reçu et pas encore envoyé est aussi dans la poche du livreur
@@ -262,7 +266,7 @@ function Tour({ userId }: { readonly userId: string }) {
 
   return (
     <>
-      <Header title="Ma tournée" actions={queue.offline && (
+      <Header title="Ma tournée" subtitle={headerGroup} actions={queue.offline && (
         <span role="status"><Badge tone="ochre" icon={WifiOff}>Hors ligne</Badge></span>
       )} />
       <main className="mx-auto max-w-xl space-y-4 p-4 text-base">
@@ -289,14 +293,14 @@ function Tour({ userId }: { readonly userId: string }) {
         {tour.data && !tour.isError && !stops.length && <p>Aucune livraison pour aujourd’hui.</p>}
 
         {stops.map((stop, index) => {
-          const day = `${heading.format(new Date(`${stop.date}T12:00:00Z`))} · ${slotLabel(stop)}`;
           const previous = stops[index - 1];
           const startsGroup = !previous || previous.date !== stop.date || previous.slotStart !== stop.slotStart;
           const rank = stops.slice(0, index + 1).filter((item) => item.date === stop.date && item.slotStart === stop.slotStart).length;
           const status = statusOf(stop);
           return (
             <div key={stop.id} className="space-y-2">
-              {startsGroup && <h2 className="font-semibold first-letter:uppercase">{day}</h2>}
+              {/* Le premier titre ne répète pas l’en-tête */}
+              {startsGroup && <h2 className={cn("font-semibold first-letter:uppercase", index === 0 && groupLabel(stop) === headerGroup && "sr-only")}>{groupLabel(stop)}</h2>}
               <article aria-label={`Arrêt ${referenceOf(stop)}`}
                 className={cn("space-y-3 rounded-2xl border bg-card p-4", stop.id === opened && "border-primary", stop.cancelled && "border-destructive")}>
                 <div className="flex flex-wrap items-center justify-between gap-2">

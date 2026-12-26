@@ -21,6 +21,7 @@ import { useEffect, useRef, useState } from "react";
 import { NotificationDetail } from "./NotificationDetailModal";
 import { NotificationItem } from "./NotificationItem";
 import { describeNotification } from "./notification-helpers";
+import { NotificationIcon } from "./NotificationIcon";
 
 interface Props {
   adminId: string;
@@ -114,12 +115,7 @@ export function NotificationPanel({ adminId, open, unread, onClose }: Props) {
               tabIndex={-1}
               className="flex items-center gap-2 break-words font-heading text-xl text-primary"
             >
-              {detail && (
-                <detail.Icon
-                  aria-hidden
-                  className={`size-5 shrink-0 ${detail.color}`}
-                />
-              )}
+              {detail && <NotificationIcon tone={detail.tone} icon={detail.Icon} />}
               {detail?.title ?? "Notifications"}
             </DialogTitle>
             <DialogDescription>

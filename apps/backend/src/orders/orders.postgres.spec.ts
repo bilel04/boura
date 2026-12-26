@@ -929,6 +929,22 @@ postgres('Confirmation sur PostgreSQL', () => {
     expect(await db.manager.countBy(OrderPayment, { orderId: draft.id })).toBe(1);
   });
 
+  it('un motif de remise vidé à la confirmation ne reste pas sur la commande', async () => {
+    const { product } = await pendingSale(5);
+    const draft = await entry.createDraft({
+      customerName: 'Motif', customerPhone: '20000000', deliveryDate: '2026-12-15',
+      deliveryType: DeliveryType.MAGASIN, orderSource: OrderSource.PHONE,
+    }, randomUUID());
+    await db.manager.update(Order, draft.id, { discountNotes: 'Ancien motif' });
+    const confirmed = await entry.confirmDraftWithItems(draft.id, {
+      items: [{ productType: ProductType.CUSTOM, bouquetName: 'Composition', quantity: 1, unitPrice: 9,
+        customComposition: [{ productId: product.id, productName: product.name, quantity: 1, unitPrice: 5 }] }],
+      discountAmount: 1, discountNotes: '',
+      paymentAmount: 0, paymentStatus: PaymentStatus.PENDING,
+    });
+    expect(confirmed).toMatchObject({ finalAmount: 8, discountNotes: '' });
+  });
+
   const zone = async () => db.manager.save(DeliveryZone, { name: `Zone ${randomUUID()}`, price: 7.5 });
 
   it('ajoute les frais de la zone à la commande en ligne, à la réservation et à la vente', async () => {

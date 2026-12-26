@@ -38,6 +38,10 @@ export const addDaysTo = (date: string, days: number) =>
 export const formatShortDay = (date: string) => shortDay.format(new Date(date));
 
 export const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+export const uncapitalize = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
+
+/** « Amira Ben Salah » → « AB ». */
+export const initialsOf = (name: string) => name.split(" ").map((part) => part[0]).join("").toUpperCase().slice(0, 2);
 
 const dayMonth = new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", day: "numeric", month: "short" });
 const hourInTunis = new Intl.DateTimeFormat("fr-FR", { timeZone: "Africa/Tunis", hour: "2-digit", minute: "2-digit" });

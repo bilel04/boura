@@ -432,7 +432,7 @@ export class OrderEntryService {
         totalAmount,
         finalAmount: finalCents / 100,
         discountAmount,
-        ...(discountAmount > 0 && dto.discountNotes && { discountNotes: dto.discountNotes.trim() }),
+        ...(discountAmount > 0 && dto.discountNotes !== undefined && { discountNotes: dto.discountNotes.trim() }),
         paymentStatus,
       });
 

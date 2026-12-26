@@ -9,7 +9,7 @@ import { SHOP_LABELS, ShopSelect } from "@/components/shared/ShopSelect";
 import { Badge, type Tone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { formatDayMonth, formatPrice, formatSeen, shopToday } from "@/lib/format";
+import { formatDayMonth, formatPrice, formatSeen, initialsOf, shopToday } from "@/lib/format";
 import { useCurrentUser, type CurrentUser } from "@/lib/session";
 import { teamService } from "@/services/team";
 import { toursService } from "@/services/tours";
@@ -288,11 +288,16 @@ export function TeamPanel() {
             <ul aria-label="Comptes" className="grid gap-3 lg:hidden">
               {sorted.map((user) => (
                 <li key={user.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4">
-                  <div className="min-w-0 space-y-1 text-sm">
-                    <p className="break-words font-semibold">{nameOf(user)}</p>
-                    <p className="text-muted-foreground">{roleOf(user)} · {access(user).until}</p>
-                    <p className="text-muted-foreground">Dernière connexion : {lastSeen(user)}</p>
-                    <StateBadge user={user} />
+                  <div className="flex min-w-0 items-start gap-3">
+                    <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-rose text-sm font-semibold text-primary">
+                      {initialsOf(user.name)}
+                    </span>
+                    <div className="min-w-0 space-y-1 text-sm">
+                      <p className="break-words font-semibold">{nameOf(user)}</p>
+                      <p className="text-muted-foreground">{roleOf(user)} · {access(user).until}</p>
+                      <p className="text-muted-foreground">Dernière connexion : {lastSeen(user)}</p>
+                      <StateBadge user={user} />
+                    </div>
                   </div>
                   {openAccount(user)}
                 </li>

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { formatDeliveryDay, formatMoment, formatSeen } from "./format";
+import { formatDeliveryDay, formatMoment, formatSeen, initialsOf, uncapitalize } from "./format";
 
 afterEach(() => vi.useRealTimers());
 
@@ -26,5 +26,18 @@ describe("dates des listes", () => {
     // 23 h à Tunis : encore le 15
     expect(formatSeen("2026-12-15T22:00:00Z", "2026-12-23")).toBe("15 déc. 23 h");
     expect(formatSeen("2025-12-15T17:05:00Z", "2026-12-23")).toBe("15 déc. 2025 18 h 05");
+  });
+});
+
+describe("initialsOf", () => {
+  it("garde au plus deux initiales", () => {
+    expect(initialsOf("Amira Ben Salah")).toBe("AB");
+    expect(initialsOf("sami")).toBe("S");
+  });
+});
+
+describe("uncapitalize", () => {
+  it("ne touche que la première lettre", () => {
+    expect(uncapitalize("Demain, 5 déc.")).toBe("demain, 5 déc.");
   });
 });

@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { FormSheet } from "@/components/shared/FormSheet";
+import { Segmented } from "@/components/shared/Segmented";
 import {
   Form,
   FormControl,
@@ -15,13 +16,6 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
@@ -159,54 +153,39 @@ export function CreateInventoryDrawer({
             )}
           />
 
-          <div className="grid grid-cols-2 gap-3">
-            <FormField
-              control={form.control}
-              name="price"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Prix unitaire (TND)</FormLabel>
-                  <FormControl>
-                    <Input
-                      className="min-h-11 border-herbier-field"
-                      type="number"
-                      min={0}
-                      step={0.01}
-                      placeholder="0.00"
-                      {...field}
-                      onChange={(event) => field.onChange(event.target.value === "" ? 0 : Number(event.target.value))}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+          <FormField
+            control={form.control}
+            name="price"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Prix unitaire (TND)</FormLabel>
+                <FormControl>
+                  <Input
+                    className="min-h-11 border-herbier-field"
+                    type="number"
+                    min={0}
+                    step={0.01}
+                    placeholder="0.00"
+                    {...field}
+                    onChange={(event) => field.onChange(event.target.value === "" ? 0 : Number(event.target.value))}
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
 
-            <FormField
-              control={form.control}
-              name="unit"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Unité</FormLabel>
-                  <Select onValueChange={field.onChange} value={field.value}>
-                    <FormControl>
-                      <SelectTrigger className="min-h-11 w-full border-herbier-field">
-                        <SelectValue placeholder="Unité" />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      {units.map((unit) => (
-                        <SelectItem key={unit} value={unit}>
-                          {inventoryUnitLabel(unit)}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-          </div>
+          <FormField
+            control={form.control}
+            name="unit"
+            render={({ field }) => (
+              <FormItem>
+                <p className="text-sm font-medium">Unité</p>
+                <Segmented label="Unité" options={units.map((unit) => [unit, inventoryUnitLabel(unit)] as const)} value={field.value} onChange={field.onChange} />
+                <FormMessage />
+              </FormItem>
+            )}
+          />
 
           {unitsQuery.isError && (
             <div role="alert" className="flex items-center justify-between gap-3 text-sm text-destructive">

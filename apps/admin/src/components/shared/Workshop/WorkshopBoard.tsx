@@ -224,7 +224,7 @@ export function WorkshopBoard() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-      {job && <PrintArea job={job} onDone={printed} />}
+      {job && <PrintArea job={job} shop={shop} onDone={printed} />}
     </>
   );
 }

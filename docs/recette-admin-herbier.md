@@ -118,6 +118,16 @@ Suite à la comparaison écran par écran faite après U5. Les captures du pilot
 - La confirmation d’une pré-commande reprend le fil d’étapes et les boutons de la vente sur place ; son titre et celui des Réglages sont dans l’en-tête.
 - Reste à essayer sur les appareils : la lisibilité des messages en haut d’un téléphone et le choix des jours dans la semaine type.
 
+## Finitions après comparaison
+
+- « Ma tournée » : le titre annonce le créneau de la livraison en cours. Une fois la tournée finie, ou si l'arrêt en cours date de la veille, il n'affiche que la date du jour.
+- Fiche imprimée : numéro et heure limite en grand, puis la date et la boutique du retrait ou la zone de livraison.
+- Commandes sur téléphone : date de création, puis « retrait » ou « livraison » et son jour.
+- Notifications : le même rond de couleur dans la liste, le détail et l'alerte. Équipe sur téléphone : initiales dans un rond rose.
+- Nouveau produit : l'unité se choisit en pastilles.
+- Confirmation d'une pré-commande : un motif de remise effacé est bien effacé (**API à déployer**).
+- « Passer cette étape » n'est pas ajouté au nouveau bouquet : « Créer sans composition » existe déjà.
+
 ## Validation en boutique
 
 - Sur la tablette de la boutique, utiliser le compte et les données de test pour rejouer le parcours Réservation → Confirmation → Encaissement en portrait puis en paysage. Vérifier la lecture des cartes, l’accès aux boutons avec le clavier virtuel affiché et le retour à l’étape précédente.

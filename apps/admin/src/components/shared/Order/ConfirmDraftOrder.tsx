@@ -220,7 +220,8 @@ function Confirmation({
               ? "PARTIAL"
               : "PENDING",
         discountAmount: discountAmount / 100,
-        discountNotes: discountAmount > 0 ? discountNotes.trim() || undefined : undefined,
+        // Un motif vidé part vide : sinon l’API garderait celui de la pré-commande
+        discountNotes: discountAmount > 0 ? discountNotes.trim() : undefined,
         overbook: overbook || undefined,
         paymentNotes: payment > 0 ? notes.trim() || undefined : undefined,
       });
