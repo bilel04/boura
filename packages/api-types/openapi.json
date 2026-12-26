@@ -8184,6 +8184,10 @@
             "type": "number",
             "minimum": 0
           },
+          "discountNotes": {
+            "type": "string",
+            "maxLength": 500
+          },
           "paymentNotes": {
             "type": "string"
           },
@@ -8323,6 +8327,10 @@
           "discountAmount": {
             "type": "number",
             "minimum": 0
+          },
+          "discountNotes": {
+            "type": "string",
+            "maxLength": 500
           },
           "paymentNotes": {
             "type": "string"

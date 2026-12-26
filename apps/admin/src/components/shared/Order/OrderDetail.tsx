@@ -1,0 +1,251 @@
+"use client";
+
+import { Fold } from "@/components/shared/Fold";
+import { Header } from "@/components/shared/Header/Header";
+import { EmptyState, ListError } from "@/components/shared/LoadState";
+import { SHOP_LABELS } from "@/components/shared/ShopSelect";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ApiError } from "@/lib/api/axios";
+import { ORDER_STATUS_CONFIG } from "@/lib/order-status.config";
+import { formatDate, formatPrice } from "@/lib/format";
+import { useOrder } from "@/queries/orders";
+import type { Order } from "@/types";
+import { format } from "date-fns";
+import { fr } from "date-fns/locale";
+import { Gift, Package, SearchX } from "lucide-react";
+import Link from "next/link";
+import { useState } from "react";
+import { CancelOrder } from "./CancelOrder";
+import { CustomerMessage } from "./CustomerMessage";
+import { MoveOrder } from "./MoveOrder";
+import { OrderNow } from "./OrderNow";
+import { OrderPaymentsPanel } from "./OrderPaymentsPanel";
+import { OrderStatusActions } from "./OrderStatusActions";
+import { OrderStatusTimeline } from "./OrderStatusTimeline";
+import { awaitsMandate, OrderTransfers } from "./OrderTransfers";
+import { WorkshopNote } from "./WorkshopNote";
+
+interface OrderDetailProps {
+  readonly orderId: string;
+  /** Message WhatsApp à proposer à l'ouverture, après une réservation. */
+  readonly initialMessage?: string;
+}
+
+/** La fin de la référence : ce que l'équipe dit à voix haute. */
+const shortReference = (order: Order) => order.orderNumber.split("-").pop();
+
+export function OrderDetail({ orderId, initialMessage }: OrderDetailProps) {
+  const [message, setMessage] = useState<string | null>(initialMessage ?? null);
+  const { data: order, isLoading, isError, error, refetch } = useOrder(orderId);
+
+  function closeMessage() {
+    setMessage(null);
+    // Un rechargement ne rouvre pas le dialogue
+    if (initialMessage) window.history.replaceState(window.history.state, "", `/orders/${orderId}`);
+  }
+
+  if (isLoading)
+    return (
+      <>
+        <Header title="Commande" backHref="/orders" />
+        <main className="bg-herbier-canvas px-4 pt-2 sm:px-6">
+          <OrderDetailSkeleton />
+        </main>
+      </>
+    );
+
+  if (isError || !order) {
+    const is404 = error instanceof ApiError && error.statusCode === 404;
+    return (
+      <>
+        <Header title="Commande" backHref="/orders" />
+        <main className="bg-herbier-canvas px-4 py-6 sm:px-6">
+          {is404 ? (
+            <EmptyState title="Commande introuvable" text="Elle n’existe pas ou le lien est faux." icon={SearchX}>
+              <Button asChild variant="outline">
+                <Link href="/orders">Voir les commandes</Link>
+              </Button>
+            </EmptyState>
+          ) : (
+            <ListError title="Impossible de charger la commande" onRetry={() => void refetch()} />
+          )}
+        </main>
+      </>
+    );
+  }
+
+  const isDraft = order.status === "DRAFT";
+  const mandate = awaitsMandate(order);
+  const closed = ["DELIVERED", "CANCELLED"].includes(order.status);
+
+  return (
+    <>
+      <Header
+        title={`Commande n° ${shortReference(order)}`}
+        subtitle={`${order.orderNumber} · ${order.customerName}`}
+        backHref="/orders"
+      />
+      {/* La carte argent longe toute la colonne ; sur mobile elle suit la carte « maintenant » */}
+      <main className="grid min-w-0 gap-3 bg-herbier-canvas px-4 pt-2 pb-6 sm:px-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:grid-rows-[repeat(5,auto)_1fr] lg:gap-x-4">
+        <section
+          aria-label="Suivi de commande"
+          className="min-w-0 rounded-2xl border border-primary bg-card p-4 lg:col-start-1"
+        >
+          <OrderNow order={order} />
+          {/* Un mandat attendu monte sous le créneau : c'est l'action à faire */}
+          {mandate && <OrderTransfers order={order} />}
+          <OrderStatusActions key={order.id} order={order}>
+            {!isDraft && !closed && (
+              <MoveOrder key={`${order.id}-${order.slotId}-${order.deliveryDate}`} order={order}
+                onMoved={() => setMessage("MOVED")} />
+            )}
+          </OrderStatusActions>
+          {!mandate && <OrderTransfers order={order} />}
+          <CustomerMessage order={order} open={message} onOpen={() => setMessage("")} onClose={closeMessage} />
+        </section>
+
+        <div className="min-w-0 self-start lg:col-start-2 lg:row-span-6 lg:row-start-1">
+          <OrderPaymentsPanel order={order} />
+        </div>
+
+        {order.isGift && <GiftCard order={order} />}
+
+        <section aria-label="Client et livraison" className="min-w-0 self-start lg:col-start-1">
+          <Fold title="Livraison et client" summary={order.deliveryAddress || `Préparée à ${SHOP_LABELS[order.shop]}`}>
+            <Delivery order={order} closed={closed} />
+          </Fold>
+        </section>
+
+        <section aria-label="Articles" className="min-w-0 self-start lg:col-start-1">
+          <Articles order={order} />
+        </section>
+
+        {!isDraft && (
+          <section aria-label="Historique de la commande" className="min-w-0 self-start lg:col-start-1">
+            <Fold title="Suivi" summary={<LastStep order={order} />} defaultOpen={false}>
+              <OrderStatusTimeline order={order} />
+            </Fold>
+          </section>
+        )}
+
+        <CancelOrder key={order.id} order={order} />
+      </main>
+    </>
+  );
+}
+
+function LastStep({ order }: { readonly order: Order }) {
+  const event = order.statusHistory?.findLast((entry) => entry.status === order.status);
+  if (!event) return ORDER_STATUS_CONFIG[order.status].label;
+  return `${ORDER_STATUS_CONFIG[order.status].label} le ${formatDate(event.changedAt, "d MMM · HH:mm")}`;
+}
+
+function GiftCard({ order }: { readonly order: Order }) {
+  return (
+    <section aria-label="Cadeau" className="min-w-0 space-y-1 self-start rounded-2xl bg-rose-soft p-4 text-sm lg:col-start-1">
+      <h2 className="flex items-center gap-2 font-heading text-lg text-mauve">
+        <Gift aria-hidden className="size-5" />
+        Cadeau
+      </h2>
+      {(order.recipientName || order.recipientPhone) && (
+        <p className="font-semibold break-words">
+          {order.recipientName && `Pour ${order.recipientName}`}
+          {order.recipientName && order.recipientPhone && " · "}
+          {order.recipientPhone && (
+            <a className="underline" href={`tel:${order.recipientPhone}`}>{order.recipientPhone}</a>
+          )}
+        </p>
+      )}
+      {order.cardMessage && (
+        <p className="font-heading text-base break-words whitespace-pre-wrap italic">« {order.cardMessage} »</p>
+      )}
+      {order.cardAnonymous && <p className="font-semibold text-destructive">Ne pas dire qui offre</p>}
+    </section>
+  );
+}
+
+function Delivery({ order, closed }: { readonly order: Order; readonly closed: boolean }) {
+  return (
+    <div className="space-y-1.5 text-sm">
+      <p className="font-semibold break-words">{order.customerName}</p>
+      {order.customerPhone && <p>{order.customerPhone}</p>}
+      {order.customerEmail && <p className="break-all text-muted-foreground">{order.customerEmail}</p>}
+      <p className="pt-2 font-semibold">
+        {order.deliveryType === "MAGASIN" ? "Retrait en magasin" : "Livraison à domicile"}
+      </p>
+      {order.deliveryAddress && <p className="break-words">{order.deliveryAddress}</p>}
+      {order.deliveryZone && <p className="break-words">{order.deliveryZone}</p>}
+      <p>Préparée à {SHOP_LABELS[order.shop]}</p>
+      {order.deliveryDate && (
+        <p>
+          {format(new Date(order.deliveryDate), "d MMMM yyyy", { locale: fr })}
+          {order.slotStart && order.slotEnd
+            ? `, de ${order.slotStart} à ${order.slotEnd}`
+            : order.deliveryTime && ` à ${order.deliveryTime}`}
+        </p>
+      )}
+      {order.deliveryNotes && <p className="break-words text-muted-foreground">Note : {order.deliveryNotes}</p>}
+      {order.notes && <p className="break-words text-muted-foreground">Note interne : {order.notes}</p>}
+      {!closed && <WorkshopNote key={`${order.id}-${order.workshopNote ?? ""}`} order={order} />}
+    </div>
+  );
+}
+
+function Articles({ order }: { readonly order: Order }) {
+  const count = order.items?.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
+  const total = `${formatPrice(order.totalAmount)}${order.deliveryPrice ? " avec livraison" : ""}`;
+  return (
+    <Fold title="Articles" summary={`${count} article${count > 1 ? "s" : ""} · ${total}`}>
+      {order.items?.length ? (
+        <>
+          <ul className="divide-y">
+            {order.items.map((item) => (
+              <li key={item.id} className="flex flex-wrap items-center gap-2.5 py-3">
+                {item.bouquetImage ? (
+                  <img src={item.bouquetImage} alt="" className="hidden size-11 shrink-0 rounded-xl object-cover sm:block" />
+                ) : (
+                  <div className="hidden size-11 shrink-0 place-items-center rounded-t-full rounded-b-lg bg-[var(--secondary-container)] text-primary sm:grid">
+                    <Package aria-hidden className="size-5" />
+                  </div>
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold break-words">{item.bouquetName}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {item.quantity} × {formatPrice(item.unitPrice)}
+                  </p>
+                </div>
+                <strong className="text-sm tabular-nums">{formatPrice(item.subtotal)}</strong>
+              </li>
+            ))}
+          </ul>
+          {Boolean(order.deliveryPrice) && (
+            <div className="flex justify-between gap-2 border-t py-2 text-sm">
+              <span>Livraison</span>
+              <span className="tabular-nums">{formatPrice(order.deliveryPrice ?? 0)}</span>
+            </div>
+          )}
+          <div className="flex justify-between gap-2 border-t pt-3">
+            <span className="font-heading text-lg">Total</span>
+            <strong className="tabular-nums">{formatPrice(order.totalAmount)}</strong>
+          </div>
+        </>
+      ) : (
+        <p className="text-center text-sm text-muted-foreground">Aucun article sélectionné</p>
+      )}
+    </Fold>
+  );
+}
+
+function OrderDetailSkeleton() {
+  return (
+    <div role="status" aria-label="Chargement de la commande" className="grid gap-3 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <div className="space-y-3">
+        <Skeleton className="h-48 rounded-2xl" />
+        <Skeleton className="h-24 rounded-2xl" />
+        <Skeleton className="h-24 rounded-2xl" />
+      </div>
+      <Skeleton className="h-64 rounded-2xl" />
+    </div>
+  );
+}

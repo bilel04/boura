@@ -1,10 +1,13 @@
 "use client";
 
+import { Notice } from "@/components/shared/Notice";
 import { ShopSelect } from "@/components/shared/ShopSelect";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatPrice } from "@/lib/format";
 import { useHandleTransfer, useOrderTransfers } from "@/queries/payments";
 import type { Order, Shop, Transfer } from "@/types";
+import { Check, Clock, Copy, X } from "lucide-react";
 import { useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { toast } from "sonner";
@@ -17,7 +20,20 @@ const CHOICES = {
   MONEY_TRANSFER: "Mandat Western Union ou MoneyGram",
 };
 const SERVICES = { WESTERN_UNION: "Western Union", MONEYGRAM: "MoneyGram" };
-const STATUSES = { DECLARED: "À retirer", COLLECTED: "Retiré", REJECTED: "Refusé" };
+const STATUSES = {
+  DECLARED: { label: "À retirer", tone: "ochre", icon: Clock },
+  COLLECTED: { label: "Retiré", tone: "teal", icon: Check },
+  REJECTED: { label: "Refusé", tone: "red", icon: X },
+} as const;
+
+async function copyReference(reference: string) {
+  try {
+    await navigator.clipboard.writeText(reference);
+    toast.success("Référence copiée");
+  } catch {
+    toast.error("Copie impossible : sélectionnez la référence à la main");
+  }
+}
 const field = "min-h-11 w-full min-w-0 rounded-lg border border-input bg-card px-3";
 
 const shopTime = new Intl.DateTimeFormat("fr-TN", {
@@ -30,7 +46,8 @@ export function OrderTransfers({ order }: { readonly order: Order }) {
 
   return (
     <div className="mt-3 space-y-3 border-t pt-3 text-sm">
-      <p className="font-medium">{CHOICES[order.paymentChoice]}</p>
+      {/* Un mandat saisi porte déjà son titre */}
+      {!transfers.data?.length && <p className="font-medium">{CHOICES[order.paymentChoice]}</p>}
       {order.status === "AWAITING_PAYMENT" && order.paymentDueAt && (
         <p>À payer avant le {shopTime.format(new Date(order.paymentDueAt))}.</p>
       )}
@@ -89,12 +106,25 @@ function TransferRow({ order, transfer }: { readonly order: Order; readonly tran
 
   return (
     <li className="space-y-2 rounded-lg border p-3">
-      <p className="font-medium">
-        {SERVICES[transfer.service]} · {STATUSES[transfer.status]}
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="font-heading text-lg text-primary">Mandat {SERVICES[transfer.service]}</p>
+        <Badge tone={STATUSES[transfer.status].tone} icon={STATUSES[transfer.status].icon} size="sm">
+          {STATUSES[transfer.status].label}
+        </Badge>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p>
+          <span className="block text-xs font-semibold text-muted-foreground uppercase">Référence</span>
+          <span className="font-mono text-xl font-bold break-all select-all">{transfer.reference ?? "Effacée"}</span>
+        </p>
+        {transfer.reference && (
+          <Button type="button" variant="outline" onClick={() => void copyReference(transfer.reference!)}>
+            <Copy aria-hidden />
+            Copier
+          </Button>
+        )}
+      </div>
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
-        <dt className="text-muted-foreground">Référence</dt>
-        <dd className="select-all break-all font-mono font-semibold">{transfer.reference ?? "Effacée"}</dd>
         <dt className="text-muted-foreground">Expéditeur</dt>
         <dd className="break-words">
           {[transfer.senderName, transfer.country].filter(Boolean).join(" · ") || "Effacé"}
@@ -148,7 +178,12 @@ function TransferRow({ order, transfer }: { readonly order: Order; readonly tran
               onChange={(event) => setAmount(event.target.value)} />
           </label>
           <ShopSelect label="Caisse qui encaisse" value={shop} onChange={setShop} />
-          {cents > 0 && <p role="status">{effectOf(order.status, cents, Math.round(due * 100))}</p>}
+          {/* Trop perçu ou somme insuffisante : en ocre ; le compte juste : en sarcelle */}
+          {cents > 0 && (
+            <Notice tone={order.status !== "CANCELLED" && cents === Math.round(due * 100) ? "teal" : "ochre"}>
+              {effectOf(order.status, cents, Math.round(due * 100))}
+            </Notice>
+          )}
           {handle.isError && <p role="alert" className="text-destructive">{handle.error.message}</p>}
         </PaymentSheet>
       )}

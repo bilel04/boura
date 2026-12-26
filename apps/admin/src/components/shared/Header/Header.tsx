@@ -46,9 +46,11 @@ interface HeaderProps {
   actions?: ReactNode;
   backHref?: string;
   date?: string;
+  /** À la place de la date, sous le titre. */
+  subtitle?: string;
 }
 
-export function Header({ title, actions, backHref, date }: HeaderProps) {
+export function Header({ title, actions, backHref, date, subtitle }: HeaderProps) {
   const pathname = usePathname();
   const { data: user } = useCurrentUser();
   const { isOpen, toggle } = useSidebar();
@@ -94,10 +96,10 @@ export function Header({ title, actions, backHref, date }: HeaderProps) {
                 {title}
               </h1>
               <p
-                className="text-xs text-muted-foreground first-letter:uppercase sm:text-sm"
+                className="text-xs break-words text-muted-foreground first-letter:uppercase sm:text-sm"
                 suppressHydrationWarning
               >
-                {today}
+                {subtitle ?? today}
               </p>
             </div>
           )}

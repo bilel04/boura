@@ -1,5 +1,6 @@
 "use client";
 
+import { AmountBox } from "@/components/shared/AmountBox";
 import { ShopSelect } from "@/components/shared/ShopSelect";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -92,12 +93,12 @@ export function CancelOrder({ order }: { readonly order: Order }) {
   }
 
   return (
-    <div className="lg:col-span-2">
+    <div className="self-start lg:col-start-1">
       <Button
         ref={trigger}
         type="button"
-        variant="destructiveOutline"
-        className="min-h-11 w-full rounded-full sm:w-auto"
+        variant="link"
+        className="px-0 text-destructive"
         onClick={() => setOpen(true)}
       >
         Annuler la commande
@@ -118,9 +119,10 @@ export function CancelOrder({ order }: { readonly order: Order }) {
                 ))}
               </fieldset>
             )}
+            {owed > 0 && <AmountBox tone="due" label="Déjà encaissé" amount={amount} />}
             {owed > 0 && (
               <fieldset className="grid gap-2 text-sm" disabled={mutation.isPending}>
-                <legend className="mb-1 font-medium">Déjà encaissé : {amount}. Que devient l’argent ?</legend>
+                <legend className="mb-1 font-medium">Que devient l’argent ?</legend>
                 {MONEY.map(([value, label, hint]) => (
                   <label key={value} className="flex min-h-11 items-start gap-2 rounded-lg border bg-card p-3">
                     <input type="radio" name="refundChoice" value={value} className="mt-1" aria-label={label} checked={choice === value} onChange={() => { setChoice(value); setError(""); }} />
@@ -138,7 +140,8 @@ export function CancelOrder({ order }: { readonly order: Order }) {
             )}
             <label className="grid gap-1.5 text-sm font-medium">
               Motif
-              <input
+              <textarea
+                rows={3}
                 className={field}
                 maxLength={500}
                 value={reason}

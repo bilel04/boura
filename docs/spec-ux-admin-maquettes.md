@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Statut** | Validée — U1 fusionnée ; U2 développée (`feat/admin-tournee-atelier`) |
+| **Statut** | Validée — U1 et U2 fusionnées ; U3 développée (`feat/admin-fiche-commande`) |
 | **Objectif** | Appliquer partout la charte des maquettes et corriger les écarts qui gênent le travail quotidien |
 | **Périmètre** | `apps/admin` ; petits ajouts dans `apps/backend` et `packages/api-types` (U2, U3, U5) |
 | **Source** | Comparaison des [maquettes](design/boura-maquettes) avec le code, le 25 décembre 2026 |
@@ -238,7 +238,8 @@ Aujourd'hui, le même pourcentage donne deux résultats :
 2. L'API refuse une remise supérieure aux articles, dans les trois opérations ([order-amounts.ts](../apps/backend/src/orders/order-amounts.ts)). Aujourd'hui, la confirmation d'une réservation accepte une remise trop grande et met le total à zéro sans prévenir : elle doit la refuser.
 3. Le libellé devient « Remise sur les articles » partout.
 4. Ajouter un champ « Motif » aux deux écrans qui n'en ont pas, et `discountNotes` à leurs deux DTO. Le motif s'affiche déjà dans la fiche.
-5. Les commandes existantes gardent leur montant. La remise liée à un encaissement ne change pas.
+5. Les commandes existantes gardent leur montant.
+6. La remise liée à un encaissement suit la même règle : elle porte sur les articles et ne touche pas la livraison. Le plafond d'une remise de commande tient compte de celles déjà accordées à l'encaissement.
 
 #### Commande sur place
 

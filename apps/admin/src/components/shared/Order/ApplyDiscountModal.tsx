@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
+import { DISCOUNT_BEYOND_ITEMS, discountCents } from "@/lib/discount";
 import { formatPrice } from "@/lib/format";
 import { useApplyDiscount } from "@/queries/payments";
 import type { Order } from "@/types";
@@ -38,12 +39,12 @@ export function ApplyDiscountModal({
     (order.finalAmount + order.discountAmount) * 100,
   );
   const paid = Math.round(order.paidAmount * 100);
-  const discount =
-    unit === "%"
-      ? Math.round((items * Number(value)) / 100)
-      : Math.round(Number(value) * 100);
+  const discount = discountCents(unit, value, items);
   const exceedsBalance = discount > Math.max(0, base - paid);
-  const exceedsItems = discount > items;
+  // La base a déjà perdu les remises accordées à l'encaissement : la livraison reste due
+  const delivery = Math.round((order.deliveryPrice ?? 0) * 100);
+  const atPayment = Math.max(0, items + delivery - base);
+  const exceedsItems = discount > Math.max(0, base - delivery);
   const finalAmount = Math.max(0, base - discount);
   const inputClass =
     "min-h-11 w-full rounded-lg border border-input bg-card px-3 py-2";
@@ -159,7 +160,9 @@ export function ApplyDiscountModal({
           {exceedsBalance
             ? "La remise dépasse le reste à payer."
             : exceedsItems
-              ? "La remise dépasse le montant des articles."
+              ? atPayment > 0
+                ? `La remise dépasse les articles : ${formatPrice(atPayment / 100)} déjà remis à l’encaissement.`
+                : DISCOUNT_BEYOND_ITEMS
               : error}
         </p>
       )}

@@ -368,6 +368,7 @@ postgres('Confirmation sur PostgreSQL', () => {
         ],
       }],
       discountAmount: 5,
+      discountNotes: 'Cliente fidèle',
       paymentAmount: 10,
       paymentStatus: PaymentStatus.PARTIAL,
       paymentMethod: PaymentMethod.CARD,
@@ -387,6 +388,7 @@ postgres('Confirmation sur PostgreSQL', () => {
       { status: OrderStatus.CONFIRMED, changedAt: expect.any(String), by: expect.any(String) },
     ]);
     expect(Number(order.finalAmount)).toBe(25);
+    expect(order.discountNotes).toBe('Cliente fidèle');
     expect(Number(order.paidAmount)).toBe(10);
     const payment = await db.manager.findOneByOrFail(OrderPayment, { orderId: order.id });
     expect(payment).toMatchObject({ paymentMethod: PaymentMethod.CARD, paymentStatus: PaymentStatus.PARTIAL });
@@ -916,9 +918,11 @@ postgres('Confirmation sur PostgreSQL', () => {
     const confirmed = await entry.confirmDraftWithItems(draft.id, {
       items: [{ productType: ProductType.CUSTOM, bouquetName: 'Composition', quantity: 1, unitPrice: 9,
         customComposition: [{ productId: product.id, productName: product.name, quantity: 1, unitPrice: 5 }] }],
+      discountAmount: 1, discountNotes: 'Geste commercial',
       paymentAmount: 0, paymentStatus: PaymentStatus.PENDING,
     });
     expect(confirmed).toMatchObject({ paidAmount: 4, depositAmount: 4, paymentStatus: PaymentStatus.PARTIAL });
+    expect(confirmed).toMatchObject({ finalAmount: 8, discountNotes: 'Geste commercial' });
     expect(await db.manager.countBy(OrderPayment, { orderId: draft.id })).toBe(1);
   });
 

@@ -77,6 +77,18 @@ Références : `08-Atelier-du-jour` et `09-Tournees-et-caisse/B5-Tournee`. Les c
 - La zone de livraison à l’atelier est vérifiée par `orders.postgres.spec.ts`, qui demande une base PostgreSQL.
 - Reste à faire sur place : la tablette de l’atelier (dont les deux impressions) et le téléphone d’un livreur, dehors, avec une vraie coupure de réseau.
 
+## Fiche commande, remises et remboursement (U3)
+
+Références : `10-Ecrans-existants-redessines`, dossiers A1, A3, A7 et A8. Les captures du pilote ont été relues à 390, 820 et 1280 px.
+
+- **Remise : le montant payé change.** Elle porte désormais sur les articles seuls, dans la fiche, la vente sur place et la confirmation. Les commandes existantes gardent leur montant. À annoncer à l’équipe avant la mise en service.
+- La remise accordée à l’encaissement suit la même règle : la livraison reste due, remises précédentes comprises.
+- « À rembourser » s’affiche aussi pour un trop-perçu sur une commande en cours ou livrée, et « Rembourser » propose cet écart.
+- Le pilote couvre : « Reste à payer » et « Encaisser » écrits une seule fois (390 et 1280 px), 10 % calculés sur les articles à la vente et à la confirmation, le motif et l’adresse envoyés, le volet « Déplacer » et « À rembourser » affiché une fois.
+- Écarts gardés : la consigne pour l’atelier reste dans « Livraison et client », à ouvrir sur mobile ; un mandat attendu garde un lien « Encaisser » pour un paiement au comptoir.
+- Le motif enregistré est vérifié par `orders.postgres.spec.ts`, qui demande une base PostgreSQL.
+- Reste à essayer contre la vraie API : une vente avec remise et motif, puis leur relecture dans la fiche ; la copie de la référence d’un mandat.
+
 ## Validation en boutique
 
 - Sur la tablette de la boutique, utiliser le compte et les données de test pour rejouer le parcours Réservation → Confirmation → Encaissement en portrait puis en paysage. Vérifier la lecture des cartes, l’accès aux boutons avec le clavier virtuel affiché et le retour à l’étape précédente.
