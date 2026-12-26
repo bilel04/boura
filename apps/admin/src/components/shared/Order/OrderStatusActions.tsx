@@ -1,5 +1,7 @@
 "use client";
 
+import { FieldError } from "@/components/shared/FieldError";
+
 import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api/axios";
 import { STATUS_TRANSITIONS } from "@/lib/order-status.config";
@@ -100,7 +102,7 @@ export function OrderStatusActions({ order, children }: {
           </label>
         </details>
       )}
-      {error && <p role="alert" className="mt-2 text-sm text-destructive">{error}</p>}
+      {error && <FieldError className="mt-2">{error}</FieldError>}
     </>
   );
 }

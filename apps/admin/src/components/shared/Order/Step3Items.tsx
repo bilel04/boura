@@ -1,5 +1,7 @@
 "use client";
 
+import { FieldError } from "@/components/shared/FieldError";
+
 import { Segmented } from "@/components/shared/Segmented";
 import type { Schemas } from "@boura/api-types";
 import { Button } from "@/components/ui/button";
@@ -8,8 +10,6 @@ import { formatPrice } from "@/lib/format";
 import { useBouquetSearch } from "@/queries/bouquets";
 import type { WalkInItemsFormValues } from "@/schemas/order.schema";
 import {
-  ChevronLeft,
-  ChevronRight,
   Loader2,
   Package,
   Search,
@@ -296,9 +296,9 @@ function SelectedItemRow({
         </Button>
       </div>
       {quantityError && (
-        <p role="alert" className="text-sm text-destructive">
+        <FieldError>
           {quantityError}
-        </p>
+        </FieldError>
       )}
     </li>
   );
@@ -448,23 +448,13 @@ export function Step3Items({
 
       {showNavigation && (
         <div className="flex items-center gap-3 pt-4 border-t border-outline-variant">
-          <button
-            type="button"
-            onClick={onBack}
-            className="btn-secondary flex min-h-11 items-center gap-1.5 rounded-full px-4 cursor-pointer"
-          >
-            <ChevronLeft className="w-4 h-4" />
+          <Button type="button" variant="neutral" onClick={onBack}>
             {backLabel}
-          </button>
+          </Button>
           <div className="flex-1" />
-          <button
-            type="button"
-            onClick={onNext}
-            className="btn-primary flex min-h-11 items-center gap-1.5 rounded-full px-6 cursor-pointer"
-          >
+          <Button type="button" onClick={onNext}>
             {nextLabel}
-            <ChevronRight className="w-4 h-4" />
-          </button>
+          </Button>
         </div>
       )}
     </div>

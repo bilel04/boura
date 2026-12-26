@@ -1,5 +1,7 @@
 "use client";
 
+import { FieldError } from "@/components/shared/FieldError";
+
 import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api/axios";
 import { changePasswordSchema } from "@/schemas/auth.schema";
@@ -89,9 +91,9 @@ export function ChangePasswordForm() {
             Mot de passe enregistré.
           </p>
           {error && (
-            <p role="alert" className="text-sm text-destructive">
+            <FieldError>
               {error}
-            </p>
+            </FieldError>
           )}
           <Button
             type="button"

@@ -1,5 +1,7 @@
 "use client";
 
+import { FieldError } from "@/components/shared/FieldError";
+
 import { Notice } from "@/components/shared/Notice";
 import { ShopSelect } from "@/components/shared/ShopSelect";
 import { chipClass } from "@/components/shared/Segmented";
@@ -155,7 +157,7 @@ export function MoveOrder({ order, onMoved }: { readonly order: Order; readonly 
           ) : (
             <Notice tone="ochre">Pas d’e-mail : prévenez-le sur WhatsApp après le déplacement.</Notice>
           )}
-          {move.isError && <p role="alert" className="text-destructive">{move.error.message}</p>}
+          {move.isError && <FieldError>{move.error.message}</FieldError>}
         </FormSheet>
       )}
     </>

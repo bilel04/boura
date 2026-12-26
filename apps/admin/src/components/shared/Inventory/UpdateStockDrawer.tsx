@@ -1,5 +1,7 @@
 "use client";
 
+import { FieldError } from "@/components/shared/FieldError";
+
 import { FormSheet } from "@/components/shared/FormSheet";
 import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api/axios";
@@ -183,11 +185,11 @@ export function UpdateStockDrawer({
             />
           </div>
           {(exceedsMax || error) && (
-            <p role="alert" className="text-destructive">
+            <FieldError>
               {exceedsMax
                 ? `Le stock maximum (${maxStock}) serait dépassé.`
                 : error}
-            </p>
+            </FieldError>
           )}
     </FormSheet>
   );

@@ -1,5 +1,7 @@
 "use client";
 
+import { FieldError } from "@/components/shared/FieldError";
+
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -452,9 +454,9 @@ function BouquetForm({ onClose, triggerRef }: Omit<Props, "open">) {
                 )}
               </fieldset>
               {error && (
-                <p role="alert" className="mt-3 text-destructive">
+                <FieldError className="mt-3">
                   {error}
-                </p>
+                </FieldError>
               )}
             </div>
             <footer className="flex shrink-0 flex-wrap justify-end gap-2 border-t bg-card px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6">

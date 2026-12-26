@@ -1,5 +1,7 @@
 "use client";
 
+import { FieldError } from "@/components/shared/FieldError";
+
 import { ShopSelect } from "@/components/shared/ShopSelect";
 import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api/axios";
@@ -156,9 +158,9 @@ function RefundDialog({
         )}
       </fieldset>
       {error && (
-        <p role="alert" className="text-destructive">
+        <FieldError>
           {error}
-        </p>
+        </FieldError>
       )}
     </FormSheet>
   );
@@ -230,8 +232,8 @@ function RefundRow({ orderId, refund }: { orderId: string; refund: Refund }) {
             />
           </label>
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" className="min-h-11 rounded-full" disabled={cancel.isPending}>
-              Confirmer
+            <Button type="submit" variant="destructive" className="min-h-11 rounded-full" disabled={cancel.isPending}>
+              Annuler l’écriture
             </Button>
             <Button
               type="button"
@@ -244,9 +246,9 @@ function RefundRow({ orderId, refund }: { orderId: string; refund: Refund }) {
             </Button>
           </div>
           {error && (
-            <p role="alert" className="text-sm text-destructive">
+            <FieldError>
               {error}
-            </p>
+            </FieldError>
           )}
         </form>
       )}
@@ -254,7 +256,7 @@ function RefundRow({ orderId, refund }: { orderId: string; refund: Refund }) {
   );
 }
 
-function CloseRefund({ orderId }: { orderId: string }) {
+function CloseRefund({ orderId, owed }: { orderId: string; owed: number }) {
   const [asking, setAsking] = useState(false);
   const [reason, setReason] = useState("");
   const [error, setError] = useState("");
@@ -298,8 +300,8 @@ function CloseRefund({ orderId }: { orderId: string }) {
         />
       </label>
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" className="min-h-11 rounded-full" disabled={close.isPending}>
-          Clore la commande
+        <Button type="submit" variant="destructiveOutline" className="h-auto min-h-11 rounded-full py-2 whitespace-normal" disabled={close.isPending}>
+          Clore sans rendre {formatPrice(owed / 100)}
         </Button>
         <Button
           type="button"
@@ -312,9 +314,9 @@ function CloseRefund({ orderId }: { orderId: string }) {
         </Button>
       </div>
       {error && (
-        <p role="alert" className="text-sm text-destructive">
+        <FieldError>
           {error}
-        </p>
+        </FieldError>
       )}
     </form>
   );
@@ -339,7 +341,7 @@ export function OrderRefunds({ order }: { readonly order: Order }) {
           Rembourser
         </Button>
       )}
-      {order.refundPending && <CloseRefund orderId={order.id} />}
+      {order.refundPending && <CloseRefund orderId={order.id} owed={owedCents(order)} />}
       {order.status !== "CANCELLED" && (order.refundedAmount ?? 0) > 0 && (
         <p className="text-sm font-medium">
           Remboursé · {formatPrice(order.refundedAmount)}

@@ -25,34 +25,11 @@ export const DEFAULT_BOUQUET_FILTERS: BouquetFilters = {
   order: 'DESC',
 };
 
-export const BOUQUET_STATUS_CONFIG: Record<
-  BouquetStatus,
-  { label: string; dotColor: string; bgColor: string; textColor: string }
-> = {
-  available: {
-    label: 'Disponible',
-    dotColor: 'bg-green-500',
-    bgColor: 'bg-green-50',
-    textColor: 'text-green-700',
-  },
-  on_order: {
-    label: 'Sur commande',
-    dotColor: 'bg-yellow-400',
-    bgColor: 'bg-yellow-50',
-    textColor: 'text-yellow-700',
-  },
-  out_of_stock: {
-    label: 'Rupture',
-    dotColor: 'bg-red-500',
-    bgColor: 'bg-red-50',
-    textColor: 'text-red-600',
-  },
-  retired: {
-    label: 'Retiré',
-    dotColor: 'bg-gray-500',
-    bgColor: 'bg-gray-100',
-    textColor: 'text-gray-700',
-  },
+export const BOUQUET_STATUS_CONFIG: Record<BouquetStatus, { label: string }> = {
+  available: { label: 'Disponible' },
+  on_order: { label: 'Sur commande' },
+  out_of_stock: { label: 'Rupture' },
+  retired: { label: 'Retiré' },
 };
 
 

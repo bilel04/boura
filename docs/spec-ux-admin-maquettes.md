@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Statut** | Validée — U1 à U4 fusionnées ; U5 développée (`feat/admin-tournees-finitions`) |
+| **Statut** | Validée — U1 à U5 fusionnées ; écarts de cohérence repris dans `feat/admin-coherence` |
 | **Objectif** | Appliquer partout la charte des maquettes et corriger les écarts qui gênent le travail quotidien |
 | **Périmètre** | `apps/admin` ; petits ajouts dans `apps/backend` et `packages/api-types` (U2, U3, U4, U5) |
 | **Source** | Comparaison des [maquettes](design/boura-maquettes) avec le code, le 25 décembre 2026 |
@@ -76,7 +76,7 @@ Maquettes : `01-Systeme-de-design/Composants-et-etats.png`, `Fondations.png`, `0
 | `--destructive`, `--error` | `#8c1d2c` |
 | `--error-container` / `--on-error-container` | `#fbe0e2` / `#8c1d2c` |
 
-- Le fond des contrôles segmentés passe du rose franc à `#f3eded`. Le rose `#f7dce3` reste réservé au choix actif et au menu.
+- Tout choix unique se présente en pastilles : blanches, et rose `#f7dce3` bordé de vert pour le choix actif, comme dans les maquettes `10-Ecrans-existants-redessines`. Une option sur plusieurs lignes est une carte, rose pâle quand elle est choisie.
 - Les champs qui utilisent `bg-background` passent sur fond blanc : le fond de page devient ivoire.
 - Retirer les `border-herbier-field` et `bg-herbier-canvas` devenus inutiles, au fil des écrans touchés.
 
@@ -140,10 +140,10 @@ Les libellés de paiement passent au masculin, dans les badges comme dans les fi
 | `EmptyState` | Celui de [LoadState.tsx](../apps/admin/src/components/shared/LoadState.tsx), avec bord pointillé en arche et icône |
 | `ListError` | Le `LoadError` de `LoadState.tsx`, **renommé** : l'écran d'erreur au chargement porte déjà ce nom. Icône ajoutée |
 | `FieldError` | Icône et message rouges ; le champ prend `aria-invalid`, `aria-describedby` et un bord rouge de 2 px |
-| `Segmented` | Choix actif avec coche, remplace les copies locales du même contrôle |
+| `Segmented` | Groupe de pastilles dont une seule est active, remplace les copies locales du même contrôle |
 | `DayNavigator` | ‹ date ›, repris de [DayView.tsx](../apps/admin/src/components/shared/Slots/DayView.tsx) |
 
-**5. Messages temporaires.** [layout.tsx](../apps/admin/src/app/layout.tsx) charge la version standard de Sonner : utiliser [ui/sonner.tsx](../apps/admin/src/components/ui/sonner.tsx), mis à la charte (fond blanc, bord et icône selon le type, bouton fermer de 44 px, en bas à droite). Vérifier qu'ils ne recouvrent pas les notifications.
+**5. Messages temporaires.** [layout.tsx](../apps/admin/src/app/layout.tsx) charge la version standard de Sonner : utiliser [ui/sonner.tsx](../apps/admin/src/components/ui/sonner.tsx), mis à la charte (fond blanc, bord et icône selon le type, bouton fermer de 44 px, en bas à droite sur ordinateur et en haut sur téléphone, où ils couvriraient les boutons d’action). Vérifier qu'ils ne recouvrent pas les notifications.
 
 **6. Ménage.** Supprimer `LowStockAlert.tsx`, `LowStockAlertSkeleton.tsx` et `KpiCard.tsx`, qu'aucun écran n'utilise.
 

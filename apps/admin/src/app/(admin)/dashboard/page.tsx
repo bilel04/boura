@@ -1,5 +1,7 @@
 "use client";
 
+import { ListError } from "@/components/shared/LoadState";
+
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { OrderStatusBadge } from "@/components/shared/Order/StatusBadge";
@@ -266,17 +268,7 @@ export default function DashboardPage() {
           <Skeleton className="h-52 sm:col-span-2 xl:col-span-5" />
         </div>
       ) : query.isError ? (
-        <section className="rounded-xl border bg-card p-6">
-          <p role="alert">Impossible de charger le tableau de bord.</p>
-          <Button
-            type="button"
-            variant="outline"
-            className="mt-3 min-h-11 rounded-full"
-            onClick={() => query.refetch()}
-          >
-            Réessayer
-          </Button>
-        </section>
+        <ListError title="Impossible de charger le tableau de bord" onRetry={() => void query.refetch()} />
       ) : (
         stats && (
           <>

@@ -1,4 +1,3 @@
-import { Button } from "@/components/ui/button";
 import {
   Select,
   SelectContent,
@@ -16,6 +15,7 @@ import {
 import type { OrderStatus, PaymentStatus } from "@/types";
 import { SHOP_LABELS, SHOPS } from "../ShopSelect";
 import { useId } from "react";
+import { chipClass } from "../Segmented";
 
 const dates: { id: DeliveryDatePreset | null; label: string }[] = [
   { id: null, label: "Toutes" },
@@ -193,12 +193,11 @@ export function OrderDeliveryFields({
       </p>
       <div className="flex flex-wrap gap-2">
         {dates.map(({ id, label }) => (
-          <Button
+          <button
             key={id ?? "all"}
             type="button"
-            variant={criteria.delivery === id ? "default" : "outline"}
             aria-pressed={criteria.delivery === id}
-            className="min-h-11 rounded-full"
+            className={chipClass}
             onClick={() =>
               onChange({
                 ...criteria,
@@ -207,28 +206,26 @@ export function OrderDeliveryFields({
             }
           >
             {label}
-          </Button>
+          </button>
         ))}
-        <Button
+        <button
           type="button"
-          variant={criteria.refundPending ? "default" : "outline"}
           aria-pressed={criteria.refundPending}
-          className="min-h-11 rounded-full"
+          className={chipClass}
           onClick={() =>
             onChange({ ...criteria, refundPending: !criteria.refundPending })
           }
         >
           À rembourser
-        </Button>
-        <Button
+        </button>
+        <button
           type="button"
-          variant={criteria.toDeliver ? "default" : "outline"}
           aria-pressed={criteria.toDeliver}
-          className="min-h-11 rounded-full"
+          className={chipClass}
           onClick={() => onChange({ ...criteria, toDeliver: !criteria.toDeliver })}
         >
           À livrer
-        </Button>
+        </button>
       </div>
     </div>
   );

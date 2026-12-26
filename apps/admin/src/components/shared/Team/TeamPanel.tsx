@@ -1,5 +1,7 @@
 "use client";
 
+import { FieldError } from "@/components/shared/FieldError";
+
 import { Header } from "@/components/shared/Header/Header";
 import { EmptyState, ListError, ListSkeleton } from "@/components/shared/LoadState";
 import { Notice } from "@/components/shared/Notice";
@@ -233,7 +235,7 @@ function AccountDialog({ account, self, onClose }: {
             </Button>
           </div>
           {self && <p className="font-normal text-muted-foreground">Vous ne pouvez pas changer votre rôle ni couper votre propre accès.</p>}
-          {save.isError && <p role="alert" className="text-destructive">{save.error.message}</p>}
+          {save.isError && <FieldError>{save.error.message}</FieldError>}
           <div className="flex flex-wrap justify-end gap-2">
             <Button type="button" variant="neutral" className="min-h-11 rounded-full" disabled={save.isPending} onClick={onClose}>
               Annuler

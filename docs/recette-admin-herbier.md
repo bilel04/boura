@@ -107,6 +107,17 @@ Références : `09-Tournees-et-caisse/B4-Affectation` et `B6-Caisse`, `11-Equipe
 - Écarts gardés : le choix de la boutique reste sur les Tournées ; un arrêt montre aussi la somme à encaisser, et le statut tant que la commande n’est pas prête ; sur téléphone, le second temps reste sur la page au lieu d’un plein écran ; la caisse garde les formulaires de remise visibles, sans bouton « Recevoir de… ».
 - Reste à essayer contre la vraie API et sur un téléphone : la tournée en deux temps, la copie du mot de passe et une journée de caisse chargée.
 
+## Cohérence avec les maquettes
+
+Suite à la comparaison écran par écran faite après U5. Les captures du pilote ont été relues.
+
+- Un seul style de choix : pastilles, ou cartes pour les options sur plusieurs lignes. En vente sur place, le moyen de paiement n’est plus une liste déroulante.
+- Fermer la journée, annuler une écriture, clore sans rembourser et refuser un mandat se confirment en rouge ; la clôture affiche la somme gardée.
+- Sur téléphone, les messages temporaires passent en haut.
+- Erreurs de chargement et listes vides identiques partout ; pastilles du catalogue et erreurs de saisie avec une icône.
+- La confirmation d’une pré-commande reprend le fil d’étapes et les boutons de la vente sur place ; son titre et celui des Réglages sont dans l’en-tête.
+- Reste à essayer sur les appareils : la lisibilité des messages en haut d’un téléphone et le choix des jours dans la semaine type.
+
 ## Validation en boutique
 
 - Sur la tablette de la boutique, utiliser le compte et les données de test pour rejouer le parcours Réservation → Confirmation → Encaissement en portrait puis en paysage. Vérifier la lecture des cartes, l’accès aux boutons avec le clavier virtuel affiché et le retour à l’étape précédente.

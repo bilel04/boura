@@ -1,5 +1,7 @@
 "use client";
 
+import { FieldError } from "@/components/shared/FieldError";
+
 import { Button } from "@/components/ui/button";
 import {
   DialogContent,
@@ -156,12 +158,9 @@ export function NotificationPanel({ adminId, open, unread, onClose }: Props) {
         className="min-h-0 space-y-3 overflow-y-auto overscroll-contain p-4"
       >
         {error && (
-          <p
-            role="alert"
-            className="rounded-lg border p-3 text-sm text-destructive"
-          >
+          <FieldError className="rounded-lg border p-3">
             {error}
-          </p>
+          </FieldError>
         )}
         {selectedItem ? (
           <>

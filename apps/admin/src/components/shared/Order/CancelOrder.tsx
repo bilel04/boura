@@ -1,5 +1,7 @@
 "use client";
 
+import { FieldError } from "@/components/shared/FieldError";
+
 import { AmountBox } from "@/components/shared/AmountBox";
 import { ShopSelect } from "@/components/shared/ShopSelect";
 import { Button } from "@/components/ui/button";
@@ -112,8 +114,8 @@ export function CancelOrder({ order }: { readonly order: Order }) {
               <fieldset className="grid gap-1 text-sm" disabled={mutation.isPending}>
                 <legend className="mb-1 font-medium">Les fleurs sont déjà sorties du stock</legend>
                 {([["RETURN", "Remettre en stock"], ["LOSS", "Compter en perte"]] as const).map(([value, label]) => (
-                  <label key={value} className="flex min-h-11 items-center gap-2">
-                    <input type="radio" name="stockDisposition" value={value} checked={stock === value} onChange={() => { setStock(value); setError(""); }} />
+                  <label key={value} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border bg-card px-3 py-2 has-checked:border-primary has-checked:bg-rose-soft">
+                    <input type="radio" className="size-5 shrink-0 accent-primary" name="stockDisposition" value={value} checked={stock === value} onChange={() => { setStock(value); setError(""); }} />
                     {label}
                   </label>
                 ))}
@@ -124,8 +126,8 @@ export function CancelOrder({ order }: { readonly order: Order }) {
               <fieldset className="grid gap-2 text-sm" disabled={mutation.isPending}>
                 <legend className="mb-1 font-medium">Que devient l’argent ?</legend>
                 {MONEY.map(([value, label, hint]) => (
-                  <label key={value} className="flex min-h-11 items-start gap-2 rounded-lg border bg-card p-3">
-                    <input type="radio" name="refundChoice" value={value} className="mt-1" aria-label={label} checked={choice === value} onChange={() => { setChoice(value); setError(""); }} />
+                  <label key={value} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border bg-card px-3 py-2 has-checked:border-primary has-checked:bg-rose-soft">
+                    <input type="radio" name="refundChoice" value={value} className="size-5 shrink-0 accent-primary" aria-label={label} checked={choice === value} onChange={() => { setChoice(value); setError(""); }} />
                     <span><span className="block font-medium">{label}</span><span className="text-muted-foreground">{hint}</span></span>
                   </label>
                 ))}
@@ -151,7 +153,7 @@ export function CancelOrder({ order }: { readonly order: Order }) {
               />
             </label>
             <p id="cancel-reason-hint" className="-mt-2 text-xs text-muted-foreground">{order.customerEmail ? "Le client le reçoit dans l’e-mail d’annulation." : "Le client le lira si vous lui envoyez le message WhatsApp."}</p>
-            {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+            {error && <FieldError>{error}</FieldError>}
             <div className="flex flex-wrap justify-end gap-2">
               <Button type="button" variant="neutral" className="min-h-11 rounded-full" onClick={close} disabled={mutation.isPending}>
                 Garder la commande

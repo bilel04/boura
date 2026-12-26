@@ -1,5 +1,7 @@
 "use client";
 
+import { FieldError } from "@/components/shared/FieldError";
+
 import { AmountBox } from "@/components/shared/AmountBox";
 import { Fold } from "@/components/shared/Fold";
 import { ShopSelect } from "@/components/shared/ShopSelect";
@@ -26,6 +28,7 @@ import { moneyNow } from "./OrderNow";
 import { awaitsMandate } from "./OrderTransfers";
 import { PAYMENT_METHOD_LABELS } from "./order-payments.helpers";
 import { FormSheet } from "@/components/shared/FormSheet";
+import { radioChipClass } from "@/components/shared/Segmented";
 import { PaymentStatusBadge } from "./PaymentStatusBadget";
 
 type PaymentKind = "payment" | "deposit";
@@ -127,7 +130,7 @@ export function RecordPaymentDialog({
       title={title}
       description={
         deposit
-          ? `Précommande ${order.orderNumber}`
+          ? `Pré-commande ${order.orderNumber}`
           : `Reste à payer · ${formatPrice(remaining / 100)}`
       }
       pending={pending}
@@ -182,7 +185,7 @@ export function RecordPaymentDialog({
                 checked={method === option}
                 onChange={() => setMethod(option)}
               />
-              <span className="grid min-h-11 cursor-pointer place-items-center rounded-full border border-herbier-field px-2 text-center font-medium peer-checked:border-primary peer-checked:bg-primary peer-checked:text-primary-foreground peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring peer-disabled:cursor-default">
+              <span className={radioChipClass}>
                 {PAYMENT_METHOD_LABELS[option]}
               </span>
             </label>
@@ -223,9 +226,9 @@ export function RecordPaymentDialog({
         </p>
       )}
       {error && (
-        <p role="alert" className="text-destructive">
+        <FieldError>
           {error}
-        </p>
+        </FieldError>
       )}
     </FormSheet>
   );

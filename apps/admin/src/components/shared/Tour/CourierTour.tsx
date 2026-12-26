@@ -146,8 +146,8 @@ function FailSheet({ stop, triggerRef, onClose, onSubmit }: SheetProps & {
       <fieldset className="text-base">
         <legend className="font-semibold">Pourquoi ?</legend>
         {REASONS.map(([value, label]) => (
-          <label key={value} className="flex min-h-12 items-center gap-3">
-            <input type="radio" name="reason" className="size-5 accent-primary" checked={reason === value} onChange={() => setReason(value)} />
+          <label key={value} className="mt-2 flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border bg-card px-3 py-2 has-checked:border-primary has-checked:bg-rose-soft">
+            <input type="radio" name="reason" className="size-5 shrink-0 accent-primary" checked={reason === value} onChange={() => setReason(value)} />
             {label}
           </label>
         ))}

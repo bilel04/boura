@@ -1,5 +1,7 @@
 "use client";
 
+import { FieldError } from "@/components/shared/FieldError";
+
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ApiError } from "@/lib/api/axios";
@@ -102,13 +104,9 @@ export function LoginForm() {
               {...register("email")}
             />
             {errors.email && (
-              <p
-                id="email-error"
-                role="alert"
-                className="text-sm text-destructive"
-              >
+              <FieldError id="email-error">
                 {errors.email.message}
-              </p>
+              </FieldError>
             )}
           </div>
           <PasswordField

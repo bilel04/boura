@@ -14,9 +14,9 @@ export function FieldError({ id, className, children }: {
 }) {
   if (!children) return null;
   return (
-    <p id={id} role="alert" className={cn("flex items-start gap-1.5 text-sm font-medium text-destructive", className)}>
+    <span id={id} role="alert" className={cn("flex items-start gap-1.5 text-sm font-medium text-destructive", className)}>
       <TriangleAlert aria-hidden className="mt-0.5 size-3.5 shrink-0" />
       <span>{children}</span>
-    </p>
+    </span>
   );
 }

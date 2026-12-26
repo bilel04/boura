@@ -1,3 +1,4 @@
+import { FieldError } from "@/components/shared/FieldError";
 import { Button } from "@/components/ui/button";
 import { orderKeys } from "@/queries/orders";
 import { workshopService } from "@/services/workshop";
@@ -31,7 +32,7 @@ export function WorkshopNote({ order }: { readonly order: Order }) {
         <textarea rows={2} maxLength={300} value={note} onChange={(event) => setNote(event.target.value)}
           className="w-full rounded-lg border border-input bg-card px-3 py-2 font-normal" />
       </label>
-      {save.isError && <p role="alert" className="text-destructive">{save.error.message}</p>}
+      {save.isError && <FieldError>{save.error.message}</FieldError>}
       {note.trim() !== saved && (
         <Button type="submit" variant="outline" className="min-h-11 justify-self-start rounded-full" disabled={save.isPending}>
           Enregistrer la consigne

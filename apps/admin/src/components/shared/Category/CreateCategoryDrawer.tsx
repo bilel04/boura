@@ -1,5 +1,7 @@
 "use client";
 
+import { FieldError } from "@/components/shared/FieldError";
+
 import { useRef } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -230,9 +232,9 @@ export function CreateCategoryDrawer({
                 />
 
                 {errorMessage && (
-                  <p role="alert" className="text-sm text-destructive">
+                  <FieldError>
                     {errorMessage}
-                  </p>
+                  </FieldError>
                 )}
 
                 <DrawerFooter className="px-0 pt-2">

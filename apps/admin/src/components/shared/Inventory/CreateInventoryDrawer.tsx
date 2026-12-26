@@ -1,5 +1,7 @@
 "use client";
 
+import { FieldError } from "@/components/shared/FieldError";
+
 import { useRef, useEffect, type RefObject } from "react";
 import { toast } from "sonner";
 import { useForm } from "react-hook-form";
@@ -295,9 +297,9 @@ export function CreateInventoryDrawer({
           />
 
           {errorMessage && (
-            <p role="alert" className="text-sm text-destructive">
+            <FieldError>
               {errorMessage}
-            </p>
+            </FieldError>
           )}
         </div>
       </FormSheet>

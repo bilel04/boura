@@ -11,6 +11,7 @@ const TONES = {
   ochre: "bg-warning-soft text-warning-ink",
   red: "bg-error-container text-on-error-container",
   mauve: "bg-mauve-soft text-mauve-ink",
+  neutral: "bg-muted text-muted-foreground",
 } as const;
 
 export type Tone = keyof typeof TONES;

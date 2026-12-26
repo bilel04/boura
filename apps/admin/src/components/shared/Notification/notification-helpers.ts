@@ -22,7 +22,7 @@ const labels = {
     color: "text-destructive",
   },
   DRAFT_ORDER_CONFIRMED: {
-    title: "Précommande confirmée",
+    title: "Pré-commande confirmée",
     Icon: CheckCircle,
     color: "text-primary",
   },

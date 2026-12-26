@@ -21,7 +21,8 @@ export function AdminHeader() {
   const pathname = usePathname();
 
   if (
-    /^\/orders(?:\/[^/]+)?$/.test(pathname) ||
+    /^\/orders(?:\/[^/]+(?:\/confirm)?)?$/.test(pathname) ||
+    pathname === "/settings" ||
     pathname === "/inventory" ||
     pathname === "/bouquets" ||
     pathname === "/categories" ||
