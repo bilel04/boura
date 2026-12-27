@@ -1,4 +1,7 @@
 import { expect, test } from "@playwright/test";
+import { prelaunchShopInfo } from "../src/lib/prelaunch-shop-info";
+import { SITE } from "../src/lib/site";
+import { ADMIN_PHONE } from "./support/env";
 
 // The build made with COMING_SOON_ENABLED=true: one page at every address.
 const PATHS = [
@@ -30,11 +33,26 @@ test("the contact links open the right numbers, with the message ready", async (
   await page.goto("/");
 
   const whatsapp = new URL((await page.getByRole("link", { name: "Commander sur WhatsApp" }).getAttribute("href"))!);
-  expect(whatsapp.origin + whatsapp.pathname).toBe("https://wa.me/21627273760");
+  expect(whatsapp.origin + whatsapp.pathname).toBe("https://wa.me/21655111222");
   expect(whatsapp.searchParams.get("text")).toBe(
     "Bonjour Boura, je souhaite commander un bouquet de fleurs. Pourriez-vous me renseigner sur les compositions disponibles ?",
   );
-  await expect(page.getByRole("link", { name: "Nous appeler au +216 27 273 760" })).toHaveAttribute("href", "tel:+21627273760");
+  await expect(page.getByRole("link", { name: `Nous appeler au ${ADMIN_PHONE}` })).toHaveAttribute("href", "tel:+21655111222");
+});
+
+test("an API outage never replaces the shop's details with the fallback ones", async () => {
+  const down = () => Promise.reject(new Error("API 503"));
+
+  // While building there is no earlier page to keep
+  await expect(prelaunchShopInfo(down, "phase-production-build")).resolves.toBe(SITE);
+  // Afterwards the error makes Next.js keep the last good page
+  await expect(prelaunchShopInfo(down, "phase-production-server")).rejects.toThrow("API 503");
+});
+
+test("a missing file is a 404, not the pre-launch page", async ({ request }) => {
+  for (const file of ["/_next/static/chunks/absent.js", "/images/absent.webp", "/absent.css"]) {
+    expect((await request.get(file)).status(), file).toBe(404);
+  }
 });
 
 test("static files and the sitemap stay reachable, without the catalogue", async ({ request }) => {

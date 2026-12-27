@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { ComingSoonPage } from "@/components/coming-soon/coming-soon-page";
 import { fetchShopInfoCached } from "@/lib/api/server";
+import { prelaunchShopInfo } from "@/lib/prelaunch-shop-info";
 import { pageMetadata } from "@/lib/seo";
 import { SITE } from "@/lib/site";
 
@@ -26,8 +27,7 @@ export const metadata: Metadata = {
 };
 
 export default async function PreLaunchPage() {
-  // API lente ou en panne : les coordonnées de repli suffisent
-  const shop = await fetchShopInfoCached().catch(() => SITE);
+  const shop = await prelaunchShopInfo(fetchShopInfoCached);
 
   return (
     <ComingSoonPage

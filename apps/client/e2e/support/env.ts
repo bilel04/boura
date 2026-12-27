@@ -7,3 +7,4 @@ export const ORDERING_OPEN = process.env.E2E_ORDERING !== "closed";
 
 // E2E_COMING_SOON=true runs coming-soon.spec.ts against the pre-launch build.
 export const COMING_SOON = process.env.E2E_COMING_SOON === "true";
+export const ADMIN_PHONE = "+216 55 111 222";

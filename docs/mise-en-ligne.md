@@ -138,13 +138,15 @@ node scripts/recette.mjs https://api.boura.tn/api https://boura.tn https://admin
 
 En local, supprimer `apps/client/.next` et `.next-e2e` après avoir changé la valeur : les types d'une compilation précédente feraient échouer la suivante.
 
+Garder cette période courte : les autres adresses répondent avec `noindex`, et des fiches déjà indexées peuvent sortir des moteurs de recherche.
+
 Tant qu'elle est active, `scripts/recette.mjs` signale des échecs sur les fiches bouquet : c'est attendu.
 
 ### Bascule
 
 1. Sauvegarder la base.
 2. Railway : `ORDERING_ENABLED=true`.
-3. Netlify, site client : `NEXT_PUBLIC_ORDERING_ENABLED=true`, puis **recompiler** (la valeur est lue à la compilation).
+3. Netlify, site client : `NEXT_PUBLIC_ORDERING_ENABLED=true`, retirer `COMING_SOON_ENABLED` s’il est posé, puis **recompiler** (les valeurs sont lues à la compilation).
 4. `node scripts/recette.mjs <API> <SITE> <ADMIN> --ouvert`, puis une commande réelle.
 
 Commencer avec une petite capacité par créneau et l'augmenter après une semaine.

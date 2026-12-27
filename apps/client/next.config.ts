@@ -31,6 +31,10 @@ const storagePattern = storage && {
   port: storage.port,
 };
 
+// Les adresses de pages : ni les fichiers de Next.js, ni ceux qui portent une extension
+// de fichier statique. Un script ou une image absents gardent ainsi leur 404.
+const PAGE_PATHS = "/:path((?!_next/|.*\\.(?:ico|svg|png|jpg|webp|js|css|map|woff2|txt|xml|webmanifest)$).+)";
+
 const nextConfig: NextConfig = {
   // The e2e suite builds into its own directory, next to a running `pnpm dev`.
   distDir: process.env.NEXT_DIST_DIR || ".next",
@@ -44,16 +48,16 @@ const nextConfig: NextConfig = {
     // Next.js répond sinon par une redirection permanente à /panier/
     skipTrailingSlashRedirect: true,
     async rewrites() {
-      return [{ source: "/:path*", destination: "/" }];
+      return [{ source: PAGE_PATHS, destination: "/" }];
     },
   }),
   async headers() {
     return [
-      // La même page sous toutes les adresses : seul l'accueil est à indexer, avec les fichiers
+      // La même page sous toutes les adresses : seul l'accueil est à indexer
       ...(isComingSoon()
         ? [
             {
-              source: "/:path((?!_next/|.*\\.(?:ico|svg|png|jpg|webp|txt|xml|webmanifest)$).+)",
+              source: PAGE_PATHS,
               headers: [{ key: "X-Robots-Tag", value: "noindex" }],
             },
           ]
