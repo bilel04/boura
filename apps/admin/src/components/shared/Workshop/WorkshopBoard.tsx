@@ -1,26 +1,27 @@
 "use client";
 
-import { DayNavigator } from "@/components/shared/DayNavigator";
 import { Header } from "@/components/shared/Header/Header";
 import { EmptyState, ListError } from "@/components/shared/LoadState";
 import { Notice } from "@/components/shared/Notice";
 import { Segmented } from "@/components/shared/Segmented";
-import { ShopSelect } from "@/components/shared/ShopSelect";
+import { SHOP_LABELS, ShopSelect } from "@/components/shared/ShopSelect";
+import { DatePickerButton, DayStrip } from "@/components/shared/Tours/DayStrip";
 import { AlertDialog, AlertDialogAction, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useNow } from "@/hooks/useNow";
 import { useOnline } from "@/hooks/useOnline";
 import { useWorkshopSignal } from "@/hooks/useWorkshopSignal";
 import { ApiError } from "@/lib/api/axios";
-import { formatHour } from "@/lib/format";
+import { addDaysTo, formatHour } from "@/lib/format";
 import { useCurrentUser } from "@/lib/session";
 import { cn } from "@/lib/utils";
-import { useWorkshopDay, useWorkshopMove, workshopKeys } from "@/queries/workshop";
+import { useWorkshopDay, useWorkshopDays, useWorkshopMove, workshopKeys } from "@/queries/workshop";
 import type { Shop, WorkshopOrder } from "@/types";
 import { useQueryClient } from "@tanstack/react-query";
-import { Check, TriangleAlert, WifiOff } from "lucide-react";
+import { ArrowRight, CalendarDays, Check, TriangleAlert, WifiOff } from "lucide-react";
 import { useCallback, useState } from "react";
 import { PrintArea, reference, type PrintJob } from "./PrintArea";
 import { StemsPanel } from "./StemsPanel";
@@ -33,6 +34,9 @@ const COLUMNS = [
 ] as const;
 
 type Step = (typeof COLUMNS)[number]["status"];
+
+const longDay = new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" });
+const dayName = (date: string) => longDay.format(new Date(date));
 
 /** Les annulations vues restent masquées sur cet appareil, rechargement compris. */
 const SEEN_KEY = "boura.workshop.seen";
@@ -67,6 +71,14 @@ export function WorkshopBoard() {
   const context = `${date}|${shop}`;
   const day = useWorkshopDay(date, admin ? shop : undefined);
   const move = useWorkshopMove();
+  // La bande part d'aujourd'hui et avance d'autant de jours qu'elle en montre
+  const size = useMediaQuery("(min-width: 768px)") ? 7 : 4;
+  const offset = Math.round((Date.parse(date) - Date.parse(today)) / 86_400_000);
+  const from = addDaysTo(today, Math.floor(offset / size) * size);
+  const dates = Array.from({ length: size }, (_, index) => addDaysTo(from, index));
+  const week = useWorkshopDays(from, admin ? shop : undefined);
+  const counts = new Map(week.data?.map((item) => [item.date, item.orders]));
+  const next = week.data?.find((item) => item.date > date && item.orders > 0);
   const online = useOnline();
   const [job, setJob] = useState<PrintJob | null>(null);
   const [tab, setTab] = useState<Step>("CONFIRMED");
@@ -90,6 +102,11 @@ export function WorkshopBoard() {
   const failureMessage = failure instanceof ApiError && failure.statusCode >= 400 && failure.statusCode < 500
     ? failure.message
     : "La commande n’a pas avancé. Vérifiez la connexion puis réessayez.";
+
+  function pick(value: string) {
+    setDate(value === today ? undefined : value);
+    setLast(undefined);
+  }
 
   function step(order: WorkshopOrder, offset: 1 | -1) {
     const from = order.status as Step;
@@ -133,19 +150,19 @@ export function WorkshopBoard() {
       <Header title="Atelier" date={`${date}T12:00:00Z`} />
       <main className={cn("space-y-4 p-4 sm:p-6", undoable && "pb-24 sm:pb-24")}>
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <div className="flex flex-wrap items-end gap-3">
-            {admin && <ShopSelect value={shop} onChange={(next) => { setShop(next); setLast(undefined); }} />}
-            {day.data && (
-              <span className="flex min-h-11 items-center">
-                {stale
-                  ? <Badge tone="ochre" icon={online ? TriangleAlert : WifiOff}>Mise à jour interrompue</Badge>
-                  : <Badge tone="teal" icon={Check}>À jour · {updatedAt}</Badge>}
-              </span>
+          <div className="flex min-h-11 items-center">
+            {day.data && (stale
+              ? <Badge tone="ochre" icon={online ? TriangleAlert : WifiOff}>Mise à jour interrompue</Badge>
+              : <Badge tone="teal" icon={Check}>À jour · {updatedAt}</Badge>)}
+          </div>
+          <div className="flex items-end gap-2 max-sm:w-full">
+            <DatePickerButton date={date} onDate={pick} />
+            {admin && (
+              <div className="min-w-0 flex-1 sm:w-64"><ShopSelect value={shop} onChange={(next) => { setShop(next); setLast(undefined); }} /></div>
             )}
           </div>
-          <DayNavigator date={date} label={date === today ? "Aujourd’hui" : undefined}
-            onDate={(next) => { setDate(next === today ? undefined : next); setLast(undefined); }} />
         </div>
+        <DayStrip dates={dates} selected={date} today={today} counts={counts} unit="commande" onDate={pick} />
 
         {stale && !online && (
           <Notice tone="ochre" icon={WifiOff}>
@@ -173,7 +190,20 @@ export function WorkshopBoard() {
         {!!day.data?.stems.length && <StemsPanel key={context} stems={day.data.stems} />}
 
         {day.data && empty && (
-          <EmptyState title="Aucune commande ce jour" text="Les bouquets à préparer apparaîtront ici." />
+          <EmptyState
+            title={`Aucune commande ${date === today ? "aujourd’hui" : dayName(date)} à ${SHOP_LABELS[day.data.shop]}`}
+            text={next
+              ? `Prochaine : ${dayName(next.date)}${next.start ? `, à partir de ${formatHour(next.start)}` : ""}.`
+              : "Les bouquets à préparer apparaîtront ici."}
+            icon={CalendarDays}
+          >
+            {next && (
+              <Button type="button" className="rounded-full" onClick={() => pick(next.date)}>
+                Voir {dayName(next.date)} · {next.orders} commande{next.orders > 1 ? "s" : ""}
+                <ArrowRight aria-hidden className="size-4" />
+              </Button>
+            )}
+          </EmptyState>
         )}
         {day.data && !empty && (
           <>
@@ -208,7 +238,7 @@ export function WorkshopBoard() {
 
         {/* Fixée à l'écran : visible quelle que soit la longueur de la colonne */}
         {undoable && (
-          <div role="status" className="fixed inset-x-4 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-10 flex items-center justify-between gap-3 rounded-2xl bg-primary p-3 pl-4 text-sm font-medium text-primary-foreground sm:inset-x-6 lg:left-[17.5rem]">
+          <div role="status" className="animate-in fade-in slide-in-from-bottom-4 duration-300 motion-reduce:animate-none fixed inset-x-4 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-10 flex items-center justify-between gap-3 rounded-2xl bg-primary p-3 pl-4 text-sm font-medium text-primary-foreground sm:inset-x-6 lg:left-[17.5rem]">
             <span>n° {undoable.number} marquée « {COLUMNS.find((column) => column.status === undoable.to)!.done} »</span>
             <Button type="button" variant="neutral" disabled={busy} onClick={() => undo(undoable)}>Annuler</Button>
           </div>
