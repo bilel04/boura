@@ -1940,12 +1940,12 @@ try {
   failShopLoad = false;
   await page.getByRole("button", { name: "Réessayer", exact: true }).click();
   const announcement = page.getByLabel("Annonce Boura 2");
-  const calculationWindow = page.getByLabel("Fenêtre de calcul (jours)");
+  const calculationWindow = page.getByLabel("Popularité calculée sur les derniers (jours)");
   const shopEmail = page.getByLabel("E-mail", { exact: true });
   const saveSettings = page.getByRole("button", { name: "Enregistrer les réglages" });
   // Sections repliées, résumé visible : on ouvre celles du parcours
   await expect(announcement).toBeHidden();
-  for (const title of [/^Livraison Limite 14 h · préparation 3 h/, /^Boutique \+216/, /^Catalogue Nouveau : 30 jours/]) {
+  for (const title of [/^Commandes en ligne et délais Jour même avant 14 h · délai 3 h/, /^Boutique \+216/, /^Catalogue Nouveau : 30 jours/]) {
     await page.getByRole("button", { name: title }).click();
   }
   await expect(announcement).toHaveValue("Boura 2 ouvre fin décembre.");
@@ -1977,8 +1977,8 @@ try {
   await calculationWindow.fill("90");
   await shopEmail.fill("contact@example.test");
 
-  await page.getByRole("button", { name: "Rétablir · Heure limite de commande" }).click();
-  await expect(page.getByLabel("Heure limite de commande", { exact: true })).toHaveValue("12");
+  await page.getByRole("button", { name: "Rétablir · Commandes pour le jour même : jusqu’à (heure)" }).click();
+  await expect(page.getByLabel("Commandes pour le jour même : jusqu’à (heure)", { exact: true })).toHaveValue("12");
   expect(settingsWrites).toHaveLength(0);
   await announcement.fill("Boura 2 ouvre bientôt à Houmt Souk.");
   await saveSettings.click();
@@ -2006,8 +2006,8 @@ try {
     return button.y < title.y + title.height && title.y < button.y + button.height && button.x > title.x;
   }).toBe(true);
   const catalogueFields = await Promise.all([
-    page.getByLabel("Durée du badge « Nouveau » (jours)").boundingBox(),
-    page.getByLabel("Seuil de popularité (commandes)").boundingBox(),
+    page.getByLabel("Badge « Nouveau » affiché pendant (jours)").boundingBox(),
+    page.getByLabel("Tri par popularité à partir de (commandes)").boundingBox(),
     calculationWindow.boundingBox(),
   ]);
   expect(catalogueFields[0].x).toBeLessThan(catalogueFields[1].x);
@@ -2523,18 +2523,18 @@ try {
     await expect(admin.getByRole("alert").filter({ hasText: "1 e-mail non envoyé" })).toBeVisible();
     await admin.getByRole("button", { name: /^Paiement d’avance Sans bénéficiaire · sans RIB/ }).click();
     await admin.getByLabel("Bénéficiaire").fill("Boura Démo");
-    await admin.getByRole("button", { name: /^Livraison Limite/ }).click();
-    await admin.getByLabel("Heures de préparation").fill("80");
+    await admin.getByRole("button", { name: /^Commandes en ligne et délais/ }).click();
+    await admin.getByLabel("Délai minimum avant le créneau (heures)").fill("80");
     await expect(admin.getByRole("status").filter({ hasText: "2 modifications non enregistrées" })).toBeVisible();
     const save = admin.getByRole("button", { name: "Enregistrer les réglages" });
     const beforeSave = written().length;
     await save.click();
     await expect(admin.getByRole("alert").filter({ hasText: "Rien n’a été enregistré. Corrigez 1 champ." })).toBeVisible();
     await expect(admin.getByText("Entre 0 et 72", { exact: true })).toBeVisible();
-    await expect(admin.getByLabel("Heures de préparation")).toBeFocused();
+    await expect(admin.getByLabel("Délai minimum avant le créneau (heures)")).toBeFocused();
     expect(written()).toHaveLength(beforeSave);
     await capture(admin, "c12-reglages-refus.png");
-    await admin.getByLabel("Heures de préparation").fill("4");
+    await admin.getByLabel("Délai minimum avant le créneau (heures)").fill("4");
     await save.click();
     await expect(admin.getByText("Réglages enregistrés.", { exact: true })).toBeVisible();
     expect(written().slice(beforeSave).map(({ path, body }) => [path, body]).sort()).toEqual([
@@ -2553,7 +2553,7 @@ try {
     const email = admin.getByLabel("E-mail", { exact: true });
     await email.fill("incomplet");
     await sectionsNav.getByRole("button", { name: "Catalogue" }).click();
-    await admin.getByLabel("Fenêtre de calcul (jours)").fill("0");
+    await admin.getByLabel("Popularité calculée sur les derniers (jours)").fill("0");
     await save.click();
     await expect(email).toBeFocused();
     await admin.close();
