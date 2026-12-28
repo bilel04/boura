@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { OrderStatus } from '../../orders/entities/order.entity';
+import { DeliveryType, OrderStatus } from '../../orders/entities/order.entity';
 import { PaymentStatus } from '../../orders/enums/payment-status.enum';
 
 export class DailyStatDto {
@@ -25,6 +25,9 @@ export class RecentOrderDto {
   customerEmail!: string;
   customerPhone!: string;
   deliveryZone?: string | null;
+
+  @ApiProperty({ enum: DeliveryType, enumName: 'DeliveryType' })
+  deliveryType!: DeliveryType;
 
   @ApiProperty({ enum: OrderStatus, enumName: 'OrderStatus' })
   status!: OrderStatus;

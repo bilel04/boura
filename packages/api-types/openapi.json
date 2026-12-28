@@ -2655,6 +2655,48 @@
         ]
       }
     },
+    "/api/admin/workshop/days": {
+      "get": {
+        "operationId": "WorkshopController_days",
+        "parameters": [
+          {
+            "name": "shop",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/Shop"
+            }
+          },
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WorkshopDayCountDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/admin/workshop/orders/{id}/status": {
       "patch": {
         "operationId": "WorkshopController_move",
@@ -4425,6 +4467,47 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ToursDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Tours"
+        ]
+      }
+    },
+    "/api/admin/tours/days": {
+      "get": {
+        "operationId": "ToursController_days",
+        "parameters": [
+          {
+            "name": "shop",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/Shop"
+            }
+          },
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TourDayDto"
+                  }
                 }
               }
             }
@@ -8539,6 +8622,26 @@
           "stems"
         ]
       },
+      "WorkshopDayCountDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "orders": {
+            "type": "number"
+          },
+          "start": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "date",
+          "orders",
+          "start"
+        ]
+      },
       "WorkshopMoveDto": {
         "type": "object",
         "properties": {
@@ -10098,6 +10201,13 @@
       "RecentOrderDto": {
         "type": "object",
         "properties": {
+          "deliveryType": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DeliveryType"
+              }
+            ]
+          },
           "status": {
             "allOf": [
               {
@@ -10145,6 +10255,7 @@
           }
         },
         "required": [
+          "deliveryType",
           "status",
           "paymentStatus",
           "id",
@@ -10850,6 +10961,31 @@
           "slots",
           "orders",
           "couriers"
+        ]
+      },
+      "TourDayDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "deliveries": {
+            "type": "number"
+          },
+          "start": {
+            "type": "string",
+            "nullable": true
+          },
+          "end": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "date",
+          "deliveries",
+          "start",
+          "end"
         ]
       },
       "SaveTourDto": {

@@ -145,6 +145,7 @@ export class DashboardService {
         customer_email: string;
         customer_phone: string;
         delivery_zone?: string;
+        delivery_type: DeliveryType;
         status: OrderStatus;
         payment_status: RecentOrderDto['paymentStatus'];
         total_amount: string;
@@ -154,7 +155,7 @@ export class DashboardService {
       }[]
     >(`
       SELECT o.id, o.order_number, o.customer_name, o.customer_email, o.customer_phone,
-             o.delivery_zone, o.status, o.payment_status, o.total_amount,
+             o.delivery_zone, o.delivery_type, o.status, o.payment_status, o.total_amount,
              COALESCE(o.final_amount, o.total_amount) AS final_amount,
              o.created_at AT TIME ZONE 'UTC' AS created_at,
              (SELECT COUNT(*) FROM order_items i WHERE i.order_id = o.id) AS item_count
@@ -170,6 +171,7 @@ export class DashboardService {
       customerEmail: row.customer_email,
       customerPhone: row.customer_phone,
       deliveryZone: row.delivery_zone,
+      deliveryType: row.delivery_type,
       status: row.status,
       paymentStatus: row.payment_status,
       totalAmount: Number(row.total_amount),

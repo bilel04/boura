@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { ArrayMaxSize, IsArray, IsEnum, IsUUID, Matches, ValidateIf } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsDateString, IsEnum, IsUUID, Matches, ValidateIf } from 'class-validator';
 import { Shop } from '../../common/shop';
 import { OrderStatus } from '../../orders/entities/order.entity';
 import { DeliveryStatus, FailureReason } from '../entities/delivery.entity';
@@ -8,11 +8,30 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 export class ToursQueryDto {
   @Matches(DAY)
+  @IsDateString({ strict: true })
   date!: string;
 
   @IsEnum(Shop)
   @ApiProperty({ enum: Shop, enumName: 'Shop' })
   shop!: Shop;
+}
+
+export class TourDaysQueryDto {
+  @Matches(DAY)
+  @IsDateString({ strict: true })
+  from!: string;
+
+  @IsEnum(Shop)
+  @ApiProperty({ enum: Shop, enumName: 'Shop' })
+  shop!: Shop;
+}
+
+/** Un jour de la bande : combien de livraisons, et la première heure. */
+export class TourDayDto {
+  date!: string;
+  deliveries!: number;
+  start!: string | null;
+  end!: string | null;
 }
 
 export class SaveTourDto {

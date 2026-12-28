@@ -896,6 +896,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/workshop/days": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkshopController_days"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/workshop/orders/{id}/status": {
         parameters: {
             query?: never;
@@ -1600,6 +1616,22 @@ export interface paths {
         };
         get: operations["ToursController_day"];
         put: operations["ToursController_save"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/tours/days": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ToursController_days"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -2660,6 +2692,11 @@ export interface components {
             orders: components["schemas"]["WorkshopOrderDto"][];
             stems: components["schemas"]["WorkshopNeedDto"][];
         };
+        WorkshopDayCountDto: {
+            date: string;
+            orders: number;
+            start: string | null;
+        };
         WorkshopMoveDto: {
             from: components["schemas"]["OrderStatus"];
             status: components["schemas"]["OrderStatus"];
@@ -3072,6 +3109,7 @@ export interface components {
             revenue: number;
         };
         RecentOrderDto: {
+            deliveryType: components["schemas"]["DeliveryType"];
             status: components["schemas"]["OrderStatus"];
             paymentStatus: components["schemas"]["PaymentStatus"];
             id: string;
@@ -3238,6 +3276,12 @@ export interface components {
             slots: components["schemas"]["TourSlotDto"][];
             orders: components["schemas"]["TourOrderDto"][];
             couriers: components["schemas"]["TourCourierDto"][];
+        };
+        TourDayDto: {
+            date: string;
+            deliveries: number;
+            start: string | null;
+            end: string | null;
         };
         SaveTourDto: {
             shop: components["schemas"]["Shop"];
@@ -4926,6 +4970,28 @@ export interface operations {
             };
         };
     };
+    WorkshopController_days: {
+        parameters: {
+            query: {
+                shop?: components["schemas"]["Shop"];
+                from: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopDayCountDto"][];
+                };
+            };
+        };
+    };
     WorkshopController_move: {
         parameters: {
             query?: never;
@@ -6126,6 +6192,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ToursDto"];
+                };
+            };
+        };
+    };
+    ToursController_days: {
+        parameters: {
+            query: {
+                shop: components["schemas"]["Shop"];
+                from: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TourDayDto"][];
                 };
             };
         };
