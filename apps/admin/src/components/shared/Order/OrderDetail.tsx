@@ -7,13 +7,11 @@ import { SHOP_LABELS } from "@/components/shared/ShopSelect";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/api/axios";
-import { ORDER_STATUS_CONFIG } from "@/lib/order-status.config";
+import { orderStatusLabel } from "@/lib/order-status.config";
 import { formatDate, formatPrice } from "@/lib/format";
 import { lastOrderListHref } from "@/lib/order-list";
 import { useOrder } from "@/queries/orders";
 import type { Order } from "@/types";
-import { format } from "date-fns";
-import { fr } from "date-fns/locale";
 import { Gift, Package, SearchX } from "lucide-react";
 import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
@@ -105,6 +103,7 @@ export function OrderDetail({ orderId, initialMessage }: OrderDetailProps) {
               <MoveOrder key={`${order.id}-${order.slotId}-${order.deliveryDate}`} order={order}
                 onMoved={() => setMessage("MOVED")} />
             )}
+            <CancelOrder key={order.id} order={order} />
           </OrderStatusActions>
           {!mandate && <OrderTransfers order={order} />}
           <CustomerMessage order={order} open={message} onOpen={() => setMessage("")} onClose={closeMessage} />
@@ -116,8 +115,9 @@ export function OrderDetail({ orderId, initialMessage }: OrderDetailProps) {
 
         {order.isGift && <GiftCard order={order} />}
 
-        <section aria-label="Client et livraison" className="min-w-0 self-start lg:col-start-1">
-          <Fold title="Livraison et client" summary={order.deliveryAddress || `Préparée à ${SHOP_LABELS[order.shop]}`}>
+        <section aria-label={recipientTitle(order)} className="min-w-0 self-start lg:col-start-1">
+          <Fold title={recipientTitle(order)}
+            summary={order.deliveryType === "MAGASIN" ? `Boutique de ${SHOP_LABELS[order.shop]}` : order.deliveryAddress || order.deliveryZone || ""}>
             <Delivery order={order} closed={closed} />
           </Fold>
         </section>
@@ -133,17 +133,16 @@ export function OrderDetail({ orderId, initialMessage }: OrderDetailProps) {
             </Fold>
           </section>
         )}
-
-        <CancelOrder key={order.id} order={order} />
       </main>
     </>
   );
 }
 
 function LastStep({ order }: { readonly order: Order }) {
+  const label = orderStatusLabel(order.status, order.deliveryType);
   const event = order.statusHistory?.findLast((entry) => entry.status === order.status);
-  if (!event) return ORDER_STATUS_CONFIG[order.status].label;
-  return `${ORDER_STATUS_CONFIG[order.status].label} le ${formatDate(event.changedAt, "d MMM · HH:mm")}`;
+  if (!event) return label;
+  return `${label} le ${formatDate(event.changedAt, "d MMM · HH:mm")}`;
 }
 
 function GiftCard({ order }: { readonly order: Order }) {
@@ -170,27 +169,36 @@ function GiftCard({ order }: { readonly order: Order }) {
   );
 }
 
+const recipientTitle = (order: Order) =>
+  order.deliveryType === "MAGASIN" ? "Client et retrait" : "Client et livraison";
+
+const partTitle = "text-xs font-semibold tracking-wide text-muted-foreground uppercase";
+
+/** Qui commande, puis où va la commande. La date et le créneau sont en haut de la fiche. */
 function Delivery({ order, closed }: { readonly order: Order; readonly closed: boolean }) {
+  const pickup = order.deliveryType === "MAGASIN";
   return (
-    <div className="space-y-1.5 text-sm">
-      <p className="font-semibold break-words">{order.customerName}</p>
-      {order.customerPhone && <p>{order.customerPhone}</p>}
-      {order.customerEmail && <p className="break-all text-muted-foreground">{order.customerEmail}</p>}
-      <p className="pt-2 font-semibold">
-        {order.deliveryType === "MAGASIN" ? "Retrait en magasin" : "Livraison à domicile"}
-      </p>
-      {order.deliveryAddress && <p className="break-words">{order.deliveryAddress}</p>}
-      {order.deliveryZone && <p className="break-words">{order.deliveryZone}</p>}
-      <p>Préparée à {SHOP_LABELS[order.shop]}</p>
-      {order.deliveryDate && (
-        <p>
-          {format(new Date(order.deliveryDate), "d MMMM yyyy", { locale: fr })}
-          {order.slotStart && order.slotEnd
-            ? `, de ${order.slotStart} à ${order.slotEnd}`
-            : order.deliveryTime && ` à ${order.deliveryTime}`}
-        </p>
-      )}
-      {order.deliveryNotes && <p className="break-words text-muted-foreground">Note : {order.deliveryNotes}</p>}
+    <div className="space-y-4 text-sm">
+      <div className="space-y-1">
+        <h3 className={partTitle}>Client</h3>
+        <p className="font-semibold break-words">{order.customerName}</p>
+        {order.customerPhone && <p>{order.customerPhone}</p>}
+        {order.customerEmail && <p className="break-all text-muted-foreground">{order.customerEmail}</p>}
+      </div>
+      <div className="space-y-1">
+        <h3 className={partTitle}>{pickup ? "Retrait" : "Livraison"}</h3>
+        {pickup ? (
+          <p>Boutique de {SHOP_LABELS[order.shop]}</p>
+        ) : (
+          <>
+            {order.deliveryAddress && <p className="break-words">{order.deliveryAddress}</p>}
+            <p className="break-words">
+              {order.deliveryZone && `Zone : ${order.deliveryZone} · `}préparée à {SHOP_LABELS[order.shop]}
+            </p>
+          </>
+        )}
+        {order.deliveryNotes && <p className="break-words text-muted-foreground">Note : {order.deliveryNotes}</p>}
+      </div>
       {order.notes && <p className="break-words text-muted-foreground">Note interne : {order.notes}</p>}
       {!closed && <WorkshopNote key={`${order.id}-${order.workshopNote ?? ""}`} order={order} />}
     </div>

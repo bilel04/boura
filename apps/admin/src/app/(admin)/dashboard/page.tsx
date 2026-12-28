@@ -144,7 +144,7 @@ function RecentOrders({ orders }: { orders: DashboardStats["recentOrders"] }) {
                     {formatMoment(order.createdAt)}
                   </p>
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <OrderStatusBadge status={order.status} />
+                    <OrderStatusBadge status={order.status} deliveryType={order.deliveryType} />
                     <span className="inline-flex items-center gap-1 text-sm font-medium text-primary">
                       Ouvrir <ArrowRight aria-hidden className="size-4" />
                     </span>
@@ -197,7 +197,7 @@ function RecentOrders({ orders }: { orders: DashboardStats["recentOrders"] }) {
                       {formatPrice(order.finalAmount ?? order.totalAmount)}
                     </td>
                     <td className="px-4 py-3">
-                      <OrderStatusBadge status={order.status} />
+                      <OrderStatusBadge status={order.status} deliveryType={order.deliveryType} />
                     </td>
                     <td className="pr-3">
                       <Button

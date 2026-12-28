@@ -1,6 +1,6 @@
 "use client";
 
-import { ORDER_STATUS_CONFIG, STATUS_ORDER } from "@/lib/order-status.config";
+import { orderStatusLabel, STATUS_ORDER } from "@/lib/order-status.config";
 import type { Order } from "@/types";
 import { Check, Circle, X } from "lucide-react";
 
@@ -61,7 +61,7 @@ export function OrderStatusTimeline({ order }: { readonly order: Order }) {
             </span>
             <div className="min-w-0 pt-1 lg:pt-0">
               <p className={`text-sm ${current ? "font-bold" : "font-medium"}`}>
-                {ORDER_STATUS_CONFIG[status].label}
+                {orderStatusLabel(status, order.deliveryType)}
               </p>
               {event ? (
                 <time

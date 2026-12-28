@@ -54,15 +54,22 @@ export function moneyNow(order: Order): { label: string; amount: number; detail:
   };
 }
 
-/** En haut de la fiche : statut, créneau, mode. */
+/** En haut de la fiche : statut et mode, puis créneau. */
 export function OrderNow({ order }: { readonly order: Order }) {
   const date = order.deliveryDate?.slice(0, 10);
+  // La zone d’un retrait vaut « MAGASIN » : c’est la boutique qu’il faut nommer
+  const pickup = order.deliveryType === "MAGASIN";
   const time = order.slotStart && order.slotEnd ? formatHours(order.slotStart, order.slotEnd) : order.deliveryTime;
 
   return (
     <div className="space-y-1">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <OrderStatusBadge status={order.status} />
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <OrderStatusBadge status={order.status} deliveryType={order.deliveryType} />
+          <span className="text-muted-foreground">
+            {pickup ? "Retrait" : "Livraison"} · {(!pickup && order.deliveryZone) || SHOP_LABELS[order.shop]}
+          </span>
+        </div>
         {date && !["DELIVERED", "CANCELLED"].includes(order.status) && (
           <span className="text-sm font-semibold text-muted-foreground">{fromToday(date)}</span>
         )}
@@ -72,9 +79,6 @@ export function OrderNow({ order }: { readonly order: Order }) {
           {day.format(new Date(date))}{time && ` · ${time}`}
         </p>
       )}
-      <p className="text-muted-foreground">
-        {order.deliveryType === "MAGASIN" ? "Retrait" : "Livraison"} · {order.deliveryZone || SHOP_LABELS[order.shop]}
-      </p>
     </div>
   );
 }
