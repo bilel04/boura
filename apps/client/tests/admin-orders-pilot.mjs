@@ -1249,7 +1249,7 @@ try {
   await statusSection.getByRole("button", { name: "Passer en préparation", exact: true }).dblclick();
   const step = page.getByRole("region", { name: "Historique de la commande" }).locator('[aria-current="step"]');
   await expect(step).toContainText("En préparation");
-  await expect(statusSection.getByRole("button", { name: "Marquer prête à livrer", exact: true })).toBeVisible();
+  await expect(statusSection.getByRole("button", { name: "Marquer prête à retirer", exact: true })).toBeVisible();
   await expect(step).toContainText("Préparer avant 16 h");
   await expect(statusNote).toHaveValue("");
   expect(statusRequests).toEqual([{ status: "PREPARING", notes: "Préparer avant 16 h" }]);
@@ -1274,7 +1274,7 @@ try {
   await expect(cancellation).toBeHidden();
   await expect(step).toContainText("Annulée");
   await expect(cancelOrder).toHaveCount(0);
-  await expect(page.getByRole("region", { name: "Historique de la commande" }).getByText("Prête à livrer", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Historique de la commande" }).getByText("Prête à retirer", { exact: true })).toHaveCount(0);
   await expect(step).toContainText("Cliente absente");
   expect(statusRequests).toEqual([
     { status: "PREPARING", notes: "Préparer avant 16 h" },
@@ -2186,7 +2186,9 @@ try {
   await wall.clock.install({ time: new Date("2030-01-15T12:59:00Z") }); // 13 h 59 à Tunis
   const requestedDays = [];
   await wall.route("**/fixture-api/**", route => {
-    const date = new URL(route.request().url()).searchParams.get("date");
+    const { pathname, searchParams } = new URL(route.request().url());
+    if (pathname.endsWith("/admin/workshop/days")) return route.fulfill({ json: [] });
+    const date = searchParams.get("date");
     requestedDays.push(date);
     return route.fulfill({ json: { date, shop: "MIDOUN", stems: [], orders: [{ ...card, status: "CONFIRMED" }] } });
   });
