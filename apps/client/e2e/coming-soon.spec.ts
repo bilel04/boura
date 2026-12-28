@@ -85,7 +85,10 @@ test("every link is reached with the keyboard, in order, with a visible ring", a
     await page.keyboard.press("Tab");
     const link = page.getByRole("link", { name });
     await expect(link).toBeFocused();
-    await expect(link).toHaveCSS("outline", "2px solid rgb(29, 92, 90)");
+    // Propriété par propriété : l'écriture du raccourci change d'un navigateur à l'autre
+    await expect(link).toHaveCSS("outline-width", "2px");
+    await expect(link).toHaveCSS("outline-style", "solid");
+    await expect(link).toHaveCSS("outline-color", "rgb(29, 92, 90)");
     expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   }
 });
