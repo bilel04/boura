@@ -289,7 +289,7 @@ export function OrdersTable() {
                   {uncapitalize(formatDeliveryDay(order.deliveryDate))}
                 </p>
                 <div className="flex flex-wrap justify-between gap-2">
-                  <OrderStatusBadge status={order.status} size="sm" />
+                  <OrderStatusBadge status={order.status} deliveryType={order.deliveryType} size="sm" />
                   <PaymentStatusBadge status={order.paymentStatus} size="sm" />
                 </div>
               </Link>
@@ -362,7 +362,7 @@ export function OrdersTable() {
                       {total(order).replace(/ TND$/, "")}
                     </TableCell>
                     <TableCell>
-                      <OrderStatusBadge status={order.status} size="sm" />
+                      <OrderStatusBadge status={order.status} deliveryType={order.deliveryType} size="sm" />
                     </TableCell>
                     <TableCell>
                       <PaymentStatusBadge

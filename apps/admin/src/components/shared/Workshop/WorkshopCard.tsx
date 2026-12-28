@@ -46,6 +46,8 @@ export function WorkshopCard({ order, date, now, onPrint, children }: {
   return (
     <article
       aria-label={`Commande ${reference(order)}`}
+      // Nommée, la carte glisse d’une colonne à l’autre. Annulée, elle est rendue deux fois.
+      style={cancelled ? undefined : { viewTransitionName: `order-${order.id}` }}
       className={cn(
         "space-y-2 rounded-2xl border bg-card p-4 text-sm",
         due.late && "border-destructive",

@@ -33,6 +33,9 @@ export const api = axios.create({
   withCredentials: true,
 });
 
+// Plusieurs refus arrivent ensemble : une seconde navigation interromprait la première
+let leaving = false;
+
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
@@ -63,9 +66,11 @@ api.interceptors.response.use(
       case 401:
         if (
           globalThis.window !== undefined &&
+          !leaving &&
           !["/auth/login", "/auth/me"].includes(error.config.url) &&
           !globalThis.window.location.pathname.startsWith("/login")
         ) {
+          leaving = true;
           globalThis.window.location.assign("/login");
         }
         break;

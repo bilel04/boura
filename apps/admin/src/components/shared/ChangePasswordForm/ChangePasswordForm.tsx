@@ -98,7 +98,7 @@ export function ChangePasswordForm() {
           <Button
             type="button"
             disabled={checking}
-            className="min-h-11 rounded-full"
+            className="min-h-12 rounded-full"
             onClick={synchronize}
           >
             {checking ? "Vérification de la session…" : "Continuer"}
@@ -106,7 +106,7 @@ export function ChangePasswordForm() {
           <Button
             type="button"
             variant="outline"
-            className="min-h-11 rounded-full"
+            className="min-h-12 rounded-full"
             disabled={checking}
             onClick={() => logout()}
           >
@@ -152,7 +152,7 @@ export function ChangePasswordForm() {
           <Button
             type="submit"
             disabled={isSubmitting}
-            className="min-h-11 rounded-full"
+            className="min-h-12 rounded-full"
           >
             {isSubmitting && (
               <LoaderCircle

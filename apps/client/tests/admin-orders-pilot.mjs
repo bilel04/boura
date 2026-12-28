@@ -724,7 +724,7 @@ try {
   const detailSections = [
     page.getByRole("region", { name: "Suivi de commande" }),
     page.getByRole("region", { name: "Paiements de la commande" }),
-    page.getByRole("region", { name: "Client et livraison" }),
+    page.getByRole("region", { name: "Client et retrait" }),
     page.getByRole("region", { name: "Articles" }),
   ];
   const [statusSection, , , itemsSection] = detailSections;
@@ -1249,7 +1249,7 @@ try {
   await statusSection.getByRole("button", { name: "Passer en préparation", exact: true }).dblclick();
   const step = page.getByRole("region", { name: "Historique de la commande" }).locator('[aria-current="step"]');
   await expect(step).toContainText("En préparation");
-  await expect(statusSection.getByRole("button", { name: "Marquer prête à livrer", exact: true })).toBeVisible();
+  await expect(statusSection.getByRole("button", { name: "Marquer prête à retirer", exact: true })).toBeVisible();
   await expect(step).toContainText("Préparer avant 16 h");
   await expect(statusNote).toHaveValue("");
   expect(statusRequests).toEqual([{ status: "PREPARING", notes: "Préparer avant 16 h" }]);
@@ -1274,7 +1274,7 @@ try {
   await expect(cancellation).toBeHidden();
   await expect(step).toContainText("Annulée");
   await expect(cancelOrder).toHaveCount(0);
-  await expect(page.getByRole("region", { name: "Historique de la commande" }).getByText("Prête à livrer", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Historique de la commande" }).getByText("Prête à retirer", { exact: true })).toHaveCount(0);
   await expect(step).toContainText("Cliente absente");
   expect(statusRequests).toEqual([
     { status: "PREPARING", notes: "Préparer avant 16 h" },
@@ -1807,13 +1807,11 @@ try {
   await expect.poll(async () => {
     const logo = await brand.boundingBox();
     const form = await authHeading.boundingBox();
-    return logo && form && logo.x + logo.width < form.x && form.x > 620;
+    return logo && form && logo.y + logo.height < form.y && form.x > 620;
   }).toBe(true);
-  await expect(brand.locator("..")).toHaveCSS("background-color", "rgb(247, 220, 227)");
   await capture(authPage, "connexion-bureau.png");
   await authPage.setViewportSize({ width: 320, height: 680 });
   await expectWithinViewport(login);
-  await expect(brand.locator("..")).toHaveCSS("background-color", "rgb(247, 220, 227)");
   await expect.poll(async () => {
     const logo = await brand.boundingBox();
     const form = await authHeading.boundingBox();
@@ -1864,7 +1862,7 @@ try {
   await expect.poll(async () => {
     const logo = await brand.boundingBox();
     const form = await authHeading.boundingBox();
-    return logo && form && logo.x + logo.width < form.x && form.x > 620;
+    return logo && form && logo.y + logo.height < form.y && form.x > 620;
   }).toBe(true);
   await capture(authPage, "mot-de-passe-bureau.png");
   await authPage.setViewportSize({ width: 390, height: 844 });
@@ -1940,12 +1938,12 @@ try {
   failShopLoad = false;
   await page.getByRole("button", { name: "Réessayer", exact: true }).click();
   const announcement = page.getByLabel("Annonce Boura 2");
-  const calculationWindow = page.getByLabel("Fenêtre de calcul (jours)");
+  const calculationWindow = page.getByLabel("Popularité calculée sur les derniers (jours)");
   const shopEmail = page.getByLabel("E-mail", { exact: true });
   const saveSettings = page.getByRole("button", { name: "Enregistrer les réglages" });
   // Sections repliées, résumé visible : on ouvre celles du parcours
   await expect(announcement).toBeHidden();
-  for (const title of [/^Livraison Limite 14 h · préparation 3 h/, /^Boutique \+216/, /^Catalogue Nouveau : 30 jours/]) {
+  for (const title of [/^Commandes en ligne et délais Jour même avant 14 h · délai 3 h/, /^Boutique \+216/, /^Catalogue Nouveau : 30 jours/]) {
     await page.getByRole("button", { name: title }).click();
   }
   await expect(announcement).toHaveValue("Boura 2 ouvre fin décembre.");
@@ -1977,8 +1975,8 @@ try {
   await calculationWindow.fill("90");
   await shopEmail.fill("contact@example.test");
 
-  await page.getByRole("button", { name: "Rétablir · Heure limite de commande" }).click();
-  await expect(page.getByLabel("Heure limite de commande", { exact: true })).toHaveValue("12");
+  await page.getByRole("button", { name: "Rétablir · Commandes pour le jour même : jusqu’à (heure)" }).click();
+  await expect(page.getByLabel("Commandes pour le jour même : jusqu’à (heure)", { exact: true })).toHaveValue("12");
   expect(settingsWrites).toHaveLength(0);
   await announcement.fill("Boura 2 ouvre bientôt à Houmt Souk.");
   await saveSettings.click();
@@ -2006,8 +2004,8 @@ try {
     return button.y < title.y + title.height && title.y < button.y + button.height && button.x > title.x;
   }).toBe(true);
   const catalogueFields = await Promise.all([
-    page.getByLabel("Durée du badge « Nouveau » (jours)").boundingBox(),
-    page.getByLabel("Seuil de popularité (commandes)").boundingBox(),
+    page.getByLabel("Badge « Nouveau » affiché pendant (jours)").boundingBox(),
+    page.getByLabel("Tri par popularité à partir de (commandes)").boundingBox(),
     calculationWindow.boundingBox(),
   ]);
   expect(catalogueFields[0].x).toBeLessThan(catalogueFields[1].x);
@@ -2039,6 +2037,7 @@ try {
   };
   await florist.route("**/fixture-api/**", route => {
     const { pathname } = new URL(route.request().url());
+    if (pathname.endsWith("/admin/workshop/days")) return route.fulfill({ json: [] });
     if (pathname.endsWith("/admin/workshop")) {
       if (serverDown) return route.fulfill({ status: 500, json: { message: "Erreur interne" } });
       return route.fulfill({ json: {
@@ -2187,7 +2186,9 @@ try {
   await wall.clock.install({ time: new Date("2030-01-15T12:59:00Z") }); // 13 h 59 à Tunis
   const requestedDays = [];
   await wall.route("**/fixture-api/**", route => {
-    const date = new URL(route.request().url()).searchParams.get("date");
+    const { pathname, searchParams } = new URL(route.request().url());
+    if (pathname.endsWith("/admin/workshop/days")) return route.fulfill({ json: [] });
+    const date = searchParams.get("date");
     requestedDays.push(date);
     return route.fulfill({ json: { date, shop: "MIDOUN", stems: [], orders: [{ ...card, status: "CONFIRMED" }] } });
   });
@@ -2240,7 +2241,8 @@ try {
   const account = manager.getByRole("dialog", { name: "Nouveau compte" });
   await account.getByLabel("Nom").fill("Nour Haddad");
   await account.getByLabel("E-mail de connexion").fill("nour@example.test");
-  await account.getByRole("combobox", { name: "Atelier", exact: true }).selectOption("HOUMT_SOUK");
+  await account.getByRole("combobox", { name: "Atelier", exact: true }).click();
+  await manager.getByRole("option", { name: "Houmt Souk" }).click();
   await account.getByLabel("Accès jusqu’au").fill("2030-01-31");
   await expect(account.getByRole("button", { name: "Copier" })).toBeDisabled();
   await account.getByRole("button", { name: "Proposer" }).click();
@@ -2521,18 +2523,18 @@ try {
     await expect(admin.getByRole("alert").filter({ hasText: "1 e-mail non envoyé" })).toBeVisible();
     await admin.getByRole("button", { name: /^Paiement d’avance Sans bénéficiaire · sans RIB/ }).click();
     await admin.getByLabel("Bénéficiaire").fill("Boura Démo");
-    await admin.getByRole("button", { name: /^Livraison Limite/ }).click();
-    await admin.getByLabel("Heures de préparation").fill("80");
+    await admin.getByRole("button", { name: /^Commandes en ligne et délais/ }).click();
+    await admin.getByLabel("Délai minimum avant le créneau (heures)").fill("80");
     await expect(admin.getByRole("status").filter({ hasText: "2 modifications non enregistrées" })).toBeVisible();
     const save = admin.getByRole("button", { name: "Enregistrer les réglages" });
     const beforeSave = written().length;
     await save.click();
     await expect(admin.getByRole("alert").filter({ hasText: "Rien n’a été enregistré. Corrigez 1 champ." })).toBeVisible();
     await expect(admin.getByText("Entre 0 et 72", { exact: true })).toBeVisible();
-    await expect(admin.getByLabel("Heures de préparation")).toBeFocused();
+    await expect(admin.getByLabel("Délai minimum avant le créneau (heures)")).toBeFocused();
     expect(written()).toHaveLength(beforeSave);
     await capture(admin, "c12-reglages-refus.png");
-    await admin.getByLabel("Heures de préparation").fill("4");
+    await admin.getByLabel("Délai minimum avant le créneau (heures)").fill("4");
     await save.click();
     await expect(admin.getByText("Réglages enregistrés.", { exact: true })).toBeVisible();
     expect(written().slice(beforeSave).map(({ path, body }) => [path, body]).sort()).toEqual([
@@ -2551,7 +2553,7 @@ try {
     const email = admin.getByLabel("E-mail", { exact: true });
     await email.fill("incomplet");
     await sectionsNav.getByRole("button", { name: "Catalogue" }).click();
-    await admin.getByLabel("Fenêtre de calcul (jours)").fill("0");
+    await admin.getByLabel("Popularité calculée sur les derniers (jours)").fill("0");
     await save.click();
     await expect(email).toBeFocused();
     await admin.close();
@@ -2645,7 +2647,7 @@ try {
     await expect(courier.getByText("Hors ligne", { exact: true })).toBeVisible();
     await expect(courier.getByRole("status").filter({ hasText: "En attente d’envoi : la remise de la n° 018" })).toBeVisible();
     await expect(first).toContainText("Remis à Sonia Jlassi");
-    await expect(courier.getByText("À remettre à la boutique")).toBeVisible();
+    await expect(courier.getByText("Espèces à remettre à la boutique")).toBeVisible();
     await capture(courier, "c7-hors-ligne.png", true);
     // La page rechargée garde la remise, et la renvoie avec le même identifiant
     await courier.reload();
@@ -2846,9 +2848,9 @@ try {
 
     // Caisse : l'écart s'explique, et un total périmé est refusé
     await boss.goto(origin + "/cash");
-    const handover = boss.getByRole("article", { name: "Remise de Karim" });
+    const handover = boss.getByRole("article", { name: "Espèces de Karim" });
     const counted = handover.getByLabel("Montant compté (TND)");
-    const record = handover.getByRole("button", { name: "Enregistrer la remise" });
+    const record = handover.getByRole("button", { name: "Confirmer la réception des espèces" });
     const journal = boss.getByRole("list", { name: "En caisse" });
     await expect(journal.getByRole("listitem").filter({ hasText: "45,000" })).toContainText("Saisi par Sana · Midoun");
     await expect(journal.getByRole("listitem").filter({ hasText: "10,000" })).toContainText("Midoun");
@@ -2866,19 +2868,19 @@ try {
     await handover.getByLabel("Note sur l’écart").fill("Billet manquant");
     await capture(boss, "c7-remise.png", true);
     await record.click();
-    const confirm = boss.getByRole("dialog", { name: "Enregistrer la remise ?" });
+    const confirm = boss.getByRole("dialog", { name: "Confirmer la réception ?" });
     await expect(confirm).toContainText("138,000");
-    await confirm.getByRole("button", { name: "Enregistrer" }).click();
+    await confirm.getByRole("button", { name: "Confirmer" }).click();
     await expect(handover.getByRole("alert").filter({ hasText: "Le total a changé" }).first()).toBeVisible();
     await expect(handover).toContainText("211,000");
     await counted.fill("211");
     await record.click();
-    await confirm.getByRole("button", { name: "Enregistrer" }).click();
+    await confirm.getByRole("button", { name: "Confirmer" }).click();
     await expect(counted).toHaveValue("");
     // Même montant, autres sommes : c'est une autre remise
     await counted.fill("211");
     await record.click();
-    await confirm.getByRole("button", { name: "Enregistrer" }).click();
+    await confirm.getByRole("button", { name: "Confirmer" }).click();
     await expect(boss.getByText("Tout est rentré")).toBeVisible();
     expect(handovers[1].requestId).not.toBe(handovers[2].requestId);
     handovers.pop();

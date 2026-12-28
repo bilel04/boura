@@ -26,7 +26,12 @@ const long = new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", weekday: "short
 const plus = (date: string, days: number) => new Date(Date.parse(date) + days * 86_400_000).toISOString().slice(0, 10);
 
 /** Changer la date ou le créneau d'une commande encore ouverte, dans un volet. */
-export function MoveOrder({ order, onMoved }: { readonly order: Order; readonly onMoved: () => void }) {
+export function MoveOrder({ order, onMoved, label = "Déplacer" }: {
+  readonly order: Order;
+  readonly onMoved: () => void;
+  /** Le texte du bouton qui ouvre le volet. */
+  readonly label?: string;
+}) {
   const current = order.deliveryDate?.slice(0, 10) ?? "";
   const today = shopDay.format(new Date());
   const [open, setOpen] = useState(false);
@@ -66,6 +71,7 @@ export function MoveOrder({ order, onMoved }: { readonly order: Order; readonly 
       // Sans e-mail, le message du nouveau créneau s'ouvre tout de suite
       if (!order.customerEmail && order.customerPhone) onMoved();
       await queryClient.invalidateQueries({ queryKey: orderKeys.all });
+      void queryClient.invalidateQueries({ queryKey: ["tours"] });
       toast.success(`Commande déplacée au ${long.format(new Date(date))}, ${formatHours(selected.startTime, selected.endTime)}.`);
       setOpen(false);
     } catch {
@@ -77,7 +83,7 @@ export function MoveOrder({ order, onMoved }: { readonly order: Order; readonly 
     <>
       <Button ref={trigger} type="button" variant="outline" onClick={() => { move.reset(); setOpen(true); }}>
         <Clock aria-hidden />
-        Déplacer
+        {label}
       </Button>
       {open && (
         <FormSheet

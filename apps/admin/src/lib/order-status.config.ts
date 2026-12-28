@@ -3,7 +3,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { Tone } from "@/components/ui/badge";
-import { OrderStatus } from "@/types";
+import { Order, OrderStatus } from "@/types";
 
 export const ORDER_STATUS_CONFIG: Record<
   OrderStatus,
@@ -18,6 +18,13 @@ export const ORDER_STATUS_CONFIG: Record<
   DELIVERED: { label: "Livrée", tone: "green", icon: CheckCheck },
   CANCELLED: { label: "Annulée", tone: "red", icon: CircleX },
 };
+
+/** En boutique, le client vient chercher : rien n’est « à livrer » ni « livré ». */
+const PICKUP_LABELS: Partial<Record<OrderStatus, string>> = { READY: "Prête à retirer", DELIVERED: "Retirée" };
+
+export function orderStatusLabel(status: OrderStatus, deliveryType?: Order["deliveryType"]) {
+  return (deliveryType === "MAGASIN" ? PICKUP_LABELS[status] : undefined) ?? ORDER_STATUS_CONFIG[status].label;
+}
 
 // Which statuses can transition from a given status
 export const STATUS_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {

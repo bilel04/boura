@@ -4,6 +4,7 @@ import { orderKeys } from "@/queries/orders";
 import { workshopService } from "@/services/workshop";
 import type { Order } from "@/types";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Plus } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
@@ -11,6 +12,8 @@ import { toast } from "sonner";
 export function WorkshopNote({ order }: { readonly order: Order }) {
   const saved = order.workshopNote ?? "";
   const [note, setNote] = useState(saved);
+  // Sans consigne, le champ reste replié : il alourdirait chaque fiche
+  const [open, setOpen] = useState(Boolean(saved));
   const queryClient = useQueryClient();
   const save = useMutation({
     mutationFn: () => workshopService.setNote(order.id, note.trim()),
@@ -25,11 +28,19 @@ export function WorkshopNote({ order }: { readonly order: Order }) {
     save.mutate();
   }
 
+  if (!open) {
+    return (
+      <Button type="button" variant="link" className="min-h-11 justify-self-start px-0" onClick={() => setOpen(true)}>
+        <Plus aria-hidden className="size-4" /> Ajouter une consigne pour l’atelier
+      </Button>
+    );
+  }
+
   return (
     <form onSubmit={submit} className="grid gap-2 pt-2">
       <label className="grid gap-1.5 font-medium">
         Consigne pour l’atelier
-        <textarea rows={2} maxLength={300} value={note} onChange={(event) => setNote(event.target.value)}
+        <textarea autoFocus={!saved} rows={2} maxLength={300} value={note} onChange={(event) => setNote(event.target.value)}
           className="w-full rounded-lg border border-input bg-card px-3 py-2 font-normal" />
       </label>
       {save.isError && <FieldError>{save.error.message}</FieldError>}

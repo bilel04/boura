@@ -1,4 +1,5 @@
 import {
+  MenuOption,
   Select,
   SelectContent,
   SelectItem,
@@ -6,6 +7,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { ListFilter, Store } from "lucide-react";
 import { ORDER_STATUS_CONFIG } from "@/lib/order-status.config";
 import { PAYMENT_STATUS_CONFIG } from "@/lib/payment-status.config";
 import {
@@ -13,7 +15,7 @@ import {
   type OrderCriteria,
 } from "@/lib/order-list";
 import type { OrderStatus, PaymentStatus } from "@/types";
-import { SHOP_LABELS, SHOPS } from "../ShopSelect";
+import { SHOP_LABELS, SHOP_TONES, SHOPS } from "../ShopSelect";
 import { useId } from "react";
 import { chipClass } from "../Segmented";
 
@@ -93,11 +95,20 @@ export function OrderStatusFields({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">Tous les statuts</SelectItem>
+            <SelectItem value="all">
+              <MenuOption
+                tone="neutral"
+                icon={ListFilter}
+                label="Tous les statuts"
+              />
+            </SelectItem>
             {(Object.keys(ORDER_STATUS_CONFIG) as OrderStatus[]).map(
               (status) => (
-                <SelectItem key={status} value={status}>
-                  {ORDER_STATUS_CONFIG[status].label}
+                <SelectItem
+                  key={status}
+                  value={status}
+                >
+                  <MenuOption {...ORDER_STATUS_CONFIG[status]} />
                 </SelectItem>
               ),
             )}
@@ -128,11 +139,20 @@ export function OrderStatusFields({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">Tous les paiements</SelectItem>
+            <SelectItem value="all">
+              <MenuOption
+                tone="neutral"
+                icon={ListFilter}
+                label="Tous les paiements"
+              />
+            </SelectItem>
             {(Object.keys(PAYMENT_STATUS_CONFIG) as PaymentStatus[]).map(
               (status) => (
-                <SelectItem key={status} value={status}>
-                  {PAYMENT_STATUS_CONFIG[status].label}
+                <SelectItem
+                  key={status}
+                  value={status}
+                >
+                  <MenuOption {...PAYMENT_STATUS_CONFIG[status]} />
                 </SelectItem>
               ),
             )}
@@ -160,10 +180,20 @@ export function OrderStatusFields({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">Tous les magasins</SelectItem>
+            <SelectItem value="all">
+              <MenuOption
+                tone="neutral"
+                icon={ListFilter}
+                label="Tous les magasins"
+              />
+            </SelectItem>
             {SHOPS.map((shop) => (
               <SelectItem key={shop} value={shop}>
-                {SHOP_LABELS[shop]}
+                <MenuOption
+                  tone={SHOP_TONES[shop]}
+                  icon={Store}
+                  label={SHOP_LABELS[shop]}
+                />
               </SelectItem>
             ))}
           </SelectContent>
@@ -179,53 +209,63 @@ export function OrderDeliveryFields({
   compact,
 }: FilterFieldProps) {
   const id = useId();
+  const groupClass = cn(
+    "space-y-2",
+    compact && "flex flex-wrap items-center gap-x-3 gap-y-2 space-y-0",
+  );
+  // Largeur commune pour aligner les boutons des deux lignes.
+  const titleClass = cn("text-sm font-medium", compact && "w-36");
   return (
-    <div
-      role="group"
-      aria-labelledby={id}
-      className={cn(
-        "space-y-2",
-        compact && "flex flex-wrap items-center gap-x-3 gap-y-2 space-y-0",
-      )}
-    >
-      <p id={id} className="text-sm font-medium">
-        Date de livraison
-      </p>
-      <div className="flex flex-wrap gap-2">
-        {dates.map(({ id, label }) => (
+    <div className="space-y-3">
+      <div role="group" aria-labelledby={`${id}-date`} className={groupClass}>
+        <p id={`${id}-date`} className={titleClass}>
+          Date de livraison
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {dates.map(({ id, label }) => (
+            <button
+              key={id ?? "all"}
+              type="button"
+              aria-pressed={criteria.delivery === id}
+              className={cn(chipClass, "cursor-pointer")}
+              onClick={() =>
+                onChange({
+                  ...criteria,
+                  delivery: compact && criteria.delivery === id ? null : id,
+                })
+              }
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div role="group" aria-labelledby={`${id}-todo`} className={groupClass}>
+        <p id={`${id}-todo`} className={titleClass}>
+          À traiter
+        </p>
+        <div className="flex flex-wrap gap-2">
           <button
-            key={id ?? "all"}
             type="button"
-            aria-pressed={criteria.delivery === id}
-            className={chipClass}
+            aria-pressed={criteria.refundPending}
+            className={cn(chipClass, "cursor-pointer")}
             onClick={() =>
-              onChange({
-                ...criteria,
-                delivery: compact && criteria.delivery === id ? null : id,
-              })
+              onChange({ ...criteria, refundPending: !criteria.refundPending })
             }
           >
-            {label}
+            À rembourser
           </button>
-        ))}
-        <button
-          type="button"
-          aria-pressed={criteria.refundPending}
-          className={chipClass}
-          onClick={() =>
-            onChange({ ...criteria, refundPending: !criteria.refundPending })
-          }
-        >
-          À rembourser
-        </button>
-        <button
-          type="button"
-          aria-pressed={criteria.toDeliver}
-          className={chipClass}
-          onClick={() => onChange({ ...criteria, toDeliver: !criteria.toDeliver })}
-        >
-          À livrer
-        </button>
+          <button
+            type="button"
+            aria-pressed={criteria.toDeliver}
+            className={cn(chipClass, "cursor-pointer")}
+            onClick={() =>
+              onChange({ ...criteria, toDeliver: !criteria.toDeliver })
+            }
+          >
+            À livrer
+          </button>
+        </div>
       </div>
     </div>
   );

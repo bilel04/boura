@@ -3,9 +3,17 @@
 import { EmptyState, ListError } from "@/components/shared/LoadState";
 
 import { Segmented } from "@/components/shared/Segmented";
-import { Search } from "lucide-react";
+import { ArrowUpDown, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  MenuOption,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   categoryKeys,
   useActivateCategory,
@@ -16,7 +24,7 @@ import { categoryService } from "@/services/categories";
 import { DEFAULT_CATEGORY_FILTERS, PAGE_SIZE_CATEGORY } from "@/types/category";
 import type { Category, CategorySortKey, ViewMode } from "@/types/category";
 import { useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { CatalogHeader } from "../CatalogControls";
 import { CatalogAvailabilityDialog } from "../CatalogAvailabilityDialog";
@@ -34,6 +42,7 @@ const sorts = [
 ];
 
 export function CategoriesView() {
+  const sortId = useId();
   const [filters, setFilters] = useState(DEFAULT_CATEGORY_FILTERS);
   const [viewMode, setViewMode] = useState<ViewMode>("grid");
   const [limit, setLimit] = useState(PAGE_SIZE_CATEGORY);
@@ -150,26 +159,27 @@ export function CategoriesView() {
             }}
             className="min-h-11 w-full border-herbier-field sm:min-w-48 sm:flex-1"
           />
-          <label className="flex min-h-11 items-center gap-2 text-sm">
-            Tri
-            <select
+          <div className="flex min-h-11 items-center gap-2 text-sm">
+            <label htmlFor={sortId}>Tri</label>
+            <Select
               value={filters.sort}
-              className="min-h-11 rounded-lg border border-input bg-card px-2"
-              onChange={(event) => {
-                setFilters({
-                  ...filters,
-                  sort: event.target.value as CategorySortKey,
-                });
+              onValueChange={(value) => {
+                setFilters({ ...filters, sort: value as CategorySortKey });
                 setLimit(PAGE_SIZE_CATEGORY);
               }}
             >
-              {sorts.map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
+              <SelectTrigger id={sortId} className="min-h-11 border-herbier-field">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {sorts.map(([value, label]) => (
+                  <SelectItem key={value} value={value}>
+                    <MenuOption icon={ArrowUpDown} label={label} />
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
           <Segmented
             label="Affichage des catégories"
             options={[["grid", "Grille"], ["list", "Liste"]]}

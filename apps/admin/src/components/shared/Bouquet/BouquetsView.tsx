@@ -14,6 +14,14 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import {
+  MenuOption,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useDebounce } from "@/hooks/useDebounce";
 import {
   useActivateBouquet,
@@ -25,9 +33,9 @@ import {
   DEFAULT_BOUQUET_FILTERS,
 } from "@/types/bouquet";
 import type { Bouquet, BouquetFilters } from "@/types/bouquet";
-import { Flower2, Plus, RotateCcw, Search } from "lucide-react";
+import { ArrowUpDown, Flower2, Plus, RotateCcw, Search } from "lucide-react";
 import dynamic from "next/dynamic";
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import type { MouseEvent } from "react";
 import { toast } from "sonner";
 import { BouquetsSkeleton } from "./BouquetsSkeleton";
@@ -51,6 +59,7 @@ const sorts = [
 ];
 
 export function BouquetsView() {
+  const sortId = useId();
   const [filters, setFilters] = useState<BouquetFilters>(
     DEFAULT_BOUQUET_FILTERS,
   );
@@ -184,26 +193,30 @@ export function BouquetsView() {
               value={filters.status}
               onChange={(status) => changeFilters({ status })}
             />
-            <label className="flex min-h-11 items-center gap-2 text-sm">
-              Tri
-              <select
+            <div className="flex min-h-11 items-center gap-2 text-sm">
+              <label htmlFor={sortId}>Tri</label>
+              <Select
                 value={`${filters.sortBy}:${filters.order}`}
-                className="min-h-11 rounded-lg border border-input bg-card px-2"
-                onChange={(event) => {
-                  const [sortBy, order] = event.target.value.split(":") as [
+                onValueChange={(value) => {
+                  const [sortBy, order] = value.split(":") as [
                     BouquetFilters["sortBy"],
                     BouquetFilters["order"],
                   ];
                   changeFilters({ sortBy, order });
                 }}
               >
-                {sorts.map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </label>
+                <SelectTrigger id={sortId} className="min-h-11 border-herbier-field">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {sorts.map(([value, label]) => (
+                    <SelectItem key={value} value={value}>
+                      <MenuOption icon={ArrowUpDown} label={label} />
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
             {hasFilters && (
               <Button
                 type="button"

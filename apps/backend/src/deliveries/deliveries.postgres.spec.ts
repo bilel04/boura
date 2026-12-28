@@ -21,6 +21,7 @@ import { SettingsService } from '../settings/settings.service';
 import { Setting } from '../settings/entities/setting.entity';
 import { SlotsService } from '../slots/slots.service';
 import { StockService } from '../stock/stock.service';
+import { WorkshopService } from '../orders/workshop.service';
 import { Role, User } from '../users/entities/user.entity';
 import { addDays } from '../slots/slot-rules';
 import { CourierService } from './courier.service';
@@ -149,6 +150,37 @@ postgres('Tournées et caisse des livreurs sur PostgreSQL', () => {
     expect((await courier.tour(karim.id)).stops.map((stop) => stop.orderNumber)).toEqual([first.orderNumber]);
     expect((await tours.day(today, Shop.MIDOUN)).orders.find((one) => one.id === second.id)!.delivery).toBeNull();
     await expect(save(admin, [second.id])).rejects.toThrow('livreur actif');
+  });
+
+  it('compte dans la bande des jours ce que la tournée du jour montre', async () => {
+    const later = addDays(today, 3);
+    const on = (date: string, changes: Partial<Order> = {}) => order({ deliveryDate: date as unknown as Date, ...changes });
+    // Livrée au comptoir, sans tournée : masquée par le jour, donc ni comptée ni prise pour la première heure
+    await on(later, { status: OrderStatus.DELIVERED, slotStart: '07:00', slotEnd: '08:00' });
+    await on(later, { slotStart: '14:00', slotEnd: '16:00' });
+    const { order: done, stopId } = await departed(karim);
+    await courier.deliver(karim.id, stopId, remise(68));
+
+    const days = await tours.days(today, Shop.MIDOUN);
+    for (const day of days) {
+      expect([day.date, day.deliveries]).toEqual([day.date, (await tours.day(day.date, Shop.MIDOUN)).orders.length]);
+    }
+    expect((await tours.day(today, Shop.MIDOUN)).orders.map((one) => one.id)).toContain(done.id);
+    expect(days.find((day) => day.date === later)).toEqual({ date: later, deliveries: 1, start: '14:00', end: '16:00' });
+  });
+
+  it('compte dans la bande de l’atelier ce que les colonnes du jour montrent, retards compris', async () => {
+    const workshop = new WorkshopService(db, lifecycle);
+    const actor = { id: admin.id, role: Role.ADMIN, shop: Shop.MIDOUN };
+    await order({ deliveryDate: addDays(today, -1) as unknown as Date });
+    await order({ deliveryDate: addDays(today, 2) as unknown as Date, deliveryType: DeliveryType.MAGASIN });
+    await order({ deliveryDate: addDays(today, 2) as unknown as Date, status: OrderStatus.CANCELLED });
+
+    const days = await workshop.days(actor, today, Shop.MIDOUN);
+    for (const day of days) {
+      const shown = (await workshop.day(actor, day.date, Shop.MIDOUN)).orders;
+      expect([day.date, day.orders]).toEqual([day.date, shown.filter((one) => one.status !== OrderStatus.CANCELLED).length]);
+    }
   });
 
   it('n’affecte une commande qu’à un seul de deux livreurs simultanés', async () => {

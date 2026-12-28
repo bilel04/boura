@@ -1,11 +1,12 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { DataSource, In, IsNull, LessThan, LessThanOrEqual, Raw } from 'typeorm';
+import { Between, DataSource, In, IsNull, LessThan, LessThanOrEqual, Raw } from 'typeorm';
 import { Bouquet } from '../bouquets/entities/bouquet.entity';
 import { Shop } from '../common/shop';
 import { shopDay, utcStartOfShopDaySql } from '../common/shop-day';
 import { Product } from '../products/entities/product.entity';
+import { addDays } from '../slots/slot-rules';
 import { Role } from '../users/entities/user.entity';
-import { WORKSHOP_STEPS, WorkshopDayDto, WorkshopNeedDto, WorkshopOrderDto } from './dto/workshop.dto';
+import { WORKSHOP_STEPS, WorkshopDayCountDto, WorkshopDayDto, WorkshopNeedDto, WorkshopOrderDto } from './dto/workshop.dto';
 import { OrderItem, ProductType } from './entities/order-item.entity';
 import { DeliveryType, Order, OrderStatus } from './entities/order.entity';
 import { OrderLifecycleService } from './order-lifecycle.service';
@@ -17,6 +18,9 @@ export interface WorkshopActor {
 }
 
 type Stem = { productId: string; quantity: number };
+
+/** Deux semaines : la bande affichée, et de quoi trouver la commande suivante. */
+const DAYS_AHEAD = 14;
 
 /** La lecture et les gestes de l'atelier. Une fleuriste ne sort jamais de sa boutique. */
 @Injectable()
@@ -67,6 +71,35 @@ export class WorkshopService {
         .sort((a, b) => `${a.date} ${a.slotStart ?? '99'}`.localeCompare(`${b.date} ${b.slotStart ?? '99'}`)),
       stems: await this.stems(shop, date, shown, recipes),
     };
+  }
+
+  async days(actor: WorkshopActor, from: string, requested?: Shop): Promise<WorkshopDayCountDto[]> {
+    const shop = actor.role === Role.ADMIN ? (requested ?? actor.shop) : actor.shop;
+    const today = shopDay();
+    const dates = Array.from({ length: DAYS_AHEAD }, (_, index) => addDays(from, index));
+    const range = Between(from as unknown as Date, dates[DAYS_AHEAD - 1] as unknown as Date);
+    const found = await this.dataSource.getRepository(Order).find({
+      where: [
+        { shop, deliveryDate: range, status: In(WORKSHOP_STEPS) },
+        // Les retards s'affichent aujourd'hui : ils comptent aussi
+        ...(dates.includes(today)
+          ? [{ shop, deliveryDate: LessThan(today as unknown as Date), status: In(WORKSHOP_STEPS) }]
+          : []),
+      ],
+      select: { id: true, deliveryDate: true, slotStart: true, deliveryTime: true },
+      loadEagerRelations: false,
+    });
+    return dates.map((date) => {
+      const mine = found.filter((order) => {
+        const due = String(order.deliveryDate).slice(0, 10);
+        return date === today ? due <= today : due === date;
+      });
+      const hours = mine
+        .filter((order) => String(order.deliveryDate).slice(0, 10) === date)
+        .flatMap((order) => order.slotStart ?? order.deliveryTime ?? [])
+        .sort();
+      return { date, orders: mine.length, start: hours[0]?.slice(0, 5) ?? null };
+    });
   }
 
   /** Avance ou recule d'un pas ; les règles de stock sont celles de la fiche commande. */

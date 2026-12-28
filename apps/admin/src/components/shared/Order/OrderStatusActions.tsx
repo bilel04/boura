@@ -33,6 +33,10 @@ export function OrderStatusActions({ order, children }: {
   const next = available.find((status) => status !== "CANCELLED");
   // Un mandat attendu : encaisser est l'action principale, confirmer sans argent l'exception
   const mandate = awaitsMandate(order);
+  // En boutique, le client vient chercher : rien n'est livré
+  const pickupLabel: Partial<Record<OrderStatus, string>> = order.deliveryType === "MAGASIN"
+    ? { READY: "Marquer prête à retirer", DELIVERED: "Marquer comme retirée" }
+    : {};
   const phone = order.customerPhone?.replace(/[^+0-9]/g, "") ?? "";
 
   async function changeStatus(status: OrderStatus) {
@@ -72,7 +76,9 @@ export function OrderStatusActions({ order, children }: {
               disabled={mutation.isPending}
               onClick={() => void changeStatus(next)}
             >
-              {mandate ? "Confirmer sans paiement" : actionLabel[next]}
+              {mandate
+                ? "Confirmer sans paiement"
+                : pickupLabel[next] ?? actionLabel[next]}
               {!mandate && <ArrowRight aria-hidden className="size-4" />}
             </Button>
           )

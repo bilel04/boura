@@ -5,7 +5,7 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { Role, User } from '../users/entities/user.entity';
 import { CourierService } from './courier.service';
 import { CourierActionDto, CourierStopDto, CourierTourDto, DeliverDto, FailDeliveryDto } from './dto/courier.dto';
-import { CourierLoadDto, SaveTourDto, ToursDto, ToursQueryDto } from './dto/tours.dto';
+import { CourierLoadDto, SaveTourDto, TourDayDto, TourDaysQueryDto, ToursDto, ToursQueryDto } from './dto/tours.dto';
 import { ToursService } from './tours.service';
 
 @Controller('admin/tours')
@@ -17,6 +17,12 @@ export class ToursController {
   @ApiOkResponse({ type: ToursDto })
   day(@Query() query: ToursQueryDto): Promise<ToursDto> {
     return this.tours.day(query.date, query.shop);
+  }
+
+  @Get('days')
+  @ApiOkResponse({ type: [TourDayDto] })
+  days(@Query() query: TourDaysQueryDto): Promise<TourDayDto[]> {
+    return this.tours.days(query.from, query.shop);
   }
 
   @Put()

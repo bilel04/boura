@@ -38,23 +38,23 @@ const GROUPS: {
     fields: [
       {
         key: "sameDayCutoffHour",
-        label: "Heure limite de commande",
-        help: "0 désactive la livraison du jour.",
+        label: "Commandes pour le jour même : jusqu’à (heure)",
+        help: "Passé cette heure, le site ne propose plus aujourd’hui. 0 : jamais le jour même.",
       },
       {
         key: "prepHours",
-        label: "Heures de préparation",
-        help: "Avant le début du créneau.",
+        label: "Délai minimum avant le créneau (heures)",
+        help: "Temps laissé à l’atelier entre la commande et le début du créneau, en livraison comme en retrait.",
       },
       {
         key: "paymentHours",
-        label: "Délai de paiement (heures)",
-        help: "Virement, mandat ou boutique.",
+        label: "Temps pour payer d’avance (heures)",
+        help: "Sans paiement à temps, la commande est annulée. Le délai est raccourci si le créneau est proche.",
       },
       {
         key: "bookingHorizonDays",
-        label: "Jours réservables à l’avance",
-        help: "Jusqu’où le site laisse choisir une date.",
+        label: "Réservation possible jusqu’à (jours)",
+        help: "60 : le client peut choisir une date dans les 60 prochains jours.",
       },
     ],
   },
@@ -63,18 +63,18 @@ const GROUPS: {
     fields: [
       {
         key: "newBadgeDays",
-        label: "Durée du badge « Nouveau » (jours)",
-        help: "Saisissez 0 pour désactiver le badge.",
+        label: "Badge « Nouveau » affiché pendant (jours)",
+        help: "Un bouquet ajouté depuis moins longtemps porte le badge sur le site. 0 : aucun badge.",
       },
       {
         key: "popularityMinOrders",
-        label: "Seuil de popularité (commandes)",
-        help: "Saisissez 0 pour toujours proposer le tri.",
+        label: "Tri par popularité à partir de (commandes)",
+        help: "En dessous, le site montre les bouquets les plus récents d’abord. 0 : tri toujours actif.",
       },
       {
         key: "popularityWindowDays",
-        label: "Fenêtre de calcul (jours)",
-        help: "Seules les commandes de cette période entrent dans le calcul.",
+        label: "Popularité calculée sur les derniers (jours)",
+        help: "Compte les commandes confirmées, en préparation, prêtes ou livrées : site, boutique et téléphone.",
       },
     ],
   },
@@ -126,7 +126,7 @@ function SettingsPageFrame({ actions, children }: { readonly actions?: ReactNode
   return (
     <>
       <Header title="Réglages" actions={actions} />
-      <div className="min-w-0 bg-herbier-canvas p-4 sm:p-6">{children}</div>
+      <div className="min-w-0 bg-herbier-canvas p-4 sm:p-6 lg:p-8">{children}</div>
     </>
   );
 }
@@ -274,7 +274,7 @@ function SettingsForm({
     setSaving(false);
 
     const results = [
-      { label: "Catalogue et livraison", sent: changedNumbers.length, result: numbers },
+      { label: "Catalogue et délais", sent: changedNumbers.length, result: numbers },
       { label: "Coordonnées de la boutique", sent: changedShop.length, result: contacts },
       { label: "Coordonnées de paiement", sent: changedPayment.length, result: coordinates },
     ];
@@ -305,8 +305,8 @@ function SettingsForm({
     },
     {
       id: "delivery",
-      title: "Livraison",
-      summary: `${value("sameDayCutoffHour") ? `Limite ${value("sameDayCutoffHour")} h` : "Pas de livraison le jour même"} · préparation ${value("prepHours")} h`,
+      title: "Commandes en ligne et délais",
+      summary: `${value("sameDayCutoffHour") ? `Jour même avant ${value("sameDayCutoffHour")} h` : "Pas de commande le jour même"} · délai ${value("prepHours")} h`,
     },
     { id: "shop", title: "Boutique", summary: shop.phone || "Sans téléphone" },
     {
@@ -323,9 +323,53 @@ function SettingsForm({
     },
   ];
 
+  /** La valeur à l’écran, saisie comprise ; rien tant qu’elle n’est pas valable. */
+  function typed(key: SettingKey) {
+    const draft = numberDraft[key];
+    if (draft === undefined) return byKey[key].value;
+    if (draft === null) return byKey[key].fallbackValue;
+    return validateNumber(draft, byKey[key]) ? undefined : Number(draft);
+  }
+
+  /** Ce que donne la valeur saisie, pour les réglages qui ne se devinent pas. */
+  function example(key: SettingKey) {
+    const n = typed(key);
+    if (n === undefined) return;
+    const s = n > 1 ? "s" : "";
+    switch (key) {
+      case "sameDayCutoffHour":
+        return n === 0
+          ? "Avec 0, aucune commande n’est acceptée pour le jour même."
+          : `Exemple : avec ${n}, une commande passée à ${n - 1} h 59 peut encore être pour aujourd’hui ; à partir de ${n} h, non.`;
+      case "newBadgeDays":
+        return n === 0
+          ? "Avec 0, aucun bouquet n’est marqué « Nouveau »."
+          : `Exemple : avec ${n}, un bouquet ajouté aujourd’hui reste « Nouveau » pendant ${n} jour${s}.`;
+      case "popularityMinOrders":
+        return n === 0
+          ? "Avec 0, le site propose toujours le tri par popularité."
+          : `Exemple : avec ${n}, le tri s’active à la ${n === 1 ? "première" : `${n}e`} commande de la période.`;
+      case "popularityWindowDays":
+        return `Exemple : avec ${n}, une commande passée il y a plus de ${n} jour${s} ne compte plus.`;
+    }
+  }
+
+  function bookingSummary() {
+    const cutoff = typed("sameDayCutoffHour");
+    const prep = typed("prepHours");
+    const payment = typed("paymentHours");
+    const horizon = typed("bookingHorizonDays");
+    if (cutoff === undefined || prep === undefined || payment === undefined || horizon === undefined) return;
+    const slot = prep ? `un créneau qui commence au moins ${prep} h plus tard` : "un créneau pas encore commencé";
+    const today = cutoff
+      ? `on peut commander pour aujourd’hui jusqu’à ${cutoff} h, sur ${slot}`
+      : "on ne peut pas commander pour le jour même";
+    return `Sur le site, ${today}, et réserver jusqu’à ${horizon} jour${horizon > 1 ? "s" : ""} à l’avance. Un paiement d’avance doit arriver sous ${payment} h au plus.`;
+  }
+
   function numberFields(id: "delivery" | "catalog") {
     return (
-      <div className={`grid gap-4 ${id === "catalog" ? "lg:grid-cols-3" : "lg:grid-cols-2"}`}>
+      <div className={`grid items-start gap-4 ${id === "catalog" ? "lg:grid-cols-3" : "lg:grid-cols-2 2xl:grid-cols-4"}`}>
         {GROUPS.find((group) => group.id === id)!.fields.map(({ key, label, help }) => {
           const setting = byKey[key];
           const reset = numberDraft[key] === null;
@@ -356,6 +400,7 @@ function SettingsForm({
               )}
               <p id={`${key}-help`} className="text-sm text-muted-foreground">
                 {help}
+                {example(key) && <span className="mt-1 block">{example(key)}</span>}
               </p>
               <div className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
                 <span>
@@ -398,7 +443,12 @@ function SettingsForm({
         }}
       />
     ),
-    delivery: numberFields("delivery"),
+    delivery: (
+      <>
+        {numberFields("delivery")}
+        {bookingSummary() && <p className="rounded-xl bg-rose-soft p-4 text-sm">{bookingSummary()}</p>}
+      </>
+    ),
     shop: (
       <ShopInfoFields
         info={shop}
@@ -412,12 +462,12 @@ function SettingsForm({
     catalog: (
       <>
         {numberFields("catalog")}
-        <p className="rounded-lg bg-accent p-3 text-sm text-accent-foreground">
-          {countedOrders} commande{countedOrders !== 1 ? "s" : ""} sur{" "}
-          {windowDays} jours pour un seuil de {minOrders}.{" "}
+        <p className="rounded-xl bg-rose-soft p-4 text-sm">
+          Actuellement, {countedOrders} commande{countedOrders !== 1 ? "s" : ""} sur les {windowDays} derniers
+          jours, pour un minimum de {minOrders} :{" "}
           {countedOrders >= minOrders
-            ? "Tri par popularité actif."
-            : "Tri par popularité inactif."}
+            ? "le tri par popularité est actif sur le site."
+            : "le tri par popularité est inactif, le site montre les plus récents d’abord."}
         </p>
       </>
     ),
@@ -432,11 +482,11 @@ function SettingsForm({
   );
 
   return (
-    <SettingsPageFrame actions={saveButton("hidden rounded-full lg:inline-flex")}>
+    <SettingsPageFrame actions={saveButton("hidden min-h-11 rounded-full px-5 disabled:border-border disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100 lg:inline-flex")}>
     <form
       id={formId}
       ref={formRef}
-      className="mx-auto grid max-w-5xl content-start items-start gap-4 pb-[var(--settings-actions-height,4.5rem)] lg:grid-cols-[14rem_minmax(0,1fr)] lg:pb-0"
+      className="grid content-start items-start gap-4 pb-[var(--settings-actions-height,4.5rem)] lg:grid-cols-[13.75rem_minmax(0,1fr)] lg:gap-6 lg:pb-0"
       onSubmit={save}
       noValidate
     >
@@ -478,13 +528,13 @@ function SettingsForm({
         </div>
       )}
 
-      <nav aria-label="Sections des réglages" className="sticky top-4 hidden gap-1 lg:grid">
+      <nav aria-label="Sections des réglages" className="sticky top-24 hidden gap-1 lg:grid">
         {sections.map(({ id, title }) => (
           <button
             key={id}
             type="button"
             aria-current={current === id ? "true" : undefined}
-            className="min-h-11 rounded-lg border border-transparent px-3 text-left text-sm font-medium aria-[current]:border-primary aria-[current]:bg-card aria-[current]:text-primary"
+            className="min-h-11 cursor-pointer rounded-xl px-4 text-left text-sm font-medium hover:bg-rose-soft aria-[current]:bg-rose aria-[current]:font-semibold aria-[current]:text-primary"
             onClick={() => show(id)}
           >
             {title}{id === "emails" && failedCount > 0 && ` (${failedCount})`}
@@ -502,6 +552,7 @@ function SettingsForm({
             summary={summary}
             open={open.includes(id)}
             current={current === id}
+            split={id === "payment" || id === "shop"}
             onToggle={() => {
               setOpen((ids) => (ids.includes(id) ? ids.filter((one) => one !== id) : [...ids, id]));
               setCurrent(id);

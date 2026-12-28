@@ -1,23 +1,25 @@
 "use client";
 
-import { DayNavigator } from "@/components/shared/DayNavigator";
 import { Header } from "@/components/shared/Header/Header";
 import { EmptyState, ListSkeleton, ListError } from "@/components/shared/LoadState";
 import { Notice } from "@/components/shared/Notice";
 import { OrderStatusBadge } from "@/components/shared/Order/StatusBadge";
 import { chipClass } from "@/components/shared/Segmented";
+import { DatePickerButton, DayStrip } from "@/components/shared/Tours/DayStrip";
+import { LateDeliveries } from "@/components/shared/Tours/LateDeliveries";
 import { SHOP_LABELS, ShopSelect } from "@/components/shared/ShopSelect";
 import { Badge, type Tone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useNow } from "@/hooks/useNow";
 import { useWorkshopSignal } from "@/hooks/useWorkshopSignal";
-import { formatHours, formatInstantHour, formatPrice } from "@/lib/format";
+import { addDaysTo, formatHours, formatInstantHour, formatPrice } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { toursService } from "@/services/tours";
 import type { Shop, TourOrder, Tours } from "@/types";
 import type { Schemas } from "@boura/api-types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, ChevronDown, ChevronUp, TriangleAlert, Truck, Undo2, X, type LucideIcon } from "lucide-react";
+import { ArrowRight, CalendarDays, Check, ChevronDown, ChevronUp, TriangleAlert, Truck, Undo2, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -39,6 +41,11 @@ const reference = (order: TourOrder) => order.orderNumber.split("-").at(-1);
 const titleOf = (order: TourOrder) => [`n° ${reference(order)}`, order.zone].filter(Boolean).join(" · ");
 const unpaidGift = (order: TourOrder) => order.isGift && order.amountDue > 0;
 const slotKey = (start: string | null) => start ?? "";
+const longDay = new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", weekday: "long", day: "numeric" });
+const dayName = (date: string) => longDay.format(new Date(date));
+/** À confier à un livreur : ni livrée, ni déjà dans une tournée qui tient. */
+const toAssign = (order: TourOrder) => order.status !== "DELIVERED"
+  && (!order.delivery || order.delivery.status === "FAILED" || order.delivery.stranded);
 
 /** Ce que l'admin a changé sur un créneau et pas encore enregistré. */
 interface Draft {
@@ -344,6 +351,20 @@ export function ToursBoard() {
     staleTime: 0,
     refetchInterval: 30_000,
   });
+  // La bande part d'aujourd'hui et avance par pages : le jour choisi y est toujours
+  const size = useMediaQuery("(min-width: 768px)") ? 7 : 4;
+  const offset = Math.round((Date.parse(date) - Date.parse(today)) / 86_400_000);
+  const from = addDaysTo(today, Math.floor(offset / size) * size);
+  const dates = Array.from({ length: size }, (_, index) => addDaysTo(from, index));
+  const week = useQuery({
+    queryKey: ["tours", "days", from, shop],
+    queryFn: () => toursService.days(from, shop),
+    staleTime: 0,
+    refetchInterval: 30_000,
+  });
+  const counts = new Map(week.data?.map((day) => [day.date, day.deliveries]));
+  const next = week.data?.find((day) => day.date > date && day.deliveries > 0);
+  const pick = (value: string) => setDate(value === today ? undefined : value);
   const queryClient = useQueryClient();
   const refresh = useCallback(() => void queryClient.invalidateQueries({ queryKey: ["tours"] }), [queryClient]);
   useWorkshopSignal(refresh);
@@ -360,12 +381,15 @@ export function ToursBoard() {
     <>
       <Header title="Tournées" />
       <main className="space-y-4 p-4 sm:p-6">
-        <p className="text-muted-foreground">Affecter les livraisons d’un créneau</p>
-        <div className="flex flex-wrap items-end gap-3">
-          <DayNavigator date={date} label={date === today ? "Aujourd’hui" : undefined}
-            onDate={(next) => setDate(next === today ? undefined : next)} />
-          <ShopSelect value={shop} onChange={setShop} />
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <p className="text-muted-foreground">Affecter les livraisons d’un créneau</p>
+          <div className="flex items-end gap-2 max-sm:w-full">
+            <DatePickerButton date={date} onDate={pick} />
+            <div className="min-w-0 flex-1 sm:w-64"><ShopSelect value={shop} onChange={setShop} /></div>
+          </div>
         </div>
+        <DayStrip dates={dates} selected={date} today={today} counts={counts} unit="livraison" onDate={pick} />
+        {date === today && <LateDeliveries shop={shop} today={today} />}
         {elsewhere && (
           <Notice tone="ochre">Des choix faits sur un autre créneau, un autre jour ou une autre boutique ne sont pas enregistrés.</Notice>
         )}
@@ -374,19 +398,41 @@ export function ToursBoard() {
           <ListError title={data ? "La liste n’a pas pu être actualisée" : "Impossible de charger les tournées"}
             onRetry={() => void tours.refetch()} />
         )}
-        {data && !tours.isError && !slots.length && (
-          <EmptyState title={`Aucune livraison à ${SHOP_LABELS[shop]}`} text="Choisissez une autre boutique ou un autre jour." />
+        {data && !tours.isError && !data.orders.length && (
+          <EmptyState
+            title={`Aucune livraison ${date === today ? "aujourd’hui" : dayName(date)} à ${SHOP_LABELS[shop]}`}
+            text={next
+              ? `Prochaine : ${dayName(next.date)}${next.start ? `, ${formatHours(next.start, next.end ?? next.start)}` : ""}.`
+              : "Choisissez une autre boutique ou un autre jour."}
+            icon={CalendarDays}
+          >
+            {next && (
+              <Button type="button" className="rounded-full" onClick={() => pick(next.date)}>
+                Voir {dayName(next.date)} · {next.deliveries} livraison{next.deliveries > 1 ? "s" : ""}
+                <ArrowRight aria-hidden className="size-4" />
+              </Button>
+            )}
+          </EmptyState>
         )}
-        {data && slot && (
+        {data && slot && data.orders.length > 0 && (
           <>
-            <div role="group" aria-label="Créneau" className="flex flex-wrap gap-2">
-              {slots.map((item) => (
-                <button key={slotKey(item.start)} type="button" className={chipClass} aria-pressed={item === slot}
-                  onClick={() => setSlot(slotKey(item.start))}>
-                  {item.start ? formatHours(item.start, item.end ?? item.start) : "Heure libre"} ·{" "}
-                  {data.orders.filter((order) => slotKey(order.slotStart) === slotKey(item.start) && order.status !== "DELIVERED").length}
-                </button>
-              ))}
+            <div role="group" aria-label="Créneau" className="grid grid-cols-3 gap-2 md:gap-3">
+              {slots.map((item) => {
+                const orders = data.orders.filter((order) => slotKey(order.slotStart) === slotKey(item.start));
+                const waiting = orders.filter(toAssign).length;
+                return (
+                  <button key={slotKey(item.start)} type="button" aria-pressed={item === slot}
+                    onClick={() => setSlot(slotKey(item.start))}
+                    className="min-h-11 cursor-pointer rounded-2xl border bg-card px-2 py-2 text-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-pressed:border-primary aria-pressed:bg-rose md:px-4 md:text-left">
+                    <span className="block font-semibold">
+                      {item.start ? formatHours(item.start, item.end ?? item.start) : "Heure libre"}
+                    </span>
+                    <span className="block text-sm text-muted-foreground">
+                      {!orders.length ? "Aucune livraison" : waiting ? `${waiting} à affecter` : "Tout est affecté"}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
             <SlotTour key={keyOf(slot.start)} data={data} slot={slot} draft={drafts[keyOf(slot.start)] ?? UNTOUCHED}
               onDraft={(draft) => setDrafts((current) => ({ ...current, [keyOf(slot.start)]: draft }))} />

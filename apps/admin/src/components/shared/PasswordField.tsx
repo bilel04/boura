@@ -32,27 +32,27 @@ export function PasswordField({
 
   return (
     <div className="grid gap-1">
-      <label className="text-sm font-medium" htmlFor={id}>
+      <label className="text-sm font-semibold" htmlFor={id}>
         {label}
       </label>
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
+      <div className="relative">
         <Input
           id={id}
           type={visible ? "text" : "password"}
           autoComplete={autoComplete}
           aria-invalid={Boolean(error)}
           aria-describedby={describedBy || undefined}
-          className="min-h-11 border-herbier-field bg-card"
+          className="h-12 rounded-xl border-herbier-field bg-card pr-12"
           {...registration}
         />
         <Button
           type="button"
-          variant="outline"
+          variant="ghost"
           size="icon"
           aria-label={`${visible ? "Masquer" : "Afficher"} · ${label}`}
           aria-controls={id}
           onClick={() => setVisible((current) => !current)}
-          className="size-11 rounded-lg bg-card text-primary"
+          className="absolute top-0.5 right-0.5 size-11 rounded-lg text-primary"
         >
           {visible ? (
             <EyeOff aria-hidden className="size-4" />

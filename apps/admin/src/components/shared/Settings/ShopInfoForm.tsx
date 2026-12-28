@@ -2,6 +2,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { ShopInfo, ShopInfoKey } from "@/types/shop-info";
+import { SettingsCard } from "./SettingsCard";
 
 interface ShopField {
   key: ShopInfoKey;
@@ -18,7 +19,7 @@ const FIELDS: ShopField[] = [
     label: "Téléphone",
     type: "tel",
     max: 30,
-    help: "Numéro tunisien à 8 chiffres. Il est utilisé pour les commandes par téléphone.",
+    help: "Numéro tunisien à 8 chiffres. Utilisé pour les commandes par téléphone.",
   },
   { key: "email", label: "E-mail", type: "email", max: 120 },
   { key: "address", label: "Adresse", multiline: true, max: 200 },
@@ -32,9 +33,9 @@ const FIELDS: ShopField[] = [
     max: 500,
     help: "Texte affiché sur la page publique Boura 2.",
   },
-  { key: "houmtSoukAddress", label: "Houmt Souk : adresse", multiline: true, max: 200 },
-  { key: "houmtSoukPhone", label: "Houmt Souk : téléphone", type: "tel", max: 30 },
-  { key: "houmtSoukHours", label: "Houmt Souk : horaires", multiline: true, max: 200 },
+  { key: "houmtSoukAddress", label: "Adresse", multiline: true, max: 200 },
+  { key: "houmtSoukPhone", label: "Téléphone", type: "tel", max: 30 },
+  { key: "houmtSoukHours", label: "Horaires", multiline: true, max: 200 },
 ];
 
 type ShopDraft = Partial<ShopInfo>;
@@ -78,65 +79,75 @@ export function ShopInfoFields({
   draft: ShopDraft;
   onChange: (key: ShopInfoKey, value: string) => void;
 }) {
-  return (
-    <>
-      <p className="text-sm text-muted-foreground">
-        Affichées sur la vitrine. Un champ vide rétablit sa valeur par défaut.
-      </p>
-      <label className="flex min-h-11 items-center gap-2 font-medium">
-        <input
-          type="checkbox"
-          checked={(draft.houmtSoukActive ?? info.houmtSoukActive) === "true"}
-          onChange={(event) => onChange("houmtSoukActive", String(event.target.checked))}
-        />
-        Proposer la boutique de Houmt Souk sur le site (adresse et téléphone requis)
-      </label>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {FIELDS.map(({ key, label, help, multiline, type }) => {
-          const id = `shop-${key}`;
-          const error =
-            draft[key] !== undefined && draft[key] !== info[key]
-              ? shopFieldError(key, draft[key])
-              : undefined;
-          const props = {
-            id,
-            value: draft[key] ?? info[key],
-            onChange: (
-              event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
-            ) => onChange(key, event.target.value),
-            "aria-invalid": Boolean(error),
-            "aria-describedby":
-              [help && `${id}-help`, error && `${id}-error`]
-                .filter(Boolean)
-                .join(" ") || undefined,
-            className:
-              "min-h-11 scroll-mb-[var(--settings-actions-height,4.5rem)] border-herbier-field",
-          };
-          return (
-            <div
-              key={key}
-              className={`space-y-1.5 ${key === "openingAnnouncement" ? "sm:col-span-full" : ""}`}
-            >
-              <Label htmlFor={id}>{label}</Label>
-              {multiline ? (
-                <Textarea rows={3} {...props} />
-              ) : (
-                <Input type={type ?? "text"} {...props} />
-              )}
-              {help && (
-                <p id={`${id}-help`} className="text-sm text-muted-foreground">
-                  {help}
-                </p>
-              )}
-              {error && (
-                <p id={`${id}-error`} className="text-sm text-destructive">
-                  {error}
-                </p>
-              )}
-            </div>
-          );
-        })}
+  function field(name: ShopInfoKey) {
+    const { key, label, help, multiline, type } = FIELDS.find((one) => one.key === name)!;
+    const id = `shop-${key}`;
+    const error =
+      draft[key] !== undefined && draft[key] !== info[key]
+        ? shopFieldError(key, draft[key])
+        : undefined;
+    const props = {
+      id,
+      value: draft[key] ?? info[key],
+      onChange: (
+        event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
+      ) => onChange(key, event.target.value),
+      "aria-invalid": Boolean(error),
+      "aria-describedby":
+        [help && `${id}-help`, error && `${id}-error`]
+          .filter(Boolean)
+          .join(" ") || undefined,
+      className:
+        "min-h-11 scroll-mb-[var(--settings-actions-height,4.5rem)] border-herbier-field",
+    };
+    return (
+      <div key={key} className="space-y-1.5">
+        <Label htmlFor={id}>{label}</Label>
+        {multiline ? (
+          <Textarea rows={2} {...props} />
+        ) : (
+          <Input type={type ?? "text"} {...props} />
+        )}
+        {help && (
+          <p id={`${id}-help`} className="text-sm text-muted-foreground">
+            {help}
+          </p>
+        )}
+        {error && (
+          <p id={`${id}-error`} className="text-sm text-destructive">
+            {error}
+          </p>
+        )}
       </div>
-    </>
+    );
+  }
+
+  return (
+    <div className="grid items-start gap-6 xl:grid-cols-2 2xl:grid-cols-3">
+      <SettingsCard
+        title="Boutique de Midoun"
+        description="Affichée sur la vitrine. Un champ vide rétablit sa valeur par défaut."
+      >
+        {(["phone", "address", "hours"] as const).map(field)}
+      </SettingsCard>
+      <SettingsCard
+        title="Boutique de Houmt Souk"
+        description="Adresse et téléphone requis pour la proposer."
+      >
+        <label className="flex min-h-11 cursor-pointer items-center gap-3 font-medium">
+          <input
+            type="checkbox"
+            className="size-5 shrink-0 accent-primary"
+            checked={(draft.houmtSoukActive ?? info.houmtSoukActive) === "true"}
+            onChange={(event) => onChange("houmtSoukActive", String(event.target.checked))}
+          />
+          Proposer cette boutique sur le site
+        </label>
+        {(["houmtSoukPhone", "houmtSoukAddress", "houmtSoukHours", "openingAnnouncement"] as const).map(field)}
+      </SettingsCard>
+      <SettingsCard title="En ligne">
+        {(["email", "facebook", "instagram"] as const).map(field)}
+      </SettingsCard>
+    </div>
   );
 }

@@ -11,6 +11,7 @@ import { formatPrice } from "@/lib/format";
 import { STATUS_TRANSITIONS } from "@/lib/order-status.config";
 import { useUpdateOrderStatus } from "@/queries/orders";
 import type { Order, Shop } from "@/types";
+import { CircleX } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { refundableCents } from "./OrderRefunds";
@@ -23,7 +24,7 @@ const MONEY = [
   ["NONE", "Rien à rendre", "La boutique garde la somme"],
 ] as const;
 
-/** L'annulation, en bas de la fiche : un choix pour l'argent, un motif, un bouton qui dit l'effet. */
+/** L'annulation, dans la rangée des actions : un choix pour l'argent, un motif, un bouton qui dit l'effet. */
 export function CancelOrder({ order }: { readonly order: Order }) {
   const mutation = useUpdateOrderStatus(order.id);
   const [open, setOpen] = useState(false);
@@ -95,15 +96,16 @@ export function CancelOrder({ order }: { readonly order: Order }) {
   }
 
   return (
-    <div className="self-start lg:col-start-1">
+    // Dernier de la rangée et à l’écart : visible sans se confondre avec l’action principale
+    <div className="order-last grid sm:ml-auto">
       <Button
         ref={trigger}
         type="button"
-        variant="link"
-        className="px-0 text-destructive"
+        variant="outline"
+        className="border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
         onClick={() => setOpen(true)}
       >
-        Annuler la commande
+        <CircleX aria-hidden className="size-4" /> Annuler la commande
       </Button>
       {open && (
         <Dialog open onOpenChange={(next) => { if (!next) close(); }}>

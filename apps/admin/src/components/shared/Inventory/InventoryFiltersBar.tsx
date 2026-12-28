@@ -9,6 +9,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import {
+  MenuOption,
   Select,
   SelectContent,
   SelectItem,
@@ -28,8 +29,15 @@ import type {
   SortOrder,
   UnitType,
 } from "@/types/inventory";
-import { SlidersHorizontal, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import {
+  ArrowDownWideNarrow,
+  ArrowUpNarrowWide,
+  ListFilter,
+  Ruler,
+  SlidersHorizontal,
+  X,
+} from "lucide-react";
+import { useEffect, useId, useState } from "react";
 import type { ReactNode } from "react";
 
 interface InventoryFiltersBarProps {
@@ -55,6 +63,7 @@ export function InventoryFiltersBar({
     countActiveFilters(filters) + Number(Boolean(filters.search));
 
   const { data: units } = useUnits();
+  const unitId = useId();
 
   function set(patch: Partial<InventoryFilters>) {
     onChange({ ...filters, ...patch });
@@ -82,27 +91,29 @@ export function InventoryFiltersBar({
           value={filters.lowStock ? null : filters.stockStatus}
           onChange={(stockStatus) => set({ stockStatus, lowStock: undefined })}
         />
-        <label className="flex min-h-11 items-center gap-2 text-sm">
-          Unité
-          <select
-            value={filters.unit ?? ""}
-            className="min-h-11 rounded-lg border border-input bg-card px-2"
-            onChange={(event) =>
-              set({
-                unit: (event.target.value || undefined) as
-                  | UnitType
-                  | undefined,
-              })
+        <div className="flex min-h-11 items-center gap-2 text-sm">
+          <label htmlFor={unitId}>Unité</label>
+          <Select
+            value={filters.unit ?? "all"}
+            onValueChange={(value) =>
+              set({ unit: value === "all" ? undefined : (value as UnitType) })
             }
           >
-            <option value="">Toutes</option>
-            {units?.map((value) => (
-              <option key={value} value={value}>
-                {inventoryUnitLabel(value)}
-              </option>
-            ))}
-          </select>
-        </label>
+            <SelectTrigger id={unitId} className="min-h-11 border-herbier-field">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">
+                <MenuOption icon={ListFilter} label="Toutes" />
+              </SelectItem>
+              {units?.map((value) => (
+                <SelectItem key={value} value={value}>
+                  <MenuOption icon={Ruler} label={inventoryUnitLabel(value)} />
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
         <MoreFilters filters={filters} onChange={set} />
         {activeCount > 0 && (
           <Button type="button" variant="outline" onClick={() => onChange(DEFAULT_FILTERS)}>
@@ -171,8 +182,12 @@ function MoreFilters({ filters, onChange }: {
             </SelectTrigger>
             <SelectContent>
               {SORT_OPTIONS.flatMap((option) => [
-                <SelectItem key={`${option.value}:ASC`} value={`${option.value}:ASC`}>{option.label} ↑</SelectItem>,
-                <SelectItem key={`${option.value}:DESC`} value={`${option.value}:DESC`}>{option.label} ↓</SelectItem>,
+                <SelectItem key={`${option.value}:ASC`} value={`${option.value}:ASC`}>
+                  <MenuOption icon={ArrowUpNarrowWide} label={`${option.label} ↑`} />
+                </SelectItem>,
+                <SelectItem key={`${option.value}:DESC`} value={`${option.value}:DESC`}>
+                  <MenuOption icon={ArrowDownWideNarrow} label={`${option.label} ↓`} />
+                </SelectItem>,
               ])}
             </SelectContent>
           </Select>
