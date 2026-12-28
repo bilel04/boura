@@ -108,7 +108,7 @@ function CutConfirmation({ account, pending, onCut, onKeep }: {
             et {formatPrice(load.data.cashHeld)} chez {account.name}.
           </Notice>
           <Button asChild variant="outline"><Link href="/tours">Réaffecter les livraisons</Link></Button>
-          <Button asChild variant="outline"><Link href="/cash">Voir la remise de caisse</Link></Button>
+          <Button asChild variant="outline"><Link href="/cash">Voir ses espèces à la caisse</Link></Button>
         </>
       )}
       <Button type="button" variant="destructive" disabled={pending || (courier && load.isPending)} onClick={onCut}>

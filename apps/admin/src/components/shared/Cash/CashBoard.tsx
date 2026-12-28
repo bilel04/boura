@@ -54,9 +54,9 @@ function HandoverForm({ cash, shop }: { readonly cash: CourierCash; readonly sho
   const save = useMutation({
     mutationFn: (dto: Schemas["CreateHandoverDto"]) => handoversService.create(dto),
     onSuccess: () => {
-      // La remise suivante est une autre remise, même à montant égal
+      // La réception suivante en est une autre, même à montant égal
       request.current = undefined;
-      toast.success(`Remise de ${cash.courierName} enregistrée`);
+      toast.success(`Espèces de ${cash.courierName} reçues`);
       setCounted("");
       setNote("");
       setTried(false);
@@ -86,7 +86,7 @@ function HandoverForm({ cash, shop }: { readonly cash: CourierCash; readonly sho
       courierId: cash.courierId, shop, expectedAmount: expected / 100, countedAmount: amount! / 100,
       note: gap === 0 ? undefined : note.trim(),
     };
-    // La même saisie renvoyée après une panne n'enregistre qu'une remise
+    // La même saisie renvoyée après une panne n'enregistre qu'une réception
     // Les encaissements soldés font partie de la saisie : d'autres sommes, un autre envoi
     const content = JSON.stringify([dto, cash.payments.map((payment) => payment.id)]);
     if (request.current?.content !== content) request.current = { content, id: crypto.randomUUID() };
@@ -94,7 +94,7 @@ function HandoverForm({ cash, shop }: { readonly cash: CourierCash; readonly sho
   }
 
   return (
-    <article aria-label={`Remise de ${cash.courierName}`} className="space-y-3 rounded-xl border bg-card p-4 text-sm">
+    <article aria-label={`Espèces de ${cash.courierName}`} className="space-y-3 rounded-xl border bg-card p-4 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-heading text-xl text-primary">{cash.courierName}</h2>
         <Badge tone="ochre" icon={Banknote} size="sm">Chez le livreur</Badge>
@@ -147,21 +147,21 @@ function HandoverForm({ cash, shop }: { readonly cash: CourierCash; readonly sho
             </Button>
           </div>
         )}
-        <Button type="submit" className="min-h-11 rounded-full" disabled={save.isPending}>Enregistrer la remise</Button>
+        <Button type="submit" className="min-h-11 rounded-full" disabled={save.isPending}>Confirmer la réception des espèces</Button>
       </form>
       <Dialog open={confirming && seen === expected} onOpenChange={(open) => { if (!open && !save.isPending) setConfirming(false); }}>
         <DialogContent showCloseButton={false} className="bg-herbier-canvas p-5">
-          <DialogTitle className="font-heading text-xl text-primary">Enregistrer la remise ?</DialogTitle>
+          <DialogTitle className="font-heading text-xl text-primary">Confirmer la réception ?</DialogTitle>
           <DialogDescription>
             {cash.courierName} vous remet {formatPrice((amount ?? 0) / 100)} sur {formatPrice(cash.total)} attendus,
-            dans la caisse de {SHOP_LABELS[shop]}.{gap !== 0 && ` Écart : ${signed(gap)}.`} La remise ne pourra plus être modifiée.
+            dans la caisse de {SHOP_LABELS[shop]}.{gap !== 0 && ` Écart : ${signed(gap)}.`} Cette réception ne pourra plus être modifiée.
           </DialogDescription>
           <div className="flex justify-end gap-2">
             <Button type="button" variant="neutral" className="min-h-11 rounded-full" disabled={save.isPending} onClick={() => setConfirming(false)}>
               Retour
             </Button>
             <Button type="button" className="min-h-11 rounded-full" disabled={save.isPending} onClick={confirm}>
-              Enregistrer
+              Confirmer
             </Button>
           </div>
         </DialogContent>
@@ -178,7 +178,7 @@ function Journal({ data }: { readonly data: DailyPaymentsSummary }) {
   const counter = [
     ...data.handovers.map((handover) => ({
       id: handover.id, at: handover.receivedAt, amount: handover.countedAmount,
-      title: `Remise de ${handover.courierName}`,
+      title: `Espèces reçues de ${handover.courierName}`,
       detail: `Reçu par ${handover.receivedByName} · ${SHOP_LABELS[handover.shop]}`
         + (handover.gap ? ` · écart ${signed(Math.round(handover.gap * 100))} : ${handover.note}` : ""),
     })),
@@ -273,7 +273,7 @@ export function CashBoard() {
       <main className="space-y-4 p-4 sm:p-6">
         <dl className="grid gap-3 sm:grid-cols-2">
           <Total label="En caisse (espèces), aujourd’hui" amount={journal.data?.netCash} highlight>
-            <dd className="text-xs text-muted-foreground">Encaissements et remises, moins remboursements</dd>
+            <dd className="text-xs text-muted-foreground">Encaissements et espèces des livreurs, moins remboursements</dd>
           </Total>
           <Total label="Chez les livreurs" amount={pending.data && outside / 100}>
             {pending.data?.map((cash) => (
