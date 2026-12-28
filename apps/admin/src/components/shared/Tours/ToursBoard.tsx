@@ -6,6 +6,7 @@ import { Notice } from "@/components/shared/Notice";
 import { OrderStatusBadge } from "@/components/shared/Order/StatusBadge";
 import { chipClass } from "@/components/shared/Segmented";
 import { DatePickerButton, DayStrip } from "@/components/shared/Tours/DayStrip";
+import { LateDeliveries } from "@/components/shared/Tours/LateDeliveries";
 import { SHOP_LABELS, ShopSelect } from "@/components/shared/ShopSelect";
 import { Badge, type Tone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -388,6 +389,7 @@ export function ToursBoard() {
           </div>
         </div>
         <DayStrip dates={dates} selected={date} today={today} counts={counts} unit="livraison" onDate={pick} />
+        {date === today && <LateDeliveries shop={shop} today={today} />}
         {elsewhere && (
           <Notice tone="ochre">Des choix faits sur un autre créneau, un autre jour ou une autre boutique ne sont pas enregistrés.</Notice>
         )}
