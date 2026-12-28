@@ -1,6 +1,9 @@
-import type { PaymentRequestKind } from '../../jobs/job.types';
+import type { PaymentRequestKind as JobKind } from '../../jobs/job.types';
 import { PaymentChoice } from '../../orders/entities/order.entity';
 import { esc } from './esc';
+
+/** Les consignes à la commande passent par l'e-mail « Commande reçue ». */
+type PaymentRequestKind = Exclude<JobKind, 'INSTRUCTIONS'>;
 
 export interface PaymentRequestPayload {
   kind: PaymentRequestKind;
@@ -12,23 +15,22 @@ export interface PaymentRequestPayload {
   dueAt: Date;
   beneficiary: string;
   rib: string;
+  iban?: string;
   secureUrl: string;
 }
 
 export const PAYMENT_SUBJECTS: Record<PaymentRequestKind, string> = {
-  INSTRUCTIONS: 'Nous avons bien reçu votre commande',
   REMINDER: 'Rappel : paiement attendu',
   REJECTED: 'Votre mandat n’a pas pu être retiré',
 };
 
 const INTRO: Record<PaymentRequestKind, string> = {
-  INSTRUCTIONS: 'Nous avons bien reçu votre commande. Elle sera confirmée à réception du paiement.',
   REMINDER: 'Nous n’avons pas encore reçu votre paiement.',
   REJECTED: 'L’agence a refusé la référence de votre mandat. Vérifiez-la et saisissez-la à nouveau sur la page de suivi.',
 };
 
 export function paymentInstructions(
-  p: Pick<PaymentRequestPayload, 'choice' | 'amountDue' | 'beneficiary' | 'rib' | 'orderNumber'>,
+  p: Pick<PaymentRequestPayload, 'choice' | 'amountDue' | 'beneficiary' | 'rib' | 'iban' | 'orderNumber'>,
 ): string[] {
   const amount = `${p.amountDue.toFixed(3)} TND`;
   if (p.choice === PaymentChoice.BANK_TRANSFER) {
@@ -36,6 +38,7 @@ export function paymentInstructions(
       `Faites un virement de ${amount}.`,
       `Bénéficiaire : ${p.beneficiary}`,
       `RIB : ${p.rib}`,
+      ...(p.iban ? [`IBAN : ${p.iban}`] : []),
       `Indiquez ${p.orderNumber} en motif.`,
     ];
   }
@@ -50,7 +53,7 @@ export function paymentInstructions(
 }
 
 export const paymentDeadline = (dueAt: Date) =>
-  `${dueAt.toLocaleDateString('fr-TN', { timeZone: 'Africa/Tunis', weekday: 'long', day: 'numeric', month: 'long' })} à ${dueAt.toLocaleTimeString('fr-TN', { timeZone: 'Africa/Tunis', hour: '2-digit', minute: '2-digit' })} (heure de Tunis)`;
+  `${dueAt.toLocaleDateString('fr-TN', { timeZone: 'Africa/Tunis', weekday: 'long', day: 'numeric', month: 'long' })} à ${dueAt.toLocaleTimeString('fr-TN', { timeZone: 'Africa/Tunis', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })} (heure de Tunis)`;
 
 export function paymentRequestText(p: PaymentRequestPayload): string {
   return [

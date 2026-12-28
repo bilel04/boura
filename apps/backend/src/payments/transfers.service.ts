@@ -55,14 +55,14 @@ export class TransfersService {
       where: { orderId: order.id }, order: { createdAt: 'DESC' },
     });
     const needsAccount = awaiting && order.paymentChoice !== PaymentChoice.SHOP;
-    const { beneficiary, rib } = needsAccount ? await this.details.get() : { beneficiary: '', rib: '' };
+    const { beneficiary, rib, iban } = needsAccount ? await this.details.get() : { beneficiary: '', rib: '', iban: '' };
     return {
       choice: order.paymentChoice,
       awaiting,
       dueAt: order.paymentDueAt,
       amountDue: awaiting ? Math.max(0, Math.round((order.finalAmount - order.paidAmount) * 100) / 100) : 0,
       ...(needsAccount && { beneficiary }),
-      ...(needsAccount && order.paymentChoice === PaymentChoice.BANK_TRANSFER && { rib }),
+      ...(needsAccount && order.paymentChoice === PaymentChoice.BANK_TRANSFER && { rib, ...(iban && { iban }) }),
       ...(last && { transferStatus: last.status }),
     };
   }

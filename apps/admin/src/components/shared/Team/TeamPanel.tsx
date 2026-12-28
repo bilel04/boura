@@ -134,6 +134,8 @@ function AccountDialog({ account, self, onClose }: {
   const ended = !!account?.accessEndsOn && account.accessEndsOn < today;
   const [endsOn, setEndsOn] = useState(ended ? "" : (account?.accessEndsOn ?? ""));
   const [password, setPassword] = useState("");
+  // Compte créé sans e-mail : cette fenêtre est le dernier endroit où lire le mot de passe
+  const [unsent, setUnsent] = useState(false);
   const [cutting, setCutting] = useState(false);
   const cutButton = useRef<HTMLButtonElement>(null);
   const state = account && access(account);
@@ -156,8 +158,10 @@ function AccountDialog({ account, self, onClose }: {
         ? teamService.update(account.id, dto)
         : teamService.create({ isActive: true, ...dto, password });
     },
-    onSuccess: (_, change) => {
+    onSuccess: (result, change) => {
       void queryClient.invalidateQueries({ queryKey: teamKey });
+      // Une API antérieure ne dit rien : seul un échec annoncé retient la fenêtre
+      if ("accessEmailSent" in result && result.accessEmailSent === false) return setUnsent(true);
       toast.success(change.isActive === false ? "Accès coupé" : account ? "Compte enregistré" : "Compte créé");
       onClose();
     },
@@ -170,10 +174,10 @@ function AccountDialog({ account, self, onClose }: {
   }
 
   return (
-    <Dialog open onOpenChange={(open) => { if (!open && !save.isPending) onClose(); }}>
+    <Dialog open onOpenChange={(open) => { if (!open && !save.isPending && !unsent) onClose(); }}>
       <DialogContent showCloseButton={false} className="max-h-[92dvh] overflow-y-auto bg-herbier-canvas p-5 sm:max-w-[480px]">
         <DialogTitle className="font-heading text-xl text-primary">
-          {cutting ? `Couper l’accès de ${account!.name} ?` : account ? account.name : "Nouveau compte"}
+          {cutting ? `Couper l’accès de ${account!.name} ?` : account ? account.name : unsent ? "Compte créé" : "Nouveau compte"}
         </DialogTitle>
         <DialogDescription>
           {cutting
@@ -187,8 +191,26 @@ function AccountDialog({ account, self, onClose }: {
             {save.isError && <Notice tone="red">{save.error.message}</Notice>}
           </>
         )}
+        {unsent && (
+          <div className="grid gap-3 text-sm">
+            <Notice tone="red">
+              L’envoi de l’e-mail d’accès à {email} n’a pas abouti. Donnez ce mot de passe de vive voix : il ne sera plus affiché.
+            </Notice>
+            <label className="grid gap-1.5 font-medium">
+              Mot de passe provisoire
+              <input className={field} readOnly value={password} />
+            </label>
+            <div className="grid grid-cols-2 gap-2">
+              <Button type="button" variant="outline" onClick={() => void copyPassword(password)}>
+                <Copy aria-hidden />
+                Copier
+              </Button>
+              <Button type="button" onClick={onClose}>Fermer</Button>
+            </div>
+          </div>
+        )}
         {/* Masqué et non retiré : la saisie en cours reste */}
-        <form onSubmit={submit} className={cutting ? "hidden" : "grid gap-3 text-sm font-medium"}>
+        <form onSubmit={submit} className={cutting || unsent ? "hidden" : "grid gap-3 text-sm font-medium"}>
           <label className="grid gap-1.5">
             Nom
             <input className={field} required minLength={2} value={name} onChange={(event) => setName(event.target.value)} />
@@ -224,7 +246,9 @@ function AccountDialog({ account, self, onClose }: {
             <input className={field} required={!account} minLength={12} value={password} autoComplete="off"
               onChange={(event) => setPassword(event.target.value)} />
             <span className="font-normal text-muted-foreground">
-              12 caractères, avec majuscule, minuscule, chiffre et caractère spécial. Donnez-le de vive voix.
+              12 caractères, avec majuscule, minuscule, chiffre et caractère spécial. {account
+                ? "Donnez-le de vive voix."
+                : "Sans & < > \". Il sera envoyé par e-mail à la personne."}
             </span>
           </label>
           <div className="grid grid-cols-2 gap-2">

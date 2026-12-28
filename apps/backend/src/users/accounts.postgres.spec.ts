@@ -48,6 +48,8 @@ const NEW_PASSWORD = 'Autre-Motdepasse-2!';
   const activeAdmins = async () =>
     Number((await db.query(`SELECT count(*) FROM users WHERE role = 'ADMIN' AND is_active`))[0].count);
 
+  const sendNewMember = jest.fn();
+
   beforeAll(async () => {
     admin = new DataSource({ type: 'postgres', url });
     await admin.initialize();
@@ -69,7 +71,9 @@ const NEW_PASSWORD = 'Autre-Motdepasse-2!';
     // Chargés après la configuration : la connexion est lue à l'importation
     const { AppModule } = jest.requireActual<typeof import('../app.module')>('../app.module');
     const { setupApp } = jest.requireActual<typeof import('../app.setup')>('../app.setup');
+    const { EmailService } = jest.requireActual<typeof import('../email/email.service')>('../email/email.service');
     const module = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(EmailService).useValue({ sendNewMember })
       .compile();
 
     app = module.createNestApplication<NestExpressApplication>({ logger: false });
@@ -80,7 +84,10 @@ const NEW_PASSWORD = 'Autre-Motdepasse-2!';
     await db.synchronize();
   }, 60000);
 
-  beforeEach(() => db.query('DELETE FROM users'));
+  beforeEach(async () => {
+    sendNewMember.mockReset().mockResolvedValue(undefined);
+    await db.query('DELETE FROM users');
+  });
 
   afterAll(async () => {
     await app?.close();
@@ -171,6 +178,31 @@ const NEW_PASSWORD = 'Autre-Motdepasse-2!';
       email: 'nouvelle@boura.test', name: 'Nouvelle', role: 'FLEURISTE', password: NEW_PASSWORD,
     });
     expect(created.body.mustChangePassword).toBe(true);
+  });
+
+  it('envoie ses accès au nouveau membre, à la création seulement et sans les enregistrer', async () => {
+    const me = await account();
+    const member = { email: 'acces@boura.test', name: 'Accès', role: 'COURIER', password: NEW_PASSWORD };
+    const created = await call('POST', '/admin/users', me.cookie, member);
+    expect(created.status).toBe(201);
+    expect(sendNewMember).toHaveBeenCalledTimes(1);
+    expect(sendNewMember).toHaveBeenCalledWith(expect.objectContaining({ id: created.body.id, email: member.email }), NEW_PASSWORD);
+    expect(JSON.stringify(created.body)).not.toContain(NEW_PASSWORD);
+    expect(JSON.stringify(await db.query('SELECT * FROM jobs'))).not.toContain(member.email);
+
+    await call('PATCH', `/admin/users/${created.body.id}`, me.cookie, { password: 'Autre-mot-de-passe-1!' });
+    await call('POST', '/admin/users', me.cookie, { ...member, email: 'ferme@boura.test', isActive: false });
+    expect(sendNewMember).toHaveBeenCalledTimes(1);
+  });
+
+  it('garde le compte quand l’e-mail d’accès échoue', async () => {
+    const me = await account();
+    sendNewMember.mockRejectedValueOnce(new Error('Resend coupé'));
+    const created = await call('POST', '/admin/users', me.cookie, {
+      email: 'garde@boura.test', name: 'Gardée', role: 'ADMIN', password: NEW_PASSWORD,
+    });
+    expect(created.status).toBe(201);
+    expect(await db.query('SELECT 1 FROM users WHERE id = $1', [created.body.id])).toHaveLength(1);
   });
 
   it('refuse un second créneau actif aux mêmes jour et heures, même demandé deux fois à la fois', async () => {

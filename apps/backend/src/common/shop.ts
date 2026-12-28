@@ -9,6 +9,8 @@ export enum Shop {
 
 export const SHOPS = Object.values(Shop);
 
+export const SHOP_NAMES: Record<Shop, string> = { [Shop.MIDOUN]: 'Midoun', [Shop.HOUMT_SOUK]: 'Houmt Souk' };
+
 export const HOUMT_SOUK_ACTIVE_KEY = 'shop.houmtSoukActive';
 
 /** Les boutiques proposées au public : Houmt Souk seulement une fois activée. */

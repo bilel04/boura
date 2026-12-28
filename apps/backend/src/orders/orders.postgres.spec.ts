@@ -14,6 +14,8 @@ import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { ConfigService } from '@nestjs/config';
 import { OrderConfirmationJob } from './order-confirmation.job';
+import { orderReceivedText, type OrderReceivedPayload } from '../email/templates/order-received.template';
+import { ShopInfoService } from '../shop-info/shop-info.service';
 import { OrderMessageJob } from './order-message.job';
 import { MoneyTransfer, TransferService, TransferStatus } from '../payments/entities/money-transfer.entity';
 import { Job } from '../jobs/entities/job.entity';
@@ -551,17 +553,22 @@ postgres('Confirmation sur PostgreSQL', () => {
   // Les messages d'étape : la file, puis le texte réellement composé
   const messageJob = (details = { beneficiary: 'Boura', rib: '00 111' }) => {
     const sendOrderMessage = jest.fn().mockResolvedValue(undefined);
+    const sendOrderReceived = jest.fn().mockResolvedValue(undefined);
     const service = new OrderMessageJob(
-      new JobRegistry(), db, { sendOrderMessage } as unknown as EmailService,
+      new JobRegistry(), db, { sendOrderMessage, sendOrderReceived } as unknown as EmailService,
       { get: () => Promise.resolve(details) } as unknown as PaymentDetailsService,
       new ConfigService({ FRONTEND_CLIENT_URL: 'https://boura.tn' }),
+      new ShopInfoService(db.getRepository(Setting)),
     );
     /** Exécute le dernier message de ce genre et rend ce qui serait parti. */
     const sent = async (order: Order, kind: string) => {
       const jobs = await db.manager.find(Job, { where: { type: JobType.ORDER_MESSAGE }, order: { createdAt: 'ASC' } });
       const found = jobs.filter((job) => job.payload.orderId === order.id && job.payload.kind === kind);
       sendOrderMessage.mockClear();
+      sendOrderReceived.mockClear();
       await service.run(found.at(-1)!.payload as never, { id: found.at(-1)!.id });
+      const [received] = (sendOrderReceived.mock.calls[0] ?? []) as OrderReceivedPayload[];
+      if (received) return orderReceivedText(received);
       return (sendOrderMessage.mock.calls[0]?.[0] as { lines: string[] } | undefined)?.lines.join(' ');
     };
     return { service, sent };
@@ -619,6 +626,7 @@ postgres('Confirmation sur PostgreSQL', () => {
     const service = new OrderMessageJob(
       registry, db, { sendOrderMessage: lines } as unknown as EmailService,
       {} as PaymentDetailsService, new ConfigService({ FRONTEND_CLIENT_URL: 'https://boura.tn' }),
+      {} as ShopInfoService,
     );
     await service.run(first.payload as never, { id: first.id });
     expect(lines).not.toHaveBeenCalled();
@@ -644,7 +652,7 @@ postgres('Confirmation sur PostgreSQL', () => {
     const { product } = await pendingSale(5);
     const order = await entry.create(webOrder(product, 'Réservée'));
     await db.manager.update(Order, order.id, { totalAmount: 8, finalAmount: 8, deliveryPrice: 8 });
-    expect(await messageJob().sent(order, 'RECEIVED')).not.toContain('Total');
+    expect(await messageJob().sent(order, 'RECEIVED')).not.toContain('TOTAL');
   });
 
   it('dit que le reste d’un remboursement partiel est gardé', async () => {

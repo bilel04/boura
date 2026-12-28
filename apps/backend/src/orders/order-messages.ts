@@ -1,5 +1,5 @@
 import type { OrderMessageKind } from '../jobs/job.types';
-import { Shop } from '../common/shop';
+import { SHOP_NAMES } from '../common/shop';
 import { paymentDeadline, paymentInstructions } from '../email/templates/payment-request.template';
 import { DeliveryType, Order, OrderStatus, PaymentChoice } from './entities/order.entity';
 
@@ -20,12 +20,10 @@ export const MESSAGE_TITLES: Record<MessageKind, string> = {
   MOVED: 'Nouveau créneau',
 };
 
-const SHOP_NAMES: Record<Shop, string> = { [Shop.MIDOUN]: 'Midoun', [Shop.HOUMT_SOUK]: 'Houmt Souk' };
-
 export interface MessageFacts {
   order: Order;
   /** Nécessaire quand le paiement est attendu d'avance. */
-  payTo?: { beneficiary: string; rib: string };
+  payTo?: { beneficiary: string; rib: string; iban?: string };
   handedOver?: { to?: string | null; at?: Date | null } | null;
   refund?: { amount: number; refundedAt: Date } | null;
 }
@@ -74,6 +72,7 @@ function payLines({ order, payTo }: MessageFacts): string[] {
     orderNumber: order.orderNumber,
     beneficiary: payTo?.beneficiary ?? '',
     rib: payTo?.rib ?? '',
+    iban: payTo?.iban,
   });
 }
 

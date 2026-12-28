@@ -8,11 +8,13 @@ import { NotificationType } from '../notifications/entities/notification.entity'
 import { NotificationsService } from '../notifications/notifications.service';
 import { MoneyTransfer, TransferStatus } from '../payments/entities/money-transfer.entity';
 import { PaymentDetailsService } from '../payments/payment-details.service';
+import { ShopInfoService } from '../shop-info/shop-info.service';
 import { Order, OrderStatus, PaymentChoice } from './entities/order.entity';
 import { PaymentStatus } from './enums/payment-status.enum';
 import { createStatusEvent } from './status-history';
 import { missingPayTo } from './order-messages';
 import { announce } from './order-notice';
+import { orderReceivedPayload } from './order-received';
 import { trackingUrl } from './tracking-url';
 
 /** Le travail ne vaut que pour l'échéance qui l'a fait naître. */
@@ -28,6 +30,7 @@ export class PaymentRequestJob implements JobHandler<JobType.PAYMENT_REQUEST>, O
     private readonly emailService: EmailService,
     private readonly details: PaymentDetailsService,
     private readonly configService: ConfigService,
+    private readonly shopInfo: ShopInfoService,
   ) {}
 
   onModuleInit(): void {
@@ -42,10 +45,17 @@ export class PaymentRequestJob implements JobHandler<JobType.PAYMENT_REQUEST>, O
       const declared = await this.dataSource.manager.existsBy(MoneyTransfer, { orderId, status: TransferStatus.DECLARED });
       if (declared || order.paidAmount > 0) return;
     }
-    const { beneficiary, rib } = await this.details.get();
+    const payTo = await this.details.get();
+    const { beneficiary, rib, iban } = payTo;
     // Des consignes sans bénéficiaire ne partent pas : l'envoi échoue et l'admin est alerté
     const missing = missingPayTo(order, { beneficiary, rib });
     if (missing) throw new Error(missing);
+    if (kind === 'INSTRUCTIONS') {
+      await this.emailService.sendOrderReceived(orderReceivedPayload(order, {
+        config: this.configService, shopInfo: await this.shopInfo.get(), payTo,
+      }), id);
+      return;
+    }
     await this.emailService.sendPaymentRequest({
       kind,
       customerEmail: order.customerEmail,
@@ -56,6 +66,7 @@ export class PaymentRequestJob implements JobHandler<JobType.PAYMENT_REQUEST>, O
       dueAt: new Date(dueAt),
       beneficiary,
       rib,
+      iban,
       secureUrl: trackingUrl(this.configService, order),
     }, id);
   }

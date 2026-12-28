@@ -168,7 +168,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/UserDto"
+                  "$ref": "#/components/schemas/CreatedUserDto"
                 }
               }
             }
@@ -4158,6 +4158,77 @@
         ]
       }
     },
+    "/api/shop-info": {
+      "get": {
+        "operationId": "ShopInfoPublicController_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopInfoDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ShopInfoPublic"
+        ]
+      }
+    },
+    "/api/admin/shop-info": {
+      "get": {
+        "operationId": "ShopInfoAdminController_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopInfoDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ShopInfoAdmin"
+        ]
+      },
+      "patch": {
+        "operationId": "ShopInfoAdminController_update",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateShopInfoDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopInfoDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ShopInfoAdmin"
+        ]
+      }
+    },
     "/api/media/upload": {
       "post": {
         "operationId": "MediaController_uploadFile",
@@ -4336,77 +4407,6 @@
         },
         "tags": [
           "Gdpr"
-        ]
-      }
-    },
-    "/api/shop-info": {
-      "get": {
-        "operationId": "ShopInfoPublicController_get",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ShopInfoDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "ShopInfoPublic"
-        ]
-      }
-    },
-    "/api/admin/shop-info": {
-      "get": {
-        "operationId": "ShopInfoAdminController_get",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ShopInfoDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "ShopInfoAdmin"
-        ]
-      },
-      "patch": {
-        "operationId": "ShopInfoAdminController_update",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateShopInfoDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ShopInfoDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "ShopInfoAdmin"
         ]
       }
     },
@@ -4926,6 +4926,71 @@
           "password",
           "name",
           "role"
+        ]
+      },
+      "CreatedUserDto": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Role"
+              }
+            ]
+          },
+          "shop": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Shop"
+              }
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "accessEndsOn": {
+            "type": "string",
+            "nullable": true
+          },
+          "mustChangePassword": {
+            "type": "boolean"
+          },
+          "lastLoginAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "accessEmailSent": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "role",
+          "shop",
+          "id",
+          "email",
+          "name",
+          "isActive",
+          "mustChangePassword",
+          "createdAt",
+          "accessEmailSent"
         ]
       },
       "UpdateUserDto": {
@@ -9486,6 +9551,9 @@
           "rib": {
             "type": "string"
           },
+          "iban": {
+            "type": "string"
+          },
           "mandate": {
             "type": "boolean"
           }
@@ -9493,6 +9561,7 @@
         "required": [
           "beneficiary",
           "rib",
+          "iban",
           "mandate"
         ]
       },
@@ -9505,6 +9574,11 @@
             "maxLength": 100
           },
           "rib": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 60
+          },
+          "iban": {
             "type": "string",
             "nullable": true,
             "maxLength": 60
@@ -9554,6 +9628,9 @@
             "type": "string"
           },
           "rib": {
+            "type": "string"
+          },
+          "iban": {
             "type": "string"
           }
         },
@@ -10120,6 +10197,125 @@
           "capacity"
         ]
       },
+      "ShopInfoDto": {
+        "type": "object",
+        "properties": {
+          "openingAnnouncement": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "hours": {
+            "type": "string"
+          },
+          "instagram": {
+            "type": "string"
+          },
+          "facebook": {
+            "type": "string"
+          },
+          "houmtSoukActive": {
+            "type": "string"
+          },
+          "houmtSoukAddress": {
+            "type": "string"
+          },
+          "houmtSoukPhone": {
+            "type": "string"
+          },
+          "houmtSoukHours": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "openingAnnouncement",
+          "phone",
+          "email",
+          "address",
+          "hours",
+          "instagram",
+          "facebook",
+          "houmtSoukActive",
+          "houmtSoukAddress",
+          "houmtSoukPhone",
+          "houmtSoukHours"
+        ]
+      },
+      "UpdateShopInfoDto": {
+        "type": "object",
+        "properties": {
+          "openingAnnouncement": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^\\+216 \\d{2} \\d{3} \\d{3}$"
+          },
+          "email": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 120,
+            "format": "email"
+          },
+          "address": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 3,
+            "maxLength": 200
+          },
+          "hours": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 3,
+            "maxLength": 200
+          },
+          "instagram": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          },
+          "facebook": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          },
+          "houmtSoukActive": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "true",
+              "false"
+            ]
+          },
+          "houmtSoukAddress": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 3,
+            "maxLength": 200
+          },
+          "houmtSoukPhone": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^\\+216 \\d{2} \\d{3} \\d{3}$"
+          },
+          "houmtSoukHours": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 3,
+            "maxLength": 200
+          }
+        }
+      },
       "UploadedFileResponseDto": {
         "type": "object",
         "properties": {
@@ -10629,125 +10825,6 @@
           "totalOrders",
           "orders"
         ]
-      },
-      "ShopInfoDto": {
-        "type": "object",
-        "properties": {
-          "openingAnnouncement": {
-            "type": "string"
-          },
-          "phone": {
-            "type": "string"
-          },
-          "email": {
-            "type": "string"
-          },
-          "address": {
-            "type": "string"
-          },
-          "hours": {
-            "type": "string"
-          },
-          "instagram": {
-            "type": "string"
-          },
-          "facebook": {
-            "type": "string"
-          },
-          "houmtSoukActive": {
-            "type": "string"
-          },
-          "houmtSoukAddress": {
-            "type": "string"
-          },
-          "houmtSoukPhone": {
-            "type": "string"
-          },
-          "houmtSoukHours": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "openingAnnouncement",
-          "phone",
-          "email",
-          "address",
-          "hours",
-          "instagram",
-          "facebook",
-          "houmtSoukActive",
-          "houmtSoukAddress",
-          "houmtSoukPhone",
-          "houmtSoukHours"
-        ]
-      },
-      "UpdateShopInfoDto": {
-        "type": "object",
-        "properties": {
-          "openingAnnouncement": {
-            "type": "string",
-            "nullable": true,
-            "maxLength": 500
-          },
-          "phone": {
-            "type": "string",
-            "nullable": true,
-            "pattern": "^\\+216 \\d{2} \\d{3} \\d{3}$"
-          },
-          "email": {
-            "type": "string",
-            "nullable": true,
-            "maxLength": 120,
-            "format": "email"
-          },
-          "address": {
-            "type": "string",
-            "nullable": true,
-            "minLength": 3,
-            "maxLength": 200
-          },
-          "hours": {
-            "type": "string",
-            "nullable": true,
-            "minLength": 3,
-            "maxLength": 200
-          },
-          "instagram": {
-            "type": "string",
-            "nullable": true,
-            "maxLength": 200
-          },
-          "facebook": {
-            "type": "string",
-            "nullable": true,
-            "maxLength": 200
-          },
-          "houmtSoukActive": {
-            "type": "string",
-            "nullable": true,
-            "enum": [
-              "true",
-              "false"
-            ]
-          },
-          "houmtSoukAddress": {
-            "type": "string",
-            "nullable": true,
-            "minLength": 3,
-            "maxLength": 200
-          },
-          "houmtSoukPhone": {
-            "type": "string",
-            "nullable": true,
-            "pattern": "^\\+216 \\d{2} \\d{3} \\d{3}$"
-          },
-          "houmtSoukHours": {
-            "type": "string",
-            "nullable": true,
-            "minLength": 3,
-            "maxLength": 200
-          }
-        }
       },
       "TourSlotDto": {
         "type": "object",
