@@ -5,6 +5,15 @@ import { inventoryUnitLabel } from "@/types/inventory";
 import { formatPrice } from "@/lib/format";
 import { useCategories } from "@/queries/categories";
 import { Button } from "@/components/ui/button";
+import {
+  MenuOption,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Tag } from "lucide-react";
 import { useProductSearch } from "@/queries/inventory";
 import {
   saveBouquetSchema,
@@ -366,24 +375,25 @@ function SaveAsBouquetPanel({
           </div>
 
           <div>
-            <label className="text-xs text-on-surface-variant mb-1 block">
+            <label htmlFor="composition-category" className="text-xs text-on-surface-variant mb-1 block">
               Catégorie *
             </label>
-            <select
+            <Select
               value={value?.categoryId ?? ""}
-              onChange={(e) => handleField("categoryId", e.target.value)}
+              onValueChange={(next) => handleField("categoryId", next)}
               disabled={isLoading}
-              className="min-h-11 w-full rounded-lg border border-input bg-card px-3 py-2"
             >
-              <option value="">
-                {isLoading ? "Chargement..." : "Sélectionner une catégorie"}
-              </option>
-              {categories?.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger id="composition-category" className="min-h-11 w-full">
+                <SelectValue placeholder={isLoading ? "Chargement..." : "Sélectionner une catégorie"} />
+              </SelectTrigger>
+              <SelectContent>
+                {categories?.map((c) => (
+                  <SelectItem key={c.id} value={c.id}>
+                    <MenuOption icon={Tag} label={c.name} />
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             {errors.categoryId && (
               <p className="text-error text-xs mt-1">{errors.categoryId}</p>
             )}
