@@ -44,7 +44,7 @@ export function CategoryBouquetsModal({
           </div>
           <Button
             type="button"
-            variant="outline"
+            variant="neutral"
             className="min-h-11 rounded-full"
             onClick={onClose}
           >

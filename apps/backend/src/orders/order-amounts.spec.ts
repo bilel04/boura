@@ -28,15 +28,15 @@ describe('montants d’une confirmation', () => {
     expect(() => confirmationAmounts({ ...sale, paymentAmount: 15.01 })).toThrow('dépasse le solde');
   });
 
-  it('ne rend pas un total négatif quand la remise dépasse la vente', () => {
-    expect(confirmationAmounts({ ...sale, discountAmount: 30, paymentAmount: 0 }))
-      .toMatchObject({ finalCents: 0, paidCents: 500 });
+  it('refuse une remise supérieure aux articles au lieu de ramener le total à zéro', () => {
+    expect(() => confirmationAmounts({ ...sale, discountAmount: 20.01, paymentAmount: 0 }))
+      .toThrow('dépasse le montant des articles');
   });
 });
 
 describe('montants d’une remise', () => {
   // Total 100, remise de 10 déjà accordée, puis 5 remis sur un paiement
-  const order = { finalAmount: 85, discountAmount: 10, paidAmount: 70 };
+  const order = { totalAmount: 100, finalAmount: 85, discountAmount: 10, paidAmount: 70 };
 
   it('remplace la remise précédente en gardant celles des paiements', () => {
     expect(discountAmounts(order, 25)).toEqual({ discountCents: 2500, finalCents: 7000, paidCents: 7000 });
@@ -44,5 +44,33 @@ describe('montants d’une remise', () => {
 
   it('ne descend pas sous l’encaissement', () => {
     expect(() => discountAmounts(order, 25.01)).toThrow('dépasse le reste à payer');
+  });
+
+  it('ne dépasse pas les articles, même quand la livraison reste à payer', () => {
+    const delivered = { totalAmount: 110, deliveryPrice: 10, finalAmount: 110, discountAmount: 0, paidAmount: 0 };
+    expect(discountAmounts(delivered, 100)).toMatchObject({ finalCents: 1000 });
+    expect(() => discountAmounts(delivered, 100.01)).toThrow('dépasse le montant des articles');
+  });
+
+  it('compte les remises des encaissements dans ce plafond', () => {
+    // 1 TND encaissé avec 5 TND de remise : il reste 95 TND d'articles à remettre au plus
+    const collected = { totalAmount: 110, deliveryPrice: 10, finalAmount: 105, discountAmount: 0, paidAmount: 1 };
+    expect(discountAmounts(collected, 95)).toMatchObject({ finalCents: 1000 });
+    expect(() => discountAmounts(collected, 95.01)).toThrow('dépasse le montant des articles');
+  });
+});
+
+describe('une remise porte sur les articles', () => {
+  const delivered = { items: [{ quantity: 1, unitPrice: 100 }], deliveryPrice: 10, paymentAmount: 0 };
+
+  it('laisse la livraison due à la vente et à la confirmation', () => {
+    expect(walkInAmounts({ ...delivered, discountAmount: 100 }).finalCents).toBe(1000);
+    expect(confirmationAmounts({ ...delivered, discountAmount: 100, paidAmount: 0 }).finalCents).toBe(1000);
+  });
+
+  it('refuse un centime de plus que les articles', () => {
+    expect(() => walkInAmounts({ ...delivered, discountAmount: 100.01 })).toThrow('dépasse le montant des articles');
+    expect(() => confirmationAmounts({ ...delivered, discountAmount: 100.01, paidAmount: 0 }))
+      .toThrow('dépasse le montant des articles');
   });
 });

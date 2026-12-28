@@ -6,7 +6,8 @@ export class Setting {
   @PrimaryColumn({ type: 'varchar', length: 64 })
   key: string;
 
-  // Toujours un entier écrit en texte ; la lecture le revalide
+  // Écrite en texte : un entier pour les réglages métier (revalidé à la lecture),
+  // la liste JSON des unités pour « catalog.units »
   @Column({ type: 'varchar', length: 255 })
   value: string;
 

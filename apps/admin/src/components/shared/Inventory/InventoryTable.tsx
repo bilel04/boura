@@ -256,7 +256,7 @@ export function InventoryTable({
                 <th
                   scope="col"
                   key={label}
-                  className="px-3 py-3 font-medium last:text-right"
+                  className={`px-3 py-3 font-medium last:text-right${["Prix unitaire", "Valeur"].includes(label) ? " text-right" : ""}`}
                 >
                   {label}
                 </th>
@@ -272,10 +272,10 @@ export function InventoryTable({
                 <td className="px-3 py-2.5">
                   <StockBar item={item} />
                 </td>
-                <td className="whitespace-nowrap px-3 py-2.5 tabular-nums">
+                <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums">
                   {formatPrice(item.price)}
                 </td>
-                <td className="whitespace-nowrap px-3 py-2.5 font-semibold tabular-nums">
+                <td className="whitespace-nowrap px-3 py-2.5 text-right font-semibold tabular-nums">
                   {formatPrice(item.price * item.stockQuantity)}
                 </td>
                 <td className="px-3 py-2.5">

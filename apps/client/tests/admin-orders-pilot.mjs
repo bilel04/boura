@@ -363,6 +363,7 @@ try {
         totalPages: Math.ceil(items.length / limit), page, limit,
       } });
     }
+    if (url.pathname.endsWith("/admin/products/units")) return route.fulfill({ json: ["TIGE", "BOUQUET", "PIECE", "PAPIER"] });
     if (url.pathname.endsWith("/admin/products/stats")) {
       const items = [product, uncappedProduct, ...stockSamples];
       return route.fulfill({ json: {
@@ -515,7 +516,10 @@ try {
   await page.keyboard.press("Enter");
   const revenue = page.getByRole("dialog", { name: "Revenus du jour" });
   await expect(revenue.getByRole("list", { name: "Encaissements du jour" }).getByRole("listitem")).toHaveCount(2);
-  await expect(revenue.locator("dl")).toContainText("125,500 TND");
+  await expect(revenue.locator('dl[aria-label="Encaissements"]')).toContainText("125,500 TND");
+  // Les caisses suivent le total, sans qu'aucun chiffre disparaisse
+  await expect(revenue.locator('dl[aria-label="Totaux des caisses"]')).toContainText("Chez les livreurs");
+  await expect(revenue.getByRole("button", { name: "Fermer", exact: true })).toBeVisible();
   await expect(revenue).toContainText("Paiement · Carte");
   await expect(revenue).toContainText("Acompte · Espèces");
   expect(paymentJournalLoads).toBe(1);
@@ -634,24 +638,109 @@ try {
   await findOrder.fill("absente");
   await expect(page.getByText("Aucun résultat", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Réinitialiser les filtres" }).click();
+  await expect(card).toBeVisible();
+
+  // La liste garde filtres et page au retour d'une fiche, et dit les dates en clair
+  const pagedList = /\/fixture-api\/admin\/orders\?/;
+  const pagedRequests = [];
+  await page.route(pagedList, route => {
+    const query = Object.fromEntries(new URL(route.request().url()).searchParams);
+    pagedRequests.push(query);
+    return route.fulfill({ json: { data: [{ ...order, deliveryDate: "2026-12-13", status: "DRAFT", customerEmail: "prenom.nom-tres-long@exemple-boutique.test" }], total: 26, page: Number(query.page), limit: 10 } });
+  });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  // 23 h 30 à Tunis : la livraison du lendemain reste « Demain »
+  await page.clock.setFixedTime(new Date("2026-12-12T22:30:00Z"));
+  await page.goto(origin + "/orders?status=PENDING&page=2");
+  const paged = page.getByRole("table");
+  await expect(paged).toContainText("Demain, 13 déc.");
+  await expect(paged).toContainText("≈ 185,000");
+  // Les neuf colonnes tiennent sans défilement horizontal
+  await expect.poll(() => paged.evaluate(table => table.scrollWidth <= table.parentElement.clientWidth)).toBe(true);
+  await capture(page, "liste-paginee-bureau.png");
+  await expect(page.getByText("11–20 sur 26 commandes")).toBeVisible();
+  expect(pagedRequests.at(-1)).toMatchObject({ status: "PENDING", page: "2" });
+  await page.getByRole("button", { name: "Page 3", exact: true }).click();
+  await expect(page).toHaveURL(/\/orders\?status=PENDING&page=3$/);
+  // Chercher ramène à la première page
+  await findOrder.fill("Amira");
+  await expect(page).toHaveURL(/\/orders\?search=Amira&status=PENDING$/);
+  await page.getByRole("button", { name: "Page 2", exact: true }).click();
+  await expect(page).toHaveURL(/page=2$/);
+  const reference = paged.getByRole("link", { name: order.orderNumber });
+  const back = page.getByRole("link", { name: "Retour aux commandes" });
+  await reference.click();
+  await expect(back).toHaveAttribute("href", "/orders?search=Amira&status=PENDING&page=2");
+  await back.click();
+  await expect(findOrder).toHaveValue("Amira");
+  await expect(page.getByRole("button", { name: "Page 2", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("combobox", { name: "Statut de commande" })).toContainText("En attente");
+  await reference.click();
+  await expect(back).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/orders\?search=Amira&status=PENDING&page=2$/);
+  await expect(findOrder).toHaveValue("Amira");
+
+  // Ouvrir une commande juste après avoir tapé : la recherche différée n'annule pas la navigation
+  // Le préchargement de la fiche se termine d'abord : seule la navigation est ralentie
+  await page.goto(origin + "/orders?status=PENDING", { waitUntil: "networkidle" });
+  await expect(reference).toBeVisible();
+  const fiche = url => url.pathname === "/orders/pilot";
+  await page.route(fiche, async route => {
+    await new Promise(resolve => setTimeout(resolve, 1500));
+    await route.continue();
+  });
+  await findOrder.fill("Amira");
+  await reference.click();
+  await expect(page).toHaveURL(/\/orders\/pilot$/);
+  await expect(back).toHaveAttribute("href", "/orders?search=Amira&status=PENDING");
+  await page.unroute(fiche);
+  await back.click();
+  await expect(findOrder).toHaveValue("Amira");
+
+  // Les treize entrées du menu tiennent à 1280 × 800
+  await expect(navigation.getByRole("link")).toHaveCount(13);
+  await expect.poll(() => navigation.evaluate(menu => menu.scrollHeight <= menu.clientHeight)).toBe(true);
+  await capture(page, "menu-bureau.png");
+
+  // Les compteurs du tableau de bord ouvrent la liste filtrée
+  await page.getByRole("link", { name: "Tableau de bord", exact: true }).click();
+  await page.getByRole("link", { name: "Voir les commandes du jour" }).click();
+  await expect(page).toHaveURL(/\/orders\?delivery=today&todo=1$/);
+  await expect(page.getByRole("button", { name: "À livrer", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(() => pagedRequests.at(-1)).toMatchObject({ toDeliver: "true", deliveryDateFrom: "2026-12-12" });
+  await page.getByRole("link", { name: "Tableau de bord", exact: true }).click();
+  await page.getByRole("link", { name: "Voir les commandes en attente" }).click();
+  await expect(page).toHaveURL(/\/orders\?status=PENDING$/);
+  await page.unroute(pagedList);
+  await page.clock.setFixedTime(new Date(dateBeforeFilters));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(origin + "/orders");
   await card.click();
-  const summary = page.locator("dl").filter({ hasText: "Acompte reçu" });
-  await expect(summary).toContainText("80,000 TND");
+  const summary = page.getByRole("region", { name: "Paiements de la commande" });
+  await expect(summary).toContainText("Encaissé 80,000 TND sur 185,000 TND");
   await expect(summary).toContainText("105,000 TND");
+  await expect(summary).toContainText("Acompte");
   const detailSections = [
     page.getByRole("region", { name: "Suivi de commande" }),
     page.getByRole("region", { name: "Paiements de la commande" }),
-    page.getByRole("region", { name: "Client et livraison" }),
+    page.getByRole("region", { name: "Client et retrait" }),
     page.getByRole("region", { name: "Articles" }),
   ];
-  const [statusSection, detailPayments, , itemsSection] = detailSections;
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Commande BR-TEST-1284");
+  const [statusSection, , , itemsSection] = detailSections;
+  const timeline = page.getByRole("region", { name: "Historique de la commande" });
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Commande n° 1284");
+  await expect(page.getByText(`BR-TEST-1284 · ${order.customerName}`)).toBeVisible();
+  // La somme et le geste d’encaissement ne sont écrits qu’une fois
+  const onceEach = async () => {
+    await expect(page.getByText("Reste à payer", { exact: true })).toHaveCount(1);
+    await expect(page.getByRole("button", { name: "Encaisser", exact: true })).toHaveCount(1);
+  };
+  await onceEach();
   await expect(page.getByRole("link", { name: "Retour aux commandes" })).toHaveAttribute("href", "/orders");
   await expect(statusSection.getByRole("link", { name: "Appeler 20000000" })).toHaveAttribute("href", "tel:20000000");
   await expect(itemsSection).toContainText("Composition personnalisée");
-  await expect(statusSection.locator('[aria-current="step"]')).toContainText("Confirmée");
-  await expect(detailPayments.getByRole("progressbar")).toHaveAttribute("value", "80");
-  await expect(detailPayments.getByRole("progressbar")).toHaveAttribute("max", "185");
+  await expect(timeline.locator('[aria-current="step"]')).toContainText("Confirmée");
   await expect.poll(async () => {
     const bounds = await Promise.all(detailSections.map(region => region.boundingBox()));
     return bounds.every((box, index) => index === 0 || box.y >= bounds[index - 1].y + bounds[index - 1].height);
@@ -660,9 +749,10 @@ try {
   await page.setViewportSize({ width: 1280, height: 980 });
   await expect.poll(async () => {
     const [status, payments, client] = await Promise.all(detailSections.slice(0, 3).map(region => region.boundingBox()));
-    return status && payments && client && payments.y > status.y &&
-      Math.abs(payments.y - client.y) <= 1 && payments.x > client.x + client.width;
+    return status && payments && client && client.y > status.y &&
+      Math.abs(payments.y - status.y) <= 1 && payments.x > status.x + status.width;
   }).toBe(true);
+  await onceEach();
   await capture(page, "detail-commande-bureau.png", true);
   await page.setViewportSize({ width: 820, height: 1180 });
   await capture(page, "detail-acompte-tablette.png", true);
@@ -690,7 +780,7 @@ try {
       const email = dialog.getByRole("textbox", { name: "E-mail (facultatif)" });
       await email.fill("invalide");
       await dialog.getByRole("button", { name: "Continuer" }).click();
-      await expect(email).toHaveAccessibleDescription("Email invalide");
+      await expect(email).toHaveAccessibleDescription("Adresse e-mail invalide");
       await email.fill("client@example.com");
       await originGroup.getByRole("radio", { name: "Téléphone", exact: true }).press("ArrowRight");
       await expect(originGroup.getByRole("radio", { name: "En boutique" })).toBeChecked();
@@ -742,9 +832,9 @@ try {
       const cash = methods.getByRole("radio", { name: "Espèces", exact: true });
       await expect(cash).toBeChecked();
       if (delivery) {
-        await expect(methods.getByRole("radio")).toHaveCount(5);
+        await expect(methods.getByRole("radio")).toHaveCount(7);
         await cash.press("ArrowRight");
-        const card = methods.getByRole("radio", { name: "Virement", exact: true });
+        const card = methods.getByRole("radio", { name: "Virement / versement", exact: true });
         await expect(card).toBeChecked();
         await dialog.getByLabel("Note d’encaissement (facultatif)").fill("Terminal comptoir");
         await dialog.getByRole("button", { name: "Retour" }).click();
@@ -836,12 +926,12 @@ try {
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/orders\/preorder\/confirm$/);
   const confirmationPage = page.getByRole("main");
-  await expect(confirmationPage.getByRole("heading", { name: "Confirmer la précommande" })).toBeVisible();
+  await expect(confirmationPage.getByRole("heading", { name: "Confirmer la pré-commande" })).toBeVisible();
   await confirmationPage.getByRole("button", { name: "Retour à la commande" }).tap();
   await expect(page).toHaveURL(/\/orders\/preorder$/);
   expect(confirmations).toHaveLength(0);
   await confirmationTrigger.tap();
-  await expectWithinViewport(confirmationPage.getByRole("heading", { name: "Confirmer la précommande" }));
+  await expectWithinViewport(confirmationPage.getByRole("heading", { name: "Confirmer la pré-commande" }));
   const steps = confirmationPage.getByRole("list", { name: "Étapes de confirmation" }).getByRole("listitem");
   await expect(steps.first()).toHaveAttribute("aria-current", "step");
   const articlesStep = confirmationPage.getByRole("heading", { name: "Choix des articles", exact: true });
@@ -864,21 +954,22 @@ try {
   await expect(amountDiscount).toBeChecked();
   await amountDiscount.press("ArrowRight");
   await expect(percentDiscount).toBeChecked();
-  await confirmationPage.getByLabel("Remise (facultatif)").fill("10");
+  await confirmationPage.getByLabel("Remise sur les articles (facultatif)").fill("10");
+  await confirmationPage.getByLabel("Motif de la remise (facultatif)").fill("Cliente fidèle");
   const collection = confirmationPage.getByRole("group", { name: "Encaissement", exact: true });
   const paymentMethods = confirmationPage.getByRole("group", { name: "Moyen de paiement", exact: true });
   const confirmationCash = paymentMethods.getByRole("radio", { name: "Espèces", exact: true });
-  const confirmationCard = paymentMethods.getByRole("radio", { name: "Virement", exact: true });
+  const confirmationCard = paymentMethods.getByRole("radio", { name: "Virement / versement", exact: true });
   await expect(collection.getByRole("radio", { name: "Aucun nouvel encaissement" })).toBeChecked();
   await expect(paymentMethods).toBeHidden();
   await collection.getByText("Encaisser le solde", { exact: true }).click();
-  await expect(confirmationPage.locator("aside")).toContainText("124,000 TND");
+  await expect(confirmationPage.locator("aside")).toContainText("125,000 TND");
   await expect(confirmationCash).toBeChecked();
   await confirmationCash.press("ArrowRight");
   await expect(confirmationCard).toBeChecked();
   await collection.getByText("Encaisser une partie du solde", { exact: true }).click();
   await confirmationPage.getByLabel("Montant encaissé (TND)").fill("30");
-  await expect(confirmationPage.locator("aside")).toContainText("94,000 TND");
+  await expect(confirmationPage.locator("aside")).toContainText("95,000 TND");
   await confirmationPage.getByRole("button", { name: "Retour", exact: true }).click();
   await expect(articlesStep).toBeFocused();
   await expect(confirmationPage.locator("aside")).toContainText("2 × Lys royal");
@@ -908,7 +999,7 @@ try {
   await confirm.dblclick();
   await expect(page).toHaveURL(/\/orders\/preorder$/);
   await expect(page.getByRole("link", { name: "Choisir les articles et confirmer" })).toBeHidden();
-  await page.getByRole("region", { name: "Suivi de commande" }).getByText("Suivi", { exact: true }).click();
+  await page.getByRole("region", { name: "Historique de la commande" }).getByText("Suivi", { exact: true }).click();
   const confirmationTimeline = page.getByRole("list", { name: "Étapes de la commande" });
   await expect(confirmationTimeline.locator("time")).toHaveCount(2);
   await expect(confirmationTimeline.locator('[aria-current="step"] time')).toHaveAttribute("datetime", "2026-12-09T12:30:00Z");
@@ -918,7 +1009,8 @@ try {
     paymentAmount: 30,
     paymentMethod: "VIREMENT",
     paymentStatus: "PARTIAL",
-    discountAmount: 16,
+    discountAmount: 15,
+    discountNotes: "Cliente fidèle",
   });
   await page.goto(origin + "/orders/preorder/confirm");
   await expect(page.getByRole("heading", { name: "Confirmation indisponible" })).toBeVisible();
@@ -951,7 +1043,7 @@ try {
   await next.click();
   await expect(saleProgress).toHaveAttribute("value", "1");
   await expect(customerEmail).toHaveAttribute("aria-invalid", "true");
-  await expect(cashier.getByText("Email invalide", { exact: true })).toBeVisible();
+  await expect(cashier.getByText("Adresse e-mail invalide", { exact: true })).toBeVisible();
   await capture(page, "vente-sur-place-client-mobile.png");
   await customerEmail.clear();
   await expect(customerEmail).toHaveAttribute("aria-invalid", "false");
@@ -968,8 +1060,9 @@ try {
   await next.click();
   await expect(saleProgress).toHaveAttribute("value", "2");
   await expect(cashier.getByText("La zone de livraison est requise", { exact: true })).toBeVisible();
-  const deliveryZone = cashier.getByRole("combobox", { name: "Zone de livraison", exact: true });
-  await deliveryZone.selectOption("Houmt Souk");
+  const deliveryZone = cashier.getByRole("group", { name: "Zone de livraison", exact: true });
+  await deliveryZone.getByText("Houmt Souk · 5,000", { exact: true }).click();
+  await cashier.getByLabel("Adresse (facultatif)").fill("8 rue des Oliviers");
   await expect(cashier.getByText("La zone de livraison est requise", { exact: true })).toBeHidden();
   await dateChoices.getByText("Demain", { exact: true }).click();
   const tomorrow = new Date(today + "T12:00:00Z");
@@ -988,7 +1081,8 @@ try {
   await next.click();
   await expect(cashier.getByRole("heading", { name: "Livraison", exact: true })).toBeFocused();
   await expect(modesOfDelivery.getByRole("radio", { name: "Livraison", exact: true })).toBeChecked();
-  await expect(cashier.getByRole("combobox", { name: "Zone de livraison", exact: true })).toHaveValue("Houmt Souk");
+  await expect(deliveryZone.getByRole("radio", { name: "Houmt Souk · 5,000", exact: true })).toBeChecked();
+  await expect(cashier.getByLabel("Adresse (facultatif)")).toHaveValue("8 rue des Oliviers");
   await expect(dateField).toHaveValue(date);
   await expect(dateChoices.getByRole("radio", { name: "Autre date", exact: true })).toBeChecked();
   await capture(page, "vente-sur-place-livraison-mobile.png");
@@ -1039,7 +1133,9 @@ try {
   await expect(balanceAmount).toHaveText("0,000 TND");
   await statuses.getByRole("radio", { name: "Payé", exact: true }).press("ArrowLeft");
   await expect(partial).toBeChecked();
-  await cashier.getByLabel("Moyen de paiement").selectOption("VIREMENT");
+  const walkInMethods = cashier.getByRole("group", { name: "Moyen de paiement", exact: true });
+  const walkInTransfer = walkInMethods.getByRole("radio", { name: "Virement / versement", exact: true });
+  await walkInMethods.getByText("Virement / versement", { exact: true }).click();
   await cashier.getByLabel("Montant reçu (TND)").fill("30");
   const units = cashier.getByRole("group", { name: "Unité de la remise" });
   const discountInput = cashier.getByLabel("Valeur de la remise");
@@ -1049,16 +1145,17 @@ try {
   await expect(units.getByRole("radio", { name: "%", exact: true })).toBeChecked();
   await expect(discountInput).toHaveValue("");
   await discountInput.fill("10");
-  await expect(balanceAmount).toHaveText("42,000 TND");
+  await expect(balanceAmount).toHaveText("42,500 TND");
+  await cashier.getByLabel("Motif de la remise (facultatif)").fill("Geste commercial");
   await cashier.getByRole("button", { name: "Retour", exact: true }).click();
   await expect(cashier.locator("aside")).toContainText("1 × Lys royal");
   await next.click();
-  await expect(cashier.getByLabel("Moyen de paiement")).toHaveValue("VIREMENT");
+  await expect(walkInTransfer).toBeChecked();
   await expect(cashier.getByLabel("Montant reçu (TND)")).toHaveValue("30");
   await expect(partial).toBeChecked();
   await expect(units.getByRole("radio", { name: "%", exact: true })).toBeChecked();
   await expect(discountInput).toHaveValue("10");
-  await expect(balanceAmount).toHaveText("42,000 TND");
+  await expect(balanceAmount).toHaveText("42,500 TND");
   expect(walkInRequests).toHaveLength(0);
   await page.setViewportSize({ width: 320, height: 680 });
   const createSale = cashier.getByRole("button", { name: "Créer la commande" });
@@ -1086,7 +1183,8 @@ try {
   expect(walkInRequests[0]).toMatchObject({
     orderSource: "MAGASIN", deliveryType: "LIVRAISON", deliveryZone: "Houmt Souk", deliveryDate: date,
     items: [{ bouquetId: bouquet.id, quantity: 1, unitPrice: 75 }],
-    paymentStatus: "PARTIAL", paymentAmount: 30, paymentMethod: "VIREMENT", discountAmount: 8,
+    paymentStatus: "PARTIAL", paymentAmount: 30, paymentMethod: "VIREMENT", discountAmount: 7.5,
+    discountNotes: "Geste commercial", deliveryAddress: "8 rue des Oliviers",
   });
 
   await page.setViewportSize({ width: 390, height: 844 });
@@ -1106,19 +1204,19 @@ try {
   await discountDialog.getByRole("button", { name: "Appliquer la remise" }).click();
   await expect(paymentPanel).toContainText("87,500 TND");
 
-  const paymentTrigger = paymentPanel.getByRole("button", { name: "Enregistrer un paiement" });
+  const paymentTrigger = paymentPanel.getByRole("button", { name: "Encaisser", exact: true });
   await paymentTrigger.click();
-  const paymentDialog = page.getByRole("dialog", { name: "Enregistrer un paiement" });
+  const paymentDialog = page.getByRole("dialog", { name: "Encaisser", exact: true });
   await expect(page.locator("[data-sonner-toaster]").first()).toHaveCSS("z-index", "49");
   await paymentDialog.getByLabel("Montant reçu (TND)").fill("30");
   await page.setViewportSize({ width: 320, height: 680 });
   await expect.poll(() => atBottom(paymentDialog)).toBe(true);
-  await expectWithinViewport(paymentDialog.getByRole("button", { name: "Enregistrer un paiement" }));
+  await expectWithinViewport(paymentDialog.getByRole("button", { name: "Encaisser", exact: true }));
   await page.setViewportSize({ width: 390, height: 844 });
   const cash = paymentDialog.getByRole("radio", { name: "Espèces", exact: true });
   await cash.focus();
   await page.keyboard.press("ArrowRight");
-  await expect(paymentDialog.getByRole("radio", { name: "Virement", exact: true })).toBeChecked();
+  await expect(paymentDialog.getByRole("radio", { name: "Virement / versement", exact: true })).toBeChecked();
   await capture(page, "paiement-fiche-mobile.png");
   await page.setViewportSize({ width: 1280, height: 960 });
   await expect.poll(() => paymentDialog.evaluate(element => {
@@ -1128,11 +1226,11 @@ try {
   await capture(page, "paiement-fiche-bureau.png");
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(paymentDialog.getByText(/Nouveau solde/)).toContainText("57,500 TND");
-  await paymentDialog.getByRole("button", { name: "Enregistrer un paiement" }).dblclick();
+  await paymentDialog.getByRole("button", { name: "Encaisser", exact: true }).dblclick();
   await expect(paymentDialog).toBeHidden();
   await expect(paymentTrigger).toBeFocused();
   await expect(paymentPanel).toContainText("57,500 TND");
-  await paymentPanel.getByText("Historique des paiements (2)").click();
+  await paymentPanel.getByText("2 encaissements", { exact: false }).click();
   await expect(paymentPanel).toContainText("Paiement · Virement");
   expect(paymentRequests).toHaveLength(1);
   expect(paymentRequests[0]).toMatchObject({ amount: 30, paymentMethod: "VIREMENT", paymentStatus: "PARTIAL" });
@@ -1149,9 +1247,10 @@ try {
   await statusSection.getByText("Ajouter une note", { exact: true }).click();
   await statusNote.fill("  Préparer avant 16 h  ");
   await statusSection.getByRole("button", { name: "Passer en préparation", exact: true }).dblclick();
-  await expect(statusSection.locator('[aria-current="step"]')).toContainText("En préparation");
-  await expect(statusSection.getByRole("button", { name: "Marquer prête à livrer", exact: true })).toBeVisible();
-  await expect(statusSection.locator('[aria-current="step"]')).toContainText("Préparer avant 16 h");
+  const step = page.getByRole("region", { name: "Historique de la commande" }).locator('[aria-current="step"]');
+  await expect(step).toContainText("En préparation");
+  await expect(statusSection.getByRole("button", { name: "Marquer prête à retirer", exact: true })).toBeVisible();
+  await expect(step).toContainText("Préparer avant 16 h");
   await expect(statusNote).toHaveValue("");
   expect(statusRequests).toEqual([{ status: "PREPARING", notes: "Préparer avant 16 h" }]);
   await cancelOrder.click();
@@ -1161,7 +1260,8 @@ try {
   await expect(cancellation.getByRole("alert")).toHaveText("Choisissez ce que deviennent les fleurs");
   await cancellation.getByRole("radio", { name: "Remettre en stock" }).check();
   // De l'argent a été reçu : son sort et un motif sont exigés
-  await expect(cancellation).toContainText("Déjà encaissé : 110,000 TND");
+  await expect(cancellation).toContainText("Déjà encaissé");
+  await expect(cancellation).toContainText("110,000 TND");
   await confirmCancel.click();
   await expect(cancellation.getByRole("alert")).toHaveText("Choisissez ce que devient l’argent");
   await cancellation.getByRole("radio", { name: "Je le rendrai plus tard" }).check();
@@ -1172,10 +1272,10 @@ try {
   await capture(page, "annulation-commande-mobile.png");
   await cancellation.getByRole("button", { name: "Annuler · 110,000 TND à rembourser" }).dblclick();
   await expect(cancellation).toBeHidden();
-  await expect(statusSection.locator('[aria-current="step"]')).toContainText("Annulée");
+  await expect(step).toContainText("Annulée");
   await expect(cancelOrder).toHaveCount(0);
-  await expect(statusSection.getByText("Prête à livrer", { exact: true })).toHaveCount(0);
-  await expect(statusSection.locator('[aria-current="step"]')).toContainText("Cliente absente");
+  await expect(page.getByRole("region", { name: "Historique de la commande" }).getByText("Prête à retirer", { exact: true })).toHaveCount(0);
+  await expect(step).toContainText("Cliente absente");
   expect(statusRequests).toEqual([
     { status: "PREPARING", notes: "Préparer avant 16 h" },
     { status: "CANCELLED", stockDisposition: "RETURN",
@@ -1191,6 +1291,8 @@ try {
   const transfer = { id: "t1", service: "WESTERN_UNION", reference: "0000000000", senderName: "Sophie", country: "France", status: "DECLARED", createdAt };
   const collected = [];
   const moves = [];
+  let answerMove;
+  const moveAnswer = new Promise(resolve => { answerMove = resolve; });
   await page.route("**/fixture-api/admin/orders/mandate**", route => {
     const path = new URL(route.request().url()).pathname;
     if (path.endsWith("/collect")) {
@@ -1200,7 +1302,7 @@ try {
     }
     if (path.endsWith("/schedule")) {
       moves.push(route.request().postDataJSON());
-      return route.fulfill({ json: mandate });
+      return moveAnswer.then(() => route.fulfill({ json: mandate }));
     }
     if (path.endsWith("/transfers")) return route.fulfill({ json: [transfer] });
     if (path.endsWith("/payments") || path.endsWith("/refunds")) return route.fulfill({ json: [] });
@@ -1220,6 +1322,8 @@ try {
   await expect(now.getByRole("button", { name: "Confirmer sans paiement" })).toBeVisible();
   await expect(now.getByRole("button", { name: "Encaisser", exact: true })).toHaveCount(0);
   await capture(page, "fiche-mandat-mobile.png", true);
+  await expect(now).toContainText("Mandat Western Union");
+  await expect(now.getByRole("button", { name: "Copier" })).toBeVisible();
   await now.getByRole("button", { name: "Encaisser le mandat" }).click();
   const collect = page.getByRole("dialog", { name: "Encaisser le mandat" });
   await collect.getByLabel("Montant remis par l’agence (TND)").fill("50");
@@ -1234,27 +1338,61 @@ try {
   expect(collected).toEqual([{ amount: 65, shop: "MIDOUN" }, { amount: 65, shop: "MIDOUN" }]);
 
   await page.getByRole("button", { name: "Déplacer" }).click();
-  const move = page.getByRole("form", { name: "Déplacer la commande" });
+  const move = page.getByRole("dialog", { name: /^Déplacer n°/ });
   await expect(move.getByRole("button", { name: "Choisir un créneau" })).toBeDisabled();
   await expect(move).toContainText("La date de paiement peut être avancée");
-  await expect(move.getByRole("radio", { name: /^09:00/ })).toBeDisabled();
-  await move.getByRole("radio", { name: /^14:00/ }).check();
+  await expect(move.getByRole("radio", { name: /^9 h/ })).toBeDisabled();
+  await move.getByRole("radio", { name: /^14 h/ }).check();
   // Créneau plein : il faut cocher le dépassement
-  const confirmMove = move.getByRole("button", { name: /^Déplacer au .* 14:00$/ });
+  const confirmMove = move.getByRole("button", { name: /^Déplacer au .* 14 h$/ });
   await expect(confirmMove).toBeDisabled();
-  await move.getByRole("radio", { name: /^18:00/ }).check();
+  await move.getByRole("radio", { name: /^18 h/ }).check();
   await capture(page, "deplacer-commande-mobile.png", true);
-  await move.getByRole("button", { name: /^Déplacer au .* 18:00$/ }).click();
+  // Sur ordinateur, un volet collé à droite
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect.poll(() => move.evaluate(panel => {
+    const box = panel.getBoundingClientRect();
+    return Math.abs(box.right - window.innerWidth) <= 1 && Math.abs(box.top) <= 1 && box.left > window.innerWidth / 2;
+  })).toBe(true);
+  await capture(page, "deplacer-commande-bureau.png");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await move.getByRole("button", { name: /^Déplacer au .* 18 h$/ }).click();
+  // Envoi en cours : ni Échap ni un appui à côté ne font disparaître la réponse
+  await expect(move.getByRole("button", { name: "Fermer" })).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await page.mouse.click(10, 10);
+  await expect(move).toHaveAttribute("data-state", "open");
+  answerMove();
   await expect(move).toBeHidden();
   expect(moves).toEqual([{ deliveryDate: "2030-01-15", slotId: "evening" }]);
+
+  // Trop-perçu sur une commande en cours, puis livrée : l'écart à rendre reste affiché
+  const money = page.getByRole("region", { name: "Paiements de la commande" });
+  for (const status of ["CONFIRMED", "DELIVERED"]) {
+    mandate = { ...mandate, status, paymentStatus: "PAID", paidAmount: 65, refundPending: true };
+    await page.reload();
+    await expect(page.getByText("À rembourser", { exact: true })).toHaveCount(1);
+    await expect(money).toContainText("5,000 TND");
+    await expect(money).toContainText("Encaissé 65,000 TND sur 60,000 TND");
+    await expect(money).not.toContainText("Reste à payer");
+    await money.getByRole("button", { name: "Rembourser", exact: true }).click();
+    // Le trop-perçu est proposé, pas tout l'encaissé, même après la livraison
+    const refund = page.getByRole("dialog");
+    await expect(refund.getByLabel(/^Montant/)).toHaveValue("5.00");
+    await refund.getByRole("button", { name: "Fermer" }).click();
+  }
 
   // Annulée avec de l'argent à rendre : plus de « reste à payer 0 »
   mandate = { ...mandate, status: "CANCELLED", paidAmount: 67, refundedAmount: 20, refundPending: true };
   await page.reload();
-  await expect(now).toContainText("À rembourser");
-  await expect(now).toContainText("47,000 TND");
-  await expect(now).toContainText("déjà rendu 20,000 TND");
-  await expect(page.getByRole("region", { name: "Paiements de la commande" })).not.toContainText("Reste à payer");
+  const owed = page.getByRole("region", { name: "Paiements de la commande" });
+  await expect(page.getByText("À rembourser", { exact: true })).toHaveCount(1);
+  await expect(owed).toContainText("À rembourser");
+  await expect(owed).toContainText("47,000 TND");
+  await expect(owed).toContainText("déjà rendu 20,000 TND");
+  await expect(owed).not.toContainText("Reste à payer");
+  await expect(owed.getByRole("button", { name: "Rembourser", exact: true })).toBeVisible();
+  await capture(page, "fiche-remboursement-mobile.png", true);
 
   // Mandat arrivé sur une commande annulée : elle ne sera pas « Confirmée »
   await now.getByRole("button", { name: "Encaisser le mandat" }).click();
@@ -1270,6 +1408,27 @@ try {
   const stockTitle = page.getByRole("heading", { name: "Produits", level: 1 });
   await expect(stockTitle).toBeVisible();
   await expect(page.getByText("Stock faible · 3 produits")).toBeVisible();
+  await expect(page.getByText(/^Rose rouge, .*Papier kraft/)).toBeVisible();
+  // Le volet de création : à droite, stock maximum à côté du stock initial
+  await newProduct.click();
+  const creation = page.getByRole("dialog", { name: "Nouveau produit" });
+  await expect.poll(() => creation.evaluate(panel => Math.abs(panel.getBoundingClientRect().right - window.innerWidth) <= 1)).toBe(true);
+  await expect.poll(async () => {
+    const initial = await creation.getByLabel("Stock initial").boundingBox();
+    const maximum = await creation.getByLabel("Stock maximum").boundingBox();
+    return initial && maximum && Math.abs(initial.y - maximum.y) <= 1 && maximum.x > initial.x;
+  }).toBe(true);
+  // L'unité se choisit en pastilles, une seule active
+  const unitChoice = creation.getByRole("group", { name: "Unité" });
+  await expect(unitChoice.getByRole("button", { pressed: true })).toHaveCount(1);
+  const stemUnit = unitChoice.getByRole("button").first();
+  await stemUnit.click();
+  await expect(stemUnit).toHaveAttribute("aria-pressed", "true");
+  await expect(unitChoice.getByRole("button", { pressed: true })).toHaveCount(1);
+  await capture(page, "nouveau-produit-bureau.png");
+  await page.keyboard.press("Escape");
+  await expect(creation).toBeHidden();
+  await expect(newProduct).toBeFocused();
   await expect.poll(async () => {
     const title = await stockTitle.boundingBox();
     const button = await newProduct.boundingBox();
@@ -1309,6 +1468,14 @@ try {
   await page.getByRole("button", { name: "Rupture", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Aucun résultat" })).toBeVisible();
   await page.getByRole("button", { name: "Réinitialiser les filtres", exact: true }).last().click();
+  await page.getByRole("button", { name: "Plus de filtres", exact: true }).click();
+  const moreFilters = page.getByRole("dialog", { name: "Plus de filtres" });
+  await expect(moreFilters.getByRole("combobox", { name: "Tri des produits" })).toBeVisible();
+  await moreFilters.getByRole("button", { name: "Indisponibles", exact: true }).click();
+  await capture(page, "produits-filtres-mobile.png");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Plus de filtres · 1 actif" })).toBeVisible();
+  await page.getByRole("button", { name: /^Réinitialiser les filtres/ }).click();
   const restockButton = page.getByRole("button", { name: "Réapprovisionner Rose rouge" });
   await restockButton.click();
   const stockDialog = page.getByRole("dialog", { name: "Réapprovisionner le stock" });
@@ -1640,13 +1807,11 @@ try {
   await expect.poll(async () => {
     const logo = await brand.boundingBox();
     const form = await authHeading.boundingBox();
-    return logo && form && logo.x + logo.width < form.x && form.x > 620;
+    return logo && form && logo.y + logo.height < form.y && form.x > 620;
   }).toBe(true);
-  await expect(brand.locator("..")).toHaveCSS("background-color", "rgb(247, 220, 227)");
   await capture(authPage, "connexion-bureau.png");
   await authPage.setViewportSize({ width: 320, height: 680 });
   await expectWithinViewport(login);
-  await expect(brand.locator("..")).toHaveCSS("background-color", "rgb(247, 220, 227)");
   await expect.poll(async () => {
     const logo = await brand.boundingBox();
     const form = await authHeading.boundingBox();
@@ -1697,7 +1862,7 @@ try {
   await expect.poll(async () => {
     const logo = await brand.boundingBox();
     const form = await authHeading.boundingBox();
-    return logo && form && logo.x + logo.width < form.x && form.x > 620;
+    return logo && form && logo.y + logo.height < form.y && form.x > 620;
   }).toBe(true);
   await capture(authPage, "mot-de-passe-bureau.png");
   await authPage.setViewportSize({ width: 390, height: 844 });
@@ -1773,12 +1938,12 @@ try {
   failShopLoad = false;
   await page.getByRole("button", { name: "Réessayer", exact: true }).click();
   const announcement = page.getByLabel("Annonce Boura 2");
-  const calculationWindow = page.getByLabel("Fenêtre de calcul (jours)");
+  const calculationWindow = page.getByLabel("Popularité calculée sur les derniers (jours)");
   const shopEmail = page.getByLabel("E-mail", { exact: true });
   const saveSettings = page.getByRole("button", { name: "Enregistrer les réglages" });
   // Sections repliées, résumé visible : on ouvre celles du parcours
   await expect(announcement).toBeHidden();
-  for (const title of [/^Livraison Limite 14 h · préparation 3 h/, /^Boutique \+216/, /^Catalogue Nouveau : 30 jours/]) {
+  for (const title of [/^Commandes en ligne et délais Jour même avant 14 h · délai 3 h/, /^Boutique \+216/, /^Catalogue Nouveau : 30 jours/]) {
     await page.getByRole("button", { name: title }).click();
   }
   await expect(announcement).toHaveValue("Boura 2 ouvre fin décembre.");
@@ -1810,8 +1975,8 @@ try {
   await calculationWindow.fill("90");
   await shopEmail.fill("contact@example.test");
 
-  await page.getByRole("button", { name: "Rétablir · Heure limite de commande" }).click();
-  await expect(page.getByLabel("Heure limite de commande", { exact: true })).toHaveValue("12");
+  await page.getByRole("button", { name: "Rétablir · Commandes pour le jour même : jusqu’à (heure)" }).click();
+  await expect(page.getByLabel("Commandes pour le jour même : jusqu’à (heure)", { exact: true })).toHaveValue("12");
   expect(settingsWrites).toHaveLength(0);
   await announcement.fill("Boura 2 ouvre bientôt à Houmt Souk.");
   await saveSettings.click();
@@ -1839,8 +2004,8 @@ try {
     return button.y < title.y + title.height && title.y < button.y + button.height && button.x > title.x;
   }).toBe(true);
   const catalogueFields = await Promise.all([
-    page.getByLabel("Durée du badge « Nouveau » (jours)").boundingBox(),
-    page.getByLabel("Seuil de popularité (commandes)").boundingBox(),
+    page.getByLabel("Badge « Nouveau » affiché pendant (jours)").boundingBox(),
+    page.getByLabel("Tri par popularité à partir de (commandes)").boundingBox(),
     calculationWindow.boundingBox(),
   ]);
   expect(catalogueFields[0].x).toBeLessThan(catalogueFields[1].x);
@@ -1863,6 +2028,7 @@ try {
   const otherAdminRequests = [];
   const workshopMoves = [];
   let shortage = true;
+  let serverDown = false;
   const card = {
     id: "w14", orderNumber: "BOU-20261224-000014", status: "CONFIRMED", date: "2030-01-15", slotStart: "14:00", slotEnd: "18:00",
     deliveryType: "MAGASIN", recipientName: "Ines", cardMessage: "Joyeux anniversaire, ma chère Ines !", signature: "Salma",
@@ -1871,7 +2037,9 @@ try {
   };
   await florist.route("**/fixture-api/**", route => {
     const { pathname } = new URL(route.request().url());
+    if (pathname.endsWith("/admin/workshop/days")) return route.fulfill({ json: [] });
     if (pathname.endsWith("/admin/workshop")) {
+      if (serverDown) return route.fulfill({ status: 500, json: { message: "Erreur interne" } });
       return route.fulfill({ json: {
         date: "2030-01-15", shop: "MIDOUN", orders: [card, { ...card, id: "w15", orderNumber: "BOU-20261224-000015", status: "CANCELLED" }],
         stems: [{ productId: "p", name: "Pivoine", needed: 12, inStock: 8, missing: 4 }],
@@ -1902,21 +2070,78 @@ try {
   await signIn();
   const todo = florist.getByRole("region", { name: "À préparer" });
   await expect(todo.getByRole("article", { name: "Commande 000014" })).toContainText("Par bouquet : 6 Pivoine");
-  await expect(florist.getByRole("list", { name: "Commandes annulées" })).toContainText("n° 000015 annulée");
+  const cancellations = florist.getByRole("list", { name: "Commandes annulées" });
+  await expect(cancellations.getByRole("article", { name: "Commande 000015" })).toContainText("Annulée : ne pas préparer");
   await expect(florist.getByText("il en manque 4")).toBeVisible();
   await capture(florist, "atelier-tablette.png", true);
+  await florist.setViewportSize({ width: 390, height: 844 });
+  await expect(florist.getByRole("group", { name: "Colonne" })).toBeVisible();
+  await expect(cancellations).toBeVisible();
+  expect(await florist.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  await capture(florist, "atelier-mobile.png", true);
+  await florist.setViewportSize({ width: 834, height: 1112 });
   await todo.getByRole("button", { name: "Commencer" }).click();
-  await expect(florist.getByRole("alert").filter({ hasText: "Stock insuffisant" })).toBeVisible();
+  const refused = florist.getByRole("alertdialog", { name: "Le geste n’a pas été enregistré" });
+  await expect(refused).toContainText("Stock insuffisant");
+  await refused.getByRole("button", { name: "Fermer" }).click();
   await todo.getByRole("button", { name: "Commencer" }).click();
   const doing = florist.getByRole("region", { name: "En cours" });
-  await expect(doing.getByRole("button", { name: "Marquer prêt" })).toBeVisible();
-  await doing.getByRole("button", { name: "Revenir" }).click();
+  await expect(doing.getByRole("button", { name: "Prêt", exact: true })).toBeVisible();
+  await doing.getByRole("button", { name: "Remettre à préparer" }).click();
   await expect(todo.getByRole("button", { name: "Commencer" })).toBeVisible();
   expect(workshopMoves).toEqual([
     { from: "CONFIRMED", status: "PREPARING" },
     { from: "CONFIRMED", status: "PREPARING" },
     { from: "PREPARING", status: "CONFIRMED" },
   ]);
+  // « Annuler » reprend le dernier geste
+  const undo = florist.getByRole("button", { name: "Annuler", exact: true });
+  // Un écran court : la barre reste sous les yeux, page remontée comprise
+  await florist.setViewportSize({ width: 834, height: 500 });
+  await todo.getByRole("button", { name: "Commencer" }).click();
+  await doing.getByRole("button", { name: "Prêt", exact: true }).click();
+  await expect(florist.getByRole("status").filter({ hasText: "n° 000014 marquée « Prête »" })).toBeVisible();
+  await florist.evaluate(() => window.scrollTo(0, 0));
+  await expect(undo).toBeInViewport();
+  await capture(florist, "atelier-annuler.png");
+  await undo.click();
+  await expect(doing.getByRole("button", { name: "Prêt", exact: true })).toBeVisible();
+  await expect(undo).toHaveCount(0);
+  await doing.getByRole("button", { name: "Remettre à préparer" }).click();
+  await expect(todo.getByRole("button", { name: "Commencer" })).toBeVisible();
+  await florist.setViewportSize({ width: 834, height: 1112 });
+  expect(workshopMoves.slice(3)).toEqual([
+    { from: "CONFIRMED", status: "PREPARING" },
+    { from: "PREPARING", status: "READY" },
+    { from: "READY", status: "PREPARING" },
+    { from: "PREPARING", status: "CONFIRMED" },
+  ]);
+  // Sans réseau : les commandes restent lisibles, sans aucun geste
+  await florist.context().setOffline(true);
+  await expect(florist.getByText("Mise à jour interrompue")).toBeVisible();
+  await expect(florist.getByText("Les commandes affichées datent de", { exact: false })).toBeVisible();
+  await expect(todo.getByRole("button", { name: "Commencer" })).toBeDisabled();
+  await capture(florist, "atelier-hors-ligne.png");
+  await florist.context().setOffline(false);
+  await expect(todo.getByRole("button", { name: "Commencer" })).toBeEnabled();
+  // Une panne du serveur ne se fait pas passer pour une coupure, et se réessaie
+  serverDown = true;
+  await florist.context().setOffline(true);
+  await florist.context().setOffline(false);
+  const outage = florist.getByRole("alert").filter({ hasText: "L’atelier n’a pas pu être actualisé." });
+  await expect(outage).toBeVisible();
+  await expect(todo.getByRole("button", { name: "Commencer" })).toBeDisabled();
+  await capture(florist, "atelier-panne.png");
+  serverDown = false;
+  await outage.getByRole("button", { name: "Réessayer" }).click();
+  await expect(outage).toHaveCount(0);
+  await expect(todo.getByRole("button", { name: "Commencer" })).toBeEnabled();
+  // « J’ai vu » vaut aussi après rechargement
+  await cancellations.getByRole("button", { name: "J’ai vu" }).click();
+  await expect(cancellations).toHaveCount(0);
+  await florist.reload();
+  await expect(todo.getByRole("article", { name: "Commande 000014" })).toBeVisible();
+  await expect(cancellations).toHaveCount(0);
   // La carte seule à l'impression, au format 8,5 × 5,5 cm
   await florist.evaluate(() => { window.print = () => { window.printed = (window.printed ?? 0) + 1; }; });
   await todo.getByRole("button", { name: "Imprimer la carte" }).click();
@@ -1938,11 +2163,11 @@ try {
 
   // Sans réponse de l'API, le cookie reste : la déconnexion ne doit pas faire semblant
   floristAuth.unavailable = true;
-  await florist.getByRole("button", { name: "logout" }).click();
+  await florist.getByRole("button", { name: "Déconnexion" }).click();
   await expect(florist.getByText("Déconnexion impossible", { exact: false })).toBeVisible();
   await expect(florist).toHaveURL(/\/workshop$/);
   floristAuth.unavailable = false;
-  await florist.getByRole("button", { name: "logout" }).click();
+  await florist.getByRole("button", { name: "Déconnexion" }).click();
   await florist.waitForURL("**/login");
   await florist.goto(origin + "/workshop");
   await florist.waitForURL("**/login");
@@ -1952,7 +2177,7 @@ try {
   await expect(florist.getByRole("article", { name: "Commande 000014" })).toBeVisible();
   floristAuth.expire();
   await florist.route("**/fixture-api/admin/**", route => route.fulfill({ status: 401, json: { message: "Session expirée" } }));
-  await florist.getByLabel("Jour").fill("2030-01-16");
+  await florist.getByLabel("Choisir une date").fill("2030-01-16");
   await florist.waitForURL("**/login");
   await florist.close();
 
@@ -1961,7 +2186,9 @@ try {
   await wall.clock.install({ time: new Date("2030-01-15T12:59:00Z") }); // 13 h 59 à Tunis
   const requestedDays = [];
   await wall.route("**/fixture-api/**", route => {
-    const date = new URL(route.request().url()).searchParams.get("date");
+    const { pathname, searchParams } = new URL(route.request().url());
+    if (pathname.endsWith("/admin/workshop/days")) return route.fulfill({ json: [] });
+    const date = searchParams.get("date");
     requestedDays.push(date);
     return route.fulfill({ json: { date, shop: "MIDOUN", stems: [], orders: [{ ...card, status: "CONFIRMED" }] } });
   });
@@ -1976,7 +2203,7 @@ try {
   await wall.clock.fastForward("02:00");
   await expect(wall.getByText("En retard")).toBeVisible();
   await wall.clock.fastForward("10:00:00"); // 00 h 01 à Tunis, le 16
-  await expect(wall.getByLabel("Jour")).toHaveValue("2030-01-16");
+  await expect(wall.getByLabel("Choisir une date")).toHaveValue("2030-01-16");
   await expect.poll(() => requestedDays.at(-1)).toBe("2030-01-16");
   await wall.close();
 
@@ -2014,9 +2241,12 @@ try {
   const account = manager.getByRole("dialog", { name: "Nouveau compte" });
   await account.getByLabel("Nom").fill("Nour Haddad");
   await account.getByLabel("E-mail de connexion").fill("nour@example.test");
-  await account.getByRole("combobox", { name: "Atelier", exact: true }).selectOption("HOUMT_SOUK");
+  await account.getByRole("combobox", { name: "Atelier", exact: true }).click();
+  await manager.getByRole("option", { name: "Houmt Souk" }).click();
   await account.getByLabel("Accès jusqu’au").fill("2030-01-31");
-  await account.getByRole("button", { name: "Proposer un mot de passe" }).click();
+  await expect(account.getByRole("button", { name: "Copier" })).toBeDisabled();
+  await account.getByRole("button", { name: "Proposer" }).click();
+  await expect(account.getByRole("button", { name: "Copier" })).toBeEnabled();
   await expect(account.getByLabel("Mot de passe provisoire")).toHaveValue(/^.{14}$/);
   await capture(manager, "equipe-creation-mobile.png");
   await account.getByRole("button", { name: "Créer le compte" }).click();
@@ -2024,8 +2254,14 @@ try {
   expect(created).toEqual([expect.objectContaining({
     name: "Nour Haddad", role: "FLEURISTE", shop: "HOUMT_SOUK", accessEndsOn: "2030-01-31", isActive: true,
   })]);
-  await expect(manager.getByRole("list", { name: "Comptes" })).toContainText("Accès jusqu’au 31/01/2030 inclus");
+  await expect(manager.getByRole("list", { name: "Comptes" })).toContainText("Jusqu’au 31 janv. 2030");
+  await expect(manager.getByRole("list", { name: "Comptes" })).toContainText("Accès terminé");
   await capture(manager, "equipe-mobile.png", true);
+  // Sur ordinateur, les mêmes comptes en tableau
+  await manager.setViewportSize({ width: 1280, height: 800 });
+  await expect(manager.getByRole("table", { name: "Comptes" }).getByRole("row")).toHaveCount(accounts.length + 1);
+  await capture(manager, "equipe-bureau.png", true);
+  await manager.setViewportSize({ width: 390, height: 844 });
   // Rétablir un accès terminé ne doit pas renvoyer l'ancienne date de fin
   await manager.getByRole("button", { name: "Ouvrir le compte de Yassine" }).click();
   const ended = manager.getByRole("dialog", { name: "Yassine" });
@@ -2287,18 +2523,18 @@ try {
     await expect(admin.getByRole("alert").filter({ hasText: "1 e-mail non envoyé" })).toBeVisible();
     await admin.getByRole("button", { name: /^Paiement d’avance Sans bénéficiaire · sans RIB/ }).click();
     await admin.getByLabel("Bénéficiaire").fill("Boura Démo");
-    await admin.getByRole("button", { name: /^Livraison Limite/ }).click();
-    await admin.getByLabel("Heures de préparation").fill("80");
+    await admin.getByRole("button", { name: /^Commandes en ligne et délais/ }).click();
+    await admin.getByLabel("Délai minimum avant le créneau (heures)").fill("80");
     await expect(admin.getByRole("status").filter({ hasText: "2 modifications non enregistrées" })).toBeVisible();
     const save = admin.getByRole("button", { name: "Enregistrer les réglages" });
     const beforeSave = written().length;
     await save.click();
     await expect(admin.getByRole("alert").filter({ hasText: "Rien n’a été enregistré. Corrigez 1 champ." })).toBeVisible();
     await expect(admin.getByText("Entre 0 et 72", { exact: true })).toBeVisible();
-    await expect(admin.getByLabel("Heures de préparation")).toBeFocused();
+    await expect(admin.getByLabel("Délai minimum avant le créneau (heures)")).toBeFocused();
     expect(written()).toHaveLength(beforeSave);
     await capture(admin, "c12-reglages-refus.png");
-    await admin.getByLabel("Heures de préparation").fill("4");
+    await admin.getByLabel("Délai minimum avant le créneau (heures)").fill("4");
     await save.click();
     await expect(admin.getByText("Réglages enregistrés.", { exact: true })).toBeVisible();
     expect(written().slice(beforeSave).map(({ path, body }) => [path, body]).sort()).toEqual([
@@ -2317,7 +2553,7 @@ try {
     const email = admin.getByLabel("E-mail", { exact: true });
     await email.fill("incomplet");
     await sectionsNav.getByRole("button", { name: "Catalogue" }).click();
-    await admin.getByLabel("Fenêtre de calcul (jours)").fill("0");
+    await admin.getByLabel("Popularité calculée sur les derniers (jours)").fill("0");
     await save.click();
     await expect(email).toBeFocused();
     await admin.close();
@@ -2381,18 +2617,37 @@ try {
     await courier.getByRole("article", { name: "Arrêt 014" }).getByRole("button", { name: "J’ai vu" }).click();
     await expect(courier.getByRole("article", { name: "Arrêt 014" })).toHaveCount(0);
     await first.getByRole("button", { name: "Je pars" }).click();
-    await first.getByRole("button", { name: "Remis à…" }).click();
-    await first.getByRole("button", { name: "Confirmer la remise" }).click();
-    await expect(first.getByText("Indiquez qui a reçu le bouquet")).toBeVisible();
-    await expect(first.getByText("Cochez la somme reçue")).toBeVisible();
+    const giving = courier.getByRole("dialog", { name: "Remise au destinataire" });
+    const hand = first.getByRole("button", { name: "Remis à…" });
+    await hand.click();
+    // Échap ferme la feuille et rend le focus au bouton qui l’a ouverte
+    await courier.keyboard.press("Escape");
+    await expect(giving).toHaveCount(0);
+    await expect(hand).toBeFocused();
+    await first.getByRole("button", { name: "Absent" }).click();
+    const absent = courier.getByRole("dialog", { name: "Non remis" });
+    await absent.getByRole("button", { name: "Signaler à la boutique" }).click();
+    await expect(absent.getByText("Choisissez une raison")).toBeVisible();
+    await absent.getByRole("button", { name: "Fermer" }).click();
+    await expect(absent).toHaveCount(0);
+    await hand.click();
+    await giving.getByRole("button", { name: "Confirmer la remise" }).click();
+    await expect(giving.getByText("Indiquez qui a reçu le bouquet")).toBeVisible();
+    await expect(giving.getByText("Cochez la somme reçue")).toBeVisible();
+    await capture(courier, "c7-feuille-remise.png");
+    // Un appui à côté de la feuille ne la ferme pas et ne perd pas la saisie
+    await giving.getByLabel("Remis à").fill("Sonia");
+    await courier.mouse.click(10, 10);
+    await expect(giving.getByLabel("Remis à")).toHaveValue("Sonia");
     offline = true;
-    await first.getByLabel("Remis à").fill("Sonia Jlassi");
-    await first.getByLabel(/J’ai reçu/).check();
-    await first.getByRole("button", { name: "Confirmer la remise" }).click();
+    await giving.getByLabel("Remis à").fill("Sonia Jlassi");
+    await giving.getByLabel(/J’ai reçu/).check();
+    await giving.getByRole("button", { name: "Confirmer la remise" }).click();
+    await expect(giving).toHaveCount(0);
     await expect(courier.getByText("Hors ligne", { exact: true })).toBeVisible();
     await expect(courier.getByRole("status").filter({ hasText: "En attente d’envoi : la remise de la n° 018" })).toBeVisible();
     await expect(first).toContainText("Remis à Sonia Jlassi");
-    await expect(courier.getByText("À remettre à la boutique")).toBeVisible();
+    await expect(courier.getByText("Espèces à remettre à la boutique")).toBeVisible();
     await capture(courier, "c7-hors-ligne.png", true);
     // La page rechargée garde la remise, et la renvoie avec le même identifiant
     await courier.reload();
@@ -2406,12 +2661,13 @@ try {
     expect(deliveries.at(-1)).toMatchObject({ deliveredTo: "Sonia Jlassi", collected: 68 });
     expect(cashHeld).toBe(68);
     const second = courier.getByRole("article", { name: "Arrêt 021" });
+    await expect(second).toContainText("Déjà payé : rien à encaisser.");
     // Départ et remise faits hors ligne sur une commande annulée entre-temps
     offline = true;
     await second.getByRole("button", { name: "Je pars" }).click();
     await second.getByRole("button", { name: "Remis à…" }).click();
-    await second.getByLabel("Remis à").fill("Amal");
-    await second.getByRole("button", { name: "Confirmer la remise" }).click();
+    await giving.getByLabel("Remis à").fill("Amal");
+    await giving.getByRole("button", { name: "Confirmer la remise" }).click();
     offline = false;
     await courier.evaluate(() => window.dispatchEvent(new Event("online")));
     const refusal = courier.getByRole("alert").filter({ hasText: "Refusé : la remise de la n° 021" });
@@ -2420,6 +2676,24 @@ try {
     expect(sent.filter(entry => entry.id === "d2" && entry.kind === "deliver").length).toBeGreaterThan(0);
     await refusal.getByRole("button", { name: "J’ai vu" }).click();
     await expect(refusal).toHaveCount(0);
+    // L'en-tête suit la livraison en cours ; le titre du premier créneau, passé, reste lisible
+    const yesterday = new Date(Date.parse(`${today}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+    const done = stop("d4", "030", { ...closed, status: "DELIVERED", deliveredTo: "Sonia", closedAt: `${today}T09:00:00Z` });
+    stops.splice(0, stops.length, done, stop("d5", "031", { slotStart: "14:00", slotEnd: "16:00", status: "OUT" }));
+    await courier.reload();
+    const banner = courier.locator("header").first();
+    await expect(banner).toContainText("14 h – 16 h");
+    await expect(banner).not.toContainText("9 h – 12 h");
+    await expect(courier.getByRole("heading", { level: 2, name: /9 h – 12 h/ })).not.toHaveClass(/sr-only/);
+    await expect(courier.getByRole("heading", { level: 2, name: /14 h – 16 h/ })).not.toHaveClass(/sr-only/);
+    // Un arrêt d'hier encore en route ne change pas la date de l'en-tête
+    const dayNumber = date => new RegExp(`\\b${Number(date.slice(8))}\\b`);
+    stops.splice(0, stops.length, stop("d6", "032", { date: yesterday, status: "OUT" }));
+    await courier.reload();
+    await expect(courier.getByRole("article", { name: "Arrêt 032" })).toBeVisible();
+    await expect(banner).toContainText(dayNumber(today));
+    await expect(banner).not.toContainText("9 h – 12 h");
+    await expect(courier.getByRole("heading", { level: 2, name: dayNumber(yesterday) })).not.toHaveClass(/sr-only/);
     // Un livreur n'a que sa tournée
     await courier.goto(origin + "/cash");
     await courier.waitForURL("**/tour");
@@ -2434,6 +2708,7 @@ try {
     const orders = [entry("o18", "018"), entry("o21", "021", { name: "Amal Démo", amountDue: 0, status: "PREPARING" })];
     const saved = [];
     const handovers = [];
+    const accountChanges = [];
     let owed = 143;
     let stale = true;
     let loadFails = true;
@@ -2441,6 +2716,9 @@ try {
     let moreMoney = true;
     const couriers = [{ id: "karim", name: "Karim", accessEndsOn: null, available: true }];
     const account = { id: "karim", email: "karim@example.test", name: "Karim", role: "COURIER", shop: "MIDOUN", isActive: true, mustChangePassword: false, createdAt: "2026-12-01T09:00:00Z" };
+    const till = (id, amount, recordedByName) => ({
+      id, amount, recordedByName, shop: "MIDOUN", paymentMethod: "CASH", paidAt: `${today}T10:15:00Z`,
+    });
     await boss.route("**/fixture-api/**", route => {
       const { pathname, searchParams } = new URL(route.request().url());
       const method = route.request().method();
@@ -2487,10 +2765,16 @@ try {
       if (pathname.endsWith("/daily-payments")) {
         return route.fulfill({ json: {
           date: today, totalCollected: 143, fullyPaid: 143, partiallyPaid: 0, totalOrders: 0, totalRefunded: 0,
-          netCollected: 143, netCash: 0, withCouriers: owed, cashBoxes: [], refunds: [], orders: [], handovers: [],
+          netCollected: 143, netCash: 0, withCouriers: owed, cashBoxes: [], handovers: [],
+          orders: [{ id: "o17", orderNumber: "BR-7-017", paymentHistory: [till("s1", 45, "Sana"), till("s0", 10, null)] }],
+          refunds: [{ id: "r1", orderNumber: "BR-7-009", amount: 30, shop: "MIDOUN", refundedAt: `${today}T09:02:00Z`, recordedByName: "Sana" }],
         } });
       }
       if (pathname.endsWith("/admin/users")) return route.fulfill({ json: [account] });
+      if (pathname.endsWith("/admin/users/karim") && method === "PATCH") {
+        accountChanges.push(route.request().postDataJSON());
+        return route.fulfill({ json: account });
+      }
       return route.fulfill({ json: [] });
     });
     await boss.route("**/fixture-api/auth/**", fakeAuth());
@@ -2507,6 +2791,33 @@ try {
     expect(saved).toEqual([{ courierId: "karim", date: today, shop: "MIDOUN", slotStart: "09:00", orderIds: ["o21", "o18"], previous: [] }]);
     await expect(tour.getByRole("list", { name: "Arrêts" }).getByRole("listitem")).toHaveCount(2);
 
+    // Sur téléphone, deux temps : cocher, puis ordonner, sans défilement horizontal
+    await boss.setViewportSize({ width: 390, height: 844 });
+    orders.push(entry("o16", "016", { name: "Mme Gharbi", zone: "Houmt Souk", amountDue: 0 }));
+    await boss.reload();
+    await expect(tour).toBeHidden();
+    await free.getByLabel(/n° 016/).check();
+    const compose = free.getByRole("button", { name: "Composer la tournée · 3" });
+    const fits = () => boss.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+    expect(await fits()).toBe(true);
+    await capture(boss, "c7-affectation-mobile.png", true);
+    await compose.click();
+    await expect(free).toBeHidden();
+    await tour.getByRole("button", { name: "Monter la n° 016" }).click();
+    await expect(tour.getByRole("list", { name: "Arrêts" }).getByRole("listitem").nth(1)).toContainText("n° 016");
+    expect(await fits()).toBe(true);
+    await capture(boss, "c7-tournee-mobile.png", true);
+    // En tête de liste « Monter » se désactive, puis « Retirer » disparaît : Échap ferme quand même
+    await tour.getByRole("button", { name: "Monter la n° 016" }).click();
+    await boss.keyboard.press("Escape");
+    await expect(compose).toBeFocused();
+    await compose.click();
+    await tour.getByRole("button", { name: "Retirer la n° 016" }).click();
+    await boss.keyboard.press("Escape");
+    await expect(free.getByRole("button", { name: "Composer la tournée · 2" })).toBeFocused();
+    orders.pop();
+    await boss.setViewportSize({ width: 1440, height: 1000 });
+
     // Un livreur qui ne peut plus répondre : sa commande se reprend d'ici
     orders[0].delivery = { ...orders[0].delivery, courierId: "ex", courierName: "Yassine", status: "OUT", stranded: true };
     await boss.reload();
@@ -2514,11 +2825,41 @@ try {
     await free.getByLabel(/n° 018/).check();
     await expect(tour.getByRole("button", { name: "Affecter à Karim" })).toBeEnabled();
 
+    couriers.push({ id: "ex", name: "Yassine", accessEndsOn: null, available: false });
+    orders.push(entry("o16", "016", { name: "Mme Gharbi" }));
+    await boss.reload();
+    await free.getByLabel(/n° 016/).check();
+    await tour.getByRole("button", { name: /Yassine/ }).click();
+    await expect(tour.getByRole("button", { name: "Affecter à Yassine" })).toBeDisabled();
+    await expect(free).toContainText("L’accès de Yassine est fermé");
+    await free.getByLabel(/n° 016/).uncheck();
+    await expect(free.getByLabel(/n° 016/)).toBeDisabled();
+
+    // Sur téléphone, sans aucun livreur disponible : les cases grisées s'expliquent
+    couriers[0].available = false;
+    await boss.setViewportSize({ width: 390, height: 844 });
+    await boss.reload();
+    await expect(free.getByLabel(/n° 016/)).toBeDisabled();
+    await expect(free).toContainText("Aucun livreur disponible");
+    couriers[0].available = true;
+    couriers.pop();
+    orders.pop();
+    await boss.setViewportSize({ width: 1440, height: 1000 });
+
     // Caisse : l'écart s'explique, et un total périmé est refusé
     await boss.goto(origin + "/cash");
-    const handover = boss.getByRole("article", { name: "Remise de Karim" });
+    const handover = boss.getByRole("article", { name: "Espèces de Karim" });
     const counted = handover.getByLabel("Montant compté (TND)");
-    const record = handover.getByRole("button", { name: "Enregistrer la remise" });
+    const record = handover.getByRole("button", { name: "Confirmer la réception des espèces" });
+    const journal = boss.getByRole("list", { name: "En caisse" });
+    await expect(journal.getByRole("listitem").filter({ hasText: "45,000" })).toContainText("Saisi par Sana · Midoun");
+    await expect(journal.getByRole("listitem").filter({ hasText: "10,000" })).toContainText("Midoun");
+    await expect(journal.getByRole("listitem").filter({ hasText: "10,000" })).not.toContainText("Saisi par");
+    await expect(journal.getByRole("listitem").filter({ hasText: "Remboursement" })).toContainText("− 30,000");
+    await boss.setViewportSize({ width: 390, height: 844 });
+    expect(await fits()).toBe(true);
+    await capture(boss, "c7-caisse-mobile.png", true);
+    await boss.setViewportSize({ width: 1440, height: 1000 });
     await record.click();
     await expect(handover.getByText("Saisissez le montant compté")).toBeVisible();
     await counted.fill("138,000");
@@ -2527,19 +2868,19 @@ try {
     await handover.getByLabel("Note sur l’écart").fill("Billet manquant");
     await capture(boss, "c7-remise.png", true);
     await record.click();
-    const confirm = boss.getByRole("dialog", { name: "Enregistrer la remise ?" });
+    const confirm = boss.getByRole("dialog", { name: "Confirmer la réception ?" });
     await expect(confirm).toContainText("138,000");
-    await confirm.getByRole("button", { name: "Enregistrer" }).click();
+    await confirm.getByRole("button", { name: "Confirmer" }).click();
     await expect(handover.getByRole("alert").filter({ hasText: "Le total a changé" }).first()).toBeVisible();
     await expect(handover).toContainText("211,000");
     await counted.fill("211");
     await record.click();
-    await confirm.getByRole("button", { name: "Enregistrer" }).click();
+    await confirm.getByRole("button", { name: "Confirmer" }).click();
     await expect(counted).toHaveValue("");
     // Même montant, autres sommes : c'est une autre remise
     await counted.fill("211");
     await record.click();
-    await confirm.getByRole("button", { name: "Enregistrer" }).click();
+    await confirm.getByRole("button", { name: "Confirmer" }).click();
     await expect(boss.getByText("Tout est rentré")).toBeVisible();
     expect(handovers[1].requestId).not.toBe(handovers[2].requestId);
     handovers.pop();
@@ -2553,14 +2894,20 @@ try {
     await boss.goto(origin + "/team");
     await boss.getByRole("button", { name: "Ouvrir le compte de Karim" }).click();
     const sheet = boss.getByRole("dialog", { name: "Karim" });
+    // Une saisie restée à moitié ne part pas avec la coupure
+    await sheet.getByLabel("E-mail de connexion").fill("karim@");
     await sheet.getByRole("button", { name: "Couper l’accès" }).click();
     await expect(sheet.getByText("Impossible de vérifier ses livraisons et son argent.")).toBeVisible();
     loadFails = false;
-    await sheet.getByRole("button", { name: "Garder l’accès" }).click();
+    await sheet.getByRole("button", { name: "Annuler" }).click();
+    await expect(sheet.getByRole("button", { name: "Couper l’accès" })).toBeFocused();
     await sheet.getByRole("button", { name: "Couper l’accès" }).click();
     await expect(sheet).toContainText("2 livraisons à faire et 143,000");
     await expect(sheet.getByRole("button", { name: "Couper quand même" })).toBeVisible();
     await capture(boss, "c7-coupure.png");
+    await sheet.getByRole("button", { name: "Couper quand même" }).click();
+    await expect(boss.getByText("Accès coupé", { exact: true })).toBeVisible();
+    expect(accountChanges).toEqual([{ isActive: false }]);
     await boss.close();
   }
 

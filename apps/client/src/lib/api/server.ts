@@ -13,11 +13,11 @@ import type { Bouquet, GetBouquetsParams, PaginatedResponse } from "./types";
 // Aucun cache (D7) : un prix changé dans l'admin se voit au rechargement.
 const API_TIMEOUT_MS = 5000;
 
-async function request(path: string): Promise<Response> {
+async function request(path: string, cache: RequestInit = { cache: "no-store" }): Promise<Response> {
   const base = process.env.API_URL || process.env.NEXT_PUBLIC_API_URL;
   const secret = process.env.INTERNAL_API_SECRET;
   return fetch(`${base}${path}`, {
-    cache: "no-store",
+    ...cache,
     signal: AbortSignal.timeout(API_TIMEOUT_MS),
     // Toutes les pages partent de la même adresse : sans le secret, le site
     // entier se heurterait à la limite de débit
@@ -25,8 +25,8 @@ async function request(path: string): Promise<Response> {
   });
 }
 
-async function serverGet<T>(path: string): Promise<T> {
-  const response = await request(path);
+async function serverGet<T>(path: string, cache?: RequestInit): Promise<T> {
+  const response = await request(path, cache);
   if (!response.ok) throw new Error(`API ${response.status} sur ${path}`);
   return response.json() as Promise<T>;
 }
@@ -57,6 +57,10 @@ export const fetchSettings = () => serverGet<PublicSettings>("/settings");
 // Pas de valeurs de repli ici : placées dans le cache, elles remplaceraient celles
 // de l'admin pendant la durée de validité
 export const fetchShopInfo = () => serverGet<ShopInfo>("/shop-info");
+
+/** Pour la page de pré-lancement, préparée à l'avance : relue toutes les 5 minutes. */
+export const fetchShopInfoCached = () =>
+  serverGet<ShopInfo>("/shop-info", { next: { revalidate: 300 } });
 
 export const fetchDeliveryZones = () => serverGet<DeliveryZone[]>("/delivery-zones");
 

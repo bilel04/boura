@@ -14,7 +14,7 @@ import { toHandoverDto } from './handovers.service';
 import { DailyPaymentItemDto, DailyPaymentsSummaryDto } from './dto/daily-payment.dto';
 
 /** Ce qui a été encaissé un jour donné, à l'heure de la boutique. Lecture seule. */
-const CASH_METHODS = [PaymentMethod.CASH, PaymentMethod.WESTERN_UNION, PaymentMethod.MONEYGRAM];
+const CASH_METHODS = [PaymentMethod.CASH, PaymentMethod.WESTERN_UNION, PaymentMethod.MONEYGRAM, PaymentMethod.MANDAT_POSTE];
 
 @Injectable()
 export class CashJournalService {
@@ -49,6 +49,32 @@ export class CashJournalService {
       .orderBy('payment.paid_at', 'DESC')
       .addOrderBy('payment.id', 'DESC')
       .getMany();
+
+    // Les sorties d'espèces du jour ; les écritures annulées restent visibles, hors des totaux
+    const refunds = await this.refundsRepository
+      .createQueryBuilder('refund')
+      .innerJoinAndSelect('refund.order', 'order')
+      .where(`refund.refunded_at >= ${utcStartOfShopDaySql(':shopDate')}`, { shopDate: dateStr })
+      .andWhere(`refund.refunded_at < ${utcStartOfShopDaySql('CAST(:shopDate AS date) + 1')}`)
+      .orderBy('refund.refunded_at', 'DESC')
+      .addOrderBy('refund.id', 'DESC')
+      .getMany();
+    // Ce qu'un livreur encaisse n'entre dans aucune caisse : sa remise, elle, y entre
+    const handovers = await this.refundsRepository.manager
+      .createQueryBuilder(CashHandover, 'handover')
+      .where(`handover.received_at >= ${utcStartOfShopDaySql(':shopDate')}`, { shopDate: dateStr })
+      .andWhere(`handover.received_at < ${utcStartOfShopDaySql('CAST(:shopDate AS date) + 1')}`)
+      .orderBy('handover.received_at', 'DESC')
+      .getMany();
+    const people = [
+      ...handovers.flatMap((handover) => [handover.courierId, handover.receivedBy]),
+      ...[...payments, ...refunds].flatMap((entry) => entry.createdBy ?? []),
+    ];
+    const users = people.length
+      ? await this.refundsRepository.manager.find(User, { where: { id: In([...new Set(people)]) }, select: { id: true, name: true } })
+      : [];
+    const names = new Map(users.map((user) => [user.id, user.name]));
+    const recordedByName = (id?: string | null) => (id ? names.get(id) ?? null : null);
 
     // ─── Grouper les paiements par order_id ────────────────────────────────
     // Une commande peut avoir plusieurs paiements (acompte + solde)
@@ -138,6 +164,7 @@ export class CashJournalService {
           paidAt: p.paidAt,
           courierName: p.courier?.name ?? null,
           handedOver: p.courierId ? !!p.handoverId : null,
+          recordedByName: recordedByName(p.createdBy),
         })),
       });
     }
@@ -153,31 +180,9 @@ export class CashJournalService {
       .reduce((sum, o) => sum + Math.round(o.paidAmount * 100), 0);
 
     // ─── Sorties d'espèces du jour ─────────────────────────────────────────
-    // Les écritures annulées restent visibles, hors des totaux
-    const refunds = await this.refundsRepository
-      .createQueryBuilder('refund')
-      .innerJoinAndSelect('refund.order', 'order')
-      .where(`refund.refunded_at >= ${utcStartOfShopDaySql(':shopDate')}`, { shopDate: dateStr })
-      .andWhere(`refund.refunded_at < ${utcStartOfShopDaySql('CAST(:shopDate AS date) + 1')}`)
-      .orderBy('refund.refunded_at', 'DESC')
-      .addOrderBy('refund.id', 'DESC')
-      .getMany();
     const refundedCents = refunds
       .filter((refund) => !refund.voidedAt)
       .reduce((sum, refund) => sum + Math.round(refund.amount * 100), 0);
-    // Ce qu'un livreur encaisse n'entre dans aucune caisse : sa remise, elle, y entre
-    const handovers = await this.refundsRepository.manager
-      .createQueryBuilder(CashHandover, 'handover')
-      .where(`handover.received_at >= ${utcStartOfShopDaySql(':shopDate')}`, { shopDate: dateStr })
-      .andWhere(`handover.received_at < ${utcStartOfShopDaySql('CAST(:shopDate AS date) + 1')}`)
-      .orderBy('handover.received_at', 'DESC')
-      .getMany();
-    const people = handovers.flatMap((handover) => [handover.courierId, handover.receivedBy]);
-    const users = people.length
-      ? await this.refundsRepository.manager.find(User, { where: { id: In(people) }, select: { id: true, name: true } })
-      : [];
-    const names = new Map(users.map((user) => [user.id, user.name]));
-
     const cashBoxes = SHOPS.map((shop) => {
       const cashIn = payments
         // Un mandat est retiré en espèces à l'agence
@@ -205,6 +210,7 @@ export class CashJournalService {
         ...toRefundDto(refund),
         orderNumber: refund.order.orderNumber,
         customerName: refund.order.customerName,
+        recordedByName: recordedByName(refund.createdBy),
       })),
       date: dateStr,
       totalOrders: mappedOrders.length,

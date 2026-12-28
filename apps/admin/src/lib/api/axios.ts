@@ -8,6 +8,7 @@ export interface ApiErrorResponse {
   message: string | string[];
   error: string;
   details?: unknown;
+  requestId?: string;
 }
 
 export class ApiError extends Error {
@@ -16,6 +17,8 @@ export class ApiError extends Error {
     public messages: string[],
     public error: string,
     public path?: string,
+    /** Retrouve l'erreur dans les journaux de l'API. */
+    public requestId?: string,
   ) {
     super(Array.isArray(messages) ? messages.join(", ") : messages[0]);
     this.name = "ApiError";
@@ -29,6 +32,9 @@ export const api = axios.create({
   timeout: 10000,
   withCredentials: true,
 });
+
+// Plusieurs refus arrivent ensemble : une seconde navigation interromprait la première
+let leaving = false;
 
 api.interceptors.response.use(
   (response) => response,
@@ -52,7 +58,7 @@ api.interceptors.response.use(
       });
     }
 
-    const apiError = new ApiError(status, messages, data.error, data.path);
+    const apiError = new ApiError(status, messages, data.error, data.path, data.requestId);
 
     switch (status) {
       // Session close ou expirée : retour à la connexion, mémoire vidée. La
@@ -60,9 +66,11 @@ api.interceptors.response.use(
       case 401:
         if (
           globalThis.window !== undefined &&
+          !leaving &&
           !["/auth/login", "/auth/me"].includes(error.config.url) &&
           !globalThis.window.location.pathname.startsWith("/login")
         ) {
+          leaving = true;
           globalThis.window.location.assign("/login");
         }
         break;

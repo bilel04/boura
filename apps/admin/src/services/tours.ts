@@ -4,6 +4,8 @@ import type { Schemas } from "@boura/api-types";
 
 export const toursService = {
   day: async (date: string, shop: Shop) => (await api.get<Tours>("/admin/tours", { params: { date, shop } })).data,
+  days: async (from: string, shop: Shop) =>
+    (await api.get<Schemas["TourDayDto"][]>("/admin/tours/days", { params: { from, shop } })).data,
   save: async (dto: Schemas["SaveTourDto"]) => (await api.put<Tours>("/admin/tours", dto)).data,
   load: async (courierId: string) =>
     (await api.get<Schemas["CourierLoadDto"]>(`/admin/tours/couriers/${courierId}/load`)).data,

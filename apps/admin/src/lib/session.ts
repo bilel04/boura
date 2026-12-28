@@ -22,5 +22,7 @@ export function useCurrentUser() {
     queryFn: fetchCurrentUser,
     // Une session fermée se voit au premier refus de l'API, pas en redemandant
     staleTime: Infinity,
+    // Hors ligne, la requête échoue au lieu d'attendre sans fin : l'écran d'erreur le dit
+    networkMode: "always",
   });
 }

@@ -34,7 +34,7 @@ const inventoryItemSchema = z.object({
     .int()
     .min(1, "Le seuil d'alerte doit être au moins 1")
     .default(10),
-  unit: z.enum(["TIGE", "BOUQUET", "PIECE", "PAPIER"]).default("PIECE"),
+  unit: z.string().min(1, "Choisissez une unité"),
   maxStock: z
     .number()
     .int()

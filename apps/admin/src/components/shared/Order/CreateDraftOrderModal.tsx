@@ -1,5 +1,9 @@
 "use client";
 
+import { FieldError } from "@/components/shared/FieldError";
+
+import { Stepper } from "@/components/shared/Stepper";
+
 import { SHOP_LABELS, ShopSelect } from "@/components/shared/ShopSelect";
 import { useCashShop } from "@/hooks/useCashShop";
 import type { Shop } from "@/types";
@@ -26,7 +30,7 @@ import {
 } from "@/schemas/order.schema";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { addDays } from "date-fns";
-import { Check, ChevronLeft, X } from "lucide-react";
+import { ChevronLeft, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { FormEvent, ReactNode, RefObject } from "react";
@@ -61,7 +65,7 @@ const dateChoices = (): { value: DateChoice; label: string; date?: string }[] =>
   ];
 };
 const input =
-  "min-h-11 w-full rounded-lg border border-herbier-field bg-background px-3 py-2 text-foreground";
+  "min-h-11 w-full rounded-lg border border-input bg-card px-3 py-2 text-foreground";
 
 function Field({
   label,
@@ -81,9 +85,9 @@ function Field({
         {children}
       </label>
       {error && (
-        <span id={errorId} role="alert" className="text-destructive">
+        <FieldError id={errorId}>
           {error}
-        </span>
+        </FieldError>
       )}
     </div>
   );
@@ -329,29 +333,7 @@ function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
             max={steps.length}
             className="mt-2 block h-1.5 w-full overflow-hidden rounded-full bg-secondary-fixed accent-primary sm:hidden [&::-webkit-progress-bar]:bg-secondary-fixed [&::-webkit-progress-value]:bg-primary [&::-moz-progress-bar]:bg-primary"
           />
-          <ol
-            aria-label="Étapes de la réservation"
-            className="mt-3 hidden grid-cols-3 gap-3 sm:grid"
-          >
-            {steps.map((label, index) => (
-              <li
-                key={label}
-                aria-current={step === index ? "step" : undefined}
-                className={`flex items-center gap-2 rounded-lg border-t-2 pt-2 text-sm ${index <= step ? "border-primary font-semibold text-primary" : "border-border text-muted-foreground"}`}
-              >
-                <span
-                  className={`grid size-7 shrink-0 place-items-center rounded-full border ${index < step ? "border-primary bg-primary text-primary-foreground" : index === step ? "border-primary bg-[var(--secondary-container)] text-primary" : "bg-card"}`}
-                >
-                  {index < step ? (
-                    <Check aria-hidden className="size-4" />
-                  ) : (
-                    index + 1
-                  )}
-                </span>
-                {label}
-              </li>
-            ))}
-          </ol>
+          <Stepper label="Étapes de la réservation" steps={steps} current={step} className="mt-3 hidden grid-cols-3 sm:grid" />
         </header>
         <form
           onSubmit={submit}
@@ -427,12 +409,11 @@ function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                         <legend className="mb-1.5 font-medium">
                           Origine
                         </legend>
-                        <div className="grid grid-cols-2 gap-1 rounded-xl bg-secondary-fixed p-1 lg:grid-cols-4">
+                        <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
                           {ORDER_SOURCES.map((source) => (
                             <OrderChoice
                               key={source}
                               label={sources[source]}
-                              selected={values.orderSource === source}
                             >
                               <input
                                 type="radio"
@@ -450,12 +431,11 @@ function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                     <>
                       <fieldset className="min-w-0">
                         <legend className="sr-only">Mode de remise</legend>
-                        <div className="grid grid-cols-2 gap-1 rounded-xl bg-secondary-fixed p-1">
+                        <div className="grid grid-cols-2 gap-2">
                           {DELIVERY_TYPES.map((type) => (
                             <OrderChoice
                               key={type}
                               label={deliveryLabels[type]}
-                              selected={values.deliveryType === type}
                             >
                               <input
                                 type="radio"
@@ -480,21 +460,20 @@ function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                             aria-describedby={errors.deliveryZone ? `${formId}-zone-error` : undefined}
                           >
                             <legend className="mb-1.5 font-medium">Zone</legend>
-                            <div className="grid gap-1 rounded-xl bg-secondary-fixed p-1 sm:grid-cols-2">
+                            <div className="grid gap-2 sm:grid-cols-2">
                               {zones.data?.map((zone) => (
                                 <OrderChoice
                                   key={zone.id}
                                   label={`${zone.name} · ${formatPrice(zone.price).replace(" TND", "")}`}
-                                  selected={values.deliveryZone === zone.name}
                                 >
                                   <input type="radio" className="peer sr-only" value={zone.name} {...form.register("deliveryZone")} />
                                 </OrderChoice>
                               ))}
                             </div>
                             {errors.deliveryZone && (
-                              <p id={`${formId}-zone-error`} role="alert" className="mt-1 text-destructive">
+                              <FieldError id={`${formId}-zone-error`} className="mt-1">
                                 {errors.deliveryZone.message}
-                              </p>
+                              </FieldError>
                             )}
                           </fieldset>
                           {zones.isError && (
@@ -510,12 +489,11 @@ function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                       )}
                       <fieldset className="min-w-0">
                         <legend className="mb-1.5 font-medium">Date</legend>
-                        <div className="grid grid-cols-2 gap-1 rounded-xl bg-secondary-fixed p-1 sm:grid-cols-4">
+                        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                           {dateChoices().map((choice) => (
                             <OrderChoice
                               key={choice.value}
                               label={choice.label}
-                              selected={dateChoice === choice.value}
                             >
                               <input
                                 type="radio"
@@ -542,7 +520,7 @@ function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                           />
                         </Field>
                       ) : (
-                        errors.deliveryDate && <p role="alert" className="text-destructive">{errors.deliveryDate.message}</p>
+                        errors.deliveryDate && <FieldError>{errors.deliveryDate.message}</FieldError>
                       )}
                       {values.deliveryDate && (
                         <ReservationSlots
@@ -613,12 +591,11 @@ function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                             <legend className="mb-1.5 text-sm font-medium">
                               Moyen de paiement
                             </legend>
-                            <div className="grid grid-cols-2 gap-1 rounded-xl bg-secondary-fixed p-1 lg:grid-cols-4">
+                            <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
                               {PAYMENT_METHODS.map((method) => (
                                 <OrderChoice
                                   key={method}
                                   label={PAYMENT_METHOD_LABELS[method]}
-                                  selected={paymentMethod === method}
                                 >
                                   <input
                                     type="radio"
@@ -645,9 +622,9 @@ function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                   )}
                 </fieldset>
                 {error && (
-                  <p role="alert" className="text-destructive">
+                  <FieldError>
                     {error}
-                  </p>
+                  </FieldError>
                 )}
               </section>
               <aside className="h-fit space-y-2 rounded-xl border bg-[color-mix(in_srgb,var(--secondary-container)_42%,var(--card))] p-4 text-sm">
@@ -690,7 +667,7 @@ function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
             {step > 0 && !needsReview && (
               <Button
                 type="button"
-                variant="outline"
+                variant="neutral"
                 className="mr-auto min-h-11 rounded-full"
                 disabled={busy}
                 onClick={goBack}

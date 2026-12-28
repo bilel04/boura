@@ -1,5 +1,8 @@
 "use client";
 
+import { FieldError } from "@/components/shared/FieldError";
+
+import { AmountBox } from "@/components/shared/AmountBox";
 import { ShopSelect } from "@/components/shared/ShopSelect";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -8,11 +11,12 @@ import { formatPrice } from "@/lib/format";
 import { STATUS_TRANSITIONS } from "@/lib/order-status.config";
 import { useUpdateOrderStatus } from "@/queries/orders";
 import type { Order, Shop } from "@/types";
+import { CircleX } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { refundableCents } from "./OrderRefunds";
 
-const field = "min-h-11 w-full rounded-lg border border-herbier-field bg-background px-3 py-2";
+const field = "min-h-11 w-full rounded-lg border border-input bg-card px-3 py-2";
 
 const MONEY = [
   ["NOW", "Je le rends maintenant", "En espèces"],
@@ -20,7 +24,7 @@ const MONEY = [
   ["NONE", "Rien à rendre", "La boutique garde la somme"],
 ] as const;
 
-/** L'annulation, en bas de la fiche : un choix pour l'argent, un motif, un bouton qui dit l'effet. */
+/** L'annulation, dans la rangée des actions : un choix pour l'argent, un motif, un bouton qui dit l'effet. */
 export function CancelOrder({ order }: { readonly order: Order }) {
   const mutation = useUpdateOrderStatus(order.id);
   const [open, setOpen] = useState(false);
@@ -92,15 +96,16 @@ export function CancelOrder({ order }: { readonly order: Order }) {
   }
 
   return (
-    <div className="lg:col-span-2">
+    // Dernier de la rangée et à l’écart : visible sans se confondre avec l’action principale
+    <div className="order-last grid sm:ml-auto">
       <Button
         ref={trigger}
         type="button"
         variant="outline"
-        className="min-h-11 w-full rounded-full border-destructive text-destructive sm:w-auto"
+        className="border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
         onClick={() => setOpen(true)}
       >
-        Annuler la commande
+        <CircleX aria-hidden className="size-4" /> Annuler la commande
       </Button>
       {open && (
         <Dialog open onOpenChange={(next) => { if (!next) close(); }}>
@@ -111,19 +116,20 @@ export function CancelOrder({ order }: { readonly order: Order }) {
               <fieldset className="grid gap-1 text-sm" disabled={mutation.isPending}>
                 <legend className="mb-1 font-medium">Les fleurs sont déjà sorties du stock</legend>
                 {([["RETURN", "Remettre en stock"], ["LOSS", "Compter en perte"]] as const).map(([value, label]) => (
-                  <label key={value} className="flex min-h-11 items-center gap-2">
-                    <input type="radio" name="stockDisposition" value={value} checked={stock === value} onChange={() => { setStock(value); setError(""); }} />
+                  <label key={value} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border bg-card px-3 py-2 has-checked:border-primary has-checked:bg-rose-soft">
+                    <input type="radio" className="size-5 shrink-0 accent-primary" name="stockDisposition" value={value} checked={stock === value} onChange={() => { setStock(value); setError(""); }} />
                     {label}
                   </label>
                 ))}
               </fieldset>
             )}
+            {owed > 0 && <AmountBox tone="due" label="Déjà encaissé" amount={amount} />}
             {owed > 0 && (
               <fieldset className="grid gap-2 text-sm" disabled={mutation.isPending}>
-                <legend className="mb-1 font-medium">Déjà encaissé : {amount}. Que devient l’argent ?</legend>
+                <legend className="mb-1 font-medium">Que devient l’argent ?</legend>
                 {MONEY.map(([value, label, hint]) => (
-                  <label key={value} className="flex min-h-11 items-start gap-2 rounded-lg border bg-card p-3">
-                    <input type="radio" name="refundChoice" value={value} className="mt-1" aria-label={label} checked={choice === value} onChange={() => { setChoice(value); setError(""); }} />
+                  <label key={value} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border bg-card px-3 py-2 has-checked:border-primary has-checked:bg-rose-soft">
+                    <input type="radio" name="refundChoice" value={value} className="size-5 shrink-0 accent-primary" aria-label={label} checked={choice === value} onChange={() => { setChoice(value); setError(""); }} />
                     <span><span className="block font-medium">{label}</span><span className="text-muted-foreground">{hint}</span></span>
                   </label>
                 ))}
@@ -138,7 +144,8 @@ export function CancelOrder({ order }: { readonly order: Order }) {
             )}
             <label className="grid gap-1.5 text-sm font-medium">
               Motif
-              <input
+              <textarea
+                rows={3}
                 className={field}
                 maxLength={500}
                 value={reason}
@@ -148,9 +155,9 @@ export function CancelOrder({ order }: { readonly order: Order }) {
               />
             </label>
             <p id="cancel-reason-hint" className="-mt-2 text-xs text-muted-foreground">{order.customerEmail ? "Le client le reçoit dans l’e-mail d’annulation." : "Le client le lira si vous lui envoyez le message WhatsApp."}</p>
-            {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+            {error && <FieldError>{error}</FieldError>}
             <div className="flex flex-wrap justify-end gap-2">
-              <Button type="button" variant="outline" className="min-h-11 rounded-full" onClick={close} disabled={mutation.isPending}>
+              <Button type="button" variant="neutral" className="min-h-11 rounded-full" onClick={close} disabled={mutation.isPending}>
                 Garder la commande
               </Button>
               <Button type="button" variant="destructive" className="min-h-11 rounded-full" disabled={mutation.isPending} onClick={() => void cancel()}>

@@ -1,5 +1,7 @@
 "use client";
 
+import { Notice } from "@/components/shared/Notice";
+import { chipClass } from "@/components/shared/Segmented";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { ordersService } from "@/services/orders";
@@ -84,28 +86,28 @@ function MessageDialog({ order, preferred, onClose }: {
           <div role="group" aria-label="Message" className="flex flex-wrap gap-2">
             {messages.map((item) => (
               <button key={item.kind} type="button" aria-pressed={item === message} onClick={() => setChosen(item.kind)}
-                className="min-h-11 rounded-full border border-herbier-field px-3 aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground">
+                className={chipClass}>
                 {item.label}
               </button>
             ))}
           </div>
         )}
         {message?.blocked && (
-          <div role="alert" className="space-y-1 text-sm text-destructive">
-            <p>Envoi bloqué. {message.blocked}</p>
-            <Link href="/settings" className="inline-flex min-h-11 items-center underline">Ouvrir les réglages</Link>
-          </div>
+          <>
+            <Notice tone="red">Envoi bloqué. {message.blocked}</Notice>
+            <Button asChild variant="outline"><Link href="/settings">Ouvrir les réglages</Link></Button>
+          </>
         )}
         {message && !message.blocked && (
           <>
-            <p aria-label="Texte du message" className="whitespace-pre-wrap break-words rounded-xl border bg-card p-3 text-sm">
+            <p aria-label="Texte du message" className="whitespace-pre-wrap break-words rounded-xl bg-teal-soft p-3 text-sm">
               {message.text}
             </p>
             <p className="text-sm text-muted-foreground">L’envoi reste à faire dans WhatsApp.</p>
           </>
         )}
         <div className="flex flex-wrap justify-end gap-2">
-          <Button type="button" variant="outline" className="min-h-11 rounded-full" onClick={onClose}>Fermer</Button>
+          <Button type="button" variant="neutral" className="min-h-11 rounded-full" onClick={onClose}>Fermer</Button>
           {message && !message.blocked && (
             <>
               <Button type="button" variant="outline" className="min-h-11 rounded-full" onClick={() => void copy(message.text)}>

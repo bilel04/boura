@@ -1,5 +1,6 @@
 "use client";
 
+import { Notice } from "@/components/shared/Notice";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -57,9 +58,15 @@ export function CatalogAvailabilityDialog({
           <AlertDialogTitle className="font-heading text-xl text-primary">
             {title}
           </AlertDialogTitle>
-          <AlertDialogDescription>
-            {error ?? description}
-          </AlertDialogDescription>
+          {error ? (
+            <AlertDialogDescription asChild>
+              <div>
+                <Notice tone="ochre" className="text-left">{error}</Notice>
+              </div>
+            </AlertDialogDescription>
+          ) : (
+            <AlertDialogDescription>{description}</AlertDialogDescription>
+          )}
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel

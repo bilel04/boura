@@ -7,13 +7,18 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { cn } from "@/lib/utils";
 import { X } from "lucide-react";
 import type { FormEventHandler, ReactNode, RefObject } from "react";
 
-interface PaymentSheetProps {
+interface FormSheetProps {
   title: string;
   description: string;
   open?: boolean;
+  /** Sur ordinateur, un volet à droite au lieu d'une fenêtre centrée. */
+  side?: boolean;
+  /** Un appui à côté ne ferme pas : la saisie ne se perd pas sur un geste involontaire. */
+  keepOnOutside?: boolean;
   pending: boolean;
   triggerRef?: RefObject<HTMLButtonElement | null>;
   onClose: () => void;
@@ -22,29 +27,36 @@ interface PaymentSheetProps {
   children: ReactNode;
 }
 
-export function PaymentSheet({
+export function FormSheet({
   title,
   description,
   open = true,
+  keepOnOutside,
+  side,
   pending,
   triggerRef,
   onClose,
   onSubmit,
   footer,
   children,
-}: PaymentSheetProps) {
+}: FormSheetProps) {
   return (
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        if (!next) onClose();
+        // Pendant l'envoi, un refus ne doit pas partir avec la fenêtre
+        if (!next && !pending) onClose();
       }}
     >
       <DialogContent
         data-dialog-over-toasts
         showCloseButton={false}
         restoreFocusTo={triggerRef}
-        className="flex max-h-[92dvh] flex-col gap-0 overflow-hidden bg-card p-0 max-sm:inset-x-0 max-sm:top-auto max-sm:bottom-0 max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-t-2xl max-sm:rounded-b-none sm:max-w-md"
+        onInteractOutside={keepOnOutside ? (event) => event.preventDefault() : undefined}
+        className={cn(
+          "flex max-h-[92dvh] flex-col gap-0 overflow-hidden bg-card p-0 max-sm:inset-x-0 max-sm:top-auto max-sm:bottom-0 max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-t-2xl max-sm:rounded-b-none sm:max-w-md",
+          side && "sm:top-0 sm:right-0 sm:left-auto sm:h-dvh sm:max-h-dvh sm:translate-x-0 sm:translate-y-0 sm:rounded-none",
+        )}
       >
         <header className="flex shrink-0 items-start justify-between gap-2 border-b px-4 py-3 sm:px-5">
           <div>

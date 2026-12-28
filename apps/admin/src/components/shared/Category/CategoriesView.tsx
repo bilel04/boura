@@ -1,7 +1,19 @@
 "use client";
 
+import { EmptyState, ListError } from "@/components/shared/LoadState";
+
+import { Segmented } from "@/components/shared/Segmented";
+import { ArrowUpDown, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  MenuOption,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   categoryKeys,
   useActivateCategory,
@@ -12,7 +24,7 @@ import { categoryService } from "@/services/categories";
 import { DEFAULT_CATEGORY_FILTERS, PAGE_SIZE_CATEGORY } from "@/types/category";
 import type { Category, CategorySortKey, ViewMode } from "@/types/category";
 import { useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { CatalogHeader } from "../CatalogControls";
 import { CatalogAvailabilityDialog } from "../CatalogAvailabilityDialog";
@@ -30,6 +42,7 @@ const sorts = [
 ];
 
 export function CategoriesView() {
+  const sortId = useId();
   const [filters, setFilters] = useState(DEFAULT_CATEGORY_FILTERS);
   const [viewMode, setViewMode] = useState<ViewMode>("grid");
   const [limit, setLimit] = useState(PAGE_SIZE_CATEGORY);
@@ -146,73 +159,50 @@ export function CategoriesView() {
             }}
             className="min-h-11 w-full border-herbier-field sm:min-w-48 sm:flex-1"
           />
-          <label className="flex min-h-11 items-center gap-2 text-sm">
-            Tri
-            <select
+          <div className="flex min-h-11 items-center gap-2 text-sm">
+            <label htmlFor={sortId}>Tri</label>
+            <Select
               value={filters.sort}
-              className="min-h-11 rounded-lg border border-herbier-field bg-background px-2"
-              onChange={(event) => {
-                setFilters({
-                  ...filters,
-                  sort: event.target.value as CategorySortKey,
-                });
+              onValueChange={(value) => {
+                setFilters({ ...filters, sort: value as CategorySortKey });
                 setLimit(PAGE_SIZE_CATEGORY);
               }}
             >
-              {sorts.map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <div
-            className="flex w-full gap-1 rounded-xl bg-secondary-fixed p-1 sm:w-auto"
-            role="group"
-            aria-label="Affichage des catégories"
-          >
-            {(["grid", "list"] as const).map((mode) => (
-              <Button
-                type="button"
-                key={mode}
-                aria-pressed={viewMode === mode}
-                variant="ghost"
-                className="min-h-11 flex-1 rounded-lg aria-pressed:border-primary aria-pressed:bg-card aria-pressed:text-primary sm:flex-none"
-                onClick={() => setViewMode(mode)}
-              >
-                {mode === "grid" ? "Grille" : "Liste"}
-              </Button>
-            ))}
+              <SelectTrigger id={sortId} className="min-h-11 border-herbier-field">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {sorts.map(([value, label]) => (
+                  <SelectItem key={value} value={value}>
+                    <MenuOption icon={ArrowUpDown} label={label} />
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
+          <Segmented
+            label="Affichage des catégories"
+            options={[["grid", "Grille"], ["list", "Liste"]]}
+            value={viewMode}
+            onChange={setViewMode}
+            className="w-full sm:w-auto"
+            itemClassName="flex-1 sm:flex-none"
+          />
         </div>
         {query.isPending ? (
           <CategoriesSkeleton viewMode={viewMode} />
         ) : query.isError ? (
-          <div className="rounded-xl border bg-card p-8 text-center">
-            <p role="alert">Impossible de charger les catégories.</p>
-            <Button
-              type="button"
-              className="mt-3 min-h-11 rounded-full"
-              variant="outline"
-              onClick={() => query.refetch()}
-            >
-              Réessayer
-            </Button>
-          </div>
+          <ListError title="Impossible de charger les catégories" onRetry={() => void query.refetch()} />
         ) : categories.length === 0 ? (
-          <div className="rounded-xl border bg-card p-8 text-center">
-            <h2 className="font-heading text-xl">
-              {hasFilters ? "Aucun résultat" : "Aucune catégorie"}
-            </h2>
-            <Button
-              type="button"
-              className="mt-3 min-h-11 rounded-full"
-              variant="outline"
-              onClick={hasFilters ? reset : () => setCreateOpen(true)}
-            >
+          <EmptyState
+            title={hasFilters ? "Aucun résultat" : "Aucune catégorie"}
+            text={hasFilters ? "Aucune catégorie ne correspond à ces filtres." : "Ajoutez votre première catégorie."}
+            icon={hasFilters ? Search : undefined}
+          >
+            <Button type="button" variant="outline" onClick={hasFilters ? reset : () => setCreateOpen(true)}>
               {hasFilters ? "Réinitialiser les filtres" : "Créer une catégorie"}
             </Button>
-          </div>
+          </EmptyState>
         ) : (
           <>
             <CategoriesList

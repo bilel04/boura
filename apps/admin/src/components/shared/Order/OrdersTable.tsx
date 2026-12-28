@@ -1,5 +1,7 @@
 "use client";
 
+import { EmptyState, ListError } from "@/components/shared/LoadState";
+import { Pagination } from "@/components/shared/Pagination";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -18,88 +20,110 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { useDebounce } from "@/hooks/useDebounce";
-import { formatPrice } from "@/lib/format";
-import { useAllOrders } from "@/queries/orders";
-import type { OrderFilters } from "@/types";
-import { format } from "date-fns";
-import { fr } from "date-fns/locale";
+import { SHOP_LABELS, SHOP_ROW_CLASSES } from "@/components/shared/ShopSelect";
+import { useSearchInAddress } from "@/hooks/useSearchInAddress";
+import { formatDeliveryDay, formatMoment, formatPrice, uncapitalize } from "@/lib/format";
 import {
-  ChevronLeft,
-  ChevronRight,
-  Inbox,
-  Search,
-  SlidersHorizontal,
-  X,
-} from "lucide-react";
+  DEFAULT_ORDER_CRITERIA,
+  EMPTY_ORDER_LIST,
+  orderListHref,
+  orderListQuery,
+  parseOrderList,
+  rememberOrderList,
+  type OrderCriteria,
+  type OrderListState,
+} from "@/lib/order-list";
+import { cn } from "@/lib/utils";
+import { useAllOrders } from "@/queries/orders";
+import type { Order, OrderFilters } from "@/types";
+import { Inbox, Plus, Search, SearchX, SlidersHorizontal, X } from "lucide-react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useCallback, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { PaymentStatusBadge } from "./PaymentStatusBadget";
 import { OrderStatusBadge } from "./StatusBadge";
 import {
-  DEFAULT_ORDER_CRITERIA,
   getDeliveryDateRange,
   OrderDeliveryFields,
   OrderStatusFields,
-  type OrderCriteria,
 } from "./OrderFilterFields";
+
+const CreateWalkInOrderModal = dynamic(
+  () => import("./CreateWalkInOrderModal").then((module) => module.CreateWalkInOrderModal),
+  { ssr: false },
+);
 
 const LIMIT = 10;
 
+/** Le montant d'une pré-commande n'est pas arrêté. */
+const total = (order: Order) => `${order.status === "DRAFT" ? "≈ " : ""}${formatPrice(order.finalAmount)}`;
+
+/** Écrit l'état de la liste dans l'adresse ; Next met alors l'écran à jour. */
+function write(patch: Partial<OrderListState>) {
+  // Après un retour du navigateur, l'adresse n'est plus la nôtre
+  if (window.location.pathname !== "/orders") return;
+  const current = parseOrderList(new URLSearchParams(window.location.search));
+  const query = orderListQuery({ ...current, ...patch });
+  // Mémorisée tout de suite : si l'on quitte la page, l'écran ne se met plus à jour
+  rememberOrderList(query);
+  window.history.replaceState(null, "", orderListHref(query));
+}
+
 export function OrdersTable() {
   const router = useRouter();
-  const [search, setSearch] = useState("");
-  const [criteria, setCriteria] = useState<OrderCriteria>(
-    DEFAULT_ORDER_CRITERIA,
-  );
+  const params = useSearchParams();
+  const { search: urlSearch, criteria, page } = parseOrderList(new URLSearchParams(params));
+  const search = useSearchInAddress(urlSearch, (value) => write({ search: value, page: 1 }));
   const [draftFilters, setDraftFilters] = useState<OrderCriteria | null>(null);
-  const [page, setPage] = useState(1);
+  const [walkInOpen, setWalkInOpen] = useState(false);
+  const walkInTrigger = useRef<HTMLButtonElement>(null);
 
-  const debouncedSearch = useDebounce(search, 400);
+  useEffect(() => rememberOrderList(params.toString()), [params]);
 
   const dateRange = criteria.delivery
     ? getDeliveryDateRange(criteria.delivery)
     : null;
 
   const filters: OrderFilters = {
-    search: debouncedSearch || undefined,
+    search: urlSearch || undefined,
     status: criteria.status === "all" ? undefined : criteria.status,
     paymentStatus:
       criteria.paymentStatus === "all" ? undefined : criteria.paymentStatus,
     deliveryDateFrom: dateRange?.from,
     deliveryDateTo: dateRange?.to,
     refundPending: criteria.refundPending,
+    toDeliver: criteria.toDeliver,
+    shop: criteria.shop === "all" ? undefined : criteria.shop,
     page,
     limit: LIMIT,
   };
 
   const { data, isLoading, isError, refetch } = useAllOrders(filters);
-  const totalPages = data ? Math.ceil(data.total / LIMIT) : 1;
+  const failed = isError && !data;
 
-  const handleSearchChange = useCallback(
-    (e: React.ChangeEvent<HTMLInputElement>) => {
-      setSearch(e.target.value);
-      setPage(1);
-    },
-    [],
-  );
+  // Une page qui n'existe plus (commande annulée, ancien lien) ramène à la dernière
+  const lastPage = data?.total ? Math.ceil(data.total / LIMIT) : 0;
+  useEffect(() => {
+    if (lastPage && page > lastPage) write({ page: lastPage });
+  }, [lastPage, page]);
 
   function applyCriteria(next: OrderCriteria) {
-    setCriteria(next);
-    setPage(1);
+    write({ criteria: next, page: 1 });
   }
 
   const activeCriteriaCount =
     Number(criteria.status !== "all") +
     Number(criteria.paymentStatus !== "all") +
     Number(criteria.delivery !== null) +
-    Number(criteria.refundPending);
-  const filtered = Boolean(search || activeCriteriaCount);
+    Number(criteria.shop !== "all") +
+    Number(criteria.refundPending) +
+    Number(criteria.toDeliver);
+  const filtered = Boolean(urlSearch || activeCriteriaCount);
 
   function resetFilters() {
-    setSearch("");
-    applyCriteria(DEFAULT_ORDER_CRITERIA);
+    search.clear();
+    write(EMPTY_ORDER_LIST);
   }
 
   return (
@@ -117,13 +141,13 @@ export function OrdersTable() {
               />
               <Input
                 placeholder="Référence ou client…"
-                value={search}
-                onChange={handleSearchChange}
+                value={search.text}
+                onChange={(event) => search.type(event.target.value)}
                 aria-label="Rechercher une commande"
                 className="min-h-11 border-herbier-field pl-9"
               />
             </div>
-            <div className="hidden min-w-0 lg:block lg:w-96">
+            <div className="hidden min-w-0 lg:block lg:w-[36rem]">
               <OrderStatusFields
                 compact
                 criteria={criteria}
@@ -218,7 +242,21 @@ export function OrdersTable() {
           </DialogContent>
         )}
       </Dialog>
-      {/* Table */}
+      {failed ? (
+        <ListError title="Impossible de charger les commandes" onRetry={() => void refetch()} />
+      ) : data?.data.length === 0 && !data.total ? (
+        filtered ? (
+          <EmptyState title="Aucun résultat" text="Aucune commande ne correspond à ces filtres." icon={SearchX}>
+            <Button type="button" variant="outline" onClick={resetFilters}>Réinitialiser les filtres</Button>
+          </EmptyState>
+        ) : (
+          <EmptyState title="Aucune commande pour le moment" text="Les commandes enregistrées apparaîtront ici." icon={Inbox}>
+            <Button type="button" ref={walkInTrigger} onClick={() => setWalkInOpen(true)}>
+              <Plus aria-hidden /> Commande sur place
+            </Button>
+          </EmptyState>
+        )
+      ) : (
       <div className="lg:overflow-hidden lg:rounded-2xl lg:border lg:bg-card">
         {/* Mobile cards */}
         <div
@@ -239,16 +277,19 @@ export function OrdersTable() {
               <Link
                 href={`/orders/${order.id}`}
                 key={order.id}
-                className="block space-y-1 rounded-xl border bg-card p-3 hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-inset"
+                className={cn("block space-y-1 rounded-xl border p-3 focus-visible:ring-2 focus-visible:ring-inset", SHOP_ROW_CLASSES[order.shop])}
               >
                 <div className="flex items-baseline justify-between gap-3">
                   <strong className="min-w-0 break-words">{order.customerName}</strong>
-                  <strong className="shrink-0 tabular-nums">{formatPrice(order.finalAmount)}</strong>
+                  <strong className="shrink-0 tabular-nums">{total(order)}</strong>
                 </div>
-                <p className="text-sm text-muted-foreground">{order.orderNumber} · {order.customerPhone}</p>
-                <p className="text-sm">Livraison ou retrait le {format(new Date(order.deliveryDate), "d MMM yyyy", { locale: fr })}</p>
+                <p className="text-sm text-muted-foreground">{order.orderNumber} · {order.customerPhone} · {SHOP_LABELS[order.shop]}</p>
+                <p className="text-sm">
+                  Créée {formatMoment(order.createdAt)} · {order.deliveryType === "MAGASIN" ? "retrait" : "livraison"}{" "}
+                  {uncapitalize(formatDeliveryDay(order.deliveryDate))}
+                </p>
                 <div className="flex flex-wrap justify-between gap-2">
-                  <OrderStatusBadge status={order.status} size="sm" />
+                  <OrderStatusBadge status={order.status} deliveryType={order.deliveryType} size="sm" />
                   <PaymentStatusBadge status={order.paymentStatus} size="sm" />
                 </div>
               </Link>
@@ -257,15 +298,16 @@ export function OrdersTable() {
 
         {/* Desktop table */}
         <div className="hidden lg:block overflow-x-auto">
-          <Table>
+          <Table className="[&_td]:px-1.5 [&_td:first-child]:pl-3 [&_th]:px-1.5 [&_th:first-child]:pl-3">
             <TableHeader>
               <TableRow>
                 <TableHead>Référence</TableHead>
+                <TableHead>Magasin</TableHead>
                 <TableHead>Client</TableHead>
                 <TableHead>Contact</TableHead>
                 <TableHead>Créée</TableHead>
                 <TableHead>Livraison</TableHead>
-                <TableHead className="text-right">Total</TableHead>
+                <TableHead className="text-right">Total (TND)</TableHead>
                 <TableHead>Statut</TableHead>
                 <TableHead>Paiement</TableHead>
               </TableRow>
@@ -277,7 +319,7 @@ export function OrdersTable() {
               {isLoading &&
                 Array.from({ length: 8 }).map((_, i) => (
                   <TableRow key={i}>
-                    {Array.from({ length: 8 }).map((_, j) => (
+                    {Array.from({ length: 9 }).map((_, j) => (
                       <TableCell key={j}>
                         <Skeleton className="h-4 w-full" />
                       </TableCell>
@@ -288,13 +330,15 @@ export function OrdersTable() {
                 data?.data?.map((order) => (
                   <TableRow
                     key={order.id}
-                    className="cursor-pointer hover:bg-muted/50"
+                    className={cn("cursor-pointer", SHOP_ROW_CLASSES[order.shop])}
                     onClick={() => router.push(`/orders/${order.id}`)}
                   >
                     <TableCell className="font-medium">
                       <Link className="inline-flex min-h-11 items-center text-primary underline-offset-4 hover:underline" href={`/orders/${order.id}`} onClick={event => event.stopPropagation()}>{order.orderNumber}</Link>
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="text-sm font-medium">{SHOP_LABELS[order.shop]}</TableCell>
+                    {/* Seul le nom passe à la ligne quand la place manque */}
+                    <TableCell className="whitespace-normal">
                       <p className="text-sm font-medium">
                         {order.customerName}
                       </p>
@@ -303,25 +347,22 @@ export function OrdersTable() {
                       <p className="text-sm font-medium">
                         {order.customerPhone}
                       </p>
-                      <p className="text-xs text-muted-foreground">
+                      <p className="max-w-28 truncate text-xs text-muted-foreground" title={order.customerEmail ?? undefined}>
                         {order.customerEmail}
                       </p>
                     </TableCell>
-                    <TableCell className="text-sm text-muted-foreground">
-                      {format(new Date(order.createdAt), "d MMM yyyy", {
-                        locale: fr,
-                      })}
+                    <TableCell className="text-sm whitespace-nowrap text-muted-foreground">
+                      {formatMoment(order.createdAt)}
                     </TableCell>
-                    <TableCell className="text-sm text-muted-foreground">
-                      {format(new Date(order.deliveryDate), "d MMM yyyy", {
-                        locale: fr,
-                      })}
+                    <TableCell className="text-sm whitespace-nowrap">
+                      {formatDeliveryDay(order.deliveryDate)}
                     </TableCell>
-                    <TableCell className="text-right font-medium">
-                      {formatPrice(order.finalAmount)}
+                    <TableCell className="text-right font-medium whitespace-nowrap tabular-nums">
+                      {/* La devise est dite en tête de colonne */}
+                      {total(order).replace(/ TND$/, "")}
                     </TableCell>
                     <TableCell>
-                      <OrderStatusBadge status={order.status} size="sm" />
+                      <OrderStatusBadge status={order.status} deliveryType={order.deliveryType} size="sm" />
                     </TableCell>
                     <TableCell>
                       <PaymentStatusBadge
@@ -334,61 +375,15 @@ export function OrdersTable() {
             </TableBody>
           </Table>
         </div>
+        {data && data.total > 0 && (
+          <Pagination page={page} total={data.total} pageSize={LIMIT} noun="commande"
+            label="Pages des commandes" onPageChange={(next) => write({ page: next })} />
+        )}
       </div>
-
-      {isError ? (
-        <div role="alert" className="rounded-2xl border bg-card p-6 text-center">
-          <p>Impossible de charger les commandes.</p>
-          <Button variant="outline" className="mt-3 min-h-11 rounded-full" onClick={() => void refetch()}>Réessayer</Button>
-        </div>
-      ) : !isLoading && data?.data.length === 0 && <EmptyState filtered={filtered} onReset={resetFilters} />}
-
-      {/* Pagination */}
-      {data && data.total > LIMIT && (
-        <div className="flex items-center justify-between">
-          <p className="text-sm text-muted-foreground">
-            {data.total} commande{data.total > 1 ? "s" : ""} au total
-          </p>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="icon"
-              aria-label="Page précédente"
-              className="min-h-11 min-w-11"
-              disabled={page <= 1}
-              onClick={() => setPage((p) => p - 1)}
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </Button>
-            <span className="text-sm">
-              {page} / {totalPages}
-            </span>
-            <Button
-              variant="outline"
-              size="icon"
-              aria-label="Page suivante"
-              className="min-h-11 min-w-11"
-              disabled={page >= totalPages}
-              onClick={() => setPage((p) => p + 1)}
-            >
-              <ChevronRight className="h-4 w-4" />
-            </Button>
-          </div>
-        </div>
       )}
-    </div>
-  );
-}
-
-function EmptyState({ filtered, onReset }: { filtered: boolean; onReset: () => void }) {
-  return (
-    <div className="flex flex-col items-center justify-center py-12 text-center">
-      <Inbox className="h-10 w-10 text-muted-foreground mb-3" />
-      <p className="text-sm font-medium">{filtered ? "Aucun résultat" : "Aucune commande pour le moment"}</p>
-      <p className="text-xs text-muted-foreground mt-1">
-        {filtered ? "Aucune commande ne correspond à ces filtres." : "Les commandes enregistrées apparaîtront ici."}
-      </p>
-      {filtered && <Button variant="outline" className="mt-3 min-h-11 rounded-full" onClick={onReset}>Réinitialiser les filtres</Button>}
+      {walkInOpen && (
+        <CreateWalkInOrderModal open triggerRef={walkInTrigger} onClose={() => setWalkInOpen(false)} />
+      )}
     </div>
   );
 }

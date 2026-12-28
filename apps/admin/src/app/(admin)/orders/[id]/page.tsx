@@ -1,4 +1,4 @@
-import { OrderDetail } from "@/components/shared/Order/OrderDetail ";
+import { OrderDetail } from "@/components/shared/Order/OrderDetail";
 
 interface OrderDetailPageProps {
   readonly params: Promise<{ id: string }>;

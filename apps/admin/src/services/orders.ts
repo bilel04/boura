@@ -68,7 +68,9 @@ export const ordersService = {
     if (filters.status) params.set("status", filters.status);
     if (filters.paymentStatus) params.set("paymentStatus", filters.paymentStatus);
     if (filters.search) params.set("search", filters.search);
+    if (filters.shop) params.set("shop", filters.shop);
     if (filters.refundPending) params.set("refundPending", "true");
+    if (filters.toDeliver) params.set("toDeliver", "true");
     if (filters.deliveryDateFrom) params.set("deliveryDateFrom", filters.deliveryDateFrom);
     if (filters.deliveryDateTo) params.set("deliveryDateTo", filters.deliveryDateTo);
     if (filters.page) params.set("page", String(filters.page));

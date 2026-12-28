@@ -1,5 +1,6 @@
 "use client";
 
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Ban,
@@ -39,14 +40,10 @@ export function CatalogHeader({
 }
 
 export function CatalogStatus({ active }: { active: boolean }) {
-  const Icon = active ? CheckCircle2 : Ban;
   return (
-    <span
-      className={`inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${active ? "bg-green-100 text-green-900" : "bg-secondary-fixed text-on-surface-variant"}`}
-    >
-      <Icon aria-hidden className="size-3.5" />
+    <Badge tone={active ? "teal" : "neutral"} icon={active ? CheckCircle2 : Ban} size="sm">
       {active ? "Actif" : "Inactif"}
-    </span>
+    </Badge>
   );
 }
 

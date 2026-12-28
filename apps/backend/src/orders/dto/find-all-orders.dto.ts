@@ -1,6 +1,7 @@
 import { IsDateString, IsEnum, IsIn, IsInt, IsOptional, IsString, Min } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiPropertyOptional } from '@nestjs/swagger';
+import { Shop } from '../../common/shop';
 import { OrderStatus } from '../entities/order.entity';
 import { PaymentStatus } from '../enums/payment-status.enum';
 
@@ -15,10 +16,20 @@ export class FindAllOrdersDto {
   @IsEnum(PaymentStatus)
   paymentStatus?: PaymentStatus;
 
+  @ApiPropertyOptional({ enum: Shop, enumName: 'Shop', description: 'Filtrer par magasin' })
+  @IsOptional()
+  @IsEnum(Shop)
+  shop?: Shop;
+
   @ApiPropertyOptional({ enum: ['true'], description: 'Seulement les commandes à rembourser' })
   @IsOptional()
   @IsIn(['true'])
   refundPending?: 'true';
+
+  @ApiPropertyOptional({ enum: ['true'], description: 'Seulement les livraisons encore à faire' })
+  @IsOptional()
+  @IsIn(['true'])
+  toDeliver?: 'true';
 
   @ApiPropertyOptional({ description: 'Date de livraison minimum (YYYY-MM-DD)' })
   @IsOptional()

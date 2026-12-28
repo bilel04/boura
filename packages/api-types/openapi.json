@@ -774,6 +774,95 @@
         ]
       }
     },
+    "/api/admin/products/units": {
+      "get": {
+        "operationId": "ProductsAdminController_listUnits",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ProductsAdmin"
+        ]
+      },
+      "post": {
+        "operationId": "ProductsAdminController_addUnit",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateUnitDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ProductsAdmin"
+        ]
+      }
+    },
+    "/api/admin/products/units/{unit}": {
+      "delete": {
+        "operationId": "ProductsAdminController_removeUnit",
+        "parameters": [
+          {
+            "name": "unit",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ProductsAdmin"
+        ]
+      }
+    },
     "/api/admin/products": {
       "get": {
         "operationId": "ProductsAdminController_findAll",
@@ -861,13 +950,7 @@
             "required": false,
             "in": "query",
             "schema": {
-              "type": "string",
-              "enum": [
-                "TIGE",
-                "BOUQUET",
-                "PIECE",
-                "PAPIER"
-              ]
+              "type": "string"
             }
           },
           {
@@ -2081,10 +2164,31 @@
             }
           },
           {
+            "name": "shop",
+            "required": false,
+            "in": "query",
+            "description": "Filtrer par magasin",
+            "schema": {
+              "$ref": "#/components/schemas/Shop"
+            }
+          },
+          {
             "name": "refundPending",
             "required": false,
             "in": "query",
             "description": "Seulement les commandes à rembourser",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            }
+          },
+          {
+            "name": "toDeliver",
+            "required": false,
+            "in": "query",
+            "description": "Seulement les livraisons encore à faire",
             "schema": {
               "type": "string",
               "enum": [
@@ -2541,6 +2645,48 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/WorkshopDayDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/admin/workshop/days": {
+      "get": {
+        "operationId": "WorkshopController_days",
+        "parameters": [
+          {
+            "name": "shop",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/Shop"
+            }
+          },
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WorkshopDayCountDto"
+                  }
                 }
               }
             }
@@ -4331,6 +4477,47 @@
         ]
       }
     },
+    "/api/admin/tours/days": {
+      "get": {
+        "operationId": "ToursController_days",
+        "parameters": [
+          {
+            "name": "shop",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/Shop"
+            }
+          },
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TourDayDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Tours"
+        ]
+      }
+    },
     "/api/admin/tours/couriers/{id}/load": {
       "get": {
         "operationId": "ToursController_load",
@@ -5275,6 +5462,20 @@
           "totalPages"
         ]
       },
+      "CreateUnitDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20,
+            "pattern": "^[\\p{L}\\p{N}][\\p{L}\\p{N} .’'()-]*$"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
       "CreateProductDto": {
         "type": "object",
         "properties": {
@@ -5304,14 +5505,7 @@
             "minimum": 1
           },
           "unit": {
-            "type": "string",
-            "default": "PIECE",
-            "enum": [
-              "TIGE",
-              "BOUQUET",
-              "PIECE",
-              "PAPIER"
-            ]
+            "type": "string"
           },
           "images": {
             "type": "array",
@@ -5446,13 +5640,7 @@
             "minimum": 1
           },
           "unit": {
-            "type": "string",
-            "enum": [
-              "TIGE",
-              "BOUQUET",
-              "PIECE",
-              "PAPIER"
-            ]
+            "type": "string"
           },
           "images": {
             "type": "array",
@@ -7410,6 +7598,10 @@
           "customerName": {
             "type": "string"
           },
+          "recordedByName": {
+            "type": "string",
+            "nullable": true
+          },
           "id": {
             "type": "string"
           },
@@ -7467,7 +7659,9 @@
           "VIREMENT",
           "CHEQUE",
           "WESTERN_UNION",
-          "MONEYGRAM"
+          "MONEYGRAM",
+          "D17",
+          "MANDAT_POSTE"
         ]
       },
       "PaymentType": {
@@ -7528,6 +7722,10 @@
           },
           "handedOver": {
             "type": "boolean",
+            "nullable": true
+          },
+          "recordedByName": {
+            "type": "string",
             "nullable": true
           }
         },
@@ -8080,12 +8278,18 @@
               "VIREMENT",
               "CHEQUE",
               "WESTERN_UNION",
-              "MONEYGRAM"
+              "MONEYGRAM",
+              "D17",
+              "MANDAT_POSTE"
             ]
           },
           "discountAmount": {
             "type": "number",
             "minimum": 0
+          },
+          "discountNotes": {
+            "type": "string",
+            "maxLength": 500
           },
           "paymentNotes": {
             "type": "string"
@@ -8218,12 +8422,18 @@
               "VIREMENT",
               "CHEQUE",
               "WESTERN_UNION",
-              "MONEYGRAM"
+              "MONEYGRAM",
+              "D17",
+              "MANDAT_POSTE"
             ]
           },
           "discountAmount": {
             "type": "number",
             "minimum": 0
+          },
+          "discountNotes": {
+            "type": "string",
+            "maxLength": 500
           },
           "paymentNotes": {
             "type": "string"
@@ -8309,6 +8519,10 @@
             "type": "string",
             "nullable": true
           },
+          "deliveryZone": {
+            "type": "string",
+            "nullable": true
+          },
           "recipientName": {
             "type": "string",
             "nullable": true
@@ -8340,6 +8554,7 @@
           "date",
           "slotStart",
           "slotEnd",
+          "deliveryZone",
           "recipientName",
           "cardMessage",
           "signature",
@@ -8405,6 +8620,26 @@
           "date",
           "orders",
           "stems"
+        ]
+      },
+      "WorkshopDayCountDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "orders": {
+            "type": "number"
+          },
+          "start": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "date",
+          "orders",
+          "start"
         ]
       },
       "WorkshopMoveDto": {
@@ -9044,7 +9279,9 @@
               "VIREMENT",
               "CHEQUE",
               "WESTERN_UNION",
-              "MONEYGRAM"
+              "MONEYGRAM",
+              "D17",
+              "MANDAT_POSTE"
             ]
           },
           "paymentStatus": {
@@ -9086,7 +9323,9 @@
               "VIREMENT",
               "CHEQUE",
               "WESTERN_UNION",
-              "MONEYGRAM"
+              "MONEYGRAM",
+              "D17",
+              "MANDAT_POSTE"
             ]
           },
           "notes": {
@@ -9962,6 +10201,13 @@
       "RecentOrderDto": {
         "type": "object",
         "properties": {
+          "deliveryType": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DeliveryType"
+              }
+            ]
+          },
           "status": {
             "allOf": [
               {
@@ -10009,6 +10255,7 @@
           }
         },
         "required": [
+          "deliveryType",
           "status",
           "paymentStatus",
           "id",
@@ -10714,6 +10961,31 @@
           "slots",
           "orders",
           "couriers"
+        ]
+      },
+      "TourDayDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "deliveries": {
+            "type": "number"
+          },
+          "start": {
+            "type": "string",
+            "nullable": true
+          },
+          "end": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "date",
+          "deliveries",
+          "start",
+          "end"
         ]
       },
       "SaveTourDto": {

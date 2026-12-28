@@ -240,6 +240,8 @@ Aujourd'hui le prix « réel » n'existe qu'en TypeScript (`Bouquet.calculated_p
 - sans choix du visiteur, « Popularité » est le tri par défaut quand `popularEnabled` est vrai ; l'option n'apparaît pas dans la liste sinon. La dernière valeur reçue reste en vigueur si une requête de facettes échoue ensuite, et un visiteur qui a choisi « Popularité » garde l'option. Si les facettes échouent sans avoir jamais répondu, la liste repasse sur « Plus récents » ;
 - la colonne « Commandes (90 j) » de l'admin n'est pas faite (option).
 
+**Correctif (décembre 2026) :** `order_items.bouquet_id` est un texte et `bouquets.id` un `uuid` ; le tri répondait en erreur 500 dès que le seuil était atteint. La comparaison convertit maintenant l'identifiant du bouquet en texte.
+
 **But :** « Popularité » devient le tri par défaut de la maquette.
 
 **Contrat :** `sortBy=popular` dans `GET /bouquets` ; le tri secondaire est `createdAt DESC` pour départager les ex æquo.

@@ -9,12 +9,14 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import {
+  MenuOption,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Ban, CalendarClock, CircleCheck, Tag, TriangleAlert } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
@@ -31,9 +33,9 @@ interface BouquetInfoFieldsProps {
 }
 
 const STATUS_OPTIONS = [
-  { value: "available", label: "Disponible" },
-  { value: "on_order", label: "Sur commande" },
-  { value: "retired", label: "Retiré" },
+  { value: "available", label: "Disponible", tone: "green", icon: CircleCheck },
+  { value: "on_order", label: "Sur commande", tone: "blue", icon: CalendarClock },
+  { value: "retired", label: "Retiré", tone: "mauve", icon: Ban },
 ] as const;
 
 /** Champs d'information d'un bouquet, communs à la création et à la modification. */
@@ -141,8 +143,10 @@ export function BouquetInfoFields({ form }: BouquetInfoFieldsProps) {
                       value={cat.id}
                       disabled={!cat.isActive && field.value !== cat.id}
                     >
-                      {cat.name}
-                      {!cat.isActive ? " (inactive)" : ""}
+                      <MenuOption
+                        icon={Tag}
+                        label={`${cat.name}${cat.isActive ? "" : " (inactive)"}`}
+                      />
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -204,7 +208,7 @@ export function BouquetInfoFields({ form }: BouquetInfoFieldsProps) {
                         aria-pressed={isSelected}
                         className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-medium transition-colors ${
                           isSelected
-                            ? "border-primary bg-accent text-primary"
+                            ? "border-primary bg-rose text-primary"
                             : "border-herbier-field text-foreground hover:bg-muted"
                         }`}
                       >
@@ -309,12 +313,16 @@ export function BouquetInfoFields({ form }: BouquetInfoFieldsProps) {
                 {/* La rupture est calculée : affichée, jamais proposée */}
                 {field.value === "out_of_stock" && (
                   <SelectItem value="out_of_stock" disabled>
-                    Rupture (stock insuffisant)
+                    <MenuOption
+                      tone="red"
+                      icon={TriangleAlert}
+                      label="Rupture (stock insuffisant)"
+                    />
                   </SelectItem>
                 )}
                 {STATUS_OPTIONS.map((opt) => (
                   <SelectItem key={opt.value} value={opt.value}>
-                    {opt.label}
+                    <MenuOption {...opt} />
                   </SelectItem>
                 ))}
               </SelectContent>

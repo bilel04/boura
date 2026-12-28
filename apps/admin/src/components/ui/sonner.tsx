@@ -1,49 +1,47 @@
 "use client"
 
-import { useTheme } from "next-themes"
+import { useSyncExternalStore } from "react"
 import { Toaster as Sonner, type ToasterProps } from "sonner"
-import { CircleCheckIcon, InfoIcon, TriangleAlertIcon, OctagonXIcon, Loader2Icon } from "lucide-react"
+import { CircleCheckIcon, InfoIcon, TriangleAlertIcon, Loader2Icon } from "lucide-react"
 
-const Toaster = ({ ...props }: ToasterProps) => {
-  const { theme = "system" } = useTheme()
+// La largeur à partir de laquelle Sonner étale ses messages sur tout l'écran
+const PHONE = "(max-width: 600px)"
 
+function subscribe(onChange: () => void) {
+  const query = window.matchMedia(PHONE)
+  query.addEventListener("change", onChange)
+  return () => query.removeEventListener("change", onChange)
+}
+
+const usePhone = () => useSyncExternalStore(subscribe, () => window.matchMedia(PHONE).matches, () => false)
+
+/** Messages temporaires à la charte ; leurs couleurs sont dans `globals.css`. */
+function Toaster(props: ToasterProps) {
+  const phone = usePhone()
   return (
     <Sonner
-      theme={theme as ToasterProps["theme"]}
+      // Pas de thème sombre : sans cela, un poste en mode sombre noircit les messages
+      theme="light"
+      // En bas d’un téléphone, ils couvriraient les boutons d’action
+      position={phone ? "top-center" : "bottom-right"}
+      closeButton
       className="toaster group"
       icons={{
-        success: (
-          <CircleCheckIcon className="size-4" />
-        ),
-        info: (
-          <InfoIcon className="size-4" />
-        ),
-        warning: (
-          <TriangleAlertIcon className="size-4" />
-        ),
-        error: (
-          <OctagonXIcon className="size-4" />
-        ),
-        loading: (
-          <Loader2Icon className="size-4 animate-spin" />
-        ),
+        success: <CircleCheckIcon className="size-5" />,
+        info: <InfoIcon className="size-5" />,
+        warning: <TriangleAlertIcon className="size-5" />,
+        error: <TriangleAlertIcon className="size-5" />,
+        loading: <Loader2Icon className="size-5 animate-spin" />,
       }}
-      style={
-        {
-          "--normal-bg": "var(--popover)",
-          "--normal-text": "var(--popover-foreground)",
-          "--normal-border": "var(--border)",
-          "--border-radius": "var(--radius)",
-        } as React.CSSProperties
-      }
-      toastOptions={{
-        classNames: {
-          toast: "cn-toast",
-        },
-      }}
+      toastOptions={{ closeButtonAriaLabel: "Fermer" }}
       {...props}
     />
   )
 }
 
-export { Toaster }
+/** À passer à `onInteractOutside` : fermer un message ne doit pas fermer la fenêtre ouverte. */
+function keepOpenOnToast(event: Event) {
+  if ((event.target as Element | null)?.closest("[data-sonner-toaster]")) event.preventDefault()
+}
+
+export { Toaster, keepOpenOnToast }

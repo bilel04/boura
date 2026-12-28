@@ -1,9 +1,12 @@
 "use client";
 
+import { ListError } from "@/components/shared/LoadState";
+
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { OrderStatusBadge } from "@/components/shared/Order/StatusBadge";
-import { formatDate, formatPrice } from "@/lib/format";
+import { Badge } from "@/components/ui/badge";
+import { formatDate, formatMoment, formatPrice } from "@/lib/format";
 import { useDashboardStats } from "@/queries/orders";
 import type { DashboardStats, WeeklySale } from "@/types";
 import dynamic from "next/dynamic";
@@ -21,15 +24,6 @@ const DailyPaymentsModal = dynamic(
 
 const chartAmount = new Intl.NumberFormat("fr-FR", {
   maximumFractionDigits: 3,
-});
-
-const orderTime = new Intl.DateTimeFormat("fr-FR", {
-  timeZone: "Africa/Tunis",
-  day: "numeric",
-  month: "short",
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
 });
 
 function WeeklySales({ days }: { days: WeeklySale[] }) {
@@ -147,10 +141,10 @@ function RecentOrders({ orders }: { orders: DashboardStats["recentOrders"] }) {
                   </div>
                   <p className="break-words text-sm text-muted-foreground">
                     {order.orderNumber} · {order.customerPhone} ·{" "}
-                    {orderTime.format(new Date(order.createdAt))}
+                    {formatMoment(order.createdAt)}
                   </p>
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <OrderStatusBadge status={order.status} />
+                    <OrderStatusBadge status={order.status} deliveryType={order.deliveryType} />
                     <span className="inline-flex items-center gap-1 text-sm font-medium text-primary">
                       Ouvrir <ArrowRight aria-hidden className="size-4" />
                     </span>
@@ -196,14 +190,14 @@ function RecentOrders({ orders }: { orders: DashboardStats["recentOrders"] }) {
                       </p>
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
-                      {orderTime.format(new Date(order.createdAt))}
+                      {formatMoment(order.createdAt)}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums">
                       {order.status === "DRAFT" ? "≈ " : ""}
                       {formatPrice(order.finalAmount ?? order.totalAmount)}
                     </td>
                     <td className="px-4 py-3">
-                      <OrderStatusBadge status={order.status} />
+                      <OrderStatusBadge status={order.status} deliveryType={order.deliveryType} />
                     </td>
                     <td className="pr-3">
                       <Button
@@ -230,6 +224,28 @@ function RecentOrders({ orders }: { orders: DashboardStats["recentOrders"] }) {
   );
 }
 
+/** Un compteur qui ouvre la liste des commandes déjà filtrée : toute la carte est cliquable. */
+function ListKpi({ label, value, hint, href, action, className }: {
+  readonly label: string;
+  readonly value: number;
+  readonly hint: string;
+  readonly href: string;
+  readonly action: string;
+  readonly className: string;
+}) {
+  return (
+    <div className={`relative min-w-0 bg-card p-4 has-focus-visible:ring-2 has-focus-visible:ring-ring has-focus-visible:ring-inset hover:bg-muted/50 ${className}`}>
+      <dt className="text-sm text-muted-foreground">{label}</dt>
+      <dd className="mt-1 font-heading text-2xl text-primary tabular-nums">{value}</dd>
+      <dd className="mt-2 text-sm text-muted-foreground">
+        <Link href={href} aria-label={action} className="inline-flex items-center gap-1 outline-none after:absolute after:inset-0">
+          {hint} <ArrowRight aria-hidden className="size-3.5" />
+        </Link>
+      </dd>
+    </div>
+  );
+}
+
 export default function DashboardPage() {
   const query = useDashboardStats();
   const [showRevenue, setShowRevenue] = useState(false);
@@ -252,17 +268,7 @@ export default function DashboardPage() {
           <Skeleton className="h-52 sm:col-span-2 xl:col-span-5" />
         </div>
       ) : query.isError ? (
-        <section className="rounded-xl border bg-card p-6">
-          <p role="alert">Impossible de charger le tableau de bord.</p>
-          <Button
-            type="button"
-            variant="outline"
-            className="mt-3 min-h-11 rounded-full"
-            onClick={() => query.refetch()}
-          >
-            Réessayer
-          </Button>
-        </section>
+        <ListError title="Impossible de charger le tableau de bord" onRetry={() => void query.refetch()} />
       ) : (
         stats && (
           <>
@@ -271,8 +277,9 @@ export default function DashboardPage() {
                 <dt className="text-sm text-muted-foreground">
                   Revenus du jour
                 </dt>
-                <dd className="mt-1 font-heading text-2xl text-primary tabular-nums">
-                  {formatPrice(stats.today.revenue)}
+                <dd className="mt-1 font-heading text-4xl text-primary tabular-nums">
+                  {formatPrice(stats.today.revenue).replace(/ TND$/, "")}
+                  <span className="text-base"> TND</span>
                 </dd>
                 <dd>
                   <Button
@@ -307,26 +314,10 @@ export default function DashboardPage() {
                   </dd>
                 )}
               </div>
-              <div className="min-w-0 bg-card p-4 xl:order-3">
-                <dt className="text-sm text-muted-foreground">En attente</dt>
-                <dd className="mt-1 font-heading text-2xl text-primary tabular-nums">
-                  {stats.pending}
-                </dd>
-                <dd className="mt-2 text-sm text-muted-foreground">
-                  À confirmer
-                </dd>
-              </div>
-              <div className="min-w-0 bg-card p-4 xl:order-4">
-                <dt className="text-sm text-muted-foreground">
-                  À livrer aujourd’hui
-                </dt>
-                <dd className="mt-1 font-heading text-2xl text-primary tabular-nums">
-                  {stats.toDeliverToday}
-                </dd>
-                <dd className="mt-2 text-sm text-muted-foreground">
-                  Commandes
-                </dd>
-              </div>
+              <ListKpi label="En attente" value={stats.pending} hint="À confirmer"
+                href="/orders?status=PENDING" action="Voir les commandes en attente" className="xl:order-3" />
+              <ListKpi label="À livrer aujourd’hui" value={stats.toDeliverToday} hint="Commandes"
+                href="/orders?delivery=today&todo=1" action="Voir les commandes du jour" className="xl:order-4" />
               <div
                 className={`min-w-0 p-4 xl:order-5 xl:bg-card ${stats.lowStockCount > 0 ? "bg-amber-50" : "bg-card"}`}
               >
@@ -338,16 +329,9 @@ export default function DashboardPage() {
                 </dd>
                 <dd>
                   {stats.lowStockCount > 0 ? (
-                    <Button
-                      asChild
-                      variant="link"
-                      className="h-auto min-h-11 justify-start gap-1 whitespace-normal px-0 text-left text-xs text-tertiary"
-                    >
-                      <Link href="/inventory?lowStock=true">
-                        <TriangleAlert aria-hidden className="size-4" /> À
-                        réapprovisionner
-                      </Link>
-                    </Button>
+                    <Link href="/inventory?lowStock=true" className="mt-1 inline-flex min-h-11 items-center rounded-full">
+                      <Badge tone="ochre" icon={TriangleAlert} size="sm">À réapprovisionner</Badge>
+                    </Link>
                   ) : (
                     <span className="mt-2 block text-sm text-muted-foreground">
                       Aucune alerte

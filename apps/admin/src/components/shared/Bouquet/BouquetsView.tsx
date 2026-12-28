@@ -1,5 +1,10 @@
 "use client";
 
+import { FieldError } from "@/components/shared/FieldError";
+
+import { EmptyState, ListError } from "@/components/shared/LoadState";
+
+import { Segmented } from "@/components/shared/Segmented";
 import { Header } from "@/components/shared/Header/Header";
 import { Button } from "@/components/ui/button";
 import {
@@ -9,6 +14,14 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import {
+  MenuOption,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useDebounce } from "@/hooks/useDebounce";
 import {
   useActivateBouquet,
@@ -19,10 +32,10 @@ import {
   BOUQUET_STATUS_CONFIG,
   DEFAULT_BOUQUET_FILTERS,
 } from "@/types/bouquet";
-import type { Bouquet, BouquetFilters, BouquetStatus } from "@/types/bouquet";
-import { AlertTriangle, Flower2, Plus, RotateCcw, Search } from "lucide-react";
+import type { Bouquet, BouquetFilters } from "@/types/bouquet";
+import { ArrowUpDown, Flower2, Plus, RotateCcw, Search } from "lucide-react";
 import dynamic from "next/dynamic";
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import type { MouseEvent } from "react";
 import { toast } from "sonner";
 import { BouquetsSkeleton } from "./BouquetsSkeleton";
@@ -46,6 +59,7 @@ const sorts = [
 ];
 
 export function BouquetsView() {
+  const sortId = useId();
   const [filters, setFilters] = useState<BouquetFilters>(
     DEFAULT_BOUQUET_FILTERS,
   );
@@ -173,46 +187,36 @@ export function BouquetsView() {
                 : "hidden flex-wrap items-center gap-2 sm:flex"
             }
           >
-            <div
-              role="group"
-              aria-label="Disponibilité des bouquets"
-              className="flex flex-wrap gap-1 rounded-xl bg-secondary-fixed p-1"
-            >
-              {([undefined, ...statuses] as (BouquetStatus | undefined)[]).map(
-                (status) => (
-                  <Button
-                    type="button"
-                    key={status ?? "all"}
-                    variant="ghost"
-                    className="min-h-11 rounded-lg aria-pressed:border-primary aria-pressed:bg-card aria-pressed:text-primary"
-                    aria-pressed={filters.status === status}
-                    onClick={() => changeFilters({ status })}
-                  >
-                    {status ? BOUQUET_STATUS_CONFIG[status].label : "Tous"}
-                  </Button>
-                ),
-              )}
-            </div>
-            <label className="flex min-h-11 items-center gap-2 text-sm">
-              Tri
-              <select
+            <Segmented
+              label="Disponibilité des bouquets"
+              options={[undefined, ...statuses].map((status) => [status, status ? BOUQUET_STATUS_CONFIG[status].label : "Tous"] as const)}
+              value={filters.status}
+              onChange={(status) => changeFilters({ status })}
+            />
+            <div className="flex min-h-11 items-center gap-2 text-sm">
+              <label htmlFor={sortId}>Tri</label>
+              <Select
                 value={`${filters.sortBy}:${filters.order}`}
-                className="min-h-11 rounded-lg border border-herbier-field bg-background px-2"
-                onChange={(event) => {
-                  const [sortBy, order] = event.target.value.split(":") as [
+                onValueChange={(value) => {
+                  const [sortBy, order] = value.split(":") as [
                     BouquetFilters["sortBy"],
                     BouquetFilters["order"],
                   ];
                   changeFilters({ sortBy, order });
                 }}
               >
-                {sorts.map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </label>
+                <SelectTrigger id={sortId} className="min-h-11 border-herbier-field">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {sorts.map(([value, label]) => (
+                    <SelectItem key={value} value={value}>
+                      <MenuOption icon={ArrowUpDown} label={label} />
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
             {hasFilters && (
               <Button
                 type="button"
@@ -228,46 +232,16 @@ export function BouquetsView() {
         {query.isPending ? (
           <BouquetsSkeleton />
         ) : query.isError ? (
-          <div className="rounded-3xl border border-dashed p-8 text-center">
-            <AlertTriangle
-              aria-hidden
-              className="mx-auto mb-3 size-8 text-primary"
-            />
-            <h2 className="font-heading text-xl text-primary">
-              Chargement impossible
-            </h2>
-            <p role="alert" className="mt-1 text-sm text-muted-foreground">
-              Impossible de charger les bouquets.
-            </p>
-            <Button
-              type="button"
-              variant="outline"
-              className="mt-3 min-h-11 rounded-full"
-              onClick={() => query.refetch()}
-            >
-              Réessayer
-            </Button>
-          </div>
+          <ListError title="Impossible de charger les bouquets" onRetry={() => void query.refetch()} />
         ) : query.data.data.length === 0 ? (
-          <div className="rounded-3xl border border-dashed p-8 text-center">
-            {hasFilters ? (
-              <Search
-                aria-hidden
-                className="mx-auto mb-3 size-8 text-primary"
-              />
-            ) : (
-              <Flower2
-                aria-hidden
-                className="mx-auto mb-3 size-8 text-primary"
-              />
-            )}
-            <h2 className="font-heading text-xl text-primary">
-              {hasFilters ? "Aucun résultat" : "Aucun bouquet"}
-            </h2>
+          <EmptyState
+            title={hasFilters ? "Aucun résultat" : "Aucun bouquet"}
+            text={hasFilters ? "Aucun bouquet ne correspond à ces filtres." : "Ajoutez votre premier bouquet."}
+            icon={hasFilters ? Search : Flower2}
+          >
             <Button
               type="button"
               variant="outline"
-              className="mt-3 min-h-11 rounded-full"
               onClick={(event) =>
                 page > 1
                   ? setPage(1)
@@ -282,13 +256,12 @@ export function BouquetsView() {
                   ? "Réinitialiser les filtres"
                   : "Créer un bouquet"}
             </Button>
-          </div>
+          </EmptyState>
         ) : (
           <BouquetsTable
             bouquets={query.data.data}
             total={query.data.total}
             page={query.data.page}
-            totalPages={query.data.totalPages}
             onPageChange={setPage}
             onEdit={openEdit}
             onAvailabilityChange={setTarget}
@@ -330,14 +303,14 @@ export function BouquetsView() {
                   : `« ${target.name} » disparaîtra du site et ne reviendra pas avec un réassort.`}
               </DialogDescription>
               {actionError && (
-                <p role="alert" className="text-destructive">
+                <FieldError>
                   {actionError}
-                </p>
+                </FieldError>
               )}
               <div className="flex flex-wrap justify-end gap-2">
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="neutral"
                   className="min-h-11 rounded-full"
                   disabled={changing}
                   onClick={closeConfirmation}

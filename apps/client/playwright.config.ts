@@ -1,16 +1,17 @@
 import { defineConfig, devices } from "@playwright/test";
-import { MOCK_API_URL, ORDERING_OPEN } from "./e2e/support/env";
+import { COMING_SOON, MOCK_API_URL, ORDERING_OPEN } from "./e2e/support/env";
 
 // NEXT_PUBLIC_* is inlined at build time, so each ordering mode is its own
 // build. It goes to a separate directory because Next refuses two instances
 // sharing one, and `pnpm dev` already owns .next.
-const port = ORDERING_OPEN ? 3101 : 3102;
+const port = COMING_SOON ? 3103 : ORDERING_OPEN ? 3101 : 3102;
 const baseURL = `http://localhost:${port}`;
 
 export default defineConfig({
   testDir: "./e2e",
   outputDir: "./e2e/.results",
-  globalSetup: "./e2e/support/server.ts",
+  // Le pré-lancement lit l'API en compilant : son serveur démarre avec ceux de `webServer`
+  globalSetup: COMING_SOON ? undefined : "./e2e/support/server.ts",
   snapshotPathTemplate: "{testDir}/__screenshots__/{projectName}/{arg}{ext}",
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
@@ -29,7 +30,12 @@ export default defineConfig({
   projects: [
     {
       name: "smoke",
-      testIgnore: /visual\.spec\.ts/,
+      testIgnore: /(visual|coming-soon)\.spec\.ts/,
+      use: { ...devices["Desktop Chrome"] },
+    },
+    {
+      name: "coming-soon",
+      testMatch: /coming-soon\.spec\.ts/,
       use: { ...devices["Desktop Chrome"] },
     },
     {
@@ -48,18 +54,24 @@ export default defineConfig({
       },
     },
   ],
-  webServer: {
-    command: `pnpm exec next build && pnpm exec next start -p ${port}`,
-    url: baseURL,
-    timeout: 300_000,
-    reuseExistingServer: false,
-    env: {
-      NEXT_DIST_DIR: ".next-e2e",
-      NEXT_PUBLIC_ORDERING_ENABLED: String(ORDERING_OPEN),
-      NEXT_PUBLIC_API_URL: MOCK_API_URL,
-      API_URL: MOCK_API_URL,
-      INTERNAL_API_SECRET: "e2e-fixture-only",
-      NEXT_PUBLIC_GA_ID: "",
+  webServer: [
+    ...(COMING_SOON
+      ? [{ command: "node e2e/support/shop-info-api.mjs", url: `${MOCK_API_URL}/shop-info`, reuseExistingServer: false }]
+      : []),
+    {
+      command: `pnpm exec next build && pnpm exec next start -p ${port}`,
+      url: baseURL,
+      timeout: 300_000,
+      reuseExistingServer: false,
+      env: {
+        NEXT_DIST_DIR: ".next-e2e",
+        NEXT_PUBLIC_ORDERING_ENABLED: String(ORDERING_OPEN),
+        COMING_SOON_ENABLED: String(COMING_SOON),
+        NEXT_PUBLIC_API_URL: MOCK_API_URL,
+        API_URL: MOCK_API_URL,
+        INTERNAL_API_SECRET: "e2e-fixture-only",
+        NEXT_PUBLIC_GA_ID: "",
+      },
     },
-  },
+  ],
 });

@@ -10,6 +10,7 @@
     "test:smoke": "pnpm test:smoke:open && pnpm test:smoke:closed",
     "test:smoke:open": "playwright test --project=smoke",
     "test:smoke:closed": "cross-env E2E_ORDERING=closed playwright test --project=smoke",
+    "test:smoke:coming-soon": "cross-env E2E_COMING_SOON=true playwright test --project=coming-soon",
     "test:visual": "playwright test --project=desktop --project=mobile",
     "test:visual:update": "playwright test --project=desktop --project=mobile --update-snapshots"
   },

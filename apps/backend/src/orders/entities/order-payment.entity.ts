@@ -20,6 +20,8 @@ export enum PaymentMethod {
   CHEQUE = 'CHEQUE',
   WESTERN_UNION = 'WESTERN_UNION',
   MONEYGRAM = 'MONEYGRAM',
+  D17 = 'D17',
+  MANDAT_POSTE = 'MANDAT_POSTE',
 }
 
 export enum PaymentType {

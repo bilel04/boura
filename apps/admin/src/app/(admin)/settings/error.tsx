@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { LoadError } from "@/components/shared/LoadState";
+import { ListError } from "@/components/shared/LoadState";
 
 interface SettingsErrorPageProps {
   readonly error: Error & { digest?: string };
@@ -19,7 +19,7 @@ export default function SettingsErrorPage({
   return (
     <div className="bg-herbier-canvas p-4 sm:p-6">
       <div className="mx-auto max-w-lg">
-        <LoadError title="Impossible de charger les réglages" onRetry={reset} />
+        <ListError title="Impossible de charger les réglages" onRetry={reset} />
       </div>
     </div>
   );

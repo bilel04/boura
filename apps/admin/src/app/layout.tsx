@@ -3,7 +3,7 @@ import { Inter, Playfair_Display } from "next/font/google";
 import "./globals.css";
 import { Providers } from "@/components/shared/Providers";
 import { connection } from "next/server";
-import { Toaster } from 'sonner';
+import { Toaster } from "@/components/ui/sonner";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -20,6 +20,8 @@ const playfair = Playfair_Display({
 export const metadata: Metadata = {
   title: "Boura Admin",
   description: "Administration Boura - Gestion fleuriste",
+  // Le back-office n'a rien à faire dans les résultats de recherche
+  robots: { index: false, follow: false },
 };
 
 export default async function RootLayout({

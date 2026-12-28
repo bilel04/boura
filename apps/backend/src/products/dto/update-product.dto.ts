@@ -1,7 +1,7 @@
 import {
   IsArray,
   IsBoolean,
-  IsIn,
+  IsNotEmpty,
   IsNumber,
   IsOptional,
   IsString,
@@ -9,7 +9,6 @@ import {
   Min,
   MinLength
 } from 'class-validator';
-import { UNIT, type UnitType } from './create-product.dto';
 
 export class UpdateProductDto {
   @IsString()
@@ -35,8 +34,9 @@ export class UpdateProductDto {
   // Aucune valeur par défaut : modifier le nom ne doit pas changer l'unité.
   // Le stock ne se modifie que par PATCH :id/stock, qui écrit un mouvement.
   @IsOptional()
-  @IsIn(UNIT, { message: "L'unité doit être: TIGE, BOUQUET, PIECE ou PAPIER" })
-  unit?: UnitType;
+  @IsString()
+  @IsNotEmpty({ message: 'L’unité ne peut pas être vide' })
+  unit?: string;
 
   @IsArray()
   @IsUrl({}, { each: true, message: 'Chaque URL d\'image doit être valide' })

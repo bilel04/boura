@@ -1,5 +1,7 @@
 "use client";
 
+import { FieldError } from "@/components/shared/FieldError";
+
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ApiError } from "@/lib/api/axios";
@@ -69,14 +71,14 @@ export function LoginForm() {
   return (
     <>
       <header className="space-y-1">
-        <h1 className="font-heading text-2xl text-primary lg:text-4xl">
+        <h1 className="font-heading text-[2rem] text-primary lg:text-4xl">
           Connexion
         </h1>
-        <p className="hidden text-sm text-muted-foreground lg:block">
+        <p className="text-sm text-muted-foreground">
           Administration de la boutique
         </p>
       </header>
-      <form onSubmit={handleSubmit(submit)} noValidate className="grid gap-3">
+      <form onSubmit={handleSubmit(submit)} noValidate className="grid gap-5">
         {error !== null && (
           <p
             role="alert"
@@ -86,10 +88,10 @@ export function LoginForm() {
             {loginError(error)}
           </p>
         )}
-        <fieldset disabled={isSubmitting} className="grid gap-3">
+        <fieldset disabled={isSubmitting} className="grid gap-4">
           <legend className="sr-only">Identifiants</legend>
           <div className="grid gap-1">
-            <label className="text-sm font-medium" htmlFor="email">
+            <label className="text-sm font-semibold" htmlFor="email">
               E-mail
             </label>
             <Input
@@ -98,17 +100,13 @@ export function LoginForm() {
               autoComplete="username"
               aria-invalid={Boolean(errors.email)}
               aria-describedby={errors.email ? "email-error" : undefined}
-              className="min-h-11 border-herbier-field bg-card"
+              className="h-12 rounded-xl border-herbier-field bg-card"
               {...register("email")}
             />
             {errors.email && (
-              <p
-                id="email-error"
-                role="alert"
-                className="text-sm text-destructive"
-              >
+              <FieldError id="email-error">
                 {errors.email.message}
-              </p>
+              </FieldError>
             )}
           </div>
           <PasswordField
@@ -122,7 +120,7 @@ export function LoginForm() {
         <Button
           type="submit"
           disabled={isSubmitting}
-          className="min-h-11 rounded-full"
+          className="min-h-12 rounded-full text-base font-semibold"
         >
           {isSubmitting && (
             <LoaderCircle

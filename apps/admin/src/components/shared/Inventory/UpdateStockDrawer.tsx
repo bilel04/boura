@@ -1,13 +1,9 @@
 "use client";
 
+import { FieldError } from "@/components/shared/FieldError";
+
+import { FormSheet } from "@/components/shared/FormSheet";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { X } from "lucide-react";
 import { ApiError } from "@/lib/api/axios";
 import { useUpdateStock } from "@/queries/inventory";
 import type { InventoryItem } from "@/types/inventory";
@@ -17,7 +13,7 @@ import { toast } from "sonner";
 import { StockBar } from "./StockBar";
 
 const inputClass =
-  "min-h-11 w-full rounded-lg border border-herbier-field bg-background px-3 py-2";
+  "min-h-11 w-full rounded-lg border border-input bg-card px-3 py-2";
 
 export function UpdateStockDrawer({
   item,
@@ -99,39 +95,27 @@ export function UpdateStockDrawer({
   }
 
   return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open) close();
-      }}
-    >
-      <DialogContent
-        showCloseButton={false}
-        restoreFocusTo={triggerRef}
-        className="max-h-[92dvh] overflow-y-auto bg-herbier-canvas p-4 max-sm:inset-x-0 max-sm:top-auto max-sm:bottom-0 max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-b-none max-sm:pb-[max(1rem,env(safe-area-inset-bottom))] sm:max-w-md sm:p-5"
-      >
-        <div className="flex items-start justify-between gap-3">
-          <div className="space-y-1">
-            <DialogTitle className="font-heading text-xl text-primary">
-              {title}
-            </DialogTitle>
-            <DialogDescription>
-              {item.name} · {item.stockQuantity} en stock
-            </DialogDescription>
-          </div>
-          <Button
-            type="button"
-            size="icon"
-            variant="outline"
-            className="size-11"
-            aria-label="Fermer"
-            onClick={close}
-            disabled={mutation.isPending}
-          >
-            <X aria-hidden className="size-4" />
+    <FormSheet
+      side
+      title={title}
+      description={`${item.name} · ${item.stockQuantity} en stock`}
+      pending={mutation.isPending}
+      triggerRef={triggerRef}
+      onClose={close}
+      onSubmit={submit}
+      footer={
+        <>
+          <Button type="button" variant="neutral" disabled={mutation.isPending} onClick={close}>
+            {uncertain ? "Retour aux produits" : "Annuler"}
           </Button>
-        </div>
-        <form onSubmit={submit} className="grid gap-4">
+          {!uncertain && (
+            <Button type="submit" className="flex-1 sm:flex-none" disabled={exceedsMax || mutation.isPending}>
+              {mutation.isPending ? "Enregistrement…" : restock ? "Ajouter au stock" : "Enregistrer"}
+            </Button>
+          )}
+        </>
+      }
+    >
           <fieldset
             className="grid gap-3"
             disabled={mutation.isPending || uncertain}
@@ -201,38 +185,12 @@ export function UpdateStockDrawer({
             />
           </div>
           {(exceedsMax || error) && (
-            <p role="alert" className="text-destructive">
+            <FieldError>
               {exceedsMax
                 ? `Le stock maximum (${maxStock}) serait dépassé.`
                 : error}
-            </p>
+            </FieldError>
           )}
-          <div className="flex flex-wrap justify-end gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              className="min-h-11 rounded-full"
-              disabled={mutation.isPending}
-              onClick={close}
-            >
-              {uncertain ? "Retour aux produits" : "Annuler"}
-            </Button>
-            {!uncertain && (
-              <Button
-                type="submit"
-                className="min-h-11 flex-1 rounded-full sm:flex-none"
-                disabled={exceedsMax || mutation.isPending}
-              >
-                {mutation.isPending
-                  ? "Enregistrement…"
-                  : restock
-                    ? "Ajouter au stock"
-                    : "Enregistrer"}
-              </Button>
-            )}
-          </div>
-        </form>
-      </DialogContent>
-    </Dialog>
+    </FormSheet>
   );
 }

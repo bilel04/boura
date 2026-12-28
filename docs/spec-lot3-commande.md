@@ -249,6 +249,7 @@ L'API contrôle ces règles, pas seulement l'écran.
 - Ajouter `WESTERN_UNION` et `MONEYGRAM` aux moyens d'encaissement. `CARD` disparaît des choix proposés et reste lisible pour l'historique.
 - Bénéficiaire et RIB se règlent dans l'admin. S'ils sont vides, le choix n'est pas proposé. Les réglages actuels n'acceptent que des nombres : c'est à étendre.
 - Le net en espèces du journal compte un mandat comme des espèces, puisque l'argent est retiré à l'agence.
+- Ajout de décembre 2026 : l'admin encaisse aussi par D17 et par mandat poste (`D17`, `MANDAT_POSTE`). Le mandat poste compte comme des espèces, D17 non. Le choix de l'acheteur sur le site ne change pas.
 
 **Acceptation**
 - Expiration et saisie du paiement au même instant : la commande est confirmée ou annulée, jamais les deux.

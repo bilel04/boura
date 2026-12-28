@@ -1,0 +1,19 @@
+# Sur main : tient à jour la PR de version, puis crée le tag et la release à sa fusion.
+# Voir docs/versionnement.md
+name: Release please
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+concurrency:
+  group: release-please
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: googleapis/release-please-action@v5

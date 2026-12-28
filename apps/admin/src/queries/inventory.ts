@@ -216,3 +216,19 @@ export function useRemoveProduct() {
     },
   });
 }
+
+const unitsKey = ["inventory-units"] as const;
+
+export function useUnits() {
+  return useQuery({ queryKey: unitsKey, queryFn: () => inventoryService.getUnits() });
+}
+
+/** Ajoute ou retire une unité ; l'API répond avec la liste à jour. */
+export function useEditUnits() {
+  const queryClient = useQueryClient();
+  const onSuccess = (units: string[]) => queryClient.setQueryData(unitsKey, units);
+  return {
+    add: useMutation({ mutationFn: (name: string) => inventoryService.addUnit(name), onSuccess }),
+    remove: useMutation({ mutationFn: (unit: string) => inventoryService.removeUnit(unit), onSuccess }),
+  };
+}

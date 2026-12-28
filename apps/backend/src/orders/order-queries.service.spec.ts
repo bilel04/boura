@@ -5,6 +5,7 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { OrderQueriesService } from './order-queries.service';
 import { Order, OrderStatus, OrderSource, DeliveryType } from './entities/order.entity';
 import { PaymentStatus } from './enums/payment-status.enum';
+import { Shop } from '../common/shop';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -99,6 +100,31 @@ describe('OrderQueriesService', () => {
       mockOrdersRepo.findOne.mockResolvedValue(null);
 
       await expect(service.findOne('bad-uuid')).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  // ── findAllPaginated() ─────────────────────────────────────────────────────
+
+  describe('findAllPaginated()', () => {
+    it('filtre par magasin', async () => {
+      const qb = makeQb();
+      mockOrdersRepo.createQueryBuilder.mockReturnValue(qb);
+
+      await service.findAllPaginated({ shop: Shop.HOUMT_SOUK });
+
+      expect(qb.andWhere).toHaveBeenCalledWith('order.shop = :shop', { shop: Shop.HOUMT_SOUK });
+    });
+
+    it('ne garde que les livraisons encore à faire', async () => {
+      const qb = makeQb();
+      mockOrdersRepo.createQueryBuilder.mockReturnValue(qb);
+
+      await service.findAllPaginated({ toDeliver: 'true' });
+
+      expect(qb.andWhere).toHaveBeenCalledWith(
+        'order.deliveryType = :type AND order.status IN (:...remaining)',
+        { type: DeliveryType.LIVRAISON, remaining: [OrderStatus.CONFIRMED, OrderStatus.PREPARING, OrderStatus.READY] },
+      );
     });
   });
 

@@ -1,20 +1,23 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { DataSource, EntityManager, In } from 'typeorm';
+import { Between, DataSource, EntityManager, In } from 'typeorm';
 import { Shop } from '../common/shop';
 import { shopDay } from '../common/shop-day';
 import { DeliveryType, Order, OrderStatus } from '../orders/entities/order.entity';
 import { NotificationsService } from '../notifications/notifications.service';
 import { DeliverySlot } from '../slots/entities/delivery-slot.entity';
-import { weekdayOf } from '../slots/slot-rules';
+import { addDays, weekdayOf } from '../slots/slot-rules';
 import { Role, User } from '../users/entities/user.entity';
 import { canAnswer, dueCents, heldCents, recipientOf, wasRemoved } from './delivery-rules';
-import type { CourierLoadDto, SaveTourDto, ToursDto } from './dto/tours.dto';
+import type { CourierLoadDto, SaveTourDto, TourDayDto, ToursDto } from './dto/tours.dto';
 import { Delivery, DeliveryStatus } from './entities/delivery.entity';
 import { recall, recallStranded } from './order-deliveries';
 
 /** Une commande qu'on peut mettre dans une tournée, prête ou non. */
 const ASSIGNABLE = [OrderStatus.CONFIRMED, OrderStatus.PREPARING, OrderStatus.READY];
 const CHANGED = 'La tournée a changé ailleurs. La liste a été actualisée.';
+
+/** Deux semaines : la bande affichée, et de quoi trouver la livraison suivante. */
+const DAYS_AHEAD = 14;
 
 const canDeliverOn = (user: User, date: string) =>
   user.role === Role.COURIER && user.isActive
@@ -28,6 +31,26 @@ export class ToursService {
     private readonly notifications: NotificationsService,
   ) {}
 
+  async days(from: string, shop: Shop): Promise<TourDayDto[]> {
+    const dates = Array.from({ length: DAYS_AHEAD }, (_, index) => addDays(from, index));
+    const manager = this.dataSource.manager;
+    const found = await manager.find(Order, {
+      where: {
+        shop, deliveryType: DeliveryType.LIVRAISON, status: In([...ASSIGNABLE, OrderStatus.DELIVERED]),
+        deliveryDate: Between(from as unknown as Date, dates[DAYS_AHEAD - 1] as unknown as Date),
+      },
+      select: { id: true, status: true, deliveryDate: true, slotStart: true, slotEnd: true },
+      loadEagerRelations: false,
+      order: { slotStart: 'ASC' },
+    });
+    const orders = this.visible(found, await this.stopsOf(manager, found));
+    return dates.map((date) => {
+      const mine = orders.filter((order) => String(order.deliveryDate).slice(0, 10) === date);
+      const first = mine.find((order) => order.slotStart);
+      return { date, deliveries: mine.length, start: first?.slotStart ?? null, end: first?.slotEnd ?? null };
+    });
+  }
+
   async day(date: string, shop: Shop): Promise<ToursDto> {
     const manager = this.dataSource.manager;
     const orders = await manager.find(Order, {
@@ -38,19 +61,8 @@ export class ToursService {
       relations: { items: true },
       order: { orderNumber: 'ASC' },
     });
-    const deliveries = orders.length
-      ? await manager.find(Delivery, {
-          where: { orderId: In(orders.map((order) => order.id)) },
-          relations: { courier: true },
-          order: { createdAt: 'ASC' },
-        })
-      : [];
-    // Le dernier arrêt de chaque commande est celui qui compte
-    const latest = new Map(
-      deliveries.filter((delivery) => !wasRemoved(delivery)).map((delivery) => [delivery.orderId, delivery]),
-    );
-    // Livrée sans tournée (au comptoir, par la fiche) : rien à montrer ici
-    const shown = orders.filter((order) => order.status !== OrderStatus.DELIVERED || latest.has(order.id));
+    const latest = await this.stopsOf(manager, orders);
+    const shown = this.visible(orders, latest);
     const planned = await manager.find(DeliverySlot, {
       where: { shop, weekday: weekdayOf(date), isActive: true, allowsDelivery: true },
     });
@@ -191,6 +203,24 @@ export class ToursService {
       .andWhere('order.status <> :cancelled', { cancelled: OrderStatus.CANCELLED })
       .getCount();
     return { pendingDeliveries: pending, cashHeld: (await heldCents(manager, courierId)) / 100 };
+  }
+
+  /** Le dernier arrêt de chaque commande : c'est celui qui compte. */
+  private async stopsOf(manager: EntityManager, orders: Order[]): Promise<Map<string, Delivery>> {
+    if (!orders.length) return new Map();
+    const deliveries = await manager.find(Delivery, {
+      where: { orderId: In(orders.map((order) => order.id)) },
+      relations: { courier: true },
+      order: { createdAt: 'ASC' },
+    });
+    return new Map(
+      deliveries.filter((delivery) => !wasRemoved(delivery)).map((delivery) => [delivery.orderId, delivery]),
+    );
+  }
+
+  /** Livrée sans tournée (au comptoir, par la fiche) : rien à montrer ici, ni à compter. */
+  private visible(orders: Order[], latest: Map<string, Delivery>): Order[] {
+    return orders.filter((order) => order.status !== OrderStatus.DELIVERED || latest.has(order.id));
   }
 
   private async lockOrders(manager: EntityManager, ids: string[]): Promise<void> {

@@ -1,7 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
+import { DataSource, In } from 'typeorm';
 
 import { ProductsService } from './products.service';
 import { StockService } from '../stock/stock.service';
@@ -67,6 +67,8 @@ const mockStockMovementsRepo = {
 
 const mockDataSource = {
   query: jest.fn(),
+  manager: { getRepository: () => ({ findOneBy: () => Promise.resolve(null) }) },
+  transaction: jest.fn(),
 };
 
 // ── Suite ─────────────────────────────────────────────────────────────────────
@@ -166,12 +168,19 @@ describe('ProductsService', () => {
   describe('create()', () => {
     const dto = { name: 'Rose', price: 5, stockQuantity: 50, maxStock: 100, unit: 'PIECE' as const, isAvailable: true };
     const save = jest.fn();
+    const query = jest.fn();
     beforeEach(() => {
+      query.mockReset();
       save.mockReset().mockImplementation((entity, entry) =>
         Promise.resolve(entity === StockMovement ? entry : entity),
       );
       mockProductsRepo.manager.transaction.mockImplementation(
-        cb => cb({ create: (_entity: typeof Product, values: unknown) => values, save }),
+        cb => cb({
+          create: (_entity: typeof Product, values: unknown) => values,
+          save,
+          query,
+          getRepository: mockDataSource.manager.getRepository,
+        }),
       );
     });
 
@@ -187,6 +196,18 @@ describe('ProductsService', () => {
           newQuantity: 50,
         }),
       );
+    });
+
+    it('vérifie l’unité sous verrou, dans la transaction qui crée le produit', async () => {
+      await service.create(dto);
+
+      expect(query).toHaveBeenCalledWith(expect.stringContaining('lock_shared'), ['catalog.units']);
+      expect(query.mock.invocationCallOrder[0]).toBeLessThan(save.mock.invocationCallOrder[0]);
+    });
+
+    it('refuse une unité absente de la liste', async () => {
+      await expect(service.create({ ...dto, unit: 'Carton' })).rejects.toThrow('Unité inconnue');
+      expect(save).not.toHaveBeenCalled();
     });
 
     it('ne crée pas de mouvement de stock si stockQuantity = 0', async () => {
@@ -206,6 +227,24 @@ describe('ProductsService', () => {
       await service.update('prod-uuid', { name: 'Nouveau nom' });
 
       expect(mockProductsRepo.update).toHaveBeenCalledWith('prod-uuid', { name: 'Nouveau nom' });
+    });
+
+    it('change d’unité sous verrou, dans la même transaction', async () => {
+      mockProductsRepo.findOne.mockResolvedValue(makeProduct());
+      const manager = {
+        query: jest.fn(),
+        update: jest.fn(),
+        getRepository: mockDataSource.manager.getRepository,
+      };
+      mockProductsRepo.manager.transaction.mockImplementation(
+        (cb: (m: typeof manager) => unknown) => cb(manager),
+      );
+
+      await service.update('prod-uuid', { unit: 'TIGE' });
+
+      expect(manager.query).toHaveBeenCalledWith(expect.stringContaining('lock_shared'), ['catalog.units']);
+      expect(manager.update).toHaveBeenCalledWith(Product, 'prod-uuid', { unit: 'TIGE' });
+      expect(mockProductsRepo.update).not.toHaveBeenCalled();
     });
 
     it('lève NotFoundException si le produit est introuvable', async () => {
@@ -345,6 +384,58 @@ describe('ProductsService', () => {
         expect(mockDataSource.query).toHaveBeenCalledTimes(1);
         expect(mockDataSource.query.mock.calls[0][1]).toEqual([['prod-uuid'], []]);
       });
+    });
+  });
+
+  // ── Unités ────────────────────────────────────────────────────────────────
+
+  describe('unités', () => {
+    let stored: string | undefined;
+    const upsert = jest.fn();
+    const count = jest.fn();
+
+    beforeEach(() => {
+      stored = undefined;
+      count.mockResolvedValue(0);
+      const manager = {
+        query: jest.fn(),
+        count,
+        getRepository: () => ({ findOneBy: () => Promise.resolve(stored ? { value: stored } : null), upsert }),
+      };
+      mockDataSource.transaction.mockImplementation((cb: (m: typeof manager) => unknown) => cb(manager));
+    });
+
+    it('ajoute une unité à la liste', async () => {
+      await expect(service.addUnit('Mètre')).resolves.toContain('Mètre');
+      expect(upsert).toHaveBeenCalled();
+    });
+
+    it('refuse un doublon à la casse et aux accents près', async () => {
+      await expect(service.addUnit('pièce')).rejects.toThrow('existe déjà');
+      expect(upsert).not.toHaveBeenCalled();
+    });
+
+    it('refuse de retirer une unité utilisée', async () => {
+      count.mockResolvedValue(2);
+      await expect(service.removeUnit('TIGE')).rejects.toThrow('2 produit(s)');
+    });
+
+    it.each([['TIGE', 'stem'], ['BOUQUET', 'bunch']])('compte aussi l’ancien nom de %s', async (unit, legacy) => {
+      await service.removeUnit(unit);
+
+      expect(count).toHaveBeenLastCalledWith(Product, {
+        where: { unit: In([unit, legacy]) },
+      });
+    });
+
+    it('garde au moins une unité', async () => {
+      stored = '["TIGE"]';
+      await expect(service.removeUnit('TIGE')).rejects.toThrow('au moins une');
+    });
+
+    it('refuse une liste qui dépasse la colonne', async () => {
+      stored = JSON.stringify(Array.from({ length: 12 }, (_, i) => `Unité de mesure ${i}`));
+      await expect(service.addUnit('Une unité en trop !!')).rejects.toThrow('pleine');
     });
   });
 

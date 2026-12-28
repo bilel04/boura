@@ -11,6 +11,7 @@ import { useSettingsNavigation } from "../Settings/SettingsNavigation";
 import { useEffect } from "react";
 import { toast } from "sonner";
 import { describeNotification } from "./notification-helpers";
+import { NotificationIcon } from "./NotificationIcon";
 
 function ToastItem({
   notification,
@@ -23,7 +24,7 @@ function ToastItem({
   const confirmLeave = useSettingsNavigation();
   const remove = useNotificationsStore((state) => state.removeToast);
   const { mutate } = useMarkAsRead(adminId);
-  const { title, summary, Icon, color, href, action } =
+  const { title, summary, Icon, tone, href, action } =
     describeNotification(notification);
 
   useEffect(() => {
@@ -36,7 +37,7 @@ function ToastItem({
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0" role="status">
           <p className="flex items-center gap-2 font-semibold">
-            <Icon aria-hidden className={`size-4 shrink-0 ${color}`} /> {title}
+            <NotificationIcon tone={tone} icon={Icon} /> {title}
           </p>
           <p className="break-words text-sm text-muted-foreground">{summary}</p>
         </div>
@@ -83,7 +84,7 @@ export function NotificationToastContainer({ adminId }: { adminId: string }) {
   const toasts = useNotificationsStore((state) => state.toasts);
   if (!toasts.length) return null;
   return (
-    <div className="fixed bottom-4 right-3 z-40 grid w-80 max-w-[calc(100vw-1.5rem)] gap-2 sm:right-5">
+    <div className="fixed right-3 bottom-28 z-40 grid w-80 max-w-[calc(100vw-1.5rem)] gap-2 sm:right-5">
       {toasts.map((notification) => (
         <ToastItem
           key={notification.id}

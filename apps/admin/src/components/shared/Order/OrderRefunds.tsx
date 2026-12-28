@@ -1,5 +1,7 @@
 "use client";
 
+import { FieldError } from "@/components/shared/FieldError";
+
 import { ShopSelect } from "@/components/shared/ShopSelect";
 import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api/axios";
@@ -9,10 +11,10 @@ import type { Order, Refund, Shop } from "@/types";
 import { useRef, useState } from "react";
 import type { FormEvent, RefObject } from "react";
 import { toast } from "sonner";
-import { PaymentSheet } from "./PaymentSheet";
+import { FormSheet } from "@/components/shared/FormSheet";
 
 const field =
-  "min-h-11 w-full rounded-lg border border-herbier-field bg-background px-3 py-2";
+  "min-h-11 w-full rounded-lg border border-input bg-card px-3 py-2";
 
 const shopDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis" });
 
@@ -30,11 +32,16 @@ function message(error: unknown) {
     : "La réponse n’est pas arrivée. Réessayez : la même saisie ne sera pas enregistrée deux fois.";
 }
 
-/** Avant la remise, seul le trop-perçu se rend ; après, tout ce qui a été encaissé. */
-export function returnableCents(order: Order) {
+/** Ce que la boutique doit : tout l'encaissé d'une annulation, sinon le seul trop-perçu. */
+export function owedCents(order: Order) {
   const held = refundableCents(order);
-  if (order.status === "DELIVERED" || order.status === "CANCELLED") return held;
+  if (order.status === "CANCELLED") return held;
   return Math.max(0, held - Math.round(order.finalAmount * 100));
+}
+
+/** Après la remise de la commande, tout ce qui a été encaissé peut aussi être rendu. */
+export function returnableCents(order: Order) {
+  return order.status === "DELIVERED" ? refundableCents(order) : owedCents(order);
 }
 
 function RefundDialog({
@@ -49,7 +56,8 @@ function RefundDialog({
   // Figé à l'ouverture : après une réponse perdue, la fiche rechargée ne doit pas
   // empêcher de renvoyer la même saisie
   const [available] = useState(() => returnableCents(order));
-  const [amount, setAmount] = useState((available / 100).toFixed(2));
+  // Un trop-perçu est proposé tel quel, même sur une commande livrée
+  const [amount, setAmount] = useState((((order.refundPending && owedCents(order)) || available) / 100).toFixed(2));
   const [reason, setReason] = useState("");
   const [handedTo, setHandedTo] = useState("");
   const [shop, setShop] = useState<Shop>(order.shop);
@@ -84,7 +92,7 @@ function RefundDialog({
   }
 
   return (
-    <PaymentSheet
+    <FormSheet
       title="Rembourser en espèces"
       description={`À rendre au plus · ${formatPrice(available / 100)}`}
       pending={refund.isPending}
@@ -150,11 +158,11 @@ function RefundDialog({
         )}
       </fieldset>
       {error && (
-        <p role="alert" className="text-destructive">
+        <FieldError>
           {error}
-        </p>
+        </FieldError>
       )}
-    </PaymentSheet>
+    </FormSheet>
   );
 }
 
@@ -186,14 +194,16 @@ function RefundRow({ orderId, refund }: { orderId: string; refund: Refund }) {
             {formatDate(refund.refundedAt, "d MMM yyyy · HH:mm")}
             {refund.handedTo && ` · remis à ${refund.handedTo}`}
           </p>
-          {refund.voidedAt && (
-            <p className="break-words text-xs text-muted-foreground">
+          {refund.voidedAt ? (
+            <p className="text-xs font-semibold break-words text-destructive">
               Écriture annulée : {refund.voidReason}
             </p>
+          ) : (
+            <p className="text-xs text-muted-foreground">Correction possible le jour même seulement</p>
           )}
         </div>
         <span
-          className={`shrink-0 font-medium tabular-nums ${refund.voidedAt ? "line-through" : ""}`}
+          className={`shrink-0 font-medium tabular-nums ${refund.voidedAt ? "text-destructive line-through" : ""}`}
         >
           − {formatPrice(refund.amount)}
         </span>
@@ -201,7 +211,7 @@ function RefundRow({ orderId, refund }: { orderId: string; refund: Refund }) {
       {!refund.voidedAt && today && !correcting && (
         <Button
           type="button"
-          variant="outline"
+          variant="destructiveOutline"
           className="min-h-11 rounded-full"
           onClick={() => setCorrecting(true)}
         >
@@ -222,12 +232,12 @@ function RefundRow({ orderId, refund }: { orderId: string; refund: Refund }) {
             />
           </label>
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" className="min-h-11 rounded-full" disabled={cancel.isPending}>
-              Confirmer
+            <Button type="submit" variant="destructive" className="min-h-11 rounded-full" disabled={cancel.isPending}>
+              Annuler l’écriture
             </Button>
             <Button
               type="button"
-              variant="outline"
+              variant="neutral"
               className="min-h-11 rounded-full"
               onClick={() => setCorrecting(false)}
               disabled={cancel.isPending}
@@ -236,9 +246,9 @@ function RefundRow({ orderId, refund }: { orderId: string; refund: Refund }) {
             </Button>
           </div>
           {error && (
-            <p role="alert" className="text-sm text-destructive">
+            <FieldError>
               {error}
-            </p>
+            </FieldError>
           )}
         </form>
       )}
@@ -246,7 +256,7 @@ function RefundRow({ orderId, refund }: { orderId: string; refund: Refund }) {
   );
 }
 
-function CloseRefund({ orderId }: { orderId: string }) {
+function CloseRefund({ orderId, owed }: { orderId: string; owed: number }) {
   const [asking, setAsking] = useState(false);
   const [reason, setReason] = useState("");
   const [error, setError] = useState("");
@@ -267,8 +277,8 @@ function CloseRefund({ orderId }: { orderId: string }) {
     return (
       <Button
         type="button"
-        variant="outline"
-        className="min-h-11 rounded-full"
+        variant="link"
+        className="px-0"
         onClick={() => setAsking(true)}
       >
         Clore sans rembourser
@@ -290,12 +300,12 @@ function CloseRefund({ orderId }: { orderId: string }) {
         />
       </label>
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" className="min-h-11 rounded-full" disabled={close.isPending}>
-          Clore la commande
+        <Button type="submit" variant="destructiveOutline" className="h-auto min-h-11 rounded-full py-2 whitespace-normal" disabled={close.isPending}>
+          Clore sans rendre {formatPrice(owed / 100)}
         </Button>
         <Button
           type="button"
-          variant="outline"
+          variant="neutral"
           className="min-h-11 rounded-full"
           onClick={() => setAsking(false)}
           disabled={close.isPending}
@@ -304,9 +314,9 @@ function CloseRefund({ orderId }: { orderId: string }) {
         </Button>
       </div>
       {error && (
-        <p role="alert" className="text-sm text-destructive">
+        <FieldError>
           {error}
-        </p>
+        </FieldError>
       )}
     </form>
   );
@@ -323,14 +333,16 @@ export function OrderRefunds({ order }: { readonly order: Order }) {
     return null;
   }
 
+  // « À rembourser » est déjà dit, en grand, en tête de la carte argent
   return (
-    <div className="space-y-2 border-t pt-3">
-      {order.refundPending && (
-        <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm font-medium">
-          À rembourser · {formatPrice(returnableCents(order) / 100)}
-        </p>
+    <div className="space-y-2">
+      {canRefund && (
+        <Button ref={trigger} type="button" className="w-full" onClick={() => setOpen(true)}>
+          Rembourser
+        </Button>
       )}
-      {(order.refundedAmount ?? 0) > 0 && (
+      {order.refundPending && <CloseRefund orderId={order.id} owed={owedCents(order)} />}
+      {order.status !== "CANCELLED" && (order.refundedAmount ?? 0) > 0 && (
         <p className="text-sm font-medium">
           Remboursé · {formatPrice(order.refundedAmount)}
         </p>
@@ -340,23 +352,12 @@ export function OrderRefunds({ order }: { readonly order: Order }) {
           Clôturée sans autre remboursement : {order.refundClosedReason}
         </p>
       )}
-      {order.refundPending && <CloseRefund orderId={order.id} />}
-      {canRefund && (
-        <Button
-          ref={trigger}
-          type="button"
-          variant="outline"
-          className="min-h-11 rounded-full"
-          onClick={() => setOpen(true)}
-        >
-          Rembourser
-        </Button>
-      )}
       {refunds.isError && (
         <p role="alert" className="text-sm text-destructive">
           Les remboursements sont indisponibles.
         </p>
       )}
+      {rows.length > 0 && <h2 className="border-t pt-3 font-heading text-lg text-primary">Remboursements</h2>}
       {rows.length > 0 && (
         <ul aria-label="Remboursements" className="divide-y">
           {rows.map((refund) => (

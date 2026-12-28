@@ -368,6 +368,7 @@ postgres('Confirmation sur PostgreSQL', () => {
         ],
       }],
       discountAmount: 5,
+      discountNotes: 'Cliente fidèle',
       paymentAmount: 10,
       paymentStatus: PaymentStatus.PARTIAL,
       paymentMethod: PaymentMethod.CARD,
@@ -387,6 +388,7 @@ postgres('Confirmation sur PostgreSQL', () => {
       { status: OrderStatus.CONFIRMED, changedAt: expect.any(String), by: expect.any(String) },
     ]);
     expect(Number(order.finalAmount)).toBe(25);
+    expect(order.discountNotes).toBe('Cliente fidèle');
     expect(Number(order.paidAmount)).toBe(10);
     const payment = await db.manager.findOneByOrFail(OrderPayment, { orderId: order.id });
     expect(payment).toMatchObject({ paymentMethod: PaymentMethod.CARD, paymentStatus: PaymentStatus.PARTIAL });
@@ -457,6 +459,9 @@ postgres('Confirmation sur PostgreSQL', () => {
     const journal = await cashJournal().getDailyPayments('2026-12-18');
     expect(snapshot.today).toMatchObject({ date: '2026-12-18', count: 1, orderDelta: 0, revenue: 95 });
     expect(snapshot.toDeliverToday).toBe(1);
+    // Le compteur ouvre une liste qui montre exactement ces commandes
+    const remaining = await queries.findAllPaginated({ toDeliver: 'true', deliveryDateFrom: '2026-12-18', deliveryDateTo: '2026-12-18' });
+    expect(remaining.data.map((order) => order.id)).toEqual([todaysOrder.id]);
     expect(snapshot.weeklySales).toHaveLength(7);
     expect(snapshot.weeklySales.at(-2)?.revenue).toBe(20);
     expect(journal.totalCollected).toBe(snapshot.today.revenue);
@@ -916,10 +921,28 @@ postgres('Confirmation sur PostgreSQL', () => {
     const confirmed = await entry.confirmDraftWithItems(draft.id, {
       items: [{ productType: ProductType.CUSTOM, bouquetName: 'Composition', quantity: 1, unitPrice: 9,
         customComposition: [{ productId: product.id, productName: product.name, quantity: 1, unitPrice: 5 }] }],
+      discountAmount: 1, discountNotes: 'Geste commercial',
       paymentAmount: 0, paymentStatus: PaymentStatus.PENDING,
     });
     expect(confirmed).toMatchObject({ paidAmount: 4, depositAmount: 4, paymentStatus: PaymentStatus.PARTIAL });
+    expect(confirmed).toMatchObject({ finalAmount: 8, discountNotes: 'Geste commercial' });
     expect(await db.manager.countBy(OrderPayment, { orderId: draft.id })).toBe(1);
+  });
+
+  it('un motif de remise vidé à la confirmation ne reste pas sur la commande', async () => {
+    const { product } = await pendingSale(5);
+    const draft = await entry.createDraft({
+      customerName: 'Motif', customerPhone: '20000000', deliveryDate: '2026-12-15',
+      deliveryType: DeliveryType.MAGASIN, orderSource: OrderSource.PHONE,
+    }, randomUUID());
+    await db.manager.update(Order, draft.id, { discountNotes: 'Ancien motif' });
+    const confirmed = await entry.confirmDraftWithItems(draft.id, {
+      items: [{ productType: ProductType.CUSTOM, bouquetName: 'Composition', quantity: 1, unitPrice: 9,
+        customComposition: [{ productId: product.id, productName: product.name, quantity: 1, unitPrice: 5 }] }],
+      discountAmount: 1, discountNotes: '',
+      paymentAmount: 0, paymentStatus: PaymentStatus.PENDING,
+    });
+    expect(confirmed).toMatchObject({ finalAmount: 8, discountNotes: '' });
   });
 
   const zone = async () => db.manager.save(DeliveryZone, { name: `Zone ${randomUUID()}`, price: 7.5 });
@@ -1586,7 +1609,10 @@ postgres('Confirmation sur PostgreSQL', () => {
     it('ne montre ni montant ni coordonnées, et garde une fleuriste dans sa boutique', async () => {
       const { id, product } = await waiting('Vue');
       await lifecycle.setWorkshopNote(id, 'Sans ruban rose');
+      // Un retrait n’a pas de zone
+      expect((await workshop().day(florist(), '2026-12-15')).orders.find((order) => order.id === id)?.deliveryZone).toBeNull();
       await db.manager.update(Order, id, {
+        deliveryType: DeliveryType.LIVRAISON, deliveryZone: 'Aghir',
         notes: 'interne 20000000', isGift: true, recipientName: 'Ines', recipientPhone: '21000000',
         cardMessage: 'Joyeux anniversaire', cardAnonymous: true, deliveryAddress: 'Rue des Jasmins',
       });
@@ -1595,10 +1621,10 @@ postgres('Confirmation sur PostgreSQL', () => {
       expect(day.shop).toBe(Shop.MIDOUN);
       const card = day.orders.find((order) => order.id === id)!;
       expect(Object.keys(card).sort()).toEqual([
-        'cardMessage', 'date', 'deliveryType', 'id', 'lines', 'orderNumber', 'recipientName',
+        'cardMessage', 'date', 'deliveryType', 'deliveryZone', 'id', 'lines', 'orderNumber', 'recipientName',
         'signature', 'slotEnd', 'slotStart', 'status', 'workshopNote',
       ]);
-      expect(card).toMatchObject({ workshopNote: 'Sans ruban rose', recipientName: 'Ines', signature: null });
+      expect(card).toMatchObject({ workshopNote: 'Sans ruban rose', recipientName: 'Ines', signature: null, deliveryZone: 'Aghir' });
       expect(card.lines[0].composition).toEqual([{ name: 'Lys', quantity: 6 }]);
       expect(JSON.stringify(day)).not.toMatch(/20000000|21000000|Jasmins|example\.test/);
       expect(day.stems.find((stem) => stem.productId === product.id))

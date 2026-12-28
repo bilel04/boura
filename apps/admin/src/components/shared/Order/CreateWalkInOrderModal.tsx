@@ -1,5 +1,9 @@
 "use client";
 
+import { FieldError } from "@/components/shared/FieldError";
+
+import { Stepper } from "@/components/shared/Stepper";
+
 import { ShopSelect } from "@/components/shared/ShopSelect";
 import { useCashShop } from "@/hooks/useCashShop";
 import type { Shop } from "@/types";
@@ -18,6 +22,7 @@ import {
 } from "@/lib/enums";
 import type { PaymentMethod, PaymentStatus } from "@/lib/enums";
 import { ApiError } from "@/lib/api/axios";
+import { DISCOUNT_BEYOND_ITEMS, discountCents } from "@/lib/discount";
 import { formatDate, formatPrice } from "@/lib/format";
 import { useDeliveryZones } from "@/queries/delivery-zones";
 import { useCreateWalkInOrder } from "@/queries/order-creation";
@@ -28,7 +33,7 @@ import type {
 } from "@/schemas/order.schema";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { addDays } from "date-fns";
-import { Check, ChevronLeft, X } from "lucide-react";
+import { ChevronLeft, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import type { FormEvent, ReactNode, RefObject } from "react";
@@ -59,7 +64,7 @@ const dateChoices = [
   { value: "custom", label: "Autre date" },
 ] as const;
 const inputClass =
-  "min-h-11 w-full rounded-lg border border-herbier-field bg-background px-3 py-2";
+  "min-h-11 w-full rounded-lg border border-input bg-card px-3 py-2";
 
 function Field({
   label,
@@ -79,9 +84,9 @@ function Field({
         {children}
       </label>
       {error && (
-        <span id={errorId} role="alert" className="text-destructive">
+        <FieldError id={errorId}>
           {error}
-        </span>
+        </FieldError>
       )}
     </div>
   );
@@ -118,6 +123,7 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
   const [partialPayment, setPartialPayment] = useState("");
   const [discount, setDiscount] = useState("");
   const [discountUnit, setDiscountUnit] = useState("TND");
+  const [discountNotes, setDiscountNotes] = useState("");
   const [paymentNotes, setPaymentNotes] = useState("");
   const [error, setError] = useState("");
   const [verifySale, setVerifySale] = useState(false);
@@ -164,10 +170,7 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
   );
   const delivery = Math.round((zone?.price ?? 0) * 100);
   const gross = subtotal + delivery;
-  const discountAmount =
-    discountUnit === "%"
-      ? Math.round((gross * Number(discount)) / 100)
-      : Math.round(Number(discount) * 100);
+  const discountAmount = discountCents(discountUnit, discount, subtotal);
   const total = Math.max(0, gross - discountAmount);
   const received =
     paymentStatus === "PAID"
@@ -234,8 +237,8 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
       setError("Vérifiez la zone de livraison à l’étape Livraison.");
       return;
     }
-    if (discountAmount > gross) {
-      setError("La remise ne peut pas dépasser le montant de la commande.");
+    if (discountAmount > subtotal) {
+      setError(DISCOUNT_BEYOND_ITEMS);
       return;
     }
     if (paymentStatus === "PARTIAL" && (received <= 0 || received >= total)) {
@@ -253,6 +256,7 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
         deliveryType: order.deliveryType,
         deliveryDate: order.deliveryDate,
         deliveryZone: zone?.name,
+        deliveryAddress: isDelivery ? order.deliveryAddress?.trim() || undefined : undefined,
         deliveryNotes: isDelivery
           ? order.deliveryNotes || undefined
           : undefined,
@@ -264,6 +268,7 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
           bouquetImage: thumbnail,
         })),
         discountAmount: discountAmount / 100,
+        discountNotes: discountAmount > 0 ? discountNotes.trim() || undefined : undefined,
         paymentAmount: received / 100,
         paymentStatus: savedStatus,
         paymentMethod: received > 0 ? method : undefined,
@@ -329,29 +334,7 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
             max={steps.length}
             className="mt-2 block h-1.5 w-full overflow-hidden rounded-full bg-secondary-fixed accent-primary sm:hidden [&::-webkit-progress-bar]:bg-secondary-fixed [&::-webkit-progress-value]:bg-primary [&::-moz-progress-bar]:bg-primary"
           />
-          <ol
-            aria-label="Étapes de la commande sur place"
-            className="mt-3 hidden grid-cols-4 gap-3 sm:grid"
-          >
-            {steps.map((label, index) => (
-              <li
-                key={label}
-                aria-current={step === index ? "step" : undefined}
-                className={`flex items-center gap-2 rounded-lg border-t-2 pt-2 text-sm ${index <= step ? "border-primary font-semibold text-primary" : "border-border text-muted-foreground"}`}
-              >
-                <span
-                  className={`grid size-7 shrink-0 place-items-center rounded-full border ${index < step ? "border-primary bg-primary text-primary-foreground" : index === step ? "border-primary bg-[var(--secondary-container)] text-primary" : "bg-card"}`}
-                >
-                  {index < step ? (
-                    <Check aria-hidden className="size-4" />
-                  ) : (
-                    index + 1
-                  )}
-                </span>
-                {label}
-              </li>
-            ))}
-          </ol>
+          <Stepper label="Étapes de la commande sur place" steps={steps} current={step} className="mt-3 hidden grid-cols-4 sm:grid" />
         </header>
         <div
           ref={formBody}
@@ -440,12 +423,11 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                           <legend className="mb-1.5 font-medium">
                             Origine de la commande
                           </legend>
-                          <div className="grid grid-cols-2 gap-1 rounded-xl bg-secondary-fixed p-1 lg:grid-cols-4">
+                          <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
                             {ORDER_SOURCES.map((source) => (
                               <OrderChoice
                                 key={source}
                                 label={sourceLabels[source]}
-                                selected={order.orderSource === source}
                               >
                                 <input
                                   type="radio"
@@ -463,12 +445,11 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                       <>
                         <fieldset className="min-w-0">
                           <legend className="sr-only">Mode de remise</legend>
-                          <div className="grid grid-cols-2 gap-1 rounded-xl bg-secondary-fixed p-1">
+                          <div className="grid grid-cols-2 gap-2">
                             {DELIVERY_TYPES.map((type) => (
                               <OrderChoice
                                 key={type}
                                 label={deliveryLabels[type]}
-                                selected={order.deliveryType === type}
                               >
                                 <input
                                   type="radio"
@@ -482,39 +463,40 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                         </fieldset>
                         {isDelivery && (
                           <>
-                            <Field
-                              label="Zone de livraison"
-                              error={errors.deliveryZone?.message}
-                              errorId={`${formId}-zone-error`}
+                            <fieldset
+                              className="min-w-0"
+                              aria-invalid={Boolean(errors.deliveryZone)}
+                              aria-describedby={errors.deliveryZone ? `${formId}-zone-error` : undefined}
                             >
-                              <select
-                                className={`${inputClass} aria-invalid:border-destructive`}
-                                aria-invalid={Boolean(errors.deliveryZone)}
-                                aria-describedby={
-                                  errors.deliveryZone
-                                    ? `${formId}-zone-error`
-                                    : undefined
-                                }
-                                {...orderForm.register("deliveryZone", {
-                                  onChange: () => {
-                                    if (errors.deliveryZone) {
-                                      void orderForm.trigger("deliveryZone");
-                                    }
-                                  },
-                                })}
-                              >
-                                <option value="">
-                                  {zones.isPending
-                                    ? "Chargement des zones…"
-                                    : "Sélectionner une zone"}
-                                </option>
+                              <legend className="mb-1.5 font-medium">Zone de livraison</legend>
+                              {zones.isPending && <p role="status">Chargement des zones…</p>}
+                              <div className="grid gap-2 sm:grid-cols-2">
                                 {zones.data?.map((zone) => (
-                                  <option key={zone.id} value={zone.name}>
-                                    {zone.name} · {formatPrice(zone.price)}
-                                  </option>
+                                  <OrderChoice
+                                    key={zone.id}
+                                    label={`${zone.name} · ${formatPrice(zone.price).replace(" TND", "")}`}
+                                  >
+                                    <input
+                                      type="radio"
+                                      className="peer sr-only"
+                                      value={zone.name}
+                                      {...orderForm.register("deliveryZone", {
+                                        onChange: () => {
+                                          if (errors.deliveryZone) {
+                                            void orderForm.trigger("deliveryZone");
+                                          }
+                                        },
+                                      })}
+                                    />
+                                  </OrderChoice>
                                 ))}
-                              </select>
-                            </Field>
+                              </div>
+                              {errors.deliveryZone && (
+                                <FieldError id={`${formId}-zone-error`} className="mt-1">
+                                  {errors.deliveryZone.message}
+                                </FieldError>
+                              )}
+                            </fieldset>
                             {zones.isError && (
                               <Button
                                 type="button"
@@ -525,6 +507,13 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                                 Recharger les zones
                               </Button>
                             )}
+                            <Field label="Adresse (facultatif)">
+                              <input
+                                className={inputClass}
+                                autoComplete="street-address"
+                                {...orderForm.register("deliveryAddress")}
+                              />
+                            </Field>
                             <Field label="Notes de livraison (facultatif)">
                               <input
                                 className={inputClass}
@@ -535,12 +524,11 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                         )}
                         <fieldset className="min-w-0">
                           <legend className="mb-1.5 font-medium">Date</legend>
-                          <div className="grid grid-cols-3 gap-1 rounded-xl bg-secondary-fixed p-1">
+                          <div className="grid grid-cols-3 gap-2">
                             {dateChoices.map(({ value, label }) => (
                               <OrderChoice
                                 key={value}
                                 label={label}
-                                selected={dateChoice === value}
                               >
                                 <input
                                   type="radio"
@@ -588,7 +576,7 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                     )}
                     {step === 3 && (
                       <>
-                        <fieldset className="grid min-w-0 grid-cols-3 gap-1 rounded-xl bg-secondary-fixed p-1">
+                        <fieldset className="grid min-w-0 grid-cols-3 gap-2">
                           <legend className="sr-only">
                             Statut du paiement
                           </legend>
@@ -596,7 +584,6 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                             <OrderChoice
                               key={status}
                               label={statusLabels[status]}
-                              selected={paymentStatus === status}
                             >
                               <input
                                 type="radio"
@@ -629,23 +616,22 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                                 </Field>
                               )}
                               <ShopSelect label="Caisse qui encaisse" value={cashShop} onChange={setCashShop} />
-                              <Field label="Moyen de paiement">
-                                <select
-                                  className={inputClass}
-                                  value={method}
-                                  onChange={(event) =>
-                                    setMethod(
-                                      event.target.value as PaymentMethod,
-                                    )
-                                  }
-                                >
-                                  {PAYMENT_METHODS.map((method) => (
-                                    <option key={method} value={method}>
-                                      {PAYMENT_METHOD_LABELS[method]}
-                                    </option>
+                              <fieldset className="min-w-0 md:col-span-full">
+                                <legend className="mb-1.5 font-medium">Moyen de paiement</legend>
+                                <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+                                  {PAYMENT_METHODS.map((option) => (
+                                    <OrderChoice key={option} label={PAYMENT_METHOD_LABELS[option]}>
+                                      <input
+                                        type="radio"
+                                        name={`${formId}-payment-method`}
+                                        className="peer sr-only"
+                                        checked={method === option}
+                                        onChange={() => setMethod(option)}
+                                      />
+                                    </OrderChoice>
                                   ))}
-                                </select>
-                              </Field>
+                                </div>
+                              </fieldset>
                             </div>
                             <Field label="Notes de paiement (facultatif)">
                               <input
@@ -660,9 +646,9 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                         )}
                         <fieldset className="grid min-w-0 grid-cols-[7rem_minmax(0,1fr)] items-end gap-2">
                           <legend className="mb-1.5 font-medium">
-                            Remise (facultatif)
+                            Remise sur les articles (facultatif)
                           </legend>
-                          <fieldset className="grid min-w-0 grid-cols-2 gap-1 rounded-xl bg-secondary-fixed p-1">
+                          <fieldset className="grid min-w-0 grid-cols-2 gap-2">
                             <legend className="sr-only">
                               Unité de la remise
                             </legend>
@@ -670,7 +656,6 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                               <OrderChoice
                                 key={unit}
                                 label={unit}
-                                selected={discountUnit === unit}
                               >
                                 <input
                                   type="radio"
@@ -699,6 +684,16 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                             />
                           </Field>
                         </fieldset>
+                        {discountAmount > 0 && (
+                          <Field label="Motif de la remise (facultatif)">
+                            <input
+                              className={inputClass}
+                              maxLength={500}
+                              value={discountNotes}
+                              onChange={(event) => setDiscountNotes(event.target.value)}
+                            />
+                          </Field>
+                        )}
                         <dl
                           aria-label="Montants du paiement"
                           className="space-y-1.5 rounded-xl border bg-herbier-canvas p-3 text-sm tabular-nums"
@@ -708,7 +703,7 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                             <dd>{formatPrice(subtotal / 100)}</dd>
                           </div>
                           <div className="flex justify-between gap-2">
-                            <dt>Remise</dt>
+                            <dt>Remise sur les articles</dt>
                             <dd>
                               {discountAmount > 0 ? "−" : ""}
                               {formatPrice(discountAmount / 100)}
@@ -735,9 +730,9 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                     )}
                   </fieldset>
                   {error && (
-                    <p role="alert" className="text-destructive">
+                    <FieldError>
                       {error}
-                    </p>
+                    </FieldError>
                   )}
                 </form>
               )}
@@ -789,7 +784,7 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
                     </div>
                     {discountAmount > 0 && (
                       <div className="flex justify-between gap-2">
-                        <dt>Remise</dt>
+                        <dt>Remise sur les articles</dt>
                         <dd>−{formatPrice(discountAmount / 100)}</dd>
                       </div>
                     )}
@@ -806,7 +801,7 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
         <footer className="flex shrink-0 flex-wrap justify-end gap-2 border-t bg-card px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6">
           <Button
             type="button"
-            variant="outline"
+            variant="neutral"
             className="mr-auto min-h-11 rounded-full"
             disabled={isPending}
             onClick={step === 0 || verifySale ? close : back}

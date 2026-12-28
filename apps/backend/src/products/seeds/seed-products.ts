@@ -9,7 +9,7 @@ const PRODUCTS_DATA = [
     price: 3.5,
     stockQuantity: 150,
     stockAlertThreshold: 30,
-    unit: 'stem',
+    unit: 'TIGE',
     isAvailable: true,
   },
   {
@@ -18,7 +18,7 @@ const PRODUCTS_DATA = [
     price: 3.0,
     stockQuantity: 120,
     stockAlertThreshold: 25,
-    unit: 'stem',
+    unit: 'TIGE',
     isAvailable: true,
   },
   {
@@ -27,7 +27,7 @@ const PRODUCTS_DATA = [
     price: 3.2,
     stockQuantity: 100,
     stockAlertThreshold: 20,
-    unit: 'stem',
+    unit: 'TIGE',
     isAvailable: true,
   },
   {
@@ -36,7 +36,7 @@ const PRODUCTS_DATA = [
     price: 5.5,
     stockQuantity: 80,
     stockAlertThreshold: 15,
-    unit: 'stem',
+    unit: 'TIGE',
     isAvailable: true,
   },
   {
@@ -45,7 +45,7 @@ const PRODUCTS_DATA = [
     price: 2.5,
     stockQuantity: 200,
     stockAlertThreshold: 40,
-    unit: 'stem',
+    unit: 'TIGE',
     isAvailable: true,
   },
   {
@@ -54,7 +54,7 @@ const PRODUCTS_DATA = [
     price: 4.0,
     stockQuantity: 50,
     stockAlertThreshold: 10,
-    unit: 'bunch',
+    unit: 'BOUQUET',
     isAvailable: true,
   },
   {
@@ -63,7 +63,7 @@ const PRODUCTS_DATA = [
     price: 6.0,
     stockQuantity: 60,
     stockAlertThreshold: 12,
-    unit: 'bunch',
+    unit: 'BOUQUET',
     isAvailable: true,
   },
   {
@@ -72,7 +72,7 @@ const PRODUCTS_DATA = [
     price: 2.0,
     stockQuantity: 180,
     stockAlertThreshold: 35,
-    unit: 'stem',
+    unit: 'TIGE',
     isAvailable: true,
   },
   {
@@ -81,7 +81,7 @@ const PRODUCTS_DATA = [
     price: 3.8,
     stockQuantity: 90,
     stockAlertThreshold: 18,
-    unit: 'stem',
+    unit: 'TIGE',
     isAvailable: true,
   },
   {
@@ -90,7 +90,7 @@ const PRODUCTS_DATA = [
     price: 12.0,
     stockQuantity: 30,
     stockAlertThreshold: 5,
-    unit: 'piece',
+    unit: 'PIECE',
     isAvailable: true,
   },
 ];

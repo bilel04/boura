@@ -1,7 +1,7 @@
 import {
   IsArray,
   IsBoolean,
-  IsIn,
+  IsNotEmpty,
   IsInt,
   IsNumber,
   IsOptional,
@@ -10,9 +10,6 @@ import {
   Min,
   MinLength,
 } from 'class-validator';
-
-export const UNIT = ['TIGE', 'BOUQUET', 'PIECE', 'PAPIER'] as const;
-export type UnitType = (typeof UNIT)[number];
 
 export class CreateProductDto {
   @IsString()
@@ -42,10 +39,10 @@ export class CreateProductDto {
   stockAlertThreshold?: number = 10;
 
   @IsOptional()
-  @IsIn(UNIT, {
-    message: "L'unité doit être: TIGE, BOUQUET, PIECE ou PAPIER",
-  })
-  unit?: UnitType = 'PIECE';
+  // La liste est paramétrable : le service vérifie que l'unité en fait partie
+  @IsString()
+  @IsNotEmpty({ message: 'L’unité ne peut pas être vide' })
+  unit?: string;
 
   @IsArray()
   @IsUrl({}, { each: true, message: "Chaque URL d'image doit être valide" })

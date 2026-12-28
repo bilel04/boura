@@ -140,6 +140,9 @@ postgres('Contrat : réponses réelles sur PostgreSQL', () => {
     await call('PATCH', '/admin/users/{id}', { params: { id: user.id }, body: { name: 'Fleuriste 2' } });
 
     // ── Catalogue ──
+    await call('GET', '/admin/products/units');
+    await call('POST', '/admin/products/units', { body: { name: 'Mètre' } });
+    await call('DELETE', '/admin/products/units/{unit}', { params: { unit: 'M%C3%A8tre' } });
     const category = await call('POST', '/admin/categories', {
       body: { name: 'Anniversaire', description: 'Pour un anniversaire' },
     });
@@ -350,6 +353,8 @@ postgres('Contrat : réponses réelles sur PostgreSQL', () => {
     // ── Atelier ──
     await call('PATCH', '/admin/orders/{id}/workshop-note', { params: { id: online.id }, body: { note: 'Sans ruban' } });
     await call('GET', '/admin/workshop', { query: `?date=${deliveryDate}` });
+    await call('GET', '/admin/workshop/days', { query: `?from=${deliveryDate}` });
+    await call('GET', '/admin/workshop/days', { query: '?from=2026-13-45', status: 400 });
 
     // ── Tournées et caisse des livreurs ──
     const courier = await call('POST', '/admin/users', {
@@ -374,6 +379,8 @@ postgres('Contrat : réponses réelles sur PostgreSQL', () => {
       body: { courierId: courier.id, date: today, shop: 'MIDOUN', slotStart: null, orderIds: parcels.map((p) => p.id), previous: [] },
     });
     await call('GET', '/admin/tours', { query: `?date=${today}&shop=MIDOUN` });
+    await call('GET', '/admin/tours/days', { query: `?from=${today}&shop=MIDOUN` });
+    await call('GET', '/admin/tours/days', { query: '?from=2026-13-45&shop=MIDOUN', status: 400 });
     await call('GET', '/admin/tours/couriers/{id}/load', { params: { id: courier.id } });
 
     const gerant = cookie;

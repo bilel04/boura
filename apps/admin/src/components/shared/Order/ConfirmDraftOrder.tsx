@@ -1,10 +1,15 @@
 "use client";
 
+import { FieldError } from "@/components/shared/FieldError";
+
+import { Stepper } from "@/components/shared/Stepper";
+
 import { ShopSelect } from "@/components/shared/ShopSelect";
 import type { Shop } from "@/types";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/api/axios";
+import { DISCOUNT_BEYOND_ITEMS, discountCents } from "@/lib/discount";
 import { PAYMENT_METHODS, type PaymentMethod } from "@/lib/enums";
 import { formatDate, formatPrice } from "@/lib/format";
 import { useConfirmDraftWithItems } from "@/queries/order-creation";
@@ -26,7 +31,7 @@ import { OrderChoice } from "./OrderChoice";
 import { Step3Items } from "./Step3Items";
 
 const inputClass =
-  "min-h-11 w-full rounded-lg border border-herbier-field bg-background px-3 py-2";
+  "min-h-11 w-full rounded-lg border border-input bg-card px-3 py-2";
 
 const steps = ["Choix des articles", "Paiement"] as const;
 const paymentOptions = [
@@ -34,10 +39,7 @@ const paymentOptions = [
   { value: "partial", label: "Encaisser une partie du solde" },
   { value: "full", label: "Encaisser le solde" },
 ] as const;
-const discountOptions = [
-  { value: "amount", label: "TND" },
-  { value: "percent", label: "%" },
-] as const;
+const discountOptions = ["TND", "%"] as const;
 
 export function ConfirmDraftOrder({ orderId }: { orderId: string }) {
   const query = useOrder(orderId);
@@ -47,7 +49,7 @@ export function ConfirmDraftOrder({ orderId }: { orderId: string }) {
       <div
         className="space-y-4"
         role="status"
-        aria-label="Chargement de la précommande"
+        aria-label="Chargement de la pré-commande"
       >
         <Skeleton className="h-9 w-64 max-w-full" />
         <Skeleton className="h-64 rounded-xl" />
@@ -67,7 +69,7 @@ export function ConfirmDraftOrder({ orderId }: { orderId: string }) {
             ? "Accès réservé"
             : missing
               ? "Commande introuvable"
-              : "Impossible de charger la précommande"}
+              : "Impossible de charger la pré-commande"}
         </h1>
         {!denied && !missing && (
           <Button
@@ -95,8 +97,8 @@ export function ConfirmDraftOrder({ orderId }: { orderId: string }) {
         <h1 className="font-heading text-2xl text-primary">
           Confirmation indisponible
         </h1>
-        <p>La commande {query.data.orderNumber} n’est plus une précommande.</p>
-        <Button asChild variant="outline" className="min-h-11 rounded-full">
+        <p>La commande {query.data.orderNumber} n’est plus une pré-commande.</p>
+        <Button asChild variant="neutral" className="min-h-11 rounded-full">
           <Link href={orderHref}>Retour à la commande</Link>
         </Button>
       </section>
@@ -128,11 +130,11 @@ function Confirmation({
   const [paymentMode, setPaymentMode] =
     useState<(typeof paymentOptions)[number]["value"]>("none");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("CASH");
-  const [discountMode, setDiscountMode] =
-    useState<(typeof discountOptions)[number]["value"]>("amount");
+  const [discountMode, setDiscountMode] = useState<(typeof discountOptions)[number]>("TND");
   const [discount, setDiscount] = useState(
     String(order.discountAmount || ""),
   );
+  const [discountNotes, setDiscountNotes] = useState(order.discountNotes ?? "");
   const [partialAmount, setPartialAmount] = useState("");
   const [notes, setNotes] = useState("");
   const [error, setError] = useState("");
@@ -167,10 +169,7 @@ function Confirmation({
   const delivery = Math.round((order.deliveryPrice ?? 0) * 100);
   const previouslyPaid = Math.round((order.paidAmount ?? 0) * 100);
   const beforeDiscount = subtotal + delivery;
-  const discountAmount =
-    discountMode === "percent"
-      ? Math.round((beforeDiscount * Number(discount)) / 100)
-      : Math.round(Number(discount) * 100);
+  const discountAmount = discountCents(discountMode, discount, subtotal);
   const total = Math.max(0, beforeDiscount - discountAmount);
   const balance = Math.max(0, total - previouslyPaid);
   const payment =
@@ -193,8 +192,8 @@ function Confirmation({
     event.preventDefault();
     if (locked.current) return;
     setError("");
-    if (discountAmount > beforeDiscount) {
-      setError("La remise ne peut pas dépasser le montant de la commande.");
+    if (discountAmount > subtotal) {
+      setError(DISCOUNT_BEYOND_ITEMS);
       return;
     }
     if (paymentMode === "partial" && (payment <= 0 || payment >= balance)) {
@@ -221,6 +220,8 @@ function Confirmation({
               ? "PARTIAL"
               : "PENDING",
         discountAmount: discountAmount / 100,
+        // Un motif vidé part vide : sinon l’API garderait celui de la pré-commande
+        discountNotes: discountAmount > 0 ? discountNotes.trim() : undefined,
         overbook: overbook || undefined,
         paymentNotes: payment > 0 ? notes.trim() || undefined : undefined,
       });
@@ -239,8 +240,7 @@ function Confirmation({
 
   return (
     <div className="space-y-5">
-      <header>
-        <Button
+      <Button
           type="button"
           variant="link"
           className="min-h-11 px-0"
@@ -249,24 +249,7 @@ function Confirmation({
         >
           <ArrowLeft aria-hidden className="size-4" /> Retour à la commande
         </Button>
-        <h1 className="font-heading text-3xl text-primary">
-          Confirmer la précommande
-        </h1>
-      </header>
-      <ol
-        aria-label="Étapes de confirmation"
-        className="grid grid-cols-2 gap-2 text-sm"
-      >
-        {steps.map((label, index) => (
-          <li
-            key={label}
-            aria-current={step === index + 1 ? "step" : undefined}
-            className={`rounded-xl border px-3 py-2.5 ${step === index + 1 ? "bg-[var(--secondary-container)] font-medium text-primary" : "bg-card text-muted-foreground"}`}
-          >
-            {index + 1}. {label}
-          </li>
-        ))}
-      </ol>
+      <Stepper label="Étapes de confirmation" steps={steps} current={step - 1} className="grid grid-cols-2" />
       <div className="grid min-w-0 gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,18rem)]">
         <section
           aria-labelledby="confirmation-step"
@@ -315,12 +298,11 @@ function Confirmation({
                   <legend className="mb-1.5 font-medium">
                     Encaissement
                   </legend>
-                  <div className="grid gap-1 rounded-xl bg-secondary-fixed p-1 sm:grid-cols-3">
+                  <div className="grid gap-2 sm:grid-cols-3">
                     {paymentOptions.map(({ value, label }) => (
                       <OrderChoice
                         key={value}
                         label={label}
-                        selected={paymentMode === value}
                       >
                         <input
                           type="radio"
@@ -352,12 +334,11 @@ function Confirmation({
                     <legend className="mb-1.5 font-medium">
                       Moyen de paiement
                     </legend>
-                    <div className="grid grid-cols-2 gap-1 rounded-xl bg-secondary-fixed p-1 lg:grid-cols-4">
+                    <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
                       {PAYMENT_METHODS.map((method) => (
                         <OrderChoice
                           key={method}
                           label={PAYMENT_METHOD_LABELS[method]}
-                          selected={paymentMethod === method}
                         >
                           <input
                             type="radio"
@@ -376,12 +357,11 @@ function Confirmation({
                 )}
                 <fieldset className="grid min-w-0 gap-2">
                   <legend className="mb-1.5 font-medium">Unité de remise</legend>
-                  <div className="grid grid-cols-2 gap-1 rounded-xl bg-secondary-fixed p-1">
-                    {discountOptions.map(({ value, label }) => (
+                  <div className="grid grid-cols-2 gap-2">
+                    {discountOptions.map((value) => (
                       <OrderChoice
                         key={value}
-                        label={label}
-                        selected={discountMode === value}
+                        label={value}
                       >
                         <input
                           type="radio"
@@ -398,17 +378,28 @@ function Confirmation({
                   </div>
                 </fieldset>
                 <label className="grid gap-1.5 font-medium">
-                  Remise (facultatif)
+                  Remise sur les articles (facultatif)
                   <input
                     type="number"
                     min="0"
-                    max={discountMode === "percent" ? 100 : undefined}
+                    max={discountMode === "%" ? 100 : undefined}
                     step="0.01"
                     value={discount}
                     onChange={(event) => setDiscount(event.target.value)}
                     className={inputClass}
                   />
                 </label>
+                {discountAmount > 0 && (
+                  <label className="grid gap-1.5 font-medium">
+                    Motif de la remise (facultatif)
+                    <input
+                      value={discountNotes}
+                      maxLength={500}
+                      onChange={(event) => setDiscountNotes(event.target.value)}
+                      className={inputClass}
+                    />
+                  </label>
+                )}
                 {payment > 0 && (
                   <label className="grid gap-1.5 font-medium">
                     Note d’encaissement (facultatif)
@@ -421,22 +412,22 @@ function Confirmation({
                 )}
               </fieldset>
               {error && (
-                <p role="alert" className="text-destructive">
+                <FieldError>
                   {error}
-                </p>
+                </FieldError>
               )}
             </form>
           )}
         </section>
         <aside
           aria-labelledby="confirmation-summary"
-          className="h-fit min-w-0 space-y-3 rounded-xl border bg-[var(--secondary-container)] p-4"
+          className="h-fit min-w-0 space-y-3 rounded-xl border bg-[color-mix(in_srgb,var(--secondary-container)_42%,var(--card))] p-4"
         >
           <h2
             id="confirmation-summary"
             className="font-heading text-lg text-primary"
           >
-            Précommande {order.orderNumber}
+            Pré-commande {order.orderNumber}
           </h2>
           <p className="break-words">{order.customerName}</p>
           <p className="text-muted-foreground">
@@ -471,8 +462,8 @@ function Confirmation({
             </div>
             {discountAmount > 0 && (
               <div className="flex justify-between gap-2">
-                <dt>Remise</dt>
-                <dd>−{formatPrice(discountAmount / 100)}</dd>
+                <dt>Remise sur les articles</dt>
+                <dd className="whitespace-nowrap">−{formatPrice(discountAmount / 100)}</dd>
               </div>
             )}
             <div className="flex justify-between gap-2 font-semibold">
@@ -504,7 +495,7 @@ function Confirmation({
           <div className="flex flex-wrap justify-end gap-2 border-t pt-4 md:col-span-2">
             <Button
               type="button"
-              variant="outline"
+              variant="neutral"
               className="min-h-11 rounded-full"
               disabled={isPending}
               onClick={() => {

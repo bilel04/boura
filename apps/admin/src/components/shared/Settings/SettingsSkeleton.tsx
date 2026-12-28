@@ -3,7 +3,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 export function SettingsSkeleton() {
   return (
     <div
-      className="mx-auto max-w-5xl space-y-4"
+      className="space-y-4"
       role="status"
       aria-label="Chargement des réglages"
     >

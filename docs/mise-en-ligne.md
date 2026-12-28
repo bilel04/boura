@@ -36,7 +36,7 @@ openssl rand -hex 32
 | Application | Variables |
 |---|---|
 | API (Railway) | liste du [runbook](security/deployment-runbook.md#variables-service-railway) |
-| Client | `API_URL`, `NEXT_PUBLIC_API_URL`, `INTERNAL_API_SECRET`, `SUPABASE_URL`, `NEXT_PUBLIC_ORDERING_ENABLED=false` |
+| Client | `API_URL`, `NEXT_PUBLIC_API_URL`, `INTERNAL_API_SECRET`, `SUPABASE_URL`, `NEXT_PUBLIC_ORDERING_ENABLED=false`, `COMING_SOON_ENABLED` (page de pré-lancement) |
 | Admin | `NEXT_PUBLIC_API_URL`, `SUPABASE_URL` |
 
 - `INTERNAL_API_SECRET` est le même dans l'API et le site client.
@@ -132,11 +132,21 @@ node scripts/recette.mjs https://api.boura.tn/api https://boura.tn https://admin
 - [ ] Créneau rempli par téléphone, affiché complet sur le site.
 - [ ] Une journée complète dans chaque atelier.
 
+### Page de pré-lancement
+
+`COMING_SOON_ENABLED=true` sur le site client remplace toutes les pages publiques par une page unique, suivi de commande et pages légales compris. Pour ouvrir la boutique, retirer la variable. Dans les deux sens, **redéployer** : la valeur est lue à la compilation.
+
+En local, supprimer `apps/client/.next` et `.next-e2e` après avoir changé la valeur : les types d'une compilation précédente feraient échouer la suivante.
+
+Garder cette période courte : les autres adresses répondent avec `noindex`, et des fiches déjà indexées peuvent sortir des moteurs de recherche.
+
+Tant qu'elle est active, `scripts/recette.mjs` signale des échecs sur les fiches bouquet : c'est attendu.
+
 ### Bascule
 
 1. Sauvegarder la base.
 2. Railway : `ORDERING_ENABLED=true`.
-3. Netlify, site client : `NEXT_PUBLIC_ORDERING_ENABLED=true`, puis **recompiler** (la valeur est lue à la compilation).
+3. Netlify, site client : `NEXT_PUBLIC_ORDERING_ENABLED=true`, retirer `COMING_SOON_ENABLED` s’il est posé, puis **recompiler** (les valeurs sont lues à la compilation).
 4. `node scripts/recette.mjs <API> <SITE> <ADMIN> --ouvert`, puis une commande réelle.
 
 Commencer avec une petite capacité par créneau et l'augmenter après une semaine.
@@ -197,3 +207,11 @@ Pour une installation qui tournait avec les jetons :
 - La migration rattache l'existant à Midoun et copie la semaine type pour Houmt Souk, inactive : activer la boutique active ces créneaux (sauf si vous en avez déjà activé vous-même).
 - Pour ouvrir Houmt Souk : dans les réglages, saisir l'adresse et le téléphone, cocher « Proposer la boutique de Houmt Souk » et enregistrer, puis rattacher ses zones dans « Zones de livraison » et vérifier ses créneaux.
 - Le choix de la boutique de retrait sur le site arrive avec C5 : d'ici là, un retrait commandé en ligne se fait à Midoun.
+
+## Unités, magasins et paiements de l'admin (décembre 2026)
+
+- Aucune migration. Déployer l'API puis l'admin à la suite : le nouvel admin appelle `/admin/products/units` et envoie le filtre `shop`, l'ancienne API les refuse.
+- La liste des unités est gardée dans la table `settings` (clé `catalog.units`). Sans modification : tige, bouquet, pièce, papier.
+- Nouveaux moyens d'encaissement dans l'admin : D17 et mandat poste. Le mandat poste compte comme des **espèces** dans la caisse, comme Western Union et MoneyGram ; D17 n'y compte pas. **Prévenir la boutique.** Le choix proposé à l'acheteur sur le site ne change pas.
+- L'admin demande à ne pas être indexé. S'il apparaît déjà dans Google, demander son retrait dans la Search Console.
+- Le tri par popularité ne répond plus en erreur 500 : déployer l'API suffit.

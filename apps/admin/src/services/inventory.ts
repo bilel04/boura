@@ -58,6 +58,21 @@ export const inventoryService = {
     return data;
   },
 
+  async getUnits(): Promise<string[]> {
+    const { data } = await api.get<string[]>(`${BASE}/units`);
+    return data;
+  },
+
+  async addUnit(name: string): Promise<string[]> {
+    const { data } = await api.post<string[]>(`${BASE}/units`, { name });
+    return data;
+  },
+
+  async removeUnit(unit: string): Promise<string[]> {
+    const { data } = await api.delete<string[]>(`${BASE}/units/${encodeURIComponent(unit)}`);
+    return data;
+  },
+
   /**
    * GET /admin/products/:id
    */

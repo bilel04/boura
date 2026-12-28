@@ -1,34 +1,51 @@
 "use client";
 
 import { Header } from "@/components/shared/Header/Header";
-import { EmptyState, ListSkeleton, LoadError } from "@/components/shared/LoadState";
+import { EmptyState, ListSkeleton, ListError } from "@/components/shared/LoadState";
+import { Notice } from "@/components/shared/Notice";
+import { OrderStatusBadge } from "@/components/shared/Order/StatusBadge";
+import { chipClass } from "@/components/shared/Segmented";
+import { DatePickerButton, DayStrip } from "@/components/shared/Tours/DayStrip";
+import { LateDeliveries } from "@/components/shared/Tours/LateDeliveries";
 import { SHOP_LABELS, ShopSelect } from "@/components/shared/ShopSelect";
+import { Badge, type Tone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useNow } from "@/hooks/useNow";
 import { useWorkshopSignal } from "@/hooks/useWorkshopSignal";
-import { formatPrice } from "@/lib/format";
+import { addDaysTo, formatHours, formatInstantHour, formatPrice } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import { toursService } from "@/services/tours";
 import type { Shop, TourOrder, Tours } from "@/types";
 import type { Schemas } from "@boura/api-types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp } from "lucide-react";
+import { ArrowRight, CalendarDays, Check, ChevronDown, ChevronUp, TriangleAlert, Truck, Undo2, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { toast } from "sonner";
 
 const shopDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis" });
-const time = new Intl.DateTimeFormat("fr-FR", { timeZone: "Africa/Tunis", hour: "numeric", minute: "2-digit" });
-const field = "min-h-11 rounded-lg border border-herbier-field bg-background px-3";
-
-const STATUSES: Record<string, string> = { CONFIRMED: "À préparer", PREPARING: "En préparation", READY: "Prête" };
-const STOPS: Record<string, string> = { OUT: "Parti", DELIVERED: "Livrée", FAILED: "Absent" };
+const STOPS: Record<"OUT" | "DELIVERED" | "FAILED" | "RECALLED", { label: string; tone: Tone; icon: LucideIcon }> = {
+  OUT: { label: "Parti", tone: "mauve", icon: Truck },
+  DELIVERED: { label: "Livrée", tone: "green", icon: Check },
+  FAILED: { label: "Absent", tone: "red", icon: TriangleAlert },
+  RECALLED: { label: "Repris", tone: "ochre", icon: Undo2 },
+};
 const REASONS: Record<string, string> = {
   NOBODY: "personne sur place", ADDRESS_NOT_FOUND: "adresse introuvable", REFUSED: "bouquet refusé",
   NO_CASH: "pas la somme", OTHER: "autre raison", RECALLED: "arrêt repris par la boutique",
 };
 
 const reference = (order: TourOrder) => order.orderNumber.split("-").at(-1);
+const titleOf = (order: TourOrder) => [`n° ${reference(order)}`, order.zone].filter(Boolean).join(" · ");
+const unpaidGift = (order: TourOrder) => order.isGift && order.amountDue > 0;
 const slotKey = (start: string | null) => start ?? "";
+const longDay = new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", weekday: "long", day: "numeric" });
+const dayName = (date: string) => longDay.format(new Date(date));
+/** À confier à un livreur : ni livrée, ni déjà dans une tournée qui tient. */
+const toAssign = (order: TourOrder) => order.status !== "DELIVERED"
+  && (!order.delivery || order.delivery.status === "FAILED" || order.delivery.stranded);
 
 /** Ce que l'admin a changé sur un créneau et pas encore enregistré. */
 interface Draft {
@@ -45,19 +62,49 @@ const UNTOUCHED: Draft = { added: [], removed: [], sequence: [] };
 
 const changed = (draft: Draft) => draft.added.length + draft.removed.length + draft.sequence.length > 0;
 
+function GiftWarning() {
+  return <Notice tone="red" className="mt-2">Cadeau à régler avant le départ : le destinataire ne paie pas.</Notice>;
+}
+
+/** Une commande à cocher : ce qu'il faut pour choisir le livreur. */
 function Summary({ order }: { readonly order: TourOrder }) {
   return (
     <span className="min-w-0 flex-1">
-      <span className="block font-semibold">n° {reference(order)} · {order.name}</span>
-      <span className="block text-muted-foreground">
-        {order.bouquets} bouquet{order.bouquets > 1 ? "s" : ""}{order.zone && ` · ${order.zone}`} ·{" "}
-        {order.amountDue > 0 ? `${formatPrice(order.amountDue)} en espèces` : "Déjà payé"}
-        {STATUSES[order.status] && ` · ${STATUSES[order.status]}`}
+      <span className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
+        <span className="text-base font-semibold">{titleOf(order)}</span>
+        <OrderStatusBadge status={order.status} size="sm" />
       </span>
-      {order.isGift && order.amountDue > 0 && (
-        <span className="block font-semibold text-destructive">Cadeau à régler avant le départ : le destinataire ne paie pas.</span>
-      )}
+      <span className="block text-muted-foreground">
+        {order.name} · {order.bouquets} bouquet{order.bouquets > 1 ? "s" : ""}
+      </span>
+      <span className={order.amountDue > 0 ? "block font-bold text-primary" : "block text-muted-foreground"}>
+        {order.amountDue > 0 ? `${formatPrice(order.amountDue)} en espèces` : "Déjà payé"}
+      </span>
     </span>
+  );
+}
+
+/** Un arrêt de la tournée : son rang, et ce qui le distingue des autres. */
+function Stop({ order, rank, children }: {
+  readonly order: TourOrder;
+  readonly rank: number;
+  readonly children: React.ReactNode;
+}) {
+  return (
+    <li className="rounded-xl border p-2">
+      <div className="flex items-center gap-2">
+        <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full bg-rose-soft font-bold text-primary">{rank}</span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold">{titleOf(order)}</span>
+          <span className="block text-muted-foreground">{order.name}</span>
+          {order.amountDue > 0 && <span className="block font-bold text-primary">{formatPrice(order.amountDue)} en espèces</span>}
+          {/* Un arrêt prêt n’a rien à signaler */}
+          {(order.status === "CONFIRMED" || order.status === "PREPARING") && <OrderStatusBadge status={order.status} size="sm" />}
+        </span>
+        {children}
+      </div>
+      {unpaidGift(order) && <GiftWarning />}
+    </li>
   );
 }
 
@@ -103,6 +150,26 @@ function SlotTour({ data, slot, draft, onDraft }: {
     ...next,
   });
 
+  // Sur mobile, deux temps : cocher, puis ordonner
+  const [composing, setComposing] = useState(false);
+  const composeButton = useRef<HTMLButtonElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
+  function step(next: boolean) {
+    flushSync(() => setComposing(next));
+    (next ? closeButton : composeButton).current?.focus();
+  }
+  // Sur le document : le bouton qui avait le focus peut avoir disparu (« Retirer ») ou s’être désactivé
+  useEffect(() => {
+    if (!composing) return;
+    function close(event: KeyboardEvent) {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      flushSync(() => setComposing(false));
+      composeButton.current?.focus();
+    }
+    document.addEventListener("keydown", close);
+    return () => document.removeEventListener("keydown", close);
+  }, [composing]);
+
   const save = useMutation({
     mutationFn: (dto: Schemas["SaveTourDto"]) => toursService.save(dto),
     onSuccess: (day, dto) => {
@@ -135,62 +202,88 @@ function SlotTour({ data, slot, draft, onDraft }: {
   const others = data.couriers.filter((item) => item.id !== courierId && stopsOf(item.id).length > 0);
 
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
-      <section aria-label="À affecter" className="space-y-2">
+    <div className="grid items-start gap-4 lg:grid-cols-2">
+      <section aria-label="À affecter" className={cn("space-y-2", composing && "max-lg:hidden")}>
         <h2 className="font-heading text-lg text-primary">À affecter · {free.length}</h2>
         {!free.length && <p className="text-sm text-muted-foreground">Tout est affecté.</p>}
+        {/* Dit ici pourquoi les cases sont grisées : sur mobile, le choix du livreur est au second temps */}
+        {!!free.length && !courier?.available && (
+          <Notice tone="ochre">
+            {data.couriers.some((item) => item.available)
+              ? `${courier ? `L’accès de ${courier.name} est fermé` : "Aucun livreur choisi"} : choisissez un autre livreur dans la tournée.`
+              : <>Aucun livreur disponible. <Link href="/team" className="underline">Voir l’équipe</Link></>}
+          </Notice>
+        )}
         <ul className="space-y-2">
           {free.map((order) => {
             const failed = order.delivery?.status === "FAILED" ? order.delivery : null;
             const stranded = order.delivery?.stranded ? order.delivery : null;
             return (
-              <li key={order.id} className="rounded-xl border bg-card p-3 text-sm">
-                <label className="flex min-h-11 items-start gap-3">
-                  <input type="checkbox" className="mt-1 size-5" disabled={!courier?.available}
+              <li key={order.id} className="rounded-xl border bg-card p-3 text-sm has-checked:border-primary">
+                <label className="flex min-h-11 cursor-pointer items-start gap-3">
+                  <input type="checkbox" className="mt-1 size-5 shrink-0 accent-primary" // Une case déjà cochée reste décochable
+                    disabled={!courier?.available && !draft.added.includes(order.id)}
                     checked={draft.added.includes(order.id)}
                     onChange={(event) => change(event.target.checked
                       ? { added: [...draft.added, order.id] }
                       : { added: draft.added.filter((id) => id !== order.id) })} />
                   <Summary order={order} />
                 </label>
+                {unpaidGift(order) && <GiftWarning />}
                 {stranded && (
-                  <p className="mt-1 text-destructive">
+                  <Notice tone="red" className="mt-2">
                     Chez {stranded.courierName}, qui ne peut plus répondre : cochez pour la reprendre.
-                  </p>
+                  </Notice>
                 )}
                 {failed && (
-                  <p className="mt-1 text-destructive">
-                    {failed.closedAt && `À ${time.format(new Date(failed.closedAt))} : `}
+                  <Notice tone="red" className="mt-2">
+                    {failed.closedAt && `À ${formatInstantHour(failed.closedAt)} : `}
                     {REASONS[failed.failureReason ?? "OTHER"]}{failed.failureNote && ` (${failed.failureNote})`} ·{" "}
                     {failed.courierName}. <Link href={`/orders/${order.id}`} className="underline">À replanifier</Link>
-                  </p>
+                  </Notice>
                 )}
               </li>
             );
           })}
         </ul>
+        <Button ref={composeButton} type="button" className="w-full lg:hidden" onClick={() => step(true)}>
+          Composer la tournée · {stops.length}
+        </Button>
       </section>
 
-      <section aria-label="Tournée" className="space-y-3 rounded-xl border bg-card p-4 text-sm">
-        <h2 className="font-heading text-lg text-primary">Tournée</h2>
+      <section aria-label="Tournée" className={cn("space-y-3 rounded-xl border bg-card p-4 text-sm", !composing && "max-lg:hidden")}>
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <h2 className="font-heading text-lg text-primary">Tournée</h2>
+            {slot.start && <p className="text-muted-foreground lg:hidden">{formatHours(slot.start, slot.end ?? slot.start)}</p>}
+          </div>
+          <Button ref={closeButton} type="button" variant="outline" size="icon" className="lg:hidden"
+            aria-label="Revenir aux commandes à affecter" onClick={() => step(false)}>
+            <X aria-hidden className="size-5" />
+          </Button>
+        </div>
         {!data.couriers.length ? (
           <p>
             Aucun compte livreur actif. <Link href="/team" className="text-primary underline">Créer un compte livreur</Link>
           </p>
         ) : (
-          <label className="grid gap-1.5 font-medium">
-            Livreur
-            <select className={field} value={courierId ?? ""} disabled={save.isPending}
-              onChange={(event) => onDraft({ ...draft, courierId: event.target.value, removed: [], sequence: [], base: undefined })}>
-              {!courierId && <option value="">Choisissez un livreur</option>}
+          <div role="group" aria-label="Livreur" className="space-y-1.5">
+            <p aria-hidden className="font-medium">Livreur</p>
+            <div className="flex flex-wrap gap-2">
               {data.couriers.map((item) => (
-                <option key={item.id} value={item.id}>
+                // Un accès fermé ne reçoit rien de plus ; ses arrêts restent consultables
+                <button key={item.id} type="button" className={chipClass} aria-pressed={item.id === courierId}
+                  disabled={save.isPending || (!item.available && !stopsOf(item.id).length)}
+                  onClick={() => item.id !== courierId
+                    && onDraft({ ...draft, courierId: item.id, removed: [], sequence: [], base: undefined })}>
                   {item.name}
-                  {!item.available ? " · accès fermé" : item.accessEndsOn && ` · jusqu’au ${item.accessEndsOn.split("-").reverse().join("/")}`}
-                </option>
+                  {!item.available
+                    ? " · accès fermé"
+                    : item.accessEndsOn && ` · jusqu’au ${item.accessEndsOn.slice(5).split("-").reverse().join("/")}`}
+                </button>
               ))}
-            </select>
-          </label>
+            </div>
+          </div>
         )}
         {others.length > 0 && (
           <p className="text-muted-foreground">
@@ -198,42 +291,39 @@ function SlotTour({ data, slot, draft, onDraft }: {
           </p>
         )}
         {(moved || lost) && (
-          <p role="status" className="rounded-lg bg-muted p-2 font-medium">
-            La liste a changé ailleurs : vérifiez la tournée avant d’enregistrer.
-          </p>
+          <Notice tone="ochre">La liste a changé ailleurs : vérifiez la tournée avant d’enregistrer.</Notice>
         )}
         <ol aria-label="Arrêts" className="space-y-2">
-          {gone.map((order) => (
-            <li key={order.id} className="flex items-start gap-3 rounded-lg bg-muted p-3">
-              <Summary order={order} />
-              <span className="font-semibold">
-                {order.delivery!.failureReason === "RECALLED" ? "Repris" : STOPS[order.delivery!.status]}
-              </span>
-            </li>
-          ))}
+          {gone.map((order, index) => {
+            const state = STOPS[order.delivery!.failureReason === "RECALLED" ? "RECALLED" : order.delivery!.status as "OUT"];
+            return (
+              <Stop key={order.id} order={order} rank={index + 1}>
+                <Badge tone={state.tone} icon={state.icon} size="sm">{state.label}</Badge>
+              </Stop>
+            );
+          })}
           {stops.map((order, index) => (
-            <li key={order.id} className="flex items-center gap-2 rounded-lg border p-2">
-              <span aria-hidden className="w-5 text-center font-semibold">{gone.length + index + 1}</span>
-              <Summary order={order} />
-              <Button type="button" variant="outline" className="size-11 rounded-full" aria-label={`Monter la n° ${reference(order)}`}
+            <Stop key={order.id} order={order} rank={gone.length + index + 1}>
+              <Button type="button" variant="outline" size="icon" className="rounded-full" aria-label={`Monter la n° ${reference(order)}`}
                 disabled={index === 0 || save.isPending} onClick={() => move(index, -1)}>
-                <ArrowUp aria-hidden className="size-4" />
+                <ChevronUp aria-hidden className="size-5" />
               </Button>
-              <Button type="button" variant="outline" className="size-11 rounded-full" aria-label={`Descendre la n° ${reference(order)}`}
+              <Button type="button" variant="outline" size="icon" className="rounded-full" aria-label={`Descendre la n° ${reference(order)}`}
                 disabled={index === stops.length - 1 || save.isPending} onClick={() => move(index, 1)}>
-                <ArrowDown aria-hidden className="size-4" />
+                <ChevronDown aria-hidden className="size-5" />
               </Button>
-              <button type="button" className="min-h-11 text-primary underline" aria-label={`Retirer la n° ${reference(order)}`}
+              <Button type="button" variant="ghost" size="icon" className="rounded-full text-primary" aria-label={`Retirer la n° ${reference(order)}`}
                 disabled={save.isPending} onClick={() => remove(order)}>
-                Retirer
-              </button>
-            </li>
+                <X aria-hidden className="size-5" />
+              </Button>
+            </Stop>
           ))}
         </ol>
         {!stops.length && !gone.length && <p className="text-muted-foreground">Cochez des commandes pour composer la tournée.</p>}
-        {save.isError && <p role="alert" className="text-destructive">{save.error.message}</p>}
+        {save.isError && <Notice tone="red">{save.error.message}</Notice>}
         {courier && (
-          <Button type="button" className="min-h-11 w-full rounded-full" disabled={save.isPending || !changed(draft)}
+          <Button type="button" className="w-full" // Un accès fermé ne reçoit aucune commande de plus
+            disabled={save.isPending || !changed(draft) || (added.length > 0 && !courier.available)}
             onClick={() => save.mutate({
               courierId: courier.id, date: data.date, shop: data.shop, slotStart: slot.start,
               orderIds: stops.map((order) => order.id), previous,
@@ -261,6 +351,20 @@ export function ToursBoard() {
     staleTime: 0,
     refetchInterval: 30_000,
   });
+  // La bande part d'aujourd'hui et avance par pages : le jour choisi y est toujours
+  const size = useMediaQuery("(min-width: 768px)") ? 7 : 4;
+  const offset = Math.round((Date.parse(date) - Date.parse(today)) / 86_400_000);
+  const from = addDaysTo(today, Math.floor(offset / size) * size);
+  const dates = Array.from({ length: size }, (_, index) => addDaysTo(from, index));
+  const week = useQuery({
+    queryKey: ["tours", "days", from, shop],
+    queryFn: () => toursService.days(from, shop),
+    staleTime: 0,
+    refetchInterval: 30_000,
+  });
+  const counts = new Map(week.data?.map((day) => [day.date, day.deliveries]));
+  const next = week.data?.find((day) => day.date > date && day.deliveries > 0);
+  const pick = (value: string) => setDate(value === today ? undefined : value);
   const queryClient = useQueryClient();
   const refresh = useCallback(() => void queryClient.invalidateQueries({ queryKey: ["tours"] }), [queryClient]);
   useWorkshopSignal(refresh);
@@ -277,39 +381,58 @@ export function ToursBoard() {
     <>
       <Header title="Tournées" />
       <main className="space-y-4 p-4 sm:p-6">
-        <p className="text-muted-foreground">Affecter les livraisons d’un créneau</p>
-        <div className="flex flex-wrap items-end gap-3">
-          <label className="grid gap-1.5 text-sm font-medium">
-            Jour
-            <input type="date" className={field} value={date}
-              onChange={(event) => event.target.value && setDate(event.target.value === today ? undefined : event.target.value)} />
-          </label>
-          <ShopSelect value={shop} onChange={setShop} />
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <p className="text-muted-foreground">Affecter les livraisons d’un créneau</p>
+          <div className="flex items-end gap-2 max-sm:w-full">
+            <DatePickerButton date={date} onDate={pick} />
+            <div className="min-w-0 flex-1 sm:w-64"><ShopSelect value={shop} onChange={setShop} /></div>
+          </div>
         </div>
+        <DayStrip dates={dates} selected={date} today={today} counts={counts} unit="livraison" onDate={pick} />
+        {date === today && <LateDeliveries shop={shop} today={today} />}
         {elsewhere && (
-          <p role="status" className="rounded-lg bg-muted p-2 text-sm font-medium">
-            Des choix faits sur un autre créneau, un autre jour ou une autre boutique ne sont pas enregistrés.
-          </p>
+          <Notice tone="ochre">Des choix faits sur un autre créneau, un autre jour ou une autre boutique ne sont pas enregistrés.</Notice>
         )}
         {tours.isPending && <ListSkeleton label="Chargement des tournées" />}
         {tours.isError && (
-          <LoadError title={data ? "La liste n’a pas pu être actualisée" : "Impossible de charger les tournées"}
+          <ListError title={data ? "La liste n’a pas pu être actualisée" : "Impossible de charger les tournées"}
             onRetry={() => void tours.refetch()} />
         )}
-        {data && !tours.isError && !slots.length && (
-          <EmptyState title={`Aucune livraison à ${SHOP_LABELS[shop]}`} text="Choisissez une autre boutique ou un autre jour." />
+        {data && !tours.isError && !data.orders.length && (
+          <EmptyState
+            title={`Aucune livraison ${date === today ? "aujourd’hui" : dayName(date)} à ${SHOP_LABELS[shop]}`}
+            text={next
+              ? `Prochaine : ${dayName(next.date)}${next.start ? `, ${formatHours(next.start, next.end ?? next.start)}` : ""}.`
+              : "Choisissez une autre boutique ou un autre jour."}
+            icon={CalendarDays}
+          >
+            {next && (
+              <Button type="button" className="rounded-full" onClick={() => pick(next.date)}>
+                Voir {dayName(next.date)} · {next.deliveries} livraison{next.deliveries > 1 ? "s" : ""}
+                <ArrowRight aria-hidden className="size-4" />
+              </Button>
+            )}
+          </EmptyState>
         )}
-        {data && slot && (
+        {data && slot && data.orders.length > 0 && (
           <>
-            <div role="group" aria-label="Créneau" className="flex flex-wrap gap-2">
-              {slots.map((item) => (
-                <Button key={slotKey(item.start)} type="button" className="min-h-11 rounded-full"
-                  variant={item === slot ? "default" : "outline"} aria-pressed={item === slot}
-                  onClick={() => setSlot(slotKey(item.start))}>
-                  {item.start ? `${item.start} – ${item.end ?? ""}` : "Heure libre"} ·{" "}
-                  {data.orders.filter((order) => slotKey(order.slotStart) === slotKey(item.start) && order.status !== "DELIVERED").length}
-                </Button>
-              ))}
+            <div role="group" aria-label="Créneau" className="grid grid-cols-3 gap-2 md:gap-3">
+              {slots.map((item) => {
+                const orders = data.orders.filter((order) => slotKey(order.slotStart) === slotKey(item.start));
+                const waiting = orders.filter(toAssign).length;
+                return (
+                  <button key={slotKey(item.start)} type="button" aria-pressed={item === slot}
+                    onClick={() => setSlot(slotKey(item.start))}
+                    className="min-h-11 cursor-pointer rounded-2xl border bg-card px-2 py-2 text-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-pressed:border-primary aria-pressed:bg-rose md:px-4 md:text-left">
+                    <span className="block font-semibold">
+                      {item.start ? formatHours(item.start, item.end ?? item.start) : "Heure libre"}
+                    </span>
+                    <span className="block text-sm text-muted-foreground">
+                      {!orders.length ? "Aucune livraison" : waiting ? `${waiting} à affecter` : "Tout est affecté"}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
             <SlotTour key={keyOf(slot.start)} data={data} slot={slot} draft={drafts[keyOf(slot.start)] ?? UNTOUCHED}
               onDraft={(draft) => setDrafts((current) => ({ ...current, [keyOf(slot.start)]: draft }))} />

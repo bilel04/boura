@@ -1,12 +1,13 @@
 "use client";
 
+import { Notice } from "@/components/shared/Notice";
 import { Button } from "@/components/ui/button";
 import { formatHours } from "@/lib/format";
 import { useSlotCalendar } from "@/queries/slots";
 import type { CalendarSlot, DeliveryType, Shop } from "@/types";
 import { useEffect } from "react";
 
-const placesLabel = (slot: CalendarSlot) => {
+export const placesLabel = (slot: CalendarSlot) => {
   const left = slot.capacity - slot.taken;
   return left > 0
     ? `${left} place${left > 1 ? "s" : ""} sur ${slot.capacity}`
@@ -46,8 +47,8 @@ export function useReservationSlot({ date, shop, type, value, onStale }: {
   };
 }
 
-const card =
-  "flex min-h-14 cursor-pointer flex-col justify-center rounded-xl border px-3 py-2 peer-checked:border-primary peer-checked:bg-[var(--secondary-container)] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring";
+export const slotCard =
+  "flex min-h-14 cursor-pointer flex-col justify-center rounded-xl border px-3 py-2 peer-checked:border-primary peer-checked:bg-rose-soft peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring";
 
 /** Créneaux en cartes. Le dépassement n'est proposé que si le créneau choisi est complet. */
 export function ReservationSlots({ state, value, dropped, overbook, onChange, onOverbook }: {
@@ -90,7 +91,7 @@ export function ReservationSlots({ state, value, dropped, overbook, onChange, on
                 checked={selected?.slotId === slot.slotId}
                 onChange={() => onChange(slot.slotId)}
               />
-              <span className={card}>
+              <span className={slotCard}>
                 <span className="font-semibold">{formatHours(slot.startTime, slot.endTime)}</span>
                 <span className="text-xs text-muted-foreground">{placesLabel(slot)}</span>
               </span>
@@ -104,7 +105,7 @@ export function ReservationSlots({ state, value, dropped, overbook, onChange, on
               checked={!value}
               onChange={() => onChange("")}
             />
-            <span className={card}>
+            <span className={slotCard}>
               <span className="font-semibold">Sans créneau</span>
               <span className="text-xs text-muted-foreground">Heure libre</span>
             </span>
@@ -112,14 +113,14 @@ export function ReservationSlots({ state, value, dropped, overbook, onChange, on
         </div>
       </fieldset>
       {full && (
-        <div className="grid gap-1 rounded-xl bg-[var(--secondary-container)] p-3">
-          <p role="status" className="font-medium">Ce créneau est complet.</p>
+        <Notice tone="ochre">
+          <p>Ce créneau est complet.</p>
           <label className="flex min-h-11 items-center gap-2">
-            <input type="checkbox" checked={overbook} onChange={(event) => onOverbook(event.target.checked)} />
+            <input type="checkbox" className="size-5 accent-primary" checked={overbook} onChange={(event) => onOverbook(event.target.checked)} />
             Dépasser la capacité (gérant)
           </label>
-          {!overbook && <p className="text-sm">Cochez pour continuer</p>}
-        </div>
+          {!overbook && <p>Cochez pour continuer</p>}
+        </Notice>
       )}
     </div>
   );

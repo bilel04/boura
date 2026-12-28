@@ -1,3 +1,4 @@
+import type { Tone } from "@/components/ui/badge";
 import { formatPrice } from "@/lib/format";
 import type {
   DeliveryAlertPayload,
@@ -8,53 +9,53 @@ import type {
   Notification,
   OrderCancelledPayload,
 } from "@/types/notification";
-import { AlertTriangle, CheckCircle, MailWarning, Package, Truck, Wallet, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle, MailWarning, Package, Truck, Wallet, XCircle, type LucideIcon } from "lucide-react";
 
-const labels = {
+const labels: Record<Notification["type"], { title: string; Icon: LucideIcon; tone: Tone }> = {
   NEW_ORDER: {
     title: "Nouvelle commande",
     Icon: Package,
-    color: "text-primary",
+    tone: "blue",
   },
   ORDER_CANCELLED: {
     title: "Commande annulée",
     Icon: XCircle,
-    color: "text-destructive",
+    tone: "red",
   },
   DRAFT_ORDER_CONFIRMED: {
-    title: "Précommande confirmée",
+    title: "Pré-commande confirmée",
     Icon: CheckCircle,
-    color: "text-primary",
+    tone: "green",
   },
   PAYMENT_DECLARED: {
     title: "Mandat annoncé",
     Icon: Wallet,
-    color: "text-primary",
+    tone: "teal",
   },
   PAYMENT_OVERDUE: {
     title: "Paiement en retard",
     Icon: AlertTriangle,
-    color: "text-destructive",
+    tone: "ochre",
   },
   DELIVERY_FAILED: {
     title: "Livraison manquée",
     Icon: Truck,
-    color: "text-destructive",
+    tone: "red",
   },
   DELIVERY_REFUSED: {
     title: "Remise refusée",
     Icon: AlertTriangle,
-    color: "text-destructive",
+    tone: "red",
   },
   LOW_STOCK: {
     title: "Stock faible",
     Icon: AlertTriangle,
-    color: "text-tertiary",
+    tone: "ochre",
   },
   EMAIL_FAILED: {
     title: "E-mail non envoyé",
     Icon: MailWarning,
-    color: "text-destructive",
+    tone: "red",
   },
 };
 

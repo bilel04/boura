@@ -1,6 +1,8 @@
 "use client";
 
 import { QueryClientProvider } from "@tanstack/react-query";
+import { useEffect } from "react";
+import { fixNumberInputs } from "@/lib/number-inputs";
 import { queryClient } from "@/lib/query-client";
 import { SettingsNavigationProvider } from "./Settings/SettingsNavigation";
 import { Sidebar } from "./Sidebar/Sidebar";
@@ -40,6 +42,8 @@ function NotificationsLayerInner({ adminId }: { adminId: string }) {
 }
 
 export function Providers({ children }: { readonly children: React.ReactNode }) {
+  useEffect(fixNumberInputs, []);
+
   return (
     <QueryClientProvider client={queryClient}>
       <SettingsNavigationProvider>

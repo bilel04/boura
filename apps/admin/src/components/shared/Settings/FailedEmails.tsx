@@ -23,7 +23,7 @@ export function FailedEmails() {
         </p>
       )}
       {data && !data.length && !isError && (
-        <div className="space-y-1">
+        <div className="space-y-1 py-10 text-center">
           <p className="font-medium">Tous les e-mails sont partis</p>
           <p className="text-sm text-muted-foreground">Les envois abandonnés apparaîtront ici.</p>
         </div>
@@ -34,12 +34,16 @@ export function FailedEmails() {
           <ul className="divide-y">
             {data.map((job) => {
               const sending = retry.isPending && retry.variables === job.id;
+              // « Confirmation · n° C12 » : le type d'e-mail d'abord
+              const [kind, ...rest] = job.reference.split(" · ");
               return (
                 <li key={job.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                   <div className="min-w-0">
-                    <p className="break-words font-medium">{job.reference}</p>
+                    <p className="break-words">
+                      <span className="font-bold">{kind}</span>{rest.length > 0 && ` · ${rest.join(" · ")}`}
+                    </p>
                     <p className="break-words text-sm text-muted-foreground">
-                      {notificationTime(job.failedAt)} · {job.lastError}
+                      {notificationTime(job.failedAt)} · <span className="text-destructive">{job.lastError}</span>
                     </p>
                   </div>
                   <Button

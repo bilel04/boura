@@ -6,8 +6,6 @@ import {
   IsBoolean,
   IsIn,
 } from 'class-validator';
-import { UNIT } from './create-product.dto';
-import type { UnitType } from './create-product.dto';
 import { Transform } from 'class-transformer';
 import { MAX_PAGE_SIZE } from '../../bouquets/pagination';
 
@@ -54,8 +52,8 @@ export class QueryProductsDto {
   stockStatus?: 'low_stock' | 'out_of_stock';
 
   @IsOptional()
-  @IsIn(UNIT)
-  unit?: UnitType;
+  @IsString()
+  unit?: string;
 
   @IsOptional()
   @IsIn(['name', 'price', 'stock_quantity', 'created_at'], {
