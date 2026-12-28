@@ -724,7 +724,7 @@ try {
   const detailSections = [
     page.getByRole("region", { name: "Suivi de commande" }),
     page.getByRole("region", { name: "Paiements de la commande" }),
-    page.getByRole("region", { name: "Client et livraison" }),
+    page.getByRole("region", { name: "Client et retrait" }),
     page.getByRole("region", { name: "Articles" }),
   ];
   const [statusSection, , , itemsSection] = detailSections;
@@ -2039,6 +2039,7 @@ try {
   };
   await florist.route("**/fixture-api/**", route => {
     const { pathname } = new URL(route.request().url());
+    if (pathname.endsWith("/admin/workshop/days")) return route.fulfill({ json: [] });
     if (pathname.endsWith("/admin/workshop")) {
       if (serverDown) return route.fulfill({ status: 500, json: { message: "Erreur interne" } });
       return route.fulfill({ json: {
@@ -2240,7 +2241,8 @@ try {
   const account = manager.getByRole("dialog", { name: "Nouveau compte" });
   await account.getByLabel("Nom").fill("Nour Haddad");
   await account.getByLabel("E-mail de connexion").fill("nour@example.test");
-  await account.getByRole("combobox", { name: "Atelier", exact: true }).selectOption("HOUMT_SOUK");
+  await account.getByRole("combobox", { name: "Atelier", exact: true }).click();
+  await manager.getByRole("option", { name: "Houmt Souk" }).click();
   await account.getByLabel("Accès jusqu’au").fill("2030-01-31");
   await expect(account.getByRole("button", { name: "Copier" })).toBeDisabled();
   await account.getByRole("button", { name: "Proposer" }).click();
@@ -2645,7 +2647,7 @@ try {
     await expect(courier.getByText("Hors ligne", { exact: true })).toBeVisible();
     await expect(courier.getByRole("status").filter({ hasText: "En attente d’envoi : la remise de la n° 018" })).toBeVisible();
     await expect(first).toContainText("Remis à Sonia Jlassi");
-    await expect(courier.getByText("À remettre à la boutique")).toBeVisible();
+    await expect(courier.getByText("Espèces à remettre à la boutique")).toBeVisible();
     await capture(courier, "c7-hors-ligne.png", true);
     // La page rechargée garde la remise, et la renvoie avec le même identifiant
     await courier.reload();
@@ -2846,9 +2848,9 @@ try {
 
     // Caisse : l'écart s'explique, et un total périmé est refusé
     await boss.goto(origin + "/cash");
-    const handover = boss.getByRole("article", { name: "Remise de Karim" });
+    const handover = boss.getByRole("article", { name: "Espèces de Karim" });
     const counted = handover.getByLabel("Montant compté (TND)");
-    const record = handover.getByRole("button", { name: "Enregistrer la remise" });
+    const record = handover.getByRole("button", { name: "Confirmer la réception des espèces" });
     const journal = boss.getByRole("list", { name: "En caisse" });
     await expect(journal.getByRole("listitem").filter({ hasText: "45,000" })).toContainText("Saisi par Sana · Midoun");
     await expect(journal.getByRole("listitem").filter({ hasText: "10,000" })).toContainText("Midoun");
@@ -2866,19 +2868,19 @@ try {
     await handover.getByLabel("Note sur l’écart").fill("Billet manquant");
     await capture(boss, "c7-remise.png", true);
     await record.click();
-    const confirm = boss.getByRole("dialog", { name: "Enregistrer la remise ?" });
+    const confirm = boss.getByRole("dialog", { name: "Confirmer la réception ?" });
     await expect(confirm).toContainText("138,000");
-    await confirm.getByRole("button", { name: "Enregistrer" }).click();
+    await confirm.getByRole("button", { name: "Confirmer" }).click();
     await expect(handover.getByRole("alert").filter({ hasText: "Le total a changé" }).first()).toBeVisible();
     await expect(handover).toContainText("211,000");
     await counted.fill("211");
     await record.click();
-    await confirm.getByRole("button", { name: "Enregistrer" }).click();
+    await confirm.getByRole("button", { name: "Confirmer" }).click();
     await expect(counted).toHaveValue("");
     // Même montant, autres sommes : c'est une autre remise
     await counted.fill("211");
     await record.click();
-    await confirm.getByRole("button", { name: "Enregistrer" }).click();
+    await confirm.getByRole("button", { name: "Confirmer" }).click();
     await expect(boss.getByText("Tout est rentré")).toBeVisible();
     expect(handovers[1].requestId).not.toBe(handovers[2].requestId);
     handovers.pop();
