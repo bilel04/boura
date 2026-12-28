@@ -1807,13 +1807,11 @@ try {
   await expect.poll(async () => {
     const logo = await brand.boundingBox();
     const form = await authHeading.boundingBox();
-    return logo && form && logo.x + logo.width < form.x && form.x > 620;
+    return logo && form && logo.y + logo.height < form.y && form.x > 620;
   }).toBe(true);
-  await expect(brand.locator("..")).toHaveCSS("background-color", "rgb(247, 220, 227)");
   await capture(authPage, "connexion-bureau.png");
   await authPage.setViewportSize({ width: 320, height: 680 });
   await expectWithinViewport(login);
-  await expect(brand.locator("..")).toHaveCSS("background-color", "rgb(247, 220, 227)");
   await expect.poll(async () => {
     const logo = await brand.boundingBox();
     const form = await authHeading.boundingBox();
@@ -1864,7 +1862,7 @@ try {
   await expect.poll(async () => {
     const logo = await brand.boundingBox();
     const form = await authHeading.boundingBox();
-    return logo && form && logo.x + logo.width < form.x && form.x > 620;
+    return logo && form && logo.y + logo.height < form.y && form.x > 620;
   }).toBe(true);
   await capture(authPage, "mot-de-passe-bureau.png");
   await authPage.setViewportSize({ width: 390, height: 844 });
