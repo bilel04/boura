@@ -136,6 +136,7 @@ contrôleurs et DTO ──► openapi.json ──► schema.d.ts ──► admin
 2. Reprises après 1 min, 5 min, 15 min, 1 h, puis 4 h ; ensuite `FAILED`. Une tâche dont l'exécutant s'est arrêté est reprise quand `locked_until` expire.
 3. Une tâche peut donc s'exécuter deux fois. Transmettre son `id` à Resend comme clé d'idempotence, pour qu'un e-mail ne parte qu'une fois.
 4. Y passer les quatre envois de l'API : confirmation de commande, message de contact, accusé de réception, lien d'export RGPD. L'e-mail du compte admin créé par `seed` reste direct : la commande doit échouer tout de suite.
+   *Précision du 28 décembre 2026 :* cette table est un outbox transactionnel, et l'exécutant reste dans l'API. Garanties, calculs et exception de l'e-mail d'accès : [spec-emails.md](spec-emails.md) § 4.
 5. Le lien d'export est créé **au moment de l'envoi** : il expire en 30 minutes, et un jeton ne se stocke pas.
 6. Alertes de l'admin : écrire la ligne `notifications` dans la transaction, et ne diffuser en temps réel qu'après son succès. Si la diffusion se perd, l'alerte reste dans la liste.
 7. Un échec définitif crée une alerte « E-mail non envoyé ». Réglages affiche les tâches en échec, avec « Relancer ».
