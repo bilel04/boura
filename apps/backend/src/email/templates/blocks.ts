@@ -268,6 +268,12 @@ export function stepTracker(delivery: boolean, current: Step['key']): string {
   );
 }
 
+/** Une précision discrète sous le bouton. */
+export const note = (content: string) => sheetRow(
+  `<p class="mu" style="${BODY};font-size:13px;line-height:1.55;color:#5c6a66;text-align:center;margin-top:-8px;">${esc(content)}</p>`,
+  '0px 32px 28px',
+);
+
 export const closingLine = (content: string) => sheetRow(
   text(esc(content), 'text-align:center;margin-top:-8px;', 15),
   '0px 32px 28px',

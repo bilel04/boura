@@ -81,7 +81,7 @@ export class GdprService implements OnModuleInit {
 
     const expiresAt = new Date((issuedAt + EXPORT_TOKEN_TTL_MINUTES * 60) * 1000);
     await this.emailService.sendDataExportLink(
-      email, exportUrl, expiresAt, emailBrand(this.configService, await this.shopInfo.get()), id,
+      email, exportUrl, expiresAt, new Date(issuedAt * 1000), emailBrand(this.configService, await this.shopInfo.get()), id,
     );
   }
 

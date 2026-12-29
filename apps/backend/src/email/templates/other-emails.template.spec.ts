@@ -35,7 +35,7 @@ const all = () => ({
   rappel: paymentRequestHtml(reminder),
   contact: contactEmailHtml(contact, at, brand),
   accuse: contactConfirmationHtml(contact, at, brand),
-  export: dataExportHtml('https://boura.tn/export#token=abc', at, brand),
+  export: dataExportHtml('https://boura.tn/export#token=abc', at, at, brand),
 });
 
 describe('les autres e-mails sur le socle', () => {
@@ -57,6 +57,15 @@ describe('les autres e-mails sur le socle', () => {
     expect(confirmed).toContain('etape-recue-faite.png');
     expect(confirmed).toContain('etape-confirmee-active.png');
     expect(enRoute).toContain('Étape 4 sur 5');
+  });
+
+  it('datent l’expiration du lien d’export', () => {
+    const url = 'https://boura.tn/export';
+    expect(dataExportHtml(url, at, at, brand)).toContain('Aujourd’hui, heure de Tunis');
+    // Émis avant minuit à Tunis, expiré après : le jour se dit
+    const html = dataExportHtml(url, new Date('2026-12-25T23:10:00Z'), new Date('2026-12-25T22:40:00Z'), brand);
+    expect(html).toContain('0 h 10');
+    expect(html).toContain('Samedi 26 décembre, heure de Tunis');
   });
 
   it('n’ont pas de frise après une annulation', () => {

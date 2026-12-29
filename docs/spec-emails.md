@@ -18,7 +18,7 @@
 
 | Sujet | Raison |
 |---|---|
-| Maquettes des autres e-mails (rappel, mandat refusé, confirmation, en route, remise, annulation, remboursement, contact, export) | Contact, nouveau créneau, en route, livraison et annulation suivent leurs maquettes depuis le 29 décembre 2026. Rappel, mandat refusé, confirmation, remboursement et export n’en ont pas |
+| Maquettes des autres e-mails (rappel, mandat refusé, confirmation, en route, remise, annulation, remboursement, contact, export) | Contact, nouveau créneau, en route, livraison, annulation et export suivent leurs maquettes depuis le 29 décembre 2026. Rappel, mandat refusé, confirmation et remboursement n’en ont pas |
 | Messages WhatsApp | Phrases inchangées, avec la ligne IBAN en plus |
 | Paiement par carte, BIC | Écartés |
 | Lettre d'information | Lot 4 (V7) |

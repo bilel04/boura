@@ -151,13 +151,13 @@ export class EmailService {
     this.logger.log(`✅ Contact confirmation sent to ${dto.email}`);
   }
 
-  async sendDataExportLink(email: string, exportUrl: string, expiresAt: Date, brand: Brand, jobId: string): Promise<void> {
+  async sendDataExportLink(email: string, exportUrl: string, expiresAt: Date, issuedAt: Date, brand: Brand, jobId: string): Promise<void> {
     await this.deliver({
       from: `${this.fromName} <${this.fromEmail}>`,
       to: email,
       subject: 'Téléchargez vos données personnelles',
-      html: dataExportHtml(exportUrl, expiresAt, brand),
-      text: dataExportText(exportUrl, expiresAt),
+      html: dataExportHtml(exportUrl, expiresAt, issuedAt, brand),
+      text: dataExportText(exportUrl, expiresAt, issuedAt),
     }, jobId);
     this.logger.log(`✅ Data export link sent to ${email}`);
   }
