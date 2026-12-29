@@ -21,6 +21,8 @@ export class CreateUserDto {
   @Matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[\W_]).+$/, {
     message: 'Le mot de passe doit contenir au moins une majuscule, une minuscule, un chiffre et un caractère spécial',
   })
+  // Envoyé par e-mail : ces caractères s'y liraient « &amp; » ou « &lt; »
+  @Matches(/^[^&<>"]*$/, { message: 'Le mot de passe provisoire ne peut pas contenir & < > "' })
   password!: string;
 
   @IsString()

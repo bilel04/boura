@@ -3,21 +3,26 @@ import {
   NotFoundException,
   ConflictException,
   ForbiddenException,
+  Logger,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import * as bcryptjs from 'bcryptjs';
 import { SessionsService } from '../auth/sessions.service';
-import { Role, User } from './entities/user.entity';
+import { EmailService } from '../email/email.service';
+import { accessOpen, Role, User } from './entities/user.entity';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 
 @Injectable()
 export class UsersService {
+  private readonly logger = new Logger(UsersService.name);
+
   constructor(
     @InjectRepository(User)
     private usersRepository: Repository<User>,
     private readonly sessions: SessionsService,
+    private readonly emails: EmailService,
   ) {}
 
   async findAll(): Promise<User[]> {
@@ -64,7 +69,7 @@ export class UsersService {
     return user;
   }
 
-  async create(createUserDto: CreateUserDto): Promise<User> {
+  async create(createUserDto: CreateUserDto): Promise<User & { accessEmailSent: boolean }> {
     const { email, password, name, role, isActive, shop, accessEndsOn } = createUserDto;
 
     // Vérifier si email existe déjà
@@ -95,7 +100,21 @@ export class UsersService {
     const savedUser = await this.usersRepository.save(user);
 
     // Relu : seule une entité chargée masque l'empreinte du mot de passe
-    return this.findOne(savedUser.id);
+    const created = await this.findOne(savedUser.id);
+    return Object.assign(created, { accessEmailSent: await this.sendAccess(created, password) });
+  }
+
+  /** Le compte existe déjà : un e-mail perdu se remplace de vive voix, il n'annule rien. */
+  private async sendAccess(user: User, password: string): Promise<boolean> {
+    if (!accessOpen(user)) return false;
+    try {
+      await this.emails.sendNewMember(user, password);
+      return true;
+    } catch (error) {
+      // Jamais le message : il peut reprendre le mot de passe
+      this.logger.error(`E-mail d'accès non envoyé, compte ${user.id} : ${(error as Error).name}`);
+      return false;
+    }
   }
 
   async update(id: string, updateUserDto: UpdateUserDto, actorId: string): Promise<User> {

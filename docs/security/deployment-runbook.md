@@ -84,7 +84,7 @@ Après la livraison de `RestrictMigrationsJournal`, lancer aussi [`verify-journa
 | `TRACKING_TOKEN_ENCRYPT` | `true` |
 | `JWT_SECRET`, `INTERNAL_API_SECRET` | étape 3 (le second aussi dans le site client) |
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | projet de l'étape 4 |
-| `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `ADMIN_EMAIL` | |
+| `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `ADMIN_EMAIL` | Le template `boura-nouveau-membre` ([EM4](../spec-emails.md)) doit être publié dans le même compte Resend que la clé |
 | `FRONTEND_CLIENT_URL`, `FRONTEND_ADMIN_URL`, `TRUST_PROXY_HOPS` | [mise en ligne](../mise-en-ligne.md#2-variables) |
 | `ORDERING_ENABLED` | `false` |
 

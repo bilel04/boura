@@ -153,8 +153,10 @@ postgres('Paiement d’avance sur PostgreSQL', () => {
     expect(created.status).toBe(OrderStatus.AWAITING_PAYMENT);
     expect(created.paymentDueAt!.getTime()).toBeGreaterThan(Date.now() + 47 * HOUR);
     await runDue();
-    expect(sent.map((mail) => mail.method)).toEqual(['sendPaymentRequest']);
-    expect(sent[0].args[0]).toMatchObject({ kind: 'INSTRUCTIONS', amountDue: 10, choice: 'SHOP' });
+    expect(sent.map((mail) => mail.method)).toEqual(['sendOrderReceived']);
+    expect(sent[0].args[0]).toMatchObject({
+      amounts: { due: 10 }, payment: { method: 'SHOP', shop: 'Boura Midoun', dueAt: created.paymentDueAt },
+    });
 
     await order(PaymentChoice.SHOP);
     await expect(order(PaymentChoice.CASH)).rejects.toThrow('complet');
@@ -244,6 +246,19 @@ postgres('Paiement d’avance sur PostgreSQL', () => {
     await db.query(`DELETE FROM settings WHERE key = 'payment.rib'`);
     await expect(order(PaymentChoice.BANK_TRANSFER)).rejects.toThrow('virement');
     await db.query(`INSERT INTO settings (key, value) VALUES ('payment.rib', '00 111')`);
+  });
+
+  it('donne l’IBAN avec le virement, et le retire quand il est vide', async () => {
+    const created = await order(PaymentChoice.BANK_TRANSFER);
+    const info = () => transfers.paymentInfo(created.orderNumber, created.verificationToken);
+    await db.query(`INSERT INTO settings (key, value) VALUES ('payment.iban', 'TN59 0000')`);
+    await runDue();
+    expect(await info()).toMatchObject({ rib: '00 111', iban: 'TN59 0000' });
+    expect(sent[0].args[0]).toMatchObject({ payment: { method: 'BANK_TRANSFER', rib: '00 111', iban: 'TN59 0000' } });
+
+    await db.query(`DELETE FROM settings WHERE key = 'payment.iban'`);
+    expect(await info()).toMatchObject({ rib: '00 111' });
+    expect(await info()).not.toHaveProperty('iban');
   });
 
   it('ne laisse sortir la référence ni dans le suivi, ni dans les e-mails, alertes ou travaux', async () => {

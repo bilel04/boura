@@ -7,6 +7,7 @@ import { SettingsCard } from "./SettingsCard";
 const FIELDS = [
   { key: "beneficiary", label: "Bénéficiaire", max: 100, help: "Nom à qui envoyer un mandat ou un virement." },
   { key: "rib", label: "RIB", max: 60, help: "Sans bénéficiaire, ni virement ni mandat ne sont proposés. Sans RIB, pas de virement." },
+  { key: "iban", label: "IBAN", max: 60, help: "Facultatif, pour un virement depuis l’étranger." },
 ] as const;
 
 export function PaymentDetailsFields({ details, draft, failed, onRetry, onChange }: {

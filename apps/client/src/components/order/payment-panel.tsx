@@ -122,6 +122,7 @@ export function PaymentPanel({ orderNumber, token, info, paid, total, shopAddres
           {info.choice === "SHOP" && <p className="whitespace-pre-line">Passez payer à la boutique avec votre numéro de commande :{"\n"}{shopAddress}</p>}
           {info.beneficiary && <Account label="Bénéficiaire" value={info.beneficiary} />}
           {info.rib && <Account label="RIB" value={info.rib} />}
+          {info.iban && <Account label="IBAN" value={info.iban} />}
           {info.choice === "BANK_TRANSFER" && <p className="text-sm">Indiquez {orderNumber} en libellé du virement.</p>}
         </>
       )}

@@ -339,6 +339,8 @@ Un écran que la fleuriste garde ouvert, sur tablette.
 4. La page de suivi affiche l'étape, le créneau, le paiement attendu et la remise. Son lien reste valable 90 jours après la livraison.
 5. Le jeton de suivi passe dans le fragment de l'adresse (`#token=`), comme pour l'export RGPD : il n'arrive plus dans les journaux de l'hébergeur.
 
+*Suite :* le nouveau rendu de « Commande reçue » et l'IBAN sont décrits dans [spec-emails.md](spec-emails.md).
+
 **Acceptation**
 - Aucun message ne dit « confirmée » avant la validation de la boutique.
 - Aucun message n'est adressé au destinataire d'un cadeau.

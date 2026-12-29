@@ -4,6 +4,8 @@ import { IsBoolean, IsOptional, IsString, MaxLength, IsUUID, Matches } from 'cla
 export class PaymentDetailsDto {
   beneficiary!: string;
   rib!: string;
+  /** Facultatif : pour un virement depuis l'étranger. */
+  iban!: string;
 
   /** Proposer le mandat : à activer seulement avec l'accord des agences. */
   mandate!: boolean;
@@ -19,6 +21,11 @@ export class UpdatePaymentDetailsDto {
   @IsString()
   @MaxLength(60)
   rib?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  iban?: string | null;
 
   @IsOptional()
   @IsBoolean()

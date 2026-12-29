@@ -9,6 +9,11 @@ import { orderConfirmationHtml, orderConfirmationText } from './templates/order-
 import { dataExportHtml, dataExportText } from './templates/data-export.template';
 import { PAYMENT_SUBJECTS, PaymentRequestPayload, paymentRequestHtml, paymentRequestText } from './templates/payment-request.template';
 import { OrderMessagePayload, orderMessageHtml, orderMessageText } from './templates/order-message.template';
+import {
+  OrderReceivedPayload, orderReceivedHtml, orderReceivedSubject, orderReceivedText,
+} from './templates/order-received.template';
+import { NEW_MEMBER_TEMPLATE, NewMember, newMemberVariables } from './templates/new-member';
+import { primaryOrigin } from '../common/origins';
 import { DeliveryType } from 'src/orders/entities/order.entity';
 
 export interface OrderConfirmationPayload {
@@ -26,6 +31,9 @@ export interface OrderConfirmationPayload {
   deliveryTime?: string;
   secureUrl: string;
 }
+
+/** Un envoi direct fait attendre l'écran, qui abandonne à 10 s : il doit répondre avant. */
+export const DIRECT_SEND_TIMEOUT_MS = 5_000;
 
 @Injectable()
 export class EmailService {
@@ -56,8 +64,50 @@ export class EmailService {
     // Resend signale un refus (clé invalide, domaine non vérifié) dans sa réponse, sans lever
     const response = await this.resend.emails.send(email, { idempotencyKey: `${jobId}/${content}` });
     if (response?.error) {
-      throw new Error(`${response.error.name}: ${response.error.message}`);
+      const error = new Error(`${response.error.name}: ${response.error.message}`);
+      error.name = response.error.name;
+      throw error;
     }
+  }
+
+  /**
+   * Envoi direct, hors de la file : le mot de passe ne doit pas être enregistré.
+   * Le message d'une erreur peut le contenir ; seul `error.name` va au journal.
+   */
+  async sendNewMember(user: NewMember, password: string): Promise<void> {
+    const loginUrl = `${primaryOrigin(this.configService.get<string>('FRONTEND_ADMIN_URL'))}/login`;
+    let timer: NodeJS.Timeout | undefined;
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        const error = new Error('Délai dépassé');
+        error.name = 'timeout';
+        reject(error);
+      }, DIRECT_SEND_TIMEOUT_MS);
+    });
+    try {
+      await Promise.race([
+        this.deliver({
+          from: `${this.fromName} <${this.fromEmail}>`,
+          to: user.email,
+          template: { id: NEW_MEMBER_TEMPLATE, variables: newMemberVariables(user, password, loginUrl) },
+        }, `new-member/${user.id}`),
+        timeout,
+      ]);
+    } finally {
+      clearTimeout(timer);
+    }
+    this.logger.log(`✅ Access email sent for account ${user.id}`);
+  }
+
+  async sendOrderReceived(payload: OrderReceivedPayload, jobId: string): Promise<void> {
+    await this.deliver({
+      from: `${this.fromName} <${this.fromEmail}>`,
+      to: payload.customerEmail,
+      subject: orderReceivedSubject(payload),
+      html: orderReceivedHtml(payload),
+      text: orderReceivedText(payload),
+    }, jobId);
+    this.logger.log(`✅ Order received email sent for ${payload.orderNumber}`);
   }
 
   async sendContactEmail(dto: ContactDto, receivedAt: Date, jobId: string): Promise<void> {

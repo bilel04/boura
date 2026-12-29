@@ -6,6 +6,7 @@ import { EmailService } from '../email/email.service';
 import { JobRegistry } from '../jobs/job-registry';
 import { JobHandler, JobPayloads, JobType } from '../jobs/job.types';
 import { PaymentDetailsService } from '../payments/payment-details.service';
+import { ShopInfoService } from '../shop-info/shop-info.service';
 import type { OrderMessagesDto } from './dto/order-messages.dto';
 import { OrderRefund } from './entities/order-refund.entity';
 import { Order, OrderStatus } from './entities/order.entity';
@@ -13,6 +14,7 @@ import {
   awaitsPayment, MESSAGE_TITLES, MessageFacts, messageLines, MessageKind, missingPayTo,
 } from './order-messages';
 import { appointmentRef } from './order-notice';
+import { orderReceivedPayload } from './order-received';
 import { trackingUrl } from './tracking-url';
 
 const CLOSED = [OrderStatus.DELIVERED, OrderStatus.CANCELLED];
@@ -29,6 +31,7 @@ export class OrderMessageJob implements JobHandler<JobType.ORDER_MESSAGE>, OnMod
     private readonly emailService: EmailService,
     private readonly details: PaymentDetailsService,
     private readonly configService: ConfigService,
+    private readonly shopInfo: ShopInfoService,
   ) {}
 
   onModuleInit(): void {
@@ -50,6 +53,12 @@ export class OrderMessageJob implements JobHandler<JobType.ORDER_MESSAGE>, OnMod
       MOVED: !CLOSED.includes(order.status) && appointmentRef(order) === ref,
     };
     if (!stillTrue[kind]) return;
+    if (kind === 'RECEIVED') {
+      await this.emailService.sendOrderReceived(orderReceivedPayload(order, {
+        config: this.configService, shopInfo: await this.shopInfo.get(),
+      }), id);
+      return;
+    }
     await this.emailService.sendOrderMessage({
       customerEmail: order.customerEmail,
       customerName: order.customerName,

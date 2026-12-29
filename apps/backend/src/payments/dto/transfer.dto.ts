@@ -82,6 +82,7 @@ export class OrderPaymentInfoDto {
   amountDue!: number;
   beneficiary?: string;
   rib?: string;
+  iban?: string;
 
   @ApiProperty({ enum: TransferStatus, enumName: 'TransferStatus', required: false })
   transferStatus?: TransferStatus;

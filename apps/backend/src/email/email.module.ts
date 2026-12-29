@@ -4,12 +4,12 @@ import { EmailsPublicController } from './email.controller';
 import { EmailEntity } from './entities/email.entity';
 import { JobsModule } from '../jobs/jobs.module';
 import { ContactService } from './contact.service';
-import { EmailService } from './email.service';
+import { EmailSenderModule } from './email-sender.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([EmailEntity]), JobsModule],
+  imports: [TypeOrmModule.forFeature([EmailEntity]), JobsModule, EmailSenderModule],
   controllers: [EmailsPublicController],
-  providers: [EmailService, ContactService],
-  exports: [EmailService],
+  providers: [ContactService],
+  exports: [EmailSenderModule],
 })
 export class EmailsModule {}
