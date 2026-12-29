@@ -3,9 +3,8 @@ import {
   orderSteps, paidLabel, paymentBlock, PaymentIcon, progress, sentence, separator,
 } from './blocks';
 import { esc } from './esc';
-import { dayParts, money } from './format';
+import { dayParts, money, paymentDeadline } from './format';
 import { Contact, footerText, layout } from './layout';
-import { paymentDeadline } from './payment-request.template';
 
 /** Comment l'argent est attendu. `HANDOVER` : à la remise ; `cash` seulement si le client l'a dit. */
 export type ReceivedPayment =
@@ -78,7 +77,7 @@ interface PaymentContent {
   lines: string[];
 }
 
-function paymentContent(payment: ReceivedPayment, orderNumber: string): PaymentContent {
+export function paymentContent(payment: ReceivedPayment, orderNumber: string): PaymentContent {
   switch (payment.method) {
     case 'HANDOVER': {
       const how = payment.cash ? 'À régler en espèces au moment de la remise.' : 'À régler au moment de la remise.';
@@ -154,7 +153,7 @@ function paymentContent(payment: ReceivedPayment, orderNumber: string): PaymentC
 }
 
 /** Libellé et valeur du créneau et du lieu, en texte simple (les adresses gardent leurs lignes). */
-function details(p: OrderReceivedPayload): [string, string][] {
+export function details(p: Pick<OrderReceivedPayload, 'handover' | 'recipientName' | 'slot'>): [string, string][] {
   const { handover, recipientName } = p;
   const place: [string, string] = handover.mode === 'delivery'
     ? ['Adresse', [handover.address, handover.zone].filter(Boolean).join('\n')]
@@ -167,7 +166,7 @@ function details(p: OrderReceivedPayload): [string, string][] {
   return rows.filter(([, content]) => content.trim());
 }
 
-const heading = (p: OrderReceivedPayload) => (p.handover.mode === 'delivery' ? 'Livraison' : 'Retrait en boutique');
+export const heading = (p: Pick<OrderReceivedPayload, 'handover'>) => (p.handover.mode === 'delivery' ? 'Livraison' : 'Retrait en boutique');
 
 export function orderReceivedHtml(p: OrderReceivedPayload): string {
   const amount = due(p);
@@ -197,7 +196,7 @@ export function orderReceivedHtml(p: OrderReceivedPayload): string {
   });
 }
 
-function basketText({ items, amounts }: OrderReceivedPayload): string[] {
+export function basketText({ items, amounts }: Pick<OrderReceivedPayload, 'items' | 'amounts'>): string[] {
   if (!amounts) return [];
   return [
     'VOTRE COMMANDE',

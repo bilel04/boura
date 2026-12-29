@@ -16,6 +16,7 @@ import { ConfigService } from '@nestjs/config';
 import { OrderConfirmationJob } from './order-confirmation.job';
 import { orderReceivedText, type OrderReceivedPayload } from '../email/templates/order-received.template';
 import { ShopInfoService } from '../shop-info/shop-info.service';
+import { SHOP_INFO_DEFAULTS } from '../shop-info/shop-info.definitions';
 import { OrderMessageJob } from './order-message.job';
 import { MoneyTransfer, TransferService, TransferStatus } from '../payments/entities/money-transfer.entity';
 import { Job } from '../jobs/entities/job.entity';
@@ -514,6 +515,7 @@ postgres('Confirmation sur PostgreSQL', () => {
     new OrderConfirmationJob(
       db.getRepository(Order), { sendOrderConfirmation } as unknown as EmailService,
       new ConfigService({ FRONTEND_CLIENT_URL: 'https://boura.tn' }), registry,
+      { get: () => Promise.resolve(SHOP_INFO_DEFAULTS) } as unknown as ShopInfoService,
     ).onModuleInit();
     const send = (job: Job) => registry.get(JobType.ORDER_CONFIRMATION)!.run(
       job.payload as never, { id: job.id, queuedAt: job.createdAt },
@@ -545,7 +547,9 @@ postgres('Confirmation sur PostgreSQL', () => {
     await send(await queuedFor(order));
 
     expect(sendOrderConfirmation).toHaveBeenCalledWith(
-      expect.objectContaining({ itemsAmount: product.price, discountAmount: 1, finalAmount: product.price - 1 }),
+      expect.objectContaining({
+        amounts: expect.objectContaining({ subtotal: product.price, discount: 1, total: product.price - 1 }),
+      }),
       expect.any(String),
     );
   });
@@ -771,9 +775,8 @@ postgres('Confirmation sur PostgreSQL', () => {
     expect(sendOrderConfirmation).toHaveBeenCalledWith(
       expect.objectContaining({
         orderNumber: order.orderNumber,
-        finalAmount: product.price,
-        discountAmount: 0,
-        items: [expect.objectContaining({ bouquetName: 'Composition', subtotal: product.price })],
+        amounts: expect.objectContaining({ total: product.price, discount: 0 }),
+        items: [expect.objectContaining({ name: 'Composition', subtotal: product.price })],
         secureUrl: `https://boura.tn/order-confirmation/${order.orderNumber}#token=${order.verificationToken}`,
       }),
       job.id,

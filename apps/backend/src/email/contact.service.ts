@@ -6,6 +6,9 @@ import { JobRegistry } from '../jobs/job-registry';
 import { JobType } from '../jobs/job.types';
 import { ContactDto } from './dto/contact.dto';
 import { EmailService } from './email.service';
+import { emailBrand } from './templates/brand';
+import { ConfigService } from '@nestjs/config';
+import { ShopInfoService } from '../shop-info/shop-info.service';
 import { EmailEntity } from './entities/email.entity';
 
 /** Messages du formulaire de contact : enregistrés d'abord, envoyés par la file. */
@@ -17,20 +20,26 @@ export class ContactService implements OnModuleInit {
     private readonly dataSource: DataSource,
     private readonly emailService: EmailService,
     private readonly jobRegistry: JobRegistry,
+    private readonly configService: ConfigService,
+    private readonly shopInfo: ShopInfoService,
   ) {}
+
+  private async brand() {
+    return emailBrand(this.configService, await this.shopInfo.get());
+  }
 
   onModuleInit(): void {
     this.jobRegistry.register(JobType.CONTACT_MESSAGE, {
       run: async ({ emailId }, { id, queuedAt }) => {
         const message = await this.find(emailId);
-        if (message) await this.emailService.sendContactEmail(message, queuedAt, id);
+        if (message) await this.emailService.sendContactEmail(message, queuedAt, await this.brand(), id);
       },
       describe: ({ emailId }) => this.describe('Message de contact', emailId),
     });
     this.jobRegistry.register(JobType.CONTACT_ACKNOWLEDGEMENT, {
       run: async ({ emailId }, { id, queuedAt }) => {
         const message = await this.find(emailId);
-        if (message) await this.emailService.sendContactConfirmation(message, queuedAt, id);
+        if (message) await this.emailService.sendContactConfirmation(message, queuedAt, await this.brand(), id);
       },
       describe: ({ emailId }) => this.describe('Accusé de réception', emailId),
     });

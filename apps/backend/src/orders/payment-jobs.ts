@@ -9,13 +9,12 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { MoneyTransfer, TransferStatus } from '../payments/entities/money-transfer.entity';
 import { PaymentDetailsService } from '../payments/payment-details.service';
 import { ShopInfoService } from '../shop-info/shop-info.service';
-import { Order, OrderStatus, PaymentChoice } from './entities/order.entity';
+import { Order, OrderStatus } from './entities/order.entity';
 import { PaymentStatus } from './enums/payment-status.enum';
 import { createStatusEvent } from './status-history';
 import { missingPayTo } from './order-messages';
 import { announce } from './order-notice';
 import { orderReceivedPayload } from './order-received';
-import { trackingUrl } from './tracking-url';
 
 /** Le travail ne vaut que pour l'échéance qui l'a fait naître. */
 const stillDue = (order: Order | null, dueAt: string): order is Order =>
@@ -46,31 +45,25 @@ export class PaymentRequestJob implements JobHandler<JobType.PAYMENT_REQUEST>, O
       if (declared || order.paidAmount > 0) return;
     }
     const payTo = await this.details.get();
-    const { beneficiary, rib, iban } = payTo;
+    const { beneficiary, rib } = payTo;
     // Des consignes sans bénéficiaire ne partent pas : l'envoi échoue et l'admin est alerté
     const missing = missingPayTo(order, { beneficiary, rib });
     if (missing) throw new Error(missing);
+    const received = orderReceivedPayload(order, {
+      config: this.configService, shopInfo: await this.shopInfo.get(), payTo,
+    });
     if (kind === 'INSTRUCTIONS') {
-      await this.emailService.sendOrderReceived(orderReceivedPayload(order, {
-        config: this.configService, shopInfo: await this.shopInfo.get(), payTo,
-      }), id);
+      await this.emailService.sendOrderReceived(received, id);
       return;
     }
+    const { customerEmail, customerName, orderNumber, payment, secureUrl, imagesUrl, contact } = received;
+    // Une commande en attente de paiement a toujours une consigne d'avance
+    if (payment.method === 'HANDOVER') return;
     await this.emailService.sendPaymentRequest({
-      kind,
-      customerEmail: order.customerEmail,
-      customerName: order.customerName,
-      orderNumber: order.orderNumber,
-      choice: order.paymentChoice ?? PaymentChoice.SHOP,
+      kind, customerEmail, customerName, orderNumber, payment, secureUrl, imagesUrl, contact,
       amountDue: Math.max(0, order.finalAmount - order.paidAmount),
-      dueAt: new Date(dueAt),
-      beneficiary,
-      rib,
-      iban,
-      secureUrl: trackingUrl(this.configService, order),
     }, id);
   }
-
   async describe({ orderId }: JobPayloads[JobType.PAYMENT_REQUEST]): Promise<string> {
     const order = await this.dataSource.manager.findOne(Order, {
       where: { id: orderId }, select: { id: true, orderNumber: true }, loadEagerRelations: false,

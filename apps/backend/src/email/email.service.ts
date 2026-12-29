@@ -5,7 +5,7 @@ import { Resend } from 'resend';
 import { ContactDto } from './dto/contact.dto';
 import { contactEmailHtml, contactEmailText } from './templates/contact-email.template';
 import { contactConfirmationHtml, contactConfirmationText } from './templates/contact-confirmation.template';
-import { orderConfirmationHtml, orderConfirmationText } from './templates/order-confirmation.template';
+import { OrderConfirmationPayload, orderConfirmationHtml, orderConfirmationText } from './templates/order-confirmation.template';
 import { dataExportHtml, dataExportText } from './templates/data-export.template';
 import { PAYMENT_SUBJECTS, PaymentRequestPayload, paymentRequestHtml, paymentRequestText } from './templates/payment-request.template';
 import { OrderMessagePayload, orderMessageHtml, orderMessageText } from './templates/order-message.template';
@@ -14,23 +14,7 @@ import {
 } from './templates/order-received.template';
 import { NEW_MEMBER_TEMPLATE, NewMember, newMemberVariables } from './templates/new-member';
 import { primaryOrigin } from '../common/origins';
-import { DeliveryType } from 'src/orders/entities/order.entity';
-
-export interface OrderConfirmationPayload {
-  customerEmail: string;
-  customerName: string;
-  orderNumber: string;
-  items: { bouquetName: string; quantity: number; unitPrice: number; subtotal: number }[];
-  itemsAmount: number;
-  deliveryPrice: number;
-  discountAmount: number;
-  finalAmount: number;
-  deliveryType: DeliveryType;
-  deliveryAddress?: string;
-  deliveryDate: Date;
-  deliveryTime?: string;
-  secureUrl: string;
-}
+import type { Brand } from './templates/brand';
 
 /** Un envoi direct fait attendre l'écran, qui abandonne à 10 s : il doit répondre avant. */
 export const DIRECT_SEND_TIMEOUT_MS = 5_000;
@@ -110,14 +94,14 @@ export class EmailService {
     this.logger.log(`✅ Order received email sent for ${payload.orderNumber}`);
   }
 
-  async sendContactEmail(dto: ContactDto, receivedAt: Date, jobId: string): Promise<void> {
+  async sendContactEmail(dto: ContactDto, receivedAt: Date, brand: Brand, jobId: string): Promise<void> {
     const adminEmail = this.configService.get<string>('ADMIN_EMAIL');
     await this.deliver({
       from: `${this.fromName} <${this.fromEmail}>`,
       to: adminEmail ?? '',
       replyTo: dto.email,
       subject: `[Contact] ${dto.subject}`,
-      html: contactEmailHtml(dto, receivedAt),
+      html: contactEmailHtml(dto, receivedAt, brand),
       text: contactEmailText(dto, receivedAt),
     }, jobId);
     this.logger.log(`✅ Contact email sent to ${adminEmail} from ${dto.name} (${dto.email})`);
@@ -156,23 +140,23 @@ export class EmailService {
     this.logger.log(`✅ Order message « ${payload.title} » sent for ${payload.orderNumber}`);
   }
 
-  async sendContactConfirmation(dto: ContactDto, receivedAt: Date, jobId: string): Promise<void> {
+  async sendContactConfirmation(dto: ContactDto, receivedAt: Date, brand: Brand, jobId: string): Promise<void> {
     await this.deliver({
       from: `${this.fromName} <${this.fromEmail}>`,
       to: dto.email,
       subject: 'Nous avons bien reçu votre message',
-      html: contactConfirmationHtml(dto, receivedAt),
-      text: contactConfirmationText(dto, receivedAt),
+      html: contactConfirmationHtml(dto, receivedAt, brand),
+      text: contactConfirmationText(dto, receivedAt, brand),
     }, jobId);
     this.logger.log(`✅ Contact confirmation sent to ${dto.email}`);
   }
 
-  async sendDataExportLink(email: string, exportUrl: string, expiresAt: Date, jobId: string): Promise<void> {
+  async sendDataExportLink(email: string, exportUrl: string, expiresAt: Date, brand: Brand, jobId: string): Promise<void> {
     await this.deliver({
       from: `${this.fromName} <${this.fromEmail}>`,
       to: email,
       subject: 'Téléchargez vos données personnelles',
-      html: dataExportHtml(exportUrl, expiresAt),
+      html: dataExportHtml(exportUrl, expiresAt, brand),
       text: dataExportText(exportUrl, expiresAt),
     }, jobId);
     this.logger.log(`✅ Data export link sent to ${email}`);

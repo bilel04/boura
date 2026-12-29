@@ -1,10 +1,10 @@
+import { emailBrand } from '../email/templates/brand';
 import { ConfigService } from '@nestjs/config';
-import { primaryOrigin } from '../common/origins';
 import { Shop, SHOP_NAMES } from '../common/shop';
 import { slotLabel } from '../email/templates/format';
 import type { OrderReceivedPayload, ReceivedPayment } from '../email/templates/order-received.template';
 import type { PaymentDetailsDto } from '../payments/dto/payment-details.dto';
-import { SHOP_INFO_DEFAULTS, ShopInfo } from '../shop-info/shop-info.definitions';
+import type { ShopInfo } from '../shop-info/shop-info.definitions';
 import { DeliveryType, Order, OrderStatus, PaymentChoice } from './entities/order.entity';
 import type { OrderItem } from './entities/order-item.entity';
 import { trackingUrl } from './tracking-url';
@@ -95,11 +95,6 @@ export function orderReceivedPayload(order: Order, context: {
       : { mode: 'pickup', ...shop },
     recipientName: order.recipientName ?? null,
     payment: payment(order, shop, payTo),
-    imagesUrl: `${primaryOrigin(config.get<string>('FRONTEND_CLIENT_URL'))}/email`,
-    secureUrl: trackingUrl(config, order),
-    contact: {
-      phone: shopInfo.phone || SHOP_INFO_DEFAULTS.phone,
-      email: shopInfo.email || SHOP_INFO_DEFAULTS.email,
-    },
-  };
+    ...emailBrand(config, shopInfo),
+    secureUrl: trackingUrl(config, order),  };
 }

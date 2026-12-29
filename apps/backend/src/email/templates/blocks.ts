@@ -21,11 +21,10 @@ const value = (content: string, extra = '', size = 16) =>
 /** Une valeur saisie sur plusieurs lignes, comme une adresse. */
 export const multiline = (content: string) => esc(content.trim()).replace(/\r?\n/g, '<br>');
 
-export const greeting = (name: string, intro: string) => sheetRow(
-  `${text(`Bonjour ${esc(name)},`, 'margin-bottom:8px;', 18)}${text(intro)}`,
+export const greeting = (name: string | null, ...paragraphs: string[]) => sheetRow(
+  `${text(name ? `Bonjour ${esc(name)},` : 'Bonjour,', 'margin-bottom:8px;', 18)}${paragraphs.map((content, index) => text(content, index ? 'margin-top:10px;' : '')).join('')}`,
   '32px 36px 28px',
 );
-
 export interface Step {
   key: 'recue' | 'confirmee' | 'preparation' | 'en-route' | 'remise';
   label: string;
@@ -39,16 +38,18 @@ export const orderSteps = (delivery: boolean): Step[] => [
   { key: 'remise', label: 'Remise' },
 ];
 
-/** La frise à la première étape : la commande est reçue, le reste est à venir. */
-export function progress(delivery: boolean, imagesUrl: string): string {
+/** La frise à l'étape atteinte : les précédentes sont faites, les suivantes à venir. */
+export function progress(delivery: boolean, imagesUrl: string, current: Step['key'] = 'recue'): string {
   const steps = orderSteps(delivery);
-  const line = `<td valign="middle" style="font-size:0;line-height:2px;">${TABLE}<tr><td class="l0" height="2" bgcolor="#d5e0dc" style="background-color:#d5e0dc;font-size:0;line-height:2px;">&nbsp;</td></tr></table></td>`;
+  const reached = steps.findIndex((step) => step.key === current);
+  const line = (done: boolean) => `<td valign="middle" style="font-size:0;line-height:2px;">${TABLE}<tr><td class="${done ? 'l1' : 'l0'}" height="2" bgcolor="${done ? '#267673' : '#d5e0dc'}" style="background-color:${done ? '#267673' : '#d5e0dc'};font-size:0;line-height:2px;">&nbsp;</td></tr></table></td>`;
   const blank = '<td valign="middle" style="font-size:0;line-height:2px;">&nbsp;</td>';
   const cells = steps.map((step, index) => {
-    const active = index === 0;
-    const icon = `<td width="48" align="center"><img src="${esc(imagesUrl)}/etape-${step.key}-${active ? 'active' : 'a-venir'}.png" width="48" height="48" alt="" style="display:block;border:0;width:48px;height:48px;"></td>`;
+    const active = index === reached;
+    const state = active ? 'active' : index < reached ? 'faite' : 'a-venir';
+    const icon = `<td width="48" align="center"><img src="${esc(imagesUrl)}/etape-${step.key}-${state}.png" width="48" height="48" alt="" style="display:block;border:0;width:48px;height:48px;"></td>`;
     const caption = step.key === 'preparation' ? 'En prépa&shy;ration' : step.label;
-    return `<td valign="top">${TABLE}<tr>${active ? blank : line}${icon}${index === steps.length - 1 ? blank : line}</tr></table>
+    return `<td valign="top">${TABLE}<tr>${index === 0 ? blank : line(index <= reached)}${icon}${index === steps.length - 1 ? blank : line(index < reached)}</tr></table>
 <p class="${active ? 'on' : 'mu'}" style="${BODY};font-size:12px;line-height:1.55;color:${active ? '#1d5c5a' : '#55635f'};margin:6px 0 0;padding:0 1px;text-align:center;line-height:1.3;font-weight:${active ? 600 : 400};">${caption}</p></td>`;
   });
   return sheetRow(
@@ -127,6 +128,16 @@ const card = (content: string, tone: 'ivory' | 'pale', padding: string) => sheet
 ${content}
 </td></tr></table>`,
   padding,
+);
+
+/** Un encadré de libellés et valeurs ; les valeurs sont échappées. */
+export const panel = (heading: string, entries: { name: string; content: string }[]) =>
+  card(`${title(heading, 22)}${coordinates(entries)}`, 'ivory', '0px 36px 28px');
+
+/** Un texte saisi par quelqu'un, sur ses lignes. */
+export const quote = (heading: string, content: string) => sheetRow(
+  `${title(heading, 22, 'margin-bottom:8px;')}${text(multiline(content), 'word-break:break-word;')}`,
+  '0px 36px 28px',
 );
 
 export interface Appointment {

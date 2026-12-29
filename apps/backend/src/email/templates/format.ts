@@ -23,3 +23,6 @@ export function slotLabel(start?: string | null, end?: string | null): string | 
   if (!start) return null;
   return end ? `de ${hour(start)} à ${hour(end)}` : `à ${hour(start)}`;
 }
+
+export const paymentDeadline = (dueAt: Date) =>
+  `${dueAt.toLocaleDateString('fr-TN', { timeZone: 'Africa/Tunis', weekday: 'long', day: 'numeric', month: 'long' })} à ${dueAt.toLocaleTimeString('fr-TN', { timeZone: 'Africa/Tunis', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })} (heure de Tunis)`;

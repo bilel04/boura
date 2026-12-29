@@ -43,15 +43,18 @@ export interface LayoutOptions {
   /** Texte simple : échappé ici. */
   title: string;
   preheader: string;
-  orderNumber: string;
-  status: string;
+  /** Absents des e-mails qui ne portent pas sur une commande. */
+  orderNumber?: string;
+  status?: string;
   imagesUrl: string;
   contact: Contact;
+  /** `null` : pas de question, pour un e-mail adressé à la boutique. */
+  question?: string | null;
   /** Lignes du corps, déjà en HTML. */
   rows: string[];
 }
 
-export function layout({ title, preheader, orderNumber, status, imagesUrl, contact, rows }: LayoutOptions): string {
+export function layout({ title, preheader, orderNumber, status, imagesUrl, contact, question = FOOTER.question, rows }: LayoutOptions): string {
   const images = esc(imagesUrl);
   const phone = esc(contact.phone);
   const email = esc(contact.email);
@@ -80,15 +83,15 @@ ${STYLE}
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"><tr><td class="hl" align="left" valign="middle" style="padding:28px 0 30px 36px;">
 <img src="${images}/logo.png" width="150" height="82" alt="Boura" style="display:block;border:0;width:150px;height:82px;color:#fffaf3;font-family:Georgia,serif;font-size:36px;font-style:italic;">
 <h1 class="h1" style="margin:20px 0 0;${SERIF};font-size:33px;line-height:1.22;font-weight:normal;color:#fffaf3;">${esc(title)}</h1>
-<p style="margin:0;${SANS};font-size:16px;line-height:1.55;color:#fffaf3;margin-top:12px;">Commande <strong style="white-space:nowrap;">${esc(orderNumber)}</strong></p>
-${gap(14)}
-<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td class="pill" bgcolor="#fffaf3" style="background-color:#fffaf3;border-radius:16px;padding:6px 18px;"><p class="pt" style="margin:0;${SANS};font-size:14px;line-height:1.4;font-weight:600;color:#1d5c5a;">${esc(status)}</p></td></tr></table>
+${orderNumber ? `<p style="margin:0;${SANS};font-size:16px;line-height:1.55;color:#fffaf3;margin-top:12px;">Commande <strong style="white-space:nowrap;">${esc(orderNumber)}</strong></p>` : ''}
+${status ? `${gap(14)}
+<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td class="pill" bgcolor="#fffaf3" style="background-color:#fffaf3;border-radius:16px;padding:6px 18px;"><p class="pt" style="margin:0;${SANS};font-size:14px;line-height:1.4;font-weight:600;color:#1d5c5a;">${esc(status)}</p></td></tr></table>` : ''}
 </td><td class="hr" width="210" align="right" valign="bottom" style="font-size:0;line-height:0;"><img src="${images}/bouquet-entete.png" width="210" alt="" style="display:block;border:0;width:100%;max-width:210px;height:auto;"></td></tr></table>
 </td></tr>
 ${rows.filter(Boolean).join('\n')}
 <tr><td class="hp" align="center" bgcolor="#1f5440" style="background-color:#1f5440;border-radius:0 0 22px 22px;padding:30px 36px 32px;">
 <p style="margin:0;${SERIF};font-size:21px;line-height:1.3;color:#fffaf3;">${FOOTER.name}</p>
-${footerLine('Une question sur votre commande&nbsp;? <span style="white-space:nowrap;">Écrivez-nous</span> ou <span style="white-space:nowrap;">appelez-nous.</span>', 15, 8)}
+${question ? footerLine(`${esc(question)} <span style="white-space:nowrap;">Écrivez-nous</span> ou <span style="white-space:nowrap;">appelez-nous.</span>`, 15, 8) : ''}
 ${footerLine(`${footerLink(`tel:${phone.replace(/ /g, '')}`, phone, 15)} &nbsp;&nbsp; ${footerLink(`mailto:${email}`, email, 15)}`, 15, 14)}
 ${footerLine(footerLink(FOOTER.site, 'Visiter notre site', 14), 14, 8)}
 </td></tr>
@@ -99,10 +102,10 @@ ${footerLine(footerLink(FOOTER.site, 'Visiter notre site', 14), 14, 8)}
 </html>`;
 }
 
-export const footerText = ({ phone, email }: Contact) => [
+export const footerText = ({ phone, email }: Contact, question: string | null = FOOTER.question) => [
   '--',
   FOOTER.name,
-  `${FOOTER.question} Écrivez-nous ou appelez-nous.`,
+  ...(question ? [`${question} Écrivez-nous ou appelez-nous.`] : []),
   `${phone} · ${email}`,
   FOOTER.site,
 ];
