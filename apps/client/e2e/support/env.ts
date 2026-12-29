@@ -10,4 +10,7 @@ export const COMING_SOON = process.env.E2E_COMING_SOON === "true";
 // E2E_OPENING=true : la seconde boutique est proposée, pour opening.spec.ts.
 export const OPENING = process.env.E2E_OPENING === "true";
 
+// E2E_API_DOWN=true : le serveur Next.js n'obtient pas les coordonnées (opening-api-down.spec.ts).
+export const API_DOWN = process.env.E2E_API_DOWN === "true";
+
 export const ADMIN_PHONE = "+216 55 111 222";

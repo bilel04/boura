@@ -32,7 +32,8 @@ export function Header({ opening }: { opening: OpeningBarData }) {
         </span>
       </div>
 
-      <OpeningBar {...opening} />
+      {/* Page préparée pendant une panne de l'API : le navigateur retrouve l'annonce */}
+      <OpeningBar shop={opening.shop ?? shop} computedAt={opening.computedAt} />
 
       <Container className="flex h-[88px] items-center gap-4 md:gap-10">
         <Link href="/" className="shrink-0">

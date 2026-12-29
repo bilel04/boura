@@ -85,14 +85,16 @@ export function OpeningCarousel({ shop, computedAt, offers, address, directions,
         )}
       >
         {slides.map((slide, index) => (
-          <li
-            key={slide.id}
-            role={several ? "group" : undefined}
-            aria-roledescription={several ? "diapositive" : undefined}
-            aria-label={several ? `${index + 1} sur ${slides.length}` : undefined}
-            className="flex w-full shrink-0 snap-center"
-          >
-            {slide.content}
+          <li key={slide.id} className="flex w-full shrink-0 snap-center">
+            {/* Le rôle est à l'intérieur : sur le <li>, il retirerait la carte de la liste */}
+            <div
+              role={several ? "group" : undefined}
+              aria-roledescription={several ? "diapositive" : undefined}
+              aria-label={several ? `${index + 1} sur ${slides.length}` : undefined}
+              className="flex w-full"
+            >
+              {slide.content}
+            </div>
           </li>
         ))}
       </ul>

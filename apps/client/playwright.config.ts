@@ -30,12 +30,17 @@ export default defineConfig({
   projects: [
     {
       name: "smoke",
-      testIgnore: /(visual|coming-soon|opening)\.spec\.ts/,
+      testIgnore: /(visual|coming-soon|opening|opening-api-down)\.spec\.ts/,
       use: { ...devices["Desktop Chrome"] },
     },
     {
       name: "opening",
       testMatch: /opening\.spec\.ts/,
+      use: { ...devices["Desktop Chrome"] },
+    },
+    {
+      name: "api-down",
+      testMatch: /opening-api-down\.spec\.ts/,
       use: { ...devices["Desktop Chrome"] },
     },
     {

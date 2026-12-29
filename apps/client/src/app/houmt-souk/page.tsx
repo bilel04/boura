@@ -2,8 +2,6 @@ import { CalendarPlus, MapPin, MessageCircle } from "lucide-react";
 import Image from "next/image";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { existsSync } from "node:fs";
-import { join } from "node:path";
 import { ProductCard } from "@/components/cards/product-card";
 import { MapEmbed } from "@/components/contact/map-embed";
 import { BeforeOpening } from "@/components/opening/before-opening";
@@ -11,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Container } from "@/components/ui/container";
 import { fetchFeaturedBouquets, fetchSettings, fetchShopInfo, readAt } from "@/lib/api/server";
 import { transformBouquetsToCards } from "@/lib/api/transform-utils";
+import { hourLines } from "@/lib/format";
 import { jsonLd } from "@/lib/json-ld";
 import { opening } from "@/lib/opening";
 import { offerTitle, visibleOffers } from "@/lib/opening-offers";
@@ -27,21 +26,14 @@ export const metadata = pageMetadata({
   image: "/images/ouverture/partage.jpg",
 });
 
-// La photo de la boutique s'affiche dès qu'elle est déposée ici
+// La photo de la boutique s'affiche à la compilation qui suit son dépôt (next.config.ts)
 const PHOTO = "/images/ouverture/boutique.webp";
-const HAS_PHOTO = existsSync(join(process.cwd(), "public", PHOTO));
+const HAS_PHOTO = process.env.HAS_BOUTIQUE_PHOTO === "true";
 
 const TITLE = "font-heading text-3xl font-semibold text-brand-dark md:text-4xl";
 const ACTION = "w-full min-h-12 sm:w-auto";
 
 const MAP_SRC = `https://www.google.com/maps?q=${HOUMT_SOUK.geo.latitude},${HOUMT_SOUK.geo.longitude}&z=17&hl=fr&output=embed`;
-
-/** « Dimanche : 11h - 17h » → jour et heures face à face. */
-const hourLines = (hours: string) =>
-  hours
-    .split("\n")
-    .filter((line) => line.trim())
-    .map((line) => line.split(/\s*:\s+/, 2));
 
 export default async function HoumtSoukPage() {
   await connection();
@@ -157,7 +149,7 @@ export default async function HoumtSoukPage() {
               <dl className="mt-6 lining-nums">
                 {hourLines(shop.houmtSoukHours).map(([day, hours]) => (
                   <div key={day} className="flex justify-between gap-4 border-b border-border py-3">
-                    <dt>{day}</dt>
+                    <dt className="first-letter:uppercase">{day}</dt>
                     <dd className="font-semibold">{hours}</dd>
                   </div>
                 ))}

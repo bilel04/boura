@@ -27,9 +27,8 @@ const HERO_IMAGE = existsSync(join(process.cwd(), "public", LOCAL_HERO_IMAGE))
   ? LOCAL_HERO_IMAGE
   : "https://images.unsplash.com/photo-1487070183336-b863922373d4?w=1920&h=1080&fit=crop";
 
-// La carte Marina reste sans photo tant que ce fichier n'est pas déposé
-const MARINA_PHOTO = "/images/ouverture/marina.webp";
-const marinaPhoto = existsSync(join(process.cwd(), "public", MARINA_PHOTO)) ? MARINA_PHOTO : undefined;
+// La carte Marina reste sans photo tant que ce fichier n'est pas déposé (next.config.ts)
+const marinaPhoto = process.env.HAS_MARINA_PHOTO === "true" ? "/images/ouverture/marina.webp" : undefined;
 
 const HEADING =
   "font-heading text-[clamp(1.75rem,3vw,2.375rem)] font-semibold text-balance text-brand-dark";

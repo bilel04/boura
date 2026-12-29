@@ -1,3 +1,4 @@
+import { hourLines } from "../src/lib/format";
 import { expect, test } from "@playwright/test";
 import { opening, previewTime } from "../src/lib/opening";
 
@@ -82,4 +83,14 @@ test("l'aperçu force un état en développement seulement", () => {
   expect(previewTime("?ouverture=apres", SHOP, now, true)).toBe(now);
   expect(previewTime("?ouverture=toString", SHOP, now, false)).toBe(now);
   expect(previewTime("", SHOP, now, false)).toBe(now);
+});
+
+test("les horaires gardent le dimanche, sur une ligne comme sur deux", () => {
+  const expected = [
+    ["Lundi – samedi", "10h – 20h"],
+    ["dimanche", "11h – 17h"],
+  ];
+  expect(hourLines("Lundi – samedi : 10h – 20h ; dimanche : 11h – 17h")).toEqual(expected);
+  expect(hourLines("Lundi – samedi : 10h – 20h\r\ndimanche : 11h – 17h\n")).toEqual(expected);
+  expect(hourLines("Fermé le lundi")).toEqual([["Fermé le lundi", ""]]);
 });

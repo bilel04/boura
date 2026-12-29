@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 import { readApi, SHOP_INFO } from "./api";
-import { MOCK_API_URL, OPENING } from "./env";
+import { API_DOWN, MOCK_API_URL, OPENING } from "./env";
 
 const shopInfo = OPENING
   ? {
@@ -19,7 +19,9 @@ const shopInfo = OPENING
  */
 export default async function startMockApi() {
   const server = createServer((request, response) => {
-    const read = readApi(new URL(request.url ?? "/", MOCK_API_URL), shopInfo);
+    const url = new URL(request.url ?? "/", MOCK_API_URL);
+    const down = API_DOWN && url.pathname.endsWith("/shop-info");
+    const read = down ? { status: 503, body: {} } : readApi(url, shopInfo);
     response.writeHead(read?.status ?? 404, {
       "content-type": "application/json",
       "access-control-allow-origin": "*",
