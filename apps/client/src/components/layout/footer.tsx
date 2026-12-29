@@ -31,7 +31,7 @@ export function Footer() {
       <Container className="flex flex-col gap-10 pt-14 pb-7">
         <div className="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
           <div className="flex flex-col gap-4">
-            <Image src="/logo.svg" alt="Boura" width={180} height={54} className="brightness-0 invert" />
+            <Image src="/images/logo-carre.webp" alt="Boura" width={180} height={180} className="brightness-0 invert" />
             <p className="max-w-[300px] leading-relaxed">
               L&rsquo;art floral à portée de main. Livraison de bouquets frais
               à Djerba.

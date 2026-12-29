@@ -4,8 +4,8 @@ import type { GetBouquetFacetsParams, GetBouquetsParams } from "./types";
 export const bouquetKeys = {
   all: ["bouquets"] as const,
   lists: () => [...bouquetKeys.all, "list"] as const,
-  list: (params?: GetBouquetsParams) =>
-    [...bouquetKeys.lists(), params] as const,
+  list: (params?: GetBouquetsParams, startPage = 1) =>
+    [...bouquetKeys.lists(), params, startPage] as const,
   facets: (params?: GetBouquetFacetsParams) =>
     [...bouquetKeys.all, "facets", params] as const,
   featured: () => [...bouquetKeys.all, "featured"] as const,

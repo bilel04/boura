@@ -1,52 +1,40 @@
-import { bouquetKeys } from "@/lib/api/bouquet-keys";
-import { fetchBouquetList, fetchCategories, fetchSettings, readAt } from "@/lib/api/server";
-import type { GetBouquetsParams } from "@/lib/api/types";
-import { SeedQueries } from "@/lib/seed-queries";
+import { fetchCategories } from "@/lib/api/server";
+import { occasionHref } from "@/lib/occasions";
 import { pageMetadata } from "@/lib/seo";
-import { BouquetsCatalogue } from "./bouquets-catalogue";
+import type { Metadata } from "next";
+import { permanentRedirect } from "next/navigation";
+import { CataloguePage, first, pageNumber } from "./catalogue-page";
 
-export const metadata = pageMetadata({
-  title: "Nos bouquets",
-  description:
-    "Tous les bouquets de Boura, composés à la main à Djerba : filtrez par occasion, prix et couleur.",
-  path: "/bouquets",
-});
+type Props = {
+  searchParams: Promise<Partial<Record<"search" | "category" | "page", string | string[]>>>;
+};
 
-type Props = { searchParams: Promise<{ search?: string | string[]; category?: string | string[] }> };
+// Une recherche ou une occasion n'a pas d'adresses numérotées
+async function readQuery(searchParams: Props["searchParams"]) {
+  const query = await searchParams;
+  const search = first(query.search) ?? "";
+  const category = first(query.category);
+  return { search, category, page: search || category ? 1 : pageNumber(query.page) };
+}
 
-const first = (value: string | string[] | undefined) => [value].flat()[0];
+export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
+  const { page } = await readQuery(searchParams);
+  return pageMetadata({
+    title: `Bouquets de fleurs à Djerba${page > 1 ? `, page ${page}` : ""}`,
+    description:
+      "Tous les bouquets de Boura, composés à la main à Djerba : filtrez par occasion, prix et couleur.",
+    path: page > 1 ? `/bouquets?page=${page}` : "/bouquets",
+  });
+}
 
 export default async function BouquetsPage({ searchParams }: Props) {
-  const query = await searchParams;
-  const [categories, settings] = await Promise.all([
-    fetchCategories().catch(() => undefined),
-    fetchSettings().catch(() => undefined),
-  ]);
-
-  // Mêmes paramètres, donc même clé de cache, que le premier affichage du navigateur
-  const slug = first(query.category);
-  const categoryId = categories?.find((category) => category.slug === slug)?.id;
-  const params: GetBouquetsParams = {
-    search: first(query.search) ?? "",
-    categories: categoryId ? [categoryId] : [],
-    priceRanges: [],
-    deliverableToday: false,
-    colors: [],
-    sortBy: "popular",
-  };
-  // En cas de panne, le navigateur réessaie et affiche l'erreur
-  const list = await fetchBouquetList(params).catch(() => undefined);
+  const { search, category: slug, page } = await readQuery(searchParams);
+  const categories = await fetchCategories().catch(() => undefined);
+  const category = slug ? categories?.find((item) => item.slug === slug) : undefined;
+  // L'ancienne adresse d'une occasion mène à sa page
+  if (category && !search) permanentRedirect(occasionHref(category));
 
   return (
-    <SeedQueries
-      at={readAt()}
-      entries={[
-        [["categories"], categories],
-        [["settings"], settings],
-        [bouquetKeys.list(params), list && { pages: [list], pageParams: [1] }],
-      ]}
-    >
-      <BouquetsCatalogue />
-    </SeedQueries>
+    <CataloguePage categories={categories} categoryId={category?.id} search={search} page={page} />
   );
 }

@@ -5,7 +5,7 @@ import { connection } from "next/server";
 import { CategoriesList } from "./categories-list";
 
 export const metadata = pageMetadata({
-  title: "Nos catégories",
+  title: "Bouquets par occasion à Djerba",
   description:
     "Les bouquets de Boura par occasion : mariage, anniversaire et autres compositions à Djerba.",
   path: "/categories",

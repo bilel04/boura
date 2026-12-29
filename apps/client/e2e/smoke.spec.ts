@@ -4,7 +4,7 @@ import { expect, test } from "./support/test";
 
 // Pages every visitor can reach, whatever the ordering mode.
 const PUBLIC_PAGES = [
-  { path: "/", heading: "Offrez de la Beauté" },
+  { path: "/", heading: "Fleuriste à Djerba Offrez de la Beauté" },
   { path: "/bouquets", heading: "Nos Bouquets" },
   { path: "/categories", heading: "Nos Catégories" },
   { path: "/contact", heading: "Contactez-nous" },
@@ -353,10 +353,10 @@ test.describe("public pages", () => {
     const [first, second] = BOUQUETS;
 
     expect(await head(`/bouquets/${first.slug}`)).toEqual({
-      title: `${first.name} | Boura`,
+      title: `${first.name}, livraison à Djerba | Boura`,
       canonical: `https://boura.tn/bouquets/${first.slug}`,
     });
-    expect((await head(`/bouquets/${second.slug}`)).title).toBe(`${second.name} | Boura`);
+    expect((await head(`/bouquets/${second.slug}`)).title).toBe(`${second.name}, livraison à Djerba | Boura`);
     expect((await head("/contact")).canonical).toBe("https://boura.tn/contact");
   });
 
@@ -378,13 +378,41 @@ test.describe("public pages", () => {
     });
   });
 
-  test("a category link filters the catalogue by slug", async ({ page }) => {
-    // Name and slug differ for this one: "Fête des Mères" / "fete-des-meres".
-    const category = CATEGORIES[2];
-    await page.goto(`/bouquets?category=${category.slug}`);
+  test("an occasion has its own page, reached from its former address too", async ({ page }) => {
+    const [wedding, , mothersDay] = CATEGORIES;
+    await page.goto(`/bouquets?category=${wedding.slug}`);
 
-    await expect(page.getByRole("checkbox", { name: "Fête des Mères (0)" })).toBeChecked();
+    await expect(page).toHaveURL(new RegExp(`/occasions/${wedding.slug}$`));
+    await expect(page.getByRole("heading", { level: 1, name: "Bouquets Mariage", exact: true })).toBeVisible();
+    await expect(page.getByText(wedding.description!)).toBeVisible();
+    await expect(page.getByText("3 bouquets disponibles")).toBeVisible();
+    await expect(page.getByRole("link", { name: /Eclat Royal/ })).toHaveCount(0);
+
+    // "Tout effacer" keeps the page on its occasion
+    await page.getByRole("checkbox", { name: /Rose/ }).check();
+    await page.getByRole("button", { name: "Tout effacer" }).click();
+    await expect(page.getByText("3 bouquets disponibles")).toBeVisible();
+
+    // From one occasion to the next. Name and slug differ for this one.
+    await page.getByRole("complementary", { name: "Filtres" }).getByRole("link", { name: mothersDay.name }).click();
+    await expect(page).toHaveURL(/\/occasions\/fete-des-meres$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Bouquets Fête des Mères" })).toBeVisible();
     await expect(page.getByText("Aucun bouquet ne correspond")).toBeVisible();
+  });
+
+  test("search engines get one address per occasion, and none for the empty ones", async ({ request }) => {
+    const redirect = await request.get("/bouquets?category=mariage", { maxRedirects: 0 });
+    expect(redirect.status()).toBe(308);
+
+    const html = await (await request.get("/occasions/mariage")).text();
+    expect(html).toContain("<title>Bouquets Mariage à Djerba | Boura</title>");
+    expect(html).toContain('<link rel="canonical" href="https://boura.tn/occasions/mariage"');
+    expect(html).toContain('"@type":"BreadcrumbList"');
+    expect(html).not.toContain('content="noindex, follow"');
+    expect(await (await request.get("/occasions/fete-des-meres")).text()).toContain('content="noindex, follow"');
+
+    expect((await request.get("/occasions/inconnue")).status()).toBe(404);
+    expect((await request.get("/bouquets?page=99")).status()).toBe(404);
   });
 
   test("no page links to a missing route", async ({ page, request }) => {

@@ -1,14 +1,13 @@
-import type { Metadata } from "next";
 import Link from "next/link";
+import { pageMetadata } from "@/lib/seo";
 import { DataExportForm } from "./data-export-form";
 
-export const metadata: Metadata = {
+export const metadata = pageMetadata({
   title: "Politique de confidentialité",
-  alternates: { canonical: "/politique-de-confidentialite" },
+  path: "/politique-de-confidentialite",
   description:
     "Découvrez comment Boura collecte, utilise et protège vos données personnelles conformément au RGPD.",
-  robots: { index: true, follow: true },
-};
+});
 
 const LAST_UPDATED = "24 décembre 2026";
 

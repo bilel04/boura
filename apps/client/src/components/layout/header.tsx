@@ -33,7 +33,7 @@ export function Header() {
 
       <Container className="flex h-[88px] items-center gap-4 md:gap-10">
         <Link href="/" className="shrink-0">
-          <Image src="/logo.svg" alt="Boura" width={150} height={45} priority />
+          <Image src="/images/logo-carre.webp" alt="Boura" width={150} height={150} priority />
         </Link>
 
         <form

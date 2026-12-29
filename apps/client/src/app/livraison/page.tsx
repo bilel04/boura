@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense, type ReactNode } from "react";
@@ -7,16 +6,16 @@ import { PageBanner } from "@/components/ui/page-header";
 import { fetchDeliveryZones, fetchPaymentOptions, fetchShopInfo, fetchWeekSlots } from "@/lib/api/server";
 import { deliveryHours } from "@/lib/delivery-hours";
 import { formatPrice } from "@/lib/format";
+import { pageMetadata } from "@/lib/seo";
 import { phoneHref, SITE } from "@/lib/site";
 import { RetryButton } from "./retry-button";
 
-export const metadata: Metadata = {
-  title: "Livraison",
-  alternates: { canonical: "/livraison" },
+export const metadata = pageMetadata({
+  title: "Livraison de fleurs à Djerba",
+  path: "/livraison",
   description:
     "Zones, délais, créneaux et frais de livraison de fleurs et bouquets à Djerba — Boura.",
-  robots: { index: true, follow: true },
-};
+});
 
 // Créneaux, tarifs et moyens de paiement viennent de l'admin : relus à chaque visite.
 // Chacun a son attente, pour que le reste de la page s'affiche tout de suite.

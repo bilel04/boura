@@ -8,8 +8,7 @@ import { fetchFeaturedBouquets, fetchSettings, fetchShopInfo, readAt } from "@/l
 import { ORDERING_ENABLED } from "@/lib/features";
 import { jsonLd } from "@/lib/json-ld";
 import { SeedQueries } from "@/lib/seed-queries";
-import { SITE_URL } from "@/lib/seo";
-import type { ShopInfo } from "@/lib/site";
+import { localBusinesses } from "@/lib/structured-data";
 import { ArrowRight, BadgeCheck, HandHeart, Truck } from "lucide-react";
 import type { Metadata } from "next";
 import { existsSync } from "node:fs";
@@ -82,30 +81,6 @@ const STEPS = ORDERING_ENABLED
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };
 
-// Sans coordonnées ni horaires structurés tant que la boutique ne les a pas
-// validés : des valeurs fausses seraient reprises par les moteurs de recherche
-function localBusiness(shop: ShopInfo) {
-  return {
-    "@context": "https://schema.org",
-    "@type": "Florist",
-    name: "Boura",
-    image: `${SITE_URL}/web-app-manifest-512x512.png`,
-    logo: `${SITE_URL}/logo.svg`,
-    "@id": SITE_URL,
-    url: SITE_URL,
-    telephone: shop.phone,
-    email: shop.email,
-    priceRange: "$$",
-    address: {
-      "@type": "PostalAddress",
-      streetAddress: shop.address.replace(/\s*\n\s*/g, ", "),
-      addressLocality: "Djerba",
-      addressCountry: "TN",
-    },
-    sameAs: [shop.facebook, shop.instagram],
-  };
-}
-
 export default async function HomePage() {
   // Rendu à chaque visite : les bouquets mis en avant viennent de l'API
   await connection();
@@ -121,7 +96,7 @@ export default async function HomePage() {
       {shop && (
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={jsonLd(localBusiness(shop))}
+          dangerouslySetInnerHTML={jsonLd(localBusinesses(shop))}
         />
       )}
 
@@ -139,17 +114,20 @@ export default async function HomePage() {
             <div className="absolute inset-0 bg-linear-to-t from-[rgb(16_46_44/0.85)] via-[rgb(16_46_44/0.35)] via-55% to-transparent to-85%" />
 
             <div className="relative flex flex-col gap-4 p-[clamp(1.5rem,4vw,3rem)]">
-              <span
-                style={{ animationDelay: "150ms" }}
-                className="animate-fade-in-up text-[13px] font-medium tracking-[0.2em] text-gold-light uppercase motion-reduce:animate-none"
-              >
-                Fleuriste à Djerba
-              </span>
-              <h1
-                style={{ animationDelay: "300ms" }}
-                className="max-w-[560px] animate-fade-in-up font-heading text-[clamp(2.5rem,5vw,4rem)] leading-[1.04] font-semibold text-white motion-reduce:animate-none"
-              >
-                Offrez de la Beauté
+              {/* Le métier et le lieu font partie du titre : ce sont les mots cherchés */}
+              <h1 className="flex flex-col gap-4">
+                <span
+                  style={{ animationDelay: "150ms" }}
+                  className="animate-fade-in-up text-[13px] font-medium tracking-[0.2em] text-gold-light uppercase motion-reduce:animate-none"
+                >
+                  Fleuriste à Djerba
+                </span>{" "}
+                <span
+                  style={{ animationDelay: "300ms" }}
+                  className="max-w-[560px] animate-fade-in-up font-heading text-[clamp(2.5rem,5vw,4rem)] leading-[1.04] font-semibold text-white motion-reduce:animate-none"
+                >
+                  Offrez de la Beauté
+                </span>
               </h1>
               <p
                 style={{ animationDelay: "450ms" }}

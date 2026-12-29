@@ -50,7 +50,7 @@ export function ProductCard({
         {imageUrl ? (
           <Image
             src={imageUrl}
-            alt=""
+            alt={name}
             fill
             sizes="(min-width: 1024px) 25vw, 50vw"
             className="object-cover"

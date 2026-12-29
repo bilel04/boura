@@ -4,6 +4,7 @@ import { Flower2 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useCategories } from "@/hooks/use-categories";
+import { occasionHref } from "@/lib/occasions";
 
 // The occasions of the catalogue, as a row of round photos.
 export function QuickCategories() {
@@ -35,7 +36,7 @@ export function QuickCategories() {
       {active.map((category, index) => (
         <Link
           key={category.id}
-          href={`/bouquets?category=${category.slug}`}
+          href={occasionHref(category)}
           style={{ animationDelay: `${index * 80}ms` }}
           className="group flex w-29 shrink-0 animate-fade-in-scale flex-col items-center gap-2.5 text-center text-[15px] font-medium text-foreground transition-colors hover:text-brand-dark motion-reduce:animate-none"
         >

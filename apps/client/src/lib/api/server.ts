@@ -40,8 +40,8 @@ export async function fetchBouquetBySlug(slug: string): Promise<Bouquet | null> 
   return response.json() as Promise<Bouquet>;
 }
 
-export function fetchBouquetList(params: GetBouquetsParams) {
-  const query = bouquetsQuery({ ...params, page: 1, limit: BOUQUETS_PAGE_SIZE });
+export function fetchBouquetList(params: GetBouquetsParams, page = 1) {
+  const query = bouquetsQuery({ ...params, page, limit: BOUQUETS_PAGE_SIZE });
   return serverGet<PaginatedResponse<Bouquet>>(`/bouquets?${query}`);
 }
 
