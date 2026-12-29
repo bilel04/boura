@@ -59,6 +59,10 @@ describe('les autres e-mails sur le socle', () => {
     expect(enRoute).toContain('Étape 4 sur 5');
   });
 
+  it('gardent le téléphone du client cliquable', () => {
+    expect(contactEmailHtml({ ...contact, phone: '+216 20 123 456' }, at, brand)).toContain('href="tel:+21620123456"');
+  });
+
   it('datent l’expiration du lien d’export', () => {
     const url = 'https://boura.tn/export';
     expect(dataExportHtml(url, at, at, brand)).toContain('Aujourd’hui, heure de Tunis');

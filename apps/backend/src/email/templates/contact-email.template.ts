@@ -21,7 +21,7 @@ export function contactEmailHtml(dto: ContactDto, receivedAt: Date, brand: Brand
         rows: [
           { name: 'De', content: dto.name, strong: true },
           { name: 'E-mail', content: dto.email, href: `mailto:${dto.email}` },
-          ...(dto.phone ? [{ name: 'Téléphone', content: dto.phone }] : []),
+          ...(dto.phone ? [{ name: 'Téléphone', content: dto.phone, href: `tel:${dto.phone.replace(/[^\d+]/g, '')}` }] : []),
           { name: 'Reçu', content: longMoment(receivedAt) },
         ],
       }),
