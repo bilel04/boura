@@ -42,6 +42,10 @@ export class ShopInfoService {
     for (const key of SHOP_INFO_KEYS) {
       if (dto[key] !== undefined) next[key] = dto[key]?.trim() || SHOP_INFO_DEFAULTS[key];
     }
+    // Heures au format HH:MM : l'ordre des chaînes est celui des heures
+    if (next.houmtSoukOpeningEnd <= next.houmtSoukOpeningStart) {
+      throw new BadRequestException('L’heure de fermeture du jour d’ouverture doit suivre l’heure d’ouverture');
+    }
     // Le site ne propose pas une boutique sans adresse ni téléphone
     if (next.houmtSoukActive === 'true' && (!next.houmtSoukAddress || !next.houmtSoukPhone)) {
       throw new BadRequestException('Indiquez l’adresse et le téléphone de Houmt Souk avant de l’activer');

@@ -9240,9 +9240,6 @@
       "ShopInfoDto": {
         "type": "object",
         "properties": {
-          "openingAnnouncement": {
-            "type": "string"
-          },
           "phone": {
             "type": "string"
           },
@@ -9272,10 +9269,18 @@
           },
           "houmtSoukHours": {
             "type": "string"
+          },
+          "houmtSoukOpeningDate": {
+            "type": "string"
+          },
+          "houmtSoukOpeningStart": {
+            "type": "string"
+          },
+          "houmtSoukOpeningEnd": {
+            "type": "string"
           }
         },
         "required": [
-          "openingAnnouncement",
           "phone",
           "email",
           "address",
@@ -9285,17 +9290,15 @@
           "houmtSoukActive",
           "houmtSoukAddress",
           "houmtSoukPhone",
-          "houmtSoukHours"
+          "houmtSoukHours",
+          "houmtSoukOpeningDate",
+          "houmtSoukOpeningStart",
+          "houmtSoukOpeningEnd"
         ]
       },
       "UpdateShopInfoDto": {
         "type": "object",
         "properties": {
-          "openingAnnouncement": {
-            "type": "string",
-            "nullable": true,
-            "maxLength": 500
-          },
           "phone": {
             "type": "string",
             "nullable": true,
@@ -9353,6 +9356,19 @@
             "nullable": true,
             "minLength": 3,
             "maxLength": 200
+          },
+          "houmtSoukOpeningDate": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "houmtSoukOpeningStart": {
+            "type": "string",
+            "nullable": true
+          },
+          "houmtSoukOpeningEnd": {
+            "type": "string",
+            "nullable": true
           }
         }
       },

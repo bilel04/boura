@@ -138,7 +138,9 @@ try {
     hours: "9h - 18h",
     facebook: "https://facebook.com/demo",
     instagram: "https://instagram.com/demo",
-    openingAnnouncement: "Boura 2 ouvre fin décembre.",
+    houmtSoukOpeningDate: "2027-01-10",
+    houmtSoukOpeningStart: "11:00",
+    houmtSoukOpeningEnd: "17:00",
   };
   let paymentJournalLoads = 0;
   const stats = {
@@ -1937,16 +1939,16 @@ try {
   await expect(settingsError).toBeVisible({ timeout: 15_000 });
   failShopLoad = false;
   await page.getByRole("button", { name: "Réessayer", exact: true }).click();
-  const announcement = page.getByLabel("Annonce Boura 2");
+  const shopAddress = page.locator("#shop-address");
   const calculationWindow = page.getByLabel("Popularité calculée sur les derniers (jours)");
   const shopEmail = page.getByLabel("E-mail", { exact: true });
   const saveSettings = page.getByRole("button", { name: "Enregistrer les réglages" });
   // Sections repliées, résumé visible : on ouvre celles du parcours
-  await expect(announcement).toBeHidden();
+  await expect(shopAddress).toBeHidden();
   for (const title of [/^Commandes en ligne et délais Jour même avant 14 h · délai 3 h/, /^Boutique \+216/, /^Catalogue Nouveau : 30 jours/]) {
     await page.getByRole("button", { name: title }).click();
   }
-  await expect(announcement).toHaveValue("Boura 2 ouvre fin décembre.");
+  await expect(shopAddress).toHaveValue("Midoun");
   await expect(saveSettings).toBeDisabled();
   const saveVisibleVertically = () => saveSettings.evaluate(button => {
     const rect = button.getBoundingClientRect();
@@ -1978,18 +1980,18 @@ try {
   await page.getByRole("button", { name: "Rétablir · Commandes pour le jour même : jusqu’à (heure)" }).click();
   await expect(page.getByLabel("Commandes pour le jour même : jusqu’à (heure)", { exact: true })).toHaveValue("12");
   expect(settingsWrites).toHaveLength(0);
-  await announcement.fill("Boura 2 ouvre bientôt à Houmt Souk.");
+  await shopAddress.fill("Midoun Center, Midoun");
   await saveSettings.click();
   await expect(page.getByRole("alert").filter({ hasText: "Enregistrement partiel" })).toBeVisible();
-  await expect(announcement).toHaveValue("Boura 2 ouvre bientôt à Houmt Souk.");
+  await expect(shopAddress).toHaveValue("Midoun Center, Midoun");
   expect(settingsWrites).toEqual([{ sameDayCutoffHour: null }]);
   failShopSave = false;
   await saveSettings.click();
   await expect(page.getByText("Réglages enregistrés.", { exact: true })).toBeVisible();
   expect(settingsWrites).toHaveLength(1);
   expect(shopWrites).toEqual([
-    { openingAnnouncement: "Boura 2 ouvre bientôt à Houmt Souk." },
-    { openingAnnouncement: "Boura 2 ouvre bientôt à Houmt Souk." },
+    { address: "Midoun Center, Midoun" },
+    { address: "Midoun Center, Midoun" },
   ]);
   await capture(page, "reglages-mobile.png", true);
   await page.setViewportSize({ width: 834, height: 1112 });

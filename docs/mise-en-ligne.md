@@ -114,7 +114,7 @@ node scripts/recette.mjs https://api.boura.tn/api https://boura.tn https://admin
 - [ ] Migrations jouées en production, `1761800000000-CancelReason` comprise, après une sauvegarde.
 - [ ] Restauration d'une sauvegarde essayée ([backup-restore.md](security/backup-restore.md)).
 - [ ] Créneaux, capacités, zones et tarifs réels saisis pour Midoun.
-- [ ] Houmt Souk : adresse, téléphone, horaires, zones et créneaux, ou boutique laissée décochée.
+- [ ] Houmt Souk : adresse, téléphone, horaires, date et heures d'ouverture, zones et créneaux, ou boutique laissée décochée.
 - [ ] Bénéficiaire et RIB saisis, ou laissés vides : virement et mandat ne sont alors pas proposés.
 - [ ] Accord écrit de Western Union et MoneyGram (DC6). Sans lui, laisser décochée la case « Proposer le mandat » (Réglages) : le virement reste proposé.
 - [ ] CGV et politique de confidentialité relues par un juriste ; mentions « à compléter » de l'article 1 remplies.
@@ -142,6 +142,19 @@ En local, supprimer `apps/client/.next` et `.next-e2e` après avoir changé la v
 Garder cette période courte : les autres adresses répondent avec `noindex`, et des fiches déjà indexées peuvent sortir des moteurs de recherche.
 
 Tant qu'elle est active, `scripts/recette.mjs` signale des échecs sur les fiches bouquet : c'est attendu.
+
+### Ouvrir la vitrine avant la commande (Boura Houmt Souk)
+
+Détails et critères dans [spec-ouverture-houmt-souk.md](spec-ouverture-houmt-souk.md), OH5-2.
+
+1. Sauvegarder la base. Aucune migration pour cette livraison.
+2. Déployer l'API, puis l'admin, dans la foulée : entre les deux, l'ancien écran des Réglages peut refuser d'enregistrer la carte « Boutique ».
+3. Admin, Réglages : saisir l'adresse, le téléphone, les horaires, la date et les heures d'ouverture de Houmt Souk, cocher « Proposer cette boutique sur le site », enregistrer.
+4. Netlify, site client : retirer `COMING_SOON_ENABLED`, garder `NEXT_PUBLIC_ORDERING_ENABLED=false`, puis **recompiler**. Sur l'API, vérifier `ORDERING_ENABLED=false`.
+5. Dérouler la liste « Interrupteur fermé » de [spec-mode-vitrine.md](spec-mode-vitrine.md) § 10, et vérifier la barre sur l'accueil et la page `/houmt-souk` sur un vrai téléphone.
+6. Publier le lien sur Instagram et Facebook **après** ces contrôles.
+
+Ne pas ouvrir la commande en ligne avant l'ouverture de la boutique : le retrait à Houmt Souk serait proposé aussitôt.
 
 ### Bascule
 

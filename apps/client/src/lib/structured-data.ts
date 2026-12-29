@@ -15,11 +15,11 @@ const place = (latitude: number, longitude: number, mapId: string) => ({
   hasMap: `https://maps.app.goo.gl/${mapId}`,
 });
 const MIDOUN = place(33.8081233, 10.991475, "A7ohuy2vuWKpUDdA9");
-const HOUMT_SOUK = place(33.8849382, 10.8563409, "2Nrcuyxj8Xe1suSTA");
+export const HOUMT_SOUK = place(33.8849382, 10.8563409, "2Nrcuyxj8Xe1suSTA");
 
 // Sans horaires structurés tant que la boutique ne les a pas
 // validés : des valeurs fausses seraient reprises par les moteurs de recherche
-export function localBusinesses(shop: ShopInfo) {
+export function localBusinesses(shop: ShopInfo, now = Date.now()) {
   const common = {
     "@type": "Florist",
     image: `${SITE_URL}/og-image.jpg`,
@@ -30,7 +30,9 @@ export function localBusinesses(shop: ShopInfo) {
     areaServed: "Djerba",
     sameAs: [shop.facebook, shop.instagram].filter(Boolean),
   };
-  const houmtSouk = shop.houmtSoukActive === "true" && shop.houmtSoukAddress;
+  // Déclarée avant son ouverture, la boutique passerait pour déjà ouverte
+  const opensAt = Date.parse(`${shop.houmtSoukOpeningDate}T${shop.houmtSoukOpeningStart}:00+01:00`);
+  const houmtSouk = shop.houmtSoukActive === "true" && !(now < opensAt) && shop.houmtSoukAddress;
 
   return {
     "@context": "https://schema.org",

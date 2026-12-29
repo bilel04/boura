@@ -36,6 +36,12 @@ describe('ShopInfoService', () => {
     await expect(service.get()).resolves.toMatchObject({ phone: '+33 6 12 34 56 78' });
   });
 
+  it.each(['11:00', '09:00'])('refuses a closing time of %p, not after the opening', async (houmtSoukOpeningEnd) => {
+    const { repo, service } = build();
+    await expect(service.update({ houmtSoukOpeningEnd })).rejects.toThrow('doit suivre');
+    expect(repo.upsert).not.toHaveBeenCalled();
+  });
+
   it('upserts present fields and resets null ones', async () => {
     const { repo, service } = build();
     await service.update({ phone: ' +216 22 222 222 ', email: null });

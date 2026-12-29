@@ -1,4 +1,3 @@
-import { BouraOpening } from "@/components/home/boura-opening";
 import { OrderingSoonNotice } from "@/components/commerce/ordering-soon-notice";
 import { ORDERING_ENABLED } from "@/lib/features";
 import { pageMetadata } from "@/lib/seo";
@@ -11,9 +10,9 @@ import { PageBanner } from "@/components/ui/page-header";
 import { PageShell } from "@/components/ui/page-shell";
 
 export const metadata = pageMetadata({
-  title: "Commander par téléphone et découvrir Boura 2",
+  title: "Commander un bouquet par téléphone",
   description:
-    "Choisissez votre bouquet, appelez la boutique pour commander et découvrez les nouvelles de Boura 2.",
+    "Choisissez votre bouquet, appelez la boutique pour commander : nous le livrons à Djerba.",
   path: "/commande-en-ligne",
 });
 
@@ -46,9 +45,7 @@ export default function CommandeEnLignePage() {
       />
 
       <Container className="max-w-3xl py-12">
-        <BouraOpening />
-
-        <ol className="mt-8 grid gap-4 md:grid-cols-3">
+        <ol className="grid gap-4 md:grid-cols-3">
           {STEPS.map((step, index) => (
             <li key={step.title} className="rounded-[18px] bg-soft p-5">
               <span

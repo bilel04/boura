@@ -37,6 +37,18 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       : { url: `${SITE_URL}/commande-en-ligne`, changeFrequency: 'monthly', priority: 0.5 },
   ];
 
+  // La page de la seconde boutique n'existe que si elle est proposée
+  const houmtSouk: MetadataRoute.Sitemap = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/shop-info`, {
+    signal: AbortSignal.timeout(5000),
+  })
+    .then((response) => response.json())
+    .then((shop: Schemas['ShopInfoDto']) =>
+      shop.houmtSoukActive === 'true'
+        ? [{ url: `${SITE_URL}/houmt-souk`, changeFrequency: 'monthly' as const, priority: 0.8 }]
+        : [],
+    )
+    .catch(() => []);
+
   const [categories, bouquets] = await Promise.all([
     fetchList<Schemas['PublicCategoryDto']>('/categories', (body) => body),
     fetchList<Schemas['PublicBouquetDto']>(
@@ -60,5 +72,5 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.8,
   }));
 
-  return [...staticPages, ...occasionPages, ...bouquetPages];
+  return [...staticPages, ...houmtSouk, ...occasionPages, ...bouquetPages];
 }

@@ -66,6 +66,11 @@ export function Footer() {
             <Link href="/categories" className={LINK}>
               Occasions
             </Link>
+            {shop.houmtSoukActive === "true" && (
+              <Link href="/houmt-souk" className={LINK}>
+                Boura Houmt Souk
+              </Link>
+            )}
           </div>
 
           <div className="flex flex-col gap-2.5 text-[15px]">
@@ -115,7 +120,8 @@ export function Footer() {
         </div>
 
         <div className="flex flex-wrap justify-between gap-4 border-t border-white/20 pt-5 text-[13px] text-white/70">
-          <span>&copy; {new Date().getFullYear()} Boura. Fait avec amour à Djerba</span>
+          {/* L’année du serveur peut précéder celle du visiteur sur une page préparée à l’avance */}
+          <span suppressHydrationWarning>&copy; {new Date().getFullYear()} Boura. Fait avec amour à Djerba</span>
           <span className="flex flex-wrap gap-x-6 gap-y-2">
             {ORDERING_ENABLED && (
               <Link href="/cgv" className={LINK}>
