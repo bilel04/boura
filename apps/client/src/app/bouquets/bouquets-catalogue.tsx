@@ -7,7 +7,7 @@ import { Container } from '@/components/ui/container';
 import { PageShell } from '@/components/ui/page-shell';
 import { SortSelect } from '@/components/ui/sort-select';
 import { useBouquetFacets, useBouquets } from '@/hooks/use-bouquets';
-import { useCategories } from '@/hooks/use-categories';
+import { useCategories, type CategoryListItem } from '@/hooks/use-categories';
 import { useNewBadgeDays } from '@/hooks/use-settings';
 import { transformBouquetToCard } from '@/lib/api/transform-utils';
 import type {
@@ -16,6 +16,7 @@ import type {
   GetBouquetsParams,
 } from '@/lib/api/types';
 import { BOUQUETS_PAGE_SIZE, DEBOUNCE_DELAY } from '@/lib/constants';
+import { occasionHref, occasionTitle } from '@/lib/occasions';
 import { cn } from '@/lib/utils';
 import {
   ChevronRight,
@@ -162,18 +163,72 @@ function FacetsError({
   );
 }
 
+function LoadMore({
+  href,
+  loading,
+  onLoad,
+}: {
+  href?: string;
+  loading: boolean;
+  onLoad: () => void;
+}) {
+  const className = cn(
+    OUTLINE_BUTTON,
+    'inline-flex items-center gap-2 self-center',
+    loading && 'cursor-default opacity-60',
+  );
+  const content = (
+    <>
+      {loading && <Loader2 aria-hidden className="size-4 animate-spin" />}
+      Voir plus de bouquets
+    </>
+  );
+
+  if (!href) {
+    return (
+      <button type="button" onClick={onLoad} disabled={loading} className={className}>
+        {content}
+      </button>
+    );
+  }
+  return (
+    <a
+      href={href}
+      onClick={(event) => {
+        // Opening in a new tab keeps working
+        if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+        event.preventDefault();
+        if (!loading) onLoad();
+      }}
+      className={className}
+    >
+      {content}
+    </a>
+  );
+}
+
 // Sans `Suspense` : React différerait la liste, invisible sans JavaScript. La
 // page lit `searchParams`, elle n'est donc jamais générée à la compilation.
-export function BouquetsCatalogue() {
+export function BouquetsCatalogue({
+  occasion,
+  initialPage = 1,
+}: {
+  /** The occasion this page is about: its filter is then part of the page. */
+  occasion?: CategoryListItem;
+  /** From `?page=N`, the address a crawler follows; visitors load more in place. */
+  initialPage?: number;
+}) {
+  const basePath = occasion ? occasionHref(occasion) : '/bouquets';
+  const pageCategories = occasion ? [occasion.id] : [];
   const [showFilters, setShowFilters] = useState(false);
 
   const searchParams = useSearchParams();
-  const categoryFromUrl = searchParams.get('category');
+  const categoryFromUrl = occasion ? null : searchParams.get('category');
 
   const [filters, setFilters] = useState<BouquetsFilters>({
     // The header search form lands here with ?search=…
     search: searchParams.get('search') ?? '',
-    categories: [],
+    categories: pageCategories,
     priceRanges: [],
     deliverableToday: false,
     colors: [],
@@ -238,6 +293,16 @@ export function BouquetsCatalogue() {
   const defaultSortBy: SortBy =
     popularEnabled === undefined && isFacetsError ? 'newest' : 'popular';
 
+  // The numbered addresses only describe the unfiltered list
+  const isUnfiltered =
+    !debouncedSearch &&
+    filters.categories.length === pageCategories.length &&
+    filters.priceRanges.length === 0 &&
+    !filters.deliverableToday &&
+    filters.colors.length === 0 &&
+    filters.sortBy === undefined;
+  const startPage = isUnfiltered ? initialPage : 1;
+
   const {
     data,
     fetchNextPage,
@@ -252,7 +317,7 @@ export function BouquetsCatalogue() {
     deliverableToday: filters.deliverableToday,
     colors: filters.colors,
     sortBy: filters.sortBy ?? defaultSortBy,
-  });
+  }, startPage);
 
   // The price bands only come from the facets. The last ones received stay
   // usable, without counters, when a later facets request fails.
@@ -324,7 +389,7 @@ export function BouquetsCatalogue() {
     setFilters((prev) => ({
       ...prev,
       search: '',
-      categories: [],
+      categories: pageCategories,
       priceRanges: [],
       deliverableToday: false,
       colors: [],
@@ -335,8 +400,11 @@ export function BouquetsCatalogue() {
   const bouquets = data?.pages.flatMap((page) => page.data) ?? [];
   const totalCount = data?.pages[0]?.pagination.total ?? 0;
 
+  const lastPage = data?.pages.at(-1)?.pagination.page ?? startPage;
+
   const chips = [
-    ...filters.categories.map((id) => ({
+    // The page's own occasion is its subject, not a filter to take off
+    ...filters.categories.filter((id) => id !== occasion?.id).map((id) => ({
       key: id,
       label: categoryNames.get(id) ?? '',
       remove: () =>
@@ -388,15 +456,31 @@ export function BouquetsCatalogue() {
             Accueil
           </Link>
           <ChevronRight aria-hidden className="size-3.5" />
+          {occasion && (
+            <>
+              <Link
+                href="/categories"
+                className="transition-colors hover:text-brand-dark"
+              >
+                Catégories
+              </Link>
+              <ChevronRight aria-hidden className="size-3.5" />
+            </>
+          )}
           <span aria-current="page" className="text-foreground">
-            Nos Bouquets
+            {occasion ? occasion.name : 'Nos Bouquets'}
           </span>
         </nav>
 
         <div className="pt-5">
           <h1 className="font-heading text-[clamp(2.25rem,4.4vw,3.375rem)] leading-[1.05] font-semibold text-brand-dark">
-            Nos Bouquets
+            {occasion ? occasionTitle(occasion.name) : 'Nos Bouquets'}
           </h1>
+          {occasion?.description && (
+            <p className="mt-3 max-w-[640px] text-[17px] leading-[1.55] whitespace-pre-line text-pretty text-muted-foreground">
+              {occasion.description}
+            </p>
+          )}
           <p className="mt-2.5 text-[17px] text-muted-foreground">
             Composés à la main, livrés avec soin à Djerba
           </p>
@@ -419,15 +503,34 @@ export function BouquetsCatalogue() {
           >
             {categories.length > 0 && (
               <FilterGroup title="Occasion">
-                {categories.map((category) => (
-                  <FilterCheckbox
-                    key={category.id}
-                    label={category.name}
-                    count={categoryCounts && (categoryCounts.get(category.id) ?? 0)}
-                    checked={filters.categories.includes(category.id)}
-                    onChange={() => toggleCategory(category.id)}
-                  />
-                ))}
+                {occasion && (
+                  <Link
+                    href="/bouquets"
+                    className="text-[15px] transition-colors hover:text-brand-dark"
+                  >
+                    Tous les bouquets
+                  </Link>
+                )}
+                {categories.map((category) =>
+                  occasion ? (
+                    <Link
+                      key={category.id}
+                      href={occasionHref(category)}
+                      aria-current={category.id === occasion.id ? 'page' : undefined}
+                      className="text-[15px] transition-colors hover:text-brand-dark aria-[current=page]:font-semibold aria-[current=page]:text-brand-dark"
+                    >
+                      {category.name}
+                    </Link>
+                  ) : (
+                    <FilterCheckbox
+                      key={category.id}
+                      label={category.name}
+                      count={categoryCounts && (categoryCounts.get(category.id) ?? 0)}
+                      checked={filters.categories.includes(category.id)}
+                      onChange={() => toggleCategory(category.id)}
+                    />
+                  ),
+                )}
               </FilterGroup>
             )}
             {(priceBands || isFacetsError) && (
@@ -599,6 +702,14 @@ export function BouquetsCatalogue() {
               />
             ) : (
               <>
+                {startPage > 1 && (
+                  <Link
+                    href={startPage > 2 ? `${basePath}?page=${startPage - 1}` : basePath}
+                    className="self-center text-[15px] font-medium text-brand-dark underline"
+                  >
+                    Bouquets précédents
+                  </Link>
+                )}
                 <div className={GRID}>
                   {bouquets.map((bouquet, index) => (
                     // Plays when a card first appears: after a filter or a search,
@@ -623,20 +734,12 @@ export function BouquetsCatalogue() {
                 </div>
 
                 {hasNextPage && (
-                  <button
-                    type="button"
-                    onClick={() => fetchNextPage()}
-                    disabled={isFetchingNextPage}
-                    className={cn(
-                      OUTLINE_BUTTON,
-                      'inline-flex items-center gap-2 self-center',
-                    )}
-                  >
-                    {isFetchingNextPage && (
-                      <Loader2 aria-hidden className="size-4 animate-spin" />
-                    )}
-                    Voir plus de bouquets
-                  </button>
+                  <LoadMore
+                    // A real address for crawlers and visitors without JavaScript
+                    href={isUnfiltered ? `${basePath}?page=${lastPage + 1}` : undefined}
+                    loading={isFetchingNextPage}
+                    onLoad={() => fetchNextPage()}
+                  />
                 )}
               </>
             )}

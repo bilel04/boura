@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Container } from "@/components/ui/container";
 import { useCategories } from "@/hooks/use-categories";
+import { occasionHref } from "@/lib/occasions";
 
 const LINK =
   "border-b-2 border-transparent py-3.5 whitespace-nowrap text-foreground transition-colors hover:border-gold hover:text-brand-dark";
@@ -19,7 +20,7 @@ export function HeaderNav() {
           Tous les bouquets
         </Link>
         {categories?.map((category) => (
-          <Link key={category.id} href={`/bouquets?category=${category.slug}`} className={LINK}>
+          <Link key={category.id} href={occasionHref(category)} className={LINK}>
             {category.name}
           </Link>
         ))}

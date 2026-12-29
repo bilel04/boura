@@ -1,8 +1,8 @@
 import { BouraOpening } from "@/components/home/boura-opening";
 import { OrderingSoonNotice } from "@/components/commerce/ordering-soon-notice";
 import { ORDERING_ENABLED } from "@/lib/features";
+import { pageMetadata } from "@/lib/seo";
 import { ArrowRight } from "lucide-react";
-import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -10,12 +10,12 @@ import { Container } from "@/components/ui/container";
 import { PageBanner } from "@/components/ui/page-header";
 import { PageShell } from "@/components/ui/page-shell";
 
-export const metadata: Metadata = {
+export const metadata = pageMetadata({
   title: "Commander par téléphone et découvrir Boura 2",
   description:
     "Choisissez votre bouquet, appelez la boutique pour commander et découvrez les nouvelles de Boura 2.",
-  alternates: { canonical: "/commande-en-ligne" },
-};
+  path: "/commande-en-ligne",
+});
 
 const STEPS = [
   {

@@ -7,6 +7,7 @@ import { useNewBadgeDays } from "@/hooks/use-settings";
 import { ApiError } from "@/lib/api/client";
 import { PriceBlock, PromotionBadges } from "@/components/cards/promotion";
 import { getBouquetPrice } from "@/lib/api/transform-utils";
+import { occasionHref } from "@/lib/occasions";
 import { getCompareAtPrice, isNewBouquet } from "@/lib/promotion";
 import { cn } from "@/lib/utils";
 import { ChevronRight, Flower2, HeartHandshake, Truck } from "lucide-react";
@@ -162,7 +163,7 @@ export function BouquetDetail({ slug }: { slug: string }) {
                 <div>
                   {bouquet.category && (
                     <Link
-                      href={`/bouquets?category=${bouquet.category.slug}`}
+                      href={occasionHref(bouquet.category)}
                       className="text-[13px] font-semibold tracking-widest text-gold-dark uppercase hover:underline"
                     >
                       {bouquet.category.name}

@@ -32,9 +32,8 @@ function FinderField({
   );
 }
 
-// The "three choices" form next to the home banner. It opens the catalogue
-// filtered by occasion; the delivery town and date travel in the URL but the
-// catalogue does not filter on them yet.
+// The "three choices" form next to the home banner. The catalogue sends a chosen
+// occasion on to its own page; it does not use the delivery town and date yet.
 export function BouquetFinder({ className }: { className?: string }) {
   const { data: categories } = useCategories();
   const { data: zones } = useDeliveryZones();

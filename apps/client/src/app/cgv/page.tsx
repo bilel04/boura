@@ -1,12 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ORDERING_ENABLED } from "@/lib/features";
+import { pageMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  title: "Conditions Générales de Vente",
-  alternates: { canonical: "/cgv" },
-  description:
-    "Conditions générales de vente du site boura.tn — fleurs, bouquets et compositions florales livrés à Djerba, Tunisie.",
+  ...pageMetadata({
+    title: "Conditions Générales de Vente",
+    path: "/cgv",
+    description:
+      "Conditions générales de vente du site boura.tn — fleurs, bouquets et compositions florales livrés à Djerba, Tunisie.",
+  }),
   // Terms of sale are not offered for indexing while nothing is sold online.
   robots: { index: ORDERING_ENABLED, follow: true },
 };

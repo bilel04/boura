@@ -5,6 +5,7 @@ import { Container } from '@/components/ui/container';
 import { PageShell } from '@/components/ui/page-shell';
 import { useCategories } from '@/hooks/use-categories';
 import { formatPrice } from '@/lib/format';
+import { occasionHref } from '@/lib/occasions';
 import { useShopInfo } from '@/hooks/use-shop-info';
 import { phoneHref } from '@/lib/site';
 import { cn } from '@/lib/utils';
@@ -83,7 +84,7 @@ export function CategoriesList() {
               return (
                 <Link
                   key={category.id}
-                  href={`/bouquets?category=${category.slug}`}
+                  href={occasionHref(category)}
                   className={cn(
                     'group flex flex-col overflow-hidden rounded-[18px] bg-surface text-foreground transition-[translate,box-shadow] duration-200 hover:-translate-y-[3px] hover:shadow-xl',
                     big && 'md:col-span-2 md:flex-row',

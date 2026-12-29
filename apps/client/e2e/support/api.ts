@@ -227,9 +227,12 @@ export function readApi(url: URL, shopInfo = SHOP_INFO): { status: number; body:
         (colors.length === 0 || hasColor(b, colors)) &&
         (categories.length === 0 || categories.includes(b.categoryId)),
     );
+    const page = Number(query.get("page") ?? 1);
+    const limit = Number(query.get("limit") ?? 10);
+    const totalPages = Math.ceil(data.length / limit);
     return ok({
-      data,
-      pagination: { page: 1, limit: data.length, total: data.length, totalPages: 1, hasMore: false },
+      data: data.slice((page - 1) * limit, page * limit),
+      pagination: { page, limit, total: data.length, totalPages, hasMore: page < totalPages },
     });
   }
   if (path.startsWith("/bouquets/slug/")) {

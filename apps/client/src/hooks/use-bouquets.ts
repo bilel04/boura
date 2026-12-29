@@ -15,14 +15,14 @@ import {
 export { bouquetKeys };
 
 /**
- * Hook pour récupérer tous les bouquets
+ * Hook pour récupérer tous les bouquets, à partir de `startPage` (adresse `?page=N`)
  */
-export function useBouquets(params: GetBouquetsParams) {
+export function useBouquets(params: GetBouquetsParams, startPage = 1) {
   return useInfiniteQuery({
-    queryKey: bouquetKeys.list(params),
+    queryKey: bouquetKeys.list(params, startPage),
     queryFn: ({ pageParam }) =>
       bouquetsService.getBouquets({ ...params, page: pageParam as number }),
-    initialPageParam: 1,
+    initialPageParam: startPage,
     getNextPageParam: (lastPage) => {
       if (lastPage.pagination.hasMore) {
         return lastPage.pagination.page + 1;

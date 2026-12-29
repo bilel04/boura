@@ -55,6 +55,12 @@ test("a missing file is a 404, not the pre-launch page", async ({ request }) => 
   }
 });
 
+test("the page describes the shop to search engines", async ({ request }) => {
+  const html = await (await request.get("/")).text();
+  expect(html).toContain('"@type":"Florist"');
+  expect(html).toContain(ADMIN_PHONE);
+});
+
 test("static files and the sitemap stay reachable, without the catalogue", async ({ request }) => {
   for (const file of ["/robots.txt", "/logo.svg", "/favicon.ico", "/images/coming-soon-partage.jpg"]) {
     const response = await request.get(file);
