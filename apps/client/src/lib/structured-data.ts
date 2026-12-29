@@ -8,7 +8,16 @@ const postalAddress = (address: string) => ({
   addressCountry: "TN",
 });
 
-// Sans coordonnées ni horaires structurés tant que la boutique ne les a pas
+// Position des fiches Google des boutiques : l'admin ne la porte pas, à revoir
+// ici si une boutique déménage
+const place = (latitude: number, longitude: number, mapId: string) => ({
+  geo: { "@type": "GeoCoordinates", latitude, longitude },
+  hasMap: `https://maps.app.goo.gl/${mapId}`,
+});
+const MIDOUN = place(33.8081233, 10.991475, "A7ohuy2vuWKpUDdA9");
+const HOUMT_SOUK = place(33.8849382, 10.8563409, "2Nrcuyxj8Xe1suSTA");
+
+// Sans horaires structurés tant que la boutique ne les a pas
 // validés : des valeurs fausses seraient reprises par les moteurs de recherche
 export function localBusinesses(shop: ShopInfo) {
   const common = {
@@ -32,6 +41,7 @@ export function localBusinesses(shop: ShopInfo) {
         name: "Boura",
         telephone: shop.phone || undefined,
         address: shop.address ? postalAddress(shop.address) : undefined,
+        ...MIDOUN,
       },
       ...(houmtSouk
         ? [
@@ -41,6 +51,7 @@ export function localBusinesses(shop: ShopInfo) {
               name: "Boura Houmt Souk",
               telephone: shop.houmtSoukPhone || shop.phone || undefined,
               address: postalAddress(houmtSouk),
+              ...HOUMT_SOUK,
             },
           ]
         : []),
