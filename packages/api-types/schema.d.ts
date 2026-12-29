@@ -1125,6 +1125,38 @@ export interface paths {
         patch: operations["NotificationsController_markAllAsRead"];
         trace?: never;
     };
+    "/api/shop-info": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ShopInfoPublicController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/shop-info": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ShopInfoAdminController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["ShopInfoAdminController_update"];
+        trace?: never;
+    };
     "/api/admin/orders/{orderId}/payments": {
         parameters: {
             query?: never;
@@ -1491,38 +1523,6 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
-        trace?: never;
-    };
-    "/api/shop-info": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["ShopInfoPublicController_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/admin/shop-info": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["ShopInfoAdminController_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch: operations["ShopInfoAdminController_update"];
         trace?: never;
     };
     "/api/media/upload": {
@@ -2875,6 +2875,34 @@ export interface components {
             /** Format: date-time */
             expiresAt?: string | null;
         };
+        ShopInfoDto: {
+            openingAnnouncement: string;
+            phone: string;
+            email: string;
+            address: string;
+            hours: string;
+            instagram: string;
+            facebook: string;
+            houmtSoukActive: string;
+            houmtSoukAddress: string;
+            houmtSoukPhone: string;
+            houmtSoukHours: string;
+        };
+        UpdateShopInfoDto: {
+            openingAnnouncement?: string | null;
+            phone?: string | null;
+            /** Format: email */
+            email?: string | null;
+            address?: string | null;
+            hours?: string | null;
+            instagram?: string | null;
+            facebook?: string | null;
+            /** @enum {string|null} */
+            houmtSoukActive?: "true" | "false" | null;
+            houmtSoukAddress?: string | null;
+            houmtSoukPhone?: string | null;
+            houmtSoukHours?: string | null;
+        };
         OrderPaymentDto: {
             shop: components["schemas"]["Shop"];
             paymentMethod: components["schemas"]["PaymentMethod"];
@@ -3107,34 +3135,6 @@ export interface components {
         SetSlotDayDto: {
             capacity: number | null;
             note?: string;
-        };
-        ShopInfoDto: {
-            openingAnnouncement: string;
-            phone: string;
-            email: string;
-            address: string;
-            hours: string;
-            instagram: string;
-            facebook: string;
-            houmtSoukActive: string;
-            houmtSoukAddress: string;
-            houmtSoukPhone: string;
-            houmtSoukHours: string;
-        };
-        UpdateShopInfoDto: {
-            openingAnnouncement?: string | null;
-            phone?: string | null;
-            /** Format: email */
-            email?: string | null;
-            address?: string | null;
-            hours?: string | null;
-            instagram?: string | null;
-            facebook?: string | null;
-            /** @enum {string|null} */
-            houmtSoukActive?: "true" | "false" | null;
-            houmtSoukAddress?: string | null;
-            houmtSoukPhone?: string | null;
-            houmtSoukHours?: string | null;
         };
         UploadedFileResponseDto: {
             url: string;
@@ -5375,6 +5375,67 @@ export interface operations {
             };
         };
     };
+    ShopInfoPublicController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopInfoDto"];
+                };
+            };
+        };
+    };
+    ShopInfoAdminController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopInfoDto"];
+                };
+            };
+        };
+    };
+    ShopInfoAdminController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateShopInfoDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopInfoDto"];
+                };
+            };
+        };
+    };
     OrderPaymentsController_findByOrder: {
         parameters: {
             query?: never;
@@ -5992,67 +6053,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CalendarDayDto"];
-                };
-            };
-        };
-    };
-    ShopInfoPublicController_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ShopInfoDto"];
-                };
-            };
-        };
-    };
-    ShopInfoAdminController_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ShopInfoDto"];
-                };
-            };
-        };
-    };
-    ShopInfoAdminController_update: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateShopInfoDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ShopInfoDto"];
                 };
             };
         };
