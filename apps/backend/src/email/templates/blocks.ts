@@ -22,8 +22,8 @@ const value = (content: string, extra = '', size = 16) =>
 export const multiline = (content: string) => esc(content.trim()).replace(/\r?\n/g, '<br>');
 
 export const greeting = (name: string | null, ...paragraphs: string[]) => sheetRow(
-  `${text(name ? `Bonjour ${esc(name)},` : 'Bonjour,', 'margin-bottom:8px;', 18)}${paragraphs.map((content, index) => text(content, index ? 'margin-top:10px;' : '')).join('')}`,
-  '32px 36px 28px',
+  `${text(name ? `Bonjour ${esc(name)},` : 'Bonjour,', 'margin-bottom:6px;', 15)}${paragraphs.map((content, index) => text(content, index ? 'margin-top:10px;' : '', 15)).join('')}`,
+  '28px 32px 24px',
 );
 export interface Step {
   key: 'recue' | 'confirmee' | 'preparation' | 'en-route' | 'remise';
@@ -54,14 +54,14 @@ export function progress(delivery: boolean, imagesUrl: string, current: Step['ke
   });
   return sheetRow(
     `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="table-layout:fixed;"><tr>${cells.join('')}</tr></table>`,
-    '0px 36px 30px',
+    '0px 32px 30px',
     'pf',
   );
 }
 
 export const separator = (imagesUrl: string) => sheetRow(
   `<img src="${esc(imagesUrl)}/brin.png" width="120" height="28" alt="" style="display:block;border:0;width:120px;height:28px;margin:0 auto;">`,
-  '0px 36px 20px',
+  '0px 32px 20px',
 );
 
 export interface ItemLine {
@@ -119,7 +119,7 @@ export function basket(items: ItemLine[], amounts: Amounts): string {
 ${items.map((item) => itemRow(item, withImages)).join('\n')}
 </table>` : ''}
 ${gap(6)}${TABLE}${totals}</table>${gap(18)}${TABLE}<tr><td class="pale" bgcolor="#e9f2ef" style="background-color:#e9f2ef;border-radius:14px 0 0 14px;padding:14px 0 14px 20px;">${title('Total', 19)}</td><td class="pale" align="right" bgcolor="#e9f2ef" style="background-color:#e9f2ef;border-radius:0 14px 14px 0;padding:14px 20px 14px 0;white-space:nowrap;">${title(money(amounts.total), 24)}</td></tr></table>${paid}`,
-    '0px 36px 28px',
+    '0px 32px 28px',
   );
 }
 
@@ -132,12 +132,12 @@ ${content}
 
 /** Un encadré de libellés et valeurs ; les valeurs sont échappées. */
 export const panel = (heading: string, entries: { name: string; content: string }[]) =>
-  card(`${title(heading, 22)}${coordinates(entries)}`, 'ivory', '0px 36px 28px');
+  card(`${title(heading, 22)}${coordinates(entries)}`, 'ivory', '0px 32px 28px');
 
 /** Un texte saisi par quelqu'un, sur ses lignes. */
 export const quote = (heading: string, content: string) => sheetRow(
   `${title(heading, 22, 'margin-bottom:8px;')}${text(multiline(content), 'word-break:break-word;')}`,
-  '0px 36px 28px',
+  '0px 32px 28px',
 );
 
 export interface Appointment {
@@ -156,7 +156,7 @@ export function appointment({ heading, day, details }: Appointment): string {
   return card(
     `${TABLE}<tr><td width="112" valign="top">${arch}</td><td valign="top" style="padding-left:16px;">${title(heading, 22)}${TABLE}${rows}</table></td></tr></table>`,
     'ivory',
-    '0px 36px 16px',
+    '0px 32px 16px',
   );
 }
 
@@ -190,7 +190,7 @@ export function paymentBlock(p: {
     `${TABLE}<tr><td width="58" valign="middle"><img src="${esc(p.imagesUrl)}/paiement-${p.icon}.png" width="44" height="44" alt="" style="display:block;border:0;width:44px;height:44px;"></td><td valign="middle">${title(p.heading, 22)}</td></tr></table>
 ${amountDue(p.amountName, p.amount)}${p.details}`,
     'pale',
-    '0px 36px 28px',
+    '0px 32px 28px',
   );
 }
 
@@ -199,9 +199,76 @@ export function button(url: string, caption: string): string {
   const href = esc(url);
   return sheetRow(
     `${TABLE}<tr><td align="center">
-<!--[if mso]><v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="${href}" style="height:52px;v-text-anchor:middle;width:300px;" arcsize="50%" stroke="f" fillcolor="#267673"><w:anchorlock/><center style="color:#ffffff;font-family:Arial,sans-serif;font-size:17px;font-weight:bold;">${caption}</center></v:roundrect><![endif]-->
-<!--[if !mso]><!--><a href="${href}" style="display:inline-block;width:280px;max-width:100%;line-height:52px;border-radius:26px;background-color:#267673;color:#ffffff;${SANS};font-size:17px;font-weight:600;text-align:center;text-decoration:none;">${caption}</a><!--<![endif]-->
+<!--[if mso]><v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="${href}" style="height:48px;v-text-anchor:middle;width:240px;" arcsize="50%" stroke="f" fillcolor="#267673"><w:anchorlock/><center style="color:#ffffff;font-family:Arial,sans-serif;font-size:15px;font-weight:bold;">${caption}</center></v:roundrect><![endif]-->
+<!--[if !mso]><!--><a class="btn" href="${href}" style="display:inline-block;width:240px;max-width:100%;line-height:48px;border-radius:24px;background-color:#267673;color:#ffffff;${SANS};font-size:15px;font-weight:600;text-align:center;text-decoration:none;">${caption}</a><!--<![endif]-->
 </td></tr></table>`,
-    '0px 36px 38px',
+    '0px 32px 32px',
   );
 }
+
+export interface Card {
+  label: string;
+  value: string;
+  /** La ligne sous la valeur, en gras. */
+  sub?: string;
+  /** Le texte d'un message, sous son sujet. */
+  body?: string;
+  rows?: { name: string; content: string; strong?: boolean; href?: string }[];
+}
+
+/** La carte des messages : l'essentiel sur fond rose, puis le détail ligne à ligne. Tout est échappé ici. */
+export function statusCard({ label: name, value: main, sub, body, rows = [] }: Card): string {
+  const top = [
+    `<p class="mu" style="${BODY};font-size:13px;line-height:1.4;color:#6e5a5e;">${esc(name)}</p>`,
+    `<p class="ti" style="${TITLE};font-size:${body ? 21 : 24}px;line-height:1.3;color:#1f5440;margin-top:4px;word-break:break-word;font-variant-numeric:lining-nums;">${esc(main)}</p>`,
+    sub ? text(esc(sub), 'margin-top:4px;font-weight:600;', 16) : '',
+    body ? text(multiline(body), 'margin-top:8px;word-break:break-word;', 16) : '',
+  ].join('');
+  const lines = rows.map((row) => {
+    const content = row.href
+      ? `<a class="on" href="${esc(row.href)}" style="color:#267673;text-decoration:underline;">${esc(row.content)}</a>`
+      : multiline(row.content);
+    return `<tr><td class="li mu" width="88" valign="top" style="border-top:1px solid #e7e0e2;padding:13px 0 13px 20px;${SANS};font-size:14px;line-height:1.4;color:#5c6a66;">${row.name}</td><td class="li" valign="top" style="border-top:1px solid #e7e0e2;padding:13px 20px 13px 0;">${value(content, row.strong ? 'font-weight:600;' : '', 14)}</td></tr>`;
+  });
+  return sheetRow(
+    `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" class="li" style="border:1px solid #e7e0e2;border-radius:16px;border-collapse:separate;">
+<tr><td class="rose" colspan="2" bgcolor="#fcf0f2" style="background-color:#fcf0f2;border-radius:${lines.length ? '15px 15px 0 0' : '15px'};padding:16px 20px 20px;">${top}</td></tr>
+${lines.join('\n')}
+</table>`,
+    '0px 32px 20px',
+  );
+}
+
+/**
+ * La frise des messages d'étape : des pastilles sur ordinateur, une barre sur
+ * téléphone. Sans media query, seules les pastilles se voient.
+ */
+export function stepTracker(delivery: boolean, current: Step['key']): string {
+  const steps = orderSteps(delivery);
+  const reached = steps.findIndex((step) => step.key === current);
+  const circles = steps.map((step, index) => {
+    const active = index === reached;
+    // La dernière étape atteinte est faite
+    const done = index < reached || (active && index === steps.length - 1);
+    const upcoming = index > reached;
+    const dot = `<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center"><tr><td style="border:2px solid ${active ? '#b88c3a' : 'transparent'};border-radius:50%;padding:2px;"><div class="${upcoming ? 'l0' : 'l1'}" style="width:26px;height:26px;line-height:26px;border-radius:13px;background-color:${upcoming ? '#e5eeeb' : '#267673'};color:${upcoming ? '#5c6a66' : '#ffffff'};${SANS};font-size:13px;text-align:center;">${done ? '&#10003;' : index + 1}</div></td></tr></table>`;
+    return `<td valign="top" align="center">${dot}<p class="${active ? 'tx' : 'mu'}" style="${BODY};font-size:12px;line-height:1.3;color:${active ? '#22302e' : '#5c6a66'};margin-top:6px;font-weight:${active ? 600 : 400};">${step.label}</p></td>`;
+  });
+  const segments = steps.map((step, index) => {
+    const done = index <= reached;
+    return `<td${index ? ' style="padding-left:4px;"' : ''}><div class="${done ? 'l1' : 'l0'}" style="height:6px;line-height:6px;font-size:0;border-radius:3px;background-color:${done ? '#267673' : '#dfe9e6'};">&nbsp;</div></td>`;
+  });
+  return sheetRow(
+    `<table class="dk" role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="table-layout:fixed;"><tr>${circles.join('')}</tr></table>
+<!--[if !mso]><!--><div class="mb" style="display:none;max-height:0;overflow:hidden;">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="table-layout:fixed;"><tr>${segments.join('')}</tr></table>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"><tr><td style="padding-top:8px;">${value(steps[reached].label, 'font-weight:600;', 13)}</td><td align="right" style="padding-top:8px;"><p class="mu" style="${BODY};font-size:13px;line-height:1.4;color:#5c6a66;">Étape ${reached + 1} sur ${steps.length}</p></td></tr></table>
+</div><!--<![endif]-->`,
+    '0px 32px 20px',
+  );
+}
+
+export const closingLine = (content: string) => sheetRow(
+  text(esc(content), 'text-align:center;margin-top:-8px;', 15),
+  '0px 32px 28px',
+);

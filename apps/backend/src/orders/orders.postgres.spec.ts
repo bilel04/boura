@@ -570,7 +570,7 @@ postgres('Confirmation sur PostgreSQL', () => {
       const found = jobs.filter((job) => job.payload.orderId === order.id && job.payload.kind === kind);
       sendOrderMessage.mockClear();
       sendOrderReceived.mockClear();
-      await service.run(found.at(-1)!.payload as never, { id: found.at(-1)!.id });
+      await service.run(found.at(-1)!.payload as never, { id: found.at(-1)!.id, queuedAt: found.at(-1)!.createdAt });
       const [received] = (sendOrderReceived.mock.calls[0] ?? []) as OrderReceivedPayload[];
       if (received) return orderReceivedText(received);
       return (sendOrderMessage.mock.calls[0]?.[0] as { lines: string[] } | undefined)?.lines.join(' ');
@@ -632,7 +632,7 @@ postgres('Confirmation sur PostgreSQL', () => {
       {} as PaymentDetailsService, new ConfigService({ FRONTEND_CLIENT_URL: 'https://boura.tn' }),
       {} as ShopInfoService,
     );
-    await service.run(first.payload as never, { id: first.id });
+    await service.run(first.payload as never, { id: first.id, queuedAt: first.createdAt });
     expect(lines).not.toHaveBeenCalled();
   });
 

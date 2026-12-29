@@ -20,7 +20,7 @@ const confirmation: OrderConfirmationPayload = {
 
 const message: OrderMessagePayload = {
   ...brand, ...buyer,
-  title: 'Commande en route', status: 'En route', lines: ['Votre commande n° 0147 est en route.'],
+  title: 'Commande en route', intro: 'Vos fleurs ont quitté la boutique.', button: 'Suivre ma commande', lines: ['Votre commande n° 0147 est en route.'],
   step: { current: 'en-route', delivery: true },
 };
 
@@ -56,12 +56,10 @@ describe('les autres e-mails sur le socle', () => {
     const { confirmation: confirmed, enRoute } = all();
     expect(confirmed).toContain('etape-recue-faite.png');
     expect(confirmed).toContain('etape-confirmee-active.png');
-    expect(enRoute).toContain('etape-preparation-faite.png');
-    expect(enRoute).toContain('etape-en-route-active.png');
-    expect(enRoute).toContain('etape-remise-a-venir.png');
+    expect(enRoute).toContain('Étape 4 sur 5');
   });
 
   it('n’ont pas de frise après une annulation', () => {
-    expect(orderMessageHtml({ ...message, title: 'Commande annulée', step: undefined })).not.toContain('/etape-');
+    expect(orderMessageHtml({ ...message, title: 'Commande annulée', step: undefined })).not.toContain('Étape ');
   });
 });

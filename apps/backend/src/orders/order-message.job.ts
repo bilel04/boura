@@ -4,35 +4,22 @@ import { DataSource, IsNull } from 'typeorm';
 import { Delivery, DeliveryStatus } from '../deliveries/entities/delivery.entity';
 import { EmailService } from '../email/email.service';
 import { JobRegistry } from '../jobs/job-registry';
-import { JobHandler, JobPayloads, JobType, OrderMessageKind } from '../jobs/job.types';
+import { JobHandler, JobPayloads, JobRun, JobType } from '../jobs/job.types';
 import { emailBrand } from '../email/templates/brand';
 import { PaymentDetailsService } from '../payments/payment-details.service';
 import { ShopInfoService } from '../shop-info/shop-info.service';
 import type { OrderMessagesDto } from './dto/order-messages.dto';
 import { OrderRefund } from './entities/order-refund.entity';
-import { DeliveryType, Order, OrderStatus } from './entities/order.entity';
+import { Order, OrderStatus } from './entities/order.entity';
 import {
   awaitsPayment, MESSAGE_TITLES, MessageFacts, messageLines, MessageKind, missingPayTo,
 } from './order-messages';
+import { orderMessageView } from './order-message-view';
 import { appointmentRef } from './order-notice';
 import { orderReceivedPayload } from './order-received';
 import { trackingUrl } from './tracking-url';
 
 const CLOSED = [OrderStatus.DELIVERED, OrderStatus.CANCELLED];
-
-type StepKind = Exclude<OrderMessageKind, 'RECEIVED'>;
-const STATUS: Record<StepKind, string> = {
-  OUT: 'En route', DELIVERED: 'Remise', CANCELLED: 'Annulée', REFUNDED: 'Remboursement', MOVED: 'Créneau modifié',
-};
-
-/** Seuls ces deux messages font avancer la frise. */
-function stepOf(kind: StepKind, { deliveryType }: Order) {
-  if (kind !== 'OUT' && kind !== 'DELIVERED') return undefined;
-  return {
-    current: kind === 'OUT' ? 'en-route' as const : 'remise' as const,
-    delivery: deliveryType === DeliveryType.LIVRAISON,
-  };
-}
 
 /**
  * Les messages d'étape au client : envoyés par e-mail depuis la file, ou préparés
@@ -53,7 +40,7 @@ export class OrderMessageJob implements JobHandler<JobType.ORDER_MESSAGE>, OnMod
     this.registry.register(JobType.ORDER_MESSAGE, this);
   }
 
-  async run({ orderId, kind, ref }: JobPayloads[JobType.ORDER_MESSAGE], { id }: { id: string }): Promise<void> {
+  async run({ orderId, kind, ref }: JobPayloads[JobType.ORDER_MESSAGE], { id, queuedAt }: JobRun): Promise<void> {
     const facts = await this.facts(orderId, kind === 'REFUNDED' ? ref : undefined);
     // Les destinataires ne sont jamais écrits : seule l'adresse de l'acheteur sert
     if (!facts?.order.customerEmail) return;
@@ -74,14 +61,13 @@ export class OrderMessageJob implements JobHandler<JobType.ORDER_MESSAGE>, OnMod
       }), id);
       return;
     }
+    const brand = { config: this.configService, shopInfo: await this.shopInfo.get() };
     await this.emailService.sendOrderMessage({
       customerEmail: order.customerEmail,
       customerName: order.customerName,
       orderNumber: order.orderNumber,
-      title: MESSAGE_TITLES[kind],
-      status: STATUS[kind],
-      step: stepOf(kind, order),
-      ...emailBrand(this.configService, await this.shopInfo.get()),
+      ...orderMessageView(kind, { order, handedOver, refund }, orderReceivedPayload(order, brand), queuedAt),
+      ...emailBrand(brand.config, brand.shopInfo),
       lines: messageLines(kind, { order, handedOver, refund }),
       secureUrl: trackingUrl(this.configService, order),
     }, id);
