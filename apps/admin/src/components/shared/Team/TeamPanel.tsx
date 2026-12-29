@@ -135,7 +135,7 @@ function AccountDialog({ account, self, onClose }: {
   const [endsOn, setEndsOn] = useState(ended ? "" : (account?.accessEndsOn ?? ""));
   const [password, setPassword] = useState("");
   // Compte créé sans e-mail : cette fenêtre est le dernier endroit où lire le mot de passe
-  const [unsent, setUnsent] = useState(false);
+  const [unsent, setUnsent] = useState<{ email: string; password: string }>();
   const [cutting, setCutting] = useState(false);
   const cutButton = useRef<HTMLButtonElement>(null);
   const state = account && access(account);
@@ -144,7 +144,7 @@ function AccountDialog({ account, self, onClose }: {
     cutButton.current?.focus();
   }
   const save = useMutation({
-    mutationFn: (change: { isActive?: boolean }) => {
+    mutationFn: async (change: { isActive?: boolean }) => {
       // Couper n’envoie que la coupure : la saisie en cours, masquée, ne part pas avec
       if (account && change.isActive === false) return teamService.update(account.id, { isActive: false });
       const dto = {
@@ -154,14 +154,15 @@ function AccountDialog({ account, self, onClose }: {
         ...(password ? { password } : {}),
         ...change,
       };
-      return account
-        ? teamService.update(account.id, dto)
-        : teamService.create({ isActive: true, ...dto, password });
+      if (account) return teamService.update(account.id, dto);
+      const { accessEmailSent } = await teamService.create({ isActive: true, ...dto, password });
+      // Une API antérieure ne dit rien : seul un échec annoncé retient la fenêtre.
+      // Les valeurs envoyées, et non la saisie, qui a pu changer pendant l’attente
+      return accessEmailSent === false ? { unsent: { email: dto.email, password } } : undefined;
     },
     onSuccess: (result, change) => {
       void queryClient.invalidateQueries({ queryKey: teamKey });
-      // Une API antérieure ne dit rien : seul un échec annoncé retient la fenêtre
-      if ("accessEmailSent" in result && result.accessEmailSent === false) return setUnsent(true);
+      if (result && "unsent" in result) return setUnsent(result.unsent);
       toast.success(change.isActive === false ? "Accès coupé" : account ? "Compte enregistré" : "Compte créé");
       onClose();
     },
@@ -194,14 +195,14 @@ function AccountDialog({ account, self, onClose }: {
         {unsent && (
           <div className="grid gap-3 text-sm">
             <Notice tone="red">
-              L’envoi de l’e-mail d’accès à {email} n’a pas abouti. Donnez ce mot de passe de vive voix : il ne sera plus affiché.
+              L’envoi de l’e-mail d’accès à {unsent.email} n’a pas abouti. Donnez ce mot de passe de vive voix : il ne sera plus affiché.
             </Notice>
             <label className="grid gap-1.5 font-medium">
               Mot de passe provisoire
-              <input className={field} readOnly value={password} />
+              <input className={field} readOnly value={unsent.password} />
             </label>
             <div className="grid grid-cols-2 gap-2">
-              <Button type="button" variant="outline" onClick={() => void copyPassword(password)}>
+              <Button type="button" variant="outline" onClick={() => void copyPassword(unsent.password)}>
                 <Copy aria-hidden />
                 Copier
               </Button>

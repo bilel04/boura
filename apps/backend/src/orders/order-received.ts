@@ -58,7 +58,10 @@ export function orderReceivedPayload(order: Order, context: {
   };
   // Une réservation peut n'avoir ni article ni prix : rien à détailler
   // Un paiement d'avance attendu se détaille toujours, même pour les seuls frais de livraison
-  const priced = cents(order.totalAmount) > cents(order.deliveryPrice) || order.status === OrderStatus.AWAITING_PAYMENT;
+  // Des articles offerts se détaillent aussi : la livraison peut rester à régler
+  const priced = !!order.items?.length
+    || cents(order.totalAmount) > cents(order.deliveryPrice)
+    || order.status === OrderStatus.AWAITING_PAYMENT;
   const storageUrl = config.get<string>('SUPABASE_URL') ?? '';
   return {
     customerEmail: order.customerEmail,

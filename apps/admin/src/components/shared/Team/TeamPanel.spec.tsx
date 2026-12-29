@@ -11,8 +11,10 @@ const password = "Secret-de-Amel-1";
 const list = vi.spyOn(teamService, "list");
 const create = vi.spyOn(teamService, "create");
 
-async function createAccount(accessEmailSent: boolean) {
-  create.mockResolvedValue({ accessEmailSent } as Awaited<ReturnType<typeof teamService.create>>);
+type Created = Awaited<ReturnType<typeof teamService.create>>;
+
+async function createAccount(accessEmailSent: boolean, answer = async () => ({ accessEmailSent }) as Created) {
+  create.mockImplementation(answer);
   render(
     <QueryClientProvider client={new QueryClient()}>
       <TeamPanel />
@@ -44,6 +46,18 @@ describe("création d’un compte", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Fermer" }));
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("montre le mot de passe du compte, même si la saisie a changé pendant l’envoi", async () => {
+    let answer: (result: Created) => void = () => {};
+    await createAccount(false, () => new Promise((resolve) => { answer = resolve; }));
+    await vi.waitFor(() => expect(create).toHaveBeenCalled());
+
+    fireEvent.click(screen.getByRole("button", { name: "Proposer" }));
+    answer({ accessEmailSent: false } as Created);
+
+    await screen.findByText(/n’a pas abouti/);
+    expect(screen.getByDisplayValue(password).hasAttribute("readonly")).toBe(true);
   });
 
   it("ferme la fenêtre quand l’e-mail est parti", async () => {

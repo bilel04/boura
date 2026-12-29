@@ -69,6 +69,14 @@ describe('orderReceivedPayload', () => {
     expect(result.items).toHaveLength(1);
   });
 
+  it('détaille des articles offerts quand la livraison se paie à la remise', () => {
+    const items = [{ ...item('a', '2026-12-20T09:00:00Z'), unitPrice: 0, subtotal: 0 }] as Order['items'];
+    const result = payload({ items, totalAmount: 8, finalAmount: 8, deliveryPrice: 8 });
+    expect(result.payment.method).toBe('HANDOVER');
+    expect(result.amounts).toMatchObject({ subtotal: 0, delivery: 8, due: 8 });
+    expect(result.items).toHaveLength(1);
+  });
+
   it('prend le téléphone et l’e-mail des réglages, ou ceux par défaut', () => {
     expect(payload({}, { ...SHOP_INFO_DEFAULTS, phone: '+216 11 222 333', email: '' }).contact)
       .toEqual({ phone: '+216 11 222 333', email: SHOP_INFO_DEFAULTS.email });

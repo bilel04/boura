@@ -651,6 +651,8 @@ postgres('Confirmation sur PostgreSQL', () => {
   it('n’annonce pas les seuls frais de livraison comme le prix d’une réservation', async () => {
     const { product } = await pendingSale(5);
     const order = await entry.create(webOrder(product, 'Réservée'));
+    // Une réservation n'a pas encore d'article
+    await db.manager.delete(OrderItem, { orderId: order.id });
     await db.manager.update(Order, order.id, { totalAmount: 8, finalAmount: 8, deliveryPrice: 8 });
     expect(await messageJob().sent(order, 'RECEIVED')).not.toContain('TOTAL');
   });
