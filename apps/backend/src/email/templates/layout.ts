@@ -29,9 +29,9 @@ ${content}
 export const gap = (height: number) => `<div style="font-size:0;line-height:${height}px;height:${height}px;">&nbsp;</div>`;
 
 const STYLE = `:root{color-scheme:light dark}
-@media only screen and (max-width:600px){.wrap{padding:8px!important}.pad{padding-left:16px!important;padding-right:16px!important}.pf{padding-left:6px!important;padding-right:6px!important}.pin{padding:18px 14px!important}.hp{padding-left:18px!important;padding-right:18px!important}.h1{font-size:25px!important}.hl{padding:18px 0 20px 18px!important}.hr{width:126px!important}.pill{padding:5px 10px!important}.pt{font-size:12px!important}}
-@media (prefers-color-scheme:dark){.bg{background-color:#101817!important}.sheet{background-color:#1a2423!important}.ivory{background-color:#243130!important}.pale{background-color:#213735!important}.tx{color:#eef2f0!important}.mu{color:#b3c2be!important}.ti{color:#a9ddd5!important}.on{color:#a9ddd5!important}.li{border-color:#354442!important}.l0{background-color:#3b4b49!important}.l1{background-color:#5fb3aa!important}}
-[data-ogsc] .bg{background-color:#101817!important}[data-ogsc] .sheet{background-color:#1a2423!important}[data-ogsc] .ivory{background-color:#243130!important}[data-ogsc] .pale{background-color:#213735!important}[data-ogsc] .tx{color:#eef2f0!important}[data-ogsc] .mu{color:#b3c2be!important}[data-ogsc] .ti{color:#a9ddd5!important}[data-ogsc] .on{color:#a9ddd5!important}[data-ogsc] .li{border-color:#354442!important}[data-ogsc] .l0{background-color:#3b4b49!important}[data-ogsc] .l1{background-color:#5fb3aa!important}`;
+@media only screen and (max-width:600px){.wrap{padding:24px!important}.pad{padding-left:20px!important;padding-right:20px!important}.pf{padding-left:6px!important;padding-right:6px!important}.pin{padding:18px 14px!important}.hp{padding-left:20px!important;padding-right:20px!important}.h1{font-size:23px!important}.hl{padding:22px 0 22px 20px!important}.hr{width:96px!important}.btn{width:100%!important}.dk{display:none!important}.mb{display:block!important;max-height:none!important;overflow:visible!important}.pill{padding:5px 10px!important}.pt{font-size:12px!important}}
+@media (prefers-color-scheme:dark){.bg{background-color:#101817!important}.sheet{background-color:#1a2423!important}.ivory{background-color:#243130!important}.pale{background-color:#213735!important}.rose{background-color:#2f2a2c!important}.tx{color:#eef2f0!important}.mu{color:#b3c2be!important}.ti{color:#a9ddd5!important}.on{color:#a9ddd5!important}.li{border-color:#354442!important}.l0{background-color:#3b4b49!important}.l1{background-color:#5fb3aa!important}}
+[data-ogsc] .bg{background-color:#101817!important}[data-ogsc] .sheet{background-color:#1a2423!important}[data-ogsc] .ivory{background-color:#243130!important}[data-ogsc] .pale{background-color:#213735!important}[data-ogsc] .rose{background-color:#2f2a2c!important}[data-ogsc] .tx{color:#eef2f0!important}[data-ogsc] .mu{color:#b3c2be!important}[data-ogsc] .ti{color:#a9ddd5!important}[data-ogsc] .on{color:#a9ddd5!important}[data-ogsc] .li{border-color:#354442!important}[data-ogsc] .l0{background-color:#3b4b49!important}[data-ogsc] .l1{background-color:#5fb3aa!important}`;
 
 const footerLine = (content: string, size: number, top: number, color = '#fffaf3') =>
   `<p style="margin:0;${SANS};font-size:${size}px;line-height:1.55;color:${color};margin-top:${top}px;">${content}</p>`;
@@ -43,15 +43,20 @@ export interface LayoutOptions {
   /** Texte simple : échappé ici. */
   title: string;
   preheader: string;
-  orderNumber: string;
-  status: string;
+  /** Absents des e-mails qui ne portent pas sur une commande. */
+  orderNumber?: string;
+  /** Sous le titre, à la place du numéro de commande. */
+  subtitle?: string;
+  status?: string;
   imagesUrl: string;
   contact: Contact;
+  /** `null` : pas de question, pour un e-mail adressé à la boutique. */
+  question?: string | null;
   /** Lignes du corps, déjà en HTML. */
   rows: string[];
 }
 
-export function layout({ title, preheader, orderNumber, status, imagesUrl, contact, rows }: LayoutOptions): string {
+export function layout({ title, preheader, orderNumber, subtitle, status, imagesUrl, contact, question = FOOTER.question, rows }: LayoutOptions): string {
   const images = esc(imagesUrl);
   const phone = esc(contact.phone);
   const email = esc(contact.email);
@@ -77,20 +82,21 @@ ${STYLE}
 <!--[if mso]><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="600"><tr><td><![endif]-->
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="max-width:600px;">
 <tr><td bgcolor="#1f5440" style="background-color:#1f5440;border-radius:22px 22px 0 0;">
-<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"><tr><td class="hl" align="left" valign="middle" style="padding:28px 0 30px 36px;">
-<img src="${images}/logo.png" width="150" height="82" alt="Boura" style="display:block;border:0;width:150px;height:82px;color:#fffaf3;font-family:Georgia,serif;font-size:36px;font-style:italic;">
-<h1 class="h1" style="margin:20px 0 0;${SERIF};font-size:33px;line-height:1.22;font-weight:normal;color:#fffaf3;">${esc(title)}</h1>
-<p style="margin:0;${SANS};font-size:16px;line-height:1.55;color:#fffaf3;margin-top:12px;">Commande <strong style="white-space:nowrap;">${esc(orderNumber)}</strong></p>
-${gap(14)}
-<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td class="pill" bgcolor="#fffaf3" style="background-color:#fffaf3;border-radius:16px;padding:6px 18px;"><p class="pt" style="margin:0;${SANS};font-size:14px;line-height:1.4;font-weight:600;color:#1d5c5a;">${esc(status)}</p></td></tr></table>
-</td><td class="hr" width="210" align="right" valign="bottom" style="font-size:0;line-height:0;"><img src="${images}/bouquet-entete.png" width="210" alt="" style="display:block;border:0;width:100%;max-width:210px;height:auto;"></td></tr></table>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"><tr><td class="hl" align="left" valign="middle" style="padding:32px 0 32px 32px;">
+<img src="${images}/logo.png" width="105" height="57" alt="Boura" style="display:block;border:0;width:105px;height:57px;color:#fffaf3;font-family:Georgia,serif;font-size:36px;font-style:italic;">
+<h1 class="h1" style="margin:18px 0 0;${SERIF};font-size:28px;line-height:1.22;font-weight:normal;color:#fffaf3;">${esc(title)}</h1>
+${orderNumber ? `<p style="margin:0;${SANS};font-size:14px;line-height:1.55;color:#fffaf3;margin-top:8px;">Commande <strong style="white-space:nowrap;">${esc(orderNumber)}</strong></p>` : ''}
+${subtitle ? `<p style="margin:0;${SANS};font-size:14px;line-height:1.55;color:#fffaf3;margin-top:8px;">${esc(subtitle)}</p>` : ''}
+${status ? `${gap(14)}
+<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td class="pill" bgcolor="#fffaf3" style="background-color:#fffaf3;border-radius:16px;padding:6px 18px;"><p class="pt" style="margin:0;${SANS};font-size:14px;line-height:1.4;font-weight:600;color:#1d5c5a;">${esc(status)}</p></td></tr></table>` : ''}
+</td><td class="hr" width="140" align="right" valign="bottom" style="font-size:0;line-height:0;"><img src="${images}/bouquet-entete.png" width="140" alt="" style="display:block;border:0;width:100%;max-width:140px;height:auto;"></td></tr></table>
 </td></tr>
 ${rows.filter(Boolean).join('\n')}
-<tr><td class="hp" align="center" bgcolor="#1f5440" style="background-color:#1f5440;border-radius:0 0 22px 22px;padding:30px 36px 32px;">
-<p style="margin:0;${SERIF};font-size:21px;line-height:1.3;color:#fffaf3;">${FOOTER.name}</p>
-${footerLine('Une question sur votre commande&nbsp;? <span style="white-space:nowrap;">Écrivez-nous</span> ou <span style="white-space:nowrap;">appelez-nous.</span>', 15, 8)}
-${footerLine(`${footerLink(`tel:${phone.replace(/ /g, '')}`, phone, 15)} &nbsp;&nbsp; ${footerLink(`mailto:${email}`, email, 15)}`, 15, 14)}
-${footerLine(footerLink(FOOTER.site, 'Visiter notre site', 14), 14, 8)}
+<tr><td class="hp" align="center" bgcolor="#1f5440" style="background-color:#1f5440;border-radius:0 0 22px 22px;padding:24px 32px 26px;">
+<p style="margin:0;${SERIF};font-size:17px;line-height:1.3;color:#fffaf3;">${FOOTER.name}</p>
+${question ? footerLine(`${esc(question)} <span style="white-space:nowrap;">Écrivez-nous</span> ou <span style="white-space:nowrap;">appelez-nous.</span>`, 13, 6) : ''}
+${footerLine(`${footerLink(`tel:${phone.replace(/ /g, '')}`, phone, 13)} &nbsp;&nbsp; ${footerLink(`mailto:${email}`, email, 13)}`, 13, 6)}
+${footerLine(footerLink(FOOTER.site, 'Visiter notre site', 13), 13, 4)}
 </td></tr>
 </table>
 <!--[if mso]></td></tr></table><![endif]-->
@@ -99,10 +105,10 @@ ${footerLine(footerLink(FOOTER.site, 'Visiter notre site', 14), 14, 8)}
 </html>`;
 }
 
-export const footerText = ({ phone, email }: Contact) => [
+export const footerText = ({ phone, email }: Contact, question: string | null = FOOTER.question) => [
   '--',
   FOOTER.name,
-  `${FOOTER.question} Écrivez-nous ou appelez-nous.`,
+  ...(question ? [`${question} Écrivez-nous ou appelez-nous.`] : []),
   `${phone} · ${email}`,
   FOOTER.site,
 ];

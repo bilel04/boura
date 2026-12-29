@@ -5,6 +5,8 @@ import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { DataSource } from 'typeorm';
 import { ContactService } from '../email/contact.service';
+import { SHOP_INFO_DEFAULTS } from '../shop-info/shop-info.definitions';
+import type { ShopInfoService } from '../shop-info/shop-info.service';
 import { EmailService } from '../email/email.service';
 import { EmailEntity } from '../email/entities/email.entity';
 import { GdprService } from '../gdpr/gdpr.service';
@@ -20,6 +22,8 @@ import { JobsService, RETRY_DELAYS_MS } from './jobs.service';
 
 const url = process.env.BOURA_TEST_DATABASE_URL;
 const postgres = url ? describe : describe.skip;
+
+const shopInfo = { get: () => Promise.resolve(SHOP_INFO_DEFAULTS) } as unknown as ShopInfoService;
 
 postgres('File de tâches sur PostgreSQL', () => {
   const schema = 'test_jobs_' + randomUUID().replace(/-/g, '');
@@ -196,7 +200,7 @@ postgres('File de tâches sur PostgreSQL', () => {
     const send = jest.fn().mockResolvedValue({ data: null, error: { name: 'application_error', message: 'coupé' } });
     Object.assign(email, { resend: { emails: { send } } });
     registry = new JobRegistry();
-    const contact = new ContactService(db.getRepository(EmailEntity), db, email, registry);
+    const contact = new ContactService(db.getRepository(EmailEntity), db, email, registry, new ConfigService(), shopInfo);
     contact.onModuleInit();
     const jobs = runner();
 
@@ -228,7 +232,7 @@ postgres('File de tâches sur PostgreSQL', () => {
     const gdpr = new GdprService(
       db.getRepository(Order), new JwtService(),
       new ConfigService({ JWT_SECRET: 's', FRONTEND_CLIENT_URL: 'https://boura.tn' }),
-      { sendDataExportLink } as unknown as EmailService, db, registry,
+      { sendDataExportLink } as unknown as EmailService, db, registry, shopInfo,
     );
     gdpr.onModuleInit();
     return { gdpr, sendDataExportLink };

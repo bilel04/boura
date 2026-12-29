@@ -18,7 +18,7 @@
 
 | Sujet | Raison |
 |---|---|
-| Rendu des autres e-mails (rappel, mandat refusé, confirmation, en route, remise, annulation, remboursement, contact, export) | Ils passeront au nouveau socle plus tard. Seul le format de l'heure limite change (DE4) |
+| Maquettes des autres e-mails (rappel, mandat refusé, confirmation, en route, remise, annulation, remboursement, contact, export) | Contact, nouveau créneau, en route, livraison, annulation et export suivent leurs maquettes depuis le 29 décembre 2026. Rappel, mandat refusé, confirmation et remboursement n’en ont pas |
 | Messages WhatsApp | Phrases inchangées, avec la ligne IBAN en plus |
 | Paiement par carte, BIC | Écartés |
 | Lettre d'information | Lot 4 (V7) |

@@ -1,6 +1,7 @@
 import type { OrderMessageKind } from '../jobs/job.types';
 import { SHOP_NAMES } from '../common/shop';
-import { paymentDeadline, paymentInstructions } from '../email/templates/payment-request.template';
+import { paymentDeadline } from '../email/templates/format';
+import { paymentInstructions } from '../email/templates/payment-request.template';
 import { DeliveryType, Order, OrderStatus, PaymentChoice } from './entities/order.entity';
 
 // Ce que la boutique dit à l'acheteur, à un seul endroit : l'e-mail et le message

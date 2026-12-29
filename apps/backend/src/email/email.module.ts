@@ -5,9 +5,10 @@ import { EmailEntity } from './entities/email.entity';
 import { JobsModule } from '../jobs/jobs.module';
 import { ContactService } from './contact.service';
 import { EmailSenderModule } from './email-sender.module';
+import { ShopInfoModule } from '../shop-info/shop-info.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([EmailEntity]), JobsModule, EmailSenderModule],
+  imports: [TypeOrmModule.forFeature([EmailEntity]), JobsModule, EmailSenderModule, ShopInfoModule],
   controllers: [EmailsPublicController],
   providers: [ContactService],
   exports: [EmailSenderModule],

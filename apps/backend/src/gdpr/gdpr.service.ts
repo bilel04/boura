@@ -1,3 +1,5 @@
+import { emailBrand } from '../email/templates/brand';
+import { ShopInfoService } from '../shop-info/shop-info.service';
 import { MoneyTransfer } from '../payments/entities/money-transfer.entity';
 import { Delivery } from '../deliveries/entities/delivery.entity';
 import { Injectable, OnModuleInit, UnauthorizedException } from '@nestjs/common';
@@ -27,6 +29,7 @@ export class GdprService implements OnModuleInit {
     private readonly emailService: EmailService,
     private readonly dataSource: DataSource,
     private readonly jobRegistry: JobRegistry,
+    private readonly shopInfo: ShopInfoService,
   ) {}
 
   onModuleInit(): void {
@@ -77,7 +80,9 @@ export class GdprService implements OnModuleInit {
     const exportUrl = `${clientUrl}/politique-de-confidentialite/export#token=${token}`;
 
     const expiresAt = new Date((issuedAt + EXPORT_TOKEN_TTL_MINUTES * 60) * 1000);
-    await this.emailService.sendDataExportLink(email, exportUrl, expiresAt, id);
+    await this.emailService.sendDataExportLink(
+      email, exportUrl, expiresAt, new Date(issuedAt * 1000), emailBrand(this.configService, await this.shopInfo.get()), id,
+    );
   }
 
   async exportByToken(token: string) {
