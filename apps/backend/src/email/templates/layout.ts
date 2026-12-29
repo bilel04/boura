@@ -78,7 +78,7 @@ ${STYLE}
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="max-width:600px;">
 <tr><td bgcolor="#1f5440" style="background-color:#1f5440;border-radius:22px 22px 0 0;">
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"><tr><td class="hl" align="left" valign="middle" style="padding:28px 0 30px 36px;">
-<img src="${images}/logo.png" width="150" height="64" alt="Boura" style="display:block;border:0;width:150px;height:64px;color:#fffaf3;font-family:Georgia,serif;font-size:36px;font-style:italic;">
+<img src="${images}/logo.png" width="150" height="82" alt="Boura" style="display:block;border:0;width:150px;height:82px;color:#fffaf3;font-family:Georgia,serif;font-size:36px;font-style:italic;">
 <h1 class="h1" style="margin:20px 0 0;${SERIF};font-size:33px;line-height:1.22;font-weight:normal;color:#fffaf3;">${esc(title)}</h1>
 <p style="margin:0;${SANS};font-size:16px;line-height:1.55;color:#fffaf3;margin-top:12px;">Commande <strong style="white-space:nowrap;">${esc(orderNumber)}</strong></p>
 ${gap(14)}
