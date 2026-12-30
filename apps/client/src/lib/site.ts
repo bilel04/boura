@@ -32,8 +32,9 @@ export function whatsappHref(message: string, phone: string = SITE.phone) {
   return `https://wa.me/${phoneDigits(phone)}?text=${encodeURIComponent(message)}`;
 }
 
-export function contactHref(bouquetName?: string) {
-  return bouquetName
-    ? `/contact?bouquet=${encodeURIComponent(bouquetName)}`
+/** La page contact, avec le bouquet choisi (son slug). */
+export function contactHref(bouquetSlug?: string) {
+  return bouquetSlug
+    ? `/contact?bouquet=${encodeURIComponent(bouquetSlug)}`
     : "/contact";
 }

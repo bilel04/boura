@@ -41,14 +41,16 @@ function PageBanner({
   eyebrow,
   lead,
   children,
+  className,
 }: {
   title: string
   eyebrow?: React.ReactNode
   lead?: React.ReactNode
   children?: React.ReactNode
+  className?: string
 }) {
   return (
-    <div className="px-page py-14 text-center bg-brand-gradient">
+    <div className={cn("px-page py-14 text-center bg-brand-gradient", className)}>
       {eyebrow && <p className="text-white/70 text-sm mb-3">{eyebrow}</p>}
       <h1 className="font-heading text-4xl font-semibold text-balance text-white md:text-5xl">
         {title}

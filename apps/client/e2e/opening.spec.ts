@@ -140,3 +140,20 @@ for (const width of [360, 1440]) {
     expect(outside).toBe(0);
   });
 }
+
+test("la fiche bouquet reprend le rendu du serveur sans erreur", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("/bouquets/tendresse");
+
+  await expect(page.getByRole("contentinfo").getByRole("link", { name: "Boura Houmt Souk" })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+// La boutique sert déjà avant l'ouverture officielle : le retrait y est proposé sans date
+test("la page Livraison propose le retrait à Houmt Souk avant l'ouverture officielle", async ({ page }) => {
+  test.skip(ORDERING_OPEN, "Le retrait en boutique n'est décrit qu'en vitrine");
+  await page.goto("/livraison");
+
+  await expect(page.getByRole("main").getByText("Boura Houmt Souk", { exact: true })).toBeVisible();
+});

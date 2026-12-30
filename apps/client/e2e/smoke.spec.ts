@@ -1,6 +1,12 @@
+import type { Locator, Page } from "@playwright/test";
 import { BOUQUETS, CATEGORIES, FACETS } from "./support/api";
 import { ORDERING_OPEN } from "./support/env";
 import { expect, test } from "./support/test";
+
+// Textes que la vitrine formule sans rien promettre
+const SAME_DAY = ORDERING_OPEN ? "Livrable aujourd'hui" : "Aujourd'hui à confirmer";
+const SAME_DAY_FILTER = ORDERING_OPEN ? "Livrable aujourd'hui" : "Aujourd'hui, à confirmer";
+const count = (total: number) => (ORDERING_OPEN ? `${total} bouquets disponibles` : `${total} bouquets`);
 
 // Pages every visitor can reach, whatever the ordering mode.
 const PUBLIC_PAGES = [
@@ -42,7 +48,12 @@ test.describe("public pages", () => {
 
   test("catalogue lists every bouquet", async ({ page }) => {
     await page.goto("/bouquets");
-    await expect(page.getByText("Composés à la main, livrés avec soin à Djerba", { exact: true })).toBeVisible();
+    await expect(page.getByText(
+        ORDERING_OPEN
+          ? "Composés à la main, livrés avec soin à Djerba"
+          : "La boutique confirme avec vous la disponibilité et le jour.",
+        { exact: true },
+      )).toBeVisible();
 
     for (const bouquet of BOUQUETS) {
       await expect(page.getByRole("heading", { name: bouquet.name })).toBeVisible();
@@ -98,14 +109,14 @@ test.describe("public pages", () => {
   test("only the bouquets the API announces carry the same-day badge", async ({ page }) => {
     await page.goto("/bouquets");
 
-    await expect(page.getByRole("link", { name: /Tendresse/ }).getByText("Livrable aujourd'hui")).toBeVisible();
-    await expect(page.getByRole("link", { name: /Rosee du Matin/ }).getByText("Livrable aujourd'hui")).toHaveCount(0);
+    await expect(page.getByRole("link", { name: /Tendresse/ }).getByText(SAME_DAY)).toBeVisible();
+    await expect(page.getByRole("link", { name: /Rosee du Matin/ }).getByText(SAME_DAY)).toHaveCount(0);
   });
 
   test("ticking same-day delivery filters the list and the counters alike", async ({ page }) => {
     await page.goto("/bouquets");
     // The counter comes from the facets, not from a copy of the rule
-    const filter = page.getByRole("checkbox", { name: "Livrable aujourd'hui (1)" });
+    const filter = page.getByRole("checkbox", { name: `${SAME_DAY_FILTER} (1)` });
     await expect(filter).toBeVisible();
 
     const isFiltered = (request: { url(): string }) =>
@@ -120,12 +131,12 @@ test.describe("public pages", () => {
     await list;
     await facets;
 
-    await expect(page.getByText("1 bouquet disponible")).toBeVisible();
+    await expect(page.getByText(ORDERING_OPEN ? "1 bouquet disponible" : "1 bouquet", { exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: /Rosee du Matin/ })).toHaveCount(0);
 
     // The chip takes the filter off again
-    await page.getByRole("button", { name: "Retirer le filtre Livrable aujourd'hui" }).click();
-    await expect(page.getByText("4 bouquets disponibles")).toBeVisible();
+    await page.getByRole("button", { name: `Retirer le filtre ${SAME_DAY_FILTER}` }).click();
+    await expect(page.getByText(count(4), { exact: true })).toBeVisible();
   });
 
   test("on a phone the filters open above the bouquets, under the search bar", async ({ page }) => {
@@ -176,14 +187,14 @@ test.describe("public pages", () => {
     await list;
     await facets;
 
-    await expect(page.getByText("2 bouquets disponibles")).toBeVisible();
+    await expect(page.getByText(count(2), { exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: /Eclat Royal/ })).toHaveCount(0);
 
     // Colours add up (OR), and the chip takes one off again
     await page.getByRole("checkbox", { name: "Blanc (1)" }).check();
     await expect(page.getByRole("button", { name: "Retirer le filtre Blanc" })).toBeVisible();
     await page.getByRole("button", { name: "Retirer le filtre Rose" }).click();
-    await expect(page.getByText("1 bouquet disponible")).toBeVisible();
+    await expect(page.getByText(ORDERING_OPEN ? "1 bouquet disponible" : "1 bouquet", { exact: true })).toBeVisible();
   });
 
   test("clearing the filters while a chip is leaving does not bring its filter back", async ({ page }) => {
@@ -197,7 +208,7 @@ test.describe("public pages", () => {
     await chip.click();
     await page.getByRole("button", { name: "Tout effacer" }).click();
 
-    await expect(page.getByText("4 bouquets disponibles")).toBeVisible();
+    await expect(page.getByText(count(4), { exact: true })).toBeVisible();
     // Past the exit delay, nothing has been put back
     await page.waitForTimeout(500);
     await expect(chip).toHaveCount(0);
@@ -239,7 +250,7 @@ test.describe("public pages", () => {
     );
     await page.goto("/bouquets");
 
-    await expect(page.getByRole("checkbox", { name: /Livrable aujourd'hui/ })).toBeVisible();
+    await expect(page.getByRole("checkbox", { name: new RegExp(SAME_DAY_FILTER) })).toBeVisible();
     await expect(page.getByRole("group", { name: "Couleur" })).toHaveCount(0);
   });
 
@@ -333,7 +344,9 @@ test.describe("public pages", () => {
     const response = await page.goto("/bouquets/inconnu");
     expect(response?.status()).toBe(404);
 
-    await expect(page.getByRole("heading", { name: "Bouquet introuvable" })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: ORDERING_OPEN ? "Bouquet introuvable" : "Ce bouquet n'est plus proposé" }),
+    ).toBeVisible();
   });
 
   test("an API failure is an error, not a missing bouquet", async ({ request }) => {
@@ -385,19 +398,19 @@ test.describe("public pages", () => {
     await expect(page).toHaveURL(new RegExp(`/occasions/${wedding.slug}$`));
     await expect(page.getByRole("heading", { level: 1, name: "Bouquets Mariage", exact: true })).toBeVisible();
     await expect(page.getByText(wedding.description!)).toBeVisible();
-    await expect(page.getByText("3 bouquets disponibles")).toBeVisible();
+    await expect(page.getByText(count(3), { exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: /Eclat Royal/ })).toHaveCount(0);
 
     // "Tout effacer" keeps the page on its occasion
     await page.getByRole("checkbox", { name: /Rose/ }).check();
     await page.getByRole("button", { name: "Tout effacer" }).click();
-    await expect(page.getByText("3 bouquets disponibles")).toBeVisible();
+    await expect(page.getByText(count(3), { exact: true })).toBeVisible();
 
     // From one occasion to the next. Name and slug differ for this one.
     await page.getByRole("complementary", { name: "Filtres" }).getByRole("link", { name: mothersDay.name }).click();
     await expect(page).toHaveURL(/\/occasions\/fete-des-meres$/);
     await expect(page.getByRole("heading", { level: 1, name: "Bouquets Fête des Mères" })).toBeVisible();
-    await expect(page.getByText("Aucun bouquet ne correspond")).toBeVisible();
+    await expect(page.getByText(ORDERING_OPEN ? "Aucun bouquet ne correspond" : "Aucun bouquet avec ces filtres")).toBeVisible();
   });
 
   test("search engines get one address per occasion, and none for the empty ones", async ({ request }) => {
@@ -433,8 +446,12 @@ test.describe("public pages", () => {
     const zones = page.getByRole("region", { name: "Zones et frais" });
 
     await expect(zones.getByRole("listitem").filter({ hasText: "Midoun" })).toContainText("10,000 TND");
-    await expect(zones.getByRole("link", { name: "Appelez-nous." })).toHaveAttribute("href", "tel:+21627273760");
-    await expect(page.getByRole("region", { name: "Créneaux et délais" })).toContainText("Tous les jours :");
+    await expect(
+      zones.getByRole("link", { name: ORDERING_OPEN ? "Appelez-nous." : /Appeler le/ }),
+    ).toHaveAttribute("href", "tel:+21627273760");
+    await expect(
+      page.getByRole("region", { name: ORDERING_OPEN ? "Créneaux et délais" : "Horaires habituels" }),
+    ).toContainText("Tous les jours");
     await expect(page.getByText("Paiement : espèces à la remise, en boutique, virement ou mandat.")).toBeVisible();
     await expect(page.getByText(/frais supplémentaires/)).toHaveCount(0);
   });
@@ -497,7 +514,7 @@ test.describe("public pages", () => {
   test("home sections below the fold appear as they scroll into view", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.goto("/");
-    const title = page.getByRole("heading", { name: "Comment ça marche ?" });
+    const title = page.getByRole("heading", { name: ORDERING_OPEN ? "Comment ça marche ?" : "Comment commander ?" });
     const section = title.locator("xpath=..");
 
     await expect(section).toHaveCSS("opacity", "0");
@@ -589,52 +606,156 @@ test.describe("ordering closed", () => {
     await expect(header.getByRole("link", { name: "Suivre ma commande" })).toHaveCount(0);
   });
 
-  test("the bouquet page announces online ordering and how to order meanwhile", async ({ page }) => {
+  const bar = (page: Page) => page.locator("[data-sticky-contact]");
+  const whatsappText = async (link: Locator) =>
+    decodeURIComponent((await link.getAttribute("href"))!.split("?text=")[1]);
+  const fillContact = async (page: Page, subject = "Question") => {
+    await page.getByLabel("Nom complet").fill("Amel Test");
+    await page.getByLabel("Email").fill("amel@example.com");
+    await page.getByLabel("Sujet").fill(subject);
+    await page.getByLabel("Message").fill("Bonjour, une question.");
+  };
+
+  test("the bouquet page offers WhatsApp and a call, with a ready message", async ({ page }) => {
     const bouquet = BOUQUETS[0];
     await page.goto(`/bouquets/${bouquet.slug}`);
+    const main = page.getByRole("main");
 
-    await expect(page.getByText("Commander par téléphone")).toBeVisible();
     await expect(page.getByRole("button", { name: "Ajouter au panier" })).toHaveCount(0);
-    await expect(page.getByRole("link", { name: /Appeler/ })).toHaveAttribute("href", "tel:+21627273760");
-    await expect(page.getByText(`Indiquez « ${bouquet.name} »`, { exact: false })).toBeVisible();
+    await expect(main.getByRole("link", { name: "Appeler la boutique" })).toHaveAttribute("href", "tel:+21627273760");
+    const whatsapp = main.getByRole("link", { name: "Demander sur WhatsApp" }).first();
+    expect(await whatsappText(whatsapp)).toBe(
+      [
+        "Bonjour Boura, je souhaite demander la disponibilité de ce bouquet :",
+        bouquet.name,
+        "Prix affiché : 89,000 TND",
+        `https://boura.tn/bouquets/${bouquet.slug}`,
+      ].join("\n"),
+    );
+    await expect(main.getByRole("link", { name: "Écrire un message à propos de ce bouquet" })).toHaveAttribute(
+      "href",
+      `/contact?bouquet=${bouquet.slug}`,
+    );
+  });
+
+  test("a same-day bouquet asks to be confirmed, not booked", async ({ page }) => {
+    await page.goto("/bouquets/tendresse");
+
+    await expect(page.getByText("Livrable aujourd'hui, à confirmer avec l'atelier")).toBeVisible();
+    const whatsapp = page.getByRole("main").getByRole("link", { name: "Demander sur WhatsApp" }).first();
+    expect(await whatsappText(whatsapp)).toContain("ce bouquet peut-il être livré aujourd'hui ?");
+  });
+
+  test("on a phone the contact bar shows only while the buttons are off screen", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 700 });
+    await page.goto(`/bouquets/${BOUQUETS[0].slug}`);
+
+    await expect(bar(page)).toBeVisible();
+    await page.locator("#bouquet-actions").evaluate((el) => el.scrollIntoView({ block: "center" }));
+    await expect(bar(page)).toBeHidden();
+
+    // Tout en bas, elle reste au-dessus du pied de page
+    await page.getByRole("contentinfo").evaluate((el) => el.scrollIntoView());
+    const footer = (await page.getByRole("contentinfo").boundingBox())!;
+    const box = await bar(page).boundingBox();
+    if (box) expect(box.y + box.height).toBeLessThanOrEqual(footer.y + 1);
+  });
+
+  for (const width of [375, 390]) {
+    test(`nothing scrolls sideways on a ${width}px screen`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 667 });
+      for (const path of ["/", "/bouquets", `/bouquets/${BOUQUETS[0].slug}`, "/livraison", "/commande-en-ligne", "/contact"]) {
+        await page.goto(path);
+        await page.waitForLoadState("networkidle");
+        expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(width);
+      }
+    });
+  }
+
+  test("the occasion and budget chosen on the home page filter the catalogue", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("main").locator("label", { hasText: "Mariage" }).click();
+    await page.getByRole("button", { name: "60 – 100" }).click();
+    await page.getByRole("button", { name: "Découvrir les bouquets" }).click();
+
+    await expect(page).toHaveURL(/\/occasions\/mariage\?prix=60-99\.99$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Bouquets Mariage" })).toBeVisible();
+    await expect(page.getByRole("checkbox", { name: /60 – 100 DT/ })).toBeChecked();
+  });
+
+  test("an unknown budget in the address is dropped", async ({ page }) => {
+    await page.goto("/bouquets?prix=1-2");
+
+    await expect(page.getByText(count(4), { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: /Retirer le filtre/ })).toHaveCount(0);
   });
 
   test("the contact page offers direct channels and sends a message", async ({ page }) => {
     await page.goto("/contact");
+    const main = page.getByRole("main");
 
-    await expect(page.getByRole("link", { name: /Appeler/ })).toHaveAttribute("href", "tel:+21627273760");
-    await expect(page.getByRole("link", { name: "WhatsApp" })).toHaveAttribute("href", /^https:\/\/wa\.me\/21627273760/);
-    await expect(page.getByRole("main").getByRole("link", { name: "Instagram" })).toBeVisible();
+    await expect(main.getByRole("link", { name: /Appeler/ })).toHaveAttribute("href", "tel:+21627273760");
+    await expect(main.getByRole("link", { name: "Écrire sur WhatsApp" })).toHaveAttribute(
+      "href",
+      /^https:\/\/wa\.me\/21627273760/,
+    );
+    await expect(main.getByRole("link", { name: "Instagram" })).toBeVisible();
+    await expect(main.getByText("Nous vous répondons sous 24 h.")).toBeVisible();
 
-    await page.getByLabel("Nom complet").fill("Amel Test");
-    await page.getByLabel("Email").fill("amel@example.com");
-    await page.getByLabel("Sujet").fill("Question");
-    await page.getByLabel("Message").fill("Bonjour, une question.");
+    await fillContact(page);
     await page.getByRole("button", { name: "Envoyer le message" }).click();
 
-    await expect(page.getByRole("status")).toContainText("Message reçu");
+    await expect(page.getByRole("status")).toContainText("Message envoyé");
     await expect(page.getByLabel("Nom complet")).toHaveValue("");
   });
 
-  test("an undelivered message is reported, with another way to reach the shop", async ({ page }) => {
-    await page.route("**/api/email", (route) =>
-      route.fulfill({
+  test("a missing field is pointed out and takes the focus", async ({ page }) => {
+    await page.goto("/contact");
+    await page.getByRole("button", { name: "Envoyer le message" }).click();
+
+    await expect(page.getByText("Écrivez votre nom.")).toBeVisible();
+    await expect(page.getByLabel("Nom complet")).toBeFocused();
+    await expect(page.getByLabel("Nom complet")).toHaveAttribute("aria-invalid", "true");
+  });
+
+  test("the chosen bouquet follows the visitor to the contact page, and can be removed", async ({ page }) => {
+    const bouquet = BOUQUETS[0];
+    await page.goto(`/contact?bouquet=${bouquet.slug}`);
+    const main = page.getByRole("main");
+
+    await expect(page.getByLabel("Sujet")).toHaveValue(`Demande pour « ${bouquet.name} »`);
+    expect(await whatsappText(main.getByRole("link", { name: "Demander sur WhatsApp" }))).toContain(bouquet.name);
+
+    await page.getByRole("button", { name: "Ne plus joindre ce bouquet" }).click();
+    await expect(page.getByLabel("Sujet")).toHaveValue("");
+    expect(await whatsappText(main.getByRole("link", { name: "Écrire sur WhatsApp" }))).toBe(
+      "Bonjour Boura, je souhaite commander un bouquet.",
+    );
+  });
+
+  test("an undelivered message is reported, kept, and can leave another way", async ({ page }) => {
+    let posts = 0;
+    await page.route("**/api/email", async (route) => {
+      posts += 1;
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      await route.fulfill({
         status: 503,
         headers: { "Access-Control-Allow-Origin": "*" },
         json: { statusCode: 503, message: ["Une erreur interne est survenue"] },
-      }),
-    );
+      });
+    });
     await page.goto("/contact");
-    await page.getByLabel("Nom complet").fill("Amel Test");
-    await page.getByLabel("Email").fill("amel@example.com");
-    await page.getByLabel("Sujet").fill("Question");
-    await page.getByLabel("Message").fill("Bonjour, une question.");
-    await page.getByRole("button", { name: "Envoyer le message" }).click();
+    await fillContact(page);
+    // Un double appui n'envoie qu'une fois
+    await page.getByRole("button", { name: "Envoyer le message" }).dblclick();
 
     const alert = page.getByRole("main").getByRole("alert");
-    await expect(alert).toContainText("n'a pas pu être envoyé");
-    await expect(alert.getByRole("link", { name: /Appelez/ })).toHaveAttribute("href", "tel:+21627273760");
-    await expect(alert.getByRole("link", { name: /WhatsApp/ })).toHaveAttribute("href", /wa\.me\/21627273760/);
+    await expect(alert).toContainText("Votre message n’est pas parti.");
+    expect(posts).toBe(1);
+    const whatsapp = await whatsappText(alert.getByRole("link", { name: "Continuer sur WhatsApp" }));
+    expect(whatsapp).toBe("Bonjour Boura,\nQuestion\nBonjour, une question.");
+    await expect(alert.getByRole("link", { name: "Appeler la boutique" })).toHaveAttribute("href", "tel:+21627273760");
+    await expect(page.getByRole("button", { name: "Réessayer l’envoi" })).toBeVisible();
     await expect(page.getByLabel("Message")).toHaveValue("Bonjour, une question.");
   });
 
@@ -648,28 +769,20 @@ test.describe("ordering closed", () => {
     await page.goto("/contact");
 
     await expect(page.getByRole("main").getByRole("link", { name: /Appeler/ })).toHaveAttribute("href", "tel:+21699888777");
-    await expect(page.getByRole("main").getByRole("link", { name: "WhatsApp" })).toHaveAttribute("href", /wa\.me\/21699888777/);
+    await expect(page.getByRole("main").getByRole("link", { name: "Écrire sur WhatsApp" })).toHaveAttribute("href", /wa\.me\/21699888777/);
     await expect(page.getByRole("main").getByText("Tous les jours : 8h - 20h")).toBeVisible();
     await expect(page.getByRole("main").getByRole("link", { name: "bonjour@exemple.tn" })).toBeVisible();
     await expect(page.getByRole("contentinfo").getByRole("link", { name: "bonjour@exemple.tn" })).toBeVisible();
   });
 
-  test("a same-day bouquet sends the visitor to the phone, not to a cart", async ({ page }) => {
-    await page.goto("/bouquets/tendresse");
-
-    await expect(page.getByText("Ce bouquet est livrable aujourd'hui")).toBeVisible();
-    await expect(page.getByRole("link", { name: /Appeler/ })).toHaveAttribute("href", "tel:+21627273760");
-    await expect(page.getByRole("button", { name: "Ajouter au panier" })).toHaveCount(0);
-
-    await page.goto(`/bouquets/${BOUQUETS[0].slug}`);
-    await expect(page.getByText("Ce bouquet est livrable aujourd'hui")).toHaveCount(0);
-  });
-
-  test("the ordering page sends the visitor to the collection", async ({ page }) => {
+  test("the ordering page puts the contact first and leads to the collection", async ({ page }) => {
     await page.goto("/commande-en-ligne");
+    const main = page.getByRole("main");
 
-    await expect(page.getByRole("heading", { level: 1, name: "Commander un bouquet" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Découvrir nos bouquets" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Comment commander ?" })).toBeVisible();
+    await expect(main.getByRole("link", { name: "Écrire sur WhatsApp" })).toBeVisible();
+    await expect(main.getByRole("link", { name: /Appeler le/ })).toHaveAttribute("href", "tel:+21627273760");
+    await expect(main.getByRole("link", { name: "Voir les bouquets" })).toBeVisible();
   });
 
   test("footer has no order tracking and no terms of sale", async ({ page }) => {

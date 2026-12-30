@@ -1,9 +1,13 @@
 import * as React from "react"
 
+import { ORDERING_ENABLED } from "@/lib/features"
 import { cn } from "@/lib/utils"
 
-const CONTROL =
-  "w-full h-12 px-3.5 bg-surface text-[15px] border-[1.5px] border-border rounded-lg outline-none transition-colors placeholder:text-subtle focus:border-brand aria-invalid:border-danger"
+// En vitrine, le bord des champs atteint un contraste de 3 pour 1
+const CONTROL = cn(
+  "w-full h-12 px-3.5 bg-surface text-[15px] border-[1.5px] rounded-lg outline-none transition-colors placeholder:text-subtle focus:border-brand aria-invalid:border-danger",
+  ORDERING_ENABLED ? "border-border" : "border-field"
+)
 
 // A labelled form control. `htmlFor` must match the id of the control inside.
 function Field({
@@ -32,7 +36,7 @@ function Field({
       </label>
       {children}
       {error && (
-        <p role="alert" className="mt-1 text-sm text-danger">
+        <p id={`${htmlFor}-error`} role="alert" className="mt-1 text-sm text-danger">
           {error}
         </p>
       )}
