@@ -1,5 +1,4 @@
 export class ShopInfoDto {
-  openingAnnouncement!: string;
   phone!: string;
   email!: string;
   address!: string;
@@ -10,4 +9,7 @@ export class ShopInfoDto {
   houmtSoukAddress!: string;
   houmtSoukPhone!: string;
   houmtSoukHours!: string;
+  houmtSoukOpeningDate!: string;
+  houmtSoukOpeningStart!: string;
+  houmtSoukOpeningEnd!: string;
 }

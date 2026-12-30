@@ -9,8 +9,8 @@ interface ShopField {
   label: string;
   help?: string;
   multiline?: boolean;
-  type?: "email" | "tel" | "url";
-  max: number;
+  type?: "email" | "tel" | "url" | "date" | "time";
+  max?: number;
 }
 
 const FIELDS: ShopField[] = [
@@ -26,16 +26,22 @@ const FIELDS: ShopField[] = [
   { key: "hours", label: "Horaires", multiline: true, max: 200 },
   { key: "facebook", label: "Facebook", type: "url", max: 200 },
   { key: "instagram", label: "Instagram", type: "url", max: 200 },
-  {
-    key: "openingAnnouncement",
-    label: "Annonce Boura 2",
-    multiline: true,
-    max: 500,
-    help: "Texte affiché sur la page publique Boura 2.",
-  },
   { key: "houmtSoukAddress", label: "Adresse", multiline: true, max: 200 },
   { key: "houmtSoukPhone", label: "Téléphone", type: "tel", max: 30 },
   { key: "houmtSoukHours", label: "Horaires", multiline: true, max: 200 },
+  {
+    key: "houmtSoukOpeningDate",
+    label: "Date d’ouverture",
+    type: "date",
+    help: "Jour de l’inauguration.",
+  },
+  { key: "houmtSoukOpeningStart", label: "Ce jour-là, ouvre à", type: "time" },
+  {
+    key: "houmtSoukOpeningEnd",
+    label: "Ce jour-là, ferme à",
+    type: "time",
+    help: "Heure de Tunis.",
+  },
 ];
 
 type ShopDraft = Partial<ShopInfo>;
@@ -143,7 +149,14 @@ export function ShopInfoFields({
           />
           Proposer cette boutique sur le site
         </label>
-        {(["houmtSoukPhone", "houmtSoukAddress", "houmtSoukHours", "openingAnnouncement"] as const).map(field)}
+        {([
+          "houmtSoukPhone",
+          "houmtSoukAddress",
+          "houmtSoukHours",
+          "houmtSoukOpeningDate",
+          "houmtSoukOpeningStart",
+          "houmtSoukOpeningEnd",
+        ] as const).map(field)}
       </SettingsCard>
       <SettingsCard title="En ligne">
         {(["email", "facebook", "instagram"] as const).map(field)}

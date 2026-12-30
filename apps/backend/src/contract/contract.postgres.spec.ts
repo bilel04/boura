@@ -347,7 +347,7 @@ postgres('Contrat : réponses réelles sur PostgreSQL', () => {
     await call('GET', '/admin/settings');
     await call('PATCH', '/admin/settings', { body: { newBadgeDays: 15 } });
     await call('GET', '/admin/shop-info');
-    await call('PATCH', '/admin/shop-info', { body: { openingAnnouncement: 'Ouvert' } });
+    await call('PATCH', '/admin/shop-info', { body: { hours: 'Lundi - Samedi : 9h - 18h' } });
     await call('PUT', '/delivery-zones/{id}', { params: { id: zone.id }, body: { description: 'Centre' } });
 
     // ── Atelier ──

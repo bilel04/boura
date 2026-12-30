@@ -10,11 +10,12 @@ import { phoneHref } from "@/lib/site";
 import { cn } from "@/lib/utils";
 import { HeaderCart } from "./header-cart";
 import { HeaderNav } from "./header-nav";
+import { OpeningBar, type OpeningBarData } from "./opening-bar";
 
 const ACTION =
   "relative flex flex-col items-center gap-0.5 rounded-lg px-2.5 py-1.5 text-xs text-foreground transition-colors hover:bg-soft [&_svg]:size-[21px] [&_svg]:text-brand-dark";
 
-export function Header() {
+export function Header({ opening }: { opening: OpeningBarData }) {
   const shop = useShopInfo();
   return (
     <header>
@@ -30,6 +31,9 @@ export function Header() {
           </a>
         </span>
       </div>
+
+      {/* Page préparée pendant une panne de l'API : le navigateur retrouve l'annonce */}
+      <OpeningBar shop={opening.shop ?? shop} computedAt={opening.computedAt} />
 
       <Container className="flex h-[88px] items-center gap-4 md:gap-10">
         <Link href="/" className="shrink-0">

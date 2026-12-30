@@ -31,6 +31,9 @@ const storagePattern = storage && {
   port: storage.port,
 };
 
+// Vu à la compilation : public/ n'est pas forcément lisible par la fonction qui rend la page
+const hasPublicFile = (path: string) => String(existsSync(join(process.cwd(), "public", path)));
+
 // Les adresses de pages : ni les fichiers de Next.js, ni ceux qui portent une extension
 // de fichier statique. Un script ou une image absents gardent ainsi leur 404.
 const PAGE_PATHS = "/:path((?!_next/|.*\\.(?:ico|svg|png|jpg|webp|js|css|map|woff2|txt|xml|webmanifest)$).+)";
@@ -40,6 +43,10 @@ const nextConfig: NextConfig = {
   distDir: process.env.NEXT_DIST_DIR || ".next",
   // Métadonnées toujours dans <head>, sans JavaScript et pour tous les robots
   htmlLimitedBots: /.*/,
+  env: {
+    HAS_BOUTIQUE_PHOTO: hasPublicFile("images/ouverture/boutique.webp"),
+    HAS_MARINA_PHOTO: hasPublicFile("images/ouverture/marina.webp"),
+  },
   // Page de pré-lancement : seuls les fichiers *.prelaunch.* sont compilés, la boutique
   // est absente du site. Toute autre adresse affiche la page par une réécriture, jamais
   // une redirection, que le navigateur garderait après l'ouverture.

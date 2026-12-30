@@ -2876,7 +2876,6 @@ export interface components {
             expiresAt?: string | null;
         };
         ShopInfoDto: {
-            openingAnnouncement: string;
             phone: string;
             email: string;
             address: string;
@@ -2887,9 +2886,11 @@ export interface components {
             houmtSoukAddress: string;
             houmtSoukPhone: string;
             houmtSoukHours: string;
+            houmtSoukOpeningDate: string;
+            houmtSoukOpeningStart: string;
+            houmtSoukOpeningEnd: string;
         };
         UpdateShopInfoDto: {
-            openingAnnouncement?: string | null;
             phone?: string | null;
             /** Format: email */
             email?: string | null;
@@ -2902,6 +2903,9 @@ export interface components {
             houmtSoukAddress?: string | null;
             houmtSoukPhone?: string | null;
             houmtSoukHours?: string | null;
+            houmtSoukOpeningDate?: string | null;
+            houmtSoukOpeningStart?: string | null;
+            houmtSoukOpeningEnd?: string | null;
         };
         OrderPaymentDto: {
             shop: components["schemas"]["Shop"];

@@ -1,5 +1,6 @@
 import { BouquetFinder } from "@/components/home/bouquet-finder";
 import { FeaturedBouquets } from "@/components/home/featured-bouquets";
+import { OpeningCarousel } from "@/components/opening/opening-carousel";
 import { QuickCategories } from "@/components/quick-categories";
 import { Container, Section } from "@/components/ui/container";
 import { Reveal } from "@/components/ui/reveal";
@@ -8,7 +9,9 @@ import { fetchFeaturedBouquets, fetchSettings, fetchShopInfo, readAt } from "@/l
 import { ORDERING_ENABLED } from "@/lib/features";
 import { jsonLd } from "@/lib/json-ld";
 import { SeedQueries } from "@/lib/seed-queries";
-import { localBusinesses } from "@/lib/structured-data";
+import { opening } from "@/lib/opening";
+import { visibleOffers } from "@/lib/opening-offers";
+import { HOUMT_SOUK, localBusinesses } from "@/lib/structured-data";
 import { ArrowRight, BadgeCheck, HandHeart, Truck } from "lucide-react";
 import type { Metadata } from "next";
 import { existsSync } from "node:fs";
@@ -23,6 +26,9 @@ const LOCAL_HERO_IMAGE = "/images/hero-boutique.png";
 const HERO_IMAGE = existsSync(join(process.cwd(), "public", LOCAL_HERO_IMAGE))
   ? LOCAL_HERO_IMAGE
   : "https://images.unsplash.com/photo-1487070183336-b863922373d4?w=1920&h=1080&fit=crop";
+
+// La carte Marina reste sans photo tant que ce fichier n'est pas déposé (next.config.ts)
+const marinaPhoto = process.env.HAS_MARINA_PHOTO === "true" ? "/images/ouverture/marina.webp" : undefined;
 
 const HEADING =
   "font-heading text-[clamp(1.75rem,3vw,2.375rem)] font-semibold text-balance text-brand-dark";
@@ -91,12 +97,25 @@ export default async function HomePage() {
     fetchShopInfo().catch(() => undefined),
   ]);
 
+  const computedAt = readAt();
+
   return (
     <>
       {shop && (
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={jsonLd(localBusinesses(shop))}
+        />
+      )}
+
+      {shop && opening(shop, computedAt) && (
+        <OpeningCarousel
+          shop={shop}
+          computedAt={computedAt}
+          offers={visibleOffers()}
+          address={(shop.houmtSoukAddress ?? "").split("\n").map((line) => line.trim().replace(/,$/, "")).filter(Boolean).join(", ")}
+          directions={HOUMT_SOUK.hasMap}
+          marinaPhoto={marinaPhoto}
         />
       )}
 
@@ -159,11 +178,6 @@ export default async function HomePage() {
         </div>
 
         <QuickCategories />
-        {!ORDERING_ENABLED && (
-          <Link href="/commande-en-ligne#boura-2" className="mt-4 inline-flex items-center gap-2 font-semibold text-brand-dark">
-            Découvrir Boura 2 <ArrowRight aria-hidden className="size-4" />
-          </Link>
-        )}
       </Container>
 
       <Section className="flex flex-col gap-7">

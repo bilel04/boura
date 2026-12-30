@@ -2,7 +2,7 @@ import { Shop } from '../common/shop';
 import { DeliverySlot } from '../slots/entities/delivery-slot.entity';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { EntityManager, In, Repository } from 'typeorm';
 import { Setting } from '../settings/entities/setting.entity';
 import { UpdateShopInfoDto } from './dto/update-shop-info.dto';
 import {
@@ -42,25 +42,33 @@ export class ShopInfoService {
     for (const key of SHOP_INFO_KEYS) {
       if (dto[key] !== undefined) next[key] = dto[key]?.trim() || SHOP_INFO_DEFAULTS[key];
     }
+    // Heures au format HH:MM : l'ordre des chaînes est celui des heures. Contrôlées seulement
+    // si l'une change : des heures déjà incohérentes ne bloquent pas les autres réglages
+    const hoursSent = dto.houmtSoukOpeningStart !== undefined || dto.houmtSoukOpeningEnd !== undefined;
+    if (hoursSent && next.houmtSoukOpeningEnd <= next.houmtSoukOpeningStart) {
+      throw new BadRequestException('L’heure de fermeture du jour d’ouverture doit suivre l’heure d’ouverture');
+    }
     // Le site ne propose pas une boutique sans adresse ni téléphone
     if (next.houmtSoukActive === 'true' && (!next.houmtSoukAddress || !next.houmtSoukPhone)) {
       throw new BadRequestException('Indiquez l’adresse et le téléphone de Houmt Souk avant de l’activer');
     }
-    for (const key of SHOP_INFO_KEYS) {
-      const value = dto[key];
-      if (value === undefined) continue;
-      const rowKey = shopInfoRowKey(key);
-      const clean = value?.trim();
-      if (!clean) await this.settingsRepository.delete({ key: rowKey });
-      else await this.settingsRepository.upsert({ key: rowKey, value: clean }, ['key']);
-    }
-    if (dto.houmtSoukActive === 'true') await this.activateHoumtSoukSlots();
+    // Tout ou rien : un enregistrement interrompu ne laisse pas des réglages à moitié écrits
+    await this.settingsRepository.manager.transaction(async (manager) => {
+      for (const key of SHOP_INFO_KEYS) {
+        const value = dto[key];
+        if (value === undefined) continue;
+        const rowKey = shopInfoRowKey(key);
+        const clean = value?.trim();
+        if (!clean) await manager.delete(Setting, { key: rowKey });
+        else await manager.upsert(Setting, { key: rowKey, value: clean }, ['key']);
+      }
+      if (dto.houmtSoukActive === 'true') await this.activateHoumtSoukSlots(manager);
+    });
     return this.get();
   }
 
   /** Activer la boutique active sa semaine type, sauf si quelqu'un a déjà choisi des créneaux. */
-  private async activateHoumtSoukSlots(): Promise<void> {
-    const { manager } = this.settingsRepository;
+  private async activateHoumtSoukSlots(manager: EntityManager): Promise<void> {
     if (await manager.existsBy(DeliverySlot, { shop: Shop.HOUMT_SOUK, isActive: true })) return;
     await manager.update(DeliverySlot, { shop: Shop.HOUMT_SOUK }, { isActive: true });
   }

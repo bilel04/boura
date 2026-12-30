@@ -6,7 +6,14 @@ function build(rows: { key: string; value: string }[] = []) {
     find: jest.fn().mockResolvedValue(rows),
     delete: jest.fn(),
     upsert: jest.fn(),
+    manager: {} as Record<string, unknown>,
   };
+  // La transaction écrit par les mêmes espions que le dépôt, sans le paramètre d'entité
+  const manager = {
+    delete: (_: unknown, where: unknown): unknown => repo.delete(where),
+    upsert: (_: unknown, row: unknown, keys: unknown): unknown => repo.upsert(row, keys),
+  };
+  repo.manager.transaction = jest.fn((work: (m: typeof manager) => Promise<void>) => work(manager));
   return { repo, service: new ShopInfoService(repo as never) };
 }
 
@@ -36,11 +43,24 @@ describe('ShopInfoService', () => {
     await expect(service.get()).resolves.toMatchObject({ phone: '+33 6 12 34 56 78' });
   });
 
+  it.each(['11:00', '09:00'])('refuses a closing time of %p, not after the opening', async (houmtSoukOpeningEnd) => {
+    const { repo, service } = build();
+    await expect(service.update({ houmtSoukOpeningEnd })).rejects.toThrow('doit suivre');
+    expect(repo.upsert).not.toHaveBeenCalled();
+  });
+
   it('upserts present fields and resets null ones', async () => {
     const { repo, service } = build();
     await service.update({ phone: ' +216 22 222 222 ', email: null });
     expect(repo.upsert).toHaveBeenCalledWith({ key: 'shop.phone', value: '+216 22 222 222' }, ['key']);
     expect(repo.delete).toHaveBeenCalledWith({ key: 'shop.email' });
     expect(repo.upsert).toHaveBeenCalledTimes(1);
+  });
+
+  it('lets another field be saved when the stored hours are inconsistent', async () => {
+    const { repo, service } = build([{ key: 'shop.houmtSoukOpeningStart', value: '18:00' }]);
+    await service.update({ phone: '+216 22 222 222' });
+    expect(repo.upsert).toHaveBeenCalledTimes(1);
+    expect(repo.manager.transaction).toHaveBeenCalledTimes(1);
   });
 });

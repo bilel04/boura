@@ -9,6 +9,7 @@ import { ErrorBoundary } from "@/components/errors/error-boundary";
 import { Metadata, Viewport } from "next";
 import { CookieConsentManager } from "@/components/cookies/cookie-consent-manager";
 import { ORDERING_ENABLED } from "@/lib/features";
+import { fetchShopInfoCached, readAt } from "@/lib/api/server";
 
 const playfair = Playfair_Display({
   subsets: ["latin"],
@@ -149,11 +150,14 @@ export const viewport: Viewport = {
   maximumScale: 5,
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // Sans réponse de l’API, pas d’annonce : le reste du site s’affiche
+  const shop = await fetchShopInfoCached().catch(() => null);
+
   return (
     <html lang="fr" className={`${playfair.variable} ${jost.variable}`}>
       <head>
@@ -184,7 +188,7 @@ export default function RootLayout({
           <QueryProvider>
             <CartProvider>
               <ToastProvider>
-                <Header />
+                <Header opening={{ shop, computedAt: readAt() }} />
                 <main id="main-content" className="pt-0">{children}</main>
                 <Footer />
                 <CookieConsentManager />

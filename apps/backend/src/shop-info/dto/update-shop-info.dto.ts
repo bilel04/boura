@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer';
-import { IsEmail, IsOptional, IsString, Matches, MaxLength, MinLength, IsIn } from 'class-validator';
+import { IsDateString, IsEmail, IsOptional, IsString, Matches, MaxLength, MinLength, IsIn } from 'class-validator';
 import { normalizeTunisianPhone } from '../phone';
 
 // Littéraux plutôt qu'un gabarit : dans une chaîne, `\S` et `\.` perdent leur barre oblique
@@ -7,13 +7,10 @@ import { normalizeTunisianPhone } from '../phone';
 const INSTAGRAM_URL = /^https:\/\/((www|m)\.)?(instagram\.com|instagr\.am)\/\S+$/i;
 const FACEBOOK_URL = /^https:\/\/((www|m)\.)?(facebook\.com|fb\.com)\/\S+$/i;
 
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+
 /** Chaque champ est optionnel ; `null` rétablit la valeur par défaut. */
 export class UpdateShopInfoDto {
-  @IsOptional()
-  @IsString()
-  @MaxLength(500)
-  openingAnnouncement?: string | null;
-
   // Ramené à `+216 27 273 760` avant validation ; une saisie non reconnue reste telle quelle et échoue
   @IsOptional()
   @Transform(({ value }: { value: unknown }) =>
@@ -75,4 +72,18 @@ export class UpdateShopInfoDto {
   @MinLength(3, { message: 'Minimum 3 caractères' })
   @MaxLength(200, { message: 'Maximum 200 caractères' })
   houmtSoukHours?: string | null;
+
+  // `strict` refuse un jour qui n'existe pas, comme le 31 février
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'Date d’ouverture invalide' })
+  @IsDateString({ strict: true }, { message: 'Date d’ouverture invalide' })
+  houmtSoukOpeningDate?: string | null;
+
+  @IsOptional()
+  @Matches(TIME, { message: 'Heure attendue, par exemple 11:00' })
+  houmtSoukOpeningStart?: string | null;
+
+  @IsOptional()
+  @Matches(TIME, { message: 'Heure attendue, par exemple 17:00' })
+  houmtSoukOpeningEnd?: string | null;
 }

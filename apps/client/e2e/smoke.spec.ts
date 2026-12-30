@@ -665,11 +665,8 @@ test.describe("ordering closed", () => {
     await expect(page.getByText("Ce bouquet est livrable aujourd'hui")).toHaveCount(0);
   });
 
-  test("the homepage leads to the admin announcement", async ({ page, api }) => {
-    api.shopInfo.openingAnnouncement = "Boura 2 ouvre fin décembre.";
-    await page.goto("/");
-    await page.getByRole("link", { name: "Découvrir Boura 2" }).click();
-    await expect(page.getByText(api.shopInfo.openingAnnouncement)).toBeVisible();
+  test("the ordering page sends the visitor to the collection", async ({ page }) => {
+    await page.goto("/commande-en-ligne");
 
     await expect(page.getByRole("heading", { level: 1, name: "Commander un bouquet" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Découvrir nos bouquets" })).toBeVisible();
@@ -690,4 +687,10 @@ test.describe("ordering closed", () => {
     await expect(card).toBeVisible();
     await expect(card.getByRole("button")).toHaveCount(0);
   });
+});
+
+test("la page de la seconde boutique n'existe pas tant qu'elle n'est pas proposée", async ({ page }) => {
+  const response = await page.goto("/houmt-souk");
+
+  expect(response?.status()).toBe(404);
 });

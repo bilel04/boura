@@ -30,7 +30,17 @@ export default defineConfig({
   projects: [
     {
       name: "smoke",
-      testIgnore: /(visual|coming-soon)\.spec\.ts/,
+      testIgnore: /(visual|coming-soon|opening|opening-api-down)\.spec\.ts/,
+      use: { ...devices["Desktop Chrome"] },
+    },
+    {
+      name: "opening",
+      testMatch: /opening\.spec\.ts/,
+      use: { ...devices["Desktop Chrome"] },
+    },
+    {
+      name: "api-down",
+      testMatch: /opening-api-down\.spec\.ts/,
       use: { ...devices["Desktop Chrome"] },
     },
     {
@@ -59,7 +69,8 @@ export default defineConfig({
       ? [{ command: "node e2e/support/shop-info-api.mjs", url: `${MOCK_API_URL}/shop-info`, reuseExistingServer: false }]
       : []),
     {
-      command: `pnpm exec next build && pnpm exec next start -p ${port}`,
+      // Sans cela, les réponses gardées par Next.js passeraient d’un mode à l’autre
+      command: `node -e "fs.rmSync('.next-e2e/cache/fetch-cache',{recursive:true,force:true})" && pnpm exec next build && pnpm exec next start -p ${port}`,
       url: baseURL,
       timeout: 300_000,
       reuseExistingServer: false,
