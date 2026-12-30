@@ -139,33 +139,26 @@ test.describe("public pages", () => {
     await expect(page.getByText(count(4), { exact: true })).toBeVisible();
   });
 
-  test("on a phone the filters open above the bouquets, under the search bar", async ({ page }) => {
+  test("on a phone the filters open in a panel that the keyboard can leave", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 800 });
     await page.goto("/bouquets");
     const toggle = page.getByRole("button", { name: "Filtres" });
-    await expect(toggle).toHaveAttribute("aria-expanded", "false");
-    const closedColor = await toggle.evaluate((el) => getComputedStyle(el).backgroundColor);
-    await toggle.click();
-
-    // The button looks pressed while the panel is open, and plain again once closed
-    await expect(toggle).toHaveAttribute("aria-expanded", "true");
-    await expect.poll(() => toggle.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe(closedColor);
-
-    const top = async (locator: ReturnType<typeof page.locator>) =>
-      (await locator.boundingBox())!.y;
-    const search = await top(page.getByRole("searchbox", { name: "Rechercher un bouquet" }));
-    const filters = await top(page.getByRole("complementary", { name: "Filtres" }));
-    const firstBouquet = await top(page.getByRole("link", { name: /Rosee du Matin/ }));
-
-    expect(search).toBeLessThan(filters);
-    expect(filters).toBeLessThan(firstBouquet);
-
-    await page.getByRole("checkbox", { name: /Rose/ }).check();
-    await toggle.click();
     await expect(page.getByRole("complementary", { name: "Filtres" })).toBeHidden();
-    // The count of active filters stays on the closed button
+    await toggle.click();
+
+    const panel = page.getByRole("dialog", { name: "Filtres" });
+    await panel.getByRole("checkbox", { name: /Rose/ }).check();
+    await panel.getByRole("button", { name: "Voir 2 bouquets" }).click();
+
+    await expect(panel).toBeHidden();
+    await expect(toggle).toBeFocused();
     await expect(toggle).toContainText("1");
-    await expect.poll(() => toggle.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(closedColor);
+
+    await toggle.press("Enter");
+    await expect(panel).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(panel).toBeHidden();
+    await expect(toggle).toBeFocused();
   });
 
   test("ticking a colour sends its slug and keeps only the bouquets that carry it", async ({ page }) => {
@@ -410,7 +403,9 @@ test.describe("public pages", () => {
     await page.getByRole("complementary", { name: "Filtres" }).getByRole("link", { name: mothersDay.name }).click();
     await expect(page).toHaveURL(/\/occasions\/fete-des-meres$/);
     await expect(page.getByRole("heading", { level: 1, name: "Bouquets Fête des Mères" })).toBeVisible();
-    await expect(page.getByText(ORDERING_OPEN ? "Aucun bouquet ne correspond" : "Aucun bouquet avec ces filtres")).toBeVisible();
+    // Nothing was filtered: an empty occasion offers a custom bouquet instead
+    if (ORDERING_OPEN) await expect(page.getByText("Aucun bouquet ne correspond")).toBeVisible();
+    else await expect(page.getByRole("heading", { name: "Une composition sur mesure" })).toBeVisible();
   });
 
   test("search engines get one address per occasion, and none for the empty ones", async ({ request }) => {
@@ -661,10 +656,10 @@ test.describe("ordering closed", () => {
     if (box) expect(box.y + box.height).toBeLessThanOrEqual(footer.y + 1);
   });
 
-  for (const width of [375, 390]) {
+  for (const width of [320, 375, 390, 768]) {
     test(`nothing scrolls sideways on a ${width}px screen`, async ({ page }) => {
       await page.setViewportSize({ width, height: 667 });
-      for (const path of ["/", "/bouquets", `/bouquets/${BOUQUETS[0].slug}`, "/livraison", "/commande-en-ligne", "/contact"]) {
+      for (const path of ["/", "/bouquets", `/bouquets/${BOUQUETS[0].slug}`, "/categories", "/occasions/mariage", "/occasions/inconnue", "/livraison", "/commande-en-ligne", "/contact"]) {
         await page.goto(path);
         await page.waitForLoadState("networkidle");
         expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(width);

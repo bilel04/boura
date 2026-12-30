@@ -1,4 +1,5 @@
-import { CataloguePage, pageNumber, priceParam } from "@/app/bouquets/catalogue-page";
+import { CataloguePage } from "@/app/bouquets/catalogue-page";
+import { first, pageNumber, parseSelection, selectionQuery } from "@/app/bouquets/catalogue-page-params";
 import { fetchCategories } from "@/lib/api/server";
 import { jsonLd } from "@/lib/json-ld";
 import { occasionHref, occasionTitle } from "@/lib/occasions";
@@ -10,7 +11,7 @@ import { cache } from "react";
 
 type Props = {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ page?: string | string[]; prix?: string | string[] }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
 // Une seule requête pour les métadonnées et pour la page. Une panne de l'API
@@ -45,7 +46,8 @@ export default async function OccasionPage({ params, searchParams }: Props) {
   if (!occasion) notFound();
 
   const query = await searchParams;
-  const price = priceParam(query.prix);
+  // L'occasion vient de l'adresse de la page, pas d'un paramètre
+  const selection = { ...parseSelection((name) => first(query[name])), categories: [] };
 
   return (
     <>
@@ -61,8 +63,8 @@ export default async function OccasionPage({ params, searchParams }: Props) {
       <CataloguePage
         categories={await getCategories()}
         occasion={occasion}
-        page={price ? 1 : pageNumber(query.page)}
-        price={price}
+        selection={selection}
+        page={selectionQuery(selection) ? 1 : pageNumber(query.page)}
       />
     </>
   );

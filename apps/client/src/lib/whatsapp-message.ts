@@ -26,6 +26,15 @@ const FIRST_LINE: Record<Availability, string> = {
 export const ORDER_MESSAGE = "Bonjour Boura, je souhaite commander un bouquet.";
 export const DELIVERY_MESSAGE = "Bonjour Boura, une livraison est-elle possible aujourd'hui ?";
 
+export const customOccasionMessage = (occasion: string) =>
+  `Bonjour Boura, je souhaite une composition sur mesure pour : ${occasion}.`;
+
+/** Aucun résultat : occasion, filtres, puis la recherche entre guillemets. */
+export function searchMessage(filters: string[], search = "") {
+  const wanted = [...filters, search.trim() && `« ${search.trim()} »`].filter(Boolean).join(", ");
+  return `Bonjour Boura, je cherche un bouquet${wanted ? ` : ${wanted}` : ""}.`;
+}
+
 /** Message prêt à envoyer. `price` est le prix affiché ; 0 quand il est inconnu. */
 export function bouquetMessage(
   bouquet: { name: string; slug: string; price: number },

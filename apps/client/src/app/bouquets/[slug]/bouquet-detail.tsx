@@ -4,6 +4,7 @@ import { BOUQUET_ACTIONS_ID, primaryLabelFor } from "@/components/commerce/bouqu
 import { BouquetUnavailable } from "@/components/commerce/bouquet-unavailable";
 import { PurchaseAction } from "@/components/commerce/purchase-action";
 import { StickyContactBar } from "@/components/commerce/sticky-contact-bar";
+import { BackToSelection } from "@/components/commerce/back-to-selection";
 import { ErrorState } from "@/components/errors/error-state";
 import { useBouquetBySlug } from "@/hooks/use-bouquets";
 import { useNewBadgeDays } from "@/hooks/use-settings";
@@ -115,6 +116,8 @@ export function BouquetDetail({ slug }: { slug: string }) {
             </>
           )}
         </nav>
+
+        <BackToSelection />
 
         <div className="pt-6 pb-16">
           {isLoading && <DetailSkeleton />}
