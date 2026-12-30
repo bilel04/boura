@@ -9,6 +9,8 @@ interface EmptyStateProps {
   actionLabel?: string;
   actionHref?: string;
   onAction?: () => void;
+  /** Une seconde action sous la première. */
+  children?: React.ReactNode;
 }
 
 export function EmptyState({
@@ -18,6 +20,7 @@ export function EmptyState({
   actionLabel,
   actionHref,
   onAction,
+  children,
 }: EmptyStateProps) {
   return (
     <div className="flex flex-col items-center gap-3 rounded-[18px] bg-soft px-5 py-14 text-center">
@@ -36,6 +39,7 @@ export function EmptyState({
           {actionHref ? <Link href={actionHref}>{actionLabel}</Link> : actionLabel}
         </Button>
       )}
+      {children}
     </div>
   );
 }

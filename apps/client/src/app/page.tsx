@@ -1,5 +1,7 @@
+import { ContactActions } from "@/components/commerce/contact-actions";
 import { BouquetFinder } from "@/components/home/bouquet-finder";
 import { FeaturedBouquets } from "@/components/home/featured-bouquets";
+import { VitrineFinder } from "@/components/home/vitrine-finder";
 import { OpeningCarousel } from "@/components/opening/opening-carousel";
 import { QuickCategories } from "@/components/quick-categories";
 import { Container, Section } from "@/components/ui/container";
@@ -7,10 +9,12 @@ import { Reveal } from "@/components/ui/reveal";
 import { bouquetKeys } from "@/lib/api/bouquet-keys";
 import { fetchFeaturedBouquets, fetchSettings, fetchShopInfo, readAt } from "@/lib/api/server";
 import { ORDERING_ENABLED } from "@/lib/features";
+import { HOW_TO_ORDER } from "@/lib/how-to-order";
 import { jsonLd } from "@/lib/json-ld";
 import { SeedQueries } from "@/lib/seed-queries";
 import { opening } from "@/lib/opening";
 import { visibleOffers } from "@/lib/opening-offers";
+import { ORDER_MESSAGE } from "@/lib/whatsapp-message";
 import { HOUMT_SOUK, localBusinesses } from "@/lib/structured-data";
 import { ArrowRight, BadgeCheck, HandHeart, Truck } from "lucide-react";
 import type { Metadata } from "next";
@@ -49,12 +53,13 @@ const TRUST = [
   {
     icon: Truck,
     color: "text-gold-dark",
-    title: "Livraison 7j/7",
-    text: "Remise en main propre à domicile, au bureau ou dans un établissement.",
+    title: ORDERING_ENABLED ? "Livraison 7j/7" : "Livraison à Djerba",
+    text: ORDERING_ENABLED
+      ? "Remise en main propre à domicile, au bureau ou dans un établissement."
+      : "À domicile, au bureau ou dans un établissement. Le jour se fixe avec la boutique.",
   },
 ];
 
-// Ordering by phone or message while online ordering is closed.
 const STEPS = ORDERING_ENABLED
   ? [
       {
@@ -70,20 +75,7 @@ const STEPS = ORDERING_ENABLED
         text: "Le bouquet est composé puis livré en main propre. Je suis ma commande en ligne.",
       },
     ]
-  : [
-      {
-        title: "Je choisis",
-        text: "Un bouquet parmi notre collection, selon l'occasion.",
-      },
-      {
-        title: "J’appelle Boura",
-        text: "J’appelle la boutique avec le nom du bouquet pour convenir du retrait ou de la livraison.",
-      },
-      {
-        title: "Boura s'occupe du reste",
-        text: "Le bouquet est composé puis livré en main propre à Djerba.",
-      },
-    ];
+  : HOW_TO_ORDER;
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };
 
@@ -173,9 +165,18 @@ export default async function HomePage() {
             style={{ animationDelay: "250ms" }}
             className="animate-fade-in-up motion-reduce:animate-none"
           >
-            <BouquetFinder />
+            {ORDERING_ENABLED ? <BouquetFinder /> : <VitrineFinder />}
           </div>
         </div>
+
+        {!ORDERING_ENABLED && (
+          <SeedQueries at={computedAt} entries={[[["shop-info"], shop]]}>
+            <div className="flex flex-col gap-3 pt-6 md:flex-row md:items-center">
+              <p className="font-medium">Une idée précise ? Contactez la boutique.</p>
+              <ContactActions message={ORDER_MESSAGE} primaryLabel="WhatsApp" callLabel="Appeler" row />
+            </div>
+          </SeedQueries>
+        )}
 
         <QuickCategories />
       </Container>
@@ -230,7 +231,7 @@ export default async function HomePage() {
 
       <Section className="flex flex-col gap-7">
         <Reveal>
-          <h2 className={HEADING}>Comment ça marche ?</h2>
+          <h2 className={HEADING}>{ORDERING_ENABLED ? "Comment ça marche ?" : "Comment commander ?"}</h2>
         </Reveal>
         <ol className="grid grid-cols-1 gap-5 md:grid-cols-3">
           {STEPS.map(({ title, text }, index) => (

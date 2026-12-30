@@ -1,28 +1,56 @@
 "use client";
 
+import { BOUQUET_ACTIONS_ID, primaryLabelFor } from "@/components/commerce/bouquet-contact";
+import { BouquetUnavailable } from "@/components/commerce/bouquet-unavailable";
 import { PurchaseAction } from "@/components/commerce/purchase-action";
+import { StickyContactBar } from "@/components/commerce/sticky-contact-bar";
 import { ErrorState } from "@/components/errors/error-state";
 import { useBouquetBySlug } from "@/hooks/use-bouquets";
 import { useNewBadgeDays } from "@/hooks/use-settings";
 import { ApiError } from "@/lib/api/client";
 import { PriceBlock, PromotionBadges } from "@/components/cards/promotion";
 import { getBouquetPrice } from "@/lib/api/transform-utils";
+import { ORDERING_ENABLED } from "@/lib/features";
 import { occasionHref } from "@/lib/occasions";
+import { availabilityOf, bouquetMessage } from "@/lib/whatsapp-message";
 import { getCompareAtPrice, isNewBouquet } from "@/lib/promotion";
 import { cn } from "@/lib/utils";
-import { ChevronRight, Flower2, HeartHandshake, Truck } from "lucide-react";
+import { BadgeCheck, ChevronRight, Flower2, HeartHandshake, Leaf, Phone, Truck } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import { Container } from "@/components/ui/container";
 import { PageShell } from "@/components/ui/page-shell";
+import { Button } from "@/components/ui/button";
+import { useShopInfo } from "@/hooks/use-shop-info";
+import { phoneHref } from "@/lib/site";
 
 // Engagements affichés sur tout le site (D9 de la roadmap)
-const ASSURANCES = [
-  { icon: Truck, label: "Livraison à Djerba, 7j/7" },
-  { icon: HeartHandshake, label: "Satisfait ou relivré" },
-  { icon: Flower2, label: "Composé à la main, avec des fleurs fraîches" },
-];
+const ASSURANCES = ORDERING_ENABLED
+  ? [
+      { icon: Truck, label: "Livraison à Djerba, 7j/7" },
+      { icon: HeartHandshake, label: "Satisfait ou relivré" },
+      { icon: Flower2, label: "Composé à la main, avec des fleurs fraîches" },
+    ]
+  : [
+      { icon: Flower2, label: "Composé à la main" },
+      { icon: Leaf, label: "Fleurs fraîches" },
+      { icon: BadgeCheck, label: "Satisfait ou relivré" },
+      { icon: Truck, label: "Livraison à Djerba" },
+    ];
+
+/** En vitrine, l'appel reste possible pendant le chargement. */
+function CallWhileLoading() {
+  const shop = useShopInfo();
+  return (
+    <Button asChild variant="secondary" className="mt-6 w-full">
+      <a href={phoneHref(shop.phone)}>
+        <Phone aria-hidden />
+        Appeler la boutique · {shop.phone}
+      </a>
+    </Button>
+  );
+}
 
 function DetailSkeleton() {
   return (
@@ -56,6 +84,10 @@ export function BouquetDetail({ slug }: { slug: string }) {
   const currentImage = selectedImage ?? images[0];
   const isNotFound = error instanceof ApiError && error.statusCode === 404;
   const price = bouquet ? getBouquetPrice(bouquet) : 0;
+  const slugOrId = bouquet ? (bouquet.slug ?? bouquet.id) : slug;
+  const availability =
+    bouquet &&
+    availabilityOf({ status: bouquet.status, price, deliverableToday: bouquet.deliverableToday === true });
 
   return (
     <PageShell>
@@ -86,8 +118,13 @@ export function BouquetDetail({ slug }: { slug: string }) {
 
         <div className="pt-6 pb-16">
           {isLoading && <DetailSkeleton />}
+          {isLoading && !ORDERING_ENABLED && <CallWhileLoading />}
 
-          {error && !isLoading && isNotFound && (
+          {error && !isLoading && !ORDERING_ENABLED && (
+            <BouquetUnavailable onRetry={isNotFound ? undefined : () => refetch()} />
+          )}
+
+          {ORDERING_ENABLED && error && !isLoading && isNotFound && (
             <ErrorState
               title="Bouquet introuvable"
               message="Ce bouquet n'existe pas ou n'est plus proposé."
@@ -95,7 +132,7 @@ export function BouquetDetail({ slug }: { slug: string }) {
             />
           )}
 
-          {error && !isLoading && !isNotFound && (
+          {ORDERING_ENABLED && error && !isLoading && !isNotFound && (
             <ErrorState
               title="Impossible de charger ce bouquet"
               message="Une erreur est survenue lors du chargement. Veuillez réessayer."
@@ -104,9 +141,14 @@ export function BouquetDetail({ slug }: { slug: string }) {
           )}
 
           {bouquet && (
-            <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-14">
+            <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-10 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-14">
               <div>
-                <div className="relative aspect-4/5 overflow-hidden rounded-2xl bg-soft">
+                <div
+                  className={cn(
+                    "relative overflow-hidden rounded-2xl bg-soft",
+                    ORDERING_ENABLED ? "aspect-4/5" : "h-[350px] sm:aspect-4/5 sm:h-auto",
+                  )}
+                >
                   {currentImage ? (
                     <Image
                       src={currentImage}
@@ -164,7 +206,11 @@ export function BouquetDetail({ slug }: { slug: string }) {
                   {bouquet.category && (
                     <Link
                       href={occasionHref(bouquet.category)}
-                      className="text-[13px] font-semibold tracking-widest text-gold-dark uppercase hover:underline"
+                      className={
+                        ORDERING_ENABLED
+                          ? "text-[13px] font-semibold tracking-widest text-gold-dark uppercase hover:underline"
+                          : "inline-flex min-h-11 items-center text-[15px] font-semibold text-brand-dark underline underline-offset-4"
+                      }
                     >
                       {bouquet.category.name}
                     </Link>
@@ -181,15 +227,48 @@ export function BouquetDetail({ slug }: { slug: string }) {
                       className="mt-4"
                     />
                   ) : (
-                    <p className="mt-4 text-2xl font-semibold text-gold-dark">
+                    <p className={cn("mt-4 text-2xl font-semibold", ORDERING_ENABLED ? "text-gold-dark" : "text-foreground")}>
                       Prix sur demande
                     </p>
                   )}
                 </div>
 
-                <p className="leading-relaxed whitespace-pre-line text-muted-foreground">
-                  {bouquet.description}
-                </p>
+                {/* En vitrine, joindre la boutique passe avant les descriptions */}
+                {!ORDERING_ENABLED && (
+                  <>
+                  <PurchaseAction
+                    variant="detail"
+                    status={bouquet.status}
+                    deliverableToday={bouquet.deliverableToday === true}
+                    bouquet={{
+                      id: bouquet.id,
+                      name: bouquet.name,
+                      price,
+                      imageUrl: bouquet.images?.main,
+                      slug: bouquet.slug ?? bouquet.id,
+                    }}
+                  />
+
+                  <ul className="space-y-2.5 border-t border-foreground/12 pt-5">
+                    {ASSURANCES.map(({ icon: Icon, label }) => (
+                      <li
+                        key={label}
+                        className="flex items-center gap-3 text-[15px] text-muted-foreground"
+                      >
+                        <Icon aria-hidden className="size-5 shrink-0 text-brand" />
+                        {label}
+                      </li>
+                    ))}
+                  </ul>
+                  </>
+                )}
+
+                <div>
+                  {!ORDERING_ENABLED && <h2 className="mb-2.5 text-[15px] font-semibold">Description</h2>}
+                  <p className="leading-relaxed whitespace-pre-line text-muted-foreground">
+                    {bouquet.description}
+                  </p>
+                </div>
 
                 {bouquet.colors && bouquet.colors.length > 0 && (
                   <div>
@@ -226,34 +305,46 @@ export function BouquetDetail({ slug }: { slug: string }) {
                   </div>
                 )}
 
-                <PurchaseAction
-                  variant="detail"
-                  deliverableToday={bouquet.deliverableToday === true}
-                  bouquet={{
-                    id: bouquet.id,
-                    name: bouquet.name,
-                    price,
-                    imageUrl: bouquet.images?.main,
-                    slug: bouquet.slug ?? bouquet.id,
-                  }}
-                />
+                {ORDERING_ENABLED && (
+                  <>
+                  <PurchaseAction
+                    variant="detail"
+                    status={bouquet.status}
+                    deliverableToday={bouquet.deliverableToday === true}
+                    bouquet={{
+                      id: bouquet.id,
+                      name: bouquet.name,
+                      price,
+                      imageUrl: bouquet.images?.main,
+                      slug: bouquet.slug ?? bouquet.id,
+                    }}
+                  />
 
-                <ul className="space-y-2.5 border-t border-foreground/12 pt-5">
-                  {ASSURANCES.map(({ icon: Icon, label }) => (
-                    <li
-                      key={label}
-                      className="flex items-center gap-3 text-[15px] text-muted-foreground"
-                    >
-                      <Icon aria-hidden className="size-5 shrink-0 text-brand" />
-                      {label}
-                    </li>
-                  ))}
-                </ul>
+                  <ul className="space-y-2.5 border-t border-foreground/12 pt-5">
+                    {ASSURANCES.map(({ icon: Icon, label }) => (
+                      <li
+                        key={label}
+                        className="flex items-center gap-3 text-[15px] text-muted-foreground"
+                      >
+                        <Icon aria-hidden className="size-5 shrink-0 text-brand" />
+                        {label}
+                      </li>
+                    ))}
+                  </ul>
+                  </>
+                )}
               </div>
             </div>
           )}
         </div>
       </Container>
+      {!ORDERING_ENABLED && bouquet && availability && (
+        <StickyContactBar
+          watchId={BOUQUET_ACTIONS_ID}
+          message={bouquetMessage({ name: bouquet.name, slug: slugOrId, price }, availability)}
+          primaryLabel={primaryLabelFor(availability)}
+        />
+      )}
     </PageShell>
   );
 }

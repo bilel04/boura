@@ -6,7 +6,9 @@ import { SeedQueries } from "@/lib/seed-queries";
 import { notFound } from "next/navigation";
 import { BouquetsCatalogue } from "./bouquets-catalogue";
 
-export const first = (value: string | string[] | undefined) => [value].flat()[0];
+import { first, priceParam } from "./catalogue-page-params";
+
+export { first, priceParam };
 
 /** `?page=N` ; toute autre valeur vaut la première page. */
 export function pageNumber(value: string | string[] | undefined) {
@@ -20,19 +22,21 @@ export async function CataloguePage({
   occasion,
   categoryId = occasion?.id,
   search = "",
+  price,
   page = 1,
 }: {
   categories: CategoryListItem[] | undefined;
   occasion?: CategoryListItem;
   categoryId?: string;
   search?: string;
+  price?: string;
   page?: number;
 }) {
   // Mêmes paramètres, donc même clé de cache, que le premier affichage du navigateur
   const params: GetBouquetsParams = {
     search,
     categories: categoryId ? [categoryId] : [],
-    priceRanges: [],
+    priceRanges: price ? [price] : [],
     deliverableToday: false,
     colors: [],
     sortBy: "popular",
@@ -46,7 +50,7 @@ export async function CataloguePage({
 
   return (
     <SeedQueries
-      key={`${occasion?.id}-${page}`}
+      key={`${occasion?.id}-${page}-${price}`}
       at={readAt()}
       entries={[
         [["categories"], categories],

@@ -140,3 +140,12 @@ for (const width of [360, 1440]) {
     expect(outside).toBe(0);
   });
 }
+
+test("la fiche bouquet reprend le rendu du serveur sans erreur", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("/bouquets/tendresse");
+
+  await expect(page.getByRole("contentinfo").getByRole("link", { name: "Boura Houmt Souk" })).toBeVisible();
+  expect(errors).toEqual([]);
+});

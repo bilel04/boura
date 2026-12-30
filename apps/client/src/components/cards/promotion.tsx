@@ -1,3 +1,4 @@
+import { ORDERING_ENABLED } from "@/lib/features";
 import { formatPrice } from "@/lib/format";
 
 interface PromotionBadgesProps {
@@ -34,7 +35,7 @@ export function PromotionBadges({
       )}
       {deliverableToday && (
         <span className="rounded-full bg-brand-dark px-2.5 py-1 text-xs font-semibold text-white">
-          Livrable aujourd&apos;hui
+          {ORDERING_ENABLED ? "Livrable aujourd'hui" : "Aujourd'hui à confirmer"}
         </span>
       )}
       {badge && (
@@ -64,13 +65,13 @@ export function PriceBlock({
 }: PriceBlockProps) {
   const detail = size === "detail";
   const priceClass = detail
-    ? "text-3xl font-bold text-gold"
+    ? `text-3xl font-bold ${ORDERING_ENABLED ? "text-gold" : "text-foreground"}`
     : "font-semibold text-brand-dark";
 
   if (!price || compareAtPrice === undefined) {
     return (
       <div className={`whitespace-nowrap ${priceClass} ${className}`}>
-        {price ? formatPrice(price) : "Prix indisponible"}
+        {price ? formatPrice(price) : ORDERING_ENABLED ? "Prix indisponible" : "Prix sur demande"}
       </div>
     );
   }
@@ -82,7 +83,11 @@ export function PriceBlock({
         <span className="sr-only">Prix d&apos;origine </span>
         {formatPrice(compareAtPrice)}
       </s>
-      <span className="rounded-full bg-danger/10 px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-danger">
+      <span
+        className={`rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${
+          ORDERING_ENABLED ? "bg-danger/10 text-danger" : "bg-rose/10 text-rose"
+        }`}
+      >
         −{formatPrice(compareAtPrice - price)}
       </span>
     </div>

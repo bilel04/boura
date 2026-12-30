@@ -8,15 +8,24 @@ import { Container } from "@/components/ui/container";
 import { ORDERING_ENABLED } from "@/lib/features";
 import { usePaymentOptions } from "@/hooks/use-payment-options";
 import { useShopInfo } from "@/hooks/use-shop-info";
-import { phoneHref } from "@/lib/site";
+import { phoneHref, SITE } from "@/lib/site";
+import { cn } from "@/lib/utils";
+import { useSyncExternalStore } from "react";
 
 const LINK = "transition-colors hover:text-white";
 const HEADING = "mb-2 font-heading text-lg text-gold-light";
 const SOCIAL =
   "flex size-10 items-center justify-center rounded-full bg-white/12 text-white transition-colors hover:bg-white/25";
 
+const subscribeNoop = () => () => {};
+
 export function Footer() {
-  const shop = useShopInfo();
+  const data = useShopInfo();
+  // Le pied de page est hors de la page : il peut être rendu par le serveur avant
+  // qu'elle place les coordonnées en cache, et repris par le navigateur après.
+  // Le premier rendu montre donc les valeurs par défaut des deux côtés.
+  const hydrated = useSyncExternalStore(subscribeNoop, () => true, () => false);
+  const shop: typeof data = hydrated ? data : SITE;
   // Lu seulement quand le pied de page les affiche, et pas à chaque changement de page
   const payment = usePaymentOptions("", "", { enabled: ORDERING_ENABLED, staleTime: 5 * 60 * 1000 }).data;
   // Virement et mandat seulement si la boutique les a ouverts
@@ -27,7 +36,13 @@ export function Footer() {
     payment?.moneyTransfer && "Mandat",
   ].filter((mean): mean is string => Boolean(mean));
   return (
-    <footer className="mt-16 bg-brand-gradient text-white/85">
+    <footer
+      className={cn(
+        "mt-16 text-white/85",
+        // En vitrine, le dégradé part du vert foncé : les titres dorés restent lisibles
+        ORDERING_ENABLED ? "bg-brand-gradient" : "bg-linear-135 from-brand-dark to-brand-deep",
+      )}
+    >
       <Container className="flex flex-col gap-10 pt-14 pb-7">
         <div className="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
           <div className="flex flex-col gap-4">
@@ -81,7 +96,7 @@ export function Footer() {
               </Link>
             ) : (
               <Link href="/commande-en-ligne" className={LINK}>
-                Commander
+                Comment commander ?
               </Link>
             )}
             <Link href="/livraison" className={LINK}>
@@ -119,7 +134,12 @@ export function Footer() {
           </div>
         </div>
 
-        <div className="flex flex-wrap justify-between gap-4 border-t border-white/20 pt-5 text-[13px] text-white/70">
+        <div
+          className={cn(
+            "flex flex-wrap justify-between gap-4 border-t border-white/20 pt-5 text-[13px]",
+            ORDERING_ENABLED ? "text-white/70" : "text-white",
+          )}
+        >
           {/* L’année du serveur peut précéder celle du visiteur sur une page préparée à l’avance */}
           <span suppressHydrationWarning>&copy; {new Date().getFullYear()} Boura. Fait avec amour à Djerba</span>
           <span className="flex flex-wrap gap-x-6 gap-y-2">

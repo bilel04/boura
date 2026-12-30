@@ -1,5 +1,6 @@
 'use client';
 
+import { priceParam } from './catalogue-page-params';
 import { ProductCard } from '@/components/cards/product-card';
 import { EmptyState } from '@/components/errors/empty-state';
 import { ErrorState } from '@/components/errors/error-state';
@@ -9,6 +10,7 @@ import { SortSelect } from '@/components/ui/sort-select';
 import { useBouquetFacets, useBouquets } from '@/hooks/use-bouquets';
 import { useCategories, type CategoryListItem } from '@/hooks/use-categories';
 import { useNewBadgeDays } from '@/hooks/use-settings';
+import { useShopInfo } from '@/hooks/use-shop-info';
 import { transformBouquetToCard } from '@/lib/api/transform-utils';
 import type {
   BouquetFacets,
@@ -16,6 +18,9 @@ import type {
   GetBouquetsParams,
 } from '@/lib/api/types';
 import { BOUQUETS_PAGE_SIZE, DEBOUNCE_DELAY } from '@/lib/constants';
+import { ORDERING_ENABLED } from '@/lib/features';
+import { whatsappHref } from '@/lib/site';
+import { ORDER_MESSAGE } from '@/lib/whatsapp-message';
 import { occasionHref, occasionTitle } from '@/lib/occasions';
 import { cn } from '@/lib/utils';
 import {
@@ -56,7 +61,7 @@ const POPULAR_OPTION: { value: SortBy; label: string } = {
   label: 'Popularité',
 };
 
-const DELIVERABLE_TODAY_LABEL = "Livrable aujourd'hui";
+const DELIVERABLE_TODAY_LABEL = ORDERING_ENABLED ? "Livrable aujourd'hui" : "Aujourd'hui, à confirmer";
 
 // Matches the chip's `duration-200`, a little under it.
 const CHIP_EXIT_MS = 180;
@@ -224,12 +229,14 @@ export function BouquetsCatalogue({
 
   const searchParams = useSearchParams();
   const categoryFromUrl = occasion ? null : searchParams.get('category');
+  // Le budget choisi sur l'accueil
+  const priceFromUrl = priceParam(searchParams.get('prix') ?? undefined);
 
   const [filters, setFilters] = useState<BouquetsFilters>({
     // The header search form lands here with ?search=…
     search: searchParams.get('search') ?? '',
     categories: pageCategories,
-    priceRanges: [],
+    priceRanges: priceFromUrl ? [priceFromUrl] : [],
     deliverableToday: false,
     colors: [],
     sortBy: undefined,
@@ -325,6 +332,11 @@ export function BouquetsCatalogue({
   if (facets && facets.priceRanges !== priceBands) {
     setPriceBands(facets.priceRanges);
   }
+  // Une tranche inconnue venue de l'adresse est retirée dès que les tranches sont là
+  const isKnownRange = (range: string) => !!facets?.priceRanges.some((band) => band.range === range);
+  if (facets && !filters.priceRanges.every(isKnownRange)) {
+    setFilters((prev) => ({ ...prev, priceRanges: prev.priceRanges.filter(isKnownRange) }));
+  }
 
   // The colours only come from the facets. Every colour seen stays known, so a
   // ticked one that no longer matches the other filters keeps its chip label.
@@ -396,6 +408,7 @@ export function BouquetsCatalogue({
     }));
   };
 
+  const shop = useShopInfo();
   const categoryNames = new Map(categories.map((cat) => [cat.id, cat.name]));
   const bouquets = data?.pages.flatMap((page) => page.data) ?? [];
   const totalCount = data?.pages[0]?.pagination.total ?? 0;
@@ -482,7 +495,9 @@ export function BouquetsCatalogue({
             </p>
           )}
           <p className="mt-2.5 text-[17px] text-muted-foreground">
-            Composés à la main, livrés avec soin à Djerba
+            {ORDERING_ENABLED
+              ? 'Composés à la main, livrés avec soin à Djerba'
+              : 'La boutique confirme avec vous la disponibilité et le jour.'}
           </p>
         </div>
 
@@ -651,7 +666,7 @@ export function BouquetsCatalogue({
               <span className="text-sm text-subtle" aria-live="polite">
                 {!isLoading &&
                   !isError &&
-                  `${totalCount} bouquet${totalCount > 1 ? 's' : ''} disponible${totalCount > 1 ? 's' : ''}`}
+                  `${totalCount} bouquet${totalCount > 1 ? 's' : ''}${ORDERING_ENABLED ? ` disponible${totalCount > 1 ? 's' : ''}` : ''}`}
               </span>
 
               {chips.length > 0 && (
@@ -693,6 +708,23 @@ export function BouquetsCatalogue({
                 message="Une erreur est survenue lors du chargement. Veuillez réessayer."
                 onRetry={() => window.location.reload()}
               />
+            ) : bouquets.length === 0 && !ORDERING_ENABLED ? (
+              <EmptyState
+                title="Aucun bouquet avec ces filtres"
+                message="Élargissez la recherche, ou dites à la boutique ce que vous cherchez."
+                actionLabel="Voir tous les bouquets"
+                actionHref={occasion ? '/bouquets' : undefined}
+                onAction={occasion ? undefined : clearFilters}
+              >
+                <a
+                  href={whatsappHref(ORDER_MESSAGE, shop.phone)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-11 items-center font-medium text-brand-dark underline"
+                >
+                  Écrire sur WhatsApp
+                </a>
+              </EmptyState>
             ) : bouquets.length === 0 ? (
               <EmptyState
                 title="Aucun bouquet ne correspond"

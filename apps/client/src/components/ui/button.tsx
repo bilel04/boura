@@ -5,7 +5,7 @@ import { Slot } from "radix-ui"
 import { cn } from "@/lib/utils"
 
 const buttonVariants = cva(
-  "inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full whitespace-nowrap transition-all duration-200 outline-none select-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+  "inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full max-w-full text-center transition-all duration-200 outline-none select-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
   {
     variants: {
       variant: {
@@ -16,9 +16,9 @@ const buttonVariants = cva(
         link: "text-brand-dark hover:text-brand",
       },
       size: {
-        sm: "h-10 gap-1.5 px-4 text-sm font-medium [&_svg:not([class*='size-'])]:size-4",
-        md: "h-12 gap-2.5 px-6 text-[15px] font-semibold [&_svg:not([class*='size-'])]:size-5",
-        lg: "h-14 gap-2.5 px-7 font-semibold [&_svg:not([class*='size-'])]:size-5",
+        sm: "min-h-10 py-1.5 gap-1.5 px-4 text-sm font-medium [&_svg:not([class*='size-'])]:size-4",
+        md: "min-h-12 py-2 gap-2.5 px-6 text-[15px] font-semibold [&_svg:not([class*='size-'])]:size-5",
+        lg: "min-h-14 py-2 gap-2.5 px-7 font-semibold [&_svg:not([class*='size-'])]:size-5",
       },
     },
     defaultVariants: {
