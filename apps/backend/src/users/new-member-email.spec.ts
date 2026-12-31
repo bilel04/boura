@@ -6,6 +6,7 @@ import { SessionsService } from '../auth/sessions.service';
 import { EmailService } from '../email/email.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { Role, User } from './entities/user.entity';
+import { ReauthService } from '../auth/reauth.service';
 import { UsersService } from './users.service';
 
 const dto = { email: 'amel@boura.tn', password: 'Secret-de-Amel-1', name: 'Amel', role: Role.COURIER };
@@ -32,13 +33,14 @@ describe('E-mail d’accès à la création d’un compte', () => {
       repository as unknown as Repository<User>,
       {} as SessionsService,
       { sendNewMember } as unknown as EmailService,
+      {} as ReauthService,
     );
   });
 
   afterEach(() => log.mockRestore());
 
   it('envoie ses accès au compte créé', async () => {
-    await expect(service.create(dto)).resolves.toMatchObject({ accessEmailSent: true });
+    await expect(service.create(dto, 'admin')).resolves.toMatchObject({ accessEmailSent: true });
 
     expect(sendNewMember).toHaveBeenCalledWith(expect.objectContaining({ id: 'u-1', email: dto.email }), dto.password);
     expect(save.mock.calls[0][0]).not.toHaveProperty('password', dto.password);
@@ -49,7 +51,7 @@ describe('E-mail d’accès à la création d’un compte', () => {
     error.name = 'validation_error';
     sendNewMember.mockRejectedValue(error);
 
-    await expect(service.create(dto)).resolves.toMatchObject({ id: 'u-1', accessEmailSent: false });
+    await expect(service.create(dto, 'admin')).resolves.toMatchObject({ id: 'u-1', accessEmailSent: false });
     expect(log.mock.calls).toEqual([['E-mail d\'accès non envoyé, compte u-1 : validation_error']]);
   });
 
@@ -57,7 +59,7 @@ describe('E-mail d’accès à la création d’un compte', () => {
     ['désactivé', { isActive: false }],
     ['dont l’accès est terminé', { accessEndsOn: '2020-01-01' }],
   ])('n’écrit pas à un compte %s', async (_, closed) => {
-    await expect(service.create({ ...dto, ...closed })).resolves.toMatchObject({ accessEmailSent: false });
+    await expect(service.create({ ...dto, ...closed }, 'admin')).resolves.toMatchObject({ accessEmailSent: false });
 
     expect(sendNewMember).not.toHaveBeenCalled();
   });

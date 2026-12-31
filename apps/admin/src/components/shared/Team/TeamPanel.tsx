@@ -134,11 +134,14 @@ function AccountDialog({ account, self, onClose }: {
   const ended = !!account?.accessEndsOn && account.accessEndsOn < today;
   const [endsOn, setEndsOn] = useState(ended ? "" : (account?.accessEndsOn ?? ""));
   const [password, setPassword] = useState("");
+  const [ownPassword, setOwnPassword] = useState("");
   // Compte créé sans e-mail : cette fenêtre est le dernier endroit où lire le mot de passe
   const [unsent, setUnsent] = useState<{ email: string; password: string }>();
   const [cutting, setCutting] = useState(false);
   const cutButton = useRef<HTMLButtonElement>(null);
   const state = account && access(account);
+  // Donner ou reprendre un accès admin redemande le mot de passe de qui agit
+  const confirms = !self && role === "ADMIN" && (!account || account.role !== "ADMIN" || !!password);
   function keep() {
     flushSync(() => setCutting(false));
     cutButton.current?.focus();
@@ -152,6 +155,7 @@ function AccountDialog({ account, self, onClose }: {
         ...(role === "FLEURISTE" ? { shop } : {}),
         ...(role !== "ADMIN" ? { accessEndsOn: endsOn || null } : {}),
         ...(password ? { password } : {}),
+        ...(confirms ? { currentPassword: ownPassword } : {}),
         ...change,
       };
       if (account) return teamService.update(account.id, dto);
@@ -242,23 +246,39 @@ function AccountDialog({ account, self, onClose }: {
                 <span className="font-normal text-muted-foreground">Inclus. Vide : sans limite.</span>
               </label>
           )}
-          <label className="grid gap-1.5">
-            {account ? "Nouveau mot de passe provisoire (facultatif)" : "Mot de passe provisoire"}
-            <input className={field} required={!account} minLength={12} value={password} autoComplete="off"
-              onChange={(event) => setPassword(event.target.value)} />
-            <span className="font-normal text-muted-foreground">
-              12 caractères, avec majuscule, minuscule, chiffre et caractère spécial. {account
-                ? "Donnez-le de vive voix."
-                : "Sans & < > \". Il sera envoyé par e-mail à la personne."}
-            </span>
-          </label>
-          <div className="grid grid-cols-2 gap-2">
-            <Button type="button" variant="outline" onClick={() => setPassword(suggestPassword())}>Proposer</Button>
-            <Button type="button" variant="outline" disabled={!password} onClick={() => void copyPassword(password)}>
-              <Copy aria-hidden />
-              Copier
-            </Button>
-          </div>
+          {self ? (
+            <Link href="/change-password" className="flex min-h-11 items-center text-primary underline">
+              Changer mon mot de passe
+            </Link>
+          ) : (
+            <>
+            <label className="grid gap-1.5">
+              {account ? "Nouveau mot de passe provisoire (facultatif)" : "Mot de passe provisoire"}
+              <input className={field} required={!account} minLength={12} value={password} autoComplete="off"
+                onChange={(event) => setPassword(event.target.value)} />
+              <span className="font-normal text-muted-foreground">
+                12 caractères, avec majuscule, minuscule, chiffre et caractère spécial. {account
+                  ? "Donnez-le de vive voix."
+                  : "Sans & < > \". Il sera envoyé par e-mail à la personne."}
+              </span>
+            </label>
+            <div className="grid grid-cols-2 gap-2">
+              <Button type="button" variant="outline" onClick={() => setPassword(suggestPassword())}>Proposer</Button>
+              <Button type="button" variant="outline" disabled={!password} onClick={() => void copyPassword(password)}>
+                <Copy aria-hidden />
+                Copier
+              </Button>
+            </div>
+            </>
+          )}
+          {confirms && (
+            <label className="grid gap-1.5">
+              Votre mot de passe
+              <input type="password" className={field} required autoComplete="current-password" value={ownPassword}
+                onChange={(event) => setOwnPassword(event.target.value)} />
+              <span className="font-normal text-muted-foreground">Demandé pour un accès administrateur.</span>
+            </label>
+          )}
           {self && <p className="font-normal text-muted-foreground">Vous ne pouvez pas changer votre rôle ni couper votre propre accès.</p>}
           {save.isError && <FieldError>{save.error.message}</FieldError>}
           <div className="flex flex-wrap justify-end gap-2">

@@ -9,6 +9,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import * as bcryptjs from 'bcryptjs';
 import { SessionsService } from '../auth/sessions.service';
+import { ReauthService } from '../auth/reauth.service';
 import { EmailService } from '../email/email.service';
 import { accessOpen, Role, User } from './entities/user.entity';
 import { CreateUserDto } from './dto/create-user.dto';
@@ -23,6 +24,7 @@ export class UsersService {
     private usersRepository: Repository<User>,
     private readonly sessions: SessionsService,
     private readonly emails: EmailService,
+    private readonly reauth: ReauthService,
   ) {}
 
   async findAll(): Promise<User[]> {
@@ -69,7 +71,9 @@ export class UsersService {
     return user;
   }
 
-  async create(createUserDto: CreateUserDto): Promise<User & { accessEmailSent: boolean }> {
+  async create(createUserDto: CreateUserDto, actorId: string): Promise<User & { accessEmailSent: boolean }> {
+    // Un nouvel admin serait une porte d'entrée pour qui n'a volé qu'une session
+    if (createUserDto.role === Role.ADMIN) await this.requireActorPassword(actorId, createUserDto.currentPassword);
     const { email, password, name, role, isActive, shop, accessEndsOn } = createUserDto;
 
     // Vérifier si email existe déjà
@@ -126,6 +130,13 @@ export class UsersService {
     if (userId === actorId && (deactivates || changesRole)) {
       throw new ForbiddenException('Vous ne pouvez ni désactiver votre compte ni changer votre rôle');
     }
+    // Sans l'ancien mot de passe, une session volée suffirait à s'approprier le compte
+    if (userId === actorId && updateUserDto.password) {
+      throw new ForbiddenException('Changez votre mot de passe depuis l’écran « Changer le mot de passe »');
+    }
+    if (userId !== actorId && (updateUserDto.role ?? user.role) === Role.ADMIN && (updateUserDto.password || changesRole)) {
+      await this.requireActorPassword(actorId, updateUserDto.currentPassword);
+    }
 
     // Si email change, vérifier qu'il n'existe pas déjà
     if (updateUserDto.email && updateUserDto.email !== user.email) {
@@ -140,7 +151,7 @@ export class UsersService {
       }
     }
 
-    const { password, ...rest } = updateUserDto;
+    const { password, currentPassword: _, ...rest } = updateUserDto;
     const updateData: Partial<User> = { ...rest };
     if ((updateUserDto.role ?? user.role) === Role.ADMIN) updateData.accessEndsOn = null;
 
@@ -187,6 +198,10 @@ export class UsersService {
     return {
       message: `Utilisateur ${user.email} désactivé avec succès`,
     };
+  }
+
+  private requireActorPassword(actorId: string, password: string | undefined): Promise<void> {
+    return this.reauth.require(actorId, password, 'Saisissez votre mot de passe pour donner ou changer un accès administrateur');
   }
 
   /**

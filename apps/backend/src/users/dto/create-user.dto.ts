@@ -2,6 +2,7 @@ import {
   IsEmail,
   IsString,
   MinLength,
+  MaxLength,
   Matches,
   IsEnum,
   IsOptional,
@@ -24,6 +25,12 @@ export class CreateUserDto {
   // Envoyé par e-mail : ces caractères s'y liraient « &amp; » ou « &lt; »
   @Matches(/^[^&<>"]*$/, { message: 'Le mot de passe provisoire ne peut pas contenir & < > "' })
   password!: string;
+
+  /** Le mot de passe de l'admin connecté, exigé pour créer un autre admin. */
+  @IsString()
+  @MaxLength(200)
+  @IsOptional()
+  currentPassword?: string;
 
   @IsString()
   @MinLength(2, { message: 'Le nom doit contenir au moins 2 caractères' })

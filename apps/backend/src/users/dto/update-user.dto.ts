@@ -6,6 +6,7 @@ import {
   IsOptional,
   IsString,
   MinLength,
+  MaxLength,
   Matches,
 } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
@@ -24,6 +25,12 @@ export class UpdateUserDto {
   })
   @IsOptional()
   password?: string;
+
+  /** Le mot de passe de l'admin connecté, redemandé pour donner ou changer un accès admin. */
+  @IsString()
+  @MaxLength(200)
+  @IsOptional()
+  currentPassword?: string;
 
   @IsString()
   @MinLength(2, { message: 'Le nom doit contenir au moins 2 caractères' })

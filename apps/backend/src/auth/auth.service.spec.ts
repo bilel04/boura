@@ -6,6 +6,8 @@ import * as bcrypt from 'bcryptjs';
 jest.mock('bcryptjs', () => ({ compare: jest.fn() }));
 
 import { AuthService } from './auth.service';
+import { ReauthService } from './reauth.service';
+import { RateLimiterService } from '../common/rate-limit/rate-limiter.service';
 import { SessionsService } from './sessions.service';
 import { Role, User } from '../users/entities/user.entity';
 
@@ -44,6 +46,8 @@ describe('AuthService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         AuthService,
+        ReauthService,
+        RateLimiterService,
         { provide: getRepositoryToken(User), useValue: mockUsersRepository },
         { provide: SessionsService, useValue: { create: () => Promise.resolve('identifiant') } },
       ],

@@ -146,6 +146,7 @@ function SettingsForm({
   const failedJobs = useFailedJobs();
   const failedCount = failedJobs.data?.length ?? 0;
   const [paymentDraft, setPaymentDraft] = useState<Partial<PaymentDetails>>({});
+  const [password, setPassword] = useState("");
   // Deux états : plusieurs sections ouvertes sur téléphone, une seule à l'écran sur ordinateur
   const [open, setOpen] = useState<SectionId[]>([]);
   const [current, setCurrent] = useState<SectionId>("payment");
@@ -198,6 +199,9 @@ function SettingsForm({
   const changedPayment = (Object.keys(paymentDraft) as (keyof PaymentDetails)[]).filter(
     (key) => trimmed(paymentDraft[key]) !== payment.data?.[key],
   );
+  const askPassword = changedPayment.some((key) => key !== "mandate");
+  // Changement annulé : le mot de passe saisi ne reste pas en mémoire
+  if (!askPassword && password) setPassword("");
   const invalid = [
     ...changedNumbers.filter((key) => numberErrors[key]),
     ...(Object.keys(shopErrors(shop, shopDraft)) as ShopInfoKey[]),
@@ -245,6 +249,15 @@ function SettingsForm({
       return;
     }
 
+    if (askPassword && !password) {
+      flushSync(() => {
+        show("payment");
+        setFeedback({ saved: false, message: "Rien n’a été enregistré. Saisissez votre mot de passe pour changer le compte." });
+      });
+      formRef.current?.querySelector<HTMLElement>("#payment-password")?.focus();
+      return;
+    }
+
     setFeedback(undefined);
     setSaving(true);
     const [numbers, contacts, coordinates] = await Promise.allSettled([
@@ -264,13 +277,17 @@ function SettingsForm({
           ),
         ),
       changedPayment.length &&
-        updatePayment.mutateAsync(
-          Object.fromEntries(changedPayment.map((key) => [key, trimmed(paymentDraft[key])])),
-        ),
+        updatePayment.mutateAsync({
+          ...Object.fromEntries(changedPayment.map((key) => [key, trimmed(paymentDraft[key])])),
+          ...(askPassword && { currentPassword: password }),
+        }),
     ]);
     if (numbers.status === "fulfilled") setNumberDraft({});
     if (contacts.status === "fulfilled") setShopDraft({});
-    if (coordinates.status === "fulfilled") setPaymentDraft({});
+    if (coordinates.status === "fulfilled") {
+      setPaymentDraft({});
+      setPassword("");
+    }
     setSaving(false);
 
     const results = [
@@ -436,6 +453,12 @@ function SettingsForm({
         details={payment.data}
         draft={paymentDraft}
         failed={payment.isError}
+        askPassword={askPassword}
+        password={password}
+        onPassword={(next) => {
+          setFeedback(undefined);
+          setPassword(next);
+        }}
         onRetry={() => void payment.refetch()}
         onChange={(key, next) => {
           setFeedback(undefined);

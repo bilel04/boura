@@ -6,6 +6,7 @@ export enum JobType {
   PAYMENT_REQUEST = 'PAYMENT_REQUEST',
   PAYMENT_EXPIRY = 'PAYMENT_EXPIRY',
   ORDER_MESSAGE = 'ORDER_MESSAGE',
+  PAYMENT_DETAILS_CHANGED = 'PAYMENT_DETAILS_CHANGED',
 }
 
 export enum JobStatus {
@@ -26,6 +27,7 @@ export interface JobPayloads {
   [JobType.CONTACT_MESSAGE]: { emailId: string };
   [JobType.CONTACT_ACKNOWLEDGEMENT]: { emailId: string };
   [JobType.DATA_EXPORT_LINK]: { email: string };
+  [JobType.PAYMENT_DETAILS_CHANGED]: { changeId: string };
   /** `dueAt` écarte un travail dont l'échéance a changé depuis. */
   [JobType.PAYMENT_REQUEST]: { orderId: string; kind: PaymentRequestKind; dueAt: string };
   [JobType.PAYMENT_EXPIRY]: { orderId: string; dueAt: string };

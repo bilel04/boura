@@ -13,6 +13,9 @@ import {
   OrderReceivedPayload, orderReceivedHtml, orderReceivedSubject, orderReceivedText,
 } from './templates/order-received.template';
 import { NEW_MEMBER_TEMPLATE, NewMember, newMemberVariables } from './templates/new-member';
+import {
+  PaymentDetailsChangedPayload, paymentDetailsChangedHtml, paymentDetailsChangedText,
+} from './templates/payment-details-changed.template';
 import { primaryOrigin } from '../common/origins';
 import type { Brand } from './templates/brand';
 
@@ -105,6 +108,17 @@ export class EmailService {
       text: contactEmailText(dto, receivedAt),
     }, jobId);
     this.logger.log(`✅ Contact email sent to ${adminEmail} from ${dto.name} (${dto.email})`);
+  }
+
+  async sendPaymentDetailsChanged(payload: PaymentDetailsChangedPayload, brand: Brand, jobId: string): Promise<void> {
+    await this.deliver({
+      from: `${this.fromName} <${this.fromEmail}>`,
+      to: this.configService.get<string>('ADMIN_EMAIL') ?? '',
+      subject: '[Sécurité] Coordonnées de paiement modifiées',
+      html: paymentDetailsChangedHtml(payload, brand),
+      text: paymentDetailsChangedText(payload),
+    }, jobId);
+    this.logger.log('✅ Payment details alert sent');
   }
 
   async sendOrderConfirmation(payload: OrderConfirmationPayload, jobId: string): Promise<void> {

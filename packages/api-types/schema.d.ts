@@ -1789,6 +1789,7 @@ export interface components {
             /** Format: email */
             email: string;
             password: string;
+            currentPassword?: string;
             name: string;
             /** @enum {string} */
             role: "ADMIN" | "FLEURISTE" | "COURIER";
@@ -1818,6 +1819,7 @@ export interface components {
             /** Format: email */
             email?: string;
             password?: string;
+            currentPassword?: string;
             name?: string;
             /** @enum {string} */
             role?: "ADMIN" | "FLEURISTE" | "COURIER";
@@ -2825,7 +2827,7 @@ export interface components {
             message: string;
         };
         /** @enum {string} */
-        JobType: "ORDER_CONFIRMATION" | "CONTACT_MESSAGE" | "CONTACT_ACKNOWLEDGEMENT" | "DATA_EXPORT_LINK" | "PAYMENT_REQUEST" | "PAYMENT_EXPIRY" | "ORDER_MESSAGE";
+        JobType: "ORDER_CONFIRMATION" | "CONTACT_MESSAGE" | "CONTACT_ACKNOWLEDGEMENT" | "DATA_EXPORT_LINK" | "PAYMENT_REQUEST" | "PAYMENT_EXPIRY" | "ORDER_MESSAGE" | "PAYMENT_DETAILS_CHANGED";
         FailedJobDto: {
             type: components["schemas"]["JobType"];
             id: string;
@@ -2995,6 +2997,8 @@ export interface components {
         };
         CreateOrderPaymentDto: {
             shop?: components["schemas"]["Shop"];
+            /** Format: uuid */
+            requestId?: string;
             amount: number;
             discountAmount?: number;
             /** @enum {string} */
@@ -3005,6 +3009,8 @@ export interface components {
         };
         CreateDepositDto: {
             shop?: components["schemas"]["Shop"];
+            /** Format: uuid */
+            requestId?: string;
             amount: number;
             /** @enum {string} */
             paymentMethod?: "CASH" | "CARD" | "VIREMENT" | "CHEQUE" | "WESTERN_UNION" | "MONEYGRAM" | "D17" | "MANDAT_POSTE";
@@ -3058,6 +3064,7 @@ export interface components {
             rib?: string | null;
             iban?: string | null;
             mandate?: boolean;
+            currentPassword?: string;
         };
         /** @enum {string} */
         TransferStatus: "DECLARED" | "COLLECTED" | "REJECTED";

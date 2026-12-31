@@ -7,6 +7,7 @@ import { LoginDto } from './dto/login.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { AuthResponseDto } from './dto/auth-response.dto';
 import { SessionsService, type VerifiedAccount } from './sessions.service';
+import { ReauthService } from './reauth.service';
 
 
 @Injectable()
@@ -17,6 +18,7 @@ export class AuthService {
     @InjectRepository(User)
     private readonly usersRepository: Repository<User>,
     private readonly sessions: SessionsService,
+    private readonly reauth: ReauthService,
   ) {}
 
   async closeSession(sessionId: string): Promise<void> {
@@ -64,7 +66,7 @@ export class AuthService {
 
     if (!user) throw new UnauthorizedException('Utilisateur introuvable');
 
-    const isValid = await bcrypt.compare(dto.currentPassword, user.passwordHash);
+    const isValid = await this.reauth.matches(userId, dto.currentPassword, user.passwordHash);
     if (!isValid) throw new BadRequestException('Mot de passe actuel incorrect');
     if (dto.newPassword === dto.currentPassword) {
       throw new BadRequestException('Le nouveau mot de passe doit être différent de l’actuel');

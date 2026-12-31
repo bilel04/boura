@@ -201,7 +201,7 @@ const PASSWORD = 'Motdepasse-1!';
     ['un changement de mot de passe', (own: string, _manager: string, _id: string) =>
       call('PATCH', '/auth/change-password', { cookie: own, body: { currentPassword: PASSWORD, newPassword: 'Motdepasse-2!' } })],
     ['une réinitialisation par un administrateur', (_own: string, manager: string, id: string) =>
-      call('PATCH', `/admin/users/${id}`, { cookie: manager, body: { password: 'Motdepasse-12!' } })],
+      call('PATCH', `/admin/users/${id}`, { cookie: manager, body: { password: 'Motdepasse-12!', currentPassword: PASSWORD } })],
     ['une désactivation', (_own: string, manager: string, id: string) =>
       call('DELETE', `/admin/users/${id}`, { cookie: manager })],
   ])('n’enregistre pas %s si les sessions ne peuvent pas être fermées', async (_, change) => {
@@ -242,7 +242,7 @@ const PASSWORD = 'Motdepasse-1!';
     ['désactivé', { isActive: false }],
     ['rétrogradé', { role: 'FLEURISTE' }],
     ['renommé', { email: 'nouvelle-adresse@boura.test' }],
-    ['dont le mot de passe est réinitialisé', { password: 'Motdepasse-12!' }],
+    ['dont le mot de passe est réinitialisé', { password: 'Motdepasse-12!', currentPassword: PASSWORD }],
   ])('coupe la requête suivante et le temps réel d’un compte %s', async (_, change) => {
     const manager = await (await account()).open();
     const user = await account();
