@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { UnsavedChangesDialog } from "@/components/shared/UnsavedChangesDialog";
 import { protectBack, releaseBack } from "@/lib/history-guard";
+import { stopUnloadWarning, warnOnUnload } from "@/lib/unload-warning";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { ReactNode, RefObject } from "react";
 
@@ -108,8 +109,11 @@ export function SettingsNavigationProvider({
     const proceed = question?.proceed;
     left.current = true;
     stay();
+    const current = guard.current;
     guard.current = null;
     proceed?.();
+    // Une page reste protégée si le départ échoue (déconnexion sans réponse)
+    if (current && !current.close) guard.current = current;
   }
 
   function restoreFocus(event: Event) {
@@ -163,19 +167,15 @@ export function useSettingsNavigation() {
   return useContext(GuardContext)?.confirmLeave;
 }
 
-function warnBeforeUnload(event: BeforeUnloadEvent) {
-  event.preventDefault();
-}
-
 export function useUnsavedSettings(isDirty: boolean) {
   const register = useContext(GuardContext)?.register;
   useEffect(() => {
     if (!isDirty) return;
     const unregister = register?.({ kind: () => "settings" });
-    window.addEventListener("beforeunload", warnBeforeUnload);
+    warnOnUnload();
     return () => {
       unregister?.();
-      window.removeEventListener("beforeunload", warnBeforeUnload);
+      stopUnloadWarning();
     };
   }, [isDirty, register]);
 }
@@ -225,11 +225,11 @@ export function useUnsavedForm({
         }
       }),
     );
-    window.addEventListener("beforeunload", warnBeforeUnload);
+    warnOnUnload();
     return () => {
       unregister();
       void releaseBack();
-      window.removeEventListener("beforeunload", warnBeforeUnload);
+      stopUnloadWarning();
     };
   }, [dirty, register, ask, busy, title]);
 

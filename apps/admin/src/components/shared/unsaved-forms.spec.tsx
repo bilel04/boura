@@ -1,5 +1,6 @@
-import { ApiError } from "@/lib/api/axios";
+import { api, ApiError } from "@/lib/api/axios";
 import { releaseBack } from "@/lib/history-guard";
+import { logout } from "@/services/account";
 import { bouquetService } from "@/services/bouquets";
 import { categoryService } from "@/services/categories";
 import { colorService } from "@/services/colors";
@@ -392,10 +393,32 @@ describe("lien d’une catégorie", () => {
 });
 
 describe("Réglages", () => {
+  const reloadWarned = () => {
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+
   function Settings() {
     useUnsavedSettings(true);
     return null;
   }
+
+  it.each([
+    ["réussie : pas de seconde alerte du navigateur", undefined, false],
+    ["sans réponse : la saisie reste protégée", offline, true],
+  ])("déconnexion confirmée et %s", async (_, failure, protectedAfter) => {
+    const post = vi.spyOn(api, "post");
+    if (failure) post.mockRejectedValue(failure);
+    else post.mockResolvedValue({});
+    show(<Settings />);
+    act(() => void leave(() => void logout()));
+    click("Quitter");
+    await tick();
+    expect(reloadWarned()).toBe(protectedAfter);
+    if (protectedAfter) expect(leave(() => {})).toBe(true);
+    post.mockRestore();
+  });
 
   it("gardent leurs textes et leur comportement", async () => {
     show(<Settings />);

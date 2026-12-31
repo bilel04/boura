@@ -68,6 +68,8 @@ export function ImageUploadField({
   // Après une action, le bouton utilisé disparaît : le focus suit la zone
   const moveFocus = useRef(false);
 
+  const zone = useRef<HTMLDivElement>(null);
+
   function focusZone() {
     ({
       empty: addRef,
@@ -79,7 +81,13 @@ export function ImageUploadField({
 
   useEffect(() => {
     onStateChange?.(state);
-    if (moveFocus.current) focusZone();
+    if (!moveFocus.current) return;
+    // Pendant l'envoi, la saisie a pu continuer ailleurs : on ne la reprend pas
+    const active = document.activeElement;
+    const elsewhere =
+      !zone.current?.contains(active) &&
+      active?.matches("input, textarea, select, button, a, [role=combobox]");
+    if (!elsewhere) focusZone();
   }, [state]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -135,7 +143,7 @@ export function ImageUploadField({
   }
 
   return (
-    <div className="space-y-2">
+    <div ref={zone} className="space-y-2">
       {value && (
         /* ── Thumbnail après upload réussi ─────────────────────────── */
         <div
