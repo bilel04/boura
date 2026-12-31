@@ -702,7 +702,7 @@ postgres('Confirmation sur PostgreSQL', () => {
     const order = await entry.create(webOrder(product, 'Ancienne'));
     const open = async () => [
       await queries.findByOrderNumberWithToken(order.orderNumber, order.verificationToken),
-      await queries.findByOrderNumberAndEmail(order.orderNumber, 'client@example.test'),
+      await queries.checkByNumberAndEmail(order.orderNumber, 'client@example.test'),
     ].map(Boolean);
     const closed = (days: number, refundPending = false) => db.manager.update(Order, order.id, {
       status: OrderStatus.DELIVERED, closedAt: new Date(Date.now() - days * 86_400_000), refundPending,
@@ -845,11 +845,10 @@ postgres('Confirmation sur PostgreSQL', () => {
     ]);
     await expect(lifecycle.updateStatus(order.id, { status: OrderStatus.PREPARING })).rejects.toThrow('non autorisée');
     const byToken = await queries.findByOrderNumberWithToken(order.orderNumber, order.verificationToken);
-    const byEmail = await queries.findByOrderNumberAndEmail(order.orderNumber, order.customerEmail);
+    const byEmail = await queries.checkByNumberAndEmail(order.orderNumber, order.customerEmail);
     expect(byToken).not.toBeNull();
-    expect(byEmail).not.toBeNull();
+    expect(byEmail).toEqual({ orderNumber: order.orderNumber, status: OrderStatus.PREPARING, deliveryDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) });
     expect(byToken).not.toHaveProperty('statusHistory');
-    expect(byEmail).not.toHaveProperty('statusHistory');
     expect(await db.manager.findOneByOrFail(Product, { id: product.id })).toMatchObject({ stockQuantity: 3 });
     expect(await db.manager.countBy(StockMovement, { productId: product.id })).toBe(1);
   });
@@ -1299,13 +1298,9 @@ postgres('Confirmation sur PostgreSQL', () => {
     });
     const order = await db.manager.findOneByOrFail(Order, { id });
 
-    for (const found of [
-      await queries.findByOrderNumberWithToken(order.orderNumber, order.verificationToken),
-      await queries.findByOrderNumberAndEmail(order.orderNumber, 'suivi@example.test'),
-    ]) {
-      expect(found?.items).toHaveLength(1);
-      expect(JSON.stringify(found)).not.toMatch(/Client à rappeler|Geste commercial|createdBy/);
-    }
+    const found = await queries.findByOrderNumberWithToken(order.orderNumber, order.verificationToken);
+    expect(found?.items).toHaveLength(1);
+    expect(JSON.stringify(found)).not.toMatch(/Client à rappeler|Geste commercial|createdBy/);
     expect((await queries.findOne(id)).notes).toBe('Client à rappeler');
   });
 

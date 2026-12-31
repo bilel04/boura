@@ -26,8 +26,8 @@ describe('E-mail d’accès à la création d’un compte', () => {
     const repository = {
       create: (user: Partial<User>) => user,
       save,
-      // La première lecture cherche un doublon, la suivante relit le compte créé
-      findOne: jest.fn().mockResolvedValueOnce(null).mockImplementation(() => saved),
+      existsBy: jest.fn().mockResolvedValue(false),
+      findOne: jest.fn().mockImplementation(() => saved),
     };
     service = new UsersService(
       repository as unknown as Repository<User>,

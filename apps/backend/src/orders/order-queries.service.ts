@@ -4,6 +4,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, IsNull } from 'typeorm';
 import { FindAllOrdersDto } from './dto/find-all-orders.dto';
 import type { PublicOrderDto } from './dto/order.response.dto';
+import type { OrderCheckDto } from './dto/verify-order.dto';
 import { PaginatedResponseDto } from './dto/paginated-orders.dto';
 import { DeliveryType, Order, OrderStatus } from './entities/order.entity';
 import { TO_DELIVER_STATUSES } from './order-transitions';
@@ -119,21 +120,13 @@ export class OrderQueriesService {
       : null;
   }
 
-  /**
-   * Récupérer commande par numéro + email (ALTERNATIVE)
-   */
-  async findByOrderNumberAndEmail(
-    orderNumber: string,
-    email: string,
-  ): Promise<PublicOrderDto | null> {
+  async checkByNumberAndEmail(orderNumber: string, email: string): Promise<OrderCheckDto | null> {
     const order = await this.ordersRepository.findOne({
-      where: {
-        orderNumber: orderNumber,
-        customerEmail: email.toLowerCase().trim(),
-      },
-      relations: ['items'],
+      where: { orderNumber, customerEmail: email.toLowerCase().trim() },
     });
-    return order && !trackingExpired(order) ? this.publicView(order) : null;
+    return order && !trackingExpired(order)
+      ? { orderNumber: order.orderNumber, status: order.status, deliveryDate: order.deliveryDate ? String(order.deliveryDate) : null }
+      : null;
   }
 
   private async publicView(order: Order): Promise<PublicOrderDto> {

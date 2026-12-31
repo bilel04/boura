@@ -292,15 +292,17 @@ test.describe("ordering flow", () => {
     await expect(page.getByText("Confirmation en attente")).toBeVisible();
   });
 
-  test("order tracking finds an order by number and e-mail", async ({ page }) => {
+  test("order tracking shows only status and date for a number and e-mail", async ({ page }) => {
     await page.goto("/order-verify");
 
     await page.getByRole("main").locator('input[type="text"]').first().fill(ORDER_NUMBER);
     await page.getByRole("main").locator('input[type="email"]').fill("client@example.com");
     await page.getByRole("main").locator('button[type="submit"]').click();
 
-    await expect(page).toHaveURL(new RegExp(`/order-confirmation/${ORDER_NUMBER}#token=`));
-    await expect(page.getByText(ORDER_NUMBER).first()).toBeVisible();
+    const result = page.getByRole("status").filter({ hasText: ORDER_NUMBER });
+    await expect(result).toContainText("Confirmation en attente");
+    await expect(result).toContainText("lien reçu par e-mail");
+    await expect(page).toHaveURL(/\/order-verify$/);
   });
 
   test("an old ?token= link still opens, and the token leaves the address sent to servers", async ({ page }) => {
