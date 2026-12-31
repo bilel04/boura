@@ -33,6 +33,29 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+describe("accès administrateur", () => {
+  it("redemande le mot de passe de l’admin qui crée un admin", async () => {
+    create.mockResolvedValue({ accessEmailSent: true } as Created);
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <TeamPanel />
+      </QueryClientProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Créer un compte" }));
+    expect(screen.queryByLabelText(/^Votre mot de passe/)).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: "Admin" }));
+    fireEvent.change(screen.getByLabelText("Nom"), { target: { value: "Amel" } });
+    fireEvent.change(screen.getByLabelText("E-mail de connexion"), { target: { value: "amel@boura.tn" } });
+    fireEvent.change(screen.getByLabelText(/^Mot de passe provisoire/), { target: { value: password } });
+    fireEvent.change(screen.getByLabelText(/^Votre mot de passe/), { target: { value: "Le-mien-1234!" } });
+    fireEvent.click(screen.getByRole("button", { name: "Créer le compte" }));
+
+    await vi.waitFor(() => expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({ role: "ADMIN", currentPassword: "Le-mien-1234!" }),
+    ));
+  });
+});
+
 describe("création d’un compte", () => {
   it("garde le mot de passe à l’écran quand l’e-mail n’est pas parti", async () => {
     await createAccount(false);

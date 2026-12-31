@@ -434,6 +434,8 @@ export class OrderEntryService {
         discountAmount,
         ...(discountAmount > 0 && dto.discountNotes !== undefined && { discountNotes: dto.discountNotes.trim() }),
         paymentStatus,
+        // L'acompte saisi avant de connaître le prix le dépasse : l'écart est à rendre
+        ...(paidCents > finalCents ? { refundPending: true } : {}),
       });
 
       await this.payments.collectAtSale(manager, draft.id, {

@@ -49,7 +49,7 @@ import { OrderRetentionService } from './order-retention.service';
 import { buildWebOrderLines } from './web-order-lines';
 import { SlotsService } from '../slots/slots.service';
 import { PaymentDetailsService } from '../payments/payment-details.service';
-import { RateLimiterService } from '../common/rate-limit/rate-limiter.service';
+import { ReauthService } from '../auth/reauth.service';
 import { DeliverySlot } from '../slots/entities/delivery-slot.entity';
 import { addDays, weekdayOf } from '../slots/slot-rules';
 import { syncBouquetStock } from '../bouquets/stock-status';
@@ -90,7 +90,7 @@ postgres('Confirmation sur PostgreSQL', () => {
         StockService,
         { provide: SlotsService, useValue: new SlotsService(source, new SettingsService(source.getRepository(Setting))) },
         { provide: SettingsService, useValue: new SettingsService(source.getRepository(Setting)) },
-        { provide: PaymentDetailsService, useValue: new PaymentDetailsService(source.getRepository(Setting), source, new RateLimiterService()) },
+        { provide: PaymentDetailsService, useValue: new PaymentDetailsService(source.getRepository(Setting), source, {} as ReauthService) },
         { provide: DataSource, useValue: source },
         { provide: PaymentsService, useValue: {} },
         {
@@ -133,7 +133,7 @@ postgres('Confirmation sur PostgreSQL', () => {
         { provide: SlotsService, useValue: new SlotsService(db, new SettingsService(db.getRepository(Setting))) },
         { provide: PaymentsService, useFactory: paymentsService },
         { provide: SettingsService, useFactory: () => new SettingsService(db.getRepository(Setting)) },
-        { provide: PaymentDetailsService, useFactory: () => new PaymentDetailsService(db.getRepository(Setting), db, new RateLimiterService()) },
+        { provide: PaymentDetailsService, useFactory: () => new PaymentDetailsService(db.getRepository(Setting), db, {} as ReauthService) },
         { provide: DataSource, useValue: db },
         { provide: getRepositoryToken(Order), useValue: db.getRepository(Order) },
         {

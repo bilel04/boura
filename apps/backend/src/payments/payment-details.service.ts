@@ -1,13 +1,10 @@
-import { BadRequestException, HttpException, HttpStatus, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import * as bcrypt from 'bcryptjs';
 import { DataSource, In, Repository } from 'typeorm';
-import { RATE_LIMITS } from '../common/rate-limit/rate-limit';
-import { RateLimiterService } from '../common/rate-limit/rate-limiter.service';
+import { ReauthService } from '../auth/reauth.service';
 import { enqueue } from '../jobs/enqueue';
 import { JobType } from '../jobs/job.types';
 import { Setting } from '../settings/entities/setting.entity';
-import { User } from '../users/entities/user.entity';
 import { PaymentAccount, PaymentDetailsChange } from './entities/payment-details-change.entity';
 import type { PaymentDetailsDto, UpdatePaymentDetailsDto } from './dto/payment-details.dto';
 
@@ -21,7 +18,7 @@ export class PaymentDetailsService {
     @InjectRepository(Setting)
     private readonly settings: Repository<Setting>,
     private readonly dataSource: DataSource,
-    private readonly limiter: RateLimiterService,
+    private readonly reauth: ReauthService,
   ) {}
 
   async get(): Promise<PaymentDetailsDto> {
@@ -41,7 +38,8 @@ export class PaymentDetailsService {
    */
   async update(dto: UpdatePaymentDetailsDto, userId: string): Promise<PaymentDetailsDto> {
     // Hors transaction : bcrypt est lent et tiendrait le verrou
-    const verified = dto.currentPassword ? await this.checkPassword(userId, dto.currentPassword) : false;
+    const verified = !!dto.currentPassword;
+    if (verified) await this.reauth.require(userId, dto.currentPassword, '');
     await this.dataSource.transaction(async (manager) => {
       // Les lignes peuvent ne pas exister encore : un verrou nommé, pas un verrou de ligne
       await manager.query(`SELECT pg_advisory_xact_lock(hashtext('boura:payment-details'))`);
@@ -74,22 +72,5 @@ export class PaymentDetailsService {
       }
     });
     return this.get();
-  }
-
-  /** Les essais sont comptés : une session volée ne doit pas permettre de deviner le mot de passe. */
-  private async checkPassword(userId: string, password: string): Promise<true> {
-    const attempts = `reauth:${userId}`;
-    if (this.limiter.consume(attempts, RATE_LIMITS.loginAccount)) {
-      throw new HttpException('Trop d’essais. Réessayez plus tard.', HttpStatus.TOO_MANY_REQUESTS);
-    }
-    const user = await this.dataSource.manager.findOne(User, {
-      where: { id: userId }, select: { id: true, passwordHash: true },
-    });
-    if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
-      // 400 et non 401 : la session reste valable
-      throw new BadRequestException('Mot de passe incorrect');
-    }
-    this.limiter.refund(attempts);
-    return true;
   }
 }

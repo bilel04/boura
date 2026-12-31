@@ -5,13 +5,14 @@ import { Test } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
 import * as bcrypt from 'bcryptjs';
 import { User } from '../users/entities/user.entity';
-import { OrderItem, ProductType } from '../orders/entities/order-item.entity';
+import { ProductType } from '../orders/entities/order-item.entity';
 import { OrderPayment, PaymentMethod } from '../orders/entities/order-payment.entity';
 import { PaymentDetailsChange } from './entities/payment-details-change.entity';
 import { PaymentDetailsService } from './payment-details.service';
 import { shopDay } from '../common/shop-day';
+import { Shop } from '../common/shop';
 import { Notification, NotificationType } from '../notifications/entities/notification.entity';
-import { DeliveryType, Order, OrderStatus, PaymentChoice } from '../orders/entities/order.entity';
+import { DeliveryType, Order, OrderSource, OrderStatus, PaymentChoice } from '../orders/entities/order.entity';
 import { PaymentStatus } from '../orders/enums/payment-status.enum';
 import { Product } from '../products/entities/product.entity';
 import { DeliverySlot } from '../slots/entities/delivery-slot.entity';
@@ -204,26 +205,41 @@ postgres('Paiement d’avance sur PostgreSQL', () => {
     expect((await payments.recordPayment(created.id, last, adminId)).id).toBe(settled.id);
   });
 
-  it('plafonne l’acompte au reste à payer dès que la commande a des articles', async () => {
-    const draft = async () => db.manager.save(Order, {
-      orderNumber: 'ACPT-' + randomUUID().slice(0, 8), verificationToken: randomUUID(), customerName: 'Ali', customerPhone: '+21620000000',
-      customerEmail: '', deliveryAddress: '', deliveryNotes: '', deliveryZone: '', deliveryDate: new Date(date),
-      deliveryType: DeliveryType.MAGASIN, deliveryPrice: 0, totalAmount: 0, finalAmount: 0, status: OrderStatus.DRAFT,
-    });
-    // Sans article, le prix n'est pas connu
-    const open = await draft();
-    await expect(payments.recordDeposit(open.id, { amount: 30 }, adminId)).resolves.toBeDefined();
+  it('plafonne l’acompte dès que le prix est connu, et signale sinon le trop-perçu à la confirmation', async () => {
+    const draft = () => entry.createDraft({
+      customerName: 'Ali', customerPhone: '+21620000000', deliveryType: DeliveryType.MAGASIN, deliveryDate: date,
+      orderSource: OrderSource.MAGASIN,
+    }, adminId);
+    const line = {
+      productType: ProductType.CUSTOM, bouquetName: 'Composition', quantity: 1, unitPrice: 60,
+      customComposition: [{ productId: product.id, productName: 'Rose', quantity: 1, unitPrice: 60 }],
+    };
 
+    // Prix annoncé à la saisie : le total le porte, même sans article enregistré
     const priced = await draft();
     await db.manager.update(Order, priced.id, { totalAmount: 60, finalAmount: 60 });
-    await db.manager.save(OrderItem, {
-      orderId: priced.id, productType: ProductType.CUSTOM, bouquetName: 'Composition', quantity: 1,
-      unitPrice: 60, subtotal: 60,
-    });
     await expect(payments.recordDeposit(priced.id, { amount: 5000 }, adminId)).rejects.toThrow('60.00 TND');
-    const entered = { requestId: randomUUID(), amount: 60 };
-    const deposit = await payments.recordDeposit(priced.id, entered, adminId);
-    expect((await payments.recordDeposit(priced.id, entered, adminId)).id).toBe(deposit.id);
+
+    // Sans prix : rien à comparer à la saisie, la confirmation rattrape l'écart
+    const open = await draft();
+    await payments.recordDeposit(open.id, { amount: 500 }, adminId);
+    await entry.confirmDraftWithItems(open.id, {
+      items: [line], paymentAmount: 0, paymentStatus: PaymentStatus.PAID, paymentMethod: PaymentMethod.CASH,
+    }, adminId);
+    expect(await reload(open.id)).toMatchObject({
+      status: OrderStatus.CONFIRMED, finalAmount: 60, paidAmount: 500, refundPending: true,
+    });
+  });
+
+  it('refuse de rejouer une saisie sur une autre caisse', async () => {
+    const created = await order(PaymentChoice.BANK_TRANSFER);
+    const entered = {
+      requestId: randomUUID(), shop: Shop.MIDOUN, amount: 4,
+      paymentMethod: PaymentMethod.VIREMENT, paymentStatus: PaymentStatus.PARTIAL,
+    };
+    await payments.recordPayment(created.id, entered, adminId);
+    await expect(payments.recordPayment(created.id, { ...entered, shop: Shop.HOUMT_SOUK }, adminId))
+      .rejects.toThrow('caisse de Midoun');
   });
 
   it('ne change le compte qu’avec le mot de passe, le note et prévient la boutique', async () => {

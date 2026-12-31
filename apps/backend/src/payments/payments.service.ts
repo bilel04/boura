@@ -14,7 +14,6 @@ import {
   PaymentType,
 } from '../orders/entities/order-payment.entity';
 import { OrderRefund } from '../orders/entities/order-refund.entity';
-import { OrderItem } from '../orders/entities/order-item.entity';
 import { Order, OrderStatus } from '../orders/entities/order.entity';
 import { shopDay } from '../common/shop-day';
 import { confirmPaidOrder } from './confirm-paid-order';
@@ -110,6 +109,7 @@ export class PaymentsService {
         amount: dto.amount,
         discountAmount: dto.discountAmount ?? 0,
         paymentMethod: dto.paymentMethod,
+        shop: dto.shop,
       });
       if (replayed) return replayed;
       if (order.status === OrderStatus.CANCELLED) {
@@ -221,6 +221,7 @@ export class PaymentsService {
         amount: dto.amount,
         discountAmount: 0,
         paymentMethod,
+        shop: dto.shop,
       });
       if (replayed) return replayed;
 
@@ -230,9 +231,11 @@ export class PaymentsService {
         );
       }
 
-      // Sans article, le prix n'est pas encore connu : rien à quoi comparer l'acompte
+      // Une pré-commande n'a pas d'article enregistré : son prix n'est connu que si le total
+      // dépasse la livraison. Sinon, c'est la confirmation qui signale un trop-perçu
+      const priced = cents(order.finalAmount) > cents(order.deliveryPrice ?? 0);
       const leftCents = Math.max(0, cents(order.finalAmount) - cents(order.paidAmount));
-      if (cents(dto.amount) > leftCents && (await manager.existsBy(OrderItem, { orderId }))) {
+      if (priced && cents(dto.amount) > leftCents) {
         throw new BadRequestException(
           `L'acompte dépasse ce qui reste à payer (${(leftCents / 100).toFixed(2)} TND)`,
         );
@@ -501,7 +504,7 @@ export class PaymentsService {
     manager: EntityManager,
     orderId: string,
     requestId: string | undefined,
-    sent: Pick<OrderPayment, 'paymentType' | 'amount' | 'discountAmount' | 'paymentMethod'>,
+    sent: Pick<OrderPayment, 'paymentType' | 'amount' | 'discountAmount' | 'paymentMethod'> & { shop?: Shop },
   ): Promise<OrderPayment | null> {
     if (!requestId) return null;
     const existing = await manager.findOne(OrderPayment, { where: { requestId } });
@@ -514,6 +517,11 @@ export class PaymentsService {
       || cents(existing.discountAmount) !== cents(sent.discountAmount)
     ) {
       throw new ConflictException('Cette saisie a déjà servi à un autre encaissement');
+    }
+    if (sent.shop && existing.shop !== sent.shop) {
+      throw new ConflictException(
+        `Cet encaissement est déjà enregistré sur la caisse ${existing.shop === Shop.MIDOUN ? 'de Midoun' : 'de Houmt Souk'}`,
+      );
     }
     return existing;
   }

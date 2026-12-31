@@ -200,6 +200,8 @@ function SettingsForm({
     (key) => trimmed(paymentDraft[key]) !== payment.data?.[key],
   );
   const askPassword = changedPayment.some((key) => key !== "mandate");
+  // Changement annulé : le mot de passe saisi ne reste pas en mémoire
+  if (!askPassword && password) setPassword("");
   const invalid = [
     ...changedNumbers.filter((key) => numberErrors[key]),
     ...(Object.keys(shopErrors(shop, shopDraft)) as ShopInfoKey[]),

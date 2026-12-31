@@ -164,6 +164,40 @@ const NEW_PASSWORD = 'Autre-Motdepasse-2!';
     expect((await call('GET', '/admin/users', cookie)).status).toBe(200);
   });
 
+  it('ne se laisse pas prendre un accès admin avec la seule session', async () => {
+    const me = await account();
+    const boss = await account();
+    const florist = await account('FLEURISTE');
+    const admin = { email: 'porte@boura.test', name: 'Porte', role: 'ADMIN', password: NEW_PASSWORD };
+    const patch = (id: string, body: object) => call('PATCH', `/admin/users/${id}`, me.cookie, body);
+
+    // Son propre mot de passe : seulement par le changement, qui demande l'ancien
+    expect((await patch(me.id, { password: NEW_PASSWORD })).status).toBe(403);
+    expect((await patch(me.id, { password: NEW_PASSWORD, currentPassword: PASSWORD })).status).toBe(403);
+    // Créer un admin, en promouvoir un, ou reprendre celui d'un autre
+    expect((await call('POST', '/admin/users', me.cookie, admin)).status).toBe(400);
+    expect((await patch(florist.id, { role: 'ADMIN' })).status).toBe(400);
+    expect((await patch(boss.id, { password: NEW_PASSWORD })).status).toBe(400);
+    expect((await patch(boss.id, { password: NEW_PASSWORD, currentPassword: 'faux' })).status).toBe(400);
+    expect(await activeAdmins()).toBe(2);
+
+    expect((await patch(boss.id, { password: NEW_PASSWORD, currentPassword: PASSWORD })).status).toBe(200);
+    expect((await patch(florist.id, { role: 'ADMIN', currentPassword: PASSWORD })).status).toBe(200);
+    expect(await activeAdmins()).toBe(3);
+  });
+
+  it('compte ensemble les mots de passe faux, quel que soit l’écran', async () => {
+    const me = await account();
+    const wrong = () => call('PATCH', '/auth/change-password', me.cookie, { currentPassword: 'faux', newPassword: NEW_PASSWORD });
+    for (let attempt = 0; attempt < 5; attempt++) expect((await wrong()).status).toBe(400);
+
+    expect((await wrong()).status).toBe(429);
+    const created = await call('POST', '/admin/users', me.cookie, {
+      email: 'porte@boura.test', name: 'Porte', role: 'ADMIN', password: NEW_PASSWORD, currentPassword: PASSWORD,
+    });
+    expect(created.status).toBe(429);
+  });
+
   it('impose la règle des 12 caractères et le changement à la connexion suivante', async () => {
     const me = await account();
     const other = await account('FLEURISTE');
@@ -199,7 +233,7 @@ const NEW_PASSWORD = 'Autre-Motdepasse-2!';
     const me = await account();
     sendNewMember.mockRejectedValueOnce(new Error('Resend coupé'));
     const created = await call('POST', '/admin/users', me.cookie, {
-      email: 'garde@boura.test', name: 'Gardée', role: 'ADMIN', password: NEW_PASSWORD,
+      email: 'garde@boura.test', name: 'Gardée', role: 'ADMIN', password: NEW_PASSWORD, currentPassword: PASSWORD,
     });
     expect(created.status).toBe(201);
     expect(await db.query('SELECT 1 FROM users WHERE id = $1', [created.body.id])).toHaveLength(1);

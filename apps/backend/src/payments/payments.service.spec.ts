@@ -45,7 +45,6 @@ const mockManager = {
   update: jest.fn(),
   create: jest.fn((_, data) => ({ ...data })),
   createQueryBuilder: jest.fn(() => mockQb),
-  existsBy: jest.fn(),
 };
 
 const mockDataSource = {

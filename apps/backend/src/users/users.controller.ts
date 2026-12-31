@@ -40,8 +40,11 @@ export class UsersController {
   @Post()
   @HttpCode(HttpStatus.CREATED)
   @ApiCreatedResponse({ type: CreatedUserDto })
-  async create(@Body() createUserDto: CreateUserDto): Promise<User & { accessEmailSent: boolean }> {
-    return this.usersService.create(createUserDto);
+  async create(
+    @Body() createUserDto: CreateUserDto,
+    @CurrentUser() actor: User,
+  ): Promise<User & { accessEmailSent: boolean }> {
+    return this.usersService.create(createUserDto, actor.id);
   }
 
   @Patch(':id')

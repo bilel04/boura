@@ -1789,6 +1789,7 @@ export interface components {
             /** Format: email */
             email: string;
             password: string;
+            currentPassword?: string;
             name: string;
             /** @enum {string} */
             role: "ADMIN" | "FLEURISTE" | "COURIER";
@@ -1818,6 +1819,7 @@ export interface components {
             /** Format: email */
             email?: string;
             password?: string;
+            currentPassword?: string;
             name?: string;
             /** @enum {string} */
             role?: "ADMIN" | "FLEURISTE" | "COURIER";
