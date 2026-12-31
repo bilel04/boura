@@ -25,7 +25,7 @@ import { PaymentDetailsFields } from "./PaymentDetailsFields";
 import { useUnsavedSettings } from "./SettingsNavigation";
 import { SettingsSection } from "./SettingsSection";
 import { SettingsSkeleton } from "./SettingsSkeleton";
-import { ShopInfoFields, shopFieldError } from "./ShopInfoForm";
+import { shopErrors, ShopInfoFields } from "./ShopInfoForm";
 
 type SectionId = "payment" | "delivery" | "shop" | "catalog" | "emails";
 
@@ -200,7 +200,7 @@ function SettingsForm({
   );
   const invalid = [
     ...changedNumbers.filter((key) => numberErrors[key]),
-    ...changedShop.filter((key) => shopFieldError(key, shopDraft[key] ?? "")),
+    ...(Object.keys(shopErrors(shop, shopDraft)) as ShopInfoKey[]),
   ];
   const changes = changedNumbers.length + changedShop.length + changedPayment.length;
   const dirty = changes > 0;

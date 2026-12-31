@@ -109,7 +109,10 @@ export function BouquetsView() {
   // Corrigé, le bouquet quitte la liste avec le bouton qui avait le focus : il va sur la pastille
   useEffect(() => {
     const opener = editTrigger.current;
-    if (opener && !opener.isConnected && document.activeElement === document.body) chip.current?.focus();
+    if (!opener || opener.isConnected || !chip.current || document.activeElement !== document.body) return;
+    chip.current.focus();
+    // Une seule fois : les rechargements suivants ne reprennent plus le focus
+    editTrigger.current = null;
   }, [query.data]);
 
   function removeCheck() {

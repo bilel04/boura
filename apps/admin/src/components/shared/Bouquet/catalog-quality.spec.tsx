@@ -14,6 +14,7 @@ vi.mock("@/components/shared/Header/Header", () => ({ Header: () => null }));
 
 window.matchMedia ??= () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) as never;
 
+window.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
 const list = vi.spyOn(bouquetService, "getAll");
 const quality = vi.spyOn(bouquetService, "quality");
 const page = (data: Bouquet[]) => ({ data, total: data.length, page: 1, limit: 10, totalPages: 1 }) as never;
@@ -53,6 +54,29 @@ describe("liste ouverte sur une vérification", () => {
     expect(screen.getByRole("link", { name: "Retour au tableau de bord" }).getAttribute("href")).toBe("/dashboard");
     fireEvent.click(screen.getByRole("button", { name: "Voir tous les bouquets" }));
     expect(router.replace).toHaveBeenCalledWith("/bouquets", { scroll: false });
+  });
+
+  it("ne reprend le focus qu'une fois après une correction", async () => {
+    const bouquet = { id: "1", name: "Rosée", status: "available", compositions: [], images: { main: "", gallery: [] }, description: "", effectivePrice: 10 } as unknown as Bouquet;
+    list.mockResolvedValue(page([bouquet]));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><BouquetsView /></QueryClientProvider>);
+    const opener = (await screen.findAllByRole("button", { name: "Modifier Rosée" }))[0];
+    fireEvent.click(opener);
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    list.mockResolvedValue(page([]));
+    (document.activeElement as HTMLElement).blur();
+    await client.invalidateQueries();
+    const chip = screen.getByRole("button", { name: "Retirer le filtre Photo manquante" });
+    await waitFor(() => expect(document.activeElement).toBe(chip));
+
+    chip.blur();
+    list.mockResolvedValue(page([{ ...bouquet, id: "2", name: "Aube" }]));
+    await client.invalidateQueries();
+    await screen.findAllByText("Aube");
+    expect(document.activeElement).toBe(document.body);
   });
 
   it("ignore un paramètre inconnu", async () => {

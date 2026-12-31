@@ -49,12 +49,38 @@ const FIELDS: ShopField[] = [
 
 type ShopDraft = Partial<ShopInfo>;
 
+/** Une boutique proposée doit dire où elle est et comment l'appeler : l'API refuse tout l'enregistrement sinon. */
+function isRequired(key: ShopInfoKey, info: AdminShopInfo, draft: ShopDraft) {
+  return (
+    (key === "houmtSoukPhone" || key === "houmtSoukAddress") &&
+    (draft.houmtSoukActive ?? info.houmtSoukActive) === "true"
+  );
+}
+
+/** Les champs qui bloquent l'enregistrement, chacun avec sa raison. */
+export function shopErrors(info: AdminShopInfo, draft: ShopDraft) {
+  const errors: Partial<Record<ShopInfoKey, string>> = {};
+  for (const { key } of FIELDS) {
+    const value = draft[key];
+    const touched = value !== undefined || draft.houmtSoukActive !== undefined;
+    if (touched && isRequired(key, info, draft) && !(value ?? info[key] ?? "").trim()) {
+      errors[key] = "Obligatoire tant que la boutique est proposée sur le site.";
+    } else if (value !== undefined && value !== info[key]) {
+      const error = shopFieldError(key, value);
+      if (error) errors[key] = error;
+    }
+  }
+  return errors;
+}
+
 /** Ce que devient un champ, dit sous lui : enregistré, par défaut, modifié ou vide. */
 function originText(key: ShopInfoKey, info: AdminShopInfo, draft: ShopDraft) {
   const value = (draft[key] ?? info[key] ?? "").trim();
   const modified = draft[key] !== undefined && value !== info[key];
   const fallback = info.defaults?.[key];
   if (!value) {
+    // L'erreur dit déjà quoi faire
+    if (isRequired(key, info, draft)) return;
     if (key === "houmtSoukPhone") return { modified, text: "Vide : le site donne le numéro de Midoun." };
     if (fallback === "") return { modified, text: "Vide : rien ne s’affiche." };
     if (fallback) return { modified, text: `Vide : la valeur par défaut reviendra, ${fallback.replace("\n", ", ")}.` };
@@ -104,13 +130,12 @@ export function ShopInfoFields({
   draft: ShopDraft;
   onChange: (key: ShopInfoKey, value: string) => void;
 }) {
+  const errors = shopErrors(info, draft);
+
   function field(name: ShopInfoKey) {
     const { key, label, help, multiline, type } = FIELDS.find((one) => one.key === name)!;
     const id = `shop-${key}`;
-    const error =
-      draft[key] !== undefined && draft[key] !== info[key]
-        ? shopFieldError(key, draft[key])
-        : undefined;
+    const error = errors[key];
     const origin = originText(key, info, draft);
     const props = {
       id,
@@ -149,7 +174,7 @@ export function ShopInfoFields({
             {origin.text}
           </p>
         )}
-        {origin?.saved && (
+        {origin?.saved && !isRequired(key, info, draft) && (
           <button
             type="button"
             className="min-h-11 cursor-pointer text-sm font-medium text-primary underline underline-offset-4"

@@ -2,7 +2,7 @@ import type { AdminShopInfo, ShopInfo } from "@/types/shop-info";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it } from "vitest";
-import { ShopInfoFields } from "./ShopInfoForm";
+import { shopErrors, ShopInfoFields } from "./ShopInfoForm";
 
 const defaults = {
   phone: "+216 27 273 760",
@@ -90,5 +90,29 @@ describe("réponse incomplète de l'API", () => {
     render(<ShopInfoFields info={{ phone: "+216 27 111 111" } as AdminShopInfo} draft={{}} onChange={() => {}} />);
     expect(screen.getByRole("link", { name: "Tester · Appeler Midoun" })).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Tester · Facebook" })).toBeNull();
+  });
+});
+
+describe("boutique proposée sur le site", () => {
+  const active = {
+    ...info,
+    houmtSoukActive: "true",
+    houmtSoukPhone: "+216 27 222 222",
+    houmtSoukAddress: "Houmt Souk, Djerba",
+    sources: { houmtSoukPhone: "database", houmtSoukAddress: "database" },
+  } as AdminShopInfo;
+
+  it("ne propose pas de vider le téléphone ni l'adresse, et les exige", () => {
+    render(<ShopInfoFields info={active} draft={{}} onChange={() => {}} />);
+    expect(screen.queryByRole("button", { name: /Rétablir.*(Téléphone|Adresse) de Houmt Souk/ })).toBeNull();
+    expect(shopErrors(active, {})).toEqual({});
+    expect(Object.keys(shopErrors(active, { houmtSoukPhone: "", houmtSoukAddress: " " }))).toEqual(["houmtSoukAddress", "houmtSoukPhone"]);
+  });
+
+  it("les exige dès qu'on coche la boutique", () => {
+    render(<Fields />);
+    fireEvent.click(houmt().getByRole("checkbox"));
+    expect(houmt().getAllByText("Obligatoire tant que la boutique est proposée sur le site.")).toHaveLength(2);
+    expect(Object.keys(shopErrors(info, { houmtSoukActive: "true" }))).toHaveLength(2);
   });
 });
