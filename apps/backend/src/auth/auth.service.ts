@@ -2,6 +2,8 @@ import { BadRequestException, Injectable, Logger, UnauthorizedException } from '
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import * as bcrypt from 'bcryptjs';
+import { randomUUID } from 'node:crypto';
+import { findByEmail } from '../users/find-by-email';
 import { User, accessOpen } from '../users/entities/user.entity';
 import { LoginDto } from './dto/login.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
@@ -9,6 +11,8 @@ import { AuthResponseDto } from './dto/auth-response.dto';
 import { SessionsService, type VerifiedAccount } from './sessions.service';
 import { ReauthService } from './reauth.service';
 
+/** Empreinte d'un mot de passe que personne ne connaît, au même coût que les vraies. */
+const ABSENT_HASH = bcrypt.hashSync(randomUUID(), 10);
 
 @Injectable()
 export class AuthService {
@@ -29,12 +33,12 @@ export class AuthService {
   async login(loginDto: LoginDto): Promise<AuthResponseDto & { token: string }> {
     const { email, password } = loginDto;
 
-    const user = await this.usersRepository.findOne({ where: { email } });
+    const user = await findByEmail(this.usersRepository, email);
 
-    const isPasswordValid =
-      user !== null && (await bcrypt.compare(password, user.passwordHash));
+    // Comparé même sans compte : la durée de la réponse ne dit pas qui existe
+    const matches = await bcrypt.compare(password, user?.passwordHash ?? ABSENT_HASH);
 
-    if (!isPasswordValid) {
+    if (!user || !matches) {
       this.logger.warn(`Tentative de connexion échouée: ${email}`);
       throw new UnauthorizedException('Identifiants invalides');
     }

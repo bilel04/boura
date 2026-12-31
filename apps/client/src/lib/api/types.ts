@@ -79,6 +79,8 @@ export const OrderStatus = {
 } as const satisfies { [K in Schemas["OrderStatus"]]: K };
 export type OrderStatus = Schemas["OrderStatus"];
 
+export type OrderCheck = Schemas["OrderCheckDto"];
+
 export const PaymentStatus = {
   PENDING: "PENDING",
   PARTIAL: "PARTIAL",

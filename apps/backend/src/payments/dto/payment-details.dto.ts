@@ -34,7 +34,7 @@ export class UpdatePaymentDetailsDto {
   /** Exigé dès que le bénéficiaire, le RIB ou l'IBAN change : une session ouverte ne suffit pas. */
   @IsOptional()
   @IsString()
-  @MaxLength(200)
+  @MaxLength(1024)
   currentPassword?: string;
 }
 

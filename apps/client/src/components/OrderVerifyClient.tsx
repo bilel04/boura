@@ -1,30 +1,38 @@
 "use client";
 
 import { useVerifyOrder } from "@/hooks/use-orders";
-import { trackingPath } from "@/lib/tracking-link";
+import { OrderStatus } from "@/lib/api/types";
+import { formatDate } from "@/lib/format";
 import { Search, XCircle } from "lucide-react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { PageShell } from "@/components/ui/page-shell";
 import { Container } from "@/components/ui/container";
 import { PageHeader } from "@/components/ui/page-header";
 
+const STATUS_LABELS: Record<OrderStatus, string> = {
+  [OrderStatus.DRAFT]: "En cours de préparation avec nous",
+  [OrderStatus.PENDING]: "Confirmation en attente",
+  [OrderStatus.AWAITING_PAYMENT]: "En attente de paiement",
+  [OrderStatus.CONFIRMED]: "Confirmée",
+  [OrderStatus.PREPARING]: "En préparation",
+  [OrderStatus.READY]: "Prête",
+  [OrderStatus.DELIVERED]: "Remise",
+  [OrderStatus.CANCELLED]: "Annulée",
+};
+
 export default function OrderVerifyClient() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const [orderNumber, setOrderNumber] = useState(
     searchParams.get("orderNumber") || "",
   );
   const [email, setEmail] = useState("");
 
-  const { mutateAsync: verifyOrder, isPending, error } = useVerifyOrder();
+  const { mutate: verifyOrder, data: order, isPending, error } = useVerifyOrder();
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const order = await verifyOrder({ orderNumber, email });
-    router.push(
-      trackingPath(order.orderNumber, order.verificationToken),
-    );
+    verifyOrder({ orderNumber: orderNumber.trim(), email: email.trim() });
   };
 
   return (
@@ -105,6 +113,19 @@ export default function OrderVerifyClient() {
               </button>
             </form>
           </div>
+
+          {order && (
+            <div role="status" className="bg-white rounded-xl shadow-lg p-6 mb-8 animate-fade-in-scale">
+              <h2 className="font-semibold text-gray-900 mb-3">Commande {order.orderNumber}</h2>
+              <p className="text-gray-700">Statut : <strong>{STATUS_LABELS[order.status]}</strong></p>
+              {order.deliveryDate && (
+                <p className="text-gray-700">Date prévue : <strong>{formatDate(order.deliveryDate)}</strong></p>
+              )}
+              <p className="text-sm text-gray-500 mt-4">
+                Le détail de la commande s&apos;ouvre avec le lien reçu par e-mail.
+              </p>
+            </div>
+          )}
 
           {error && (
             <div className="bg-red-50 border border-red-200 rounded-lg p-4 animate-fade-in-scale">

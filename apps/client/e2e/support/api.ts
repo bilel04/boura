@@ -313,7 +313,11 @@ export async function mockApi(page: Page): Promise<MockApi> {
       lastOrder = order(dto);
       return json(lastOrder, 201);
     }
-    if (key === `GET /orders/number/${ORDER_NUMBER}` || key === "GET /orders/verify") return json(lastOrder);
+    if (key === `GET /orders/number/${ORDER_NUMBER}`) return json(lastOrder);
+    if (key === "POST /orders/verify") {
+      const { orderNumber, status, deliveryDate } = lastOrder;
+      return json({ orderNumber, status, deliveryDate });
+    }
     if (key === `GET /orders/number/${ORDER_NUMBER}/payment`) {
       const transfer = api.transfers.length > 0;
       return json({

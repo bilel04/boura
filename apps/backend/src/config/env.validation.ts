@@ -18,10 +18,25 @@ export const REQUIRED_IN_PRODUCTION = [
 const SECRETS = ['JWT_SECRET', 'INTERNAL_API_SECRET'];
 const MIN_SECRET_LENGTH = 32;
 
+const NODE_ENVS = ['production', 'development', 'test'];
+
+/**
+ * Une faute de frappe, ou un oubli, couperait en silence les contrôles ci-dessous et
+ * le cookie sécurisé. Sur Railway, seul « production » est admis ; en local, la
+ * variable peut rester absente.
+ */
+function assertNodeEnv(env: Record<string, unknown>): void {
+  const { NODE_ENV: name, RAILWAY_ENVIRONMENT_ID: hosted } = env;
+  const expected = hosted ? ['production'] : NODE_ENVS;
+  if (expected.includes(name as string) || (!hosted && !name)) return;
+  throw new Error(`Configuration incomplète :\n- NODE_ENV : ${expected.join(', ')} attendu`);
+}
+
 /** Nomme toutes les variables fautives en une fois, sans jamais citer de valeur. */
 export function validateEnv(
   env: Record<string, unknown>,
 ): Record<string, unknown> {
+  assertNodeEnv(env);
   if (env.NODE_ENV !== 'production') return env;
 
   const value = (name: string) => {

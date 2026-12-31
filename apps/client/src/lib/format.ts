@@ -1,11 +1,12 @@
 import { formatPrice } from '@boura/storefront/format';
-import { format } from 'date-fns';
+import { format, parseISO } from 'date-fns';
 import { fr } from 'date-fns/locale';
 
 export { formatPrice };
 
 export function formatDate(date: string | Date, formatStr = 'd MMMM yyyy'): string {
-  const dateObj = typeof date === 'string' ? new Date(date) : date;
+  // `new Date('2027-01-10')` lit minuit UTC : la veille pour un acheteur en Amérique
+  const dateObj = typeof date === 'string' ? parseISO(date) : date;
   return format(dateObj, formatStr, { locale: fr });
 }
 

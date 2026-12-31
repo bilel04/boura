@@ -709,10 +709,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Vérifier commande avec email */
-        get: operations["OrdersPublicController_verifyOrder"];
+        get?: never;
         put?: never;
-        post?: never;
+        /** Statut et date d’une commande, par numéro et email */
+        post: operations["OrdersPublicController_verifyOrder"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2400,6 +2400,16 @@ export interface components {
             handedOver?: components["schemas"]["HandedOverDto"] | null;
             refunds?: components["schemas"]["PublicRefundDto"][];
             refundDue?: boolean;
+        };
+        VerifyOrderDto: {
+            orderNumber: string;
+            /** Format: email */
+            email: string;
+        };
+        OrderCheckDto: {
+            status: components["schemas"]["OrderStatus"];
+            deliveryDate: string | null;
+            orderNumber: string;
         };
         OrderStatusEventDto: {
             status: components["schemas"]["OrderStatus"];
@@ -4775,22 +4785,23 @@ export interface operations {
     };
     OrdersPublicController_verifyOrder: {
         parameters: {
-            query: {
-                orderNumber: string;
-                email: string;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerifyOrderDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PublicOrderDto"];
+                    "application/json": components["schemas"]["OrderCheckDto"];
                 };
             };
         };

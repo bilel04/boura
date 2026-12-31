@@ -2112,41 +2112,32 @@
       }
     },
     "/api/orders/verify": {
-      "get": {
+      "post": {
         "operationId": "OrdersPublicController_verifyOrder",
-        "parameters": [
-          {
-            "name": "orderNumber",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "example": "BOU-20260404-768",
-              "type": "string"
-            }
-          },
-          {
-            "name": "email",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "example": "client@example.com",
-              "type": "string"
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyOrderDto"
+              }
             }
           }
-        ],
+        },
         "responses": {
           "200": {
             "description": "",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PublicOrderDto"
+                  "$ref": "#/components/schemas/OrderCheckDto"
                 }
               }
             }
           }
         },
-        "summary": "Vérifier commande avec email",
+        "summary": "Statut et date d’une commande, par numéro et email",
         "tags": [
           "OrdersPublic"
         ]
@@ -4756,7 +4747,8 @@
             "format": "email"
           },
           "password": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 1024
           }
         },
         "required": [
@@ -4897,7 +4889,8 @@
         "type": "object",
         "properties": {
           "currentPassword": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 1024
           },
           "newPassword": {
             "type": "string",
@@ -4931,7 +4924,7 @@
           },
           "currentPassword": {
             "type": "string",
-            "maxLength": 200
+            "maxLength": 1024
           },
           "name": {
             "type": "string",
@@ -5048,7 +5041,7 @@
           },
           "currentPassword": {
             "type": "string",
-            "maxLength": 200
+            "maxLength": 1024
           },
           "name": {
             "type": "string",
@@ -7317,6 +7310,47 @@
           "depositAmount",
           "items",
           "createdAt"
+        ]
+      },
+      "VerifyOrderDto": {
+        "type": "object",
+        "properties": {
+          "orderNumber": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          }
+        },
+        "required": [
+          "orderNumber",
+          "email"
+        ]
+      },
+      "OrderCheckDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrderStatus"
+              }
+            ]
+          },
+          "deliveryDate": {
+            "type": "string",
+            "nullable": true
+          },
+          "orderNumber": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "deliveryDate",
+          "orderNumber"
         ]
       },
       "OrderStatusEventDto": {
@@ -9968,7 +10002,7 @@
           },
           "currentPassword": {
             "type": "string",
-            "maxLength": 200
+            "maxLength": 1024
           }
         }
       },

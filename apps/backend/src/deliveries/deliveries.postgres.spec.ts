@@ -301,7 +301,7 @@ postgres('Tournées et caisse des livreurs sur PostgreSQL', () => {
     expect(await reload(target.id)).toMatchObject({ status: OrderStatus.DELIVERED, paidAmount: 68, paymentStatus: PaymentStatus.PAID });
     await expect(courier.deliver(karim.id, stopId, remise(68))).rejects.toThrow('n’est plus en cours');
     expect(await receipts(target.id)).toHaveLength(1);
-    expect((await queries.findByOrderNumberAndEmail(target.orderNumber, 'sonia@boura.test'))?.handedOver)
+    expect((await queries.findByOrderNumberWithToken(target.orderNumber, target.verificationToken))?.handedOver)
       .toEqual({ to: 'Sonia Jlassi', at: expect.any(Date) as unknown });
 
     await db.manager.update(Order, target.id, { closedAt: new Date(Date.now() - 91 * 24 * 3_600_000) });
