@@ -42,10 +42,12 @@ export function SessionGate({ children }: { readonly children: React.ReactNode }
   if (failure) return <LoadErrorScreen {...failure} />;
   if (isPending || target) {
     return (
-      <div role="status" className="grid min-h-screen w-full place-items-center">
-        <LoaderCircle aria-hidden className="size-6 text-primary motion-safe:animate-spin" />
-        <span className="sr-only">Chargement…</span>
-      </div>
+      <main className="grid min-h-screen w-full place-items-center">
+        <div role="status">
+          <LoaderCircle aria-hidden className="size-6 text-primary motion-safe:animate-spin" />
+          <span className="sr-only">Chargement…</span>
+        </div>
+      </main>
     );
   }
   return children;

@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import type { Request, Response } from 'express';
+import { OrderingDisabledException } from './ordering-enabled.guard';
 
 @Catch()
 export class GlobalExceptionFilter implements ExceptionFilter {
@@ -55,7 +56,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       requestId,
       method: request.method,
       message:
-        status >= 500
+        status >= 500 && !(exception instanceof OrderingDisabledException)
           ? ['Une erreur interne est survenue']
           : [message].flat(),
       error,

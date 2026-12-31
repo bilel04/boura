@@ -138,7 +138,7 @@ export default function CgvPage() {
                 validation définitive de la commande (voir la page{" "}
                 <Link
                   href="/livraison"
-                  className="text-brand hover:underline font-medium"
+                  className="text-brand underline underline-offset-2 font-medium"
                 >
                   Livraison
                 </Link>
@@ -248,7 +248,7 @@ export default function CgvPage() {
                 détaillés dans la page{" "}
                 <Link
                   href="/livraison"
-                  className="text-brand hover:underline font-medium"
+                  className="text-brand underline underline-offset-2 font-medium"
                 >
                   Livraison
                 </Link>
@@ -365,7 +365,7 @@ export default function CgvPage() {
                 Le traitement des données personnelles du Client est régi par la{" "}
                 <Link
                   href="/politique-de-confidentialite"
-                  className="text-brand hover:underline font-medium"
+                  className="text-brand underline underline-offset-2 font-medium"
                 >
                   Politique de confidentialité
                 </Link>{", conforme à la loi organique n° 2004-63 du 27 juillet 2004 relative à la protection des données à caractère personnel."}

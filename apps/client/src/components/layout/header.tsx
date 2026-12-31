@@ -75,7 +75,7 @@ export function Header({ opening }: { opening: OpeningBarData }) {
 
         <div className={cn("ml-auto flex gap-1.5", ORDERING_ENABLED && "max-[419px]:gap-0")}>
           {search.toggle}
-          <Link href="/contact" className={ACTION}>
+          <Link href="/contact" aria-label="Contact" className={ACTION}>
             <Mail aria-hidden />
             <span className="hidden sm:inline">Contact</span>
           </Link>

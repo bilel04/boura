@@ -16,6 +16,14 @@ export function effectivePriceSql(alias = 'bouquet'): string {
   ))`;
 }
 
+/**
+ * Prix comparé à un budget : un bouquet à 0 s'affiche « Prix sur demande », son
+ * prix est donc inconnu et il n'entre dans aucune tranche.
+ */
+export function budgetPriceSql(alias = 'bouquet'): string {
+  return `NULLIF(${effectivePriceSql(alias)}, 0)`;
+}
+
 export interface PriceRange {
   min?: number;
   max?: number;

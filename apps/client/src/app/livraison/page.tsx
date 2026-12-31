@@ -339,11 +339,11 @@ export default function LivraisonPage() {
                     vérifier la fraîcheur et la conformité du produit en présence du livreur
                   </span>
                   {". Tout défaut visible doit être signalé immédiatement, puis confirmé sous 24 à 48 heures à "}
-                  <a href="mailto:contact@boura.tn" className="text-brand hover:underline">
+                  <a href="mailto:contact@boura.tn" className="text-brand underline underline-offset-2">
                     contact@boura.tn
                   </a>
                   {" avec des photographies (voir la "}
-                  <Link href="/cgv#art-9" className="text-brand hover:underline">
+                  <Link href="/cgv#art-9" className="text-brand underline underline-offset-2">
                     garantie de fraîcheur dans nos CGV
                   </Link>
                   {")."}
@@ -355,7 +355,7 @@ export default function LivraisonPage() {
                   {", ou le "}
                   <span className="font-medium">remboursement intégral</span>
                   {", conformément à l'"}
-                  <Link href="/cgv#art-10" className="text-brand hover:underline">
+                  <Link href="/cgv#art-10" className="text-brand underline underline-offset-2">
                     Article 10 de nos CGV
                   </Link>
                   {"."}

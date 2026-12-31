@@ -17,6 +17,7 @@ import { Bouquet, BouquetStatus } from './entities/bouquet.entity';
 import { uniqueBouquetSlug } from './unique-slug';
 import { BOUQUET_CHECKS, BouquetCheck, checkSql, NOT_RETIRED_SQL } from './quality';
 import {
+  budgetPriceSql,
   effectivePriceSql,
   parsePriceRanges,
   PriceRange,
@@ -367,7 +368,7 @@ export class BouquetsService {
 
     query.andWhere(
       `EXISTS (
-        SELECT 1 FROM (SELECT ${effectivePriceSql('bouquet')} AS value OFFSET 0) AS effective
+        SELECT 1 FROM (SELECT ${budgetPriceSql('bouquet')} AS value OFFSET 0) AS effective
         WHERE ${conditions.join(' AND ')}
       )`,
       parameters,
@@ -465,7 +466,7 @@ export class BouquetsService {
     cutoffHour: number,
   ): Promise<Record<string, string> | undefined> {
     const [sql, parameters] = this.filteredQuery(filters, cutoffHour, 'price')
-      .select(effectivePriceSql('bouquet'), 'value')
+      .select(budgetPriceSql('bouquet'), 'value')
       .getQueryAndParameters();
 
     // Les bornes viennent de `PRICE_BANDS`, jamais de la requête

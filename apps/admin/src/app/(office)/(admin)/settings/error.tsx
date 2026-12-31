@@ -17,10 +17,10 @@ export default function SettingsErrorPage({
   }, [error]);
 
   return (
-    <div className="bg-herbier-canvas p-4 sm:p-6">
+    <main className="bg-herbier-canvas p-4 sm:p-6">
       <div className="mx-auto max-w-lg">
         <ListError title="Impossible de charger les réglages" onRetry={reset} />
       </div>
-    </div>
+    </main>
   );
 }

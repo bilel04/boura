@@ -126,7 +126,7 @@ function SettingsPageFrame({ actions, children }: { readonly actions?: ReactNode
   return (
     <>
       <Header title="Réglages" actions={actions} />
-      <div className="min-w-0 bg-herbier-canvas p-4 sm:p-6 lg:p-8">{children}</div>
+      <main className="min-w-0 bg-herbier-canvas p-4 sm:p-6 lg:p-8">{children}</main>
     </>
   );
 }
