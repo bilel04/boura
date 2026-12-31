@@ -39,7 +39,8 @@ export const first = (value: string | string[] | undefined) => [value].flat()[0]
 const list = (value: string | null | undefined, keep: (item: string) => boolean) =>
   [...new Set((value ?? "").split(",").filter(keep))];
 
-const isSlug = (item: string) => /^[a-z0-9-]+$/i.test(item);
+// L'admin laisse saisir un slug libre (`fete_meres`) : seul l'aberrant est écarté
+const isSlug = (item: string) => /^[^\s/?#&<>"]+$/.test(item);
 
 /** `60-99.99` ou `100-`, les seules formes que l'API accepte. */
 const isRange = (item: string) => {
@@ -87,6 +88,18 @@ export function selectionQuery(selection: Selection): string {
 }
 
 export const withQuery = (path: string, query: string) => (query ? `${path}?${query}` : path);
+
+/**
+ * Posée sur une adresse que le catalogue écrit avec une seule occasion : le
+ * serveur ne la prend pas pour un ancien lien, et « Retour » retrouve la liste.
+ */
+export const KEEP_LIST = "liste";
+
+export function catalogueAddress(path: string, selection: Selection) {
+  const query = selectionQuery(selection);
+  const redirected = selection.categories.length === 1 && !selection.search;
+  return withQuery(path, redirected ? `${query}&${KEEP_LIST}=1` : query);
+}
 
 /** Les paramètres demandés à l'API pour une sélection. */
 export function listParams(

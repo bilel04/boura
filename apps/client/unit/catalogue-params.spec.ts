@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { parseSelection, selectionQuery } from "../src/app/bouquets/catalogue-page-params";
+import { catalogueAddress, parseSelection, selectionQuery } from "../src/app/bouquets/catalogue-page-params";
 
 const parse = (query: string) => {
   const params = new URLSearchParams(query);
@@ -21,4 +21,15 @@ test("une même sélection a toujours la même adresse", () => {
 test("les valeurs invalides sont ignorées", () => {
   for (const range of ["100-50", "-60", "-", "abc", ""]) expect(parse(`prix=${range}`).priceRanges).toEqual([]);
   expect(selectionQuery(parse("tri=cher&aujourdhui=oui&couleur=<b>&page=3&utm_source=ig"))).toBe("");
+});
+
+test("un slug saisi à la main dans l'admin est gardé", () => {
+  expect(parse("category=fete_meres,f%C3%AAte").categories).toEqual(["fete_meres", "fête"]);
+});
+
+test("une adresse à une seule occasion est marquée contre la redirection", () => {
+  expect(catalogueAddress("/bouquets", parse("category=mariage"))).toBe("/bouquets?category=mariage&liste=1");
+  for (const query of ["category=amour,mariage", "category=mariage&search=rose", "prix=100-"]) {
+    expect(catalogueAddress("/bouquets", parse(query))).toBe(`/bouquets?${query}`);
+  }
 });

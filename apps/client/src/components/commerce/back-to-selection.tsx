@@ -12,9 +12,13 @@ export function BackToSelection() {
 
   useEffect(() => {
     // La marque est posée sur l'entrée d'historique de la fiche : elle suit un rechargement
-    if (sessionStorage.getItem(LAST_OPENED_KEY) === window.location.pathname) {
-      sessionStorage.removeItem(LAST_OPENED_KEY);
-      window.history.replaceState({ ...window.history.state, bouraFromList: true }, "");
+    try {
+      if (sessionStorage.getItem(LAST_OPENED_KEY) === window.location.pathname) {
+        sessionStorage.removeItem(LAST_OPENED_KEY);
+        window.history.replaceState({ ...window.history.state, bouraFromList: true }, "");
+      }
+    } catch {
+      // Stockage bloqué : pas de bouton de retour, la fiche reste lisible
     }
     // Lu après le montage : le serveur ne connaît pas l'historique
     const timer = setTimeout(() => setFromList(!!window.history.state?.bouraFromList));

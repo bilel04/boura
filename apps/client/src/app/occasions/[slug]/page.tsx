@@ -20,11 +20,18 @@ const getCategories = cache(fetchCategories);
 const getOccasion = async (slug: string) =>
   (await getCategories()).find((category) => category.slug === slug);
 
+// Une sélection filtrée n'a pas d'adresses numérotées. L'occasion vient de
+// l'adresse de la page, pas d'un paramètre.
+function readQuery(query: Record<string, string | string[] | undefined>) {
+  const selection = { ...parseSelection((name) => first(query[name])), categories: [] };
+  return { selection, page: selectionQuery(selection) ? 1 : pageNumber(query.page) };
+}
+
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const occasion = await getOccasion((await params).slug);
   if (!occasion) return { title: "Occasion introuvable" };
 
-  const page = pageNumber((await searchParams).page);
+  const { page } = readQuery(await searchParams);
   const path = occasionHref(occasion);
   const title = occasionTitle(occasion.name);
   return {
@@ -45,9 +52,7 @@ export default async function OccasionPage({ params, searchParams }: Props) {
   const occasion = await getOccasion((await params).slug);
   if (!occasion) notFound();
 
-  const query = await searchParams;
-  // L'occasion vient de l'adresse de la page, pas d'un paramètre
-  const selection = { ...parseSelection((name) => first(query[name])), categories: [] };
+  const { selection, page } = readQuery(await searchParams);
 
   return (
     <>
@@ -64,7 +69,7 @@ export default async function OccasionPage({ params, searchParams }: Props) {
         categories={await getCategories()}
         occasion={occasion}
         selection={selection}
-        page={selectionQuery(selection) ? 1 : pageNumber(query.page)}
+        page={page}
       />
     </>
   );

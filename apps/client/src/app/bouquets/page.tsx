@@ -4,7 +4,7 @@ import { pageMetadata } from "@/lib/seo";
 import type { Metadata } from "next";
 import { permanentRedirect } from "next/navigation";
 import { CataloguePage } from "./catalogue-page";
-import { first, pageNumber, parseSelection, selectionQuery, withQuery } from "./catalogue-page-params";
+import { first, KEEP_LIST, pageNumber, parseSelection, selectionQuery, withQuery } from "./catalogue-page-params";
 
 type Props = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -14,7 +14,7 @@ type Props = {
 async function readQuery(searchParams: Props["searchParams"]) {
   const query = await searchParams;
   const selection = parseSelection((name) => first(query[name]));
-  return { selection, page: selectionQuery(selection) ? 1 : pageNumber(query.page) };
+  return { selection, keepList: first(query[KEEP_LIST]) === "1", page: selectionQuery(selection) ? 1 : pageNumber(query.page) };
 }
 
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
@@ -28,11 +28,11 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
 }
 
 export default async function BouquetsPage({ searchParams }: Props) {
-  const { selection, page } = await readQuery(searchParams);
+  const { selection, keepList, page } = await readQuery(searchParams);
   const categories = await fetchCategories().catch(() => undefined);
 
   // L'ancienne adresse d'une occasion seule mène à sa page, avec les autres filtres
-  if (!selection.search && selection.categories.length === 1) {
+  if (!keepList && !selection.search && selection.categories.length === 1) {
     const occasion = categories?.find((item) => item.slug === selection.categories[0]);
     if (occasion) {
       permanentRedirect(withQuery(occasionHref(occasion), selectionQuery({ ...selection, categories: [] })));

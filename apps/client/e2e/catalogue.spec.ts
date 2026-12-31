@@ -162,3 +162,78 @@ test.describe("liste des occasions", () => {
     if (!ORDERING_OPEN) expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   });
 });
+
+test.describe("constats de revue", () => {
+  test("une fiche s'ouvre quand le navigateur bloque le stockage", async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(window, "sessionStorage", {
+        get() {
+          throw new DOMException("bloqué", "SecurityError");
+        },
+      });
+    });
+    await page.goto("/bouquets/gerbe-o");
+    await expect(page.getByRole("heading", { level: 1, name: "Gerbe O" })).toBeVisible();
+
+    await page.goto("/bouquets");
+    await page.getByRole("link", { name: /Rosee du Matin/ }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Rosee du Matin" })).toBeVisible();
+  });
+
+  test("avec une seule occasion cochée, le retour après rechargement reste sur la liste", async ({ page }) => {
+    await page.goto("/bouquets");
+    await page.getByRole("checkbox", { name: /Mariage/ }).check();
+    await expect(page).toHaveURL(/\/bouquets\?category=mariage&liste=1$/);
+    await page.getByRole("link", { name: /Tendresse/ }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Tendresse" })).toBeVisible();
+    await page.reload();
+    await page.getByRole("button", { name: "Retour à ma sélection" }).click();
+
+    await expect(page.getByRole("heading", { level: 1, name: "Nos Bouquets" })).toBeVisible();
+    await expect(page).toHaveURL(/\/bouquets\?category=mariage&liste=1$/);
+    await page.getByRole("checkbox", { name: /Mariage/ }).uncheck();
+    await expect(page).toHaveURL(/\/bouquets$/);
+  });
+
+  test("« Tout effacer » depuis la page 2 revient au début de la liste", async ({ page }) => {
+    await page.goto("/bouquets?page=2");
+    await page.getByRole("checkbox", { name: /Rose/ }).check();
+    await page.getByRole("button", { name: "Tout effacer" }).click();
+
+    await expect(page).toHaveURL(/\/bouquets$/);
+    await expect(page.getByRole("link", { name: "Bouquets précédents" })).toHaveCount(0);
+    await expect(cards(page)).toHaveCount(4);
+  });
+
+  test("« Ajouter au panier » ne note pas de position", async ({ page }) => {
+    test.skip(!ORDERING_OPEN, "pas de panier en vitrine");
+    await page.goto("/bouquets");
+    // Le bouton sur la photo n'a pas de nom accessible, et n'apparaît qu'au survol
+    await cards(page).first().hover();
+    await cards(page).first().locator("button:visible").first().click();
+    await expect(page).toHaveURL(/\/bouquets$/);
+
+    expect(await page.evaluate(() => window.history.state?.bouraReturn)).toBeUndefined();
+  });
+
+  test("changer un filtre arrête la restauration", async ({ page }) => {
+    await openFifteenth(page);
+    // La liste n'est plus en mémoire, et le second lot tarde
+    const second = (url: URL) => url.href.startsWith(`${MOCK_API_URL}/bouquets?`) && url.searchParams.get("page") === "2";
+    const asked: string[] = [];
+    await page.route(second, async (route) => {
+      asked.push(route.request().url());
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+      await route.fallback();
+    });
+    await page.reload();
+    await page.goBack();
+    await expect.poll(() => asked.length).toBe(1);
+    await page.getByRole("checkbox", { name: /Mariage/ }).uncheck();
+    await page.waitForTimeout(3000);
+
+    expect(asked).toHaveLength(1);
+    await expect(cards(page)).toHaveCount(12);
+    expect(await page.evaluate(() => window.scrollY)).toBeLessThan(400);
+  });
+});

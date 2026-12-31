@@ -17,7 +17,7 @@ import { useNewBadgeDays } from '@/hooks/use-settings';
 import { useShopInfo } from '@/hooks/use-shop-info';
 import { transformBouquetToCard } from '@/lib/api/transform-utils';
 import type { BouquetFacets, ColorFacet } from '@/lib/api/types';
-import { BOUQUETS_PAGE_SIZE, DEBOUNCE_DELAY } from '@/lib/constants';
+import { BOUQUETS_PAGE_SIZE } from '@/lib/constants';
 import { ORDERING_ENABLED } from '@/lib/features';
 import { whatsappHref } from '@/lib/site';
 import { searchMessage, customOccasionMessage } from '@/lib/whatsapp-message';
@@ -25,22 +25,18 @@ import { occasionHref } from '@/lib/occasions';
 import { cn } from '@/lib/utils';
 import { ChevronRight, Flower2, Info, Loader2, Search, WifiOff, X } from 'lucide-react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import {
   EMPTY_SELECTION,
   listParams,
-  normalize,
-  pageNumber,
-  parseSelection,
   selectionQuery,
   withQuery,
-  type Selection,
   type SortBy,
 } from './catalogue-page-params';
-import { DELIVERABLE_TODAY_LABEL, FilterFields, type FilterFieldsProps } from './filter-fields';
+import { DELIVERABLE_TODAY_LABEL, FacetsError, FilterFields, type FilterFieldsProps } from './filter-fields';
 import { FilterSheet } from './filter-sheet';
 import { ShareButton } from './share-button';
+import { useCatalogueSelection } from './use-catalogue-selection';
 
 const SORT_OPTIONS: { value: SortBy; label: string }[] = [
   { value: 'newest', label: 'Plus récents' },
@@ -126,61 +122,23 @@ function LoadMore({
 // page lit `searchParams`, elle n'est donc jamais générée à la compilation.
 export function BouquetsCatalogue({
   occasion,
-  initialPage = 1,
 }: {
   /** The occasion this page is about: its filter is then part of the page. */
   occasion?: CategoryListItem;
-  /** From `?page=N`, the address a crawler follows; visitors load more in place. */
-  initialPage?: number;
 }) {
   const basePath = occasion ? occasionHref(occasion) : '/bouquets';
 
-  const searchParams = useSearchParams();
-  const urlQuery = searchParams.toString();
-  const readUrl = () => {
-    const selection = parseSelection((name) => searchParams.get(name));
-    // La page d'une occasion tient la sienne de son adresse
-    return occasion ? { ...selection, categories: [] } : selection;
-  };
+  const { filters, setFilters, select, debouncedSearch, setDebouncedSearch, query, urlPage } =
+    useCatalogueSelection(basePath, !!occasion);
 
-  const [filters, setFilters] = useState<Selection>(readUrl);
-  const [debouncedSearch, setDebouncedSearch] = useState(filters.search);
-  // L'adresse de la sélection affichée
-  const query = selectionQuery({ ...filters, search: debouncedSearch });
-  // Une adresse qui change sans dire la même chose vient d'ailleurs (recherche
-  // de l'en-tête, « Retour ») : elle s'impose à la sélection
-  const [seenQuery, setSeenQuery] = useState(urlQuery);
-  if (urlQuery !== seenQuery) {
-    setSeenQuery(urlQuery);
-    const next = readUrl();
-    if (selectionQuery(next) !== query) {
-      setFilters(next);
-      setDebouncedSearch(next.search);
-    }
-  }
-
-  const { data: categories = [], isPending: categoriesPending } = useCategories();
+  const {
+    data: categories = [],
+    isPending: categoriesPending,
+    isError: categoriesFailed,
+    refetch: refetchCategories,
+  } = useCategories();
   const newBadgeDays = useNewBadgeDays();
   const online = useOnline();
-
-  // L'adresse suit la sélection, sans entrée d'historique : « Retour » quitte le
-  // catalogue, pas un filtre
-  const inAddressOnly = !!occasion;
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const written = parseSelection((name) => params.get(name));
-    if (selectionQuery(inAddressOnly ? { ...written, categories: [] } : written) === query) return;
-    window.history.replaceState(null, '', withQuery(basePath, query));
-  }, [query, basePath, inAddressOnly]);
-
-  // La recherche n'agit qu'après une courte pause
-  useEffect(() => {
-    const timer = setTimeout(() => setDebouncedSearch(filters.search), DEBOUNCE_DELAY);
-    return () => clearTimeout(timer);
-  }, [filters.search]);
-
-  const select = (change: (previous: Selection) => Selection) =>
-    setFilters((previous) => normalize(change(previous)));
 
   const categoryIds = occasion
     ? [occasion.id]
@@ -240,9 +198,8 @@ export function BouquetsCatalogue({
   const defaultSortBy: SortBy =
     popularEnabled === undefined && isFacetsError ? 'newest' : 'popular';
 
-  // The numbered addresses only describe the unfiltered list
   const isUnfiltered = !query;
-  const startPage = isUnfiltered ? (urlQuery ? pageNumber(searchParams.get('page')) : initialPage) : 1;
+  const startPage = urlPage;
 
   const {
     data,
@@ -267,6 +224,7 @@ export function BouquetsCatalogue({
     isFetching,
     failed: isFetchNextPageError || !online,
     fetchNextPage: loadNext,
+    selectionKey: query,
   });
 
   // The price bands only come from the facets. The last ones received stay
@@ -369,6 +327,15 @@ export function BouquetsCatalogue({
     select((prev) => ({ ...prev, [key]: prev[key].filter((selected) => selected !== value) }));
   }
 
+  // Une occasion seule se partage par sa page
+  const shareAddress = () => {
+    const only = !occasion && categoryIds.length === 1 && filters.categories.length === 1 && !debouncedSearch;
+    const target = only && categories.find((cat) => cat.id === categoryIds[0]);
+    return target
+      ? withQuery(occasionHref(target), selectionQuery({ ...filters, search: '', categories: [] }))
+      : withQuery(basePath, query);
+  };
+
   const fields: FilterFieldsProps = {
     occasion,
     categories,
@@ -466,6 +433,14 @@ export function BouquetsCatalogue({
             </p>
           </div>
         )}
+        {!occasion && categoriesFailed && categories.length === 0 && filters.categories.length > 0 && (
+          <div className="mt-5">
+            <FacetsError
+              message="Les occasions n'ont pas pu être chargées : voici tous les bouquets."
+              onRetry={() => refetchCategories()}
+            />
+          </div>
+        )}
         {!online && (
           <div role="status" className="mt-5 flex items-start gap-3 rounded-2xl border border-field bg-surface p-4">
             <WifiOff aria-hidden className="mt-0.5 size-5 shrink-0 text-rose" />
@@ -521,7 +496,7 @@ export function BouquetsCatalogue({
 
               <ShareButton
                 className="lg:order-3"
-                getUrl={() => window.location.origin + withQuery(basePath, query)}
+                getUrl={() => window.location.origin + shareAddress()}
               />
 
               <SortSelect

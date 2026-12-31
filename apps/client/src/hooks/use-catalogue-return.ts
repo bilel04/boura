@@ -41,6 +41,7 @@ export function useCatalogueReturn({
   isFetching,
   failed,
   fetchNextPage,
+  selectionKey,
 }: {
   // Lots chargés ; 0 tant que la liste n'est pas là
   batches: number;
@@ -48,6 +49,8 @@ export function useCatalogueReturn({
   isFetching: boolean;
   failed: boolean;
   fetchNextPage: () => void;
+  // Change avec les filtres ou le tri
+  selectionKey: string;
 }) {
   const grid = useRef<HTMLDivElement>(null);
   // `null` sur une visite directe
@@ -58,6 +61,14 @@ export function useCatalogueReturn({
   useEffect(() => {
     target.current = saved() ?? null;
   }, []);
+
+  // La sélection a changé : la place notée ne veut plus rien dire
+  const restored = useRef(selectionKey);
+  useEffect(() => {
+    if (restored.current === selectionKey) return;
+    target.current = null;
+    popped = undefined;
+  }, [selectionKey]);
 
   useEffect(() => {
     const wanted = target.current;
@@ -96,7 +107,10 @@ export function useCatalogueReturn({
   const remember = (event: React.MouseEvent) => {
     // Un nouvel onglet laisse la liste en place
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
-    const link = (event.target as HTMLElement).closest("a");
+    const clicked = event.target as HTMLElement;
+    // « Ajouter au panier » est dans le lien de la carte, sans ouvrir la fiche
+    if (clicked.closest("button")) return;
+    const link = clicked.closest("a");
     const card = link?.closest<HTMLElement>("[data-bouquet-id]");
     if (!link || !card) return;
     const cards = [...grid.current!.querySelectorAll("[data-bouquet-id]")];
@@ -109,7 +123,11 @@ export function useCatalogueReturn({
     };
     // `history.state` porte déjà les données de Next.js : il les reconnaît
     window.history.replaceState({ ...window.history.state, bouraReturn: position }, "");
-    sessionStorage.setItem(LAST_OPENED_KEY, link.getAttribute("href") ?? "");
+    try {
+      sessionStorage.setItem(LAST_OPENED_KEY, link.getAttribute("href") ?? "");
+    } catch {
+      // Stockage bloqué : la fiche s'ouvre, sans « Retour à ma sélection »
+    }
   };
 
   return { grid, remember, highlighted };

@@ -41,7 +41,7 @@ export async function CataloguePage({
         [bouquetKeys.list(params, page), list && { pages: [list], pageParams: [page] }],
       ]}
     >
-      <BouquetsCatalogue occasion={occasion} initialPage={page} />
+      <BouquetsCatalogue occasion={occasion} />
     </SeedQueries>
   );
 }

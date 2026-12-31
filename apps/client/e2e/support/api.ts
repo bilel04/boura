@@ -227,7 +227,10 @@ export function readApi(url: URL, shopInfo = SHOP_INFO): { status: number; body:
     const deliverableOnly = query.get("deliverableToday") === "true";
     const colors = query.getAll("colors[]");
     const categories = query.getAll("categories[]");
-    const data = (query.get("search") === "beaucoup" ? MANY : BOUQUETS).filter(
+    // `?page=2` sans aucun filtre n'existe qu'au-delà d'un lot
+    const beyond = Number(query.get("page")) > 1 && !deliverableOnly && !query.get("search") && !colors.length && !categories.length;
+    const source = query.get("search") === "beaucoup" ? MANY : beyond ? [...BOUQUETS, ...MANY] : BOUQUETS;
+    const data = source.filter(
       (b) =>
         (!deliverableOnly || b.deliverableToday) &&
         (colors.length === 0 || MANY.includes(b) || hasColor(b, colors)) &&
