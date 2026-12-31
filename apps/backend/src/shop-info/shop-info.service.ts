@@ -8,7 +8,9 @@ import { UpdateShopInfoDto } from './dto/update-shop-info.dto';
 import {
   SHOP_INFO_DEFAULTS,
   SHOP_INFO_KEYS,
+  AdminShopInfo,
   ShopInfo,
+  ShopInfoKey,
   shopInfoRowKey,
 } from './shop-info.definitions';
 import { normalizeTunisianPhone } from './phone';
@@ -21,15 +23,35 @@ export class ShopInfoService {
   ) {}
 
   async get(): Promise<ShopInfo> {
+    return this.resolve(await this.stored());
+  }
+
+  /** Comme `get`, avec l'origine de chaque valeur et les valeurs par défaut. */
+  async getForAdmin(): Promise<AdminShopInfo> {
+    const stored = await this.stored();
+    const sources = Object.fromEntries(
+      SHOP_INFO_KEYS.map((key) => [key, stored.has(key) ? 'database' : 'default']),
+    ) as AdminShopInfo['sources'];
+    return { ...this.resolve(stored), sources, defaults: { ...SHOP_INFO_DEFAULTS } };
+  }
+
+  /** Les valeurs enregistrées et non vides. */
+  private async stored(): Promise<Map<ShopInfoKey, string>> {
     const rows = await this.settingsRepository.find({
       where: { key: In(SHOP_INFO_KEYS.map(shopInfoRowKey)) },
     });
-    const stored = new Map(rows.map((row) => [row.key, row.value]));
-    const info = Object.fromEntries(
-      SHOP_INFO_KEYS.map((key) => {
-        const value = stored.get(shopInfoRowKey(key))?.trim();
-        return [key, value || SHOP_INFO_DEFAULTS[key]];
+    const values = new Map(rows.map((row) => [row.key, row.value]));
+    return new Map(
+      SHOP_INFO_KEYS.flatMap((key) => {
+        const value = values.get(shopInfoRowKey(key))?.trim();
+        return value ? [[key, value] as const] : [];
       }),
+    );
+  }
+
+  private resolve(stored: Map<ShopInfoKey, string>): ShopInfo {
+    const info = Object.fromEntries(
+      SHOP_INFO_KEYS.map((key) => [key, stored.get(key) ?? SHOP_INFO_DEFAULTS[key]]),
     ) as ShopInfo;
 
     // Un numéro enregistré sans indicatif (avant la normalisation) est complété à la lecture

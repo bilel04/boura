@@ -3,6 +3,7 @@
 import { FieldError } from "@/components/shared/FieldError";
 
 import { EmptyState, ListError } from "@/components/shared/LoadState";
+import { PreviewDialog } from "@/components/shared/Preview/PreviewDialog";
 
 import { Segmented } from "@/components/shared/Segmented";
 import { Header } from "@/components/shared/Header/Header";
@@ -29,13 +30,17 @@ import {
   useDeleteBouquet,
 } from "@/queries/bouquets";
 import {
+  BOUQUET_CHECK_LABELS,
   BOUQUET_STATUS_CONFIG,
   DEFAULT_BOUQUET_FILTERS,
 } from "@/types/bouquet";
-import type { Bouquet, BouquetFilters } from "@/types/bouquet";
-import { ArrowUpDown, Flower2, Plus, RotateCcw, Search } from "lucide-react";
+import type { Bouquet, BouquetCheck, BouquetFilters } from "@/types/bouquet";
+import { savedSource } from "@/lib/preview";
+import { ArrowUpDown, CircleCheck, Flower2, Plus, RotateCcw, Search, X } from "lucide-react";
 import dynamic from "next/dynamic";
-import { useId, useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useId, useRef, useState } from "react";
 import type { MouseEvent } from "react";
 import { toast } from "sonner";
 import { BouquetsSkeleton } from "./BouquetsSkeleton";
@@ -48,6 +53,7 @@ const CreateBouquetFlow = dynamic(
   { ssr: false },
 );
 
+const BOUQUET_CHECKS = Object.keys(BOUQUET_CHECK_LABELS) as BouquetCheck[];
 const statuses = ["available", "out_of_stock", "on_order", "retired"] as const;
 const sorts = [
   ["created_at:DESC", "Plus récent"],
@@ -60,20 +66,31 @@ const sorts = [
 
 export function BouquetsView() {
   const sortId = useId();
+  const router = useRouter();
+  const params = useSearchParams();
+  const check = BOUQUET_CHECKS.find((one) => one === params.get("check"));
+  const chip = useRef<HTMLButtonElement>(null);
   const [filters, setFilters] = useState<BouquetFilters>(
     DEFAULT_BOUQUET_FILTERS,
   );
   const [page, setPage] = useState(1);
+  const [seenCheck, setSeenCheck] = useState(check);
+  if (check !== seenCheck) {
+    setSeenCheck(check);
+    setPage(1);
+  }
   const [showFilters, setShowFilters] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const createTrigger = useRef<HTMLButtonElement>(null);
   const [edit, setEdit] = useState<Bouquet | null>(null);
   const editTrigger = useRef<HTMLButtonElement>(null);
+  const [preview, setPreview] = useState<Bouquet | null>(null);
+  const previewTrigger = useRef<HTMLButtonElement>(null);
   const [target, setTarget] = useState<Bouquet | null>(null);
   const [actionError, setActionError] = useState("");
   const locked = useRef(false);
   const search = useDebounce(filters.search.trim(), 350);
-  const query = useBouquets({ ...filters, search }, page);
+  const query = useBouquets({ ...filters, search, check }, page);
   const activate = useActivateBouquet();
   const remove = useDeleteBouquet();
   const changing = activate.isPending || remove.isPending;
@@ -82,15 +99,48 @@ export function BouquetsView() {
     ? "Remettre le bouquet en vente"
     : "Retirer le bouquet de la vente";
   const hasFilters = Boolean(
+    check ||
     filters.search ||
     filters.status ||
     filters.sortBy !== DEFAULT_BOUQUET_FILTERS.sortBy ||
     filters.order !== DEFAULT_BOUQUET_FILTERS.order,
   );
 
+  // Corrigé, le bouquet quitte la liste avec le bouton qui avait le focus : il va sur la pastille
+  useEffect(() => {
+    const opener = editTrigger.current;
+    if (opener && !opener.isConnected && document.activeElement === document.body) chip.current?.focus();
+  }, [query.data]);
+
+  function removeCheck() {
+    router.replace("/bouquets", { scroll: false });
+  }
+
+  function resetFilters() {
+    changeFilters(DEFAULT_BOUQUET_FILTERS);
+    if (check) removeCheck();
+  }
+
+  // Vide à cause de la seule vérification : il n'y a plus rien à corriger
+  const checked =
+    check && page === 1 && !filters.search && !filters.status;
+
   function openEdit(bouquet: Bouquet, trigger: HTMLButtonElement) {
     editTrigger.current = trigger;
     setEdit(bouquet);
+  }
+
+  function openPreview(bouquet: Bouquet, trigger: HTMLButtonElement) {
+    previewTrigger.current = trigger;
+    setPreview(bouquet);
+  }
+
+  // « Modifier » depuis l'aperçu : le formulaire rendra le focus à l'œil
+  function editFromPreview() {
+    if (!preview) return;
+    editTrigger.current = previewTrigger.current;
+    setEdit(preview);
+    setPreview(null);
   }
 
   function openCreate(event: MouseEvent<HTMLButtonElement>) {
@@ -222,17 +272,49 @@ export function BouquetsView() {
                 type="button"
                 variant="ghost"
                 className="min-h-11 rounded-full"
-                onClick={() => changeFilters(DEFAULT_BOUQUET_FILTERS)}
+                onClick={resetFilters}
               >
                 <RotateCcw aria-hidden className="size-4" /> Réinitialiser
               </Button>
             )}
           </div>
         </div>
+        {check && (
+          <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+            <span>À vérifier</span>
+            <Button
+              ref={chip}
+              type="button"
+              variant="outline"
+              className="min-h-11 rounded-full bg-rose text-primary"
+              aria-label={`Retirer le filtre ${BOUQUET_CHECK_LABELS[check]}`}
+              onClick={removeCheck}
+            >
+              {BOUQUET_CHECK_LABELS[check]}
+              <X aria-hidden className="size-4" />
+            </Button>
+            {query.data && (
+              <span role="status">{query.data.total} bouquet{query.data.total > 1 ? "s" : ""}</span>
+            )}
+          </div>
+        )}
         {query.isPending ? (
           <BouquetsSkeleton />
         ) : query.isError ? (
           <ListError title="Impossible de charger les bouquets" onRetry={() => void query.refetch()} />
+        ) : query.data.data.length === 0 && checked ? (
+          <EmptyState
+            title="Plus rien à vérifier ici"
+            text={`Aucun bouquet pour « ${BOUQUET_CHECK_LABELS[check]} ».`}
+            icon={CircleCheck}
+          >
+            <Button asChild className="min-h-11 rounded-full">
+              <Link href="/dashboard">Retour au tableau de bord</Link>
+            </Button>
+            <Button type="button" variant="outline" className="min-h-11 rounded-full" onClick={resetFilters}>
+              Voir tous les bouquets
+            </Button>
+          </EmptyState>
         ) : query.data.data.length === 0 ? (
           <EmptyState
             title={hasFilters ? "Aucun résultat" : "Aucun bouquet"}
@@ -246,7 +328,7 @@ export function BouquetsView() {
                 page > 1
                   ? setPage(1)
                   : hasFilters
-                    ? changeFilters(DEFAULT_BOUQUET_FILTERS)
+                    ? resetFilters()
                     : openCreate(event)
               }
             >
@@ -264,6 +346,7 @@ export function BouquetsView() {
             page={query.data.page}
             onPageChange={setPage}
             onEdit={openEdit}
+            onPreview={openPreview}
             onAvailabilityChange={setTarget}
           />
         )}
@@ -281,6 +364,15 @@ export function BouquetsView() {
             bouquet={edit}
             triggerRef={editTrigger}
             onClose={() => setEdit(null)}
+          />
+        )}
+        {preview && (
+          <PreviewDialog
+            saved
+            source={savedSource(preview)}
+            onClose={() => setPreview(null)}
+            onEdit={editFromPreview}
+            restoreFocusTo={previewTrigger}
           />
         )}
         {target && (

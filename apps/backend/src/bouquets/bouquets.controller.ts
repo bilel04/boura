@@ -33,6 +33,7 @@ import {
   AvailabilityDto,
   BouquetFacetsDto,
   BouquetSearchResponseDto,
+  CatalogQualityDto,
   CompositionDto,
   PaginatedAdminBouquetsDto,
   PaginatedPublicBouquetsDto,
@@ -232,6 +233,7 @@ export class BouquetsAdminController {
     @Query('categoryId') categoryId?: string,
     @Query('sortBy') sortBy?: string,
     @Query('order') order?: 'ASC' | 'DESC',
+    @Query('check') check?: string,
   ) {
     return this.bouquetsService.findAllAdmin({
       page: positiveInt(page, 1),
@@ -241,7 +243,15 @@ export class BouquetsAdminController {
       categoryId,
       sortBy,
       order,
+      check,
     });
+  }
+
+  // Avant `:id`, qui prendrait « quality » pour un identifiant
+  @Get('quality')
+  @ApiOkResponse({ type: CatalogQualityDto })
+  quality(): Promise<CatalogQualityDto> {
+    return this.bouquetsService.catalogQuality();
   }
 
   @Get('search')

@@ -553,6 +553,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/bouquets/quality": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["BouquetsAdminController_quality"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/bouquets/search": {
         parameters: {
             query?: never;
@@ -2135,6 +2151,12 @@ export interface components {
             limit: number;
             totalPages: number;
         };
+        CatalogQualityDto: {
+            photo: number;
+            description: number;
+            outOfStock: number;
+            onRequest: number;
+        };
         BouquetSearchItemDto: {
             id: string;
             name: string;
@@ -2876,6 +2898,52 @@ export interface components {
             expiresAt?: string | null;
         };
         ShopInfoDto: {
+            phone: string;
+            email: string;
+            address: string;
+            hours: string;
+            instagram: string;
+            facebook: string;
+            houmtSoukActive: string;
+            houmtSoukAddress: string;
+            houmtSoukPhone: string;
+            houmtSoukHours: string;
+            houmtSoukOpeningDate: string;
+            houmtSoukOpeningStart: string;
+            houmtSoukOpeningEnd: string;
+        };
+        AdminShopInfoDto: {
+            sources?: {
+                /** @enum {string} */
+                phone: "database" | "default";
+                /** @enum {string} */
+                email: "database" | "default";
+                /** @enum {string} */
+                address: "database" | "default";
+                /** @enum {string} */
+                hours: "database" | "default";
+                /** @enum {string} */
+                instagram: "database" | "default";
+                /** @enum {string} */
+                facebook: "database" | "default";
+                /** @enum {string} */
+                houmtSoukActive: "database" | "default";
+                /** @enum {string} */
+                houmtSoukAddress: "database" | "default";
+                /** @enum {string} */
+                houmtSoukPhone: "database" | "default";
+                /** @enum {string} */
+                houmtSoukHours: "database" | "default";
+                /** @enum {string} */
+                houmtSoukOpeningDate: "database" | "default";
+                /** @enum {string} */
+                houmtSoukOpeningStart: "database" | "default";
+                /** @enum {string} */
+                houmtSoukOpeningEnd: "database" | "default";
+            } & {
+                [key: string]: unknown;
+            };
+            defaults: components["schemas"]["ShopInfoDto"];
             phone: string;
             email: string;
             address: string;
@@ -4392,6 +4460,7 @@ export interface operations {
                 categoryId: string;
                 sortBy: string;
                 order: string;
+                check: string;
             };
             header?: never;
             path?: never;
@@ -4428,6 +4497,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminBouquetDto"];
+                };
+            };
+        };
+    };
+    BouquetsAdminController_quality: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogQualityDto"];
                 };
             };
         };
@@ -5412,7 +5500,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ShopInfoDto"];
+                    "application/json": components["schemas"]["AdminShopInfoDto"];
                 };
             };
         };
@@ -5435,7 +5523,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ShopInfoDto"];
+                    "application/json": components["schemas"]["AdminShopInfoDto"];
                 };
             };
         };

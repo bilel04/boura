@@ -1,5 +1,5 @@
-import type { Availability } from "@/lib/whatsapp-message";
-import { cn } from "@/lib/utils";
+import type { Availability } from "./availability";
+import { cn } from "./cn";
 import { Ban, CalendarDays, Check, Clock, Info } from "lucide-react";
 
 const STATES = {

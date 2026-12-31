@@ -1,6 +1,7 @@
 "use client";
 
 import { FieldError } from "@/components/shared/FieldError";
+import { PreviewDialog } from "@/components/shared/Preview/PreviewDialog";
 import { SaveError } from "@/components/shared/SaveError";
 import { useUnsavedForm } from "@/components/shared/Settings/SettingsNavigation";
 import { UnsavedIndicator } from "@/components/shared/UnsavedIndicator";
@@ -18,6 +19,7 @@ import { useDebounce } from "@/hooks/useDebounce";
 import { ApiError } from "@/lib/api/axios";
 import { hasBouquetChanges } from "@/lib/bouquet-changes";
 import { formatPrice } from "@/lib/format";
+import type { PreviewSource } from "@/lib/preview";
 import { useCreateBouquet } from "@/queries/bouquets";
 import { useProductSearch } from "@/queries/inventory";
 import { createBouquetSchema } from "@/schemas/bouquet.schema";
@@ -27,7 +29,7 @@ import type {
 } from "@/schemas/bouquet.schema";
 import type { InventoryItem } from "@/types/inventory";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Check, ChevronLeft, ExternalLink, Minus, Plus, Trash2, X } from "lucide-react";
+import { Check, ChevronLeft, ExternalLink, Eye, Minus, Plus, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent, RefObject } from "react";
 import { useForm, useWatch } from "react-hook-form";
@@ -74,6 +76,9 @@ function BouquetForm({ onClose, triggerRef }: Omit<Props, "open">) {
   const [saveError, setSaveError] = useState<unknown>(null);
   const [photo, setPhoto] = useState<PhotoState>("empty");
   const [photoBlocked, setPhotoBlocked] = useState(0);
+  const [localPhoto, setLocalPhoto] = useState<string | null>(null);
+  const [preview, setPreview] = useState<PreviewSource | null>(null);
+  const previewTrigger = useRef<HTMLButtonElement>(null);
   const term = useDebounce(search.trim(), 300);
   const products = useProductSearch(term);
   const mutation = useCreateBouquet();
@@ -148,6 +153,32 @@ function BouquetForm({ onClose, triggerRef }: Omit<Props, "open">) {
         : [...current, { product, quantity: "1" }],
     );
     setSearch("");
+  }
+
+  // La saisie et la composition en cours, sans validation
+  function openPreview() {
+    const input = form.getValues();
+    const main = input.images?.main;
+    setPreview({
+      name: input.name,
+      description: input.description,
+      status: input.status ?? "available",
+      price: input.price,
+      compareAtPrice: input.compareAtPrice,
+      badge: input.badge,
+      isFeatured: input.isFeatured === true,
+      sameDayDelivery: input.sameDayDelivery === true,
+      categoryId: input.categoryId,
+      colorIds: input.colorIds ?? [],
+      compositions: lines.map((line) => ({
+        id: line.product.id,
+        quantity: Number(line.quantity) || 0,
+        name: line.product.name,
+        unitPrice: line.product.price,
+      })),
+      images: main ? [main] : localPhoto ? [localPhoto] : [],
+      photoPending: unsavedPhoto,
+    });
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -297,6 +328,7 @@ function BouquetForm({ onClose, triggerRef }: Omit<Props, "open">) {
                   <BouquetInfoFields
                     form={form}
                     onPhotoState={setPhoto}
+                    onLocalPhoto={setLocalPhoto}
                     photoBlocked={photoBlocked}
                   />
                 ) : (
@@ -520,6 +552,19 @@ function BouquetForm({ onClose, triggerRef }: Omit<Props, "open">) {
             {Boolean(saveError) && <SaveError error={saveError} />}
             <footer className="flex shrink-0 flex-wrap justify-end gap-2 border-t bg-card px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6">
               <UnsavedIndicator visible={dirty && !uncertain} />
+              {!uncertain && (
+                <Button
+                  ref={previewTrigger}
+                  type="button"
+                  variant="outline"
+                  className="min-h-11 rounded-full text-primary max-sm:w-full"
+                  disabled={mutation.isPending}
+                  onClick={openPreview}
+                >
+                  <Eye aria-hidden className="size-4" />
+                  Prévisualiser
+                </Button>
+              )}
               <Button
                 type="button"
                 variant="neutral"
@@ -551,6 +596,9 @@ function BouquetForm({ onClose, triggerRef }: Omit<Props, "open">) {
             </footer>
           </form>
         </Form>
+        {preview && (
+          <PreviewDialog source={preview} onClose={() => setPreview(null)} restoreFocusTo={previewTrigger} />
+        )}
       </DialogContent>
     </Dialog>
   );

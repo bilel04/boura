@@ -21,7 +21,7 @@ export class CreateDeliveryZoneDto {
     description: 'Prix de livraison pour cette zone (en TND)',
     example: 10.00,
   })
-  @IsNumber({}, { message: 'Le prix doit être un nombre' })
+  @IsNumber({ maxDecimalPlaces: 2 }, { message: 'Le prix doit être un nombre, à deux décimales au plus' })
   @Min(0, { message: 'Le prix ne peut pas être négatif' })
   price!: number;
 
@@ -67,7 +67,7 @@ export class UpdateDeliveryZoneDto {
     required: false,
   })
   @IsOptional()
-  @IsNumber()
+  @IsNumber({ maxDecimalPlaces: 2 }, { message: 'Le prix doit être un nombre, à deux décimales au plus' })
   @Min(0)
   price?: number;
 

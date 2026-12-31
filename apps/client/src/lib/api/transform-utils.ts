@@ -1,3 +1,4 @@
+import { getBouquetPrice } from '@boura/storefront/bouquet';
 import type { Bouquet, BouquetCardProps } from '@/lib/api/types';
 import { getCompareAtPrice, isNewBouquet } from '@/lib/promotion';
 
@@ -5,9 +6,7 @@ import { getCompareAtPrice, isNewBouquet } from '@/lib/promotion';
  * Prix à afficher : le prix effectif de l'API, qui couvre aussi les bouquets
  * dont le prix vient des compositions. 0 quand aucun prix n'est connu.
  */
-export function getBouquetPrice(bouquet: Bouquet): number {
-  return bouquet.effectivePrice ?? bouquet.price ?? 0;
-}
+export { getBouquetPrice };
 
 /**
  * Transforme un Bouquet API en props pour ProductCard

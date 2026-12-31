@@ -1,9 +1,8 @@
+import { formatPrice } from '@boura/storefront/format';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 
-export function formatPrice(amount: number): string {
-  return `${Number(amount).toFixed(3).replace('.', ',')} TND`;
-}
+export { formatPrice };
 
 export function formatDate(date: string | Date, formatStr = 'd MMMM yyyy'): string {
   const dateObj = typeof date === 'string' ? new Date(date) : date;

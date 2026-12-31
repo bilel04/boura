@@ -15,7 +15,7 @@ import type {
   SettingKey,
   SettingSource,
 } from "@/types/settings";
-import type { ShopInfo, ShopInfoKey } from "@/types/shop-info";
+import type { AdminShopInfo, ShopInfo, ShopInfoKey } from "@/types/shop-info";
 import { AlertTriangle, CheckCircle2, Loader2 } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -136,7 +136,7 @@ function SettingsForm({
   shop,
 }: {
   settings: AdminSettings;
-  shop: ShopInfo;
+  shop: AdminShopInfo;
 }) {
   const formId = useId();
   const updateSettings = useUpdateSettings();

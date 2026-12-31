@@ -6,6 +6,7 @@ import { formatPrice } from "@/lib/format";
 import { PAGE_SIZE_BOUQUET } from "@/types/bouquet";
 import type { Bouquet } from "@/types/bouquet";
 import {
+  Eye,
   Flower2,
   Pencil,
   Power,
@@ -20,6 +21,7 @@ interface Props {
   page: number;
   onPageChange: (page: number) => void;
   onEdit: (bouquet: Bouquet, trigger: HTMLButtonElement) => void;
+  onPreview: (bouquet: Bouquet, trigger: HTMLButtonElement) => void;
   onAvailabilityChange: (bouquet: Bouquet) => void;
 }
 
@@ -68,15 +70,17 @@ function Price({ bouquet }: { bouquet: Bouquet }) {
           0,
         )
       : undefined);
+  // L'API renvoie 0 pour un prix inconnu : le site dit alors « Prix sur demande »
+  const onRequest = !price;
   const original =
     bouquet.compareAtPrice == null ? undefined : bouquet.compareAtPrice;
   return (
     <div className="whitespace-nowrap tabular-nums">
       <p className="font-semibold text-primary">
-        {price === undefined ? "Prix à renseigner" : formatPrice(price)}
+        {onRequest ? "Prix sur demande" : formatPrice(price)}
       </p>
       {original !== undefined &&
-        price !== undefined &&
+        !onRequest &&
         original > price && (
           <del
             aria-label={`Ancien prix ${formatPrice(original)}`}
@@ -112,14 +116,27 @@ function Composition({ bouquet }: { bouquet: Bouquet }) {
 function Actions({
   bouquet,
   onEdit,
+  onPreview,
   onAvailabilityChange,
-}: Pick<Props, "onEdit" | "onAvailabilityChange"> & { bouquet: Bouquet }) {
+}: Pick<Props, "onEdit" | "onPreview" | "onAvailabilityChange"> & { bouquet: Bouquet }) {
   const action =
     bouquet.status === "retired"
       ? "Remettre en vente"
       : "Retirer de la vente";
   return (
     <div className="flex shrink-0 items-center justify-end gap-2">
+      <Button
+        type="button"
+        variant="outline"
+        size="icon"
+        className="size-11 rounded-lg text-primary"
+        aria-label={`Prévisualiser ${bouquet.name}`}
+        title="Prévisualiser le bouquet"
+        data-preview={bouquet.id}
+        onClick={(event) => onPreview(bouquet, event.currentTarget)}
+      >
+        <Eye aria-hidden className="size-4" />
+      </Button>
       <Button
         type="button"
         variant="outline"
@@ -152,6 +169,7 @@ export function BouquetsTable({
   page,
   onPageChange,
   onEdit,
+  onPreview,
   onAvailabilityChange,
 }: Props) {
   return (
@@ -181,6 +199,7 @@ export function BouquetsTable({
               <Actions
                 bouquet={bouquet}
                 onEdit={onEdit}
+                onPreview={onPreview}
                 onAvailabilityChange={onAvailabilityChange}
               />
             </div>
@@ -238,6 +257,7 @@ export function BouquetsTable({
                   <Actions
                     bouquet={bouquet}
                     onEdit={onEdit}
+                    onPreview={onPreview}
                     onAvailabilityChange={onAvailabilityChange}
                   />
                 </td>
