@@ -7,7 +7,7 @@ import {
   IsIn,
 } from 'class-validator';
 import { Transform } from 'class-transformer';
-import { MAX_PAGE_SIZE } from '../../bouquets/pagination';
+import { ADMIN_MAX_PAGE_SIZE } from '../../bouquets/pagination';
 
 export class QueryProductsDto {
   @IsOptional()
@@ -19,7 +19,7 @@ export class QueryProductsDto {
   @IsOptional()
   @IsNumber()
   @Min(1)
-  @Transform(({ value }) => Math.min(Number.parseInt(value), MAX_PAGE_SIZE))
+  @Transform(({ value }) => Math.min(Number.parseInt(value), ADMIN_MAX_PAGE_SIZE))
   limit?: number = 5;
 
   @IsOptional()

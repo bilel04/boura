@@ -20,6 +20,7 @@ import {
 
 describe('BouquetsService — SQL de findAllPaginated', () => {
   let service: BouquetsService;
+  let newService: () => void;
   let settings: SettingsService;
   // Lignes de la table des réglages renvoyées au service
   let storedSettings: Setting[];
@@ -39,18 +40,20 @@ describe('BouquetsService — SQL de findAllPaginated', () => {
     // buildMetadatas est protégé : il suffit ici, aucune connexion n'est ouverte
     await (dataSource as unknown as { buildMetadatas(): Promise<void> }).buildMetadatas();
 
-    findSettings = jest.fn().mockImplementation(() => Promise.resolve(storedSettings));
-    settings = new SettingsService({
-      find: findSettings,
-    } as unknown as Repository<Setting>);
-    service = new BouquetsService(
-      dataSource.getRepository(Bouquet),
-      dataSource.getRepository(BouquetComposition),
-      dataSource.getRepository(Product),
-      dataSource.getRepository(Category),
-      settings,
-      dataSource.getRepository(Color),
-    );
+    newService = () => {
+      findSettings = jest.fn().mockImplementation(() => Promise.resolve(storedSettings));
+      settings = new SettingsService({
+        find: findSettings,
+      } as unknown as Repository<Setting>);
+      service = new BouquetsService(
+        dataSource.getRepository(Bouquet),
+        dataSource.getRepository(BouquetComposition),
+        dataSource.getRepository(Product),
+        dataSource.getRepository(Category),
+        settings,
+        dataSource.getRepository(Color),
+      );
+    };
 
     EFFECTIVE_PRICE = dataSource
       .createQueryBuilder()
@@ -67,8 +70,11 @@ describe('BouquetsService — SQL de findAllPaginated', () => {
   // Requête des facettes de couleur (SQL brut englobant) et les lignes qu'elle renvoie
   let colorsQuery: { sql: string; parameters: unknown[] };
   let colorRows: { id: string; name: string; slug: string; hex: string; count: string }[];
+  let bandQuery: { sql: string; parameters: unknown[] };
+  let bandRow: Record<string, string> | undefined;
 
   beforeEach(() => {
+    newService();
     rows = { entities: [], raw: [] };
     storedSettings = [];
     countedOrders = 0;
@@ -78,6 +84,10 @@ describe('BouquetsService — SQL de findAllPaginated', () => {
       .spyOn(Repository.prototype, 'query')
       .mockImplementation((sql: string, parameters: unknown[] = []) => {
         const query = { sql: sql.replace(/\s+/g, ' '), parameters };
+        if (query.sql.includes('AS band0')) {
+          bandQuery = query;
+          return Promise.resolve(bandRow ? [bandRow] : []);
+        }
         if (query.sql.includes('JOIN bouquet_colors')) {
           colorsQuery = query;
           return Promise.resolve(colorRows);
@@ -141,7 +151,7 @@ describe('BouquetsService — SQL de findAllPaginated', () => {
     it('filtre minPrice et maxPrice sur le prix effectif, pas sur la colonne price', async () => {
       await service.findAllPaginated({ ...page, minPrice: 60, maxPrice: 100 });
 
-      expect(captured.sql).toContain(`AND ${EFFECTIVE_PRICE} >= $2 AND ${EFFECTIVE_PRICE} <= $3`);
+      expect(captured.sql).toContain(`(SELECT ${EFFECTIVE_PRICE} AS value OFFSET 0) AS effective WHERE effective.value >= $2 AND effective.value <= $3`);
       expect(captured.parameters).toEqual(['available', 60, 100]);
     });
 
@@ -152,7 +162,7 @@ describe('BouquetsService — SQL de findAllPaginated', () => {
       });
 
       expect(captured.sql).toContain(
-        `AND ((${EFFECTIVE_PRICE} <= $2) OR (${EFFECTIVE_PRICE} >= $3))`,
+        `(SELECT ${EFFECTIVE_PRICE} AS value OFFSET 0) AS effective WHERE ((effective.value <= $2) OR (effective.value >= $3))`,
       );
       expect(captured.parameters).toEqual(['available', 60, 100]);
     });
@@ -161,7 +171,7 @@ describe('BouquetsService — SQL de findAllPaginated', () => {
       await service.findAllPaginated({ ...page, priceRanges: [{ min: 60, max: 100 }] });
 
       expect(captured.sql).toContain(
-        `AND ((${EFFECTIVE_PRICE} >= $2 AND ${EFFECTIVE_PRICE} <= $3))`,
+        `(SELECT ${EFFECTIVE_PRICE} AS value OFFSET 0) AS effective WHERE ((effective.value >= $2 AND effective.value <= $3))`,
       );
     });
 
@@ -172,7 +182,7 @@ describe('BouquetsService — SQL de findAllPaginated', () => {
         priceRanges: [{ max: 60 }],
       });
 
-      expect(captured.sql).toContain(`AND ${EFFECTIVE_PRICE} >= $2 AND ((${EFFECTIVE_PRICE} <= $3))`);
+      expect(captured.sql).toContain(`(SELECT ${EFFECTIVE_PRICE} AS value OFFSET 0) AS effective WHERE effective.value >= $2 AND ((effective.value <= $3))`);
     });
 
     it('trie par prix effectif, les prix inconnus en dernier', async () => {
@@ -367,7 +377,6 @@ describe('BouquetsService — SQL de findAllPaginated', () => {
 
     it('getFacets lit les réglages une seule fois', async () => {
       jest.spyOn(SelectQueryBuilder.prototype, 'getRawMany').mockResolvedValue([]);
-      jest.spyOn(SelectQueryBuilder.prototype, 'getRawOne').mockResolvedValue({});
       findSettings.mockClear();
 
       await service.getFacets({});
@@ -454,9 +463,7 @@ describe('BouquetsService — SQL de findAllPaginated', () => {
 
   describe('facettes', () => {
     let categoryQuery: { sql: string; parameters: unknown[] };
-    let bandQuery: { sql: string; parameters: unknown[] };
     let categoryRows: Record<string, string>[];
-    let bandRow: Record<string, string> | undefined;
     let deliverableQuery: { sql: string; parameters: unknown[] };
 
     beforeEach(() => {
@@ -469,13 +476,6 @@ describe('BouquetsService — SQL de findAllPaginated', () => {
           const [sql, parameters] = this.getQueryAndParameters();
           categoryQuery = { sql: sql.replace(/\s+/g, ' '), parameters };
           return Promise.resolve(categoryRows);
-        });
-      jest
-        .spyOn(SelectQueryBuilder.prototype, 'getRawOne')
-        .mockImplementation(function (this: SelectQueryBuilder<Bouquet>) {
-          const [sql, parameters] = this.getQueryAndParameters();
-          bandQuery = { sql: sql.replace(/\s+/g, ' '), parameters };
-          return Promise.resolve(bandRow);
         });
     });
 
@@ -496,7 +496,7 @@ describe('BouquetsService — SQL de findAllPaginated', () => {
 
       expect(categoryQuery.sql).not.toContain('"category_id" IN');
       expect(categoryQuery.sql).toContain('ILIKE');
-      expect(categoryQuery.sql).toContain(`${EFFECTIVE_PRICE} <= $3`);
+      expect(categoryQuery.sql).toContain(`(SELECT ${EFFECTIVE_PRICE} AS value OFFSET 0) AS effective WHERE ((effective.value <= $3))`);
       expect(categoryQuery.parameters).toEqual(['available', '%rose%', 60]);
     });
 
@@ -511,21 +511,18 @@ describe('BouquetsService — SQL de findAllPaginated', () => {
 
       expect(bandQuery.sql).toContain('"bouquet"."category_id" IN (');
       expect(bandQuery.sql).toContain('ILIKE');
-      // Aucune borne ne vient du filtre : seules celles des trois tranches
-      expect(bandQuery.parameters).toEqual(
-        expect.arrayContaining([0, 59.99, 60, 99.99, 100, 'cat-1', '%rose%']),
-      );
-      expect(bandQuery.parameters).not.toContain(10);
-      expect(bandQuery.parameters).not.toContain(200);
+      // Aucune borne du filtre : celles des trois tranches sont écrites dans la requête
+      expect(bandQuery.parameters).toEqual(['available', '%rose%', 'cat-1']);
+      expect(bandQuery.sql).not.toContain('effective.value');
     });
 
-    it('compte chaque tranche avec un COUNT FILTER, en une seule requête', async () => {
+    it('compte chaque tranche avec un COUNT FILTER, en calculant le prix une seule fois', async () => {
       await service.getFacets({});
 
       expect(bandQuery.sql.match(/COUNT\(\*\) FILTER \(WHERE /g)).toHaveLength(3);
-      expect(bandQuery.sql).toContain(`(${EFFECTIVE_PRICE} >= $1 AND ${EFFECTIVE_PRICE} <= $2)`);
-      expect(bandQuery.sql).toContain(`(${EFFECTIVE_PRICE} >= $5)`);
-      expect(bandQuery.sql).toContain('AS "band2"');
+      expect(bandQuery.sql).toContain('(WHERE filtered.value >= 0 AND filtered.value <= 59.99) AS band0');
+      expect(bandQuery.sql).toContain('(WHERE filtered.value >= 100) AS band2');
+      expect(bandQuery.sql.split(EFFECTIVE_PRICE)).toHaveLength(2);
     });
 
     it('renvoie des compteurs numériques et 0 pour une tranche sans ligne', async () => {
@@ -624,6 +621,8 @@ describe('BouquetsService — SQL de findAllPaginated', () => {
       countedOrders = POPULARITY_MIN_ORDERS - 1;
       await expect(service.getFacets({})).resolves.toMatchObject({ popularEnabled: false });
 
+      // Le compte des commandes reste en cache quelques secondes : service neuf
+      newService();
       countedOrders = POPULARITY_MIN_ORDERS;
       await expect(service.getFacets({})).resolves.toMatchObject({ popularEnabled: true });
     });
