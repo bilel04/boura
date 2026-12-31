@@ -2,7 +2,7 @@ import { IsByteLength, IsString, Matches, MaxLength, MinLength } from 'class-val
 
 export class ChangePasswordDto {
   @IsString()
-  @MaxLength(200)
+  @MaxLength(1024)
   currentPassword!: string;
 
   @IsString()

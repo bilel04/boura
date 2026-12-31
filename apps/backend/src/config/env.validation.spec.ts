@@ -63,10 +63,12 @@ describe('Configuration en production', () => {
     expect(() => validateEnv({ NODE_ENV: 'development' })).not.toThrow();
   });
 
-  it('refuse un NODE_ENV mal écrit, ou absent sur Railway', () => {
+  it('refuse un NODE_ENV mal écrit, et sur Railway tout sauf production', () => {
     expect(() => validateEnv({ NODE_ENV: 'Production' })).toThrow('NODE_ENV');
     expect(() => validateEnv({ NODE_ENV: 'prod' })).toThrow('NODE_ENV');
-    expect(() => validateEnv({ RAILWAY_ENVIRONMENT_ID: 'x' })).toThrow('NODE_ENV');
+    for (const NODE_ENV of [undefined, '', 'development', 'test']) {
+      expect(() => validateEnv({ NODE_ENV, RAILWAY_ENVIRONMENT_ID: 'x' })).toThrow('NODE_ENV : production attendu');
+    }
     expect(() => validateEnv({})).not.toThrow();
   });
 });

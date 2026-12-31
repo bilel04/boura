@@ -220,6 +220,27 @@ const NEW_PASSWORD = 'Autre-Motdepasse-2!';
     expect((await call('GET', '/auth/me', me.cookie)).status).toBe(200);
   });
 
+  it('renomme un compte qui a un jumeau à la casse près, sans toucher son adresse', async () => {
+    const me = await account();
+    const old = await account('FLEURISTE');
+    const twin = await account('FLEURISTE');
+    await db.query(`UPDATE users SET email = 'Nour@boura.test' WHERE id = $1`, [old.id]);
+    await db.query(`UPDATE users SET email = 'nour@boura.test' WHERE id = $1`, [twin.id]);
+
+    const renamed = await call('PATCH', `/admin/users/${old.id}`, me.cookie, { email: 'Nour@boura.test', name: 'Nour' });
+    expect(renamed.status).toBe(200);
+    expect(renamed.body).toMatchObject({ name: 'Nour', email: 'Nour@boura.test' });
+    // Prendre l'adresse d'un autre reste refusé, quelle que soit la casse
+    expect((await call('PATCH', `/admin/users/${me.id}`, me.cookie, { email: 'NOUR@boura.test' })).status).toBe(409);
+  });
+
+  it('laisse se connecter un ancien mot de passe très long', async () => {
+    const me = await account();
+    const long = `Aa1!${'x'.repeat(300)}`;
+    await db.query(`UPDATE users SET email = 'long@boura.test', password_hash = $2 WHERE id = $1`, [me.id, await bcrypt.hash(long, 4)]);
+    expect((await signIn('long@boura.test', long)).status).toBe(200);
+  });
+
   it('refuse un nouveau mot de passe que bcrypt tronquerait', async () => {
     const me = await account();
     const long = `Aa1!${'é'.repeat(35)}`; // 39 caractères, 74 octets

@@ -6,6 +6,6 @@ export class LoginDto {
 
   @IsString()
   @IsNotEmpty({ message: 'Le mot de passe est requis' })
-  @MaxLength(200)
+  @MaxLength(1024)
   password!: string;
 }

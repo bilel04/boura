@@ -30,7 +30,7 @@ export class UpdateUserDto {
 
   /** Le mot de passe de l'admin connecté, redemandé pour donner ou changer un accès admin. */
   @IsString()
-  @MaxLength(200)
+  @MaxLength(1024)
   @IsOptional()
   currentPassword?: string;
 

@@ -847,7 +847,7 @@ postgres('Confirmation sur PostgreSQL', () => {
     const byToken = await queries.findByOrderNumberWithToken(order.orderNumber, order.verificationToken);
     const byEmail = await queries.checkByNumberAndEmail(order.orderNumber, order.customerEmail);
     expect(byToken).not.toBeNull();
-    expect(byEmail).toEqual({ orderNumber: order.orderNumber, status: OrderStatus.PREPARING, deliveryDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) });
+    expect(byEmail).toEqual({ orderNumber: order.orderNumber, status: OrderStatus.PREPARING, deliveryDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) as string });
     expect(byToken).not.toHaveProperty('statusHistory');
     expect(await db.manager.findOneByOrFail(Product, { id: product.id })).toMatchObject({ stockQuantity: 3 });
     expect(await db.manager.countBy(StockMovement, { productId: product.id })).toBe(1);

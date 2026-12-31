@@ -4748,7 +4748,7 @@
           },
           "password": {
             "type": "string",
-            "maxLength": 200
+            "maxLength": 1024
           }
         },
         "required": [
@@ -4890,7 +4890,7 @@
         "properties": {
           "currentPassword": {
             "type": "string",
-            "maxLength": 200
+            "maxLength": 1024
           },
           "newPassword": {
             "type": "string",
@@ -4924,7 +4924,7 @@
           },
           "currentPassword": {
             "type": "string",
-            "maxLength": 200
+            "maxLength": 1024
           },
           "name": {
             "type": "string",
@@ -5041,7 +5041,7 @@
           },
           "currentPassword": {
             "type": "string",
-            "maxLength": 200
+            "maxLength": 1024
           },
           "name": {
             "type": "string",
@@ -10002,7 +10002,7 @@
           },
           "currentPassword": {
             "type": "string",
-            "maxLength": 200
+            "maxLength": 1024
           }
         }
       },

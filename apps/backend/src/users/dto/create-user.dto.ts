@@ -30,7 +30,7 @@ export class CreateUserDto {
 
   /** Le mot de passe de l'admin connecté, exigé pour créer un autre admin. */
   @IsString()
-  @MaxLength(200)
+  @MaxLength(1024)
   @IsOptional()
   currentPassword?: string;
 

@@ -6,13 +6,13 @@ import {
   Logger,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, Raw, Repository } from 'typeorm';
+import { EntityManager, Repository } from 'typeorm';
 import * as bcryptjs from 'bcryptjs';
 import { SessionsService } from '../auth/sessions.service';
 import { ReauthService } from '../auth/reauth.service';
 import { EmailService } from '../email/email.service';
 import { accessOpen, Role, User } from './entities/user.entity';
-import { normalizeEmail } from './find-by-email';
+import { normalizeEmail, sameEmail } from './find-by-email';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 
@@ -140,6 +140,8 @@ export class UsersService {
     // Une autre écriture de la même adresse n'est pas un changement d'adresse
     const changesEmail = !!updateData.email && updateData.email !== normalizeEmail(user.email);
     if (changesEmail) await this.assertEmailFree(updateData.email!);
+    // Sinon l'écriture en base reste : un ancien jumeau à la casse près rendrait un doublon
+    else delete updateData.email;
     if ((updateUserDto.role ?? user.role) === Role.ADMIN) updateData.accessEndsOn = null;
 
     if (password) {
@@ -207,7 +209,7 @@ export class UsersService {
   }
 
   private async assertEmailFree(email: string): Promise<void> {
-    if (await this.usersRepository.existsBy({ email: Raw((column) => `LOWER(${column}) = :email`, { email }) })) {
+    if (await this.usersRepository.existsBy({ email: sameEmail(email) })) {
       throw new ConflictException('Un utilisateur avec cet email existe déjà');
     }
   }
