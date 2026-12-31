@@ -1,3 +1,4 @@
+import { cn } from '@/lib/utils';
 import { Check, Share2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
@@ -9,7 +10,7 @@ export function ShareButton({ getUrl, className }: { getUrl: () => string; class
 
   useEffect(() => {
     if (!copied) return;
-    const timer = setTimeout(() => setCopied(false), 3500);
+    const timer = setTimeout(() => setCopied(false), 2500);
     return () => clearTimeout(timer);
   }, [copied]);
 
@@ -35,10 +36,21 @@ export function ShareButton({ getUrl, className }: { getUrl: () => string; class
         type="button"
         onClick={share}
         aria-label="Partager cette sélection"
-        className="flex size-11 cursor-pointer items-center justify-center gap-2 rounded-full text-[15px] font-semibold text-brand-dark lg:h-12 lg:w-auto lg:border lg:border-brand-dark lg:bg-surface lg:px-5"
+        className={cn(
+          'flex size-11 cursor-pointer items-center justify-center gap-2 rounded-full text-[15px] font-semibold transition-colors lg:h-12 lg:w-36 lg:border lg:border-brand-dark',
+          copied ? 'bg-brand-dark text-white' : 'text-brand-dark lg:bg-surface',
+        )}
       >
-        <Share2 aria-hidden className="size-4.5" />
-        <span className="hidden lg:inline">Partager</span>
+        {copied ? (
+          // La coche arrive avec un léger rebond
+          <Check
+            aria-hidden
+            className="size-4.5 ease-[cubic-bezier(.34,1.56,.64,1)] motion-safe:transition-transform motion-safe:duration-300 motion-safe:starting:scale-0"
+          />
+        ) : (
+          <Share2 aria-hidden className="size-4.5" />
+        )}
+        <span className="hidden lg:inline">{copied ? 'Copié' : 'Partager'}</span>
       </button>
 
       <div role="status" className="pointer-events-none fixed inset-x-0 bottom-6 z-40 flex justify-center px-4">
