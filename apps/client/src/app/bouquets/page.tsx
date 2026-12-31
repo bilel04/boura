@@ -3,19 +3,18 @@ import { occasionHref } from "@/lib/occasions";
 import { pageMetadata } from "@/lib/seo";
 import type { Metadata } from "next";
 import { permanentRedirect } from "next/navigation";
-import { CataloguePage, first, pageNumber, priceParam } from "./catalogue-page";
+import { CataloguePage } from "./catalogue-page";
+import { first, KEEP_LIST, pageNumber, parseSelection, selectionQuery, withQuery } from "./catalogue-page-params";
 
 type Props = {
-  searchParams: Promise<Partial<Record<"search" | "category" | "page" | "prix", string | string[]>>>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
-// Une recherche ou une occasion n'a pas d'adresses numérotées
+// Une sélection filtrée n'a pas d'adresses numérotées
 async function readQuery(searchParams: Props["searchParams"]) {
   const query = await searchParams;
-  const search = first(query.search) ?? "";
-  const category = first(query.category);
-  const price = priceParam(query.prix);
-  return { search, category, price, page: search || category || price ? 1 : pageNumber(query.page) };
+  const selection = parseSelection((name) => first(query[name]));
+  return { selection, keepList: first(query[KEEP_LIST]) === "1", page: selectionQuery(selection) ? 1 : pageNumber(query.page) };
 }
 
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
@@ -29,13 +28,16 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
 }
 
 export default async function BouquetsPage({ searchParams }: Props) {
-  const { search, category: slug, price, page } = await readQuery(searchParams);
+  const { selection, keepList, page } = await readQuery(searchParams);
   const categories = await fetchCategories().catch(() => undefined);
-  const category = slug ? categories?.find((item) => item.slug === slug) : undefined;
-  // L'ancienne adresse d'une occasion mène à sa page
-  if (category && !search) permanentRedirect(occasionHref(category) + (price ? `?prix=${price}` : ""));
 
-  return (
-    <CataloguePage categories={categories} categoryId={category?.id} search={search} price={price} page={page} />
-  );
+  // L'ancienne adresse d'une occasion seule mène à sa page, avec les autres filtres
+  if (!keepList && !selection.search && selection.categories.length === 1) {
+    const occasion = categories?.find((item) => item.slug === selection.categories[0]);
+    if (occasion) {
+      permanentRedirect(withQuery(occasionHref(occasion), selectionQuery({ ...selection, categories: [] })));
+    }
+  }
+
+  return <CataloguePage categories={categories} selection={selection} page={page} />;
 }

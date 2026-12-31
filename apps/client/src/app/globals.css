@@ -187,3 +187,8 @@
 @utility px-page {
   padding-inline: clamp(1.25rem, 5vw, 4rem);
 }
+
+/* La forme des photos d'occasion : une arche, aux pieds arrondis. */
+@utility arch {
+  border-radius: 50% 50% 1rem 1rem / 40% 40% 1rem 1rem;
+}

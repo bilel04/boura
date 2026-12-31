@@ -52,6 +52,12 @@ export const BOUQUETS: Bouquet[] = [
   bouquet(4, "Eclat Royal", 120, false, "c2"),
 ];
 
+// Une liste de vingt bouquets, derrière la recherche « beaucoup » : elle dépasse
+// un lot sans rien changer aux autres tests.
+export const MANY: Bouquet[] = Array.from({ length: 20 }, (_, i) =>
+  bouquet(100 + i, `Gerbe ${String.fromCharCode(65 + i)}`, 61 + i, false, "c1"),
+);
+
 // The count and starting price come from BOUQUETS, as the backend derives them.
 function category(n: number, name: string, slug: string): CategoryListItem {
   const prices = BOUQUETS.filter((b) => b.categoryId === `c${n}`).map((b) => b.effectivePrice!);
@@ -221,10 +227,13 @@ export function readApi(url: URL, shopInfo = SHOP_INFO): { status: number; body:
     const deliverableOnly = query.get("deliverableToday") === "true";
     const colors = query.getAll("colors[]");
     const categories = query.getAll("categories[]");
-    const data = BOUQUETS.filter(
+    // `?page=2` sans aucun filtre n'existe qu'au-delà d'un lot
+    const beyond = Number(query.get("page")) > 1 && !deliverableOnly && !query.get("search") && !colors.length && !categories.length;
+    const source = query.get("search") === "beaucoup" ? MANY : beyond ? [...BOUQUETS, ...MANY] : BOUQUETS;
+    const data = source.filter(
       (b) =>
         (!deliverableOnly || b.deliverableToday) &&
-        (colors.length === 0 || hasColor(b, colors)) &&
+        (colors.length === 0 || MANY.includes(b) || hasColor(b, colors)) &&
         (categories.length === 0 || categories.includes(b.categoryId)),
     );
     const page = Number(query.get("page") ?? 1);
@@ -239,7 +248,7 @@ export function readApi(url: URL, shopInfo = SHOP_INFO): { status: number; body:
     const slug = path.split("/").pop();
     // Une panne de l'API, à distinguer d'un bouquet inconnu
     if (slug === "panne") return { status: 500, body: {} };
-    const found = BOUQUETS.find((b) => b.slug === slug);
+    const found = [...BOUQUETS, ...MANY].find((b) => b.slug === slug);
     if (!found) return notFound;
     // The page of one bouquet also carries its category and colours; the list does not
     return ok({

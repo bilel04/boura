@@ -17,8 +17,11 @@ export { bouquetKeys };
 /**
  * Hook pour récupérer tous les bouquets, à partir de `startPage` (adresse `?page=N`)
  */
-export function useBouquets(params: GetBouquetsParams, startPage = 1) {
+export function useBouquets(params: GetBouquetsParams, startPage = 1, enabled = true) {
   return useInfiniteQuery({
+    enabled,
+    // La liste survit à la lecture d'une fiche, même longue
+    gcTime: 30 * 60 * 1000,
     queryKey: bouquetKeys.list(params, startPage),
     queryFn: ({ pageParam }) =>
       bouquetsService.getBouquets({ ...params, page: pageParam as number }),
@@ -37,8 +40,9 @@ export function useBouquets(params: GetBouquetsParams, startPage = 1) {
  * Compteurs à côté des filtres. Les anciens compteurs restent affichés pendant
  * le rechargement, pour que la colonne de filtres ne clignote pas à chaque case.
  */
-export function useBouquetFacets(params: GetBouquetFacetsParams) {
+export function useBouquetFacets(params: GetBouquetFacetsParams, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: bouquetKeys.facets(params),
     queryFn: () => bouquetsService.getFacets(params),
     placeholderData: keepPreviousData,

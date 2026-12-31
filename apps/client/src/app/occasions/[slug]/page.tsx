@@ -1,4 +1,5 @@
-import { CataloguePage, pageNumber, priceParam } from "@/app/bouquets/catalogue-page";
+import { CataloguePage } from "@/app/bouquets/catalogue-page";
+import { first, pageNumber, parseSelection, selectionQuery } from "@/app/bouquets/catalogue-page-params";
 import { fetchCategories } from "@/lib/api/server";
 import { jsonLd } from "@/lib/json-ld";
 import { occasionHref, occasionTitle } from "@/lib/occasions";
@@ -10,7 +11,7 @@ import { cache } from "react";
 
 type Props = {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ page?: string | string[]; prix?: string | string[] }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
 // Une seule requête pour les métadonnées et pour la page. Une panne de l'API
@@ -19,11 +20,18 @@ const getCategories = cache(fetchCategories);
 const getOccasion = async (slug: string) =>
   (await getCategories()).find((category) => category.slug === slug);
 
+// Une sélection filtrée n'a pas d'adresses numérotées. L'occasion vient de
+// l'adresse de la page, pas d'un paramètre.
+function readQuery(query: Record<string, string | string[] | undefined>) {
+  const selection = { ...parseSelection((name) => first(query[name])), categories: [] };
+  return { selection, page: selectionQuery(selection) ? 1 : pageNumber(query.page) };
+}
+
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const occasion = await getOccasion((await params).slug);
   if (!occasion) return { title: "Occasion introuvable" };
 
-  const page = pageNumber((await searchParams).page);
+  const { page } = readQuery(await searchParams);
   const path = occasionHref(occasion);
   const title = occasionTitle(occasion.name);
   return {
@@ -44,8 +52,7 @@ export default async function OccasionPage({ params, searchParams }: Props) {
   const occasion = await getOccasion((await params).slug);
   if (!occasion) notFound();
 
-  const query = await searchParams;
-  const price = priceParam(query.prix);
+  const { selection, page } = readQuery(await searchParams);
 
   return (
     <>
@@ -61,8 +68,8 @@ export default async function OccasionPage({ params, searchParams }: Props) {
       <CataloguePage
         categories={await getCategories()}
         occasion={occasion}
-        page={price ? 1 : pageNumber(query.page)}
-        price={price}
+        selection={selection}
+        page={page}
       />
     </>
   );

@@ -33,7 +33,7 @@ export function ContactActions({
   return (
     <div className={cn("flex flex-col gap-3", className)}>
       <div id={buttonsId} className={cn("flex gap-3 sm:flex-row lg:flex-wrap", row ? "flex-row" : "flex-col")}>
-        <Button asChild className={cn("sm:flex-auto", row && "flex-1", onBrand && "bg-white text-brand-dark hover:bg-soft")}>
+        <Button asChild className={cn("sm:flex-auto", row && "flex-1 max-sm:px-4", onBrand && "bg-white text-brand-dark hover:bg-soft")}>
           <a href={whatsappHref(message, shop.phone)} target="_blank" rel="noopener noreferrer">
             <MessageCircle aria-hidden />
             {primaryLabel}
@@ -42,7 +42,7 @@ export function ContactActions({
         <Button
           asChild
           variant="secondary"
-          className={cn("sm:flex-auto", row && "flex-1", onBrand && "border-white text-white hover:bg-white hover:text-brand-dark")}
+          className={cn("sm:flex-auto", row && "flex-1 max-sm:px-4", onBrand && "border-white text-white hover:bg-white hover:text-brand-dark")}
         >
           <a href={phoneHref(shop.phone)}>
             <Phone aria-hidden />
