@@ -2,7 +2,7 @@ import Link from "next/link";
 
 export default function HomePage() {
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-[#277475] to-[#1d4f2f]">
+    <main className="min-h-screen flex items-center justify-center bg-gradient-to-br from-[#277475] to-[#1d4f2f]">
       <div className="text-center text-white">
         <h1 className="text-3xl sm:text-5xl font-heading font-bold mb-4">
           Boura Admin
@@ -15,6 +15,6 @@ export default function HomePage() {
           Accéder au Dashboard
         </Link>
       </div>
-    </div>
+    </main>
   );
 }

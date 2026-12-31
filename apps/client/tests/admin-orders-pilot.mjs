@@ -1878,6 +1878,13 @@ try {
   expect(passwordWrites).toBe(2);
   await authPage.close();
 
+  // L'accueil et la page introuvable gardent leur repère principal, connecté
+  for (const [path, title] of [["/", "Boura Admin"], ["/page-inconnue", "Page introuvable"]]) {
+    await page.goto(origin + path);
+    await expect(page.locator("main").getByRole("heading", { name: title })).toBeVisible();
+    await expect(page.locator("main")).toHaveCount(1);
+  }
+
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(origin + "/dashboard");
   const bell = page.getByRole("button", { name: /^Notifications/ });
