@@ -1,6 +1,6 @@
 # BOURA — UX-06.1 · Résultats de la stabilisation
 
-**Les neuf anomalies de code (1 à 4 et 6 à 10) sont corrigées et vérifiées. L'anomalie 5 (références visuelles) attend votre validation des captures candidates. La décision reste NO-GO** jusqu'à la contre-recette UX-06.2.
+**Les dix anomalies sont traitées : les neuf de code sont corrigées, et les références visuelles validées sont en place. La décision reste NO-GO** jusqu'à la contre-recette UX-06.2.
 
 | | |
 |---|---|
@@ -17,7 +17,7 @@
 | 2 | P2 | **Corrigée, validée** | « Une erreur interne est survenue » → message métier, 503, `ORDERING_DISABLED` |
 | 3 | P2 | **Corrigée, validée** | Prix 0 listé sous « Moins de 60 DT » → exclu des tranches et de leurs compteurs |
 | 4 | P2 | **Corrigée, validée** | Lien sans nom sous 640 px → « Contact » |
-| 5 | P2 | **En attente de validation** | Suites par mode et captures candidates prêtes ; aucune référence remplacée |
+| 5 | P2 | **Corrigée, validée** | Références obsolètes → 73 références des trois modes, produites par la CI |
 | 6 | P3 | **Corrigée, validée** | « J-10 » à 3,8:1 → 4,9:1 |
 | 7 | P3 | **Corrigée, validée** | Liens repérés par la seule couleur → soulignés |
 | 8 | P3 | **Corrigée, validée** | Deux `<main>` imbriqués → un seul par écran, accueil et 404 de l'admin compris |
@@ -76,9 +76,9 @@
 
 | Commande | Mode | Références |
 |---|---|---|
-| `test:visual:open` | commande ouverte | `e2e/__screenshots__/open/` (anciennes références, déplacées sans modification) |
-| `test:visual:closed` | vitrine | aucune pour l'instant |
-| `test:visual:coming-soon` | pré-lancement | aucune pour l'instant |
+| `test:visual:open` | commande ouverte | `e2e/__screenshots__/open/`  |
+| `test:visual:closed` | vitrine | `e2e/__screenshots__/closed/` |
+| `test:visual:coming-soon` | pré-lancement | `e2e/__screenshots__/coming-soon/` |
 | `test:visual` | les trois à la suite | |
 | `test:visual:candidates` | les trois, dans `e2e/.candidates` | références intactes |
 
@@ -91,9 +91,9 @@
 
 | Vérification | Résultat |
 |---|---|
-| Captures candidates | vitrine 28, commande ouverte 37, pré-lancement 2 |
-| Reproductibilité locale | trois comparaisons successives sans un seul écart |
-| Comparaison aux références | **en échec tant que vous n'avez pas validé** : en commande ouverte, les références sont antérieures aux refontes ; les deux autres modes n'en ont pas |
+| Références validées | vitrine 28, commande ouverte 37, pré-lancement 2 |
+| Reproductibilité en CI | deux passages identiques à l'octet près |
+| Comparaison aux références | exécutée par `visual.yml` à chaque mise à jour de la PR |
 
 ### Poste et CI
 
@@ -113,7 +113,7 @@ Une première comparaison (Ubuntu 24.04) a donné les mêmes dimensions partout,
 4. `visual-references.yml` refait alors les captures, **exige exactement ces empreintes**, puis commite les références. Au moindre écart, il s'arrête sans rien remplacer.
 5. Ensuite, `visual.yml` compare chaque PR à ces références.
 
-Aucune référence n'est remplacée tant que ce fichier n'existe pas.
+**Fait :** vous avez validé les captures ; la CI a commité les 73 références (`53635be`), identiques aux empreintes validées. Elles viennent de la CI : un écart sur un autre poste n'est qu'indicatif.
 
 **Incident signalé :** à la suite de votre premier « Je valide », la CI avait commité 73 références (`b21d0be`). Votre message suivant demandant de ne pas les remplacer, je l'ai annulé (`dce959f`) : les références sont celles d'avant.
 
@@ -161,7 +161,6 @@ Les tests ignorés par ces suites sont ceux de l'autre mode de commande.
 
 ## 5. Ce qui reste
 
-1. **Votre validation visuelle** des captures de la CI.
-2. **Les quatre informations** des CGV.
-3. **T05 :** validation par la boutique. **T02 :** appareils réels. **Hébergement :** Netlify, Railway, Supabase, e-mails.
-4. UX-06.2 n'est pas lancée.
+1. **Les quatre informations** des CGV.
+2. **T05 :** validation par la boutique. **T02 :** appareils réels. **Hébergement :** Netlify, Railway, Supabase, e-mails.
+3. UX-06.2 n'est pas lancée.
