@@ -53,3 +53,11 @@ export function bouquetMessage(
 /** Après une panne du formulaire : jamais l'e-mail ni le téléphone saisis. */
 export const fallbackMessage = (subject: string, message: string) =>
   ["Bonjour Boura,", subject.trim(), message.trim()].filter(Boolean).join("\n");
+
+/** La fiche d'un bouquet retiré : la boutique reçoit l'adresse ouverte. */
+export const retiredBouquetMessage = (url: string) =>
+  `Bonjour Boura, le bouquet de ce lien n'est plus proposé. Avez-vous un bouquet similaire ?\n${url}`;
+
+/** La fiche d'un bouquet en panne. */
+export const brokenBouquetMessage = (url: string) =>
+  `Bonjour Boura, ce bouquet ne s'affiche pas sur le site. Pouvez-vous m'aider ?\n${url}`;

@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { X, ShieldCheck, BarChart2, Megaphone } from "lucide-react";
 import Link from "next/link";
+import { Dialog } from "radix-ui";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useCookieConsent } from "@/stores/cookie-consent-store";
@@ -24,17 +25,23 @@ function Toggle({ enabled, disabled = false, onChange, id }: ToggleProps) {
       disabled={disabled}
       onClick={() => onChange(!enabled)}
       className={cn(
-        "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2",
-        enabled ? "bg-brand" : "bg-gray-300",
+        "group flex h-11 w-12 shrink-0 items-center justify-end outline-none",
         disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer",
       )}
     >
       <span
         className={cn(
-          "inline-block size-4 rounded-full bg-white shadow transition-transform duration-200 motion-reduce:transition-none",
-          enabled ? "translate-x-6" : "translate-x-1",
+          "relative inline-flex h-6 w-11 items-center rounded-full border-2 transition-colors duration-200 group-focus-visible:ring-2 group-focus-visible:ring-brand group-focus-visible:ring-offset-2 motion-reduce:transition-none",
+          enabled ? "border-brand bg-brand" : "border-field bg-surface",
         )}
-      />
+      >
+        <span
+          className={cn(
+            "inline-block size-4 rounded-full shadow transition-transform duration-200 motion-reduce:transition-none",
+            enabled ? "translate-x-5.5 bg-white" : "translate-x-0.5 bg-subtle",
+          )}
+        />
+      </span>
     </button>
   );
 }
@@ -68,73 +75,57 @@ const CATEGORIES = [
 
 export function CookiePreferencesModal() {
   const { preferencesOpen, closePreferences } = useCookieConsent();
+  // Là où le clavier se trouvait, pour l'y remettre à la fermeture
+  const previous = useRef<HTMLElement>(null);
 
-  // Close on Escape
-  useEffect(() => {
-    if (!preferencesOpen) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && closePreferences();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [preferencesOpen, closePreferences]);
-
-  if (!preferencesOpen) return null;
-
-  return <PreferencesPanel />;
+  return (
+    <Dialog.Root open={preferencesOpen} onOpenChange={(open) => !open && closePreferences()}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-60 animate-fade-in bg-foreground/50 backdrop-blur-sm motion-reduce:animate-none" />
+        {/* Fenêtre basse (zoom à 200 %) : tout défile, titre et boutons compris */}
+        <Dialog.Content
+          aria-describedby={undefined}
+          onOpenAutoFocus={() => {
+            previous.current = document.activeElement as HTMLElement | null;
+          }}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            previous.current?.focus();
+          }}
+          className="fixed inset-0 z-60 m-auto flex h-fit max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg animate-fade-in-scale flex-col overflow-hidden rounded-2xl bg-surface shadow-2xl outline-none motion-reduce:animate-none [@media(max-height:559px)]:overflow-y-auto"
+        >
+          <PreferencesPanel />
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
 }
 
 // Mounted only while the modal is open, so the draft starts from the saved preferences
 function PreferencesPanel() {
-  const { preferences, closePreferences, savePreferences, acceptAll } =
+  const { preferences, closePreferences, savePreferences, acceptAll, rejectAll } =
     useCookieConsent();
-  const panelRef = useRef<HTMLDivElement>(null);
 
   const [draft, setDraft] = useState({
     analytics: preferences.analytics,
     marketing: preferences.marketing,
   });
 
-  // Keyboard users land in the dialog, and go back where they were when it closes
-  useEffect(() => {
-    const previous = document.activeElement as HTMLElement | null;
-    panelRef.current?.focus();
-    return () => previous?.focus?.();
-  }, []);
-
   return (
-    <div
-      className="fixed inset-0 z-60 flex items-center justify-center p-4"
-      aria-modal="true"
-      role="dialog"
-      aria-labelledby="cookie-preferences-title"
-    >
-      <div
-        className="absolute inset-0 animate-fade-in bg-foreground/50 backdrop-blur-sm motion-reduce:animate-none"
-        onClick={closePreferences}
-      />
-
-      <div
-        ref={panelRef}
-        tabIndex={-1}
-        className="relative w-full max-w-lg animate-fade-in-scale overflow-hidden rounded-2xl bg-surface shadow-2xl outline-none motion-reduce:animate-none"
-      >
-        <div className="flex items-center justify-between bg-brand-gradient px-6 py-5">
-          <h2
-            id="cookie-preferences-title"
-            className="font-heading text-xl font-semibold text-white"
-          >
+    <>
+        <div className="flex shrink-0 items-center justify-between bg-brand-gradient px-6 py-4">
+          <Dialog.Title className="font-heading text-xl font-semibold text-white">
             Préférences cookies
-          </h2>
-          <button
-            type="button"
-            onClick={closePreferences}
-            className="cursor-pointer rounded-full p-1.5 text-white/80 outline-none transition-colors hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white"
+          </Dialog.Title>
+          <Dialog.Close
+            className="flex size-11 cursor-pointer items-center justify-center rounded-full text-white outline-none transition-colors hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white"
             aria-label="Fermer"
           >
-            <X className="size-5" />
-          </button>
+            <X aria-hidden className="size-5" />
+          </Dialog.Close>
         </div>
 
-        <div className="max-h-[60vh] space-y-4 overflow-y-auto px-6 py-5">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-5 [@media(max-height:559px)]:flex-none [@media(max-height:559px)]:overflow-visible">
           <p className="text-sm text-muted-foreground">
             Choisissez les cookies que vous autorisez. Consultez notre{" "}
             <Link
@@ -159,10 +150,10 @@ function PreferencesPanel() {
                   <Icon aria-hidden className="size-4" />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <div className="mb-1 flex items-center justify-between gap-3">
+                  <div className="flex items-center justify-between gap-3">
                     <label
                       htmlFor={`toggle-${key}`}
-                      className="cursor-pointer text-sm font-semibold text-foreground"
+                      className="flex min-h-11 flex-1 cursor-pointer items-center text-sm font-semibold text-foreground"
                     >
                       {label}
                     </label>
@@ -190,20 +181,19 @@ function PreferencesPanel() {
           })}
         </div>
 
-        <div className="flex flex-col gap-2 border-t border-border px-6 py-4 sm:flex-row">
-          <Button
-            variant="secondary"
-            size="sm"
-            className="flex-1"
-            onClick={() => savePreferences(draft)}
-          >
+        <div className="flex shrink-0 flex-col gap-2 border-t border-border px-6 py-4">
+          <div className="grid grid-cols-2 gap-2">
+            <Button variant="secondary" size="sm" className="min-h-11" onClick={rejectAll}>
+              Tout refuser
+            </Button>
+            <Button variant="secondary" size="sm" className="min-h-11" onClick={acceptAll}>
+              Tout accepter
+            </Button>
+          </div>
+          <Button size="sm" className="min-h-11" onClick={() => savePreferences(draft)}>
             Enregistrer mes choix
           </Button>
-          <Button size="sm" className="flex-1" onClick={acceptAll}>
-            Tout accepter
-          </Button>
         </div>
-      </div>
-    </div>
+    </>
   );
 }

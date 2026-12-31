@@ -1,4 +1,9 @@
 import Link from "next/link";
+import { Cookie, Download } from "lucide-react";
+import { CookieChoices } from "@/components/cookies/cookie-choices";
+import { keepEmail } from "@/lib/keep-email";
+import { LegalPage, LegalSection } from "@/components/ui/legal-page";
+import { ShopContact } from "@/components/ui/shop-contact";
 import { pageMetadata } from "@/lib/seo";
 import { DataExportForm } from "./data-export-form";
 
@@ -24,58 +29,27 @@ const sections = [
   { id: "contact", title: "10. Contact" },
 ];
 
+const PURPOSES = [
+  ["Traitement et préparation de votre commande", "Exécution du contrat (Art. 6(1)(b) RGPD)"],
+  ["Envoi des messages de suivi (e-mail ou WhatsApp)", "Exécution du contrat (Art. 6(1)(b) RGPD)"],
+  ["Contact en cas de problème lié à la commande", "Intérêt légitime (Art. 6(1)(f) RGPD)"],
+  ["Organisation de la livraison", "Exécution du contrat (Art. 6(1)(b) RGPD)"],
+];
+
 export default function PolitiqueConfidentialitePage() {
   return (
-    <div className="min-h-screen bg-linear-to-b from-gray-50 to-white">
-      {/* Hero */}
-      <div
-        className="px-page py-14 text-center bg-brand-gradient"
-      >
-        <p className="text-white/70 text-sm mb-3">
-          Dernière mise à jour : {LAST_UPDATED}
-        </p>
-        <h1
-          className="text-4xl md:text-5xl font-bold text-white font-heading"
-        >
-          Politique de confidentialité
-        </h1>
-        <p className="mt-4 text-white/80 max-w-2xl mx-auto text-lg">
-          Nous nous engageons à protéger vos données personnelles avec
-          transparence et responsabilité.
-        </p>
-      </div>
-
-      <div className="container mx-auto px-4 py-12 max-w-5xl">
-        <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
-          {/* Table des matières */}
-          <aside className="lg:col-span-1">
-            <div className="bg-white rounded-xl shadow-md p-6 sticky top-28">
-              <h2
-                className="text-sm font-bold uppercase tracking-wider mb-4 text-brand"
-              >
-                Sommaire
-              </h2>
-              <nav className="space-y-2">
-                {sections.map((s) => (
-                  <a
-                    key={s.id}
-                    href={`#${s.id}`}
-                    className="block text-sm text-gray-600 hover:text-brand transition-colors py-0.5"
-                  >
-                    {s.title}
-                  </a>
-                ))}
-              </nav>
-            </div>
-          </aside>
-
-          {/* Contenu */}
-          <main className="lg:col-span-3 space-y-10">
+    <LegalPage
+      title="Politique de confidentialité"
+      eyebrow={`Dernière mise à jour : ${LAST_UPDATED}`}
+      lead="Nous nous engageons à protéger vos données personnelles avec transparence et responsabilité."
+      toc={sections}
+      shortcuts={[
+        { id: "export", icon: <Download aria-hidden className="size-5" />, title: "Mes données", text: "Recevoir une copie" },
+        { action: "cookies", icon: <Cookie aria-hidden className="size-5" />, title: "Mes cookies", text: "Gérer mes choix" },
+      ]}
+    >
             {/* Section 1 */}
-            <section id="responsable" className="bg-white rounded-xl shadow-md p-8 scroll-mt-28">
-              <h2 className="text-xl font-bold text-gray-900 mb-4 font-heading">
-                1. Responsable du traitement
-              </h2>
+            <LegalSection id="responsable" title="1. Responsable du traitement">
               <p className="text-gray-700 leading-relaxed">
                 Le responsable du traitement de vos données personnelles est :
               </p>
@@ -84,24 +58,17 @@ export default function PolitiqueConfidentialitePage() {
                 <li><span className="font-medium">Adresse :</span> Midoun Center, Midoun, Djerba, Tunisie</li>
                 <li>
                   <span className="font-medium">Email :</span>{" "}
-                  <a href="mailto:contact@boura.tn" className="text-brand hover:underline">
-                    contact@boura.tn
-                  </a>
+                  <ShopContact type="email" />
                 </li>
                 <li>
                   <span className="font-medium">Téléphone :</span>{" "}
-                  <a href="tel:+21627273760" className="text-brand hover:underline">
-                    +216 27 273 760
-                  </a>
+                  <ShopContact type="phone" />
                 </li>
               </ul>
-            </section>
+            </LegalSection>
 
             {/* Section 2 */}
-            <section id="donnees" className="bg-white rounded-xl shadow-md p-8 scroll-mt-28">
-              <h2 className="text-xl font-bold text-gray-900 mb-4 font-heading">
-                2. Données collectées
-              </h2>
+            <LegalSection id="donnees" title="2. Données collectées">
               <p className="text-gray-700 leading-relaxed mb-4">
                 Nous collectons uniquement les données nécessaires au traitement de vos commandes :
               </p>
@@ -120,7 +87,7 @@ export default function PolitiqueConfidentialitePage() {
                   <li key={champ} className="flex items-start gap-2">
                     <span className="mt-1.5 w-2 h-2 rounded-full bg-brand shrink-0" />
                     <span>
-                      <span className="font-medium">{champ}</span> — {raison}.
+                      <span className="font-medium">{keepEmail(champ)}</span> — {keepEmail(raison)}.
                     </span>
                   </li>
                 ))}
@@ -128,43 +95,40 @@ export default function PolitiqueConfidentialitePage() {
               <p className="mt-4 text-gray-600 text-sm">
                 Nous ne collectons aucune donnée de carte bancaire. Les règlements s&rsquo;effectuent à la livraison (espèces), en boutique, par virement bancaire ou par mandat ; aucun numéro de carte n&rsquo;est saisi ni stocké sur ce site.
               </p>
-            </section>
+            </LegalSection>
 
             {/* Section 3 */}
-            <section id="finalites" className="bg-white rounded-xl shadow-md p-8 scroll-mt-28">
-              <h2 className="text-xl font-bold text-gray-900 mb-4 font-heading">
-                3. Finalités et base légale
-              </h2>
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm text-gray-700 border-collapse">
-                  <thead>
-                    <tr className="border-b border-gray-200">
-                      <th className="text-left py-3 pr-4 font-semibold text-gray-900">Finalité</th>
-                      <th className="text-left py-3 font-semibold text-gray-900">Base légale</th>
+            <LegalSection id="finalites" title="3. Finalités et base légale">
+              <dl className="divide-y divide-border text-sm sm:hidden">
+                {PURPOSES.map(([finalite, base]) => (
+                  <div key={finalite} className="space-y-1 py-3">
+                    <dt className="text-subtle">Finalité</dt>
+                    <dd className="font-medium">{keepEmail(finalite)}</dd>
+                    <dt className="pt-1 text-subtle">Base légale</dt>
+                    <dd className="font-medium text-brand">{base}</dd>
+                  </div>
+                ))}
+              </dl>
+              <table className="hidden w-full border-collapse text-sm text-gray-700 sm:table">
+                <thead>
+                  <tr className="border-b border-gray-200">
+                    <th className="py-3 pr-4 text-left font-semibold text-gray-900">Finalité</th>
+                    <th className="py-3 text-left font-semibold text-gray-900">Base légale</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {PURPOSES.map(([finalite, base]) => (
+                    <tr key={finalite}>
+                      <td className="py-3 pr-4">{keepEmail(finalite)}</td>
+                      <td className="py-3 font-medium text-brand">{base}</td>
                     </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-100">
-                    {[
-                      ["Traitement et préparation de votre commande", "Exécution du contrat (Art. 6(1)(b) RGPD)"],
-                      ["Envoi des messages de suivi (e-mail ou WhatsApp)", "Exécution du contrat (Art. 6(1)(b) RGPD)"],
-                      ["Contact en cas de problème lié à la commande", "Intérêt légitime (Art. 6(1)(f) RGPD)"],
-                      ["Organisation de la livraison", "Exécution du contrat (Art. 6(1)(b) RGPD)"],
-                    ].map(([finalite, base]) => (
-                      <tr key={finalite}>
-                        <td className="py-3 pr-4">{finalite}</td>
-                        <td className="py-3 text-brand font-medium">{base}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </section>
+                  ))}
+                </tbody>
+              </table>
+            </LegalSection>
 
             {/* Section 4 */}
-            <section id="destinataires" className="bg-white rounded-xl shadow-md p-8 scroll-mt-28">
-              <h2 className="text-xl font-bold text-gray-900 mb-4 font-heading">
-                4. Destinataires
-              </h2>
+            <LegalSection id="destinataires" title="4. Destinataires">
               <p className="text-gray-700 leading-relaxed">
                 Vos données sont accessibles à notre équipe pour le traitement des commandes. Le livreur, qui peut être extérieur à la boutique, reçoit le nom, le téléphone et l’adresse nécessaires à la livraison. Nous ne vendons, ne louons et ne partageons jamais vos données personnelles avec des tiers à des fins commerciales.
               </p>
@@ -178,37 +142,31 @@ export default function PolitiqueConfidentialitePage() {
                 </li>
                 <li className="flex items-start gap-2">
                   <span className="mt-1.5 w-2 h-2 rounded-full bg-brand shrink-0" />
-                  <span><span className="font-medium">Service d&rsquo;envoi d&rsquo;e-mails (Resend)</span> — acheminement des e-mails de commande.</span>
+                  <span><span className="font-medium">Service d&rsquo;envoi d&rsquo;<span className="whitespace-nowrap">e-mails</span> (Resend)</span> — acheminement des <span className="whitespace-nowrap">e-mails</span> de commande.</span>
                 </li>
                 <li className="flex items-start gap-2">
                   <span className="mt-1.5 w-2 h-2 rounded-full bg-brand shrink-0" />
-                  <span><span className="font-medium">WhatsApp</span> — si vous n’avez pas laissé d’e-mail, la boutique peut vous y écrire au sujet de votre commande.</span>
+                  <span><span className="font-medium">WhatsApp</span> — si vous n’avez pas laissé d’<span className="whitespace-nowrap">e-mail</span>, la boutique peut vous y écrire au sujet de votre commande.</span>
                 </li>
                 <li className="flex items-start gap-2">
                   <span className="mt-1.5 w-2 h-2 rounded-full bg-brand shrink-0" />
                   <span><span className="font-medium">Google</span> — affichage de la carte de la boutique, à votre demande, et mesure d&rsquo;audience si vous l&rsquo;acceptez. Google traite ces données sous sa propre responsabilité.</span>
                 </li>
               </ul>
-            </section>
+            </LegalSection>
 
             {/* Section 5 */}
-            <section id="conservation" className="bg-white rounded-xl shadow-md p-8 scroll-mt-28">
-              <h2 className="text-xl font-bold text-gray-900 mb-4 font-heading">
-                5. Durée de conservation
-              </h2>
+            <LegalSection id="conservation" title="5. Durée de conservation">
               <p className="text-gray-700 leading-relaxed">
                 Vos données personnelles liées aux commandes sont conservées pendant <span className="font-semibold">3 ans</span> à compter de la date de votre dernière commande, conformément aux obligations légales comptables et commerciales.
               </p>
               <p className="mt-3 text-gray-700 leading-relaxed">
                 Au-delà de cette période, vos données sont anonymisées ou supprimées de manière sécurisée. Certaines données sont effacées bien plus tôt, 90 jours après la fin de la commande : pour un cadeau, le nom, le téléphone et l’adresse de la personne qui reçoit et le mot sur la carte ; pour toute commande, le nom de la personne qui a réceptionné le bouquet, l’expéditeur et la référence d’un mandat, et le motif d’annulation. Lorsqu’une commande est remboursée, le motif inscrit sur le remboursement est conservé avec les pièces de caisse.
               </p>
-            </section>
+            </LegalSection>
 
             {/* Section 6 — Sécurité */}
-            <section id="securite" className="bg-white rounded-xl shadow-md p-8 scroll-mt-28">
-              <h2 className="text-xl font-bold text-gray-900 mb-4 font-heading">
-                6. Sécurité
-              </h2>
+            <LegalSection id="securite" title="6. Sécurité">
               <p className="text-gray-700 leading-relaxed">
                 Nous mettons en œuvre des mesures techniques et organisationnelles appropriées pour protéger vos données contre la perte, l&rsquo;accès non autorisé, la divulgation ou l&rsquo;altération :
               </p>
@@ -225,13 +183,10 @@ export default function PolitiqueConfidentialitePage() {
                   </li>
                 ))}
               </ul>
-            </section>
+            </LegalSection>
 
             {/* Section 7 */}
-            <section id="cookies" className="bg-white rounded-xl shadow-md p-8 scroll-mt-28">
-              <h2 className="text-xl font-bold text-gray-900 mb-4 font-heading">
-                7. Cookies et contenus de tiers
-              </h2>
+            <LegalSection id="cookies" title="7. Cookies et contenus de tiers">
               <p className="text-gray-700 leading-relaxed">
                 Notre site utilise des cookies et un stockage local <span className="font-semibold">strictement nécessaires</span> à son fonctionnement :
               </p>
@@ -255,13 +210,11 @@ export default function PolitiqueConfidentialitePage() {
               <p className="mt-4 text-gray-600 text-sm">
                 Nous n&rsquo;utilisons aucun cookie publicitaire. Le consentement n&rsquo;est pas requis pour les cookies strictement nécessaires.
               </p>
-            </section>
+              <CookieChoices />
+            </LegalSection>
 
             {/* Section 8 */}
-            <section id="droits" className="bg-white rounded-xl shadow-md p-8 scroll-mt-28">
-              <h2 className="text-xl font-bold text-gray-900 mb-4 font-heading">
-                8. Vos droits
-              </h2>
+            <LegalSection id="droits" title="8. Vos droits">
               <p className="text-gray-700 leading-relaxed mb-4">
                 Conformément à la <span className="font-medium">loi organique n° 2004-63 du 27 juillet 2004</span>, vous disposez des droits suivants sur vos données personnelles :
               </p>
@@ -285,46 +238,34 @@ export default function PolitiqueConfidentialitePage() {
               </div>
               <p className="mt-5 text-gray-700">
                 Pour exercer ces droits, contactez-nous à{" "}
-                <a href="mailto:contact@boura.tn" className="text-brand hover:underline font-medium">
-                  contact@boura.tn
-                </a>
+                <ShopContact type="email" className="font-medium" />
                 {". En cas de difficulté, vous pouvez saisir l'"}
                 <span className="font-medium">Instance Nationale de Protection des Données à Caractère Personnel (INPDP)</span>
                 {"."}
               </p>
-            </section>
+            </LegalSection>
 
             {/* Section 9 — Export */}
-            <section id="export" className="bg-white rounded-xl shadow-md p-8 scroll-mt-28">
-              <h2 className="text-xl font-bold text-gray-900 mb-2 font-heading">
-                9. Télécharger mes données
-              </h2>
+            <LegalSection id="export" title="9. Télécharger mes données">
               <p className="text-gray-700 leading-relaxed mb-6">
-                Exercez votre droit à la portabilité directement ici. Saisissez l&rsquo;adresse e-mail utilisée lors de vos commandes : nous vous y enverrons un lien sécurisé, valable 30 minutes, pour télécharger un fichier JSON contenant toutes vos données.
+                Exercez votre droit à la portabilité directement ici. Saisissez l&rsquo;adresse <span className="whitespace-nowrap">e-mail</span> utilisée lors de vos commandes : nous vous y enverrons un lien sécurisé, valable 30 minutes, pour télécharger un fichier JSON contenant toutes vos données.
               </p>
               <DataExportForm />
-            </section>
+            </LegalSection>
 
             {/* Section 10 */}
-            <section id="contact" className="bg-white rounded-xl shadow-md p-8 scroll-mt-28">
-              <h2 className="text-xl font-bold text-gray-900 mb-4 font-heading">
-                10. Contact
-              </h2>
+            <LegalSection id="contact" title="10. Contact">
               <p className="text-gray-700 leading-relaxed">
                 Pour toute question relative à cette politique ou à vos données personnelles, contactez-nous :
               </p>
               <ul className="mt-3 space-y-2 text-gray-700">
                 <li>
-                  <span className="font-medium">Par e-mail :</span>{" "}
-                  <a href="mailto:contact@boura.tn" className="text-brand hover:underline">
-                    contact@boura.tn
-                  </a>
+                  <span className="font-medium">Par <span className="whitespace-nowrap">e-mail</span> :</span>{" "}
+                  <ShopContact type="email" />
                 </li>
                 <li>
                   <span className="font-medium">Par téléphone :</span>{" "}
-                  <a href="tel:+21627273760" className="text-brand hover:underline">
-                    +216 27 273 760
-                  </a>
+                  <ShopContact type="phone" />
                 </li>
               </ul>
               <div className="mt-6 pt-6 border-t border-gray-100">
@@ -335,7 +276,7 @@ export default function PolitiqueConfidentialitePage() {
                   Dernière mise à jour : {LAST_UPDATED}
                 </p>
               </div>
-            </section>
+            </LegalSection>
 
             {/* Retour */}
             <div className="text-center pb-4">
@@ -346,9 +287,6 @@ export default function PolitiqueConfidentialitePage() {
                 ← Retour à l&rsquo;accueil
               </Link>
             </div>
-          </main>
-        </div>
-      </div>
-    </div>
+    </LegalPage>
   );
 }

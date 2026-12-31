@@ -2,14 +2,33 @@
 
 import Link from "next/link";
 import { Cookie } from "lucide-react";
+import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { useCookieConsent } from "@/stores/cookie-consent-store";
 
 export function CookieBanner() {
   const { acceptAll, rejectAll, openPreferences } = useCookieConsent();
 
+  const banner = useRef<HTMLDivElement>(null);
+
+  // Un élément au focus ne reste pas caché sous le bandeau
+  useEffect(() => {
+    const element = banner.current;
+    if (!element) return;
+    const root = document.documentElement;
+    const observer = new ResizeObserver(() => {
+      root.style.scrollPaddingBottom = `${element.offsetHeight}px`;
+    });
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+      root.style.scrollPaddingBottom = "";
+    };
+  }, []);
+
   return (
     <div
+      ref={banner}
       role="dialog"
       aria-label="Gestion des cookies"
       className="fixed inset-x-0 bottom-0 z-50 p-4 animate-slide-up motion-reduce:animate-none md:p-6"
@@ -35,16 +54,23 @@ export function CookieBanner() {
           </div>
         </div>
 
-        <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
-          <Button variant="secondary" size="sm" onClick={rejectAll}>
-            Tout refuser
-          </Button>
-          <Button variant="ghost" size="sm" onClick={openPreferences}>
+        {/* Refuser et accepter : même bouton, même taille, même ligne */}
+        <div className="flex shrink-0 flex-col items-center gap-1">
+          <div className="grid w-full grid-cols-2 gap-2">
+            <Button size="sm" className="min-h-11" onClick={rejectAll}>
+              Tout refuser
+            </Button>
+            <Button size="sm" className="min-h-11" onClick={acceptAll}>
+              Tout accepter
+            </Button>
+          </div>
+          <button
+            type="button"
+            onClick={openPreferences}
+            className="min-h-11 cursor-pointer rounded-full px-3 text-sm font-medium text-brand-dark underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-brand"
+          >
             Personnaliser
-          </Button>
-          <Button size="sm" onClick={acceptAll}>
-            Tout accepter
-          </Button>
+          </button>
         </div>
       </div>
     </div>

@@ -8,15 +8,17 @@ import { ORDERING_ENABLED } from "@/lib/features";
 import { useShopInfo } from "@/hooks/use-shop-info";
 import { phoneHref } from "@/lib/site";
 import { cn } from "@/lib/utils";
+import { useMobileSearch } from "./header-search";
 import { HeaderCart } from "./header-cart";
 import { HeaderNav } from "./header-nav";
 import { OpeningBar, type OpeningBarData } from "./opening-bar";
 
 const ACTION =
-  "relative flex flex-col items-center gap-0.5 rounded-lg px-2.5 py-1.5 text-xs text-foreground transition-colors hover:bg-soft [&_svg]:size-[21px] [&_svg]:text-brand-dark";
+  "relative flex min-h-11 min-w-11 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-lg px-2.5 py-1.5 text-xs text-foreground transition-colors hover:bg-soft [&_svg]:size-[21px] [&_svg]:text-brand-dark";
 
 export function Header({ opening }: { opening: OpeningBarData }) {
   const shop = useShopInfo();
+  const search = useMobileSearch(cn(ACTION, "md:hidden"));
   return (
     <header>
       <div className="flex flex-wrap justify-center gap-x-7 gap-y-1 bg-brand-dark px-5 py-2 text-[13px] text-white/85">
@@ -26,7 +28,7 @@ export function Header({ opening }: { opening: OpeningBarData }) {
         </span>
         <span>
           Demande spéciale ? Appelez le{" "}
-          <a href={phoneHref(shop.phone)} className="font-semibold text-white">
+          <a href={phoneHref(shop.phone)} className="font-semibold whitespace-nowrap text-white">
             {shop.phone}
           </a>
         </span>
@@ -62,10 +64,7 @@ export function Header({ opening }: { opening: OpeningBarData }) {
         </form>
 
         <div className="ml-auto flex gap-1.5">
-          {/* The search field does not fit on a phone: the catalogue has its own. */}
-          <Link href="/bouquets" aria-label="Rechercher" className={cn(ACTION, "md:hidden")}>
-            <Search aria-hidden />
-          </Link>
+          {search.toggle}
           <Link href="/contact" className={ACTION}>
             <Mail aria-hidden />
             <span className="hidden sm:inline">Contact</span>
@@ -81,6 +80,8 @@ export function Header({ opening }: { opening: OpeningBarData }) {
           )}
         </div>
       </Container>
+
+      {search.field}
 
       <HeaderNav />
     </header>

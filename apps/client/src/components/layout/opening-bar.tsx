@@ -49,7 +49,7 @@ export function OpeningBar({ shop, computedAt }: OpeningBarData) {
     >
       {full && (
         <>
-          <Flowers className="top-0 right-0 w-44 sm:w-56 lg:w-64" />
+          <Flowers className="top-0 right-0 w-32 min-[360px]:w-44 sm:w-56 lg:w-64" />
           <Flowers className="top-0 left-0 hidden w-64 -scale-x-100 lg:block" />
         </>
       )}

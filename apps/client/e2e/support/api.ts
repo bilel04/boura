@@ -211,6 +211,9 @@ export const SHOP_INFO: Record<string, string> = {
   facebook: "https://www.facebook.com/EntretienJardinVentePlanteDecor",
 };
 
+// La fiche « panne-passagere » échoue à la première lecture, puis répond
+let briefOutages = 0;
+
 /**
  * Ce que l'API répond aux lectures. `undefined` : la simulation ne connaît pas
  * cet appel. Sert au navigateur (interception) et au serveur Next.js (server.ts).
@@ -248,6 +251,9 @@ export function readApi(url: URL, shopInfo = SHOP_INFO): { status: number; body:
     const slug = path.split("/").pop();
     // Une panne de l'API, à distinguer d'un bouquet inconnu
     if (slug === "panne") return { status: 500, body: {} };
+    if (slug === "panne-passagere") {
+      return briefOutages++ === 0 ? { status: 500, body: {} } : ok({ ...BOUQUETS[0], slug });
+    }
     const found = [...BOUQUETS, ...MANY].find((b) => b.slug === slug);
     if (!found) return notFound;
     // The page of one bouquet also carries its category and colours; the list does not
@@ -330,6 +336,11 @@ export async function mockApi(page: Page): Promise<MockApi> {
   for (const pattern of ["https://images.unsplash.com/**", "**/_next/image?**"]) {
     await page.route(pattern, (route) => route.fulfill({ path: "public/web-app-manifest-512x512.png" }));
   }
+
+  // Aucune mesure d’audience ne part des tests
+  await page.route(/googletagmanager\.com|google-analytics\.com/, (route) =>
+    route.fulfill({ contentType: "text/javascript", body: "" }),
+  );
 
   return api;
 }
