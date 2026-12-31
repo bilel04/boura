@@ -41,7 +41,7 @@ function Toaster(props: ToasterProps) {
 
 /** À passer à `onInteractOutside` : fermer un message ne doit pas fermer la fenêtre ouverte. */
 function keepOpenOnToast(event: Event) {
-  if ((event.target as Element | null)?.closest("[data-sonner-toaster]")) event.preventDefault()
+  if ((event.target as Element | null)?.closest("[data-sonner-toaster], [data-app-toast]")) event.preventDefault()
 }
 
 export { Toaster, keepOpenOnToast }

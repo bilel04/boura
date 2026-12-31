@@ -508,3 +508,10 @@ body:has([data-load-error]) {
   animation-duration: 350ms;
   animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
+
+/* Une saisie protégée laisse les notifications cliquables : ouvrir l'une
+   d'elles pose la question au lieu de compter comme un clic à côté. */
+body:has([data-guarded-form]) [data-app-toast] {
+  z-index: 60;
+  pointer-events: auto;
+}

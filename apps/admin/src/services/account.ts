@@ -2,6 +2,7 @@ import type { Schemas } from "@boura/api-types";
 import { toast } from "sonner";
 import { api, ApiError } from "@/lib/api/axios";
 import { type CurrentUser, fetchCurrentUser } from "@/lib/session";
+import { stopUnloadWarning } from "@/lib/unload-warning";
 import type { ChangePasswordInput, LoginDto } from "@/schemas/auth.schema";
 
 /** L'API pose le cookie de session ; la lecture du compte prouve qu'il est revenu. */
@@ -35,6 +36,8 @@ export async function logout() {
       return;
     }
   }
+  // Le départ est déjà confirmé : pas de seconde alerte du navigateur
+  stopUnloadWarning();
   // Rechargement complet : rien de la session ne reste en mémoire
   // eslint-disable-next-line @next/next/no-location-assign-relative-destination
   window.location.assign("/login");

@@ -1,10 +1,10 @@
 "use client";
 
-import { useRef } from "react";
-import type { RefObject } from "react";
-import { useForm } from "react-hook-form";
+import { useRef, useState } from "react";
+import type { FormEvent, RefObject } from "react";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { TriangleAlert, X } from "lucide-react";
+import { X } from "lucide-react";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -14,6 +14,11 @@ import {
 } from "@/components/ui/dialog";
 import { Form } from "@/components/ui/form";
 import { Button } from "@/components/ui/button";
+import { SaveError } from "@/components/shared/SaveError";
+import { useUnsavedForm } from "@/components/shared/Settings/SettingsNavigation";
+import { UnsavedIndicator } from "@/components/shared/UnsavedIndicator";
+import { hasBouquetChanges } from "@/lib/bouquet-changes";
+import { describeSaveError } from "@/lib/save-error";
 import {
   createBouquetSchema,
   type CreateBouquetDto,
@@ -22,6 +27,7 @@ import {
 import { useUpdateBouquet } from "@/queries/bouquets";
 import type { Bouquet } from "@/types/bouquet";
 import { BouquetInfoFields } from "./BouquetInfoFields";
+import type { PhotoState } from "./ImageUploadField";
 
 interface EditBouquetDrawerProps {
   readonly bouquet: Bouquet;
@@ -59,10 +65,41 @@ export function EditBouquetDrawer({
   const locked = useRef(false);
   const mutation = useUpdateBouquet(bouquet.id);
 
+  const title = useRef<HTMLHeadingElement>(null);
+  const [photo, setPhoto] = useState<PhotoState>("empty");
+  const [photoBlocked, setPhotoBlocked] = useState(0);
+  // Le bouquet tel qu'ouvert : un rafraîchissement n'en change rien
+  const [origin] = useState(() => toFormValues(bouquet));
+
   const form = useForm<CreateBouquetInput, unknown, CreateBouquetDto>({
     resolver: zodResolver(createBouquetSchema),
-    defaultValues: toFormValues(bouquet),
+    defaultValues: origin,
   });
+
+  const values = useWatch({ control: form.control });
+  const unsavedPhoto = photo === "pending" || photo === "uploading";
+  const dirty =
+    unsavedPhoto || hasBouquetChanges(origin, values as CreateBouquetInput);
+  const requestClose = useUnsavedForm({
+    dirty,
+    busy: locked,
+    close() {
+      mutation.reset();
+      onClose();
+    },
+    title,
+  });
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (locked.current) return;
+    mutation.reset();
+    if (unsavedPhoto) {
+      setPhotoBlocked((count) => count + 1);
+      return;
+    }
+    void form.handleSubmit(handleSubmit)(event);
+  }
 
   function handleSubmit(dto: CreateBouquetDto) {
     if (locked.current) return;
@@ -73,7 +110,7 @@ export function EditBouquetDrawer({
       {
         ...fields,
         // Un statut inchangé n'est pas renvoyé : le stock a pu le modifier entre-temps
-        status: fields.status === bouquet.status ? undefined : fields.status,
+        status: fields.status === origin.status ? undefined : fields.status,
         // Un champ vidé doit effacer la valeur enregistrée, pas la conserver
         price: fields.price ?? null,
         compareAtPrice: fields.compareAtPrice ?? null,
@@ -91,33 +128,26 @@ export function EditBouquetDrawer({
     );
   }
 
-  function handleClose() {
-    if (locked.current) return;
-    mutation.reset();
-    onClose();
-  }
-
-  const errorMessage = mutation.isError
-    ? mutation.error instanceof Error
-      ? mutation.error.message
-      : "Une erreur est survenue."
-    : null;
-
   return (
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open) handleClose();
+        if (!open) requestClose();
       }}
     >
       <DialogContent
         data-dialog-over-toasts
+        data-guarded-form
         showCloseButton={false}
         restoreFocusTo={triggerRef}
         className="top-0 right-0 left-auto flex h-dvh w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none bg-card p-0 sm:max-w-[520px]"
       >
         <header className="flex shrink-0 items-center justify-between gap-3 border-b px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 sm:px-5">
-          <DialogTitle className="break-words font-heading text-xl text-primary sm:text-2xl">
+          <DialogTitle
+            ref={title}
+            tabIndex={-1}
+            className="break-words font-heading text-xl text-primary outline-none sm:text-2xl"
+          >
             Modifier « {bouquet.name} »
           </DialogTitle>
           <DialogDescription className="sr-only">
@@ -130,14 +160,14 @@ export function EditBouquetDrawer({
             className="size-11 rounded-lg text-primary"
             aria-label="Fermer"
             disabled={mutation.isPending}
-            onClick={handleClose}
+            onClick={requestClose}
           >
             <X aria-hidden className="size-5" />
           </Button>
         </header>
         <Form {...form}>
           <form
-            onSubmit={form.handleSubmit(handleSubmit)}
+            onSubmit={submit}
             className="flex min-h-0 flex-1 flex-col"
           >
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
@@ -146,34 +176,35 @@ export function EditBouquetDrawer({
                 disabled={mutation.isPending}
               >
                 <legend className="sr-only">Informations du bouquet</legend>
-                <BouquetInfoFields form={form} />
+                <BouquetInfoFields
+                  form={form}
+                  onPhotoState={setPhoto}
+                  photoBlocked={photoBlocked}
+                />
               </fieldset>
             </div>
-            {errorMessage && (
-              <p
-                role="alert"
-                className="flex shrink-0 items-start gap-2 border-t bg-error-container px-4 py-2 text-sm text-on-error-container sm:px-5"
-              >
-                <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
-                {errorMessage}
-              </p>
-            )}
+            {mutation.isError && <SaveError error={mutation.error} />}
             <footer className="flex shrink-0 flex-wrap justify-end gap-2 border-t bg-card px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5">
+              <UnsavedIndicator visible={dirty} />
               <Button
                 type="button"
                 variant="neutral"
                 className="min-h-11 rounded-full"
-                onClick={handleClose}
+                onClick={requestClose}
                 disabled={mutation.isPending}
               >
                 Annuler
               </Button>
               <Button
                 type="submit"
-                className="min-h-11 flex-1 rounded-full sm:flex-none"
-                disabled={mutation.isPending}
+                className="min-h-11 flex-1 rounded-full aria-disabled:opacity-50 sm:flex-none"
+                aria-disabled={mutation.isPending}
               >
-                {mutation.isPending ? "Enregistrement…" : "Enregistrer"}
+                {mutation.isPending
+                  ? "Enregistrement…"
+                  : mutation.isError && describeSaveError(mutation.error).retry
+                    ? "Réessayer"
+                    : "Enregistrer"}
               </Button>
             </footer>
           </form>
