@@ -157,6 +157,8 @@ Autres contenus provisoires, **non affichés en production** : les trois offres 
 
 Les tests ignorés par ces suites sont ceux de l'autre mode de commande.
 
+**CI :** la suite vitrine a échoué une fois (`78e4fbe`), puis réussi au passage suivant sans changement de l'application. Le journal m'est inaccessible, je ne sais donc pas quel test a échoué ; les tests ajoutés ont réussi 165 fois de suite sur mon poste. Les échecs apparaissent désormais en annotations.
+
 ## 5. Ce qui reste
 
 1. **Votre validation visuelle** des captures de la CI.
