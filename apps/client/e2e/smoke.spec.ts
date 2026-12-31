@@ -461,6 +461,7 @@ test.describe("public pages", () => {
     await expect(page.getByRole("heading", { name: "Fichier téléchargé" })).toBeVisible();
 
     await page.goto("/politique-de-confidentialite/export");
+    await expect(page.getByRole("heading", { name: "Lien incomplet" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Recevoir un nouveau lien" })).toBeVisible();
   });
 

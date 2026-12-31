@@ -1,19 +1,42 @@
 'use client';
 
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, RefreshCw } from 'lucide-react';
 import Link from 'next/link';
+import { useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { Container } from '@/components/ui/container';
 import { PageShell } from '@/components/ui/page-shell';
+
+// L'adresse d'une relance en cours : si elle échoue, l'écran est recréé et le focus perdu
+let retriedPath: string | null = null;
 
 /** Full-page failure: an error nobody planned for. `onRetry` defaults to a reload. */
 export function ErrorScreen({
   error,
   onRetry = () => window.location.reload(),
+  busy = false,
+  children,
 }: {
   error?: Error;
   onRetry?: () => void;
+  /** Une nouvelle demande est en cours. */
+  busy?: boolean;
+  /** Sous les boutons : de quoi joindre la boutique. */
+  children?: React.ReactNode;
 }) {
+  const retryRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (retriedPath === window.location.pathname) retryRef.current?.focus();
+    retriedPath = null;
+  }, []);
+
+  const retry = () => {
+    if (busy) return;
+    retriedPath = window.location.pathname;
+    onRetry();
+  };
+
   return (
     <PageShell className="flex items-center">
       <Container className="animate-fade-in py-20 text-center motion-reduce:animate-none">
@@ -32,11 +55,15 @@ export function ErrorScreen({
           </p>
         )}
         <div className="mt-8 flex flex-wrap justify-center gap-3">
-          <Button onClick={onRetry}>Réessayer</Button>
+          <Button ref={retryRef} onClick={retry} aria-busy={busy} aria-disabled={busy || undefined}>
+            <RefreshCw aria-hidden className={busy ? 'animate-spin motion-reduce:animate-none' : undefined} />
+            Réessayer
+          </Button>
           <Button asChild variant="secondary">
             <Link href="/">Retour à l&apos;accueil</Link>
           </Button>
         </div>
+        {children && <div className="mx-auto mt-10 max-w-5xl">{children}</div>}
       </Container>
     </PageShell>
   );

@@ -81,7 +81,8 @@ export default defineConfig({
         NEXT_PUBLIC_API_URL: MOCK_API_URL,
         API_URL: MOCK_API_URL,
         INTERNAL_API_SECRET: "e2e-fixture-only",
-        NEXT_PUBLIC_GA_ID: "",
+        // Un faux identifiant : le script de mesure est simulé (e2e/support/api.ts)
+        NEXT_PUBLIC_GA_ID: "G-E2ETEST",
       },
     },
   ],
