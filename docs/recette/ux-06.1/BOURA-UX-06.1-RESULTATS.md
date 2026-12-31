@@ -95,16 +95,9 @@
 | Reproductibilité locale | trois comparaisons successives sans un seul écart |
 | Comparaison aux références | **en échec tant que vous n'avez pas validé** : en commande ouverte, les références sont antérieures aux refontes ; les deux autres modes n'en ont pas |
 
-### Écarts entre un poste et la CI
+### Poste et CI
 
-Comparaison des 73 captures entre ce poste et la CI (Ubuntu 24.04), par empreinte :
-
-- **mêmes dimensions partout** : la mise en page est identique ;
-- **4 images identiques, 69 différentes au pixel près**, à taille égale. La cause probable est le rendu du texte ; je n'ai pas pu ouvrir les images de la CI pour le confirmer.
-
-Conséquence : des références produites sur un poste échoueraient en CI. **Elles doivent venir de la CI.** La CI est reproductible d'un passage à l'autre.
-
-**Blocage :** le réseau de cette session n'autorise pas le téléchargement des images de la CI (`*.blob.core.windows.net`). Après votre validation, deux voies : autoriser cet hôte, ou lancer un flux qui commite les références depuis la CI.
+Une première comparaison (Ubuntu 24.04) a donné les mêmes dimensions partout, mais 69 images sur 73 différentes au pixel près. **Les références doivent donc venir de la CI**, qui tourne désormais dans l'image figée `mcr.microsoft.com/playwright:v1.63.0-noble`.
 
 ### À examiner
 
@@ -112,36 +105,61 @@ Conséquence : des références produites sur un poste échoueraient en CI. **El
 - Les photos sont des images de test (logo Boura), pas vos photos.
 - Les comparatifs ancien / nouveau restent dans `visuel-*.jpg`.
 
-### Observations sur les captures (non corrigées)
+### Intégration à la CI et validation
 
-1. **CGV : « [À compléter] » est affiché** pour l'exploitant, l'adresse, le matricule fiscal et le numéro de patente. **À renseigner avant l'ouverture.**
-2. **Fiche sur mobile (390 × 844) :** au chargement, la barre « Demander sur WhatsApp / Appeler » masque le prix.
-3. **Confirmation de commande sur mobile** (mode commande) : des montants se coupent avant « TND », comme le faisait le panier.
+1. À chaque mise à jour de la PR, `visual.yml` capture les trois modes et joint les images au résultat (artefact `captures-visuelles`).
+2. **Vous examinez ces images** (ou les planches de `candidats/`, produites sur mon poste : même mise en page).
+3. Après votre accord, je copie les empreintes de ce passage dans `e2e/validation-visuelle.txt`.
+4. `visual-references.yml` refait alors les captures, **exige exactement ces empreintes**, puis commite les références. Au moindre écart, il s'arrête sans rien remplacer.
+5. Ensuite, `visual.yml` compare chaque PR à ces références.
 
-### Intégration à la CI
+Aucune référence n'est remplacée tant que ce fichier n'existe pas.
 
-- Nouveau flux `.github/workflows/visual.yml`, sur les PR qui touchent le site, séparé des tests fonctionnels.
-- **Aujourd'hui :** capture des trois modes, second passage comparé au premier, images jointes au résultat. Il mesure la stabilité, pas la régression.
-- **Après validation :** les références sont produites par la CI (Ubuntu 24.04), commitées, et le flux compare à ces références. La CI devient la machine de référence ; un écart local n'est alors qu'indicatif.
-- Durée : environ 2 minutes de tests en local, plus les trois compilations.
+**Incident signalé :** à la suite de votre premier « Je valide », la CI avait commité 73 références (`b21d0be`). Votre message suivant demandant de ne pas les remplacer, je l'ai annulé (`dce959f`) : les références sont celles d'avant.
 
-## 3. Contrôles exécutés
+## 3. Derniers points traités
+
+### Fiche bouquet sur mobile
+- **Barre fixe :** elle n'apparaît plus tant que le prix se trouve à la place qu'elle occuperait. Vérifié au chargement et pendant le défilement à 320, 375, 390, 430 et 768 px.
+- **Photo (vitrine seulement) :** sa hauteur s'adapte à l'écran sous 1024 px, pour que le prix tienne sur le premier écran à 320 × 700, 375 × 667, 390 × 844, 430 × 932 et 768 × 900. Sur un petit écran, la photo est donc **recadrée** davantage.
+- **Limite :** sous 640 px de haut (320 × 568), le prix reste sous le premier écran ; l'en-tête en occupe déjà la moitié.
+- L'aperçu de l'admin suit la même règle.
+
+### Confirmation de commande
+- Même présentation que le panier : sous 640 px le total passe sous l'image, et aucun montant ne se coupe avant « TND ». Le panneau de paiement suit la même règle.
+- **Tests :** 320, 375, 390, 430 et 768 px.
+
+### Informations manquantes (à me fournir)
+
+Les seules mentions « À compléter » affichées sont à l'article 1 des CGV (`cgv/page.tsx`) :
+
+| N° | Information | Détail |
+|---|---|---|
+| 1 | Exploitant | nom de la personne titulaire de la patente |
+| 2 | Adresse | adresse complète (le texte ajoute déjà « Djerba, Tunisie ») |
+| 3 | Matricule fiscal | |
+| 4 | N° de patente | |
+
+La page de confidentialité donne « Midoun Center, Midoun » comme adresse du responsable du traitement : vérifiez qu'elle concorde avec la n° 2.
+
+Autres contenus provisoires, **non affichés en production** : les trois offres d'ouverture marquées « Exemple, à confirmer » (`lib/opening-offers.ts`). La relecture juridique des CGV et de la politique de confidentialité reste à faire (`mise-en-ligne.md`).
+
+## 4. Contrôles exécutés
 
 | Contrôle | Résultat |
 |---|---|
 | Lint, TypeScript (site, admin) | réussis |
-| Backend avec PostgreSQL | **876 réussis** |
-| Admin | **138 réussis** |
-| Site, unitaires | **27 réussis** |
-| Site, navigateur : commande ouverte, fermée | **93** et **94 réussis** |
+| Backend (hors base) | **636 réussis** ; les 240 tests avec PostgreSQL tournent en CI (backend inchangé depuis les 876 réussis) |
+| Admin, site (unitaires) | **138** et **27 réussis** |
+| Site, navigateur : commande ouverte, fermée | **98** et **104 réussis** |
 | Site : ouverture, API en panne, pré-lancement | **33**, **2** et **25 réussis** |
-| Pile locale complète : C01, A01, A02, M07, message WhatsApp, repères | réussis |
+| Captures candidates | 28, 37 et 2, reproduites à l'identique au second passage |
 
-Les tests ignorés par ces suites sont ceux de l'autre mode de commande. Le pilote navigateur de l'admin a été relancé après la dernière modification de l'admin, puis par la CI.
+Les tests ignorés par ces suites sont ceux de l'autre mode de commande.
 
-## 4. Ce qui reste
+## 5. Ce qui reste
 
-1. **Votre validation visuelle** des captures candidates.
-2. **CGV :** les quatre mentions à compléter.
+1. **Votre validation visuelle** des captures de la CI.
+2. **Les quatre informations** des CGV.
 3. **T05 :** validation par la boutique. **T02 :** appareils réels. **Hébergement :** Netlify, Railway, Supabase, e-mails.
 4. UX-06.2 n'est pas lancée.

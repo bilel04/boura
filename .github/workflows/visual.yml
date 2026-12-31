@@ -1,6 +1,6 @@
 name: Captures visuelles
-# Tant que les références ne sont pas validées : les trois modes sont capturés,
-# vérifiés reproductibles d'un passage à l'autre, et joints au résultat.
+# Les trois modes sont capturés et joints au résultat. Avec des références validées
+# (e2e/validation-visuelle.txt) ils leur sont comparés ; sinon, à un second passage.
 on:
   pull_request:
     paths:
@@ -13,8 +13,10 @@ permissions:
 
 jobs:
   visual:
-    # Version fixée : les polices de secours et le rendu suivent le système
     runs-on: ubuntu-24.04
+    # Image figée : navigateur et polices de secours identiques d'un passage à l'autre.
+    # Sa version suit celle de @playwright/test (et visual-references.yml).
+    container: mcr.microsoft.com/playwright:v1.63.0-noble
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -24,15 +26,15 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @boura/client exec playwright install --with-deps chromium
       - name: Captures des trois modes
         run: pnpm --filter @boura/client test:visual:candidates
-      - name: Deuxième passage, comparé au premier
-        env:
-          E2E_SNAPSHOT_DIR: .candidates
-        run: pnpm --filter @boura/client test:visual
+      - name: Comparaison
+        run: |
+          if [ ! -f apps/client/e2e/validation-visuelle.txt ]; then export E2E_SNAPSHOT_DIR=.candidates; fi
+          pnpm --filter @boura/client test:visual
       - name: Empreintes des captures
-        run: node apps/client/e2e/fingerprints.mjs
+        if: always()
+        run: node apps/client/e2e/fingerprints.mjs --annotation
       - uses: actions/upload-artifact@v4
         if: always()
         with:

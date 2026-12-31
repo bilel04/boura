@@ -70,6 +70,8 @@ export function BouquetFrame({
   );
 }
 
+export const BOUQUET_PRICE_ID = "bouquet-price";
+
 export interface BouquetViewData {
   name: string;
   description: string;
@@ -110,12 +112,18 @@ export function BouquetView({
   const price = bouquet.price;
   const ASSURANCES = assurances(ordering);
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-10 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-14">
+    <div
+      className={cn(
+        "grid grid-cols-[minmax(0,1fr)] items-start gap-10 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-14",
+        !ordering && "max-lg:gap-5",
+      )}
+    >
       <div>
         <div
           className={cn(
             "relative overflow-hidden rounded-2xl bg-soft",
-            ordering ? "aspect-4/5" : "h-[350px] sm:aspect-4/5 sm:h-auto",
+            // En vitrine, la photo cède de la hauteur pour que le prix tienne sur le premier écran
+            ordering ? "aspect-4/5" : "h-[clamp(220px,calc(100svh-480px),420px)] lg:aspect-4/5 lg:h-auto",
           )}
         >
           {currentImage ? (
@@ -190,19 +198,21 @@ export function BouquetView({
             {bouquet.name}
           </h1>
 
-          {price ? (
-            <PriceBlock
-              price={price}
-              compareAtPrice={compareAtPrice}
-              ordering={ordering}
-              size="detail"
-              className="mt-4"
-            />
-          ) : (
-            <p className={cn("mt-4 text-2xl font-semibold", ordering ? "text-gold-dark" : "text-foreground")}>
-              Prix sur demande
-            </p>
-          )}
+          <div id={BOUQUET_PRICE_ID}>
+            {price ? (
+              <PriceBlock
+                price={price}
+                compareAtPrice={compareAtPrice}
+                ordering={ordering}
+                size="detail"
+                className="mt-4"
+              />
+            ) : (
+              <p className={cn("mt-4 text-2xl font-semibold", ordering ? "text-gold-dark" : "text-foreground")}>
+                Prix sur demande
+              </p>
+            )}
+          </div>
         </div>
 
         {/* En vitrine, joindre la boutique passe avant les descriptions */}

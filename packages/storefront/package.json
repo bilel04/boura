@@ -17,7 +17,8 @@
     "./product-card": "./src/product-card.tsx",
     "./promotion": "./src/promotion.tsx",
     "./sticky-contact-bar": "./src/sticky-contact-bar.tsx",
-    "./use-out-of-view": "./src/use-out-of-view.ts"
+    "./use-out-of-view": "./src/use-out-of-view.ts",
+    "./use-price-cleared": "./src/use-price-cleared.ts"
   },
   "dependencies": {
     "class-variance-authority": "^0.7.1",

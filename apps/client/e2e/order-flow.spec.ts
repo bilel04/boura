@@ -73,6 +73,22 @@ test.describe("ordering flow", () => {
     });
   }
 
+  for (const width of [320, 375, 390, 430, 768]) {
+    test(`the confirmation keeps every amount on one line at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(`/order-confirmation/${ORDER_NUMBER}?token=${ORDER_TOKEN}`);
+      const amounts = page.getByRole("main").getByText(/^\d+,\d{3}\sTND$/);
+      await expect(amounts.first()).toBeVisible();
+      // Un montant coupé occupe deux hauteurs de ligne
+      const lines = await amounts.evaluateAll((all) =>
+        all.map((el) => el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)),
+      );
+      expect(lines.length).toBeGreaterThanOrEqual(5);
+      for (const height of lines) expect(height).toBeLessThan(1.5);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
+    });
+  }
+
   test("from a product card to the confirmation page", async ({ page, api }) => {
     const date = inThreeDays();
     await addToCart(page);

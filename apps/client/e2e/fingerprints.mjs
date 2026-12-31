@@ -13,5 +13,5 @@ const lines = readdirSync(root, { recursive: true })
     return `${file} ${size} ${createHash("sha256").update(png).digest("hex").slice(0, 12)}`;
   });
 
-// Dans GitHub Actions, l'annotation se lit sans ouvrir le journal
-console.log(process.env.GITHUB_ACTIONS ? `::notice title=Empreintes::${lines.join("%0A")}` : lines.join("\n"));
+// --annotation : lisible sur la page d'un passage de la CI, sans ouvrir le journal
+console.log(process.argv.includes("--annotation") ? `::notice title=Empreintes::${lines.join("%0A")}` : lines.join("\n"));

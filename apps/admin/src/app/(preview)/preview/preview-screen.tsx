@@ -3,11 +3,12 @@
 import { PREVIEW_CHANNEL, type FromPreview, type PreviewData, type PreviewView, type ToPreview } from "@/lib/preview";
 import { availabilityOf, primaryLabelFor } from "@boura/storefront/availability";
 import { BOUQUET_ACTIONS_ID, BouquetContactView } from "@boura/storefront/bouquet-contact";
-import { BouquetFrame, BouquetView } from "@boura/storefront/bouquet-view";
+import { BOUQUET_PRICE_ID, BouquetFrame, BouquetView } from "@boura/storefront/bouquet-view";
 import { Container } from "@boura/storefront/container";
 import { ProductCardView } from "@boura/storefront/product-card";
 import { StickyContactBarView } from "@boura/storefront/sticky-contact-bar";
 import { useOutOfView } from "@boura/storefront/use-out-of-view";
+import { usePriceCleared } from "@boura/storefront/use-price-cleared";
 import NextImage from "next/image";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { ComponentProps, MouseEvent } from "react";
@@ -33,9 +34,10 @@ function Photo(props: ComponentProps<typeof NextImage>) {
 
 function Sticky({ data }: { readonly data: PreviewData }) {
   const away = useOutOfView(BOUQUET_ACTIONS_ID);
+  const priceCleared = usePriceCleared(BOUQUET_PRICE_ID);
   return (
     <StickyContactBarView
-      shown={away}
+      shown={away && priceCleared}
       primaryLabel={primaryLabelFor(availabilityFrom(data))}
       whatsappHref=""
       phoneHref=""

@@ -646,6 +646,8 @@ test.describe("ordering closed", () => {
     await page.setViewportSize({ width: 390, height: 700 });
     await page.goto(`/bouquets/${BOUQUETS[0].slug}`);
 
+    // Les boutons de la page dépassés, le prix aussi : la barre prend le relais
+    await page.locator("#bouquet-actions").evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().bottom + 40));
     await expect(bar(page)).toBeVisible();
     await page.locator("#bouquet-actions").evaluate((el) => el.scrollIntoView({ block: "center" }));
     await expect(bar(page)).toBeHidden();
@@ -656,6 +658,41 @@ test.describe("ordering closed", () => {
     const box = await bar(page).boundingBox();
     if (box) expect(box.y + box.height).toBeLessThanOrEqual(footer.y + 1);
   });
+
+  for (const [width, height] of [[320, 568], [375, 667], [390, 844], [430, 932], [768, 900]]) {
+    test(`the contact bar never covers the price at ${width}x${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto(`/bouquets/${BOUQUETS[0].slug}`);
+      await page.waitForLoadState("networkidle");
+      const price = page.locator("#bouquet-price");
+      await expect(price).toContainText("89,000 TND");
+
+      // Au chargement puis tout au long du défilement
+      const covered = () =>
+        page.evaluate(() => {
+          const price = document.querySelector("#bouquet-price")!.getBoundingClientRect();
+          const bar = document.querySelector("[data-sticky-contact]")!;
+          if (getComputedStyle(bar).visibility === "hidden") return false;
+          const box = bar.getBoundingClientRect();
+          return price.bottom > box.top && price.top < box.bottom;
+        });
+      for (let step = 0; step <= 20; step++) {
+        await page.evaluate((y) => window.scrollTo(0, y), step * 80);
+        await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+        await expect.poll(covered, { message: `défilement ${step * 80}` }).toBe(false);
+      }
+    });
+  }
+
+  // Sous 640 px de haut, l'en-tête seul occupe la moitié de l'écran : non garanti
+  for (const [width, height] of [[320, 700], [375, 667], [390, 844], [430, 932], [768, 900]]) {
+    test(`the price is on the first screen at ${width}x${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto(`/bouquets/${BOUQUETS[0].slug}`);
+      await expect(page.locator("#bouquet-price")).toContainText("89,000 TND");
+      await expect(page.locator("#bouquet-price")).toBeInViewport({ ratio: 1 });
+    });
+  }
 
   for (const width of [320, 375, 390, 768]) {
     test(`nothing scrolls sideways on a ${width}px screen`, async ({ page }) => {
