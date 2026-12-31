@@ -31,6 +31,8 @@ jobs:
         env:
           E2E_SNAPSHOT_DIR: .candidates
         run: pnpm --filter @boura/client test:visual
+      - name: Empreintes des captures
+        run: node apps/client/e2e/fingerprints.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
