@@ -37,9 +37,19 @@ export function Header({ opening }: { opening: OpeningBarData }) {
       {/* Page préparée pendant une panne de l'API : le navigateur retrouve l'annonce */}
       <OpeningBar shop={opening.shop ?? shop} computedAt={opening.computedAt} />
 
-      <Container className="flex h-[88px] items-center gap-4 md:gap-10">
+      <Container
+        className={cn("flex h-[88px] items-center gap-4 md:gap-10", ORDERING_ENABLED && "max-[419px]:gap-2")}
+      >
         <Link href="/" className="shrink-0">
-          <Image src="/images/logo-carre.webp" alt="Boura" width={150} height={150} priority />
+          {/* En commande, quatre actions : le logo leur laisse la place sur petit écran */}
+          <Image
+            src="/images/logo-carre.webp"
+            alt="Boura"
+            width={150}
+            height={150}
+            priority
+            className={cn(ORDERING_ENABLED && "max-[419px]:w-24")}
+          />
         </Link>
 
         <form
@@ -63,7 +73,7 @@ export function Header({ opening }: { opening: OpeningBarData }) {
           </button>
         </form>
 
-        <div className="ml-auto flex gap-1.5">
+        <div className={cn("ml-auto flex gap-1.5", ORDERING_ENABLED && "max-[419px]:gap-0")}>
           {search.toggle}
           <Link href="/contact" className={ACTION}>
             <Mail aria-hidden />

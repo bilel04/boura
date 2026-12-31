@@ -74,7 +74,7 @@ const CATEGORIES = [
 ];
 
 export function CookiePreferencesModal() {
-  const { preferencesOpen, closePreferences } = useCookieConsent();
+  const { preferences, preferencesOpen, closePreferences } = useCookieConsent();
   // Là où le clavier se trouvait, pour l'y remettre à la fermeture
   const previous = useRef<HTMLElement>(null);
 
@@ -94,7 +94,8 @@ export function CookiePreferencesModal() {
           }}
           className="fixed inset-0 z-60 m-auto flex h-fit max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg animate-fade-in-scale flex-col overflow-hidden rounded-2xl bg-surface shadow-2xl outline-none motion-reduce:animate-none [@media(max-height:559px)]:overflow-y-auto"
         >
-          <PreferencesPanel />
+          {/* Un choix venu d'un autre onglet repart d'un brouillon à jour */}
+          <PreferencesPanel key={`${preferences.analytics}-${preferences.marketing}`} />
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

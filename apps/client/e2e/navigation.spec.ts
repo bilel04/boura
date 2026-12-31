@@ -232,3 +232,56 @@ test("un nouvel échec garde l'écran et le focus sur « Réessayer »", async (
   await expect(retry).not.toHaveAttribute("aria-busy", "true");
   await expect(retry).toBeFocused();
 });
+
+test("un refus dans un onglet vaut dans les autres", async ({ browser }) => {
+  const context = await browser.newContext();
+  const open = async () => {
+    const page = await context.newPage();
+    await mockApi(page);
+    await page.goto("/cgv");
+    return page;
+  };
+  const first = await open();
+  await first.getByRole("dialog", { name: "Gestion des cookies" }).getByRole("button", { name: "Tout accepter" }).click();
+  const second = await open();
+  const disabled = () => second.evaluate(() => (window as unknown as Record<string, unknown>)["ga-disable-G-E2ETEST"]);
+  const saved = () => second.evaluate(() => JSON.parse(localStorage.getItem("cookie-consent")!).state.preferences);
+  const prefs = (page: Page) => page.getByRole("dialog", { name: "Préférences cookies" });
+  const manage = (page: Page) => page.getByRole("contentinfo").getByRole("button", { name: "Gérer mes cookies" }).click();
+
+  await expect.poll(disabled).toBe(false);
+  // La fenêtre du second onglet est déjà ouverte quand le premier refuse
+  await manage(second);
+  await manage(first);
+  await prefs(first).getByRole("button", { name: "Tout refuser" }).click();
+
+  await expect.poll(disabled).toBe(true);
+  await expect(prefs(second).getByRole("switch", { name: "Analytiques" })).toHaveAttribute("aria-checked", "false");
+  await prefs(second).getByRole("button", { name: "Enregistrer mes choix" }).click();
+  expect(await saved()).toMatchObject({ analytics: false, marketing: false });
+  await context.close();
+});
+
+test("l'en-tête tient sur les petits écrans", async ({ page }) => {
+  await page.goto("/cgv");
+  for (const width of [320, 360, 375, 390]) {
+    await page.setViewportSize({ width, height: 700 });
+    await expect.poll(() => overflow(page), { message: `${width} px` }).toBe(0);
+  }
+});
+
+test("au sommaire, l'article choisi reste marqué même en bas de page", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1200 });
+  await page.goto("/cgv");
+  const contents = page.getByRole("navigation", { name: "Sommaire" });
+  const current = contents.locator('[aria-current="true"]');
+
+  await contents.getByRole("link", { name: /Art\. 14/ }).click();
+  await expect(current).toHaveText(/Art\. 14/);
+  await page.waitForTimeout(500);
+  await expect(current).toHaveText(/Art\. 14/);
+
+  // La lecture reprend la main au défilement suivant
+  await page.mouse.wheel(0, -1500);
+  await expect(current).not.toHaveText(/Art\. 14/);
+});

@@ -29,21 +29,23 @@ function goTo(id: string) {
   section.querySelector("h2")?.focus({ preventScroll: true })
 }
 
-// Le premier article visible dans le haut de l'écran
+// Le premier article visible dans le haut de l'écran. Un article choisi le reste
+// jusqu'au défilement suivant : en bas de page, il ne peut pas monter jusqu'en haut.
 function useCurrentSection(ids: string[]) {
-  const [current, setCurrent] = React.useState(ids[0])
+  const [visible, setVisible] = React.useState(ids[0])
+  const [chosen, setChosen] = React.useState<{ id: string; scrollY: number } | null>(null)
   const key = ids.join()
 
   React.useEffect(() => {
-    const visible = new Set<string>()
+    const seen = new Set<string>()
     const observer = new IntersectionObserver(
       (entries) => {
         for (const { target, isIntersecting } of entries) {
-          if (isIntersecting) visible.add(target.id)
-          else visible.delete(target.id)
+          if (isIntersecting) seen.add(target.id)
+          else seen.delete(target.id)
         }
-        const first = key.split(",").find((id) => visible.has(id))
-        if (first) setCurrent(first)
+        const first = key.split(",").find((id) => seen.has(id))
+        if (first) setVisible(first)
       },
       { rootMargin: "-72px 0px -55% 0px" },
     )
@@ -54,7 +56,19 @@ function useCurrentSection(ids: string[]) {
     return () => observer.disconnect()
   }, [key])
 
-  return current
+  React.useEffect(() => {
+    if (!chosen) return
+    const release = () => {
+      if (Math.abs(window.scrollY - chosen.scrollY) > 2) setChosen(null)
+    }
+    window.addEventListener("scroll", release, { passive: true })
+    return () => window.removeEventListener("scroll", release)
+  }, [chosen])
+
+  // À appeler une fois le défilement fait
+  const choose = (id: string) => setChosen({ id, scrollY: window.scrollY })
+
+  return [chosen?.id ?? visible, choose] as const
 }
 
 // The layout shared by the legal pages: a banner, shortcuts, a table of contents
@@ -69,7 +83,11 @@ function LegalPage({
   shortcuts: LegalShortcut[]
   children: React.ReactNode
 }) {
-  const current = useCurrentSection(toc.map((entry) => entry.id))
+  const [current, choose] = useCurrentSection(toc.map((entry) => entry.id))
+  const open = (id: string) => {
+    goTo(id)
+    choose(id)
+  }
   const openPreferences = useCookieConsent((state) => state.openPreferences)
   const contents = React.useRef<HTMLDivElement>(null)
   const [passed, setPassed] = React.useState(false)
@@ -88,7 +106,7 @@ function LegalPage({
   const follow = (id: string) => (event: React.MouseEvent) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return
     event.preventDefault()
-    goTo(id)
+    open(id)
   }
 
   return (
@@ -157,7 +175,7 @@ function LegalPage({
         </div>
       </Container>
 
-      {passed && <LegalTocSheet toc={toc} current={current} onChoose={goTo} />}
+      {passed && <LegalTocSheet toc={toc} current={current} onChoose={open} />}
     </div>
   )
 }

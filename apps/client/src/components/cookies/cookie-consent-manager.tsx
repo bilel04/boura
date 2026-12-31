@@ -18,6 +18,15 @@ export function CookieConsentManager() {
     () => false,
   );
 
+  // Un choix fait dans un autre onglet vaut ici aussi, et n'est pas réécrit par l'ancien
+  useEffect(() => {
+    const sync = (event: StorageEvent) => {
+      if (event.key === useCookieConsent.persist.getOptions().name) void useCookieConsent.persist.rehydrate();
+    };
+    window.addEventListener("storage", sync);
+    return () => window.removeEventListener("storage", sync);
+  }, []);
+
   // Le choix enregistré s'applique dès l'arrivée, refus compris
   useEffect(() => {
     if (!mounted || !hasConsented) return;
