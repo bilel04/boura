@@ -37,6 +37,11 @@ export class GlobalExceptionFilter implements ExceptionFilter {
         message = fields.message || message;
         error = fields.error || error;
       }
+    } else if (isInvalidInput(exception)) {
+      // Identifiant, nombre, date ou texte que PostgreSQL ne peut pas lire
+      status = HttpStatus.BAD_REQUEST;
+      message = 'Valeur invalide dans la requête';
+      error = 'Bad Request';
     }
 
     // Jamais le corps ni les paramètres : mots de passe, jetons, e-mails
@@ -46,7 +51,8 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       // La cause complète est journalisée, jamais renvoyée au visiteur
       this.logger.error(line, describe(exception));
     } else {
-      this.logger.warn(line);
+      // La cause d'une valeur refusée reste lisible : elle peut venir d'un bogue
+      this.logger.warn(isInvalidInput(exception) ? `${line}\n${describe(exception)}` : line);
     }
 
     response.status(status).json({
@@ -63,6 +69,14 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       ...(code && { code }),
     });
   }
+}
+
+/** Codes PostgreSQL d'une valeur illisible : format, date, nombre trop grand, encodage. */
+const INVALID_INPUT = new Set(['22P02', '22007', '22008', '22003', '22021']);
+
+function isInvalidInput(exception: unknown): boolean {
+  const code = (exception as { driverError?: { code?: string } } | null)?.driverError?.code;
+  return !!code && INVALID_INPUT.has(code);
 }
 
 function describe(exception: unknown): string {

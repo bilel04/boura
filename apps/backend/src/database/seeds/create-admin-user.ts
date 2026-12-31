@@ -3,6 +3,7 @@ import * as bcrypt from 'bcryptjs';
 import { randomBytes } from 'node:crypto';
 import { Resend } from 'resend';
 import { User, Role } from '../../users/entities/user.entity';
+import { normalizeEmail, sameEmail } from '../../users/find-by-email';
 
 function generatePassword(length = 12): string {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789!@#$%';
@@ -14,14 +15,13 @@ function generatePassword(length = 12): string {
 export async function createAdminUser(dataSource: DataSource) {
   const userRepository = dataSource.getRepository(User);
 
-  const email = process.env.ADMIN_EMAIL;
-  if (!email) {
+  if (!process.env.ADMIN_EMAIL) {
     console.error('❌ ADMIN_EMAIL env variable is required.');
     process.exit(1);
   }
+  const email = normalizeEmail(process.env.ADMIN_EMAIL);
 
-  const existing = await userRepository.findOne({ where: { email } });
-  if (existing) {
+  if (await userRepository.existsBy({ email: sameEmail(email) })) {
     console.log(`  ⏭️  Admin "${email}" existe déjà`);
     return;
   }

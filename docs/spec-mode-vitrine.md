@@ -111,7 +111,7 @@ Masquer les boutons ne ferme pas l'API : `POST /api/orders` est public et accept
 | Garde | `OrderingEnabledGuard` dans `src/common/`, lit `ORDERING_ENABLED` via `ConfigService`. |
 | Route protégée | `POST /orders` de `OrdersPublicController`, et elle seule. |
 | Réponse si fermé | `503 Service Unavailable`, message « La commande en ligne n'est pas encore ouverte. » |
-| Routes non touchées | `GET /orders/number/:orderNumber`, `GET /orders/verify`, tout `/admin/orders/*`, `/gdpr/*`, `/email`. |
+| Routes non touchées | `GET /orders/number/:orderNumber`, `POST /orders/verify`, tout `/admin/orders/*`, `/gdpr/*`, `/email`. |
 
 **Limitation de débit.** `RateLimitGuard` est commenté dans `app.module.ts`. Il est réactivé dans E1 : `POST /email` (formulaire de contact) est public dès la première mise en ligne et envoie des e-mails. Détail dans `todo.md` à la racine.
 

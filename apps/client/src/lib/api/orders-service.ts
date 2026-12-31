@@ -1,11 +1,11 @@
 import { apiClient } from "./client";
-import type { CreateOrderDTO, Order } from "./types";
+import type { CreateOrderDTO, Order, OrderCheck } from "./types";
 
 // API endpoints
 const ENDPOINTS = {
   ORDERS: "/orders",
   ORDER_BY_NUMBER: (orderNumber: string) => `/orders/number/${orderNumber}`,
-  VERIFY_ORDER: (orderNumber: string, email: string) => `/orders/verify?orderNumber=${orderNumber}&email=${email}`,
+  VERIFY_ORDER: "/orders/verify",
 };
 
 // Service pour les commandes
@@ -48,9 +48,7 @@ export const ordersService = {
    * Verifier une commande par email (pour vérification avant confirmation)
    */
   async verifyOrder(orderNumber: string, email: string) {
-    const response = await apiClient.get<Order>(
-      ENDPOINTS.VERIFY_ORDER(orderNumber, email),
-    );
+    const response = await apiClient.post<OrderCheck>(ENDPOINTS.VERIFY_ORDER, { orderNumber, email });
     return response.data;
   }
 

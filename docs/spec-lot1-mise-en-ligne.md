@@ -151,7 +151,7 @@ Correctif volontairement minimal : le lot 2 remplace ce mécanisme.
 | `POST /auth/refresh` | 60 par 15 min | adresse |
 | `POST /email` | 5 par 15 min | adresse |
 | `/gdpr` | 5 par 15 min (inchangé) | adresse |
-| `POST /orders`, `GET /orders/verify` | 10 par 5 min (inchangé) | adresse |
+| `POST /orders`, `POST /orders/verify` | 10 par 5 min (inchangé) | adresse |
 | Autres | 300 par min | adresse |
 
 La limite générale passe de 100 à 300 parce que plusieurs clients mobiles peuvent partager une même adresse chez leur opérateur.

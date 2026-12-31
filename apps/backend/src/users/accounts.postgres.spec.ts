@@ -198,6 +198,66 @@ const NEW_PASSWORD = 'Autre-Motdepasse-2!';
     expect(created.status).toBe(429);
   });
 
+  const signIn = (email: string, password = PASSWORD) => fetch(`${base}/api/auth/login`, {
+    method: 'POST',
+    headers: { origin: ADMIN_URL, 'content-type': 'application/json' },
+    body: JSON.stringify({ email, password }),
+  });
+
+  it('ignore les majuscules d’une adresse, même sur un compte ancien', async () => {
+    const me = await account();
+    await db.query(`UPDATE users SET email = 'Ancien.Compte@boura.test' WHERE id = $1`, [me.id]);
+    expect((await signIn('ancien.compte@BOURA.test')).status).toBe(200);
+    expect((await signIn('inconnu@boura.test')).status).toBe(401);
+
+    const member = { name: 'Double', role: 'FLEURISTE', password: NEW_PASSWORD };
+    const taken = await call('POST', '/admin/users', me.cookie, { ...member, email: 'ANCIEN.compte@boura.test' });
+    expect(taken.status).toBe(409);
+    const created = await call('POST', '/admin/users', me.cookie, { ...member, email: 'Nouvelle@Boura.test' });
+    expect(created.body.email).toBe('nouvelle@boura.test');
+    // La même adresse écrite autrement ne ferme pas les sessions
+    expect((await call('PATCH', `/admin/users/${me.id}`, me.cookie, { email: 'ancien.compte@boura.test' })).status).toBe(200);
+    expect((await call('GET', '/auth/me', me.cookie)).status).toBe(200);
+  });
+
+  it('renomme un compte qui a un jumeau à la casse près, sans toucher son adresse', async () => {
+    const me = await account();
+    const old = await account('FLEURISTE');
+    const twin = await account('FLEURISTE');
+    await db.query(`UPDATE users SET email = 'Nour@boura.test' WHERE id = $1`, [old.id]);
+    await db.query(`UPDATE users SET email = 'nour@boura.test' WHERE id = $1`, [twin.id]);
+
+    const renamed = await call('PATCH', `/admin/users/${old.id}`, me.cookie, { email: 'Nour@boura.test', name: 'Nour' });
+    expect(renamed.status).toBe(200);
+    expect(renamed.body).toMatchObject({ name: 'Nour', email: 'Nour@boura.test' });
+    // Prendre l'adresse d'un autre reste refusé, quelle que soit la casse
+    expect((await call('PATCH', `/admin/users/${me.id}`, me.cookie, { email: 'NOUR@boura.test' })).status).toBe(409);
+  });
+
+  it('laisse se connecter un ancien mot de passe très long', async () => {
+    const me = await account();
+    const long = `Aa1!${'x'.repeat(300)}`;
+    await db.query(`UPDATE users SET email = 'long@boura.test', password_hash = $2 WHERE id = $1`, [me.id, await bcrypt.hash(long, 4)]);
+    expect((await signIn('long@boura.test', long)).status).toBe(200);
+  });
+
+  it('refuse un nouveau mot de passe que bcrypt tronquerait', async () => {
+    const me = await account();
+    const long = `Aa1!${'é'.repeat(35)}`; // 39 caractères, 74 octets
+    expect((await call('PATCH', '/auth/change-password', me.cookie, { currentPassword: PASSWORD, newPassword: long })).status).toBe(400);
+    expect((await call('POST', '/admin/users', me.cookie, { email: 'long@boura.test', name: 'Long', role: 'FLEURISTE', password: long })).status).toBe(400);
+  });
+
+  it('répond 400, pas 500, à un identifiant ou un paramètre illisible', async () => {
+    const me = await account();
+    for (const path of [
+      '/bouquets/abc', '/bouquets/abc/price', '/bouquets?categories[]=abc', '/bouquets?search=%00',
+      '/bouquets?page=99999999999999999999', '/admin/users/abc', '/admin/bouquets?status=zzz',
+    ]) {
+      expect([path, (await call('GET', path, me.cookie)).status]).toEqual([path, 400]);
+    }
+  });
+
   it('impose la règle des 12 caractères et le changement à la connexion suivante', async () => {
     const me = await account();
     const other = await account('FLEURISTE');

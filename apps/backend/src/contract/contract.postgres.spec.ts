@@ -411,8 +411,10 @@ postgres('Contrat : réponses réelles sur PostgreSQL', () => {
     expect(journal.handovers).toHaveLength(1);
     await call('GET', '/admin/orders/{orderId}/payments', { params: { orderId: parcels[0].id } });
     expect((await call('GET', '/admin/notifications/inbox')).map((item: Json) => item.type)).toContain('DELIVERY_FAILED');
-    const proof = await call('GET', '/orders/verify', {
-      anonymous: true, query: `?orderNumber=${parcels[0].orderNumber}&email=porte@boura.test`,
+    const proof = await call('GET', '/orders/number/{orderNumber}', {
+      anonymous: true,
+      params: { orderNumber: parcels[0].orderNumber },
+      headers: { 'x-tracking-token': parcels[0].verificationToken },
     });
     expect(proof.handedOver.to).toBe('Amal');
 
@@ -433,9 +435,10 @@ postgres('Contrat : réponses réelles sur PostgreSQL', () => {
     await call('GET', '/orders/number/{orderNumber}', {
       params: { orderNumber: online.orderNumber }, headers: { 'x-tracking-token': online.verificationToken },
     });
-    await call('GET', '/orders/verify', {
-      query: `?orderNumber=${online.orderNumber}&email=amal@boura.test`,
+    const check = await call('POST', '/orders/verify', {
+      body: { orderNumber: online.orderNumber, email: 'Amal@Boura.test' },
     });
+    expect(Object.keys(check).sort()).toEqual(['deliveryDate', 'orderNumber', 'status']);
     await call('POST', '/email', {
       body: { name: 'Amal', email: 'amal@boura.test', phone: '22123456', subject: 'Question', message: 'Bonjour à toute l’équipe' },
     });
