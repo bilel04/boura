@@ -14,6 +14,7 @@ import {
   PaymentType,
 } from '../orders/entities/order-payment.entity';
 import { OrderRefund } from '../orders/entities/order-refund.entity';
+import { OrderItem } from '../orders/entities/order-item.entity';
 import { Order, OrderStatus } from '../orders/entities/order.entity';
 import { shopDay } from '../common/shop-day';
 import { confirmPaidOrder } from './confirm-paid-order';
@@ -103,6 +104,14 @@ export class PaymentsService {
       if (!order) {
         throw new NotFoundException(`Commande ${orderId} introuvable`);
       }
+      // Avant les contrôles d'état : la première saisie a pu solder la commande
+      const replayed = await this.replayed(manager, orderId, dto.requestId, {
+        paymentType: PaymentType.PAYMENT,
+        amount: dto.amount,
+        discountAmount: dto.discountAmount ?? 0,
+        paymentMethod: dto.paymentMethod,
+      });
+      if (replayed) return replayed;
       if (order.status === OrderStatus.CANCELLED) {
         throw new BadRequestException(
           "Impossible d'enregistrer un paiement sur une commande annulée",
@@ -146,6 +155,7 @@ export class PaymentsService {
         paymentStatus,
         notes: dto.notes,
         createdBy: userId ?? null,
+        requestId: dto.requestId ?? null,
       });
 
       // 2. Recalculer paid_amount et finalAmount depuis les agrégats DB
@@ -205,9 +215,26 @@ export class PaymentsService {
         throw new NotFoundException(`Commande ${orderId} introuvable`);
       }
 
+      const paymentMethod = dto.paymentMethod ?? PaymentMethod.CASH;
+      const replayed = await this.replayed(manager, orderId, dto.requestId, {
+        paymentType: PaymentType.DEPOSIT,
+        amount: dto.amount,
+        discountAmount: 0,
+        paymentMethod,
+      });
+      if (replayed) return replayed;
+
       if (order.status !== OrderStatus.DRAFT) {
         throw new BadRequestException(
           'Les acomptes sont réservés aux commandes en statut DRAFT',
+        );
+      }
+
+      // Sans article, le prix n'est pas encore connu : rien à quoi comparer l'acompte
+      const leftCents = Math.max(0, cents(order.finalAmount) - cents(order.paidAmount));
+      if (cents(dto.amount) > leftCents && (await manager.existsBy(OrderItem, { orderId }))) {
+        throw new BadRequestException(
+          `L'acompte dépasse ce qui reste à payer (${(leftCents / 100).toFixed(2)} TND)`,
         );
       }
 
@@ -217,11 +244,12 @@ export class PaymentsService {
         amount: dto.amount,
         discountAmount: 0,
         shop: dto.shop ?? order.shop,
-        paymentMethod: dto.paymentMethod ?? PaymentMethod.CASH,
+        paymentMethod,
         paymentType: PaymentType.DEPOSIT,
         paymentStatus: PaymentStatus.PARTIAL,
         notes: dto.notes,
         createdBy: userId ?? null,
+        requestId: dto.requestId ?? null,
       });
 
       // 2. Recalculer paid_amount depuis les agrégats DB
@@ -463,6 +491,31 @@ export class PaymentsService {
     });
     if (!order) throw new NotFoundException(`Commande ${orderId} introuvable`);
     return order;
+  }
+
+  /**
+   * L'encaissement déjà écrit par cette même saisie, lu sous le verrou de la
+   * commande : un second envoi trouve le premier au lieu d'en ajouter un.
+   */
+  private async replayed(
+    manager: EntityManager,
+    orderId: string,
+    requestId: string | undefined,
+    sent: Pick<OrderPayment, 'paymentType' | 'amount' | 'discountAmount' | 'paymentMethod'>,
+  ): Promise<OrderPayment | null> {
+    if (!requestId) return null;
+    const existing = await manager.findOne(OrderPayment, { where: { requestId } });
+    if (!existing) return null;
+    if (
+      existing.orderId !== orderId
+      || existing.paymentType !== sent.paymentType
+      || existing.paymentMethod !== sent.paymentMethod
+      || cents(existing.amount) !== cents(sent.amount)
+      || cents(existing.discountAmount) !== cents(sent.discountAmount)
+    ) {
+      throw new ConflictException('Cette saisie a déjà servi à un autre encaissement');
+    }
+    return existing;
   }
 
   private async write(

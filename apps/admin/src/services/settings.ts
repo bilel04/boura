@@ -1,5 +1,5 @@
 import { api } from "@/lib/api/axios";
-import type { PaymentDetails } from "@/types";
+import type { PaymentDetails, UpdatePaymentDetailsDto } from "@/types";
 import type { AdminSettings, UpdateSettingsDto } from "@/types/settings";
 
 const BASE = "/admin/settings";
@@ -22,7 +22,7 @@ export const paymentDetailsService = {
     return data;
   },
 
-  async update(dto: Partial<PaymentDetails>): Promise<PaymentDetails> {
+  async update(dto: UpdatePaymentDetailsDto): Promise<PaymentDetails> {
     const { data } = await api.patch<PaymentDetails>("/admin/payment-details", dto);
     return data;
   },

@@ -8966,7 +8966,8 @@
           "DATA_EXPORT_LINK",
           "PAYMENT_REQUEST",
           "PAYMENT_EXPIRY",
-          "ORDER_MESSAGE"
+          "ORDER_MESSAGE",
+          "PAYMENT_DETAILS_CHANGED"
         ]
       },
       "FailedJobDto": {
@@ -9691,6 +9692,10 @@
               }
             ]
           },
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
           "amount": {
             "type": "number",
             "minimum": 0.01
@@ -9738,6 +9743,10 @@
                 "$ref": "#/components/schemas/Shop"
               }
             ]
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
           },
           "amount": {
             "type": "number",
@@ -9948,6 +9957,10 @@
           },
           "mandate": {
             "type": "boolean"
+          },
+          "currentPassword": {
+            "type": "string",
+            "maxLength": 200
           }
         }
       },

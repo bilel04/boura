@@ -2525,6 +2525,8 @@ try {
     await expect(admin.getByRole("alert").filter({ hasText: "1 e-mail non envoyé" })).toBeVisible();
     await admin.getByRole("button", { name: /^Paiement d’avance Sans bénéficiaire · sans RIB/ }).click();
     await admin.getByLabel("Bénéficiaire").fill("Boura Démo");
+    // Changer le compte redemande le mot de passe
+    await admin.getByLabel("Votre mot de passe").fill("Password-123!");
     await admin.getByRole("button", { name: /^Commandes en ligne et délais/ }).click();
     await admin.getByLabel("Délai minimum avant le créneau (heures)").fill("80");
     await expect(admin.getByRole("status").filter({ hasText: "2 modifications non enregistrées" })).toBeVisible();
@@ -2540,7 +2542,7 @@ try {
     await save.click();
     await expect(admin.getByText("Réglages enregistrés.", { exact: true })).toBeVisible();
     expect(written().slice(beforeSave).map(({ path, body }) => [path, body]).sort()).toEqual([
-      ["/admin/payment-details", { beneficiary: "Boura Démo" }],
+      ["/admin/payment-details", { beneficiary: "Boura Démo", currentPassword: "Password-123!" }],
       ["/admin/settings", { prepHours: 4 }],
     ]);
     await admin.getByRole("button", { name: "Voir les e-mails" }).click();

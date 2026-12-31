@@ -30,6 +30,12 @@ export class UpdatePaymentDetailsDto {
   @IsOptional()
   @IsBoolean()
   mandate?: boolean;
+
+  /** Exigé dès que le bénéficiaire, le RIB ou l'IBAN change : une session ouverte ne suffit pas. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  currentPassword?: string;
 }
 
 /** Ce que le site peut proposer en plus des espèces et du paiement en boutique. */

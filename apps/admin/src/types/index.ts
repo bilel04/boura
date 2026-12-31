@@ -18,6 +18,7 @@ export type PaymentStatus = Schemas["PaymentStatus"];
 export type PaymentMethod = Schemas["PaymentMethod"];
 export type Transfer = Schemas["TransferDto"];
 export type PaymentDetails = Schemas["PaymentDetailsDto"];
+export type UpdatePaymentDetailsDto = Schemas["UpdatePaymentDetailsDto"];
 export type PaymentType = Schemas["PaymentType"];
 export type DeliveryType = Schemas["DeliveryType"];
 export type OrderSource = Schemas["OrderSource"];

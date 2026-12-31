@@ -3,12 +3,16 @@ import { randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
+import * as bcrypt from 'bcryptjs';
+import { User } from '../users/entities/user.entity';
+import { OrderItem, ProductType } from '../orders/entities/order-item.entity';
+import { OrderPayment, PaymentMethod } from '../orders/entities/order-payment.entity';
+import { PaymentDetailsChange } from './entities/payment-details-change.entity';
+import { PaymentDetailsService } from './payment-details.service';
 import { shopDay } from '../common/shop-day';
 import { Notification, NotificationType } from '../notifications/entities/notification.entity';
-import { PaymentMethod } from '../orders/entities/order-payment.entity';
 import { DeliveryType, Order, OrderStatus, PaymentChoice } from '../orders/entities/order.entity';
 import { PaymentStatus } from '../orders/enums/payment-status.enum';
-import { ProductType } from '../orders/entities/order-item.entity';
 import { Product } from '../products/entities/product.entity';
 import { DeliverySlot } from '../slots/entities/delivery-slot.entity';
 import { addDays, weekdayOf } from '../slots/slot-rules';
@@ -179,6 +183,71 @@ postgres('Paiement d’avance sur PostgreSQL', () => {
     await runDue();
     expect((await reload(created.id)).status).toBe(OrderStatus.CANCELLED);
     await expect(order(PaymentChoice.CASH)).resolves.toBeDefined();
+  });
+
+  it('n’écrit qu’un encaissement quand la même saisie est renvoyée, même en même temps', async () => {
+    const created = await order(PaymentChoice.BANK_TRANSFER);
+    const entered = {
+      requestId: randomUUID(), amount: 4, paymentMethod: PaymentMethod.VIREMENT, paymentStatus: PaymentStatus.PARTIAL,
+    };
+    const [first, second] = await Promise.all([
+      payments.recordPayment(created.id, entered, adminId), payments.recordPayment(created.id, entered, adminId),
+    ]);
+    expect(second.id).toBe(first.id);
+    expect(await db.manager.countBy(OrderPayment, { orderId: created.id })).toBe(1);
+    expect((await reload(created.id)).paidAmount).toBe(4);
+    await expect(payments.recordPayment(created.id, { ...entered, amount: 5 }, adminId)).rejects.toThrow('déjà servi');
+
+    // La saisie qui solde se renvoie aussi, après la confirmation
+    const last = { ...entered, requestId: randomUUID(), amount: 6, paymentStatus: PaymentStatus.PAID };
+    const settled = await payments.recordPayment(created.id, last, adminId);
+    expect((await payments.recordPayment(created.id, last, adminId)).id).toBe(settled.id);
+  });
+
+  it('plafonne l’acompte au reste à payer dès que la commande a des articles', async () => {
+    const draft = async () => db.manager.save(Order, {
+      orderNumber: 'ACPT-' + randomUUID().slice(0, 8), verificationToken: randomUUID(), customerName: 'Ali', customerPhone: '+21620000000',
+      customerEmail: '', deliveryAddress: '', deliveryNotes: '', deliveryZone: '', deliveryDate: new Date(date),
+      deliveryType: DeliveryType.MAGASIN, deliveryPrice: 0, totalAmount: 0, finalAmount: 0, status: OrderStatus.DRAFT,
+    });
+    // Sans article, le prix n'est pas connu
+    const open = await draft();
+    await expect(payments.recordDeposit(open.id, { amount: 30 }, adminId)).resolves.toBeDefined();
+
+    const priced = await draft();
+    await db.manager.update(Order, priced.id, { totalAmount: 60, finalAmount: 60 });
+    await db.manager.save(OrderItem, {
+      orderId: priced.id, productType: ProductType.CUSTOM, bouquetName: 'Composition', quantity: 1,
+      unitPrice: 60, subtotal: 60,
+    });
+    await expect(payments.recordDeposit(priced.id, { amount: 5000 }, adminId)).rejects.toThrow('60.00 TND');
+    const entered = { requestId: randomUUID(), amount: 60 };
+    const deposit = await payments.recordDeposit(priced.id, entered, adminId);
+    expect((await payments.recordDeposit(priced.id, entered, adminId)).id).toBe(deposit.id);
+  });
+
+  it('ne change le compte qu’avec le mot de passe, le note et prévient la boutique', async () => {
+    const details = app.get(PaymentDetailsService);
+    await db.manager.save(User, {
+      id: adminId, email: 'gerant@boura.test', name: 'Gérant', passwordHash: await bcrypt.hash('Motdepasse-1!', 4),
+    });
+    await expect(details.update({ rib: '00 222' }, adminId)).rejects.toThrow('mot de passe');
+    await expect(details.update({ rib: '00 222', currentPassword: 'faux' }, adminId)).rejects.toThrow('incorrect');
+    expect((await details.get()).rib).toBe('00 111');
+    // Rien ne change : rien n'est demandé
+    await expect(details.update({ rib: '00 111', mandate: true }, adminId)).resolves.toBeDefined();
+    expect(await db.manager.count(PaymentDetailsChange)).toBe(0);
+
+    await details.update({ rib: '00 222', currentPassword: 'Motdepasse-1!' }, adminId);
+    expect((await details.get()).rib).toBe('00 222');
+    expect(await db.manager.find(PaymentDetailsChange)).toEqual([
+      expect.objectContaining({ changedBy: adminId, previous: { rib: '00 111' }, next: { rib: '00 222' } }),
+    ]);
+    await runDue();
+    expect(sent.map((mail) => mail.method)).toEqual(['sendPaymentDetailsChanged']);
+    expect(sent[0].args[0]).toMatchObject({
+      author: 'Gérant <gerant@boura.test>', changes: [{ label: 'RIB', previous: '00 111', next: '00 222' }],
+    });
   });
 
   it('n’annule jamais seul un paiement déclaré : l’équipe est alertée', async () => {
