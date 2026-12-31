@@ -32,7 +32,8 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: 0,
-  reporter: [["list"]],
+  // En CI, les échecs apparaissent aussi en annotations du passage
+  reporter: process.env.CI ? [["list"], ["github"]] : [["list"]],
   // The first navigations hit a server that has just started.
   expect: { timeout: 15_000 },
   use: {
