@@ -1,28 +1,32 @@
 # BOURA — UX-06.1 · Résultats de la stabilisation
 
-**Les sept anomalies de code (1 à 4 et 6 à 8) sont corrigées et vérifiées. L'anomalie 5 (références visuelles) attend votre accord. La décision reste NO-GO** jusqu'à la contre-recette UX-06.2.
+**Les neuf anomalies de code (1 à 4 et 6 à 10) sont corrigées et vérifiées. L'anomalie 5 (références visuelles) attend votre validation des captures candidates. La décision reste NO-GO** jusqu'à la contre-recette UX-06.2.
 
 | | |
 |---|---|
-| Date | 31 décembre 2026 (UTC) |
-| Branche | `fix/ux-06-release-stabilization`, depuis `develop` `35afbeb` |
-| Code testé | commit `851d932` |
-| Écart avec le candidat audité (`f80a96c`) | les PR 130 (protection de l'API) et 131 (paiements, RIB) sont entrées dans `develop` |
+| Dates | 31 décembre 2026 (UTC) |
+| Branche | `fix/ux-06-release-stabilization`, PR 132 vers `develop` |
 | Environnement | Node 22, pnpm 10, Chromium, PostgreSQL 16, données fictives, envois simulés |
-| Non touché | production, variables distantes, messages réels, déploiement |
+| Non touché | production, variables distantes, messages réels, déploiement, fusion |
 
-## 1. Les huit anomalies
+## 1. Les dix anomalies
 
 | N° | Grav. | Statut | Avant → après |
 |---|---|---|---|
-| 1 | P1 | **Corrigée** | Fenêtre WhatsApp débordante, bouton hors écran → aucun défilement horizontal à 320, 390, 1440 px |
-| 2 | P2 | **Corrigée** | « Une erreur interne est survenue » → message métier, 503, `ORDERING_DISABLED` |
-| 3 | P2 | **Corrigée** | Prix 0 listé sous « Moins de 60 DT » → exclu des tranches et de leurs compteurs |
-| 4 | P2 | **Corrigée** | Lien sans nom sous 640 px → « Contact » |
-| 5 | P2 | **En attente de votre accord** | Références antérieures aux refontes ; aucune n'a été modifiée |
-| 6 | P3 | **Corrigée** | « J-10 » à 3,8:1 → 4,9:1 |
-| 7 | P3 | **Corrigée** | Liens repérés par la seule couleur → soulignés |
-| 8 | P3 | **Corrigée** | Deux `<main>` imbriqués → un seul par écran |
+| 1 | P1 | **Corrigée, validée** | Fenêtre WhatsApp débordante → aucun défilement horizontal à 320, 390, 1440 px |
+| 2 | P2 | **Corrigée, validée** | « Une erreur interne est survenue » → message métier, 503, `ORDERING_DISABLED` |
+| 3 | P2 | **Corrigée, validée** | Prix 0 listé sous « Moins de 60 DT » → exclu des tranches et de leurs compteurs |
+| 4 | P2 | **Corrigée, validée** | Lien sans nom sous 640 px → « Contact » |
+| 5 | P2 | **En attente de validation** | Suites par mode et captures candidates prêtes ; aucune référence remplacée |
+| 6 | P3 | **Corrigée, validée** | « J-10 » à 3,8:1 → 4,9:1 |
+| 7 | P3 | **Corrigée, validée** | Liens repérés par la seule couleur → soulignés |
+| 8 | P3 | **Corrigée, validée** | Deux `<main>` imbriqués → un seul par écran, accueil et 404 de l'admin compris |
+| 9 | — | **Corrigée** | Prix 0 en tête du tri croissant → prix sur demande à la fin dans les deux sens |
+| 10 | — | **Corrigée** | Panier mobile : nom tronqué, prix sur quatre lignes → nom entier, montants d'un bloc |
+
+« Validée » : correction que vous avez approuvée.
+
+## 1 bis. Détail
 
 ### 1 · Fenêtre WhatsApp
 - **Cause :** la grille de la fenêtre s'élargissait au jeton de 64 caractères, sans point de coupure.
@@ -54,72 +58,79 @@
 - Sur la confirmation de pré-commande, le repère englobe aussi le titre, comme avant.
 - **Vérification :** 16 écrans, erreurs, chargements, connexion et fenêtre ouverte puis fermée : un seul repère, aucune imbrication.
 
-## 2. Tests visuels : les 54 échecs
+### 9 · Tri des prix sur demande
+- **Cause :** le tri rangeait les prix absents à la fin, mais traitait 0 comme le prix le plus bas.
+- **Correction :** les tris du catalogue public utilisent la même règle que les budgets (`budgetPriceSql`). Le prix affiché et les promotions ne changent pas. La liste de l'admin n'est pas modifiée.
+- **Fichier :** `bouquets.service.ts`.
+- **Tests :** `budget.postgres.spec.ts` (sans prix, 0, prix connus, promotion ; deux sens, pagination par deux, occasion et couleur, budget). Une attente SQL de `bouquets.query.spec.ts` est mise à jour.
 
-**Aucune référence n'a été modifiée.** J'ai capturé `develop` et la branche dans des copies jetables, puis comparé les images.
+### 10 · Panier mobile
+- **Cause :** image, nom, prix et total se partageaient une seule ligne.
+- **Correction :** sous 768 px, le total et les commandes passent sous l'image. Le nom revient à la ligne, les montants ne se coupent plus (trois décimales conservées). Le bouton de suppression a un nom et une cible de 44 px.
+- **Fichier :** `(commande)/panier/page.tsx`.
+- **Tests :** `order-flow.spec.ts` à 320, 375 et 430 px.
 
-- Les 54 échecs (32 en commande ouverte, 22 en vitrine) et les 10 ignorés se reproduisent **à l'identique sur `develop` sans ce lot**.
-- Ce lot ne change que trois pages, par le soulignement : CGV, livraison, confidentialité (moins de 0,04 % des pixels).
-- La CI n'exécute pas cette suite.
-- Les 22 échecs « vitrine » viennent du protocole : `test:visual` ne prévoit que la commande ouverte, et les références n'existent que dans ce mode.
+## 2. Tests visuels
 
-### Inventaire des 16 écrans (mobile et ordinateur)
+### Trois suites distinctes
 
-| Écran | Différence avec la référence | Classement |
+| Commande | Mode | Références |
 |---|---|---|
-| Accueil, fiche, panier vide, suivi, 404 | en-tête et logo, prix à trois décimales, moyens de paiement en pied | voulu |
-| Catalogue, occasions | filtres, tri, partage (UX-02) | voulu |
-| CGV, confidentialité | textes mis à jour, sommaire et raccourcis | voulu |
-| Livraison | page refaite (UX-01) | voulu |
-| Contact | carte affichée sur accord | voulu |
-| Bandeau et préférences de cookies | refus au même niveau que l'accord | voulu |
-| Confirmation de commande | page refaite | voulu |
-| Panier | prix à trois décimales ; **sur mobile, nom tronqué et prix unitaire sur quatre lignes** | **défaut mineur à corriger**, déjà présent sur `develop` |
-| Commande, étape 1 | nouveau parcours « Pour qui » | voulu |
-| Commande, étape 2 | **non capturée** : le test cherche d'anciens champs et s'arrête à l'étape 1 | **test périmé** |
+| `test:visual:open` | commande ouverte | `e2e/__screenshots__/open/` (anciennes références, déplacées sans modification) |
+| `test:visual:closed` | vitrine | aucune pour l'instant |
+| `test:visual:coming-soon` | pré-lancement | aucune pour l'instant |
+| `test:visual` | les trois à la suite | |
+| `test:visual:candidates` | les trois, dans `e2e/.candidates` | références intactes |
 
-Différence d'environnement : le champ date de l'accueil s'affiche `jj/mm/aaaa` sur la référence et `mm/jj/aaaa` ici.
+- Une référence ne s'écrit plus parce qu'elle manque, seulement sur demande.
+- Stabilisé : langue française, fuseau `Africa/Tunis`, date fixée au 15 décembre 2026, année du pied de page, dimensions, données simulées.
+- Le test de commande suit le parcours actuel en quatre étapes ; les quatre sont capturées.
+- **Aucun seuil de tolérance modifié, aucun test désactivé.**
 
-Comparatifs : `visuel-desktop-*.jpg` et `visuel-mobile-*.jpg` (référence à gauche, rendu actuel à droite).
+### Statut
+
+| Vérification | Résultat |
+|---|---|
+| Captures candidates | vitrine 28, commande ouverte 37, pré-lancement 2 |
+| Reproductibilité locale | trois comparaisons successives sans un seul écart |
+| Comparaison aux références | **en échec tant que vous n'avez pas validé** : en commande ouverte, les références sont antérieures aux refontes ; les deux autres modes n'en ont pas |
+
+### À examiner
+
+- Planches : `candidats/*.jpg`. Les pages longues y sont coupées ; les captures entières vous sont transmises en archive.
+- Les photos sont des images de test (logo Boura), pas vos photos.
+- Les comparatifs ancien / nouveau restent dans `visuel-*.jpg`.
+
+### Observations sur les captures (non corrigées)
+
+1. **CGV : « [À compléter] » est affiché** pour l'exploitant, l'adresse, le matricule fiscal et le numéro de patente. **À renseigner avant l'ouverture.**
+2. **Fiche sur mobile (390 × 844) :** au chargement, la barre « Demander sur WhatsApp / Appeler » masque le prix.
+3. **Confirmation de commande sur mobile** (mode commande) : des montants se coupent avant « TND », comme le faisait le panier.
+
+### Intégration à la CI
+
+- Nouveau flux `.github/workflows/visual.yml`, sur les PR qui touchent le site, séparé des tests fonctionnels.
+- **Aujourd'hui :** capture des trois modes, second passage comparé au premier, images jointes au résultat. Il mesure la stabilité, pas la régression.
+- **Après validation :** les références sont produites par la CI (Ubuntu 24.04), commitées, et le flux compare à ces références. La CI devient la machine de référence ; un écart local n'est alors qu'indicatif.
+- Durée : environ 2 minutes de tests en local, plus les trois compilations.
 
 ## 3. Contrôles exécutés
 
 | Contrôle | Résultat |
 |---|---|
-| Lint (trois applications) | réussi, dans les limites d'avertissements |
-| TypeScript (site, admin) | réussi |
-| Backend avec PostgreSQL | **861 réussis** |
-| Migrations, contrat d'API | à jour |
+| Lint, TypeScript (site, admin) | réussis |
+| Backend avec PostgreSQL | **876 réussis** |
 | Admin | **138 réussis** |
-| Site, unitaires | **26 réussis** |
-| Site, navigateur : commande ouverte, fermée | **90** et **94 réussis** |
+| Site, unitaires | **27 réussis** |
+| Site, navigateur : commande ouverte, fermée | **93** et **94 réussis** |
 | Site : ouverture, API en panne, pré-lancement | **33**, **2** et **25 réussis** |
-| Pilote navigateur de l'admin | réussi |
-| Builds (API, site, admin) | réussis |
-| Tests visuels | **54 échecs**, identiques à `develop` |
+| Pile locale complète : C01, A01, A02, M07, message WhatsApp, repères | réussis |
 
-Un premier passage du test de pré-lancement a échoué sur des types laissés par mon build local ; après nettoyage des dossiers de build, les 25 tests passent.
-
-### Contrôles rejoués
-
-| ID | Statut | Observation |
-|---|---|---|
-| M05 | **Réussi** | API complète sur base de test |
-| M07 | **Réussi** | Réservation avec article confirmée par un double clic : un seul envoi. Le stock sort au passage en préparation, une seule fois (400 → 395). Lien, copie et message identiques à ceux de l'API |
-| C01 | **Réussi** | Accueil, occasion, couleur ; le bouquet sur demande revient quand le filtre est retiré |
-| A01 | **Réussi** | Clavier à 320 et 390 px, lien Contact à cinq largeurs |
-| A02 | **Réussi** | Zoom équivalent à 200 %, aucun débordement, axe sans violation |
-| T01 | **Échoué** | Suites vertes sauf les tests visuels |
+Les tests ignorés par ces suites sont ceux de l'autre mode de commande. Le pilote navigateur de l'admin a été relancé après la dernière modification de l'admin, puis par la CI.
 
 ## 4. Ce qui reste
 
-1. **Votre accord sur les références visuelles.** Ensuite : les régénérer dans un commit séparé, limiter `test:visual` à la commande ouverte, et mettre à jour le test de commande (étape 2).
-2. **Panier mobile :** nom tronqué et prix sur quatre lignes (mode commande, fermé en production). Hors des huit anomalies, non corrigé.
-3. **Tri par prix croissant :** un bouquet à 0 reste classé en premier. Non modifié, le cahier ne visant que les budgets.
-4. **T05 :** validation par la boutique. **T02 :** appareils réels. **Hébergement :** Netlify, API, Supabase, e-mails.
-
-## 5. Contre-recette UX-06.2
-
-- Rejouer les 31 contrôles sur le commit fusionné, avec M05, M07, C01, A01, A02 et T01 en priorité.
-- Essayer « Prévenir sur WhatsApp » sur le téléphone de la fleuriste, sur une prévisualisation.
-- Ne prononcer un GO qu'avec une suite visuelle verte et la validation de la boutique.
+1. **Votre validation visuelle** des captures candidates.
+2. **CGV :** les quatre mentions à compléter.
+3. **T05 :** validation par la boutique. **T02 :** appareils réels. **Hébergement :** Netlify, Railway, Supabase, e-mails.
+4. UX-06.2 n'est pas lancée.

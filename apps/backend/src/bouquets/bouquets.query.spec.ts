@@ -190,10 +190,10 @@ describe('BouquetsService — SQL de findAllPaginated', () => {
 
     it('trie par prix effectif, les prix inconnus en dernier', async () => {
       await service.findAllPaginated({ ...page, sortBy: 'price_asc' });
-      expect(captured.sql).toContain('ORDER BY effective_price ASC NULLS LAST, "bouquet"."id" ASC');
+      expect(captured.sql).toContain('ORDER BY sort_price ASC NULLS LAST, "bouquet"."id" ASC');
 
       await service.findAllPaginated({ ...page, sortBy: 'price_desc' });
-      expect(captured.sql).toContain('ORDER BY effective_price DESC NULLS LAST, "bouquet"."id" ASC');
+      expect(captured.sql).toContain('ORDER BY sort_price DESC NULLS LAST, "bouquet"."id" ASC');
     });
 
     it('expose le prix effectif calculé en SQL sur chaque bouquet', async () => {

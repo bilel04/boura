@@ -150,9 +150,10 @@ export default function PanierPage() {
                            ${removingItemId === item.bouquetId || clearingItems.has(item.id) ? 'opacity-0 scale-95 -translate-x-4' : ''}`}
                   style={{ animationDelay: `${index * 100}ms` }}
                 >
-                  <div className="flex gap-4">
+                  {/* Sous 768 px, le total et les commandes passent sous l'image : le nom garde sa largeur */}
+                  <div className="grid grid-cols-[5rem_minmax(0,1fr)] items-start gap-x-4 gap-y-3 md:grid-cols-[8rem_minmax(0,1fr)_auto]">
                     {/* Image */}
-                    <div className="relative w-24 h-24 md:w-32 md:h-32 flex-shrink-0 rounded-lg overflow-hidden bg-gray-100">
+                    <div className="relative w-20 h-20 md:w-32 md:h-32 md:row-span-2 rounded-lg overflow-hidden bg-gray-100">
                       {item.imageUrl ? (
                         <Image
                           src={item.imageUrl}
@@ -168,47 +169,45 @@ export default function PanierPage() {
                     </div>
 
                     {/* Details */}
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-start justify-between gap-4 mb-3">
-                        <div className="flex-1 min-w-0">
-                          <h3 className="text-lg font-semibold text-gray-900 truncate mb-1">
-                            {item.name}
-                          </h3>
-                          <p className="text-md text-gray-600">
-                            Prix unitaire: {formatPrice(item.price)}
-                          </p>
-                        </div>
+                    <div className="min-w-0">
+                      <h3 className="text-lg font-semibold text-gray-900 wrap-break-word mb-1">
+                        {item.name}
+                      </h3>
+                      <p className="text-md text-gray-600">
+                        Prix unitaire : <span className="whitespace-nowrap">{formatPrice(item.price)}</span>
+                      </p>
+                    </div>
 
-                        {/* Prix total item */}
-                        <div className="text-right">
-                          <p className="text-lg font-bold text-brand">
-                            {formatPrice(item.price * item.quantity)}
-                          </p>
-                        </div>
-                      </div>
+                    {/* Prix total item */}
+                    <p className="col-span-2 flex items-baseline justify-between gap-4 md:col-span-1 md:justify-end">
+                      <span className="text-md text-gray-600 md:sr-only">Total</span>
+                      <span className="text-lg font-bold text-brand whitespace-nowrap">
+                        {formatPrice(item.price * item.quantity)}
+                      </span>
+                    </p>
 
-                      {/* Quantity & Remove */}
-                      <div className="flex items-center justify-between gap-4">
-                        <QuantityControl
-                          quantity={item.quantity}
-                          onIncrease={() => handleUpdateQuantity(item.id, item.quantity + 1)}
-                          onDecrease={() => handleUpdateQuantity(item.id, item.quantity - 1)}
-                          min={1}
-                          max={10}
-                        />
+                    {/* Quantity & Remove */}
+                    <div className="col-span-2 flex items-center justify-between gap-4 md:col-start-2">
+                      <QuantityControl
+                        quantity={item.quantity}
+                        onIncrease={() => handleUpdateQuantity(item.id, item.quantity + 1)}
+                        onDecrease={() => handleUpdateQuantity(item.id, item.quantity - 1)}
+                        min={1}
+                        max={10}
+                      />
 
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveItem(item.bouquetId, item.name)}
-                          className="flex items-center gap-2 px-3 py-2 text-md text-red-600 
-                                   hover:bg-red-50 rounded-lg 
-                                   transition-all duration-300
-                                   hover:-translate-y-0.5 active:translate-y-0 cursor-pointer"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                          <span className="hidden sm:inline">Retirer</span>
-                        </button>
-                      </div>
+                      <button
+                        type="button"
+                        aria-label={`Retirer ${item.name}`}
+                        onClick={() => handleRemoveItem(item.bouquetId, item.name)}
+                        className="flex min-h-11 min-w-11 items-center justify-center gap-2 px-3 py-2 text-md text-red-600 
+                                 hover:bg-red-50 rounded-lg 
+                                 transition-all duration-300
+                                 hover:-translate-y-0.5 active:translate-y-0 cursor-pointer"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                        <span className="hidden sm:inline">Retirer</span>
+                      </button>
                     </div>
                   </div>
                 </div>
@@ -237,11 +236,11 @@ export default function PanierPage() {
                 <h2 className="text-lg font-bold text-gray-900 mb-4">Récapitulatif</h2>
 
                 <div className="space-y-3 mb-6">
-                  <div className="flex justify-between text-md">
+                  <div className="flex flex-wrap justify-between gap-x-4 text-md">
                     <span className="text-gray-600">
                       Sous-total ({state.count} {state.count === 1 ? 'article' : 'articles'})
                     </span>
-                    <span className="font-semibold text-gray-900">
+                    <span className="font-semibold text-gray-900 whitespace-nowrap">
                       {formatPrice(state.total)}
                     </span>
                   </div>
@@ -252,9 +251,9 @@ export default function PanierPage() {
                   </div>
 
                   <div className="border-t border-current pt-3 mt-3">
-                    <div className="flex justify-between items-baseline">
+                    <div className="flex flex-wrap justify-between items-baseline gap-x-4">
                       <span className="text-lg font-bold text-gray-900">Total</span>
-                      <span className="text-2xl font-bold text-gold">
+                      <span className="text-2xl font-bold text-gold whitespace-nowrap">
                         {formatPrice(state.total)}
                       </span>
                     </div>

@@ -38,6 +38,7 @@ import {
 } from './popularity';
 
 const EFFECTIVE_PRICE_ALIAS = 'effective_price';
+const SORT_PRICE_ALIAS = 'sort_price';
 const POPULARITY_ALIAS = 'popularity';
 
 export const BOUQUET_SORT_OPTIONS = [
@@ -242,10 +243,18 @@ export class BouquetsService {
           .addOrderBy('bouquet.id', 'ASC');
         break;
       case 'price_asc':
-        query.orderBy(EFFECTIVE_PRICE_ALIAS, 'ASC', 'NULLS LAST').addOrderBy('bouquet.id', 'ASC');
+        // Un prix inconnu, 0 compris, reste à la fin dans les deux sens
+        query
+          .addSelect(budgetPriceSql('bouquet'), SORT_PRICE_ALIAS)
+          .orderBy(SORT_PRICE_ALIAS, 'ASC', 'NULLS LAST')
+          .addOrderBy('bouquet.id', 'ASC');
         break;
       case 'price_desc':
-        query.orderBy(EFFECTIVE_PRICE_ALIAS, 'DESC', 'NULLS LAST').addOrderBy('bouquet.id', 'ASC');
+        // Un prix inconnu, 0 compris, reste à la fin dans les deux sens
+        query
+          .addSelect(budgetPriceSql('bouquet'), SORT_PRICE_ALIAS)
+          .orderBy(SORT_PRICE_ALIAS, 'DESC', 'NULLS LAST')
+          .addOrderBy('bouquet.id', 'ASC');
         break;
       case 'name_asc':
         query.orderBy('bouquet.name', 'ASC');

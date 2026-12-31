@@ -1,0 +1,42 @@
+name: Captures visuelles
+# Tant que les références ne sont pas validées : les trois modes sont capturés,
+# vérifiés reproductibles d'un passage à l'autre, et joints au résultat.
+on:
+  pull_request:
+    paths:
+      - "apps/client/**"
+      - "packages/storefront/**"
+      - ".github/workflows/visual.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  visual:
+    # Version fixée : les polices de secours et le rendu suivent le système
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @boura/client exec playwright install --with-deps chromium
+      - name: Captures des trois modes
+        run: pnpm --filter @boura/client test:visual:candidates
+      - name: Deuxième passage, comparé au premier
+        env:
+          E2E_SNAPSHOT_DIR: .candidates
+        run: pnpm --filter @boura/client test:visual
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: captures-visuelles
+          path: |
+            apps/client/e2e/.candidates
+            apps/client/e2e/.results
+          include-hidden-files: true
+          retention-days: 14

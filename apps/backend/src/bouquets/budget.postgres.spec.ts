@@ -98,6 +98,28 @@ const ADMIN_URL = 'http://admin.boura.test';
     expect(await slugs('minPrice=0&maxPrice=59')).toEqual(['promo', 'quarante']);
   });
 
+  const sorted = async (query: string) =>
+    (await get<{ data: { slug: string }[] }>(`/bouquets?${query}`)).data.map((b) => b.slug);
+
+  // « promo » vaut 55, son ancien prix barré de 80 ne compte pas
+  it.each([
+    ['price_asc', ['quarante', 'promo', 'soixante', 'cent-vingt']],
+    ['price_desc', ['cent-vingt', 'soixante', 'promo', 'quarante']],
+  ])('place les prix sur demande à la fin (%s), page après page', async (sortBy, known) => {
+    for (const filters of ['', 'category=mariage&color=rouge']) {
+      const all = await sorted(`${filters}&sortBy=${sortBy}`);
+      expect(all.slice(0, 4)).toEqual(known);
+      expect(all.slice(4).sort()).toEqual(['prix-zero', 'sans-prix']);
+
+      const pages = [];
+      for (const page of [1, 2, 3]) pages.push(...(await sorted(`${filters}&sortBy=${sortBy}&limit=2&page=${page}`)));
+      expect(pages).toEqual(all);
+    }
+    expect(await sorted(`sortBy=${sortBy}&priceRanges=0-59.99`)).toEqual(
+      sortBy === 'price_asc' ? ['quarante', 'promo'] : ['promo', 'quarante'],
+    );
+  });
+
   it('les garde sans filtre de budget, catalogue et occasion', async () => {
     const all = ['cent-vingt', 'prix-zero', 'promo', 'quarante', 'sans-prix', 'soixante'];
     expect(await slugs('')).toEqual(all);
