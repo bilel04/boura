@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 const pill =
@@ -12,7 +13,7 @@ export const radioChipClass = `${pill} px-3 peer-checked:border-primary peer-che
 /** Groupe de pastilles dont une seule est active. */
 export function Segmented<T extends string | number | null | undefined>({ label, options, value, onChange, className, itemClassName }: {
   readonly label: string;
-  readonly options: readonly (readonly [T, string])[];
+  readonly options: readonly (readonly [T, ReactNode])[];
   readonly value: T | null | undefined;
   readonly onChange: (value: T) => void;
   readonly className?: string;

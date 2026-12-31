@@ -2,6 +2,7 @@
 
 import { ListError } from "@/components/shared/LoadState";
 
+import { CatalogQuality } from "@/components/shared/Bouquet/CatalogQuality";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { OrderStatusBadge } from "@/components/shared/Order/StatusBadge";
@@ -340,6 +341,7 @@ export default function DashboardPage() {
                 </dd>
               </div>
             </dl>
+            <CatalogQuality />
             <WeeklySales days={stats.weeklySales} />
             <RecentOrders orders={stats.recentOrders} />
             {showRevenue && (

@@ -1,0 +1,10 @@
+/* La page d'aperçu porte le thème du site, et rien de celui de l'admin. */
+@import "tailwindcss" source(none);
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "../../../../../packages/storefront/src/theme.css";
+
+@source "../../../../../packages/storefront/src";
+@source "./";
+@source "../../components/shared/SessionGate.tsx";
+@source "../../components/shared/LoadError";

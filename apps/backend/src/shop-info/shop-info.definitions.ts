@@ -22,6 +22,8 @@ export const SHOP_INFO_DEFAULTS = {
 
 export type ShopInfoKey = keyof typeof SHOP_INFO_DEFAULTS;
 export type ShopInfo = Record<ShopInfoKey, string>;
+export type ShopInfoSource = 'database' | 'default';
+export type AdminShopInfo = ShopInfo & { sources: Record<ShopInfoKey, ShopInfoSource>; defaults: ShopInfo };
 
 export const SHOP_INFO_KEYS = Object.keys(SHOP_INFO_DEFAULTS) as ShopInfoKey[];
 

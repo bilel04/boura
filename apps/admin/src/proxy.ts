@@ -9,6 +9,7 @@ export function proxy(request: NextRequest) {
     apiUrl: process.env.NEXT_PUBLIC_API_URL,
     storageUrl: process.env.SUPABASE_URL,
     dev: process.env.NODE_ENV === "development",
+    framed: request.nextUrl.pathname === "/preview",
   });
 
   // Next.js lit le nonce dans l'en-tête de la requête et le pose sur ses scripts

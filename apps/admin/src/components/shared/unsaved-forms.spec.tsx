@@ -6,6 +6,8 @@ import { categoryService } from "@/services/categories";
 import { colorService } from "@/services/colors";
 import { mediaService } from "@/services/media";
 import { inventoryService } from "@/services/inventory";
+import { settingsService } from "@/services/settings";
+import { shopInfoService } from "@/services/shop-info";
 import { useNotificationsStore } from "@/stores/notif-store";
 import type { Bouquet } from "@/types/bouquet";
 import type { Category } from "@/types/category";
@@ -80,6 +82,7 @@ const bouquet = {
   name: "Rosée",
   description: "Un bouquet de saison.",
   categoryId: id(2),
+  compositions: [],
   colors: [],
   price: 45,
   status: "available",
@@ -102,6 +105,8 @@ beforeEach(() => {
     page: 1,
     totalPages: 1,
   } as never);
+  vi.spyOn(settingsService, "get").mockResolvedValue({ settings: [] } as never);
+  vi.spyOn(shopInfoService, "get").mockResolvedValue({ phone: "+216 27 273 760" } as never);
   create.mockResolvedValue(bouquet);
   update.mockResolvedValue(bouquet);
   updateCategory.mockResolvedValue(birthday);
@@ -432,5 +437,67 @@ describe("Réglages", () => {
     act(() => void leave(navigate));
     click("Quitter");
     expect(navigate).toHaveBeenCalledOnce();
+  });
+});
+
+describe("aperçu depuis un formulaire", () => {
+  const preview = () => screen.queryByRole("dialog", { name: "Aperçu — non publié" });
+  const open = async () => {
+    const opener = button("Prévisualiser");
+    act(() => opener.focus());
+    fireEvent.click(opener);
+    await screen.findByRole("dialog", { name: "Aperçu — non publié" });
+    await tick();
+    return opener;
+  };
+
+  it.each([
+    ["son bouton", () => click("Retour à la saisie")],
+    ["Échap", () => fireEvent.keyDown(document.activeElement!, { key: "Escape" })],
+    ["le retour du navigateur", () => window.history.back()],
+  ] as [string, () => unknown][])("fermé par %s : saisie et focus intacts, rien d’écrit", async (_, close) => {
+    edition();
+    type("Nom du bouquet", "Rosée d’été");
+    const opener = await open();
+
+    await act(async () => void close());
+
+    await waitFor(() => expect(preview()).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(opener));
+    expect((screen.getByLabelText("Nom du bouquet") as HTMLInputElement).value).toBe("Rosée d’été");
+    expect(question()).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("revient à la même étape de la création, sans rien créer", async () => {
+    await fillCreation();
+    await open();
+    click("Retour à la saisie");
+    await waitFor(() => expect(preview()).toBeNull());
+    expect(screen.getByLabelText("Rechercher un produit")).toBeTruthy();
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("s’ouvre sur une fiche incomplète, sans validation", async () => {
+    creation();
+    await open();
+    expect(screen.getAllByText("À remplir : le nom, la description.").length).toBeGreaterThan(0);
+    click("Retour à la saisie");
+    await waitFor(() => expect(preview()).toBeNull());
+    expect(screen.queryByText(/au moins 2 caractères/)).toBeNull();
+  });
+
+  it("signale la photo pas encore confirmée, sans l’envoyer", async () => {
+    const upload = vi.spyOn(mediaService, "upload");
+    creation();
+    fireEvent.change(document.querySelector('input[type="file"]')!, {
+      target: { files: [new File(["x"], "photo.png", { type: "image/png" })] },
+    });
+    await open();
+    expect(
+      screen.getAllByText("Photo pas encore confirmée. Confirmez-la avant d’enregistrer.").length,
+    ).toBeGreaterThan(0);
+    expect(upload).not.toHaveBeenCalled();
   });
 });

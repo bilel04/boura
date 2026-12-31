@@ -31,6 +31,7 @@ import { ImageUploadField, type PhotoState } from "./ImageUploadField";
 interface BouquetInfoFieldsProps {
   readonly form: UseFormReturn<CreateBouquetInput, unknown, CreateBouquetDto>;
   readonly onPhotoState: (state: PhotoState) => void;
+  readonly onLocalPhoto: (url: string | null) => void;
   readonly photoBlocked: number;
 }
 
@@ -44,6 +45,7 @@ const STATUS_OPTIONS = [
 export function BouquetInfoFields({
   form,
   onPhotoState,
+  onLocalPhoto,
   photoBlocked,
 }: BouquetInfoFieldsProps) {
   const { data: categories = [], isLoading: categoriesLoading } =
@@ -68,6 +70,7 @@ export function BouquetInfoFields({
             <ImageUploadField
               value={field.value}
               onStateChange={onPhotoState}
+              onLocalPreview={onLocalPhoto}
               blocked={photoBlocked}
               onChange={(url) => {
                 field.onChange(url);

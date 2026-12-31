@@ -15,7 +15,7 @@ import type {
   SettingKey,
   SettingSource,
 } from "@/types/settings";
-import type { ShopInfo, ShopInfoKey } from "@/types/shop-info";
+import type { AdminShopInfo, ShopInfo, ShopInfoKey } from "@/types/shop-info";
 import { AlertTriangle, CheckCircle2, Loader2 } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -25,7 +25,7 @@ import { PaymentDetailsFields } from "./PaymentDetailsFields";
 import { useUnsavedSettings } from "./SettingsNavigation";
 import { SettingsSection } from "./SettingsSection";
 import { SettingsSkeleton } from "./SettingsSkeleton";
-import { ShopInfoFields, shopFieldError } from "./ShopInfoForm";
+import { shopErrors, ShopInfoFields } from "./ShopInfoForm";
 
 type SectionId = "payment" | "delivery" | "shop" | "catalog" | "emails";
 
@@ -136,7 +136,7 @@ function SettingsForm({
   shop,
 }: {
   settings: AdminSettings;
-  shop: ShopInfo;
+  shop: AdminShopInfo;
 }) {
   const formId = useId();
   const updateSettings = useUpdateSettings();
@@ -200,7 +200,7 @@ function SettingsForm({
   );
   const invalid = [
     ...changedNumbers.filter((key) => numberErrors[key]),
-    ...changedShop.filter((key) => shopFieldError(key, shopDraft[key] ?? "")),
+    ...(Object.keys(shopErrors(shop, shopDraft)) as ShopInfoKey[]),
   ];
   const changes = changedNumbers.length + changedShop.length + changedPayment.length;
   const dirty = changes > 0;

@@ -1668,6 +1668,14 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "check",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -1706,6 +1714,27 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AdminBouquetDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "BouquetsAdmin"
+        ]
+      }
+    },
+    "/api/admin/bouquets/quality": {
+      "get": {
+        "operationId": "BouquetsAdminController_quality",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogQualityDto"
                 }
               }
             }
@@ -3165,7 +3194,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ShopInfoDto"
+                  "$ref": "#/components/schemas/AdminShopInfoDto"
                 }
               }
             }
@@ -3194,7 +3223,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ShopInfoDto"
+                  "$ref": "#/components/schemas/AdminShopInfoDto"
                 }
               }
             }
@@ -6270,6 +6299,29 @@
           "totalPages"
         ]
       },
+      "CatalogQualityDto": {
+        "type": "object",
+        "properties": {
+          "photo": {
+            "type": "number"
+          },
+          "description": {
+            "type": "number"
+          },
+          "outOfStock": {
+            "type": "number"
+          },
+          "onRequest": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "photo",
+          "description",
+          "outOfStock",
+          "onRequest"
+        ]
+      },
       "BouquetSearchItemDto": {
         "type": "object",
         "properties": {
@@ -9281,6 +9333,181 @@
           }
         },
         "required": [
+          "phone",
+          "email",
+          "address",
+          "hours",
+          "instagram",
+          "facebook",
+          "houmtSoukActive",
+          "houmtSoukAddress",
+          "houmtSoukPhone",
+          "houmtSoukHours",
+          "houmtSoukOpeningDate",
+          "houmtSoukOpeningStart",
+          "houmtSoukOpeningEnd"
+        ]
+      },
+      "AdminShopInfoDto": {
+        "type": "object",
+        "properties": {
+          "sources": {
+            "required": [
+              "phone",
+              "email",
+              "address",
+              "hours",
+              "instagram",
+              "facebook",
+              "houmtSoukActive",
+              "houmtSoukAddress",
+              "houmtSoukPhone",
+              "houmtSoukHours",
+              "houmtSoukOpeningDate",
+              "houmtSoukOpeningStart",
+              "houmtSoukOpeningEnd"
+            ],
+            "type": "object",
+            "additionalProperties": true,
+            "properties": {
+              "phone": {
+                "type": "string",
+                "enum": [
+                  "database",
+                  "default"
+                ]
+              },
+              "email": {
+                "type": "string",
+                "enum": [
+                  "database",
+                  "default"
+                ]
+              },
+              "address": {
+                "type": "string",
+                "enum": [
+                  "database",
+                  "default"
+                ]
+              },
+              "hours": {
+                "type": "string",
+                "enum": [
+                  "database",
+                  "default"
+                ]
+              },
+              "instagram": {
+                "type": "string",
+                "enum": [
+                  "database",
+                  "default"
+                ]
+              },
+              "facebook": {
+                "type": "string",
+                "enum": [
+                  "database",
+                  "default"
+                ]
+              },
+              "houmtSoukActive": {
+                "type": "string",
+                "enum": [
+                  "database",
+                  "default"
+                ]
+              },
+              "houmtSoukAddress": {
+                "type": "string",
+                "enum": [
+                  "database",
+                  "default"
+                ]
+              },
+              "houmtSoukPhone": {
+                "type": "string",
+                "enum": [
+                  "database",
+                  "default"
+                ]
+              },
+              "houmtSoukHours": {
+                "type": "string",
+                "enum": [
+                  "database",
+                  "default"
+                ]
+              },
+              "houmtSoukOpeningDate": {
+                "type": "string",
+                "enum": [
+                  "database",
+                  "default"
+                ]
+              },
+              "houmtSoukOpeningStart": {
+                "type": "string",
+                "enum": [
+                  "database",
+                  "default"
+                ]
+              },
+              "houmtSoukOpeningEnd": {
+                "type": "string",
+                "enum": [
+                  "database",
+                  "default"
+                ]
+              }
+            }
+          },
+          "defaults": {
+            "$ref": "#/components/schemas/ShopInfoDto"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "hours": {
+            "type": "string"
+          },
+          "instagram": {
+            "type": "string"
+          },
+          "facebook": {
+            "type": "string"
+          },
+          "houmtSoukActive": {
+            "type": "string"
+          },
+          "houmtSoukAddress": {
+            "type": "string"
+          },
+          "houmtSoukPhone": {
+            "type": "string"
+          },
+          "houmtSoukHours": {
+            "type": "string"
+          },
+          "houmtSoukOpeningDate": {
+            "type": "string"
+          },
+          "houmtSoukOpeningStart": {
+            "type": "string"
+          },
+          "houmtSoukOpeningEnd": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "defaults",
           "phone",
           "email",
           "address",

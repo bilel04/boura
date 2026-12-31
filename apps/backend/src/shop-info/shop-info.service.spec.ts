@@ -33,6 +33,22 @@ describe('ShopInfoService', () => {
     expect(info.email).toBe(SHOP_INFO_DEFAULTS.email);
   });
 
+  it('tells the admin where each value comes from, even when it equals the default', async () => {
+    const { service } = build([
+      { key: 'shop.phone', value: SHOP_INFO_DEFAULTS.phone },
+      { key: 'shop.email', value: '  ' },
+    ]);
+    const info = await service.getForAdmin();
+    expect(info.sources.phone).toBe('database');
+    expect(info.sources.email).toBe('default');
+    expect(info.defaults).toEqual(SHOP_INFO_DEFAULTS);
+  });
+
+  it('keeps the public answer free of origins', async () => {
+    const { service } = build();
+    expect(Object.keys(await service.get())).toEqual(Object.keys(SHOP_INFO_DEFAULTS));
+  });
+
   it('adds the country code to a phone stored without it', async () => {
     const { service } = build([{ key: 'shop.phone', value: '27 273 760' }]);
     await expect(service.get()).resolves.toMatchObject({ phone: '+216 27 273 760' });

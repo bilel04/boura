@@ -41,6 +41,8 @@ const PAGE_PATHS = "/:path((?!_next/|.*\\.(?:ico|svg|png|jpg|webp|js|css|map|wof
 const nextConfig: NextConfig = {
   // The e2e suite builds into its own directory, next to a running `pnpm dev`.
   distDir: process.env.NEXT_DIST_DIR || ".next",
+  // Le paquet partagé avec l'admin est livré en TypeScript
+  transpilePackages: ["@boura/storefront"],
   // Métadonnées toujours dans <head>, sans JavaScript et pour tous les robots
   htmlLimitedBots: /.*/,
   env: {

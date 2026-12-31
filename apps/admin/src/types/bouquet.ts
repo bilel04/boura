@@ -15,7 +15,19 @@ export interface BouquetFilters {
   categoryId?: string;
   sortBy: 'name' | 'price' | 'created_at';
   order: 'ASC' | 'DESC';
+  /** Fiches à vérifier : vient de l'adresse, depuis le tableau de bord. */
+  check?: BouquetCheck;
 }
+
+export type CatalogQuality = Schemas["CatalogQualityDto"];
+export type BouquetCheck = keyof CatalogQuality;
+
+export const BOUQUET_CHECK_LABELS: Record<BouquetCheck, string> = {
+  photo: 'Photo manquante',
+  description: 'Description courte',
+  outOfStock: 'En rupture de stock',
+  onRequest: 'Prix sur demande',
+};
 
 export const DEFAULT_BOUQUET_FILTERS: BouquetFilters = {
   search: '',

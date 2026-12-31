@@ -15,6 +15,7 @@ import { UpdateBouquetDto } from './dto/update-bouquet.dto';
 import { BouquetComposition } from './entities/bouquet-composition.entity';
 import { Bouquet, BouquetStatus } from './entities/bouquet.entity';
 import { uniqueBouquetSlug } from './unique-slug';
+import { BOUQUET_CHECKS, BouquetCheck, checkSql, NOT_RETIRED_SQL } from './quality';
 import {
   effectivePriceSql,
   parsePriceRanges,
@@ -102,6 +103,7 @@ interface FindAllAdminParams {
   categoryId?: string;
   sortBy?: string;
   order?: 'ASC' | 'DESC';
+  check?: string;
 }
 
 @Injectable()
@@ -131,7 +133,11 @@ export class BouquetsService {
       categoryId,
       sortBy = 'created_at',
       order = 'DESC',
+      check,
     } = params;
+    if (check && !BOUQUET_CHECKS.includes(check as BouquetCheck)) {
+      throw new BadRequestException(`Vérification inconnue : "${check}"`);
+    }
 
     const query = this.bouquetsRepository
       .createQueryBuilder('bouquet')
@@ -153,6 +159,10 @@ export class BouquetsService {
 
     if (categoryId) {
       query.andWhere('bouquet.categoryId = :categoryId', { categoryId });
+    }
+
+    if (check) {
+      query.andWhere(NOT_RETIRED_SQL).andWhere(checkSql(check as BouquetCheck));
     }
 
     const sortMap: Record<string, string> = {
@@ -182,6 +192,18 @@ export class BouquetsService {
       limit,
       totalPages: Math.ceil(total / limit),
     };
+  }
+
+  /** Le nombre de fiches à vérifier, par sujet. Un bouquet peut compter dans plusieurs. */
+  async catalogQuality(): Promise<Record<BouquetCheck, number>> {
+    const query = this.bouquetsRepository.createQueryBuilder('bouquet').select([]);
+    for (const check of BOUQUET_CHECKS) {
+      query.addSelect(`COUNT(*) FILTER (WHERE ${checkSql(check)})`, check);
+    }
+    const counts = await query.where(NOT_RETIRED_SQL).getRawOne<Record<string, string>>();
+    return Object.fromEntries(
+      BOUQUET_CHECKS.map((check) => [check, Number(counts?.[check] ?? 0)]),
+    ) as Record<BouquetCheck, number>;
   }
 
   async findAllPaginated(params: FindAllParams) {

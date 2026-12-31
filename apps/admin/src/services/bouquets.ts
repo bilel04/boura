@@ -7,6 +7,7 @@ import {
   PaginatedBouquets,
   Bouquet,
   BouquetSearchResponse,
+  CatalogQuality,
 } from "@/types/bouquet";
 
 const BASE = "/admin/bouquets";
@@ -16,6 +17,11 @@ export const bouquetService = {
     params?: Record<string, string | number | undefined>,
   ): Promise<PaginatedBouquets> {
     const { data } = await api.get<PaginatedBouquets>(BASE, { params });
+    return data;
+  },
+
+  async quality(): Promise<CatalogQuality> {
+    const { data } = await api.get<CatalogQuality>(`${BASE}/quality`);
     return data;
   },
 

@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import type { FormEvent, RefObject } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { X } from "lucide-react";
+import { Eye, X } from "lucide-react";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -14,10 +14,12 @@ import {
 } from "@/components/ui/dialog";
 import { Form } from "@/components/ui/form";
 import { Button } from "@/components/ui/button";
+import { PreviewDialog } from "@/components/shared/Preview/PreviewDialog";
 import { SaveError } from "@/components/shared/SaveError";
 import { useUnsavedForm } from "@/components/shared/Settings/SettingsNavigation";
 import { UnsavedIndicator } from "@/components/shared/UnsavedIndicator";
 import { hasBouquetChanges } from "@/lib/bouquet-changes";
+import { compositionLines, savedSource, type PreviewSource } from "@/lib/preview";
 import { describeSaveError } from "@/lib/save-error";
 import {
   createBouquetSchema,
@@ -68,6 +70,9 @@ export function EditBouquetDrawer({
   const title = useRef<HTMLHeadingElement>(null);
   const [photo, setPhoto] = useState<PhotoState>("empty");
   const [photoBlocked, setPhotoBlocked] = useState(0);
+  const [localPhoto, setLocalPhoto] = useState<string | null>(null);
+  const [preview, setPreview] = useState<PreviewSource | null>(null);
+  const previewTrigger = useRef<HTMLButtonElement>(null);
   // Le bouquet tel qu'ouvert : un rafraîchissement n'en change rien
   const [origin] = useState(() => toFormValues(bouquet));
 
@@ -89,6 +94,33 @@ export function EditBouquetDrawer({
     },
     title,
   });
+
+  // La saisie telle qu'elle est, sans validation ; la composition reste celle du bouquet ouvert
+  function openPreview() {
+    const input = form.getValues();
+    const main = input.images?.main;
+    const saved = savedSource(bouquet);
+    setPreview({
+      ...saved,
+      name: input.name,
+      description: input.description,
+      status: input.status ?? saved.status,
+      price: input.price ?? null,
+      compareAtPrice: input.compareAtPrice,
+      badge: input.badge,
+      isFeatured: input.isFeatured === true,
+      sameDayDelivery: input.sameDayDelivery === true,
+      categoryId: input.categoryId,
+      colorIds: input.colorIds ?? [],
+      compositions: compositionLines(bouquet),
+      images: main
+        ? [main, ...(input.images?.gallery ?? [])]
+        : localPhoto
+          ? [localPhoto]
+          : [],
+      photoPending: unsavedPhoto,
+    });
+  }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -179,6 +211,7 @@ export function EditBouquetDrawer({
                 <BouquetInfoFields
                   form={form}
                   onPhotoState={setPhoto}
+                  onLocalPhoto={setLocalPhoto}
                   photoBlocked={photoBlocked}
                 />
               </fieldset>
@@ -186,6 +219,17 @@ export function EditBouquetDrawer({
             {mutation.isError && <SaveError error={mutation.error} />}
             <footer className="flex shrink-0 flex-wrap justify-end gap-2 border-t bg-card px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5">
               <UnsavedIndicator visible={dirty} />
+              <Button
+                ref={previewTrigger}
+                type="button"
+                variant="outline"
+                className="min-h-11 rounded-full text-primary max-sm:w-full"
+                onClick={openPreview}
+                disabled={mutation.isPending}
+              >
+                <Eye aria-hidden className="size-4" />
+                Prévisualiser
+              </Button>
               <Button
                 type="button"
                 variant="neutral"
@@ -209,6 +253,9 @@ export function EditBouquetDrawer({
             </footer>
           </form>
         </Form>
+        {preview && (
+          <PreviewDialog source={preview} onClose={() => setPreview(null)} restoreFocusTo={previewTrigger} />
+        )}
       </DialogContent>
     </Dialog>
   );

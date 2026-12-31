@@ -3,7 +3,7 @@
 import { FieldError } from "@/components/shared/FieldError";
 import { Notice } from "@/components/shared/Notice";
 import { FormSheet } from "@/components/shared/FormSheet";
-import { ShopSelect } from "@/components/shared/ShopSelect";
+import { SHOP_LABELS, ShopSelect } from "@/components/shared/ShopSelect";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -19,30 +19,41 @@ import { ApiError } from "@/lib/api/axios";
 import { useCatalogMutation } from "@/queries/slots";
 import { zonesService } from "@/services/slots";
 import type { DeliveryZone, Shop } from "@/types";
+import { Eye, EyeOff } from "lucide-react";
 import { useState, type FormEvent, type RefObject } from "react";
 import { toast } from "sonner";
 
 const input = "min-h-11 w-full rounded-lg border border-input bg-card px-3 py-2 text-foreground aria-invalid:border-destructive";
 const DUPLICATE = "Une zone porte déjà ce nom";
 
+const AMOUNT = /^\d+([.,]\d+)?$/;
 const amountOf = (raw: string) => Number(raw.trim().replace(",", "."));
+const twoDecimals = (amount: number) => amount.toFixed(2).replace(".", ",");
+/** Le tarif tel que la page Livraison du site l'écrit. */
+const sitePrice = (amount: number) => `${amount.toFixed(3).replace(".", ",")} TND`;
 
-/** L'API garde deux décimales : une troisième serait arrondie sans le dire. */
-function feeError(raw: string) {
-  if (!raw.trim()) return "Indiquez les frais, 0 si gratuit";
-  if (!/^\d+([.,]\d+)?$/.test(raw.trim())) return "Saisissez un montant, ex. 7,500";
-  if (Math.abs(amountOf(raw) * 100 - Math.round(amountOf(raw) * 100)) > 1e-6) return "Deux décimales au plus, ex. 7,500";
+/**
+ * L'API garde deux décimales. Au-delà, sur le texte saisi et non sur le nombre,
+ * on propose les deux montants voisins : rien n'est arrondi à la place de la personne.
+ */
+function neighbours(raw: string) {
+  const [, kept] = /^(\d+[.,]\d{2})\d*[1-9]\d*$/.exec(raw.trim()) ?? [];
+  if (!kept) return undefined;
+  const cents = Math.round(amountOf(kept) * 100);
+  return [twoDecimals(cents / 100), twoDecimals((cents + 1) / 100)] as const;
 }
 
-export function ZoneSheet({ zone, zones, triggerRef, onClose }: {
+export function ZoneSheet({ zone, zones, closedShop, triggerRef, onClose }: {
   /** Absente : une nouvelle zone. */
   readonly zone?: DeliveryZone;
   readonly zones: DeliveryZone[];
+  /** Boutique fermée au public : le site ne montre pas ses zones. */
+  readonly closedShop: Shop | null;
   readonly triggerRef: RefObject<HTMLButtonElement | null>;
   readonly onClose: () => void;
 }) {
   const [name, setName] = useState(zone?.name ?? "");
-  const [price, setPrice] = useState(zone ? zone.price.toFixed(3).replace(".", ",") : "");
+  const [price, setPrice] = useState(zone ? twoDecimals(zone.price) : "");
   const [active, setActive] = useState(zone?.isActive ?? true);
   const [shop, setShop] = useState<Shop>(zone?.shop ?? "MIDOUN");
   const [submitted, setSubmitted] = useState(false);
@@ -59,7 +70,16 @@ export function ZoneSheet({ zone, zones, triggerRef, onClose }: {
     : submitted && !name.trim()
       ? "Indiquez le nom de la zone"
       : undefined;
-  const priceError = submitted ? feeError(price) : undefined;
+  const choices = neighbours(price);
+  const valid = AMOUNT.test(price.trim()) && !choices;
+  // Trop de décimales se dit dès la saisie ; le reste, à l'enregistrement
+  const priceError = choices
+    ? `${price.trim()} n'est pas possible : deux décimales au plus. Choisissez ${choices[0]} ou ${choices[1]}.`
+    : submitted && !price.trim()
+      ? "Indiquez les frais, 0 si gratuit."
+      : submitted && !valid
+        ? "Saisissez un montant, par exemple 7,50."
+        : undefined;
 
   function send() {
     save.mutate(undefined, {
@@ -73,7 +93,7 @@ export function ZoneSheet({ zone, zones, triggerRef, onClose }: {
   function submit(event: FormEvent) {
     event.preventDefault();
     setSubmitted(true);
-    if (!name.trim() || taken || feeError(price) || save.isPending) return;
+    if (!name.trim() || taken || !valid || save.isPending) return;
     if (zone?.isActive && !active) setConfirming(true);
     else send();
   }
@@ -121,20 +141,58 @@ export function ZoneSheet({ zone, zones, triggerRef, onClose }: {
             <input
               className={input}
               inputMode="decimal"
-              placeholder="0,000"
+              placeholder="0,00"
               aria-invalid={Boolean(priceError)}
-              aria-describedby={priceError ? "zone-price-error" : undefined}
+              aria-describedby={priceError ? "zone-price-error" : "zone-price-help"}
               value={price}
               onChange={(event) => setPrice(event.target.value)}
             />
           </label>
           <FieldError id="zone-price-error">{priceError}</FieldError>
+          {!priceError && (
+            <span id="zone-price-help" className="font-normal text-muted-foreground">
+              Saisissez 7,50 pour 7,500 TND. 0 = gratuit.
+            </span>
+          )}
+          {choices && (
+            <div className="flex flex-wrap gap-2">
+              {choices.map((choice) => (
+                <Button key={choice} type="button" variant="outline" className="min-h-11 rounded-full px-6 tabular-nums" onClick={() => setPrice(choice)}>
+                  {choice}
+                </Button>
+              ))}
+            </div>
+          )}
         </div>
         <ShopSelect label="Préparée à" value={shop} onChange={setShop} />
         <label className="flex min-h-11 items-center justify-between gap-3 text-sm font-medium">
           Proposée sur le site
-          <Switch checked={active} onCheckedChange={setActive} />
+          <span className="flex items-center gap-2">
+            <Switch checked={active} onCheckedChange={setActive} />
+            <span aria-hidden className="font-normal text-muted-foreground">{active ? "Oui" : "Non"}</span>
+          </span>
         </label>
+        <section aria-labelledby="zone-preview-title" className="overflow-hidden rounded-xl border text-sm">
+          <h3 id="zone-preview-title" className="flex items-center gap-2 bg-muted px-3 py-2 font-medium">
+            <Eye aria-hidden className="size-4" />
+            Sur la page Livraison du site
+          </h3>
+          {!active || shop === closedShop ? (
+            <p className="flex gap-2 px-3 py-3 text-muted-foreground">
+              <EyeOff aria-hidden className="mt-0.5 size-4 shrink-0" />
+              {active
+                ? `Masquée : la boutique de ${SHOP_LABELS[shop]} est fermée au public.`
+                : "Désactivée : le client ne la verra pas."}
+            </p>
+          ) : (
+            <p className="flex justify-between gap-3 px-3 py-3">
+              <span className="min-w-0 break-words">{name.trim() || "Nom de la zone"}</span>
+              <span className="shrink-0 font-semibold text-primary tabular-nums">
+                {valid ? sitePrice(amountOf(price)) : "…"}
+              </span>
+            </p>
+          )}
+        </section>
       </FormSheet>
       <AlertDialog open={confirming} onOpenChange={setConfirming}>
         <AlertDialogContent>

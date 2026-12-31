@@ -22,6 +22,7 @@ import {
 export const bouquetKeys = {
   all: ["bouquets"] as const,
   search: (q: string) => ["bouquets", "search", q] as const,
+  quality: () => ["bouquets", "quality"] as const,
   lists: () => [...bouquetKeys.all, "list"] as const,
   list: (filters?: Partial<BouquetFilters>, page?: number) =>
     [...bouquetKeys.lists(), filters, page] as const,
@@ -55,11 +56,20 @@ export function useBouquets(filters: Partial<BouquetFilters>, page: number) {
       if (filters.categoryId) params.categoryId = filters.categoryId;
       if (filters.sortBy) params.sortBy = filters.sortBy;
       if (filters.order) params.order = filters.order;
+      if (filters.check) params.check = filters.check;
 
       return bouquetService.getAll(params);
     },
     staleTime: 30_000,
     placeholderData: (prev) => prev, // garde les données précédentes pendant le chargement de la nouvelle page
+  });
+}
+
+/** Requête à part : une panne ici ne cache pas les commandes du tableau de bord. */
+export function useCatalogQuality() {
+  return useQuery({
+    queryKey: bouquetKeys.quality(),
+    queryFn: () => bouquetService.quality(),
   });
 }
 

@@ -24,6 +24,8 @@ interface ImageUploadFieldProps {
   readonly folder?: string;
   /** Pour compter une photo non confirmée parmi les modifications. */
   readonly onStateChange?: (state: PhotoState) => void;
+  /** Le fichier choisi, pas encore envoyé : l'aperçu le montre sans l'envoyer. */
+  readonly onLocalPreview?: (url: string | null) => void;
   /** Augmente à chaque « Continuer » ou « Enregistrer » arrêté par la photo. */
   readonly blocked?: number;
 }
@@ -35,6 +37,7 @@ export function ImageUploadField({
   bucket,
   folder,
   onStateChange,
+  onLocalPreview,
   blocked = 0,
 }: ImageUploadFieldProps) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -89,6 +92,10 @@ export function ImageUploadField({
       active?.matches("input, textarea, select, button, a, [role=combobox]");
     if (!elsewhere) focusZone();
   }, [state]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    onLocalPreview?.(localPreview);
+  }, [localPreview]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (blocked > seen) focusZone();
