@@ -17,7 +17,7 @@ import {
   BouquetSortBy,
 } from './bouquets.service';
 import { parsePriceRanges } from './effective-price';
-import { MAX_PAGE_SIZE, positiveInt } from './pagination';
+import { ADMIN_MAX_PAGE_SIZE, MAX_PAGE_SIZE, positiveInt } from './pagination';
 import { CreateBouquetDto } from './dto/create-bouquet.dto';
 import { UpdateBouquetDto } from './dto/update-bouquet.dto';
 import { AddCompositionDto } from './dto/add-composition.dto';
@@ -237,7 +237,7 @@ export class BouquetsAdminController {
   ) {
     return this.bouquetsService.findAllAdmin({
       page: positiveInt(page, 1),
-      limit: positiveInt(limit, 10, MAX_PAGE_SIZE),
+      limit: positiveInt(limit, 10, ADMIN_MAX_PAGE_SIZE),
       search,
       status,
       categoryId,
@@ -268,7 +268,7 @@ export class BouquetsAdminController {
     return this.bouquetsService.searchAdmin(
       q,
       positiveInt(page, 1),
-      positiveInt(limit, 10, MAX_PAGE_SIZE),
+      positiveInt(limit, 10, ADMIN_MAX_PAGE_SIZE),
     );
   }
 

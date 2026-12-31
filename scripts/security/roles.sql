@@ -22,6 +22,14 @@ ALTER ROLE boura_migrator SET search_path = "$user", public, extensions;
 ALTER ROLE boura_api SET search_path = "$user", public, extensions;
 ALTER ROLE boura_backup SET search_path = "$user", public, extensions;
 
+-- Une requête lente, un verrou oublié ou une transaction laissée ouverte rendent leur
+-- connexion au lieu de la garder. Le JIT allonge les requêtes courtes de l'API.
+-- Les migrations et la sauvegarde ne sont pas concernées.
+ALTER ROLE boura_api SET statement_timeout = '10s';
+ALTER ROLE boura_api SET lock_timeout = '5s';
+ALTER ROLE boura_api SET idle_in_transaction_session_timeout = '15s';
+ALTER ROLE boura_api SET jit = off;
+
 -- L'administrateur garde la main sur ce que le migrateur possède (et l'ancienne
 -- DATABASE_URL continue de fonctionner, pour revenir en arrière)
 GRANT boura_migrator TO CURRENT_USER;

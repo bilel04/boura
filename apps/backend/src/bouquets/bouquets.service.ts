@@ -6,7 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Brackets, In, Repository, SelectQueryBuilder } from 'typeorm';
+import { In, Repository, SelectQueryBuilder } from 'typeorm';
 import { Category } from '../categories/entities/category.entity';
 import { Product } from '../products/entities/product.entity';
 import { AddCompositionDto } from './dto/add-composition.dto';
@@ -22,6 +22,7 @@ import {
   PriceRange,
   priceRangeCondition,
 } from './effective-price';
+import { FacetsCache } from './facets-cache';
 import { PRICE_BANDS } from './price-bands';
 import { Color } from '../colors/entities/color.entity';
 import { isBeforeSameDayCutoff } from './same-day';
@@ -108,6 +109,8 @@ interface FindAllAdminParams {
 
 @Injectable()
 export class BouquetsService {
+  private readonly facetsCache = new FacetsCache<BouquetFacets>();
+
   private readonly logger = new Logger(BouquetsService.name);
 
   constructor(
@@ -324,35 +327,51 @@ export class BouquetsService {
       );
     }
 
-    if (omit !== 'price') {
-      // Filtre prix, sur le prix effectif (prix saisi ou somme des compositions)
-      const priceSql = effectivePriceSql('bouquet');
-
-      if (minPrice !== undefined) {
-        query.andWhere(`${priceSql} >= :minPrice`, { minPrice });
-      }
-      if (maxPrice !== undefined) {
-        query.andWhere(`${priceSql} <= :maxPrice`, { maxPrice });
-      }
-
-      // Tranches cochées ensemble : un bouquet passe s'il est dans l'une d'elles
-      if (priceRanges && priceRanges.length > 0) {
-        query.andWhere(
-          new Brackets((qb) => {
-            priceRanges.forEach((range, index) => {
-              const { sql, values } = priceRangeCondition(priceSql, range, `range${index}`);
-              qb.orWhere(sql, values);
-            });
-          }),
-        );
-      }
-    }
+    if (omit !== 'price') this.restrictToPrice(query, { minPrice, maxPrice, priceRanges });
 
     if (omit !== 'deliverable' && deliverableToday) {
       this.restrictToDeliverableToday(query, cutoffHour);
     }
 
     return query;
+  }
+
+  // Filtre prix, sur le prix effectif (prix saisi ou somme des compositions). Il est
+  // calculé une fois par bouquet, quel que soit le nombre de bornes et de tranches ;
+  // `OFFSET 0` empêche PostgreSQL de recopier la somme dans chaque condition.
+  private restrictToPrice(
+    query: SelectQueryBuilder<Bouquet>,
+    { minPrice, maxPrice, priceRanges }: Pick<BouquetFilters, 'minPrice' | 'maxPrice' | 'priceRanges'>,
+  ): void {
+    const conditions: string[] = [];
+    const parameters: Record<string, number> = {};
+
+    if (minPrice !== undefined) {
+      conditions.push('effective.value >= :minPrice');
+      parameters.minPrice = minPrice;
+    }
+    if (maxPrice !== undefined) {
+      conditions.push('effective.value <= :maxPrice');
+      parameters.maxPrice = maxPrice;
+    }
+    // Tranches cochées ensemble : un bouquet passe s'il est dans l'une d'elles
+    if (priceRanges && priceRanges.length > 0) {
+      const ranges = priceRanges.map((range, index) => {
+        const { sql, values } = priceRangeCondition('effective.value', range, `range${index}`);
+        Object.assign(parameters, values);
+        return sql;
+      });
+      conditions.push(`(${ranges.join(' OR ')})`);
+    }
+    if (!conditions.length) return;
+
+    query.andWhere(
+      `EXISTS (
+        SELECT 1 FROM (SELECT ${effectivePriceSql('bouquet')} AS value OFFSET 0) AS effective
+        WHERE ${conditions.join(' AND ')}
+      )`,
+      parameters,
+    );
   }
 
   /**
@@ -389,37 +408,40 @@ export class BouquetsService {
 
   // Public: compteurs à côté de chaque filtre, pour la même combinaison de filtres
   async getFacets(filters: BouquetFilters): Promise<BouquetFacets> {
-    const priceSql = effectivePriceSql('bouquet');
     const settings = await this.settingsService.getAll();
     const cutoffHour = settings.sameDayCutoffHour;
+    // Tout ce qui change le résultat, hors données : un réglage modifié vaut aussitôt
+    const key = JSON.stringify([
+      filters,
+      cutoffHour,
+      isBeforeSameDayCutoff(cutoffHour),
+      settings.popularityWindowDays,
+      settings.popularityMinOrders,
+    ]);
+    return this.facetsCache.get(key, () => this.computeFacets(filters, settings));
+  }
 
-    const categoryQuery = this.filteredQuery(filters, cutoffHour, 'categories')
+  // Une requête après l'autre : un calcul n'occupe qu'une connexion du pool
+  private async computeFacets(
+    filters: BouquetFilters,
+    settings: Record<SettingKey, number>,
+  ): Promise<BouquetFacets> {
+    const cutoffHour = settings.sameDayCutoffHour;
+
+    const categoryRows = await this.filteredQuery(filters, cutoffHour, 'categories')
       .select('bouquet.category_id', 'id')
       .addSelect('COUNT(*)', 'count')
-      .groupBy('bouquet.category_id');
+      .groupBy('bouquet.category_id')
+      .getRawMany<{ id: string; count: string }>();
 
-    // Une seule ligne : un COUNT ... FILTER par tranche
-    const bandQuery = this.filteredQuery(filters, cutoffHour, 'price');
-    PRICE_BANDS.forEach((band, index) => {
-      const [range] = parsePriceRanges(band.range);
-      const { sql, values } = priceRangeCondition(priceSql, range, `band${index}`);
-      const count = `COUNT(*) FILTER (WHERE ${sql})`;
-
-      if (index === 0) bandQuery.select(count, `band${index}`);
-      else bandQuery.addSelect(count, `band${index}`);
-      bandQuery.setParameters(values);
-    });
+    const bandRow = await this.countPriceBands(filters, cutoffHour);
 
     const deliverableQuery = this.filteredQuery(filters, cutoffHour, 'deliverable');
     this.restrictToDeliverableToday(deliverableQuery, cutoffHour);
+    const deliverableToday = await deliverableQuery.getCount();
 
-    const [categoryRows, bandRow, deliverableToday, popularEnabled, colorRows] = await Promise.all([
-      categoryQuery.getRawMany<{ id: string; count: string }>(),
-      bandQuery.getRawOne<Record<string, string>>(),
-      deliverableQuery.getCount(),
-      this.isPopularityEnabled(settings),
-      this.countColors(filters, cutoffHour),
-    ]);
+    const popularEnabled = await this.isPopularityEnabled(settings);
+    const colorRows = await this.countColors(filters, cutoffHour);
 
     return {
       categories: categoryRows.map((row) => ({ id: row.id, count: Number(row.count) })),
@@ -432,6 +454,35 @@ export class BouquetsService {
       deliverableToday,
       popularEnabled,
     };
+  }
+
+  /**
+   * Une seule ligne, un COUNT ... FILTER par tranche. La requête des bouquets retenus
+   * est englobée pour ne calculer leur prix qu'une fois.
+   */
+  private async countPriceBands(
+    filters: BouquetFilters,
+    cutoffHour: number,
+  ): Promise<Record<string, string> | undefined> {
+    const [sql, parameters] = this.filteredQuery(filters, cutoffHour, 'price')
+      .select(effectivePriceSql('bouquet'), 'value')
+      .getQueryAndParameters();
+
+    // Les bornes viennent de `PRICE_BANDS`, jamais de la requête
+    const counts = PRICE_BANDS.map((band, index) => {
+      const [{ min, max }] = parsePriceRanges(band.range);
+      const bounds = [
+        min === undefined ? undefined : `filtered.value >= ${min}`,
+        max === undefined ? undefined : `filtered.value <= ${max}`,
+      ].filter(Boolean);
+      return `COUNT(*) FILTER (WHERE ${bounds.join(' AND ')}) AS band${index}`;
+    });
+
+    const rows: Record<string, string>[] = await this.bouquetsRepository.query(
+      `SELECT ${counts.join(', ')} FROM (${sql} OFFSET 0) AS filtered`,
+      parameters,
+    );
+    return rows[0];
   }
 
   /**

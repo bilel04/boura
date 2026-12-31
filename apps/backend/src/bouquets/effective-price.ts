@@ -45,6 +45,10 @@ export function priceRangeCondition(
   return { sql: `(${bounds.join(' AND ')})`, values };
 }
 
+// Chaque tranche ajoute une condition : sans plafond, une requête publique coûte ce
+// que le visiteur veut. Le site n'en propose que trois (`PRICE_BANDS`).
+export const MAX_PRICE_RANGES = 5;
+
 const PRICE_RANGE_PATTERN = /^(\d+(?:\.\d+)?)?-(\d+(?:\.\d+)?)?$/;
 
 /**
@@ -54,7 +58,12 @@ const PRICE_RANGE_PATTERN = /^(\d+(?:\.\d+)?)?-(\d+(?:\.\d+)?)?$/;
 export function parsePriceRanges(raw?: string | string[]): PriceRange[] {
   if (raw === undefined) return [];
 
-  return (Array.isArray(raw) ? raw : [raw]).map((value) => {
+  const values = Array.isArray(raw) ? raw : [raw];
+  if (values.length > MAX_PRICE_RANGES) {
+    throw new BadRequestException(`${MAX_PRICE_RANGES} tranches de prix au plus.`);
+  }
+
+  return values.map((value) => {
     const match = PRICE_RANGE_PATTERN.exec(value);
     const min = match?.[1] === undefined ? undefined : Number(match[1]);
     const max = match?.[2] === undefined ? undefined : Number(match[2]);

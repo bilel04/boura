@@ -1,7 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { instanceToPlain } from 'class-transformer';
 
-import { parsePriceRanges } from './effective-price';
+import { MAX_PRICE_RANGES, parsePriceRanges } from './effective-price';
 import { decimalTransformer } from '../common/decimal.transformer';
 import { Bouquet } from './entities/bouquet.entity';
 import { BouquetComposition } from './entities/bouquet-composition.entity';
@@ -78,5 +78,14 @@ describe('Bouquet — prix effectif', () => {
 
     expect(plain.effectivePrice).toBe(80);
     expect(plain).not.toHaveProperty('sqlEffectivePrice');
+  });
+});
+
+describe('parsePriceRanges — plafond', () => {
+  it(`accepte ${MAX_PRICE_RANGES} tranches et en refuse une de plus`, () => {
+    const ranges = Array.from({ length: MAX_PRICE_RANGES }, (_, i) => `${i}-${i + 1}`);
+
+    expect(parsePriceRanges(ranges)).toHaveLength(MAX_PRICE_RANGES);
+    expect(() => parsePriceRanges([...ranges, '50-60'])).toThrow(BadRequestException);
   });
 });
