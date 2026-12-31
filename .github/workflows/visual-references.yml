@@ -1,0 +1,36 @@
+name: Références visuelles
+# Usage unique : produit les références validées sur la machine de référence
+# (la CI) et les commite. Ce fichier est retiré juste après.
+on:
+  push:
+    branches: [fix/ux-06-release-stabilization]
+    paths: [".github/workflows/visual-references.yml"]
+permissions:
+  contents: write
+
+jobs:
+  references:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @boura/client exec playwright install --with-deps chromium
+      - name: Produire les références
+        run: |
+          rm -rf apps/client/e2e/__screenshots__
+          pnpm --filter @boura/client test:visual:update
+      - name: Les comparer à un second passage
+        run: pnpm --filter @boura/client test:visual
+      - name: Commiter les références
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add apps/client/e2e/__screenshots__
+          git commit -m "test(client): références visuelles validées des trois modes, produites par la CI"
+          git push

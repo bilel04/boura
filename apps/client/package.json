@@ -19,7 +19,7 @@
     "test:visual:closed": "node e2e/run-visual.mjs closed",
     "test:visual:coming-soon": "node e2e/run-visual.mjs coming-soon",
     "test:visual:candidates": "node e2e/run-visual.mjs --candidates",
-    "test:visual:update": "node e2e/run-visual.mjs --update-snapshots"
+    "test:visual:update": "node e2e/run-visual.mjs --update-snapshots=all"
   },
   "dependencies": {
     "@boura/storefront": "workspace:*",
