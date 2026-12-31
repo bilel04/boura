@@ -95,6 +95,17 @@
 | Reproductibilité locale | trois comparaisons successives sans un seul écart |
 | Comparaison aux références | **en échec tant que vous n'avez pas validé** : en commande ouverte, les références sont antérieures aux refontes ; les deux autres modes n'en ont pas |
 
+### Écarts entre un poste et la CI
+
+Comparaison des 73 captures entre ce poste et la CI (Ubuntu 24.04), par empreinte :
+
+- **mêmes dimensions partout** : la mise en page est identique ;
+- **4 images identiques, 69 différentes au pixel près**, à taille égale. La cause probable est le rendu du texte ; je n'ai pas pu ouvrir les images de la CI pour le confirmer.
+
+Conséquence : des références produites sur un poste échoueraient en CI. **Elles doivent venir de la CI.** La CI est reproductible d'un passage à l'autre.
+
+**Blocage :** le réseau de cette session n'autorise pas le téléchargement des images de la CI (`*.blob.core.windows.net`). Après votre validation, deux voies : autoriser cet hôte, ou lancer un flux qui commite les références depuis la CI.
+
 ### À examiner
 
 - Planches : `candidats/*.jpg`. Les pages longues y sont coupées ; les captures entières vous sont transmises en archive.
