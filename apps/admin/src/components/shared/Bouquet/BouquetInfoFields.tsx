@@ -26,10 +26,12 @@ import type {
 } from "@/schemas/bouquet.schema";
 import { useCategories } from "@/queries/categories";
 import { useActiveColors } from "@/queries/colors";
-import { ImageUploadField } from "./ImageUploadField";
+import { ImageUploadField, type PhotoState } from "./ImageUploadField";
 
 interface BouquetInfoFieldsProps {
   readonly form: UseFormReturn<CreateBouquetInput, unknown, CreateBouquetDto>;
+  readonly onPhotoState: (state: PhotoState) => void;
+  readonly photoBlocked: number;
 }
 
 const STATUS_OPTIONS = [
@@ -39,7 +41,11 @@ const STATUS_OPTIONS = [
 ] as const;
 
 /** Champs d'information d'un bouquet, communs à la création et à la modification. */
-export function BouquetInfoFields({ form }: BouquetInfoFieldsProps) {
+export function BouquetInfoFields({
+  form,
+  onPhotoState,
+  photoBlocked,
+}: BouquetInfoFieldsProps) {
   const { data: categories = [], isLoading: categoriesLoading } =
     useCategories();
   const { data: colors = [], isLoading: colorsLoading } = useActiveColors();
@@ -61,6 +67,8 @@ export function BouquetInfoFields({ form }: BouquetInfoFieldsProps) {
             <FormLabel>Photo principale</FormLabel>
             <ImageUploadField
               value={field.value}
+              onStateChange={onPhotoState}
+              blocked={photoBlocked}
               onChange={(url) => {
                 field.onChange(url);
                 // Synchroniser gallery avec la même URL
@@ -69,7 +77,7 @@ export function BouquetInfoFields({ form }: BouquetInfoFieldsProps) {
                 form.setValue("images.thumbnail", undefined);
               }}
               onClear={() => {
-                field.onChange(undefined);
+                field.onChange("");
                 form.setValue("images.gallery", undefined);
                 form.setValue("images.thumbnail", undefined);
               }}

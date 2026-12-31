@@ -1,6 +1,9 @@
 "use client";
 
 import { FieldError } from "@/components/shared/FieldError";
+import { SaveError } from "@/components/shared/SaveError";
+import { useUnsavedForm } from "@/components/shared/Settings/SettingsNavigation";
+import { UnsavedIndicator } from "@/components/shared/UnsavedIndicator";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -13,6 +16,7 @@ import { Form } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { useDebounce } from "@/hooks/useDebounce";
 import { ApiError } from "@/lib/api/axios";
+import { hasBouquetChanges } from "@/lib/bouquet-changes";
 import { formatPrice } from "@/lib/format";
 import { useCreateBouquet } from "@/queries/bouquets";
 import { useProductSearch } from "@/queries/inventory";
@@ -23,12 +27,13 @@ import type {
 } from "@/schemas/bouquet.schema";
 import type { InventoryItem } from "@/types/inventory";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Check, ChevronLeft, Minus, Plus, Trash2, X } from "lucide-react";
+import { Check, ChevronLeft, ExternalLink, Minus, Plus, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent, RefObject } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { BouquetInfoFields } from "./BouquetInfoFields";
+import type { PhotoState } from "./ImageUploadField";
 
 interface Props {
   readonly open: boolean;
@@ -39,6 +44,17 @@ interface Line {
   product: InventoryItem;
   quantity: string;
 }
+
+const EMPTY: CreateBouquetInput = {
+  name: "",
+  description: "",
+  categoryId: "",
+  colorIds: [],
+  badge: "",
+  status: "available",
+  sameDayDelivery: false,
+  isFeatured: false,
+};
 
 export function CreateBouquetFlow({ open, ...props }: Props) {
   return open ? <BouquetForm {...props} /> : null;
@@ -54,26 +70,41 @@ function BouquetForm({ onClose, triggerRef }: Omit<Props, "open">) {
   const [error, setError] = useState("");
   const [uncertain, setUncertain] = useState(false);
   const locked = useRef(false);
+  const title = useRef<HTMLHeadingElement>(null);
+  const [saveError, setSaveError] = useState<unknown>(null);
+  const [photo, setPhoto] = useState<PhotoState>("empty");
+  const [photoBlocked, setPhotoBlocked] = useState(0);
   const term = useDebounce(search.trim(), 300);
   const products = useProductSearch(term);
   const mutation = useCreateBouquet();
   const form = useForm<CreateBouquetInput, unknown, CreateBouquetDto>({
     resolver: zodResolver(createBouquetSchema),
-    defaultValues: {
-      name: "",
-      description: "",
-      categoryId: "",
-      colorIds: [],
-      badge: "",
-      status: "available",
-      sameDayDelivery: false,
-      isFeatured: false,
-    },
+    defaultValues: EMPTY,
   });
 
   const name = form.watch("name");
   const price = form.watch("price");
   const compareAtPrice = form.watch("compareAtPrice");
+  const values = useWatch({ control: form.control });
+  const unsavedPhoto = photo === "pending" || photo === "uploading";
+  const dirty =
+    uncertain ||
+    unsavedPhoto ||
+    hasBouquetChanges(
+      EMPTY,
+      values as CreateBouquetInput,
+      lines.map((line) => ({
+        productId: line.product.id,
+        quantity: line.quantity,
+      })),
+    );
+  const requestClose = useUnsavedForm({
+    dirty,
+    uncertain,
+    busy: locked,
+    close: onClose,
+    title,
+  });
   const canSkipComposition = price != null && Number.isFinite(price);
   const result = products.data?.pages.flatMap((page) => page.data) ?? [];
   const subtotal =
@@ -102,15 +133,12 @@ function BouquetForm({ onClose, triggerRef }: Omit<Props, "open">) {
   function goBack() {
     if (locked.current) return;
     if (step === 1 || uncertain) {
-      close();
+      requestClose();
       return;
     }
     setError("");
+    setSaveError(null);
     setStep(1);
-  }
-
-  function close() {
-    if (!locked.current) onClose();
   }
 
   function add(product: InventoryItem) {
@@ -126,8 +154,13 @@ function BouquetForm({ onClose, triggerRef }: Omit<Props, "open">) {
     event.preventDefault();
     if (locked.current || uncertain) return;
     setError("");
+    setSaveError(null);
     if (step === 1) {
-      if (await form.trigger(undefined, { shouldFocus: true })) setStep(2);
+      const valid = await form.trigger(undefined, {
+        shouldFocus: !unsavedPhoto,
+      });
+      if (unsavedPhoto) setPhotoBlocked((count) => count + 1);
+      else if (valid) setStep(2);
       return;
     }
 
@@ -160,7 +193,7 @@ function BouquetForm({ onClose, triggerRef }: Omit<Props, "open">) {
         err.statusCode > 0 &&
         err.statusCode < 500
       ) {
-        setError(err.message);
+        setSaveError(err);
       } else {
         setUncertain(true);
         setError(
@@ -176,10 +209,11 @@ function BouquetForm({ onClose, triggerRef }: Omit<Props, "open">) {
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open) close();
+        if (!open) requestClose();
       }}
     >
       <DialogContent
+        data-guarded-form
         showCloseButton={false}
         restoreFocusTo={triggerRef}
         className="flex flex-col gap-0 overflow-hidden bg-card p-0 max-sm:top-0 max-sm:left-0 max-sm:h-dvh max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none sm:max-h-[92dvh] sm:max-w-[640px]"
@@ -201,7 +235,11 @@ function BouquetForm({ onClose, triggerRef }: Omit<Props, "open">) {
             >
               <ChevronLeft aria-hidden className="size-5" />
             </Button>
-            <DialogTitle className="flex-1 font-heading text-2xl text-primary">
+            <DialogTitle
+              ref={title}
+              tabIndex={-1}
+              className="flex-1 font-heading text-2xl text-primary outline-none"
+            >
               Nouveau bouquet
             </DialogTitle>
             <Button
@@ -210,7 +248,7 @@ function BouquetForm({ onClose, triggerRef }: Omit<Props, "open">) {
               size="icon"
               className="hidden size-11 rounded-lg text-primary sm:inline-flex"
               aria-label="Fermer"
-              onClick={close}
+              onClick={requestClose}
               disabled={mutation.isPending}
             >
               <X aria-hidden className="size-5" />
@@ -256,7 +294,11 @@ function BouquetForm({ onClose, triggerRef }: Omit<Props, "open">) {
                     : "Produits de la composition"}
                 </legend>
                 {step === 1 ? (
-                  <BouquetInfoFields form={form} />
+                  <BouquetInfoFields
+                    form={form}
+                    onPhotoState={setPhoto}
+                    photoBlocked={photoBlocked}
+                  />
                 ) : (
                   <>
                     <div className="order-last space-y-1 border-t pt-2">
@@ -454,12 +496,30 @@ function BouquetForm({ onClose, triggerRef }: Omit<Props, "open">) {
                 )}
               </fieldset>
               {error && (
-                <FieldError className="mt-3">
-                  {error}
-                </FieldError>
+                <div
+                  className="mt-3 space-y-1"
+                  ref={(node) => {
+                    if (uncertain) node?.scrollIntoView?.({ block: "nearest" });
+                  }}
+                >
+                  <FieldError>{error}</FieldError>
+                  {uncertain && (
+                    <a
+                      href="/bouquets"
+                      target="_blank"
+                      rel="noopener"
+                      className="ml-5 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary underline underline-offset-4"
+                    >
+                      <ExternalLink aria-hidden className="size-4" />
+                      Voir la liste dans un nouvel onglet
+                    </a>
+                  )}
+                </div>
               )}
             </div>
+            {Boolean(saveError) && <SaveError error={saveError} />}
             <footer className="flex shrink-0 flex-wrap justify-end gap-2 border-t bg-card px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6">
+              <UnsavedIndicator visible={dirty && !uncertain} />
               <Button
                 type="button"
                 variant="neutral"
@@ -476,8 +536,8 @@ function BouquetForm({ onClose, triggerRef }: Omit<Props, "open">) {
               {!uncertain && (
                 <Button
                   type="submit"
-                  className="min-h-11 flex-1 rounded-full sm:flex-none"
-                  disabled={mutation.isPending}
+                  className="min-h-11 flex-1 rounded-full aria-disabled:opacity-50 sm:flex-none"
+                  aria-disabled={mutation.isPending}
                 >
                   {mutation.isPending
                     ? "Création…"

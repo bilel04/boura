@@ -1,12 +1,20 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { Upload, Loader2, X, Check } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useImageUpload } from "@/hooks/useImageUpload";
 import type { MediaBucket } from "@/services/media";
+import { FieldError } from "@/components/shared/FieldError";
+
+export type PhotoState = "empty" | "pending" | "uploading" | "done";
+
+const BLOCKED = {
+  pending: "Confirmez cette photo ou retirez-la avant de continuer.",
+  uploading: "Attendez la fin de l’envoi de la photo.",
+} as const;
 
 interface ImageUploadFieldProps {
   readonly value?: string;
@@ -14,6 +22,10 @@ interface ImageUploadFieldProps {
   readonly onClear: () => void;
   readonly bucket?: MediaBucket;
   readonly folder?: string;
+  /** Pour compter une photo non confirmée parmi les modifications. */
+  readonly onStateChange?: (state: PhotoState) => void;
+  /** Augmente à chaque « Continuer » ou « Enregistrer » arrêté par la photo. */
+  readonly blocked?: number;
 }
 
 export function ImageUploadField({
@@ -22,6 +34,8 @@ export function ImageUploadField({
   onClear,
   bucket,
   folder,
+  onStateChange,
+  blocked = 0,
 }: ImageUploadFieldProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -33,8 +47,49 @@ export function ImageUploadField({
     folder,
   });
 
+  const state: PhotoState = value
+    ? "done"
+    : isUploading
+      ? "uploading"
+      : pendingFile
+        ? "pending"
+        : "empty";
+  // Les arrêts antérieurs à la photo choisie ne la concernent pas
+  const [seen, setSeen] = useState(blocked);
+  const message =
+    blocked > seen && (state === "pending" || state === "uploading")
+      ? BLOCKED[state]
+      : null;
+
+  const addRef = useRef<HTMLButtonElement>(null);
+  const confirmRef = useRef<HTMLButtonElement>(null);
+  const removeRef = useRef<HTMLButtonElement>(null);
+  const busyRef = useRef<HTMLDivElement>(null);
+  // Après une action, le bouton utilisé disparaît : le focus suit la zone
+  const moveFocus = useRef(false);
+
+  function focusZone() {
+    ({
+      empty: addRef,
+      pending: confirmRef,
+      uploading: busyRef,
+      done: removeRef,
+    })[state].current?.focus();
+  }
+
+  useEffect(() => {
+    onStateChange?.(state);
+    if (moveFocus.current) focusZone();
+  }, [state]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (blocked > seen) focusZone();
+  }, [blocked]); // eslint-disable-line react-hooks/exhaustive-deps
+
   function handleFile(file: File) {
     if (!file.type.startsWith("image/")) return;
+    moveFocus.current = true;
+    setSeen(blocked);
     if (localPreview) URL.revokeObjectURL(localPreview);
     setPendingFile(file);
     setLocalPreview(URL.createObjectURL(file));
@@ -49,7 +104,14 @@ export function ImageUploadField({
 
   async function handleConfirm() {
     if (!pendingFile) return;
-    const result = await upload(pendingFile);
+    moveFocus.current = true;
+    let result;
+    try {
+      result = await upload(pendingFile);
+    } catch {
+      // La photo reste à confirmer ; l'erreur s'affiche sous le champ
+      return;
+    }
     if (localPreview) URL.revokeObjectURL(localPreview);
     setLocalPreview(null);
     setPendingFile(null);
@@ -58,12 +120,14 @@ export function ImageUploadField({
   }
 
   function handleCancelPending() {
+    moveFocus.current = true;
     if (localPreview) URL.revokeObjectURL(localPreview);
     setLocalPreview(null);
     setPendingFile(null);
   }
 
   function handleClear() {
+    moveFocus.current = true;
     if (localPreview) URL.revokeObjectURL(localPreview);
     setLocalPreview(null);
     setPendingFile(null);
@@ -88,9 +152,11 @@ export function ImageUploadField({
             />
           </div>
           <button
+            ref={removeRef}
             type="button"
             onClick={handleClear}
-            className="absolute top-2 right-2 rounded-full bg-white/90 p-1.5 shadow hover:bg-white transition-colors"
+            aria-label="Retirer la photo"
+            className="absolute top-2 right-2 flex size-11 items-center justify-center rounded-full bg-white/90 shadow hover:bg-white transition-colors focus-visible:outline-2 focus-visible:outline-ring"
           >
             <X className="h-4 w-4 text-gray-600" />
           </button>
@@ -98,13 +164,9 @@ export function ImageUploadField({
       )}
       {!value && isUploading && (
         /* ── Upload en cours ───────────────────────────────────────── */
-        <div className="w-full h-44 rounded-xl border-2 border-dashed border-[#277475] bg-[#eaf1ec]/50 flex flex-col items-center justify-center gap-2">
+        <div ref={busyRef} tabIndex={-1} role="status" className="w-full h-44 rounded-xl border-2 border-dashed border-[#277475] bg-[#eaf1ec]/50 flex flex-col items-center justify-center gap-2">
           <Loader2 className="h-6 w-6 text-[#277475] animate-spin" />
-          <span className="text-xs text-gray-500">
-            {progress === "compressing"
-              ? "Optimisation..."
-              : "Upload en cours..."}
-          </span>
+          <span className="text-xs text-gray-500">Envoi de la photo…</span>
           <div className="flex gap-1.5">
             <span
               className={cn(
@@ -138,7 +200,8 @@ export function ImageUploadField({
           <button
             type="button"
             onClick={handleCancelPending}
-            className="absolute top-2 right-2 rounded-full bg-white/90 p-1.5 shadow hover:bg-white transition-colors"
+            aria-label="Retirer la photo"
+            className="absolute top-2 right-2 flex size-11 items-center justify-center rounded-full bg-white/90 shadow hover:bg-white transition-colors focus-visible:outline-2 focus-visible:outline-ring"
           >
             <X className="h-4 w-4 text-gray-600" />
           </button>
@@ -147,6 +210,7 @@ export function ImageUploadField({
       {!value && !isUploading && !pendingFile && (
         /* ── Drop zone ─────────────────────────────────────────────── */
         <button
+          ref={addRef}
           type="button"
           onClick={() => inputRef.current?.click()}
           onDragOver={(e) => {
@@ -173,9 +237,10 @@ export function ImageUploadField({
       {/* Bouton Confirmer — visible uniquement quand une image est en attente */}
       {pendingFile && !isUploading && (
         <button
+          ref={confirmRef}
           type="button"
           onClick={handleConfirm}
-          className="w-full flex items-center justify-center gap-2 py-2 rounded-xl bg-[#277475] hover:bg-[#234d32] text-white text-sm font-medium transition-colors"
+          className="w-full flex min-h-11 items-center justify-center gap-2 py-2 rounded-xl bg-[#277475] hover:bg-[#234d32] text-white text-sm font-medium transition-colors"
           style={{ animation: "fade-in-up 0.2s ease both" }}
         >
           <Check className="h-4 w-4" />
@@ -183,6 +248,7 @@ export function ImageUploadField({
         </button>
       )}
 
+      <FieldError>{message}</FieldError>
       {error && <p className="text-xs text-red-500">{error}</p>}
 
       <input
