@@ -55,7 +55,7 @@ test("cookie-banner", async ({ browser, baseURL }, testInfo) => {
   await page.goto("/cgv");
   await expect(page.getByRole("dialog", { name: "Gestion des cookies" })).toBeVisible();
 
-  await expect(page).toHaveScreenshot("cookie-banner.png", { animations: "disabled" });
+  await captureScreen(page, "cookie-banner");
   await context.close();
 });
 
@@ -67,7 +67,7 @@ test("cookie-preferences", async ({ browser, baseURL }, testInfo) => {
   await page.getByRole("button", { name: "Personnaliser" }).click();
   await expect(page.getByRole("dialog", { name: "Préférences cookies" })).toBeVisible();
 
-  await expect(page).toHaveScreenshot("cookie-preferences.png", { animations: "disabled" });
+  await captureScreen(page, "cookie-preferences");
   await context.close();
 });
 
