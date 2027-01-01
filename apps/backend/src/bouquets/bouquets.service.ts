@@ -257,14 +257,14 @@ export class BouquetsService {
           .addOrderBy('bouquet.id', 'ASC');
         break;
       case 'name_asc':
-        query.orderBy('bouquet.name', 'ASC');
+        query.orderBy('bouquet.name', 'ASC').addOrderBy('bouquet.id', 'ASC');
         break;
       case 'name_desc':
-        query.orderBy('bouquet.name', 'DESC');
+        query.orderBy('bouquet.name', 'DESC').addOrderBy('bouquet.id', 'ASC');
         break;
       case 'newest':
       default:
-        query.orderBy('bouquet.created_at', 'DESC');
+        query.orderBy('bouquet.created_at', 'DESC').addOrderBy('bouquet.id', 'ASC');
         break;
     }
 
@@ -621,6 +621,7 @@ export class BouquetsService {
         .addSelect('bouquet.images', 'images')
         .addSelect(effectivePriceSql('bouquet'), 'calculatedPrice')
         .orderBy('bouquet.name', 'ASC')
+        .addOrderBy('bouquet.id', 'ASC')
         .skip((page - 1) * limit)
         .take(limit)
         .getRawMany<{ id: string; name: string; images: BouquetImages; calculatedPrice: string | null }>(),
@@ -927,7 +928,7 @@ export class BouquetsService {
 
   // Helper: Vérifier disponibilité (tous les produits en stock ?)
   async checkAvailability(bouquetId: string): Promise<boolean> {
-    const bouquet = await this.findOne(bouquetId);
+    const bouquet = await this.findPublicOne(bouquetId);
 
     if (!bouquet.compositions || bouquet.compositions.length === 0) {
       return false;
@@ -947,7 +948,7 @@ export class BouquetsService {
 
   // Helper: Calculer prix total
   async calculatePrice(bouquetId: string): Promise<number> {
-    const bouquet = await this.findOne(bouquetId);
+    const bouquet = await this.findPublicOne(bouquetId);
     return bouquet.calculated_price;
   }
 }

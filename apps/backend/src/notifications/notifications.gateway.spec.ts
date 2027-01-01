@@ -6,21 +6,31 @@ import { NotificationsGateway } from './notifications.gateway';
 
 type Session = { user: { role: Role } } | null;
 
-async function broadcast(find: () => Promise<Session>) {
-  const socket = {
-    id: 's1',
-    data: { sessionId: 'session' },
-    emit: jest.fn(),
-    disconnect: jest.fn(),
-  };
+const socketOf = (sessionId: string) => ({
+  id: sessionId,
+  data: { sessionId },
+  emit: jest.fn(),
+  disconnect: jest.fn(),
+});
+
+async function broadcastTo(sockets: ReturnType<typeof socketOf>[], findMany: jest.Mock) {
   const gateway = new NotificationsGateway(
     {} as ConfigService,
-    { find } as unknown as SessionsService,
+    { findMany } as unknown as SessionsService,
   );
   Object.assign(gateway, {
-    server: { in: () => ({ fetchSockets: () => Promise.resolve([socket]) }) },
+    server: { in: () => ({ fetchSockets: () => Promise.resolve(sockets) }) },
   });
   await gateway.broadcastToAdmins('notification:new', {} as Notification);
+}
+
+async function broadcast(find: () => Promise<Session>) {
+  const socket = socketOf('session');
+  const findMany = jest.fn(async () => {
+    const session = await find();
+    return new Map(session ? [['session', session]] : []);
+  });
+  await broadcastTo([socket], findMany);
   return socket;
 }
 
@@ -38,6 +48,18 @@ describe('Diffusion aux administrateurs', () => {
     const socket = await broadcast(find);
     expect(socket.emit).not.toHaveBeenCalled();
     expect(socket.disconnect).toHaveBeenCalledWith(true);
+  });
+
+  it('contrôle tous les écrans ouverts en une seule requête', async () => {
+    const sockets = [socketOf('a'), socketOf('b'), socketOf('a')];
+    const findMany = jest.fn().mockResolvedValue(new Map([['a', { user: { role: Role.ADMIN } }]]));
+
+    await broadcastTo(sockets, findMany);
+
+    expect(findMany).toHaveBeenCalledTimes(1);
+    expect(findMany).toHaveBeenCalledWith(['a', 'b']);
+    expect(sockets.map((socket) => socket.emit.mock.calls.length)).toEqual([1, 0, 1]);
+    expect(sockets[1].disconnect).toHaveBeenCalledWith(true);
   });
 
   it('n’envoie rien mais garde la connexion si le contrôle échoue', async () => {

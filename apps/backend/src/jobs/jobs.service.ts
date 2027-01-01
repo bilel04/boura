@@ -30,12 +30,20 @@ interface ClaimedJob {
   queuedAt: Date;
 }
 
-/** L'exécutant de la file, dans le processus de l'API : une tâche à la fois. */
+/**
+ * Deux voies séparées : une échéance de paiement, qui rend une place, n'attend pas
+ * qu'un e-mail lent soit parti.
+ */
+type Lane = 'deadlines' | 'messages';
+const LANES: Lane[] = ['deadlines', 'messages'];
+const DEADLINE_TYPE = JobType.PAYMENT_EXPIRY;
+
+/** L'exécutant de la file, dans le processus de l'API : une tâche à la fois par voie. */
 @Injectable()
 export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly logger = new Logger(JobsService.name);
-  private timer?: NodeJS.Timeout;
-  private current: Promise<void> = Promise.resolve();
+  private readonly timers = new Map<Lane, NodeJS.Timeout>();
+  private readonly current = new Map<Lane, Promise<void>>();
   private stopped = false;
   private purgedAt = 0;
 
@@ -46,37 +54,38 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
   ) {}
 
   onApplicationBootstrap(): void {
-    this.schedule(0);
+    for (const lane of LANES) this.schedule(lane, 0);
   }
 
   async onModuleDestroy(): Promise<void> {
     this.stopped = true;
-    clearTimeout(this.timer);
-    await this.current;
+    for (const timer of this.timers.values()) clearTimeout(timer);
+    await Promise.all(this.current.values());
   }
 
-  private schedule(delay: number): void {
-    this.timer = setTimeout(() => {
-      this.current = this.tick();
+  private schedule(lane: Lane, delay: number): void {
+    const timer = setTimeout(() => {
+      this.current.set(lane, this.tick(lane));
     }, delay);
-    this.timer.unref();
+    timer.unref();
+    this.timers.set(lane, timer);
   }
 
-  private async tick(): Promise<void> {
+  private async tick(lane: Lane): Promise<void> {
     try {
-      await this.purgeIfDue();
-      while (!this.stopped && (await this.runNext())) {
+      if (lane === 'messages') await this.purgeIfDue();
+      while (!this.stopped && (await this.runNext(lane))) {
         // tant qu'il reste des travaux dus
       }
     } catch (error) {
       this.logger.error('File de tâches interrompue', error);
     }
-    if (!this.stopped) this.schedule(POLL_MS);
+    if (!this.stopped) this.schedule(lane, POLL_MS);
   }
 
-  /** Prend le plus ancien travail dû et le traite. Faux quand il n'y en a plus. */
-  async runNext(): Promise<boolean> {
-    const job = await this.claim();
+  /** Prend le plus ancien travail dû, d'une voie ou de toutes, et le traite. Faux quand il n'y en a plus. */
+  async runNext(lane?: Lane): Promise<boolean> {
+    const job = await this.claim(lane);
     if (!job) return false;
 
     try {
@@ -102,7 +111,8 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     return true;
   }
 
-  private async claim(): Promise<ClaimedJob | undefined> {
+  private async claim(lane?: Lane): Promise<ClaimedJob | undefined> {
+    const deadlinesOnly = lane ? lane === 'deadlines' : null;
     // Un travail resté « en cours » après son verrou appartenait à un exécutant arrêté
     const rows = await this.dataSource.query<ClaimedJob[]>(
       `WITH "claimed" AS (
@@ -110,8 +120,9 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
            "locked_until" = now() + make_interval(secs => $1)
          WHERE "id" = (
            SELECT "id" FROM "jobs"
-           WHERE ("status" = 'PENDING' AND "run_at" <= now())
-              OR ("status" = 'RUNNING' AND "locked_until" < now())
+           WHERE (("status" = 'PENDING' AND "run_at" <= now())
+              OR ("status" = 'RUNNING' AND "locked_until" < now()))
+             AND ($2::boolean IS NULL OR ("type" = $3) = $2)
            ORDER BY "run_at", "created_at"
            FOR UPDATE SKIP LOCKED
            LIMIT 1
@@ -119,7 +130,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
          RETURNING "id", "type", "payload", "attempts", "created_at" AS "queuedAt"
        )
        SELECT * FROM "claimed"`,
-      [LOCK_SECONDS],
+      [LOCK_SECONDS, deadlinesOnly, DEADLINE_TYPE],
     );
     return rows[0];
   }

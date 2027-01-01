@@ -1,5 +1,5 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { Between, DataSource, EntityManager, In } from 'typeorm';
+import { Between, DataSource, EntityManager, In, Not } from 'typeorm';
 import { Shop } from '../common/shop';
 import { shopDay } from '../common/shop-day';
 import { DeliveryType, Order, OrderStatus } from '../orders/entities/order.entity';
@@ -157,11 +157,8 @@ export class ToursService {
         }
       }
       await this.lockOrders(manager, [...new Set([...added, ...current])]);
-      const slots = new Map<string, Pick<Order, 'slotStart' | 'slotEnd'>>();
-      for (const id of added) {
-        await recallStranded(manager, id);
-        slots.set(id, await this.assignable(manager, id, dto));
-      }
+      await recallStranded(manager, added);
+      const slots = await this.assignable(manager, added, dto);
       // Un arrêt parti entre la lecture et les verrous ne bouge plus
       if (current.size) {
         const still = await manager.count(Delivery, {
@@ -173,19 +170,21 @@ export class ToursService {
       await recall(manager, removed.map((delivery) => delivery.id));
       // La suite se place après les arrêts partis ou terminés
       const start = Math.max(0, ...mine.filter((delivery) => !current.has(delivery.orderId)).map((delivery) => delivery.position));
+      const stops: Partial<Delivery>[] = [];
       for (const [index, orderId] of wanted.entries()) {
         const position = start + index + 1;
         const existing = movable.find((delivery) => delivery.orderId === orderId);
         if (existing) {
-          await manager.update(Delivery, existing.id, { position });
+          if (existing.position !== position) await manager.update(Delivery, existing.id, { position });
           continue;
         }
         const order = slots.get(orderId)!;
-        await manager.insert(Delivery, {
+        stops.push({
           orderId, courierId: courier.id, date: dto.date, position,
           slotStart: order.slotStart ?? null, slotEnd: order.slotEnd ?? null,
         });
       }
+      if (stops.length) await manager.insert(Delivery, stops);
     });
     this.notifications.workshopChanged();
     return this.day(dto.date, dto.shop);
@@ -224,26 +223,37 @@ export class ToursService {
   }
 
   private async lockOrders(manager: EntityManager, ids: string[]): Promise<void> {
+    if (!ids.length) return;
     // Toujours dans le même ordre : deux affectations croisées ne s'attendent pas l'une l'autre
-    for (const id of ids.sort()) {
-      await manager.findOne(Order, {
-        where: { id }, select: { id: true }, loadEagerRelations: false, lock: { mode: 'pessimistic_write' },
-      });
-    }
+    await manager.find(Order, {
+      where: { id: In(ids) }, select: { id: true }, loadEagerRelations: false,
+      order: { id: 'ASC' }, lock: { mode: 'pessimistic_write' },
+    });
   }
 
-  private async assignable(manager: EntityManager, id: string, dto: SaveTourDto): Promise<Order> {
-    const order = await manager.findOne(Order, { where: { id }, loadEagerRelations: false });
-    const taken = await manager
-      .createQueryBuilder(Delivery, 'delivery')
-      .where('delivery.order_id = :id AND delivery.status <> :failed', { id, failed: DeliveryStatus.FAILED })
-      .getExists();
-    if (!order || taken || !ASSIGNABLE.includes(order.status) || order.shop !== dto.shop
-      || order.deliveryType !== DeliveryType.LIVRAISON || String(order.deliveryDate).slice(0, 10) !== dto.date
-      || (order.slotStart ?? null) !== dto.slotStart) {
-      const reference = order ? `La n° ${order.orderNumber.split('-').at(-1)}` : 'Une commande';
-      throw new ConflictException(`${reference} vient d’être affectée, déplacée ou annulée ailleurs. La liste a été actualisée.`);
+  /** Les commandes à ajouter, si toutes peuvent encore entrer dans cette tournée. */
+  private async assignable(manager: EntityManager, ids: string[], dto: SaveTourDto): Promise<Map<string, Order>> {
+    if (!ids.length) return new Map();
+    const orders = new Map(
+      (await manager.find(Order, { where: { id: In(ids) }, loadEagerRelations: false }))
+        .map((order) => [order.id, order]),
+    );
+    const taken = new Set(
+      (await manager.find(Delivery, {
+        where: { orderId: In(ids), status: Not(DeliveryStatus.FAILED) },
+        select: { id: true, orderId: true },
+        loadEagerRelations: false,
+      })).map((delivery) => delivery.orderId),
+    );
+    for (const id of ids) {
+      const order = orders.get(id);
+      if (!order || taken.has(id) || !ASSIGNABLE.includes(order.status) || order.shop !== dto.shop
+        || order.deliveryType !== DeliveryType.LIVRAISON || String(order.deliveryDate).slice(0, 10) !== dto.date
+        || (order.slotStart ?? null) !== dto.slotStart) {
+        const reference = order ? `La n° ${order.orderNumber.split('-').at(-1)}` : 'Une commande';
+        throw new ConflictException(`${reference} vient d’être affectée, déplacée ou annulée ailleurs. La liste a été actualisée.`);
+      }
     }
-    return order;
+    return orders;
   }
 }

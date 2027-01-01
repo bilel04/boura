@@ -8,9 +8,9 @@ import { Delivery, DeliveryStatus, FailureReason } from './entities/delivery.ent
 // qui parler. Toujours appelé sous le verrou de la commande, que les actions du
 // livreur prennent aussi.
 
-const openStops = (manager: EntityManager, orderId: string) =>
+const openStops = (manager: EntityManager, orderId: string | string[]) =>
   manager.find(Delivery, {
-    where: { orderId, status: In([DeliveryStatus.ASSIGNED, DeliveryStatus.OUT]) },
+    where: { orderId: Array.isArray(orderId) ? In(orderId) : orderId, status: In([DeliveryStatus.ASSIGNED, DeliveryStatus.OUT]) },
     relations: { courier: true },
   });
 
@@ -39,8 +39,9 @@ export async function releaseDeliveries(manager: EntityManager, orderId: string)
 }
 
 /** Avant de la confier à un autre : les arrêts de qui ne peut plus répondre sont repris. */
-export async function recallStranded(manager: EntityManager, orderId: string): Promise<void> {
-  const stranded = (await openStops(manager, orderId)).filter((stop) => !canAnswer(stop.courier!));
+export async function recallStranded(manager: EntityManager, orderIds: string[]): Promise<void> {
+  if (!orderIds.length) return;
+  const stranded = (await openStops(manager, orderIds)).filter((stop) => !canAnswer(stop.courier!));
   await recall(manager, stranded.map((stop) => stop.id));
 }
 

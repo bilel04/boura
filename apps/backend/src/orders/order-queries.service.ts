@@ -42,6 +42,7 @@ export class OrderQueriesService {
       .createQueryBuilder('order')
       .leftJoinAndSelect('order.items', 'items')
       .orderBy('order.createdAt', 'DESC')
+      .addOrderBy('order.id', 'DESC')
       .skip(skip)
       .take(limit);
 
