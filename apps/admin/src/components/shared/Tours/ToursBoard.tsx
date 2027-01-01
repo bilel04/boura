@@ -13,13 +13,14 @@ import { Button } from "@/components/ui/button";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useNow } from "@/hooks/useNow";
 import { useWorkshopSignal } from "@/hooks/useWorkshopSignal";
-import { addDaysTo, formatHours, formatInstantHour, formatPrice } from "@/lib/format";
+import { addDaysTo, formatHour, formatHours, formatInstantHour, formatPrice } from "@/lib/format";
+import { changed, collectible, review, settle, titleOf, tourChanges, UNTOUCHED, type Draft, type TourChange } from "@/lib/tour-changes";
 import { cn } from "@/lib/utils";
 import { toursService } from "@/services/tours";
 import type { Shop, TourOrder, Tours } from "@/types";
 import type { Schemas } from "@boura/api-types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, CalendarDays, Check, ChevronDown, ChevronUp, TriangleAlert, Truck, Undo2, X, type LucideIcon } from "lucide-react";
+import { ArrowLeft, ArrowRight, CalendarDays, Check, ChevronDown, ChevronUp, TriangleAlert, Truck, Undo2, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -38,7 +39,6 @@ const REASONS: Record<string, string> = {
 };
 
 const reference = (order: TourOrder) => order.orderNumber.split("-").at(-1);
-const titleOf = (order: TourOrder) => [`n° ${reference(order)}`, order.zone].filter(Boolean).join(" · ");
 const unpaidGift = (order: TourOrder) => order.isGift && order.amountDue > 0;
 const slotKey = (start: string | null) => start ?? "";
 const longDay = new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", weekday: "long", day: "numeric" });
@@ -46,21 +46,6 @@ const dayName = (date: string) => longDay.format(new Date(date));
 /** À confier à un livreur : ni livrée, ni déjà dans une tournée qui tient. */
 const toAssign = (order: TourOrder) => order.status !== "DELIVERED"
   && (!order.delivery || order.delivery.status === "FAILED" || order.delivery.stranded);
-
-/** Ce que l'admin a changé sur un créneau et pas encore enregistré. */
-interface Draft {
-  courierId?: string;
-  /** Cochées pour entrer dans la tournée. */
-  added: string[];
-  removed: string[];
-  sequence: string[];
-  /** Les arrêts affichés au premier changement : pour dire s'ils ont bougé ailleurs. */
-  base?: { courierId: string; ids: string[] };
-}
-
-const UNTOUCHED: Draft = { added: [], removed: [], sequence: [] };
-
-const changed = (draft: Draft) => draft.added.length + draft.removed.length + draft.sequence.length > 0;
 
 function GiftWarning() {
   return <Notice tone="red" className="mt-2">Cadeau à régler avant le départ : le destinataire ne paie pas.</Notice>;
@@ -85,26 +70,53 @@ function Summary({ order }: { readonly order: TourOrder }) {
 }
 
 /** Un arrêt de la tournée : son rang, et ce qui le distingue des autres. */
-function Stop({ order, rank, children }: {
+function Stop({ order, rank, mark, children }: {
   readonly order: TourOrder;
   readonly rank: number;
+  readonly mark?: "added" | "foreign";
   readonly children: React.ReactNode;
 }) {
   return (
-    <li className="rounded-xl border p-2">
-      <div className="flex items-center gap-2">
+    <li className={cn("rounded-xl border p-2", mark === "foreign" && "border-warning-ink")}>
+      <div className="flex flex-wrap items-center gap-2">
         <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full bg-rose-soft font-bold text-primary">{rank}</span>
-        <span className="min-w-0 flex-1">
+        <span className="min-w-40 flex-1">
           <span className="block font-semibold">{titleOf(order)}</span>
           <span className="block text-muted-foreground">{order.name}</span>
           {order.amountDue > 0 && <span className="block font-bold text-primary">{formatPrice(order.amountDue)} en espèces</span>}
           {/* Un arrêt prêt n’a rien à signaler */}
           {(order.status === "CONFIRMED" || order.status === "PREPARING") && <OrderStatusBadge status={order.status} size="sm" />}
+          {mark === "added" && <span className="block text-xs font-bold text-destructive">Ajout non enregistré</span>}
+          {mark === "foreign" && <span className="block text-xs font-bold text-warning-ink">Ajoutée sur un autre appareil</span>}
         </span>
-        {children}
+        <span className="ml-auto flex items-center gap-2">{children}</span>
       </div>
       {unpaidGift(order) && <GiftWarning />}
     </li>
+  );
+}
+
+/** Ce qui ne doit pas se perdre de vue en passant des commandes à la tournée. */
+function TourSummary({ courierName, count, amount, start, children }: {
+  readonly courierName: string;
+  readonly count: number;
+  readonly amount: number;
+  readonly start: string;
+  readonly children?: React.ReactNode;
+}) {
+  return (
+    <div className="flex items-center gap-4 rounded-2xl border border-primary bg-card p-4 lg:col-span-2">
+      <dl aria-label="Résumé de la tournée" className="grid flex-1 grid-cols-2 gap-x-4 gap-y-2 md:flex md:gap-8">
+        {[["Livreur", courierName], ["Arrêts", `${count} arrêt${count > 1 ? "s" : ""}`],
+          ["À collecter", formatPrice(amount / 100)], ["Départ", start]].map(([label, value]) => (
+          <div key={label}>
+            <dt className="text-sm text-muted-foreground">{label}</dt>
+            <dd className="font-semibold text-primary tabular-nums">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      {children}
+    </div>
   );
 }
 
@@ -140,13 +152,21 @@ function SlotTour({ data, slot, draft, onDraft }: {
     return index < 0 ? draft.sequence.length : index;
   };
   const stops = [...kept, ...added].sort((a, b) => rank(a) - rank(b));
-  const lost = draft.added.length > added.length;
-  const moved = !!draft.base && draft.base.courierId === courierId
-    && (draft.base.ids.length !== previous.length || draft.base.ids.some((id) => !previous.includes(id)));
+  const pending = tourChanges({
+    draft, orders: data.orders, slotStart: slot.start, courierId, courierName: courier?.name ?? "",
+    previous, free: free.map((order) => order.id),
+  });
+  const settled = settle(draft, previous, free.map((order) => order.id));
+  useEffect(() => {
+    if (settled !== draft) onDraft(settled);
+  });
+  const known = () => Object.fromEntries(orders.map((order) => [order.id, order]));
 
   const change = (next: Partial<Draft>) => onDraft({
     ...draft, courierId,
-    base: draft.base?.courierId === courierId ? draft.base : courierId ? { courierId, ids: previous } : undefined,
+    base: draft.base && draft.base.courierId === courierId
+      ? { ...draft.base, orders: { ...draft.base.orders, ...known() } }
+      : courierId ? { courierId, ids: previous, orders: known() } : undefined,
     ...next,
   });
 
@@ -184,6 +204,40 @@ function SlotTour({ data, slot, draft, onDraft }: {
     },
   });
 
+  const reviewBox = useRef<HTMLDivElement>(null);
+  const wide = useMediaQuery("(min-width: 1024px)");
+  function showChanges() {
+    flushSync(() => setComposing(true));
+    reviewBox.current?.focus();
+    reviewBox.current?.scrollIntoView?.({ block: "nearest" });
+  }
+  function resolve(item: TourChange, keep?: boolean) {
+    save.reset();
+    // Le bouton touché disparaît : le focus reste sur l'encadré, ou sur la tournée
+    flushSync(() => onDraft(review(draft, item, keep)));
+    (reviewBox.current ?? closeButton.current)?.focus();
+  }
+  // Sur ordinateur, le geste est dans le résumé ; sur téléphone, sous le pouce
+  const actionClass = "rounded-full max-lg:h-14 max-lg:w-full max-lg:text-base";
+  const action = courier && (pending.length ? (
+    <Button type="button" variant="outline" className={actionClass} onClick={showChanges}>
+      <TriangleAlert aria-hidden className="size-4" />
+      Revoir {pending.length} changement{pending.length > 1 ? "s" : ""}
+    </Button>
+  ) : (
+    <Button type="button" className={actionClass} // Un accès fermé ne reçoit aucune commande de plus
+      disabled={save.isPending || !changed(draft) || (added.length > 0 && !courier.available)}
+      onClick={() => save.mutate({
+        courierId: courier.id, date: data.date, shop: data.shop, slotStart: slot.start,
+        orderIds: stops.map((order) => order.id), previous,
+      })}>
+      {added.length ? `Affecter à ${courier.name}` : "Enregistrer la tournée"}
+    </Button>
+  ));
+  const thumb = "max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-10 max-lg:border-t max-lg:bg-card max-lg:p-4 max-lg:pb-[max(1rem,env(safe-area-inset-bottom))]";
+  // Les arrêts pas encore finis : partis compris, leur somme reste à recevoir
+  const ahead = [...gone.filter((order) => order.delivery!.status === "OUT"), ...stops];
+
   function move(index: number, offset: 1 | -1) {
     const ids = stops.map((order) => order.id);
     [ids[index], ids[index + offset]] = [ids[index + offset], ids[index]];
@@ -191,9 +245,11 @@ function SlotTour({ data, slot, draft, onDraft }: {
   }
 
   function remove(order: TourOrder) {
-    change(draft.added.includes(order.id)
-      ? { added: draft.added.filter((id) => id !== order.id) }
-      : { removed: [...draft.removed, order.id] });
+    // Ajoutée ici et déjà enregistrée ailleurs : la retirer demande aussi de la sortir de la tournée
+    change({
+      added: draft.added.filter((id) => id !== order.id),
+      removed: previous.includes(order.id) ? [...draft.removed, order.id] : draft.removed,
+    });
   }
 
   if (!orders.length) {
@@ -202,7 +258,14 @@ function SlotTour({ data, slot, draft, onDraft }: {
   const others = data.couriers.filter((item) => item.id !== courierId && stopsOf(item.id).length > 0);
 
   return (
-    <div className="grid items-start gap-4 lg:grid-cols-2">
+    <div className="grid items-start gap-4 max-lg:pb-24 lg:grid-cols-2">
+      {courier && (
+        <TourSummary courierName={courier.name} count={gone.length + stops.length}
+          amount={ahead.reduce((sum, order) => sum + collectible(order), 0)}
+          start={[SHOP_LABELS[data.shop], slot.start && formatHour(slot.start)].filter(Boolean).join(" · ")}>
+          {wide && action}
+        </TourSummary>
+      )}
       <section aria-label="À affecter" className={cn("space-y-2", composing && "max-lg:hidden")}>
         <h2 className="font-heading text-lg text-primary">À affecter · {free.length}</h2>
         {!free.length && <p className="text-sm text-muted-foreground">Tout est affecté.</p>}
@@ -246,9 +309,11 @@ function SlotTour({ data, slot, draft, onDraft }: {
             );
           })}
         </ul>
-        <Button ref={composeButton} type="button" className="w-full lg:hidden" onClick={() => step(true)}>
-          Composer la tournée · {stops.length}
-        </Button>
+        <div className={cn("lg:hidden", thumb)}>
+          <Button ref={composeButton} type="button" className={actionClass} onClick={() => step(true)}>
+            Composer la tournée · {stops.length}
+          </Button>
+        </div>
       </section>
 
       <section aria-label="Tournée" className={cn("space-y-3 rounded-xl border bg-card p-4 text-sm", !composing && "max-lg:hidden")}>
@@ -257,9 +322,9 @@ function SlotTour({ data, slot, draft, onDraft }: {
             <h2 className="font-heading text-lg text-primary">Tournée</h2>
             {slot.start && <p className="text-muted-foreground lg:hidden">{formatHours(slot.start, slot.end ?? slot.start)}</p>}
           </div>
-          <Button ref={closeButton} type="button" variant="outline" size="icon" className="lg:hidden"
+          <Button ref={closeButton} type="button" variant="outline" className="min-h-11 rounded-full lg:hidden"
             aria-label="Revenir aux commandes à affecter" onClick={() => step(false)}>
-            <X aria-hidden className="size-5" />
+            <ArrowLeft aria-hidden className="size-4" />À affecter
           </Button>
         </div>
         {!data.couriers.length ? (
@@ -274,8 +339,13 @@ function SlotTour({ data, slot, draft, onDraft }: {
                 // Un accès fermé ne reçoit rien de plus ; ses arrêts restent consultables
                 <button key={item.id} type="button" className={chipClass} aria-pressed={item.id === courierId}
                   disabled={save.isPending || (!item.available && !stopsOf(item.id).length)}
-                  onClick={() => item.id !== courierId
-                    && onDraft({ ...draft, courierId: item.id, removed: [], sequence: [], base: undefined })}>
+                  onClick={() => item.id !== courierId && onDraft({
+                    ...draft, courierId: item.id, removed: [], sequence: [], foreign: [], reviewed: false,
+                    base: {
+                      courierId: item.id, orders: known(),
+                      ids: stopsOf(item.id).filter((order) => order.delivery!.status === "ASSIGNED").map((order) => order.id),
+                    },
+                  })}>
                   {item.name}
                   {!item.available
                     ? " · accès fermé"
@@ -290,8 +360,34 @@ function SlotTour({ data, slot, draft, onDraft }: {
             Aussi sur ce créneau : {others.map((item) => `${item.name} (${stopsOf(item.id).length})`).join(", ")}.
           </p>
         )}
-        {(moved || lost) && (
-          <Notice tone="ochre">La liste a changé ailleurs : vérifiez la tournée avant d’enregistrer.</Notice>
+        {pending.length > 0 ? (
+          <div ref={reviewBox} tabIndex={-1} role="alert"
+            className="rounded-2xl border-2 border-warning-ink bg-warning-soft/40 p-4 outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring">
+            <h3 className="font-heading text-lg text-primary">
+              {pending.length > 1 ? `${pending.length} arrêts ont changé ailleurs` : "1 arrêt a changé ailleurs"}
+            </h3>
+            {save.isError && <p className="font-semibold text-destructive">Rien n’a été enregistré. Votre sélection est gardée.</p>}
+            <p>Revoyez chaque arrêt avant d’enregistrer la tournée.</p>
+            <ul aria-label="Changements" className="divide-y divide-warning-ink/30">
+              {pending.map((item) => (
+                <li key={`${item.kind}-${item.id}`} className="space-y-2 pt-3 not-last:pb-3">
+                  <p><span className="block font-semibold">{item.title}</span>{item.text}</p>
+                  <div className="flex flex-wrap gap-2">
+                    {item.kind === "joined" ? (
+                      <>
+                        <Button type="button" variant="outline" className="min-h-11 rounded-full" onClick={() => resolve(item, true)}>Garder</Button>
+                        <Button type="button" variant="neutral" className="min-h-11 rounded-full" onClick={() => resolve(item, false)}>Retirer</Button>
+                      </>
+                    ) : (
+                      <Button type="button" variant="neutral" className="min-h-11 rounded-full" onClick={() => resolve(item)}>Compris</Button>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : draft.reviewed && (
+          <Notice tone="teal">Changements revus.{changed(draft) && " Vous pouvez enregistrer la tournée."}</Notice>
         )}
         <ol aria-label="Arrêts" className="space-y-2">
           {gone.map((order, index) => {
@@ -303,7 +399,8 @@ function SlotTour({ data, slot, draft, onDraft }: {
             );
           })}
           {stops.map((order, index) => (
-            <Stop key={order.id} order={order} rank={gone.length + index + 1}>
+            <Stop key={order.id} order={order} rank={gone.length + index + 1}
+              mark={draft.added.includes(order.id) ? "added" : draft.foreign?.includes(order.id) ? "foreign" : undefined}>
               <Button type="button" variant="outline" size="icon" className="rounded-full" aria-label={`Monter la n° ${reference(order)}`}
                 disabled={index === 0 || save.isPending} onClick={() => move(index, -1)}>
                 <ChevronUp aria-hidden className="size-5" />
@@ -320,17 +417,8 @@ function SlotTour({ data, slot, draft, onDraft }: {
           ))}
         </ol>
         {!stops.length && !gone.length && <p className="text-muted-foreground">Cochez des commandes pour composer la tournée.</p>}
-        {save.isError && <Notice tone="red">{save.error.message}</Notice>}
-        {courier && (
-          <Button type="button" className="w-full" // Un accès fermé ne reçoit aucune commande de plus
-            disabled={save.isPending || !changed(draft) || (added.length > 0 && !courier.available)}
-            onClick={() => save.mutate({
-              courierId: courier.id, date: data.date, shop: data.shop, slotStart: slot.start,
-              orderIds: stops.map((order) => order.id), previous,
-            })}>
-            {added.length ? `Affecter à ${courier.name}` : "Enregistrer la tournée"}
-          </Button>
-        )}
+        {save.isError && !pending.length && <Notice tone="red">{save.error.message}</Notice>}
+        {!wide && <div className={thumb}>{action}</div>}
       </section>
     </div>
   );
