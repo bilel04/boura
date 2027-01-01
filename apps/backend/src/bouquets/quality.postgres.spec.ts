@@ -119,4 +119,28 @@ const PASSWORD = 'Motdepasse-1!';
   it('refuse un sujet inconnu', async () => {
     expect((await get('/admin/bouquets?check=prix')).status).toBe(400);
   });
+
+  it('liste les bouquets d’un produit ou d’une couleur, retirés compris, sans les tronquer', async () => {
+    const [{ id: tulip }] = await db.query(`INSERT INTO products (name, description, price) VALUES ('Tulipe', 'Tulipe', 2) RETURNING id`);
+    const [{ id: color }] = await db.query(`INSERT INTO colors (name, slug, hex) VALUES ('Rose poudré', 'rose-poudre', '#E8B4BC') RETURNING id`);
+    const [{ id: other }] = await db.query(`INSERT INTO colors (name, slug, hex) VALUES ('Blanc', 'blanc', '#FFFFFF') RETURNING id`);
+    const [{ id: rose }] = await db.query(`SELECT id FROM products WHERE name = 'Rose'`);
+    const bouquets: { id: string; name: string }[] = await db.query(`SELECT id, name FROM bouquets WHERE name IN ('complet', 'retire')`);
+    for (const { id } of bouquets) {
+      await db.query('INSERT INTO bouquet_compositions (bouquet_id, product_id, quantity) VALUES ($1, $2, 1), ($1, $3, 2)', [id, tulip, rose]);
+      await db.query('INSERT INTO bouquet_colors (bouquet_id, color_id) VALUES ($1, $2), ($1, $3)', [id, color, other]);
+    }
+
+    for (const filter of [`productId=${tulip}`, `colorId=${color}`]) {
+      const { body } = await get(`/admin/bouquets?${filter}&sortBy=name&order=ASC&limit=1`);
+      expect(body.total).toBe(2);
+      expect(body.data[0].name).toBe('complet');
+      // Le filtre ne retire ni les autres produits ni les autres couleurs de la fiche
+      expect(body.data[0].compositions).toHaveLength(2);
+      expect(body.data[0].colors).toHaveLength(2);
+    }
+    expect((await get(`/admin/bouquets?productId=${randomUUID()}`)).body.total).toBe(0);
+    expect((await get('/admin/bouquets?productId=rose')).status).toBe(400);
+    expect((await get('/admin/bouquets?colorId=1')).status).toBe(400);
+  });
 });

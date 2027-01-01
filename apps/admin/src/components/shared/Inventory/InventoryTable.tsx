@@ -14,10 +14,11 @@ import type { InventoryItem } from "@/types/inventory";
 import { History, Pencil, Plus } from "lucide-react";
 import { useRef, useState } from "react";
 import type { RefObject } from "react";
+import { LinkedBouquetsPanel } from "./LinkedBouquetsPanel";
 import { StockBar } from "./StockBar";
 import { UpdateStockDrawer } from "./UpdateStockDrawer";
 
-type Action = "update" | "restock" | "history";
+type Action = "update" | "restock" | "history" | "bouquets";
 const movementLabels = {
   IN: "Entrée",
   OUT: "Sortie",
@@ -31,7 +32,7 @@ function StockHistory({
 }: {
   item: InventoryItem;
   onClose: () => void;
-  triggerRef: RefObject<HTMLButtonElement | null>;
+  triggerRef: RefObject<HTMLElement | null>;
 }) {
   const movements = useStockMovements(item.id);
   return (
@@ -187,20 +188,54 @@ function ProductName({ item }: { item: InventoryItem }) {
   );
 }
 
+// Pour tous les produits : au-dessus du seuil, le stock peut déjà ne plus suffire à un bouquet
+function LinkedButton({
+  item,
+  variant,
+  onOpen,
+}: {
+  item: InventoryItem;
+  variant: "outline" | "link";
+  onOpen: (trigger: HTMLButtonElement) => void;
+}) {
+  return (
+    <Button
+      type="button"
+      variant={variant}
+      className={variant === "link" ? "min-h-11 px-0 underline" : "min-h-11 w-full rounded-full border-primary text-primary"}
+      aria-label={`Bouquets concernés par ${item.name}`}
+      onClick={(event) => onOpen(event.currentTarget)}
+    >
+      Bouquets concernés
+    </Button>
+  );
+}
+
 export function InventoryTable({
   items,
   total,
+  fallbackRef,
 }: {
   items: InventoryItem[];
   total: number;
+  /** Reçoit le focus si la ligne d'origine a quitté la liste filtrée. */
+  fallbackRef: RefObject<HTMLInputElement | null>;
 }) {
-  const triggerRef = useRef<HTMLButtonElement>(null);
+  const opener = useRef<HTMLButtonElement>(null);
+  // Lu à la fermeture : la ligne a pu partir, et le tableau avec elle
+  const [triggerRef] = useState(() => ({
+    get current(): HTMLElement | null {
+      return opener.current?.isConnected ? opener.current : fallbackRef.current;
+    },
+  }));
   const [dialog, setDialog] = useState<{
     item: InventoryItem;
     action: Action;
   } | null>(null);
+  // La ligne d'où l'on vient reste repérée après la fermeture du volet
+  const [visited, setVisited] = useState<string | null>(null);
   const item =
-    dialog?.action === "history"
+    dialog?.action === "history" || dialog?.action === "bouquets"
       ? (items.find((item) => item.id === dialog.item.id) ?? dialog.item)
       : dialog?.item;
   const close = () => setDialog(null);
@@ -210,7 +245,8 @@ export function InventoryTable({
     action: Action,
     trigger: HTMLButtonElement,
   ) {
-    triggerRef.current = trigger;
+    opener.current = trigger;
+    setVisited(action === "bouquets" ? item.id : null);
     setDialog({ item, action });
   }
 
@@ -223,7 +259,7 @@ export function InventoryTable({
         {items.map((item) => (
           <li
             key={item.id}
-            className="min-w-0 space-y-2 rounded-xl border bg-card p-3.5"
+            className={`min-w-0 space-y-2 rounded-xl border p-3.5 ${visited === item.id ? "bg-rose" : "bg-card"}`}
           >
             <div className="flex justify-between gap-3">
               <ProductName item={item} />
@@ -235,6 +271,7 @@ export function InventoryTable({
             <p className="text-sm text-muted-foreground">
               {formatPrice(item.price)} l’unité
             </p>
+            <LinkedButton item={item} variant="outline" onOpen={(trigger) => open(item, "bouquets", trigger)} />
             <ProductActions
               item={item}
               onAction={(action, trigger) => open(item, action, trigger)}
@@ -265,12 +302,13 @@ export function InventoryTable({
           </thead>
           <tbody className="divide-y">
             {items.map((item) => (
-              <tr key={item.id}>
+              <tr key={item.id} className={visited === item.id ? "bg-rose" : undefined}>
                 <td className="px-3 py-2.5">
                   <ProductName item={item} />
                 </td>
                 <td className="px-3 py-2.5">
                   <StockBar item={item} />
+                  <LinkedButton item={item} variant="link" onOpen={(trigger) => open(item, "bouquets", trigger)} />
                 </td>
                 <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums">
                   {formatPrice(item.price)}
@@ -298,7 +336,16 @@ export function InventoryTable({
       {item && dialog?.action === "history" && (
         <StockHistory item={item} onClose={close} triggerRef={triggerRef} />
       )}
-      {item && dialog && dialog.action !== "history" && (
+      {item && dialog?.action === "bouquets" && (
+        <LinkedBouquetsPanel
+          item={item}
+          triggerRef={triggerRef}
+          onClose={close}
+          // Le volet cède la place à la saisie, qui rendra le focus au même bouton
+          onRestock={() => setDialog({ item, action: "restock" })}
+        />
+      )}
+      {item && (dialog?.action === "update" || dialog?.action === "restock") && (
         <UpdateStockDrawer
           item={item}
           mode={dialog.action}

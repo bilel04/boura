@@ -29,6 +29,7 @@ import {
   useBouquets,
   useDeleteBouquet,
 } from "@/queries/bouquets";
+import { useColors } from "@/queries/colors";
 import {
   BOUQUET_CHECK_LABELS,
   BOUQUET_STATUS_CONFIG,
@@ -69,14 +70,16 @@ export function BouquetsView() {
   const router = useRouter();
   const params = useSearchParams();
   const check = BOUQUET_CHECKS.find((one) => one === params.get("check"));
+  const colorId = params.get("color") ?? undefined;
+  const color = useColors().data?.find((one) => one.id === colorId);
   const chip = useRef<HTMLButtonElement>(null);
   const [filters, setFilters] = useState<BouquetFilters>(
     DEFAULT_BOUQUET_FILTERS,
   );
   const [page, setPage] = useState(1);
-  const [seenCheck, setSeenCheck] = useState(check);
-  if (check !== seenCheck) {
-    setSeenCheck(check);
+  const [seenAddress, setSeenAddress] = useState(`${check}/${colorId}`);
+  if (`${check}/${colorId}` !== seenAddress) {
+    setSeenAddress(`${check}/${colorId}`);
     setPage(1);
   }
   const [showFilters, setShowFilters] = useState(false);
@@ -90,7 +93,7 @@ export function BouquetsView() {
   const [actionError, setActionError] = useState("");
   const locked = useRef(false);
   const search = useDebounce(filters.search.trim(), 350);
-  const query = useBouquets({ ...filters, search, check }, page);
+  const query = useBouquets({ ...filters, search, check, colorId }, page);
   const activate = useActivateBouquet();
   const remove = useDeleteBouquet();
   const changing = activate.isPending || remove.isPending;
@@ -100,6 +103,7 @@ export function BouquetsView() {
     : "Retirer le bouquet de la vente";
   const hasFilters = Boolean(
     check ||
+    colorId ||
     filters.search ||
     filters.status ||
     filters.sortBy !== DEFAULT_BOUQUET_FILTERS.sortBy ||
@@ -115,18 +119,19 @@ export function BouquetsView() {
     editTrigger.current = null;
   }, [query.data]);
 
-  function removeCheck() {
+  /** Retire ce qui vient de l'adresse. */
+  function removeAddressFilter() {
     router.replace("/bouquets", { scroll: false });
   }
 
   function resetFilters() {
     changeFilters(DEFAULT_BOUQUET_FILTERS);
-    if (check) removeCheck();
+    if (check || colorId) removeAddressFilter();
   }
 
   // Vide à cause de la seule vérification : il n'y a plus rien à corriger
   const checked =
-    check && page === 1 && !filters.search && !filters.status;
+    check && !colorId && page === 1 && !filters.search && !filters.status;
 
   function openEdit(bouquet: Bouquet, trigger: HTMLButtonElement) {
     editTrigger.current = trigger;
@@ -282,6 +287,25 @@ export function BouquetsView() {
             )}
           </div>
         </div>
+        {colorId && (
+          <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+            <span>Couleur</span>
+            <Button
+              ref={chip}
+              type="button"
+              variant="outline"
+              className="min-h-11 rounded-full bg-rose text-primary"
+              aria-label={`Retirer le filtre couleur${color ? ` ${color.name}` : ""}`}
+              onClick={removeAddressFilter}
+            >
+              {color?.name ?? "Choisie"}
+              <X aria-hidden className="size-4" />
+            </Button>
+            {query.data && (
+              <span role="status">{query.data.total} bouquet{query.data.total > 1 ? "s" : ""}</span>
+            )}
+          </div>
+        )}
         {check && (
           <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
             <span>À vérifier</span>
@@ -291,7 +315,7 @@ export function BouquetsView() {
               variant="outline"
               className="min-h-11 rounded-full bg-rose text-primary"
               aria-label={`Retirer le filtre ${BOUQUET_CHECK_LABELS[check]}`}
-              onClick={removeCheck}
+              onClick={removeAddressFilter}
             >
               {BOUQUET_CHECK_LABELS[check]}
               <X aria-hidden className="size-4" />

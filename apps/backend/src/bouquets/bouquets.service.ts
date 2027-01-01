@@ -107,6 +107,10 @@ interface FindAllAdminParams {
   sortBy?: string;
   order?: 'ASC' | 'DESC';
   check?: string;
+  /** Les bouquets qui portent cette couleur, retirés compris. */
+  colorId?: string;
+  /** Les bouquets dont la composition contient ce produit, retirés compris. */
+  productId?: string;
 }
 
 @Injectable()
@@ -139,6 +143,8 @@ export class BouquetsService {
       sortBy = 'created_at',
       order = 'DESC',
       check,
+      colorId,
+      productId,
     } = params;
     if (check && !BOUQUET_CHECKS.includes(check as BouquetCheck)) {
       throw new BadRequestException(`Vérification inconnue : "${check}"`);
@@ -164,6 +170,22 @@ export class BouquetsService {
 
     if (categoryId) {
       query.andWhere('bouquet.categoryId = :categoryId', { categoryId });
+    }
+
+    // EXISTS plutôt qu'un filtre sur la jointure : les bouquets gardent toutes
+    // leurs couleurs et toute leur composition
+    if (colorId) {
+      query.andWhere(
+        'EXISTS (SELECT 1 FROM bouquet_colors bc WHERE bc.bouquet_id = bouquet.id AND bc.color_id = :colorId)',
+        { colorId },
+      );
+    }
+
+    if (productId) {
+      query.andWhere(
+        'EXISTS (SELECT 1 FROM bouquet_compositions line WHERE line.bouquet_id = bouquet.id AND line.product_id = :productId)',
+        { productId },
+      );
     }
 
     if (check) {

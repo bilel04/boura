@@ -4506,6 +4506,8 @@ export interface operations {
                 sortBy: string;
                 order: string;
                 check: string;
+                colorId: string;
+                productId: string;
             };
             header?: never;
             path?: never;

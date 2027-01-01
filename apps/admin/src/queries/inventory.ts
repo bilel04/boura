@@ -177,7 +177,8 @@ export function useUpdateStock(itemId: string) {
     onSettled: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: inventoryKeys.all }),
-        queryClient.invalidateQueries({ queryKey: bouquetKeys.quality() }),
+        // Le stock change le statut des bouquets, pas seulement leur vérification
+        queryClient.invalidateQueries({ queryKey: bouquetKeys.all }),
         queryClient.invalidateQueries({ queryKey: dashboardKeys.stats() }),
       ]);
     },

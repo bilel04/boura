@@ -1676,6 +1676,22 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "colorId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "productId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
