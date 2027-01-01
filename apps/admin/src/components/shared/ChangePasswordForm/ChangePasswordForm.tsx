@@ -55,6 +55,8 @@ export function ChangePasswordForm() {
   const [sending, setSending] = useState(false);
   const [checking, setChecking] = useState(false);
   const locked = useRef(false);
+  // Un envoi resté sans réponse a pu aboutir depuis, quoi que dise la session
+  const unconfirmed = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const result = useRef<HTMLDivElement>(null);
   const {
@@ -112,7 +114,10 @@ export function ChangePasswordForm() {
         reset();
         open(account);
       } else {
-        setBanner({ icon: TriangleAlert, text: "Votre mot de passe n’a pas changé. Vous pouvez envoyer à nouveau." });
+        setBanner({
+          icon: TriangleAlert,
+          text: "Rien ne confirme que votre mot de passe a changé. Envoyez à nouveau : si le mot de passe actuel est refusé, c’est que le nouveau est déjà en place.",
+        });
         setStep({ name: "form" });
       }
     } catch {
@@ -136,7 +141,9 @@ export function ChangePasswordForm() {
       const message = err instanceof ApiError ? err.message : "";
       if (status === 400 && message === CURRENT_REFUSED) {
         setError("currentPassword", {
-          message: forced
+          message: unconfirmed.current
+            ? "Mot de passe actuel refusé : le nouveau est sans doute déjà en place. Reconnectez-vous avec le nouveau."
+            : forced
             ? "Ce n’est pas le mot de passe actuel. Reprenez celui reçu par e-mail ou de vive voix."
             : "Ce n’est pas le mot de passe actuel.",
         });
@@ -147,6 +154,7 @@ export function ChangePasswordForm() {
       } else if (status === 429) {
         setBanner({ icon: LockKeyhole, text: "Trop d’essais. Votre mot de passe n’a pas changé. Réessayez dans 15 minutes." });
       } else if (status === 0 || status >= 500) {
+        unconfirmed.current = true;
         setStep({ name: "unknown" });
       } else {
         setBanner({ icon: TriangleAlert, text: "Le mot de passe n’a pas pu être mis à jour. Réessayez." });

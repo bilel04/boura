@@ -123,13 +123,13 @@ function CutConfirmation({ account, pending, onCut, onKeep }: {
   );
 }
 
-function AccountDialog({ account, self, recovering, opener, onOpenAccount, onClose }: {
+function AccountDialog({ account, self, found, opener, onOpenAccount, onClose }: {
   readonly account: CurrentUser | null;
   readonly self: boolean;
-  /** Ouvert pour donner un nouveau mot de passe : le champ est déjà là. */
-  readonly recovering: boolean;
+  /** Retrouvé après une création restée sans réponse. */
+  readonly found: boolean;
   readonly opener: RefObject<HTMLElement | null>;
-  readonly onOpenAccount: (user: CurrentUser, recovering?: boolean) => void;
+  readonly onOpenAccount: (user: CurrentUser, found?: boolean) => void;
   readonly onClose: () => void;
 }) {
   const queryClient = useQueryClient();
@@ -143,7 +143,7 @@ function AccountDialog({ account, self, recovering, opener, onOpenAccount, onClo
   const [endsOn, setEndsOn] = useState(ended ? "" : (account?.accessEndsOn ?? ""));
   const [password, setPassword] = useState("");
   const [ownPassword, setOwnPassword] = useState("");
-  const [recover, setRecover] = useState(recovering);
+  const [recover, setRecover] = useState(false);
   // Cette fenêtre est alors le dernier endroit où lire le mot de passe
   const [handover, setHandover] = useState<HandoverData>();
   const [duplicate, setDuplicate] = useState<CurrentUser>();
@@ -169,11 +169,18 @@ function AccountDialog({ account, self, recovering, opener, onOpenAccount, onClo
     flushSync(() => setCutting(false));
     cutButton.current?.focus();
   }
+  // Pendant un envoi, rien ne doit faire perdre son écran de remise
+  function askCut() {
+    if (locked.current) return;
+    save.reset();
+    setCutting(true);
+  }
   function giveNewPassword() {
     flushSync(() => setRecover(true));
     newPasswordInput.current?.focus();
   }
   function keepPassword() {
+    if (locked.current) return;
     flushSync(() => { setRecover(false); setPassword(""); });
     save.reset();
     recoverButton.current?.focus();
@@ -210,7 +217,10 @@ function AccountDialog({ account, self, recovering, opener, onOpenAccount, onClo
     onError: async (error) => {
       const status = error instanceof ApiError ? error.statusCode : 0;
       const sentEmail = email;
-      if (!account && (status === 0 || status >= 500)) return setUnverified(sentEmail);
+      const silentFailure = status === 0 || status >= 500;
+      if (!account && silentFailure) return setUnverified(sentEmail);
+      // L'écriture a pu passer : la liste le dira
+      if (silentFailure) void queryClient.invalidateQueries({ queryKey: teamKey });
       if (status === 400 && error.message === OWN_PASSWORD_REFUSED) return ownPasswordInput.current?.focus();
       if (status !== 409 || !error.message.includes(EMAIL_TAKEN)) return;
       const other = await findByEmail(sentEmail).catch(() => undefined);
@@ -241,9 +251,9 @@ function AccountDialog({ account, self, recovering, opener, onOpenAccount, onClo
     if (!unverified || verification === "running") return;
     setVerification("running");
     try {
-      const found = await findByEmail(unverified);
+      const match = await findByEmail(unverified);
       void queryClient.invalidateQueries({ queryKey: teamKey });
-      if (found) return onOpenAccount(found, true);
+      if (match) return onOpenAccount(match, true);
       setUnverified(undefined);
       setVerification("absent");
       save.reset();
@@ -260,7 +270,9 @@ function AccountDialog({ account, self, recovering, opener, onOpenAccount, onClo
   const status = save.error instanceof ApiError ? save.error.statusCode : save.isError ? 0 : undefined;
   const silent = status === 0 || (status !== undefined && status >= 500);
   const ownRefused = status === 400 && save.error?.message === OWN_PASSWORD_REFUSED;
+  const cutUnknown = silent && save.variables?.isActive === false;
   const failure = !save.isError || duplicate || ownRefused || (!account && silent) ? null
+    : cutUnknown ? "Nous ne savons pas si l’accès est coupé. Fermez et regardez son état dans la liste."
     : status === 429 ? "Trop d’essais. Rien n’a été enregistré. Réessayez dans 15 minutes."
     : account && silent && password
       ? "Nous ne savons pas si le mot de passe est remplacé. Enregistrez à nouveau : le même mot de passe sera posé."
@@ -294,7 +306,7 @@ function AccountDialog({ account, self, recovering, opener, onOpenAccount, onClo
         restoreFocusTo={opener}
         onOpenAutoFocus={(event) => {
           event.preventDefault();
-          (recovering ? newPasswordInput.current : title.current)?.focus();
+          title.current?.focus();
         }}
         className="flex max-h-[92dvh] flex-col gap-0 overflow-hidden bg-herbier-canvas p-0 sm:max-w-[480px]"
       >
@@ -313,7 +325,7 @@ function AccountDialog({ account, self, recovering, opener, onOpenAccount, onClo
           <div className="grid gap-2 overflow-y-auto px-5 pb-5">
             <CutConfirmation account={account!} pending={pending}
               onCut={() => send({ isActive: false })} onKeep={keep} />
-            {save.isError && <Notice tone="red">{save.error.message}</Notice>}
+            {failure && <Notice tone="red">{failure}</Notice>}
           </div>
         )}
         {handover && (
@@ -329,6 +341,14 @@ function AccountDialog({ account, self, recovering, opener, onOpenAccount, onClo
         {/* Masqué et non retiré : la saisie en cours reste */}
         <form onSubmit={submit} className={cutting || handover ? "hidden" : "flex min-h-0 flex-col text-sm font-medium"}>
           <div className="grid min-h-0 gap-3 overflow-y-auto px-5 pb-4">
+            {found && (
+              <Notice tone="ochre" role="status">
+                <span className="block font-semibold">Ce compte existe.</span>
+                <span className="block font-normal">
+                  Aucun second compte n’a été créé. Si la personne n’a pas reçu son accès, donnez-lui un nouveau mot de passe.
+                </span>
+              </Notice>
+            )}
             {account && !self && (
               <div className="grid gap-3 rounded-xl border bg-card p-4">
                 {recover ? (
@@ -339,7 +359,8 @@ function AccountDialog({ account, self, recovering, opener, onOpenAccount, onClo
                       <li>L’ancien mot de passe ne marchera plus.</li>
                       <li>Ses sessions ouvertes se fermeront.</li>
                     </ul>
-                    <button type="button" className="min-h-11 justify-self-start font-semibold text-primary underline" onClick={keepPassword}>
+                    <button type="button" className="min-h-11 justify-self-start font-semibold text-primary underline aria-disabled:cursor-default aria-disabled:opacity-60"
+                      aria-disabled={pending} onClick={keepPassword}>
                       Garder le mot de passe actuel
                     </button>
                   </>
@@ -428,18 +449,23 @@ function AccountDialog({ account, self, recovering, opener, onOpenAccount, onClo
               </div>
             )}
             {self && <p className="font-normal text-muted-foreground">Vous ne pouvez pas changer votre rôle ni couper votre propre accès.</p>}
-            {failure && <FieldError>{failure}</FieldError>}
-            {verification === "absent" && (
-              <p role="status" className="font-normal">Aucun compte avec cette adresse : vous pouvez le créer.</p>
-            )}
             {account && !self && state?.open && (
               <div className="border-t pt-3">
-                <Button ref={cutButton} type="button" variant="destructiveOutline" onClick={() => { save.reset(); setCutting(true); }}>
+                <Button ref={cutButton} type="button" variant="destructiveOutline" className="aria-disabled:opacity-60" aria-disabled={pending} onClick={askCut}>
                   Couper l’accès
                 </Button>
               </div>
             )}
           </div>
+          {/* Hors de la zone qui défile : un refus se voit à côté des boutons */}
+          {(failure || verification === "absent") && (
+            <div className="px-5 pt-2 pb-3">
+              {failure && <FieldError>{failure}</FieldError>}
+              {verification === "absent" && (
+                <p role="status" className="font-normal">Aucun compte avec cette adresse : vous pouvez le créer.</p>
+              )}
+            </div>
+          )}
           {unverified && (
             <div className="px-5 pb-3">
               <Notice tone="ochre" icon={CircleHelp} role="alert">
@@ -478,7 +504,7 @@ export function TeamPanel() {
   const { data: me } = useCurrentUser();
   const users = useQuery({ queryKey: teamKey, queryFn: teamService.list });
   // `account: null` : nouveau compte ; rien : aucune fenêtre
-  const [edited, setEdited] = useState<{ account: CurrentUser | null; recovering?: boolean }>();
+  const [edited, setEdited] = useState<{ account: CurrentUser | null; found?: boolean }>();
   const opener = useRef<HTMLElement | null>(null);
   // Le focus revient au bouton d'origine, même après « Ouvrir ce compte »
   function openFrom(button: HTMLElement, account: CurrentUser | null) {
@@ -561,9 +587,9 @@ export function TeamPanel() {
           key={edited.account?.id ?? "new"}
           account={edited.account}
           self={!!edited.account && edited.account.id === me?.id}
-          recovering={!!edited.recovering && edited.account?.id !== me?.id}
+          found={!!edited.found}
           opener={opener}
-          onOpenAccount={(account, recovering) => setEdited({ account, recovering })}
+          onOpenAccount={(account, found) => setEdited({ account, found })}
           onClose={() => setEdited(undefined)}
         />
       )}
