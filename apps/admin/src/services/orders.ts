@@ -73,6 +73,7 @@ export const ordersService = {
     if (filters.toDeliver) params.set("toDeliver", "true");
     if (filters.deliveryDateFrom) params.set("deliveryDateFrom", filters.deliveryDateFrom);
     if (filters.deliveryDateTo) params.set("deliveryDateTo", filters.deliveryDateTo);
+    if (filters.clientRequestId) params.set("clientRequestId", filters.clientRequestId);
     if (filters.page) params.set("page", String(filters.page));
     if (filters.limit) params.set("limit", String(filters.limit ?? 10));
 

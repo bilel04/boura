@@ -43,6 +43,7 @@ export interface OrderFilters {
   refundPending?: boolean;
   toDeliver?: boolean;
   shop?: Schemas["Shop"];
+  clientRequestId?: string;
   page?: number;
   limit?: number;
 }

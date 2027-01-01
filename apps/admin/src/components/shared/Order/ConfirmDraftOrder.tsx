@@ -1,6 +1,13 @@
 "use client";
 
+import { orderKeys } from "@/queries/orders";
+import { useQueryClient } from "@tanstack/react-query";
 import { FieldError } from "@/components/shared/FieldError";
+import { Notice } from "@/components/shared/Notice";
+import { useSettingsNavigation, useUnsavedForm } from "@/components/shared/Settings/SettingsNavigation";
+import { releaseBack } from "@/lib/history-guard";
+import { isUncertain } from "@/lib/pending-entry";
+import { ordersService } from "@/services/orders";
 
 import { Stepper } from "@/components/shared/Stepper";
 
@@ -20,7 +27,7 @@ import {
 } from "@/schemas/order.schema";
 import type { Order } from "@/types";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, WifiOff } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
@@ -44,7 +51,10 @@ const discountOptions = ["TND", "%"] as const;
 export function ConfirmDraftOrder({ orderId }: { orderId: string }) {
   const query = useOrder(orderId);
   const orderHref = `/orders/${encodeURIComponent(orderId)}`;
-  if (query.isPending) {
+  // Pendant un envoi, et tant qu'il reste sans réponse, la saisie reste à l'écran
+  const [held, setHeld] = useState<Order>();
+  const order = held ?? query.data;
+  if (!held && query.isPending) {
     return (
       <div
         className="space-y-4"
@@ -57,7 +67,8 @@ export function ConfirmDraftOrder({ orderId }: { orderId: string }) {
     );
   }
 
-  if (query.isError || !query.data) {
+  // Une actualisation ratée n'efface pas une saisie en cours ; un refus, si
+  if (!order || (!held && query.error instanceof ApiError && [403, 404].includes(query.error.statusCode))) {
     const status =
       query.error instanceof ApiError ? query.error.statusCode : undefined;
     const denied = status === 403;
@@ -91,13 +102,13 @@ export function ConfirmDraftOrder({ orderId }: { orderId: string }) {
     );
   }
 
-  if (query.data.status !== "DRAFT") {
+  if (!held && order.status !== "DRAFT") {
     return (
       <section className="space-y-4 rounded-xl border bg-card p-5">
         <h1 className="font-heading text-2xl text-primary">
           Confirmation indisponible
         </h1>
-        <p>La commande {query.data.orderNumber} n’est plus une pré-commande.</p>
+        <p>La commande {order.orderNumber} n’est plus une pré-commande.</p>
         <Button asChild variant="neutral" className="min-h-11 rounded-full">
           <Link href={orderHref}>Retour à la commande</Link>
         </Button>
@@ -106,18 +117,21 @@ export function ConfirmDraftOrder({ orderId }: { orderId: string }) {
   }
 
   return (
-    <Confirmation key={orderId} order={query.data} orderHref={orderHref} />
+    <Confirmation key={orderId} order={order} orderHref={orderHref} onHold={setHeld} />
   );
 }
 
 function Confirmation({
   order,
   orderHref,
+  onHold,
 }: {
   order: Order;
   orderHref: string;
+  onHold: (order: Order | undefined) => void;
 }) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [step, setStep] = useState(1);
   const paymentFormId = useId();
   const stepHeading = useRef<HTMLHeadingElement>(null);
@@ -141,6 +155,10 @@ function Confirmation({
   const [overbook, setOverbook] = useState(false);
   const [cashShop, setCashShop] = useState<Shop>(order.shop);
   const locked = useRef(false);
+  const [uncertain, setUncertain] = useState(false);
+  const [checked, setChecked] = useState<"confirmed" | "draft" | "failed">();
+  const [checking, setChecking] = useState(false);
+  const [done, setDone] = useState(false);
   const { mutateAsync, isPending } = useConfirmDraftWithItems(order.id);
   const form = useForm<WalkInItemsFormValues>({
     resolver: zodResolver(walkInItemsSchema),
@@ -180,8 +198,52 @@ function Confirmation({
         : 0;
   const remaining = Math.max(0, balance - payment);
 
+  const asArticles = (list: WalkInItemsFormValues["items"]) =>
+    JSON.stringify(list.map((item) => [item.bouquetId ?? item.bouquetName, item.quantity, item.unitPrice]));
+  const [initialArticles] = useState(() => asArticles(form.getValues("items")));
+  const dirty =
+    asArticles(items) !== initialArticles ||
+    paymentMode !== "none" ||
+    discount !== String(order.discountAmount || "") ||
+    discountNotes !== (order.discountNotes ?? "");
+
+  useUnsavedForm({ dirty: (dirty || uncertain) && !done, uncertain, page: true, busy: locked, close: () => {}, title: stepHeading });
+  const confirmLeave = useSettingsNavigation();
+
   function close() {
-    if (!locked.current) router.replace(orderHref);
+    if (locked.current) return;
+    const go = () => router.replace(orderHref);
+    if (!confirmLeave?.(go)) go();
+  }
+
+  /** Quitter pour de bon : la protection est retirée avant la navigation. */
+  async function finish() {
+    setDone(true);
+    await releaseBack();
+    router.replace(orderHref);
+  }
+
+  async function check() {
+    if (checking) return;
+    setChecking(true);
+    try {
+      const fresh = await ordersService.getById(order.id);
+      if (fresh.status === "DRAFT") {
+        setUncertain(false);
+        onHold(undefined);
+        setChecked("draft");
+      } else {
+        // La fiche ne doit pas se rouvrir sur l'ancien état gardé en mémoire
+        queryClient.setQueryData(orderKeys.detail(order.id), fresh);
+        void queryClient.invalidateQueries({ queryKey: orderKeys.all });
+        setDone(true);
+        setChecked("confirmed");
+      }
+    } catch {
+      setChecked("failed");
+    } finally {
+      setChecking(false);
+    }
   }
 
   async function next() {
@@ -190,8 +252,9 @@ function Confirmation({
 
   async function confirm(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (locked.current) return;
+    if (locked.current || uncertain) return;
     setError("");
+    setChecked(undefined);
     if (discountAmount > subtotal) {
       setError(DISCOUNT_BEYOND_ITEMS);
       return;
@@ -204,6 +267,7 @@ function Confirmation({
     }
 
     locked.current = true;
+    onHold(order);
     try {
       await mutateAsync({
         items: items.map(({ thumbnail, ...item }) => ({
@@ -226,20 +290,22 @@ function Confirmation({
         paymentNotes: payment > 0 ? notes.trim() || undefined : undefined,
       });
       toast.success("Commande confirmée");
-      router.replace(orderHref);
+      await finish();
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "La commande n’a pas pu être confirmée.",
-      );
+      if (isUncertain(err)) {
+        setUncertain(true);
+        void queryClient.invalidateQueries({ queryKey: orderKeys.detail(order.id) });
+      } else {
+        onHold(undefined);
+        setError((err as ApiError).message);
+      }
     } finally {
       locked.current = false;
     }
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 pb-16 md:pb-0">
       <Button
           type="button"
           variant="link"
@@ -286,7 +352,28 @@ function Confirmation({
               onSubmit={confirm}
               className="min-w-0 space-y-4"
             >
-              <fieldset disabled={isPending} className="grid min-w-0 gap-4">
+              {uncertain && checked !== "confirmed" && (
+                <Notice tone="ochre" icon={WifiOff} role="alert">
+                  <p className="font-semibold">La réponse n’est pas arrivée</p>
+                  <p>La commande est peut-être déjà confirmée. Votre saisie est conservée.</p>
+                  {checked === "failed" && <p>Impossible de vérifier pour le moment. Réessayez avec la connexion.</p>}
+                  <Button type="button" className="mt-2 min-h-11 rounded-full" disabled={checking} onClick={() => void check()}>
+                    {checking ? "Vérification…" : "Vérifier la commande"}
+                  </Button>
+                </Notice>
+              )}
+              {checked === "confirmed" && (
+                <Notice tone="teal">
+                  <p>La commande est bien confirmée. Ne la confirmez pas à nouveau.</p>
+                  <Button type="button" className="mt-2 min-h-11 rounded-full" onClick={() => void finish()}>
+                    Ouvrir la commande
+                  </Button>
+                </Notice>
+              )}
+              {checked === "draft" && (
+                <Notice tone="ochre">La commande n’est pas confirmée. Vous pouvez réessayer.</Notice>
+              )}
+              <fieldset disabled={isPending || uncertain} className="grid min-w-0 gap-4">
                 {order.slotId && (
                   <label className="flex min-h-11 items-center gap-2 text-sm">
                     <input type="checkbox" checked={overbook} onChange={(event) => setOverbook(event.target.checked)} />
@@ -429,6 +516,11 @@ function Confirmation({
           >
             Pré-commande {order.orderNumber}
           </h2>
+          <div className="rounded-xl bg-warning-soft p-3 text-warning-ink">
+            <p className="text-sm font-semibold">Reste à payer</p>
+            <p className="font-heading text-3xl tabular-nums">{formatPrice((step === 2 ? remaining : balance) / 100)}</p>
+            <p className="text-sm">Acompte déjà encaissé : {formatPrice(previouslyPaid / 100)}</p>
+          </div>
           <p className="break-words">{order.customerName}</p>
           <p className="text-muted-foreground">
             {order.deliveryType === "MAGASIN" ? "Retrait" : "Livraison"} ·{" "}
@@ -497,7 +589,7 @@ function Confirmation({
               type="button"
               variant="neutral"
               className="min-h-11 rounded-full"
-              disabled={isPending}
+              disabled={isPending || uncertain}
               onClick={() => {
                 setError("");
                 setStep(1);
@@ -509,13 +601,19 @@ function Confirmation({
               type="submit"
               form={paymentFormId}
               className="min-h-11 flex-1 rounded-full sm:flex-none"
-              disabled={isPending}
+              disabled={isPending || uncertain || checked === "confirmed"}
             >
               {isPending ? "Confirmation en cours…" : "Confirmer la commande"}
             </Button>
           </div>
         )}
       </div>
+      {/* Sur mobile, les montants restent sous les yeux pendant qu'on change les quantités */}
+      <dl aria-label="Montants" className="fixed inset-x-0 bottom-0 z-10 grid grid-cols-3 gap-2 border-t bg-card px-4 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] text-sm tabular-nums md:hidden">
+        <div><dt className="text-muted-foreground">Nouveau total</dt><dd className="font-semibold">{formatPrice(total / 100)}</dd></div>
+        <div><dt className="text-muted-foreground">Acompte</dt><dd className="font-semibold">{formatPrice(previouslyPaid / 100)}</dd></div>
+        <div className="text-right"><dt className="text-muted-foreground">Reste à payer</dt><dd className="font-semibold text-primary">{formatPrice((step === 2 ? remaining : balance) / 100)}</dd></div>
+      </dl>
     </div>
   );
 }

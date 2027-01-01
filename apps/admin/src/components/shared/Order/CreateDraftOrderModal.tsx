@@ -17,6 +17,7 @@ import {
 import { DELIVERY_TYPES, ORDER_SOURCES, PAYMENT_METHODS } from "@/lib/enums";
 import type { PaymentMethod } from "@/lib/enums";
 import { ApiError } from "@/lib/api/axios";
+import { clearPendingEntry, isUncertain, setPendingEntry, useKeptEntry, useResumeSignal } from "@/lib/pending-entry";
 import { capitalize, formatDate, formatHours, formatPrice, formatShortDay } from "@/lib/format";
 import { useDeliveryZones } from "@/queries/delivery-zones";
 import {
@@ -109,10 +110,12 @@ interface ModalProps {
 }
 
 export function CreateDraftOrderModal({ open, ...props }: ModalProps) {
-  return open ? <Reservation {...props} /> : null;
+  // Une réservation restée sans réponse garde sa saisie, fenêtre fermée
+  const kept = useKeptEntry("reservation");
+  return open || kept ? <Reservation shown={open} {...props} /> : null;
 }
 
-function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
+function Reservation({ shown, onClose, triggerRef }: Omit<ModalProps, "open"> & { readonly shown: boolean }) {
   const router = useRouter();
   const [step, setStep] = useState(0);
   const [dateChoice, setDateChoice] = useState<DateChoice | null>(null);
@@ -142,6 +145,8 @@ function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
   const [verifyReservation, setVerifyReservation] = useState(false);
   const needsReview = Boolean(createdId) || verifyReservation;
   const locked = useRef(false);
+  // Une saisie, un identifiant : la renvoyer ne crée pas une seconde réservation
+  const [clientRequestId] = useState(() => crypto.randomUUID());
   const [busy, setBusy] = useState(false);
   const draft = useCreateDraftOrder();
   const deposit = useReservationDeposit();
@@ -201,7 +206,17 @@ function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
     if (date) form.setValue("deliveryDate", date, { shouldValidate: true });
   }
 
+  // « Reprendre la saisie », après vérification : elle redevient modifiable
+  const resume = useResumeSignal("reservation");
+  const [resumed, setResumed] = useState(resume);
+  if (resumed !== resume) {
+    setResumed(resume);
+    setVerifyReservation(false);
+    setError("");
+  }
+
   function finish(id: string) {
+    clearPendingEntry("reservation");
     onClose();
     // Sans e-mail, le client n'a rien reçu : la fiche s'ouvre sur le message à lui envoyer
     router.push(`/orders/${id}${form.getValues("customerEmail") ? "" : "?message=RECEIVED"}`);
@@ -214,6 +229,10 @@ function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
     setBusy(true);
     setError("");
     let savedId = "";
+    const entry = {
+      kind: "reservation" as const, clientRequestId, sentAt: Date.now(), name: values.customerName,
+      phone: values.customerPhone, total: null, deposit: withDeposit,
+    };
     try {
       if (step < 2) {
         const valid = await form.trigger(
@@ -233,7 +252,10 @@ function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
         setError(payment.error.issues[0].message);
         return;
       }
+      // Gardée dès l'envoi : quitter l'écran avant la réponse ne la perd pas
+      setPendingEntry({ ...entry, sending: true });
       const order = await draft.mutateAsync({
+        clientRequestId,
         customerName: values.customerName,
         customerPhone: values.customerPhone,
         customerEmail: values.customerEmail || undefined,
@@ -259,17 +281,19 @@ function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
       finish(order.id);
     } catch (cause) {
       if (savedId) {
+        // La réservation existe, l'acompte est à vérifier : on le garde sous les yeux
+        setPendingEntry(entry);
         setError("Réservation créée. Vérifiez l’acompte dans la fiche avant tout nouvel encaissement.");
       } else if (
         cause instanceof ApiError &&
-        cause.statusCode >= 400 &&
-        cause.statusCode < 500 &&
-        cause.statusCode !== 408 &&
-        cause.statusCode !== 499
+        !isUncertain(cause) &&
+        !(cause.statusCode === 409 && cause.messages[0]?.includes("autre contenu"))
       ) {
+        clearPendingEntry("reservation");
         setError(cause.message);
       } else {
         setVerifyReservation(true);
+        setPendingEntry(entry);
         setError("La réponse n’est pas arrivée. La réservation existe peut-être déjà.");
       }
     } finally {
@@ -284,6 +308,8 @@ function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
       finish(createdId);
       return;
     }
+    // Fermer une saisie reprise, c'est l'abandonner ; sans réponse, elle reste à retrouver
+    if (!verifyReservation) clearPendingEntry("reservation");
     onClose();
     if (verifyReservation) router.push("/orders");
   }
@@ -296,7 +322,7 @@ function Reservation({ onClose, triggerRef }: Omit<ModalProps, "open">) {
 
   return (
     <Dialog
-      open
+      open={shown}
       onOpenChange={(open) => {
         if (!open) close();
       }}

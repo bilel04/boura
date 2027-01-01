@@ -20,14 +20,16 @@ import type { ReactNode, RefObject } from "react";
  * de saisie s'y inscrivent, les menus et notifications la consultent.
  */
 type Proceed = () => void;
-type Kind = "settings" | "form" | "uncertain";
+type Kind = "settings" | "form" | "page" | "uncertain" | "pageUncertain";
 
 interface Guard {
   kind: () => Kind;
   /** Pendant un enregistrement, on ne quitte pas. */
   busy?: () => boolean;
-  /** Ferme la fenêtre de saisie ; absent pour une page entière. */
+  /** Ferme la fenêtre de saisie ; absent pour les Réglages. */
   close?: () => void;
+  /** Un écran entier : il reste là, à protéger, si le départ échoue. */
+  stays?: boolean;
   /** Où remettre le focus si aucun champ n'était actif. */
   fallback?: () => void;
 }
@@ -113,7 +115,7 @@ export function SettingsNavigationProvider({
     guard.current = null;
     proceed?.();
     // Une page reste protégée si le départ échoue (déconnexion sans réponse)
-    if (current && !current.close) guard.current = current;
+    if (current && (!current.close || current.stays)) guard.current = current;
   }
 
   function restoreFocus(event: Event) {
@@ -153,7 +155,7 @@ export function SettingsNavigationProvider({
         </AlertDialogContent>
       </AlertDialog>
       <UnsavedChangesDialog
-        kind={question?.kind === "uncertain" ? "uncertain" : "form"}
+        kind={question && question.kind !== "settings" ? question.kind : "form"}
         open={Boolean(question && !settings && question.open)}
         onStay={stay}
         onLeave={leave}
@@ -183,6 +185,8 @@ export function useUnsavedSettings(isDirty: boolean) {
 interface UnsavedForm {
   readonly dirty: boolean;
   readonly uncertain?: boolean;
+  /** La saisie occupe un écran entier, pas une fenêtre. */
+  readonly page?: boolean;
   readonly busy: RefObject<boolean>;
   readonly close: () => void;
   readonly title: RefObject<HTMLElement | null>;
@@ -195,6 +199,7 @@ interface UnsavedForm {
 export function useUnsavedForm({
   dirty,
   uncertain,
+  page,
   busy,
   close,
   title,
@@ -211,27 +216,36 @@ export function useUnsavedForm({
     if (!dirty || !register || !ask) return;
     const closeWindow = () => latest.current.close();
     const unregister = register({
-      kind: () => (latest.current.uncertain ? "uncertain" : "form"),
+      kind: () => {
+        if (page) return latest.current.uncertain ? "pageUncertain" : "page";
+        return latest.current.uncertain ? "uncertain" : "form";
+      },
+      stays: page,
       busy: () => busy.current,
       close: closeWindow,
       fallback: () => title.current?.focus(),
     });
-    protectBack(() =>
-      ask(() => {
-        closeWindow();
-        // Après une création sans réponse, on reste sur la liste
-        if (!latest.current.uncertain) {
-          void releaseBack().then(() => window.history.back());
-        }
-      }),
-    );
+    const arm = () =>
+      protectBack(() =>
+        ask(() => {
+          closeWindow();
+          // Après une création sans réponse, la fenêtre fermée laisse sur la liste
+          if (page || !latest.current.uncertain) {
+            void releaseBack().then(() => window.history.back());
+          }
+        }),
+      );
+    arm();
+    // Un départ qui échoue (déconnexion sans réponse) a pu retirer la garde du « Retour »
+    if (page) document.addEventListener("pointerdown", arm, true);
     warnOnUnload();
     return () => {
+      document.removeEventListener("pointerdown", arm, true);
       unregister();
       void releaseBack();
       stopUnloadWarning();
     };
-  }, [dirty, register, ask, busy, title]);
+  }, [dirty, register, ask, busy, title, page]);
 
   return function requestClose() {
     if (busy.current) return;

@@ -1,4 +1,5 @@
 import { AdminHeader } from "@/components/shared/Header/Header";
+import { OrderEntryWindows } from "@/components/shared/Order/OrderEntryWindows";
 
 export default function AdminLayout({
   children,
@@ -9,6 +10,7 @@ export default function AdminLayout({
     <>
       <AdminHeader />
       {children}
+      <OrderEntryWindows />
     </>
   );
 }

@@ -8,6 +8,11 @@ import { TIME_PATTERN } from '../../slots/dto/slot.dto';
 import { BuyerPhone, LocalPhone, LowerEmail } from '../../common/phone';
 
 export class CreateDraftOrderDto {
+  /** Créé par l'admin à l'ouverture de la saisie : un envoi répété rend la commande déjà enregistrée. */
+  @IsOptional()
+  @IsUUID()
+  clientRequestId?: string;
+
   @IsOptional()
   @IsEnum(Shop)
   @ApiProperty({ enum: Shop, enumName: 'Shop', required: false })

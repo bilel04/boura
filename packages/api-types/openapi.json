@@ -2251,6 +2251,16 @@
             }
           },
           {
+            "name": "clientRequestId",
+            "required": false,
+            "in": "query",
+            "description": "Identifiant d’envoi : retrouve une saisie dont la réponse n’est pas arrivée",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
             "name": "search",
             "required": false,
             "in": "query",
@@ -8085,6 +8095,25 @@
           "orders"
         ]
       },
+      "OrderRecipientMessageDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "phone",
+          "text"
+        ]
+      },
       "OrderMessageTextDto": {
         "type": "object",
         "properties": {
@@ -8122,6 +8151,14 @@
       "OrderMessagesDto": {
         "type": "object",
         "properties": {
+          "recipient": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrderRecipientMessageDto"
+              }
+            ]
+          },
           "phone": {
             "type": "string"
           },
@@ -8136,6 +8173,7 @@
           }
         },
         "required": [
+          "recipient",
           "phone",
           "customerName",
           "messages"
@@ -8328,6 +8366,10 @@
               }
             ]
           },
+          "clientRequestId": {
+            "type": "string",
+            "format": "uuid"
+          },
           "customerName": {
             "type": "string",
             "maxLength": 100
@@ -8469,6 +8511,10 @@
           },
           "paymentNotes": {
             "type": "string"
+          },
+          "clientRequestId": {
+            "type": "string",
+            "format": "uuid"
           },
           "customerName": {
             "type": "string",

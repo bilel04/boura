@@ -19,7 +19,7 @@ import { SHOP_LABELS, SHOP_TONES, SHOPS } from "../ShopSelect";
 import { useId } from "react";
 import { chipClass } from "../Segmented";
 
-const dates: { id: DeliveryDatePreset | null; label: string }[] = [
+export const DELIVERY_DATES: { id: DeliveryDatePreset | null; label: string }[] = [
   { id: null, label: "Toutes" },
   { id: "today", label: "Aujourd’hui" },
   { id: "tomorrow", label: "Demain" },
@@ -222,7 +222,7 @@ export function OrderDeliveryFields({
           Date de livraison
         </p>
         <div className="flex flex-wrap gap-2">
-          {dates.map(({ id, label }) => (
+          {DELIVERY_DATES.map(({ id, label }) => (
             <button
               key={id ?? "all"}
               type="button"

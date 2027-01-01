@@ -33,10 +33,18 @@ export class OrderQueriesService {
       search,
       deliveryDateFrom,
       deliveryDateTo,
+      clientRequestId,
       page = 1,
       limit = 10,
     } = dto;
     const skip = (page - 1) * limit;
+
+    // Un envoi encore en traitement tient ce verrou : on attend sa fin avant de conclure qu'il n'existe pas
+    if (clientRequestId) {
+      await this.ordersRepository.manager.transaction((manager) =>
+        manager.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [clientRequestId]),
+      );
+    }
 
     const qb = this.ordersRepository
       .createQueryBuilder('order')
@@ -77,6 +85,10 @@ export class OrderQueriesService {
 
     if (deliveryDateTo) {
       qb.andWhere('order.deliveryDate <= :deliveryDateTo', { deliveryDateTo });
+    }
+
+    if (clientRequestId) {
+      qb.andWhere('order.clientRequestId = :clientRequestId', { clientRequestId });
     }
 
     if (search?.trim()) {

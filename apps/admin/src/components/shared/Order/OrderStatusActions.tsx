@@ -20,6 +20,18 @@ const actionLabel: Partial<Record<OrderStatus, string>> = {
   DELIVERED: "Marquer comme livrée",
 };
 
+/** Le geste attendu maintenant, ou rien quand la commande est close. */
+export function nextAction(order: Order): string | null {
+  if (order.status === "DRAFT") return "Choisir les articles et confirmer";
+  const next = STATUS_TRANSITIONS[order.status].find((status) => status !== "CANCELLED");
+  if (!next) return null;
+  if (awaitsMandate(order)) return "Encaisser le mandat";
+  const pickup: Partial<Record<OrderStatus, string>> = order.deliveryType === "MAGASIN"
+    ? { READY: "Marquer prête à retirer", DELIVERED: "Marquer comme retirée" }
+    : {};
+  return pickup[next] ?? actionLabel[next] ?? null;
+}
+
 export function OrderStatusActions({ order, children }: {
   readonly order: Order;
   /** Les autres gestes de la même rangée. */
@@ -58,9 +70,17 @@ export function OrderStatusActions({ order, children }: {
     }
   }
 
+  const action = nextAction(order);
+
   return (
     <>
-      <div className="mt-3 grid gap-2 sm:flex sm:flex-wrap">
+      {action && (
+        <p className="mt-3 text-sm text-muted-foreground">
+          Prochaine action
+          <span className="block text-base font-semibold text-foreground">{action}</span>
+        </p>
+      )}
+      <div className="mt-2 grid gap-2 sm:flex sm:flex-wrap">
         {order.status === "DRAFT" ? (
           <Button asChild>
             <Link href={`/orders/${encodeURIComponent(order.id)}/confirm`}>

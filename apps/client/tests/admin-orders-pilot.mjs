@@ -2977,12 +2977,12 @@ try {
     await dialog.getByRole("button", { name: "Fermer" }).click();
     await expect(phoneless.getByRole("main")).toHaveCount(1);
     await expect(phoneless.locator("main main")).toHaveCount(0);
-    await phoneless.getByRole("button", { name: "Prévenir sur WhatsApp" }).click();
+    await phoneless.getByRole("button", { name: "Préparer le message" }).click();
     await dialog.getByRole("button", { name: "Rappel de paiement" }).click();
     await expect(dialog.getByRole("alert")).toContainText("Il manque le RIB");
     await expect(dialog.getByRole("link", { name: "Ouvrir WhatsApp" })).toHaveCount(0);
     await dialog.getByRole("button", { name: "Fermer" }).click();
-    await phoneless.getByRole("button", { name: "Prévenir sur WhatsApp" }).click();
+    await phoneless.getByRole("button", { name: "Préparer le message" }).click();
     await expect(dialog).toBeVisible();
     await phoneless.close();
   }

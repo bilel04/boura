@@ -40,14 +40,28 @@ const day = (value: Date | string) =>
 const at = (date: Date) =>
   `${date.toLocaleDateString('fr-FR', { timeZone: 'Africa/Tunis', day: 'numeric', month: 'long' })} à ${date.toLocaleTimeString('fr-FR', { timeZone: 'Africa/Tunis', hour: '2-digit', minute: '2-digit' })}`;
 
-/** « retrait à Midoun, lundi 28 décembre entre 9 h et 12 h » */
-function appointment(order: Order): string {
-  const where = order.deliveryType === DeliveryType.MAGASIN ? `retrait à ${SHOP_NAMES[order.shop]}` : 'livraison';
+/** « lundi 28 décembre entre 9 h et 12 h » */
+function moment(order: Order): string {
   const hour = (value: string) => value.replace(/^0/, '').replace(':00', ' h').replace(':', ' h ');
   const when = order.slotStart && order.slotEnd
     ? ` entre ${hour(order.slotStart)} et ${hour(order.slotEnd)}`
     : order.deliveryTime ? ` à ${hour(order.deliveryTime)}` : '';
-  return `${where}, ${day(order.deliveryDate)}${when}`;
+  return `${day(order.deliveryDate)}${when}`;
+}
+
+/** « retrait à Midoun, lundi 28 décembre entre 9 h et 12 h » */
+function appointment(order: Order): string {
+  const where = order.deliveryType === DeliveryType.MAGASIN ? `retrait à ${SHOP_NAMES[order.shop]}` : 'livraison';
+  return `${where}, ${moment(order)}`;
+}
+
+/** Ce que reçoit la personne d'un cadeau : ni prix, ni nom de qui offre, ni note. */
+export function recipientText(order: Order): string {
+  const hello = order.recipientName ? `Bonjour ${order.recipientName},` : 'Bonjour,';
+  const ask = order.deliveryType === DeliveryType.MAGASIN
+    ? `des fleurs vous attendent chez Boura, à ${SHOP_NAMES[order.shop]}, ${moment(order)}. Pourrez-vous passer les chercher ?`
+    : `Boura a des fleurs à vous remettre ${moment(order)}. Serez-vous à l’adresse prévue ?`;
+  return `${hello} ${ask} Répondez à ce message pour nous le dire.`;
 }
 
 export const awaitsPayment = (order: Order) =>

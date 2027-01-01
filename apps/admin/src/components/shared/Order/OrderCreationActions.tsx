@@ -2,16 +2,9 @@
 
 import { Button } from "@/components/ui/button";
 import { Plus } from "lucide-react";
-import { useRef, useState } from "react";
-import { CreateDraftOrderModal } from "./CreateDraftOrderModal";
-import { CreateWalkInOrderModal } from "./CreateWalkInOrderModal";
+import { openEntry } from "@/lib/pending-entry";
 
 export function OrderCreationActions() {
-  const [draftOpen, setDraftOpen] = useState(false);
-  const [walkInOpen, setWalkInOpen] = useState(false);
-  const draftTrigger = useRef<HTMLButtonElement>(null);
-  const walkInTrigger = useRef<HTMLButtonElement>(null);
-
   return (
     <>
       <div
@@ -22,8 +15,7 @@ export function OrderCreationActions() {
         <Button
           type="button"
           variant="outline"
-          ref={draftTrigger}
-          onClick={() => setDraftOpen(true)}
+          onClick={(event) => openEntry("reservation", event.currentTarget)}
           className="min-h-11 min-w-0 rounded-full border-primary text-primary"
         >
           <Plus aria-hidden className="size-4" />
@@ -32,8 +24,7 @@ export function OrderCreationActions() {
         </Button>
         <Button
           type="button"
-          ref={walkInTrigger}
-          onClick={() => setWalkInOpen(true)}
+          onClick={(event) => openEntry("sale", event.currentTarget)}
           className="min-h-11 min-w-0 rounded-full"
         >
           <Plus aria-hidden className="size-4" />
@@ -41,16 +32,6 @@ export function OrderCreationActions() {
           <span className="hidden lg:inline">Commande sur place</span>
         </Button>
       </div>
-      <CreateDraftOrderModal
-        open={draftOpen}
-        triggerRef={draftTrigger}
-        onClose={() => setDraftOpen(false)}
-      />
-      <CreateWalkInOrderModal
-        open={walkInOpen}
-        triggerRef={walkInTrigger}
-        onClose={() => setWalkInOpen(false)}
-      />
     </>
   );
 }

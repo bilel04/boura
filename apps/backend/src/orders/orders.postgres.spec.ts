@@ -405,6 +405,78 @@ postgres('Confirmation sur PostgreSQL', () => {
     expect(await db.manager.countBy(StockMovement, { productId: product.id })).toBe(1);
   });
 
+  it('rend la vente et la réservation déjà enregistrées à un envoi répété, sans second stock ni encaissement', async () => {
+    const { product } = await pendingSale(5);
+    const adminId = randomUUID();
+    const base = { customerName: 'Renvoi', customerPhone: '20000000', deliveryType: DeliveryType.MAGASIN, deliveryDate: '2026-12-15' };
+    const sale = {
+      ...base, clientRequestId: randomUUID(), orderSource: OrderSource.MAGASIN,
+      items: [{
+        productType: ProductType.CUSTOM, bouquetName: 'Composition', quantity: 1, unitPrice: 20,
+        customComposition: [{ productId: product.id, productName: product.name, quantity: 1, unitPrice: 5 }],
+      }],
+      paymentAmount: 20, paymentStatus: PaymentStatus.PAID, paymentMethod: PaymentMethod.CASH,
+    };
+    // Deux envois en même temps, comme une reprise partie avant la réponse du premier
+    const [first, second] = await Promise.all([entry.createWalkIn(sale, adminId), entry.createWalkIn(sale, adminId)]);
+    expect(second.id).toBe(first.id);
+    expect(await db.manager.countBy(OrderPayment, { orderId: first.id })).toBe(1);
+    expect(await db.manager.countBy(StockMovement, { productId: product.id })).toBe(1);
+    await expect(entry.createWalkIn({ ...sale, paymentAmount: 10, paymentStatus: PaymentStatus.PARTIAL }, adminId))
+      .rejects.toThrow('autre contenu');
+
+    const reservation = { ...base, clientRequestId: randomUUID(), orderSource: OrderSource.PHONE };
+    const draft = await entry.createDraft(reservation, adminId);
+    expect((await entry.createDraft(reservation, adminId)).id).toBe(draft.id);
+    // Un identifiant ne passe pas d'une façon de saisir à l'autre
+    await expect(entry.createDraft({ ...reservation, clientRequestId: sale.clientRequestId }, adminId))
+      .rejects.toThrow('autre contenu');
+
+    const found = await queries.findAllPaginated({ clientRequestId: sale.clientRequestId });
+    expect(found.data.map((order) => order.id)).toEqual([first.id]);
+    // La liste rend l'identifiant : l'admin s'y fie pour dire qu'il s'agit bien de sa saisie
+    expect(found.data[0].clientRequestId).toBe(sale.clientRequestId);
+    expect((await queries.findAllPaginated({ clientRequestId: randomUUID() })).data).toEqual([]);
+  });
+
+  it('attend la fin d’un envoi en cours avant de répondre qu’il n’existe pas', async () => {
+    const clientRequestId = randomUUID();
+    // Un autre envoi tient le verrou de cet identifiant, comme une vente en train de s'écrire
+    const writing = db.createQueryRunner();
+    await writing.startTransaction();
+    await writing.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [clientRequestId]);
+    let answered = false;
+    const lookup = queries.findAllPaginated({ clientRequestId }).then((page) => { answered = true; return page; });
+    await new Promise((done) => setTimeout(done, 300));
+    expect(answered).toBe(false);
+    await writing.commitTransaction();
+    await writing.release();
+    expect((await lookup).data).toEqual([]);
+  });
+
+  it('prépare pour la personne qui reçoit un texte sans prix, ni nom de qui offre, ni note', async () => {
+    const draft = await entry.createDraft({
+      customerName: 'Nadia Trabelsi', customerPhone: '55123456', deliveryType: DeliveryType.LIVRAISON,
+      deliveryZone: (await zone()).name, deliveryAddress: '1 rue des Roses', deliveryDate: '2027-01-02',
+      orderSource: OrderSource.PHONE, notes: 'Cliente fidèle', isGift: true, cardAnonymous: true,
+      recipientName: 'Salma', recipientPhone: '22987654',
+    }, randomUUID());
+    const { service } = messageJob();
+    // Pas d'annonce avant la validation
+    expect((await service.preview(draft.id)).recipient).toBeNull();
+    await entry.confirmDraftWithItems(draft.id, {
+      items: [{ productType: ProductType.CUSTOM, bouquetName: 'Composition', quantity: 1, unitPrice: 20, customComposition: [] }],
+      paymentAmount: 0, paymentStatus: PaymentStatus.PENDING,
+    });
+    const { recipient } = await service.preview(draft.id);
+    expect(recipient).toEqual({
+      name: 'Salma', phone: '22987654',
+      text: 'Bonjour Salma, Boura a des fleurs à vous remettre samedi 2 janvier. Serez-vous à l’adresse prévue ? Répondez à ce message pour nous le dire.',
+    });
+    await lifecycle.updateStatus(draft.id, { status: OrderStatus.CANCELLED, notes: 'Erreur de saisie' });
+    expect((await service.preview(draft.id)).recipient).toBeNull();
+  });
+
   it('rapproche la quantité et le journal des réapprovisionnements concurrents', async () => {
     const products = productsService();
     const admin = await db.manager.save(User, {
