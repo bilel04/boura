@@ -334,7 +334,11 @@ function Tour({ userId }: { readonly userId: string }) {
   const queryClient = useQueryClient();
   const tour = useQuery({
     queryKey: ["courier-tour", userId],
-    queryFn: courierService.tour,
+    // L'heure de la demande : une réponse à une autre action ne vaut pas une relecture
+    queryFn: async () => {
+      const readAt = Date.now();
+      return { ...await courierService.tour(), readAt };
+    },
     staleTime: 0,
     // Le filet quand le temps réel se tait ; c'est aussi ce qui fait changer de jour
     refetchInterval: 30_000,
@@ -343,7 +347,7 @@ function Tour({ userId }: { readonly userId: string }) {
   useWorkshopSignal(refresh, "tours:changed");
   const answered = useCallback((action: CourierAction, stop?: CourierStop) => {
     if (stop) {
-      queryClient.setQueryData<TourData>(["courier-tour", userId], (data) => {
+      queryClient.setQueryData<TourData & { readAt: number }>(["courier-tour", userId], (data) => {
         if (!data) return data;
         // Un envoi répété est peut-être déjà compté : ne pas l'ajouter deux fois
         const counted = data.stops.some((item) => item.id === stop.id && item.status === "DELIVERED");
@@ -454,7 +458,7 @@ function Tour({ userId }: { readonly userId: string }) {
         {refusals.map(({ main, ids, advice }) => (
           <RefusalCard key={main.id} advice={advice} phone={phones[tour.data?.stops.find((stop) => stop.id === main.deliveryId)?.shop ?? shop ?? "MIDOUN"]}
             // Avec de l'argent en poche, on n'acquitte qu'après avoir relu la tournée
-            onSeen={advice.redo || (advice.aside > 0 && (!tour.data || tour.dataUpdatedAt < (main.at ?? 0)))
+            onSeen={advice.redo || (advice.aside > 0 && (!tour.data || tour.data.readAt < (main.at ?? 0)))
               ? undefined : () => queue.dismissRefusals(ids)} />
         ))}
 

@@ -35,6 +35,16 @@ beforeEach(() => {
 afterEach(() => { cleanup(); client.clear(); vi.restoreAllMocks(); });
 
 describe("tournées : deux appareils sur la même tournée", () => {
+  it("consulter un autre livreur ne demande rien à revoir quand il part", async () => {
+    orders = [order("C94B", 62, "mehdi"), order("E7A1", 28, "karim")];
+    render(<QueryClientProvider client={client}><ToursBoard /></QueryClientProvider>);
+    fireEvent.click(await screen.findByRole("button", { name: /^Karim/ }));
+    orders = [order("C94B", 62, "mehdi"), order("E7A1", 28)];
+    await client.refetchQueries();
+    expect(await screen.findByRole("checkbox", { name: /E7A1/ })).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("bloque l’enregistrement tant que chaque arrêt changé n’est pas revu", async () => {
     const save = vi.spyOn(toursService, "save").mockImplementation(async (dto) => toursService.day(dto.date, dto.shop));
     render(<QueryClientProvider client={client}><ToursBoard /></QueryClientProvider>);

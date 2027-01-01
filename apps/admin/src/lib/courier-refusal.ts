@@ -67,7 +67,9 @@ export function groupRefusals(refusals: Refusal[]) {
     groups.set(key, [...(groups.get(key) ?? []), refusal]);
   }
   return [...groups.values()].map((group) => ({
-    main: group.findLast((refusal) => refusal.kind !== "depart") ?? group[group.length - 1],
+    // Celui qui porte de l'argent passe devant : un « Absent » refusé ensuite ne le rend pas
+    main: group.findLast((refusal) => refusal.kind === "deliver" && refusal.collected)
+      ?? group.findLast((refusal) => refusal.kind !== "depart") ?? group[group.length - 1],
     ids: group.map((refusal) => refusal.id),
   }));
 }

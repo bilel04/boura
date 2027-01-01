@@ -40,6 +40,11 @@ describe("consignes après un refus", () => {
     expect(adviceFor(refusal, stop({ status: "ASSIGNED" })).steps[0]).toBe("Gardez les 38,500 TND à part.");
   });
 
+  it("une absence refusée ensuite ne fait pas oublier l’argent reçu", () => {
+    const [group] = groupRefusals([refusal, { ...refusal, id: "r2", kind: "fail", collected: undefined }]);
+    expect(group.main.id).toBe("r1");
+  });
+
   it("un seul encadré par arrêt, sur la remise", () => {
     const [group] = groupRefusals([{ ...refusal, id: "r0", kind: "depart" }, refusal]);
     expect(group).toMatchObject({ main: { id: "r1" }, ids: ["r0", "r1"] });

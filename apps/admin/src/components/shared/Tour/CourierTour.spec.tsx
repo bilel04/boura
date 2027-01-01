@@ -87,4 +87,49 @@ describe("ma tournée : deux remises hors ligne, une refusée au retour", () => 
     // La somme n'est pas cochée d'avance
     expect((within(sheet).getByRole("checkbox") as HTMLInputElement).checked).toBe(false);
   });
+
+  it("un refus est une réponse : plus « Hors ligne », et « J’ai vu » attend la relecture", async () => {
+    let up = false;
+    vi.spyOn(courierService, "send").mockImplementation(async () => {
+      if (!up) throw new ApiError(0, ["Erreur de connexion au serveur"], "Network Error");
+      throw new ApiError(409, ["Refus de l’API"], "Conflict");
+    });
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><CourierTour /></QueryClientProvider>,
+    );
+    await screen.findByRole("article", { name: "Arrêt 7F3C" });
+    await hand("Inès");
+    await waitFor(() => expect(screen.getByText("Hors ligne")).toBeTruthy());
+    // La tournée ne se relit plus après le refus
+    vi.mocked(courierService.tour).mockRejectedValue(new ApiError(500, ["Erreur"], "Error"));
+    up = true;
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await act(async () => { window.dispatchEvent(new Event("online")); });
+    const card = (await screen.findByText(/Remise refusée/)).closest<HTMLElement>('[role="alert"]')!;
+    expect(screen.queryByText("Hors ligne")).toBeNull();
+    expect(within(card).queryByRole("button", { name: "J’ai vu" })).toBeNull();
+  });
+
+  it("une autre remise acceptée ne vaut pas une relecture de l’arrêt refusé", async () => {
+    let up = false;
+    vi.spyOn(courierService, "send").mockImplementation(async (id) => {
+      if (!up) throw new ApiError(0, ["Erreur de connexion au serveur"], "Network Error");
+      if (id === "d1") throw new ApiError(409, ["Refus de l’API"], "Conflict");
+      return { ...stops[1], status: "DELIVERED" as const, amountDue: 0, collected: 38.5 };
+    });
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><CourierTour /></QueryClientProvider>,
+    );
+    await screen.findByRole("article", { name: "Arrêt 7F3C" });
+    await network(false);
+    await hand("Inès");
+    await hand("Yasmine");
+    vi.mocked(courierService.tour).mockRejectedValue(new ApiError(500, ["Erreur"], "Error"));
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    up = true;
+    await network(true);
+    expect(await screen.findByText("1 remise enregistrée, 1 refusée.")).toBeTruthy();
+    expect(screen.getByText(/Gardez les 45,000 TND à part/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "J’ai vu" })).toBeNull();
+  });
 });

@@ -116,7 +116,8 @@ export function review(draft: Draft, change: TourChange, keep = true): Draft {
   }
   return {
     ...next, base: { ...base, ids: [...base.ids, change.id] },
-    removed: keep ? draft.removed : [...draft.removed, change.id],
+    // « Garder » défait aussi un retrait fait ici
+    removed: keep ? without(draft.removed) : [...without(draft.removed), change.id],
     foreign: keep ? [...(draft.foreign ?? []), change.id] : draft.foreign,
   };
 }

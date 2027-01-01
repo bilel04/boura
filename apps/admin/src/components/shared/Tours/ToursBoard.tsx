@@ -162,13 +162,17 @@ function SlotTour({ data, slot, draft, onDraft }: {
   });
   const known = () => Object.fromEntries(orders.map((order) => [order.id, order]));
 
-  const change = (next: Partial<Draft>) => onDraft({
-    ...draft, courierId,
-    base: draft.base && draft.base.courierId === courierId
-      ? { ...draft.base, orders: { ...draft.base.orders, ...known() } }
-      : courierId ? { courierId, ids: previous, orders: known() } : undefined,
-    ...next,
-  });
+  function change(next: Partial<Draft>) {
+    const draftNext: Draft = {
+      ...draft, courierId,
+      base: draft.base && draft.base.courierId === courierId
+        ? { ...draft.base, orders: { ...draft.base.orders, ...known() } }
+        : courierId ? { courierId, ids: previous, orders: known() } : undefined,
+      ...next,
+    };
+    // Revenu à rien de modifié : les départs suivants n'auront rien à faire revoir
+    onDraft(changed(draftNext) ? draftNext : { ...draftNext, base: undefined });
+  }
 
   // Sur mobile, deux temps : cocher, puis ordonner
   const [composing, setComposing] = useState(false);
@@ -341,10 +345,11 @@ function SlotTour({ data, slot, draft, onDraft }: {
                   disabled={save.isPending || (!item.available && !stopsOf(item.id).length)}
                   onClick={() => item.id !== courierId && onDraft({
                     ...draft, courierId: item.id, removed: [], sequence: [], foreign: [], reviewed: false,
-                    base: {
+                    // Consulter n'est pas modifier : sans case cochée, rien à comparer
+                    base: draft.added.length ? {
                       courierId: item.id, orders: known(),
                       ids: stopsOf(item.id).filter((order) => order.delivery!.status === "ASSIGNED").map((order) => order.id),
-                    },
+                    } : undefined,
                   })}>
                   {item.name}
                   {!item.available

@@ -58,6 +58,14 @@ describe("tournée modifiée ailleurs", () => {
     expect(changes(next, [order("A", "mehdi")]).map((item) => item.kind)).toEqual(["joined"]);
   });
 
+  it("« Garder » garde aussi un arrêt retiré ici après avoir été ajouté des deux côtés", () => {
+    const removed: Draft = { ...UNTOUCHED, removed: ["A"], base: base([], [order("A")]) };
+    const server = [order("A", "mehdi")];
+    const next = review(removed, changes(removed, server)[0], true);
+    expect(next.removed).toEqual([]);
+    expect(changes(next, server)).toEqual([]);
+  });
+
   it("dit qu’un livreur est parti avec, sans retirer la somme", () => {
     const left: Draft = { ...UNTOUCHED, sequence: ["A"], base: base(["A"], [order("A", "mehdi")]) };
     const out = order("A", "mehdi");

@@ -140,6 +140,8 @@ export function useCourierQueue(userId: string, onAnswer: (action: CourierAction
             }],
           }));
           tally.current.refused += 1;
+          // Un refus est une réponse : le réseau est revenu
+          setUnreachable(false);
           onAnswer(action);
         }
       }
