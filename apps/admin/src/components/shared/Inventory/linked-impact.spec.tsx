@@ -33,8 +33,8 @@ const rose = {
   id: "rose", name: "Rose rouge", description: "", unit: "tige", price: 3,
   stockQuantity: 0, stockAlertThreshold: 20, maxStock: 100, isAvailable: true,
 } as unknown as InventoryItem;
-const line = (productId: string, name: string, quantity: number, stockQuantity: number) =>
-  ({ productId, quantity, product: { name, stockQuantity, stockAlertThreshold: 20 } });
+const line = (productId: string, name: string, quantity: number, stockQuantity: number, stockAlertThreshold = 20) =>
+  ({ productId, quantity, product: { name, stockQuantity, stockAlertThreshold } });
 const bouquet = (name: string, status: Bouquet["status"], lines = [line("rose", "Rose rouge", 15, 0)]) =>
   ({ id: name, name, status, compositions: lines, images: {} }) as unknown as Bouquet;
 const color = (id: string, name: string, hex: string, bouquetCount = 0) =>
@@ -43,6 +43,7 @@ const color = (id: string, name: string, hex: string, bouquetCount = 0) =>
 function show(view: ReactNode) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<QueryClientProvider client={client}>{view}</QueryClientProvider>);
+  return client;
 }
 
 // Le tableau et les cartes sont tous deux dans le DOM : le premier bouton suffit
@@ -100,6 +101,47 @@ describe("bouquets concernés par un produit", () => {
   });
 });
 
+describe("cas limites du volet et du focus", () => {
+  const stocked = (stockQuantity: number) => ({ ...rose, stockQuantity, stockAlertThreshold: 5 });
+  const inventory = (data: InventoryItem[]) =>
+    ({ data, total: data.length, page: 1, limit: 5, totalPages: 1 }) as never;
+
+  it("propose les bouquets même au-dessus du seuil d'alerte", async () => {
+    products.mockResolvedValue(inventory([stocked(8)]));
+    list.mockResolvedValue(page([bouquet("Passion", "out_of_stock", [line("rose", "Rose rouge", 15, 8, 5)])]));
+    show(<InventoryView />);
+    await openPanel();
+
+    expect(await screen.findByText("Revient en vente dès 15 en stock pour ce produit.")).toBeTruthy();
+  });
+
+  it("explique la rupture avec le stock à jour, pas celui de la liste", async () => {
+    products.mockResolvedValue(inventory([stocked(40)]));
+    list.mockResolvedValue(page([bouquet("Passion", "out_of_stock", [line("rose", "Rose rouge", 15, 3, 5)])]));
+    show(<InventoryView />);
+    await openPanel();
+
+    expect(await screen.findByText("15 par bouquet · 3 en stock")).toBeTruthy();
+    expect(screen.getByText("Rose rouge · 3 en stock")).toBeTruthy();
+    expect(screen.getByText("Revient en vente dès 15 en stock pour ce produit.")).toBeTruthy();
+  });
+
+  it("rend le focus à la recherche quand le réassort vide la liste filtrée", async () => {
+    products.mockResolvedValueOnce(inventory([rose])).mockResolvedValue(inventory([]));
+    list.mockResolvedValue(page([]));
+    vi.spyOn(inventoryService, "updateStock").mockResolvedValue({ ...rose, stockQuantity: 50 });
+    show(<InventoryView />);
+    await openPanel();
+    fireEvent.click(await screen.findByRole("button", { name: "Réapprovisionner" }));
+    fireEvent.change(await screen.findByRole("spinbutton"), { target: { value: "50" } });
+    fireEvent.click(screen.getByRole("button", { name: "Ajouter au stock" }));
+
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Rechercher un produit" })),
+    );
+  });
+});
+
 describe("désactivation d'une couleur", () => {
   beforeEach(() => {
     colors.mockResolvedValue([color("poudre", "Rose poudré", "#E8B4BC", 4), color("ancien", "Rose ancien", "#DCAAB2")]);
@@ -139,6 +181,19 @@ describe("désactivation d'une couleur", () => {
     expect(await within(dialog).findByText("0 bouquet concerné")).toBeTruthy();
     fireEvent.click(within(dialog).getByRole("button", { name: "Désactiver" }));
     await waitFor(() => expect(deactivate).toHaveBeenCalledWith("ancien"));
+  });
+
+  it("retire « Désactiver » quand la vérification suivante échoue", async () => {
+    list.mockResolvedValueOnce(page([])).mockRejectedValue(new Error("hors ligne"));
+    const client = show(<ColorsView />);
+    await ask("Rose ancien");
+    const dialog = await screen.findByRole("alertdialog");
+    await within(dialog).findByRole("button", { name: "Désactiver" });
+
+    await client.refetchQueries({ queryKey: ["bouquets"] });
+
+    expect(await within(dialog).findByText("Nombre de bouquets indisponible")).toBeTruthy();
+    expect(within(dialog).queryByRole("button", { name: "Désactiver" })).toBeNull();
   });
 
   it("montre le refus de l'API si un bouquet a pris la couleur entre-temps", async () => {

@@ -58,7 +58,7 @@ function DialogContent({
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
-  restoreFocusTo?: React.RefObject<HTMLButtonElement | null>
+  restoreFocusTo?: React.RefObject<HTMLElement | null>
 }) {
   return (
     <DialogPortal>

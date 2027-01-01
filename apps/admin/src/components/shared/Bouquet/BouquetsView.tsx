@@ -291,6 +291,7 @@ export function BouquetsView() {
           <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
             <span>Couleur</span>
             <Button
+              ref={chip}
               type="button"
               variant="outline"
               className="min-h-11 rounded-full bg-rose text-primary"

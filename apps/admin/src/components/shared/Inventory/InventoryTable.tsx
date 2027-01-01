@@ -32,7 +32,7 @@ function StockHistory({
 }: {
   item: InventoryItem;
   onClose: () => void;
-  triggerRef: RefObject<HTMLButtonElement | null>;
+  triggerRef: RefObject<HTMLElement | null>;
 }) {
   const movements = useStockMovements(item.id);
   return (
@@ -188,7 +188,7 @@ function ProductName({ item }: { item: InventoryItem }) {
   );
 }
 
-/** Sous le seuil, des bouquets peuvent être en rupture : on les montre. */
+// Pour tous les produits : au-dessus du seuil, le stock peut déjà ne plus suffire à un bouquet
 function LinkedButton({
   item,
   variant,
@@ -198,7 +198,6 @@ function LinkedButton({
   variant: "outline" | "link";
   onOpen: (trigger: HTMLButtonElement) => void;
 }) {
-  if (item.stockQuantity > item.stockAlertThreshold) return null;
   return (
     <Button
       type="button"
@@ -215,11 +214,20 @@ function LinkedButton({
 export function InventoryTable({
   items,
   total,
+  fallbackRef,
 }: {
   items: InventoryItem[];
   total: number;
+  /** Reçoit le focus si la ligne d'origine a quitté la liste filtrée. */
+  fallbackRef: RefObject<HTMLInputElement | null>;
 }) {
-  const triggerRef = useRef<HTMLButtonElement>(null);
+  const opener = useRef<HTMLButtonElement>(null);
+  // Lu à la fermeture : la ligne a pu partir, et le tableau avec elle
+  const [triggerRef] = useState(() => ({
+    get current(): HTMLElement | null {
+      return opener.current?.isConnected ? opener.current : fallbackRef.current;
+    },
+  }));
   const [dialog, setDialog] = useState<{
     item: InventoryItem;
     action: Action;
@@ -237,7 +245,7 @@ export function InventoryTable({
     action: Action,
     trigger: HTMLButtonElement,
   ) {
-    triggerRef.current = trigger;
+    opener.current = trigger;
     setVisited(action === "bouquets" ? item.id : null);
     setDialog({ item, action });
   }

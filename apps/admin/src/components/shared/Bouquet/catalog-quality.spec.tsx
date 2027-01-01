@@ -121,4 +121,24 @@ describe("liste ouverte depuis une couleur", () => {
     fireEvent.click(screen.getByRole("button", { name: /Retirer le filtre couleur/ }));
     expect(router.replace).toHaveBeenCalledWith("/bouquets", { scroll: false });
   });
+
+  it("rend le focus à la pastille quand le bouquet perd la couleur", async () => {
+    address = "color=poudre";
+    const one = { id: "1", name: "Rosée", status: "available", compositions: [], images: {}, description: "", effectivePrice: 10 } as unknown as Bouquet;
+    list.mockResolvedValueOnce(page([one]));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><BouquetsView /></QueryClientProvider>);
+    const edit = (await screen.findAllByRole("button", { name: /Modifier/ }))[0];
+    fireEvent.click(edit);
+    fireEvent.click(await screen.findByRole("button", { name: "Fermer" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    list.mockResolvedValue(page([]));
+    (document.activeElement as HTMLElement).blur();
+    await client.refetchQueries({ queryKey: ["bouquets"] });
+
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: /Retirer le filtre couleur/ })),
+    );
+  });
 });

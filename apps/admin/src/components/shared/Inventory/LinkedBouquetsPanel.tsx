@@ -23,6 +23,12 @@ function required(line: Bouquet["compositions"][number]) {
   return Math.max(line.product.stockAlertThreshold, line.quantity);
 }
 
+// Le stock vient de la réponse qui donne le statut : celui de la liste des produits peut dater
+function stockOf(bouquets: Bouquet[], item: InventoryItem) {
+  const line = bouquets.flatMap((bouquet) => bouquet.compositions).find((one) => one.productId === item.id);
+  return line?.product.stockQuantity ?? item.stockQuantity;
+}
+
 /** Ce que le site montre de ce bouquet, et ce qui le ferait revenir en vente. */
 function publicState(bouquet: Bouquet, item: InventoryItem) {
   switch (bouquet.status) {
@@ -45,7 +51,7 @@ function publicState(bouquet: Bouquet, item: InventoryItem) {
       const others = bouquet.compositions
         .filter((line) => line.productId !== item.id && line.product.stockQuantity < required(line))
         .map((line) => line.product.name);
-      if (item.stockQuantity < needed) {
+      if (stockOf([bouquet], item) < needed) {
         lines.push(`Revient en vente dès ${needed} en stock pour ce produit.`);
         if (others.length > 0) lines.push(`Il manque aussi : ${others.join(", ")}.`);
       } else if (others.length > 0) {
@@ -84,7 +90,7 @@ function LinkedBouquet({
         <div className="min-w-0 flex-1">
           <h3 className="break-words font-semibold">{bouquet.name}</h3>
           <p className="text-muted-foreground">
-            {quantity} par bouquet · {item.stockQuantity} en stock
+            {quantity} par bouquet · {stockOf([bouquet], item)} en stock
           </p>
         </div>
         <BouquetStatusBadge status={bouquet.status} />
@@ -125,7 +131,7 @@ export function LinkedBouquetsPanel({
   onRestock,
 }: {
   readonly item: InventoryItem;
-  readonly triggerRef: RefObject<HTMLButtonElement | null>;
+  readonly triggerRef: RefObject<HTMLElement | null>;
   readonly onClose: () => void;
   readonly onRestock: () => void;
 }) {
@@ -153,7 +159,7 @@ export function LinkedBouquetsPanel({
               Bouquets concernés
             </DialogTitle>
             <DialogDescription>
-              {item.name} · {item.stockQuantity} en stock
+              {item.name} · {stockOf(bouquets, item)} en stock
             </DialogDescription>
           </div>
           <Button

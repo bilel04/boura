@@ -119,11 +119,11 @@ export function ColorDeactivationDialog({ color, near, pending, error, onClose, 
               <Link href={`/bouquets?color=${color.id}`}>Voir les bouquets</Link>
             </Button>
           ) : (
-            total === 0 && (
+            total === 0 && !linked.isError && (
               <Button
                 type="button"
                 variant="destructive"
-                disabled={pending}
+                disabled={pending || linked.isFetching}
                 onClick={onConfirm}
                 className="min-h-11 rounded-full"
               >
