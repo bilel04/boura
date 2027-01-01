@@ -2099,7 +2099,7 @@ try {
   await refused.getByRole("button", { name: "Fermer" }).click();
   await todo.getByRole("button", { name: "Commencer" }).click();
   const doing = florist.getByRole("region", { name: "En cours" });
-  await expect(doing.getByRole("button", { name: "Prêt", exact: true })).toBeVisible();
+  await expect(doing.getByRole("button", { name: /^Marquer prête la n°/ })).toBeVisible();
   await doing.getByRole("button", { name: "Remettre à préparer" }).click();
   await expect(todo.getByRole("button", { name: "Commencer" })).toBeVisible();
   expect(workshopMoves).toEqual([
@@ -2112,13 +2112,13 @@ try {
   // Un écran court : la barre reste sous les yeux, page remontée comprise
   await florist.setViewportSize({ width: 834, height: 500 });
   await todo.getByRole("button", { name: "Commencer" }).click();
-  await doing.getByRole("button", { name: "Prêt", exact: true }).click();
+  await doing.getByRole("button", { name: /^Marquer prête la n°/ }).click();
   await expect(florist.getByRole("status").filter({ hasText: "n° 000014 marquée « Prête »" })).toBeVisible();
   await florist.evaluate(() => window.scrollTo(0, 0));
   await expect(undo).toBeInViewport();
   await capture(florist, "atelier-annuler.png");
   await undo.click();
-  await expect(doing.getByRole("button", { name: "Prêt", exact: true })).toBeVisible();
+  await expect(doing.getByRole("button", { name: /^Marquer prête la n°/ })).toBeVisible();
   await expect(undo).toHaveCount(0);
   await doing.getByRole("button", { name: "Remettre à préparer" }).click();
   await expect(todo.getByRole("button", { name: "Commencer" })).toBeVisible();
@@ -2131,8 +2131,8 @@ try {
   ]);
   // Sans réseau : les commandes restent lisibles, sans aucun geste
   await florist.context().setOffline(true);
-  await expect(florist.getByText("Mise à jour interrompue")).toBeVisible();
-  await expect(florist.getByText("Les commandes affichées datent de", { exact: false })).toBeVisible();
+  await expect(florist.getByText(/^Données de \d/)).toBeVisible();
+  await expect(florist.getByText("Les commandes datent de", { exact: false })).toBeVisible();
   await expect(todo.getByRole("button", { name: "Commencer" })).toBeDisabled();
   await capture(florist, "atelier-hors-ligne.png");
   await florist.context().setOffline(false);
@@ -2212,9 +2212,9 @@ try {
   await wall.getByRole("button", { name: "Se connecter" }).click();
   await wall.waitForURL("**/workshop");
   await expect(wall.getByRole("article", { name: "Commande 000014" })).toBeVisible();
-  await expect(wall.getByText("En retard")).toHaveCount(0);
+  await expect(wall.getByRole("article").getByText("En retard")).toHaveCount(0);
   await wall.clock.fastForward("02:00");
-  await expect(wall.getByText("En retard")).toBeVisible();
+  await expect(wall.getByRole("article").getByText("En retard")).toBeVisible();
   await wall.clock.fastForward("10:00:00"); // 00 h 01 à Tunis, le 16
   await expect(wall.getByLabel("Choisir une date")).toHaveValue("2030-01-16");
   await expect.poll(() => requestedDays.at(-1)).toBe("2030-01-16");
@@ -2430,13 +2430,14 @@ try {
     await expect(morning).toBeVisible();
 
     // A4 · semaine type
-    await admin.getByRole("button", { name: "Semaine type", exact: true }).click();
-    await expect(admin.getByRole("heading", { name: "Chaque lundi" })).toBeVisible();
+    await admin.getByRole("button", { name: /^Semaine type/ }).click();
+    await admin.getByRole("button", { name: "Lun", exact: true }).click();
+    await expect(admin.getByRole("heading", { name: "Tous les lundis à Midoun" })).toBeVisible();
     const card = admin.getByRole("form", { name: "Créneau 9 h – 12 h" });
-    await expect(card.getByRole("button", { name: "Enregistrer ce créneau" })).toHaveCount(0);
-    await card.getByRole("switch", { name: "Créneau 9 h – 12 h actif" }).click();
-    await card.getByRole("button", { name: "Enregistrer ce créneau" }).click();
-    await expect(card.getByRole("button", { name: "Enregistrer ce créneau" })).toHaveCount(0);
+    await expect(card.getByRole("button", { name: "Enregistrer pour tous les lundis" })).toHaveCount(0);
+    await card.getByRole("checkbox", { name: "Ouvert" }).click();
+    await card.getByRole("button", { name: "Enregistrer pour tous les lundis" }).click();
+    await expect(card.getByRole("button", { name: "Enregistrer pour tous les lundis" })).toHaveCount(0);
     expect(written().at(-1)).toEqual({ method: "PATCH", path: "/admin/slots/am", body: { isActive: false } });
     await admin.getByRole("button", { name: "Ajouter un créneau" }).click();
     const added = admin.getByRole("form", { name: "Nouveau créneau · lundi" });
@@ -2446,13 +2447,14 @@ try {
     await capture(admin, "c12-semaine-type.png", true);
     // Changer de jour ou de vue ne perd pas une saisie
     await card.getByRole("button", { name: "Plus de places, 9 h – 12 h" }).click();
-    const unsaved = admin.getByRole("status").filter({ hasText: "Non enregistré : lundi." });
+    const unsaved = admin.getByRole("status").filter({ hasText: "Non enregistré : tous les lundis à Midoun." });
     await admin.getByRole("button", { name: "Mar", exact: true }).click();
     await expect(unsaved).toBeVisible();
-    await admin.getByRole("button", { name: "Un jour", exact: true }).click();
-    await admin.getByRole("button", { name: "Semaine type", exact: true }).click();
+    await admin.getByRole("button", { name: /^Un jour/ }).click();
+    await admin.getByRole("button", { name: /^Semaine type/ }).click();
     await admin.getByRole("button", { name: "Lun", exact: true }).click();
-    await card.getByRole("button", { name: "Enregistrer ce créneau" }).click();
+    await card.getByRole("button", { name: "Enregistrer pour tous les lundis" }).click();
+    await expect(card.getByRole("button", { name: "Enregistrer pour tous les lundis" })).toHaveCount(0);
     await expect(unsaved).toHaveCount(0);
     expect(written().at(-1)).toEqual({ method: "PATCH", path: "/admin/slots/am", body: { capacity: 6 } });
 

@@ -5,6 +5,15 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Grand écran avec le menu latéral : l'atelier en mode concentré le replie */
+@custom-variant wide {
+  @media (width >= 64rem) {
+    html:not([data-focus]) & {
+      @slot;
+    }
+  }
+}
+
 @theme inline {
   --color-herbier-canvas: #fbf9f7;
   --color-herbier-field: #8a7a80;

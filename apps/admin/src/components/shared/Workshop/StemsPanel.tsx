@@ -5,22 +5,27 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import type { WorkshopDay } from "@/types";
 
+/** « Il manque 18 × Rose rouge » ; rien quand le stock suffit. */
+export function shortageLabel(stems: WorkshopDay["stems"]) {
+  const short = stems.filter((stem) => stem.missing);
+  if (!short.length) return null;
+  return short.length === 1 ? `Il manque ${short[0].missing} × ${short[0].name}` : `Il manque des tiges : ${short.length} fleurs`;
+}
+
 /** Les tiges à sortir ; ouvert d'office quand il en manque. */
 export function StemsPanel({ stems }: { readonly stems: WorkshopDay["stems"] }) {
   // Tant que personne n'a touché, le panneau suit le stock
   const [chosen, setChosen] = useState<boolean>();
-  const short = stems.filter((stem) => stem.missing);
-  const open = chosen ?? short.length > 0;
+  const shortage = shortageLabel(stems);
+  const open = chosen ?? !!shortage;
   return (
     <section aria-labelledby="stems" className="rounded-2xl border bg-card px-4 py-2">
       <h2>
         <button type="button" aria-expanded={open} onClick={() => setChosen(!open)}
           className="flex min-h-11 w-full cursor-pointer flex-wrap items-center gap-3 text-left focus-visible:outline-2 focus-visible:outline-ring">
           <span id="stems" className="font-heading text-lg text-primary">Tiges du jour</span>
-          {short.length
-            ? <Badge tone="red" icon={TriangleAlert} size="sm">
-                {short.length === 1 ? `Il manque ${short[0].missing} × ${short[0].name}` : `Il manque des tiges : ${short.length} fleurs`}
-              </Badge>
+          {shortage
+            ? <Badge tone="red" icon={TriangleAlert} size="sm">{shortage}</Badge>
             : <Badge tone="teal" icon={Check} size="sm">Stock suffisant</Badge>}
           <ChevronDown aria-hidden className={cn("ml-auto size-5 text-primary", open && "rotate-180")} />
         </button>

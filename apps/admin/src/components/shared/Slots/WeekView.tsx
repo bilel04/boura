@@ -5,30 +5,25 @@ import { FieldError } from "@/components/shared/FieldError";
 import { Segmented } from "@/components/shared/Segmented";
 import { EmptyState, ListSkeleton, ListError } from "@/components/shared/LoadState";
 import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
 import { SHOP_LABELS } from "@/components/shared/ShopSelect";
-import { formatHours } from "@/lib/format";
-import { useCatalogMutation, useSlots } from "@/queries/slots";
+import { formatHours, formatShortDay } from "@/lib/format";
+import { useCatalogMutation, useSlotCalendar, useSlots } from "@/queries/slots";
 import { slotsService } from "@/services/slots";
 import type { Shop, Slot, UpdateSlotDto } from "@/types";
 import { X } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
+import { dayName, pruned, WEEK, type SlotDrafts } from "./drafts";
 import { failed } from "./failed";
 import { Stepper } from "./Stepper";
 
 const input = "min-h-11 w-full rounded-lg border border-input bg-card px-3 py-2 text-foreground";
-// Lundi d'abord ; 0 reste dimanche pour l'API
-const WEEK = [
-  [1, "Lun", "lundi"], [2, "Mar", "mardi"], [3, "Mer", "mercredi"], [4, "Jeu", "jeudi"],
-  [5, "Ven", "vendredi"], [6, "Sam", "samedi"], [0, "Dim", "dimanche"],
-] as const;
 const END_BEFORE_START = "La fin doit suivre le début";
 
-function Check({ label, checked, onChange }: { readonly label: string; readonly checked: boolean; readonly onChange: (checked: boolean) => void }) {
+function Check({ label, checked, onChange, disabled }: { readonly label: string; readonly checked: boolean; readonly onChange: (checked: boolean) => void; readonly disabled?: boolean }) {
   return (
     <label className="flex min-h-11 items-center gap-2 text-sm">
-      <input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} />
+      <input type="checkbox" className="size-5 accent-primary" disabled={disabled} checked={checked} onChange={(event) => onChange(event.target.checked)} />
       {label}
     </label>
   );
@@ -58,26 +53,20 @@ function Hours({ start, end, onStart, onEnd }: {
   );
 }
 
-/** Les saisies non enregistrées, par créneau : elles survivent aux changements de jour et de vue. */
-export type SlotDrafts = Record<string, UpdateSlotDto>;
-
-/** Ne garde que ce qui diffère encore de la valeur connue. */
-function pruned(draft: UpdateSlotDto, known: object) {
-  return Object.fromEntries(
-    Object.entries(draft).filter(([key, value]) => value !== (known as Record<string, unknown>)[key]),
-  ) as UpdateSlotDto;
-}
-
-function SlotCard({ slot, draft = {}, onDraft }: {
+function SlotCard({ slot, draft = {}, onDraft, kept }: {
   readonly slot: Slot;
   readonly draft?: UpdateSlotDto;
   readonly onDraft: (id: string, update: (draft: UpdateSlotDto) => UpdateSlotDto) => void;
+  /** La date de la vue « Un jour » a sa propre valeur : la semaine type ne la change pas. */
+  readonly kept?: string;
 }) {
+  const title = useRef<HTMLHeadingElement>(null);
   const [hoursOpen, setHoursOpen] = useState(draft.startTime !== undefined || draft.endTime !== undefined);
   const value = { ...slot, ...draft };
   const dirty = Object.keys(pruned(draft, slot)).length > 0;
   const hours = formatHours(slot.startTime, slot.endTime);
   const save = useCatalogMutation((dto: UpdateSlotDto) => slotsService.update(slot.id, dto), {
+    networkMode: "always",
     // Ce qui a été retouché pendant l'envoi reste à enregistrer
     onSuccess: (_, sent) => {
       onDraft(slot.id, (current) => pruned(current, sent));
@@ -94,24 +83,18 @@ function SlotCard({ slot, draft = {}, onDraft }: {
   }
 
   return (
-    <li className="rounded-2xl border bg-card p-4">
+    <li className={`rounded-2xl border bg-card p-4 ${dirty ? "border-warning" : ""}`}>
       <form onSubmit={submit} aria-label={`Créneau ${hours}`} className="space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="font-heading text-xl text-primary">{hours}</h3>
-          <Switch
-            aria-label={`Créneau ${hours} actif`}
-            checked={value.isActive}
-            onCheckedChange={(isActive) => change({ isActive })}
-          />
-        </div>
+        <h3 ref={title} tabIndex={-1} className="font-heading text-xl text-primary outline-none">{hours}</h3>
         {!value.isActive && <p className="text-sm text-muted-foreground">Désactivé : ni le site ni l’admin ne le proposent.</p>}
         <div className="flex flex-wrap items-center gap-3">
           <span className="text-sm font-medium">Bouquets</span>
-          <Stepper value={value.capacity} slot={hours} onChange={(capacity) => change({ capacity })} />
+          <Stepper value={value.capacity} slot={hours} busy={save.isPending} onChange={(capacity) => change({ capacity })} />
         </div>
-        <div className="flex gap-4">
-          <Check label="Livraison" checked={value.allowsDelivery} onChange={(allowsDelivery) => change({ allowsDelivery })} />
-          <Check label="Retrait" checked={value.allowsPickup} onChange={(allowsPickup) => change({ allowsPickup })} />
+        <div className="flex flex-wrap gap-x-4">
+          <Check disabled={save.isPending} label="Ouvert" checked={value.isActive} onChange={(isActive) => change({ isActive })} />
+          <Check disabled={save.isPending} label="Livraison" checked={value.allowsDelivery} onChange={(allowsDelivery) => change({ allowsDelivery })} />
+          <Check disabled={save.isPending} label="Retrait" checked={value.allowsPickup} onChange={(allowsPickup) => change({ allowsPickup })} />
         </div>
         {hoursOpen ? (
           <Hours
@@ -126,9 +109,24 @@ function SlotCard({ slot, draft = {}, onDraft }: {
           </Button>
         )}
         {dirty && (
-          <Button type="submit" className="min-h-11 w-full rounded-full" disabled={save.isPending}>
-            Enregistrer ce créneau
-          </Button>
+          <div className="space-y-2">
+            <p role="status" className="text-sm font-semibold text-warning-ink">
+              Non enregistré{value.capacity !== slot.capacity && ` · avant : ${slot.capacity} bouquets`}
+            </p>
+            {kept && <p className="text-sm text-muted-foreground">{kept}</p>}
+            <div className="flex flex-wrap gap-2">
+              <Button type="submit" className="h-auto min-h-11 flex-[1_1_12rem] rounded-full py-2 whitespace-normal" disabled={save.isPending}>
+                Enregistrer pour tous les {dayName(slot.weekday)}s
+              </Button>
+              <Button type="button" variant="neutral" className="min-h-11 rounded-full" disabled={save.isPending} onClick={() => {
+                onDraft(slot.id, () => ({}));
+                setHoursOpen(false);
+                title.current?.focus();
+              }}>
+                Annuler
+              </Button>
+            </div>
+          </div>
         )}
       </form>
     </li>
@@ -184,8 +182,9 @@ function NewSlot({ shop, weekday, day, onClose }: {
   );
 }
 
-export function WeekView({ shop, weekday, onWeekday, drafts, onDraft }: {
+export function WeekView({ shop, date, weekday, onWeekday, drafts, onDraft }: {
   readonly shop: Shop;
+  readonly date: string;
   readonly weekday: number;
   readonly onWeekday: (weekday: number) => void;
   readonly drafts: SlotDrafts;
@@ -193,13 +192,13 @@ export function WeekView({ shop, weekday, onWeekday, drafts, onDraft }: {
 }) {
   const slots = useSlots();
   const [adding, setAdding] = useState(false);
-  const day = WEEK.find(([value]) => value === weekday)![2];
+  const calendar = useSlotCalendar(date, shop);
+  const day = dayName(weekday);
   const daySlots = slots.data?.filter((slot) => slot.shop === shop && slot.weekday === weekday);
-  const unsaved = (slots.data ?? []).filter((slot) => Object.keys(pruned(drafts[slot.id] ?? {}, slot)).length > 0);
-  // Un jour par ligne de rappel, avec la boutique quand ce n'est pas celle affichée
-  const pending = [...new Set(unsaved.map((slot) =>
-    `${WEEK.find(([value]) => value === slot.weekday)![2]}${slot.shop === shop ? "" : ` (${SHOP_LABELS[slot.shop]})`}`,
-  ))];
+  const kept = (id: string) => {
+    const exception = calendar.data?.[0]?.slots.find((slot) => slot.slotId === id && slot.exception);
+    return exception && `Le ${formatShortDay(date)} garde sa valeur : ${exception.capacity}.`;
+  };
 
   return (
     <div className="grid gap-3">
@@ -212,10 +211,7 @@ export function WeekView({ shop, weekday, onWeekday, drafts, onDraft }: {
           onWeekday(value);
         }}
       />
-      {pending.length > 0 && (
-        <p role="status" className="text-sm font-medium text-destructive">Non enregistré : {pending.join(", ")}.</p>
-      )}
-      <h2 className="font-heading text-lg text-primary">Chaque {day}</h2>
+      <h2 className="font-heading text-lg text-primary">Tous les {day}s à {SHOP_LABELS[shop]}</h2>
       {slots.isPending && <ListSkeleton label="Chargement des créneaux" />}
       {slots.isError && <ListError title="Impossible de charger les créneaux" onRetry={() => void slots.refetch()} />}
       {daySlots && !daySlots.length && !adding && (
@@ -223,7 +219,7 @@ export function WeekView({ shop, weekday, onWeekday, drafts, onDraft }: {
       )}
       {daySlots && daySlots.length > 0 && (
         <ul aria-label={`Créneaux du ${day}`} className="grid items-start gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {daySlots.map((slot) => <SlotCard key={slot.id} slot={slot} draft={drafts[slot.id]} onDraft={onDraft} />)}
+          {daySlots.map((slot) => <SlotCard key={slot.id} slot={slot} draft={drafts[slot.id]} onDraft={onDraft} kept={kept(slot.id)} />)}
         </ul>
       )}
       {daySlots && (adding ? (

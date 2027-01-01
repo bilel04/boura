@@ -83,7 +83,7 @@ export function Header({ title, actions, backHref, date, subtitle }: HeaderProps
             <button
               type="button"
               onClick={toggle}
-              className="inline-grid size-11 shrink-0 place-items-center rounded-lg border bg-card text-primary hover:bg-muted lg:hidden"
+              className="inline-grid size-11 shrink-0 place-items-center rounded-lg border bg-card text-primary hover:bg-muted wide:hidden"
               aria-label="Ouvrir le menu"
               aria-controls="admin-sidebar"
               aria-expanded={isOpen}

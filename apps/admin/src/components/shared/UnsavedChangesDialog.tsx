@@ -25,6 +25,14 @@ const COPY = {
     leave: "Abandonner les modifications",
     variant: "destructiveOutline",
   },
+  // Semaine type des créneaux : le texte nomme ce qui attend
+  slots: {
+    title: "Abandonner les modifications\u00a0?",
+    text: "Vos modifications n’ont pas encore été enregistrées",
+    stay: "Continuer la saisie",
+    leave: "Abandonner les modifications",
+    variant: "destructiveOutline",
+  },
   // Confirmation restée sans réponse : on ne sait pas si elle est enregistrée
   pageUncertain: {
     title: "Quitter cette confirmation\u00a0?",
@@ -49,12 +57,15 @@ export function UnsavedChangesDialog({
   onStay,
   onLeave,
   onCloseAutoFocus,
+  pending,
 }: {
   readonly kind: keyof typeof COPY;
   readonly open: boolean;
   readonly onStay: () => void;
   readonly onLeave: () => void;
   readonly onCloseAutoFocus: (event: Event) => void;
+  /** Ce qui n'est pas enregistré (créneaux). */
+  readonly pending?: string;
 }) {
   const copy = COPY[kind];
   return (
@@ -68,7 +79,9 @@ export function UnsavedChangesDialog({
         <AlertDialogTitle className="text-2xl text-primary">
           {copy.title}
         </AlertDialogTitle>
-        <AlertDialogDescription>{copy.text}</AlertDialogDescription>
+        <AlertDialogDescription>
+          {kind === "slots" ? `${copy.text} : ${pending}. Si vous quittez cette page, elles seront perdues.` : copy.text}
+        </AlertDialogDescription>
         <AlertDialogFooter>
           <AlertDialogAction
             variant={copy.variant}
