@@ -222,11 +222,14 @@ describe('ProductsService', () => {
     it('met à jour le produit', async () => {
       const product = makeProduct();
       mockProductsRepo.findOne.mockResolvedValue(product);
-      mockProductsRepo.update.mockResolvedValue(undefined);
+      const manager = { update: jest.fn().mockResolvedValue(undefined) };
+      mockProductsRepo.manager.transaction.mockImplementation(
+        (cb: (m: typeof manager) => Promise<unknown>) => cb(manager),
+      );
 
       await service.update('prod-uuid', { name: 'Nouveau nom' });
 
-      expect(mockProductsRepo.update).toHaveBeenCalledWith('prod-uuid', { name: 'Nouveau nom' });
+      expect(manager.update).toHaveBeenCalledWith(Product, 'prod-uuid', { name: 'Nouveau nom' });
     });
 
     it('change d’unité sous verrou, dans la même transaction', async () => {
@@ -288,6 +291,7 @@ describe('ProductsService', () => {
         findOne: mockProductsRepo.findOne,
         update: jest.fn().mockResolvedValue(undefined),
         save: jest.fn().mockResolvedValue({}),
+        query: mockDataSource.query,
       };
       mockProductsRepo.manager.transaction.mockImplementation(
         (cb: (m: typeof mockTxManager) => Promise<unknown>) => cb(mockTxManager),
@@ -298,7 +302,7 @@ describe('ProductsService', () => {
       await service.updateStock('prod-uuid', { quantity: 50, operation: 'SET' }, ADMIN_ID);
 
       const txCb = mockProductsRepo.manager.transaction.mock.calls[0][0];
-      const mockManager = { findOne: mockProductsRepo.findOne, update: jest.fn(), save: jest.fn() };
+      const mockManager = { findOne: mockProductsRepo.findOne, update: jest.fn(), save: jest.fn(), query: jest.fn().mockResolvedValue([]) };
       await txCb(mockManager);
 
       expect(mockManager.update).toHaveBeenCalledWith(
@@ -312,7 +316,7 @@ describe('ProductsService', () => {
       await service.updateStock('prod-uuid', { quantity: 20, operation: 'ADD' }, ADMIN_ID);
 
       const txCb = mockProductsRepo.manager.transaction.mock.calls[0][0];
-      const mockManager = { findOne: mockProductsRepo.findOne, update: jest.fn(), save: jest.fn() };
+      const mockManager = { findOne: mockProductsRepo.findOne, update: jest.fn(), save: jest.fn(), query: jest.fn().mockResolvedValue([]) };
       await txCb(mockManager);
 
       expect(mockManager.update).toHaveBeenCalledWith(Product, 'prod-uuid', { stockQuantity: 120 });
@@ -322,7 +326,7 @@ describe('ProductsService', () => {
       await service.updateStock('prod-uuid', { quantity: 30, operation: 'SUBTRACT' }, ADMIN_ID);
 
       const txCb = mockProductsRepo.manager.transaction.mock.calls[0][0];
-      const mockManager = { findOne: mockProductsRepo.findOne, update: jest.fn(), save: jest.fn() };
+      const mockManager = { findOne: mockProductsRepo.findOne, update: jest.fn(), save: jest.fn(), query: jest.fn().mockResolvedValue([]) };
       await txCb(mockManager);
 
       expect(mockManager.update).toHaveBeenCalledWith(Product, 'prod-uuid', { stockQuantity: 70 });
@@ -342,6 +346,7 @@ describe('ProductsService', () => {
         findOne: mockProductsRepo.findOne,
         update: jest.fn(),
         save: jest.fn().mockImplementation((_, data) => movements.push(data)),
+        query: mockDataSource.query,
       };
       mockProductsRepo.manager.transaction.mockImplementation(
         (cb: (m: typeof mockTxManager) => Promise<unknown>) => cb(mockTxManager),
@@ -381,8 +386,11 @@ describe('ProductsService', () => {
 
         await service.updateStock('prod-uuid', dto, ADMIN_ID);
 
-        expect(mockDataSource.query).toHaveBeenCalledTimes(1);
-        expect(mockDataSource.query.mock.calls[0][1]).toEqual([['prod-uuid'], []]);
+        // Les bouquets concernés sont pris, puis jugés, dans la transaction du stock
+        expect(mockDataSource.query.mock.calls.map((call: unknown[]) => call[1])).toEqual([
+          [['prod-uuid'], []], [['prod-uuid'], []],
+        ]);
+        expect(mockDataSource.query.mock.calls[0][0]).toContain('FOR NO KEY UPDATE');
       });
     });
   });

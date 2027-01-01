@@ -8,6 +8,7 @@ export enum OrderConflictCode {
   SLOT_TOO_SOON_TO_PREPAY = 'SLOT_TOO_SOON_TO_PREPAY',
   PRICE_CHANGED = 'PRICE_CHANGED',
   REQUEST_REUSED = 'REQUEST_REUSED',
+  TOO_MANY_PENDING = 'TOO_MANY_PENDING',
 }
 
 export const orderConflict = (code: OrderConflictCode, message: string) =>

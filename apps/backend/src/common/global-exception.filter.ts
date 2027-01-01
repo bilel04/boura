@@ -71,8 +71,8 @@ export class GlobalExceptionFilter implements ExceptionFilter {
   }
 }
 
-/** Codes PostgreSQL d'une valeur illisible : format, date, nombre trop grand, encodage. */
-const INVALID_INPUT = new Set(['22P02', '22007', '22008', '22003', '22021']);
+/** Codes PostgreSQL d'une valeur refusée : format, date, nombre trop grand, encodage, contrainte de montant ou de stock. */
+const INVALID_INPUT = new Set(['22P02', '22007', '22008', '22003', '22021', '23514']);
 
 function isInvalidInput(exception: unknown): boolean {
   const code = (exception as { driverError?: { code?: string } } | null)?.driverError?.code;

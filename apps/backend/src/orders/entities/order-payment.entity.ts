@@ -1,5 +1,5 @@
 import { Shop } from '../../common/shop';
-import { Index,
+import { Check, Index,
   Entity,
   PrimaryGeneratedColumn,
   Column,
@@ -32,6 +32,7 @@ export enum PaymentType {
 }
 
 @Entity('order_payments')
+@Check('CHK_order_payments_positive', '"amount" >= 0 AND "discount_amount" >= 0')
 @Unique('UQ_order_payments_request_id', ['requestId'])
 @Index('IDX_order_payments_order_id', ['orderId'])
 @Index('IDX_order_payments_paid_at', ['paidAt'])

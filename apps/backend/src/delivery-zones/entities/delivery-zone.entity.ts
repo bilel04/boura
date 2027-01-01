@@ -1,5 +1,5 @@
 import { Shop } from '../../common/shop';
-import {
+import { Check,
   Entity,
   PrimaryGeneratedColumn,
   Column,
@@ -10,6 +10,7 @@ import { ApiProperty } from '@nestjs/swagger';
 import { decimalTransformer } from '../../common/decimal.transformer';
 
 @Entity('delivery_zones')
+@Check('CHK_delivery_zones_positive', '"price" >= 0')
 export class DeliveryZone {
   @ApiProperty({
     description: 'ID unique de la zone de livraison',

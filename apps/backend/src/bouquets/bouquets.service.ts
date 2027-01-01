@@ -6,7 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository, SelectQueryBuilder } from 'typeorm';
+import { EntityManager, In, Repository, SelectQueryBuilder } from 'typeorm';
 import { Category } from '../categories/entities/category.entity';
 import { Product } from '../products/entities/product.entity';
 import { AddCompositionDto } from './dto/add-composition.dto';
@@ -526,7 +526,7 @@ export class BouquetsService {
   }
 
   // Remplace les couleurs du bouquet en n'écrivant que la différence
-  private async replaceColors(bouquetId: string, current: Color[], next: Color[]): Promise<void> {
+  private async replaceColors(manager: EntityManager, bouquetId: string, current: Color[], next: Color[]): Promise<void> {
     const currentIds = new Set(current.map((color) => color.id));
     const nextIds = new Set(next.map((color) => color.id));
 
@@ -534,7 +534,7 @@ export class BouquetsService {
     const toRemove = [...currentIds].filter((id) => !nextIds.has(id));
     if (toAdd.length === 0 && toRemove.length === 0) return;
 
-    await this.bouquetsRepository
+    await manager
       .createQueryBuilder()
       .relation(Bouquet, 'colors')
       .of(bouquetId)
@@ -808,25 +808,30 @@ export class BouquetsService {
       }
       delete fields.status;
     }
-    // Tout retour en vente passe par le stock
-    if (fields.status === BouquetStatus.AVAILABLE && existing.status !== BouquetStatus.AVAILABLE) {
-      const status = await this.statusFromStock(id);
-      // Un bouquet retiré revient en rupture ; sinon le choix est refusé
-      if (status === BouquetStatus.OUT_OF_STOCK && existing.status !== BouquetStatus.RETIRED) {
-        throw new BadRequestException(
-          'Stock insuffisant : réapprovisionnez les produits de ce bouquet avant de le remettre en vente.',
-        );
-      }
-      fields.status = status;
-    }
     if (fields.status === BouquetStatus.RETIRED) fields.isFeatured = false;
 
-    // TypeORM refuse un UPDATE sans valeur : rien à écrire si seules les couleurs changent
-    if (Object.values(fields).some((value) => value !== undefined)) {
-      await this.bouquetsRepository.update(id, fields);
-    }
+    await this.bouquetsRepository.manager.transaction(async (manager) => {
+      // Un changement de stock simultané attend la fin, puis rejuge le statut écrit ici
+      await manager.query('SELECT 1 FROM bouquets WHERE id = $1 FOR NO KEY UPDATE', [id]);
+      // Tout retour en vente passe par le stock
+      if (fields.status === BouquetStatus.AVAILABLE && existing.status !== BouquetStatus.AVAILABLE) {
+        const status = await this.statusFromStock(manager, id);
+        // Un bouquet retiré revient en rupture ; sinon le choix est refusé
+        if (status === BouquetStatus.OUT_OF_STOCK && existing.status !== BouquetStatus.RETIRED) {
+          throw new BadRequestException(
+            'Stock insuffisant : réapprovisionnez les produits de ce bouquet avant de le remettre en vente.',
+          );
+        }
+        fields.status = status;
+      }
 
-    if (colors) await this.replaceColors(id, existing.colors ?? [], colors);
+      // TypeORM refuse un UPDATE sans valeur : rien à écrire si seules les couleurs changent
+      if (Object.values(fields).some((value) => value !== undefined)) {
+        await manager.update(Bouquet, id, fields);
+      }
+
+      if (colors) await this.replaceColors(manager, id, existing.colors ?? [], colors);
+    });
 
     return this.findOne(id);
   }
@@ -842,9 +847,9 @@ export class BouquetsService {
     };
   }
 
-  private async statusFromStock(bouquetId: string): Promise<BouquetStatus> {
-    const short = await this.compositionsRepository
-      .createQueryBuilder('composition')
+  private async statusFromStock(manager: EntityManager, bouquetId: string): Promise<BouquetStatus> {
+    const short = await manager
+      .createQueryBuilder(BouquetComposition, 'composition')
       .innerJoin('composition.product', 'product')
       .where('composition.bouquetId = :bouquetId', { bouquetId })
       .andWhere('product.stockQuantity < GREATEST(product.stockAlertThreshold, composition.quantity)')
@@ -884,8 +889,11 @@ export class BouquetsService {
       quantity,
     });
 
-    const saved = await this.compositionsRepository.save(composition);
-    await syncBouquetStock(this.compositionsRepository.manager, { bouquetIds: [bouquetId] });
+    const saved = await this.compositionsRepository.manager.transaction(async (manager) => {
+      const added = await manager.save(composition);
+      await syncBouquetStock(manager, { bouquetIds: [bouquetId] });
+      return added;
+    });
 
     return saved;
   }
@@ -907,8 +915,10 @@ export class BouquetsService {
       );
     }
 
-    await this.compositionsRepository.remove(composition);
-    await syncBouquetStock(this.compositionsRepository.manager, { bouquetIds: [bouquetId] });
+    await this.compositionsRepository.manager.transaction(async (manager) => {
+      await manager.remove(composition);
+      await syncBouquetStock(manager, { bouquetIds: [bouquetId] });
+    });
 
     return {
       message: `Produit "${composition.product.name}" retiré du bouquet`,

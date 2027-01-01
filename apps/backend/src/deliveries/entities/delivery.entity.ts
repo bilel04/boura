@@ -1,4 +1,4 @@
-import { Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+import { Check, Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
 import { decimalTransformer } from '../../common/decimal.transformer';
 import { Order } from '../../orders/entities/order.entity';
 import { User } from '../../users/entities/user.entity';
@@ -28,6 +28,7 @@ const HOUR_MINUTE = {
 
 /** Un arrêt d'une tournée. Un échec reste : la commande replanifiée en reçoit un autre. */
 @Entity('deliveries')
+@Check('CHK_deliveries_positive', '"collected" >= 0')
 @Index('IDX_deliveries_courier_date', ['courierId', 'date'])
 @Index('IDX_deliveries_order_id', ['orderId'])
 // Une commande n'a qu'un arrêt à faire ou fait : ni deux livreurs, ni deux remises

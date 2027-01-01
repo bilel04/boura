@@ -1,5 +1,5 @@
 import { User } from '../../../users/entities/user.entity';
-import { Index,
+import { Check, Index,
   Column,
   CreateDateColumn,
   Entity,
@@ -12,6 +12,7 @@ import { Product } from '../product.entity';
 export type MovementType = 'IN' | 'OUT' | 'ADJUSTMENT';
 
 @Entity('stock_movements')
+@Check('CHK_stock_movements_positive', '"quantity" >= 0 AND "previous_quantity" >= 0 AND "new_quantity" >= 0')
 @Index('IDX_stock_movements_product_created', ['productId', 'createdAt'])
 @Index('IDX_stock_movements_reference', ['referenceType', 'referenceId'])
 export class StockMovement {
