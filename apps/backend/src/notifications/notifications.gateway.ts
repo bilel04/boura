@@ -9,7 +9,7 @@ import {
   ConnectedSocket,
 } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
-import { Logger, UnauthorizedException } from '@nestjs/common';
+import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Notification } from './entities/notification.entity';
 import { Role } from 'src/users/entities/user.entity';
@@ -122,21 +122,25 @@ export class NotificationsGateway
 
   private async broadcast(rooms: string[], roles: Role[], event: string, data?: Notification): Promise<void> {
     const sockets = await this.server.in(rooms).fetchSockets();
-    await Promise.all(
-      sockets.map(async (socket) => {
-        try {
-          const session = await this.sessions.find((socket.data as SocketData).sessionId);
-          if (!session || !roles.includes(session.user.role)) {
-            throw new UnauthorizedException('Accès refusé');
-          }
-          socket.emit(event, data);
-        } catch (err) {
-          this.logger.warn(`Envoi refusé : ${(err as Error).message}`);
-          // Une panne de la base ne doit pas couper les administrateurs
-          if (err instanceof UnauthorizedException) socket.disconnect(true);
-        }
-      }),
-    );
+    const sessionOf = (socket: (typeof sockets)[number]) => (socket.data as SocketData).sessionId;
+    let sessions: Awaited<ReturnType<SessionsService['findMany']>>;
+    try {
+      // Une seule requête, quel que soit le nombre d'écrans ouverts
+      sessions = await this.sessions.findMany([...new Set(sockets.map(sessionOf))]);
+    } catch (err) {
+      // Une panne de la base ne doit pas couper les administrateurs
+      this.logger.warn(`Envoi refusé : ${(err as Error).message}`);
+      return;
+    }
+    for (const socket of sockets) {
+      const session = sessions.get(sessionOf(socket));
+      if (session && roles.includes(session.user.role)) {
+        socket.emit(event, data);
+      } else {
+        this.logger.warn('Envoi refusé : Accès refusé');
+        socket.disconnect(true);
+      }
+    }
   }
 
   // ─── Events entrants (client → serveur) ───────────────────────────────────

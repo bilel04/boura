@@ -109,6 +109,31 @@ postgres('File de tâches sur PostgreSQL', () => {
     expect(await only()).toMatchObject({ status: JobStatus.DONE, payload: {}, attempts: 1 });
   });
 
+  it('traite une échéance de paiement pendant qu’un e-mail traîne', async () => {
+    let release!: () => void;
+    const slow = new Promise<void>((resolve) => { release = resolve; });
+    const expire = jest.fn().mockResolvedValue(undefined);
+    registry.register(JobType.ORDER_CONFIRMATION, { run: () => slow, describe: () => Promise.resolve('Lent') });
+    registry.register(JobType.PAYMENT_EXPIRY, { run: expire, describe: () => Promise.resolve('Échéance') });
+    // L'e-mail est le plus ancien : dans une file unique, il passerait devant
+    await add();
+    await add(JobType.PAYMENT_EXPIRY, { orderId: 'o', dueAt: 'd' });
+    const jobs = runner();
+
+    jobs.onApplicationBootstrap();
+    try {
+      for (let attempt = 0; attempt < 100 && !expire.mock.calls.length; attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      expect(expire).toHaveBeenCalledTimes(1);
+      expect(await db.getRepository(Job).findOneByOrFail({ type: JobType.ORDER_CONFIRMATION }))
+        .toMatchObject({ status: JobStatus.RUNNING });
+    } finally {
+      release();
+      await jobs.onModuleDestroy();
+    }
+  });
+
   it('reprend après 1, 5, 15, 60 puis 240 minutes, puis abandonne et alerte', async () => {
     run.mockRejectedValue(new Error('Resend indisponible'));
     await add();
