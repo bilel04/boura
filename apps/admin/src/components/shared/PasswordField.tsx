@@ -6,15 +6,20 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import type { UseFormRegisterReturn } from "react-hook-form";
 
-interface Props {
+interface Props extends Omit<ComponentProps<"input">, "id" | "type" | "autoComplete" | "aria-describedby"> {
   id: string;
   label: string;
   autoComplete: "current-password" | "new-password";
-  registration: UseFormRegisterReturn;
+  registration?: UseFormRegisterReturn;
   error?: string;
   hint?: string;
+  /** Identifiants d'autres textes qui décrivent le champ. */
+  describedBy?: string;
+  /** Sous le champ, après l'erreur. */
+  children?: ReactNode;
 }
 
 export function PasswordField({
@@ -24,9 +29,12 @@ export function PasswordField({
   registration,
   error,
   hint,
+  describedBy,
+  children,
+  ...input
 }: Props) {
   const [visible, setVisible] = useState(false);
-  const describedBy = [hint && `${id}-hint`, error && `${id}-error`]
+  const described = [hint && `${id}-hint`, error && `${id}-error`, describedBy]
     .filter(Boolean)
     .join(" ");
 
@@ -41,8 +49,9 @@ export function PasswordField({
           type={visible ? "text" : "password"}
           autoComplete={autoComplete}
           aria-invalid={Boolean(error)}
-          aria-describedby={describedBy || undefined}
+          aria-describedby={described || undefined}
           className="h-12 rounded-xl border-herbier-field bg-card pr-12"
+          {...input}
           {...registration}
         />
         <Button
@@ -71,6 +80,7 @@ export function PasswordField({
           {error}
         </FieldError>
       )}
+      {children}
     </div>
   );
 }

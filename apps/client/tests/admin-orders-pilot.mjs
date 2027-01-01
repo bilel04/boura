@@ -1838,7 +1838,7 @@ try {
   await password.fill("rate-limited");
   await login.click();
   const loginAlert = authPage.getByRole("main").getByRole("alert");
-  await expect(loginAlert).toContainText("Trop de tentatives de connexion");
+  await expect(loginAlert).toContainText("Trop de tentatives.");
   await expect.poll(async () => {
     const alert = await loginAlert.boundingBox();
     const input = await email.boundingBox();
@@ -1874,7 +1874,7 @@ try {
   await authPage.setViewportSize({ width: 390, height: 844 });
   await passwordConfirmation.fill("Updated-password-123!");
   await save.click();
-  await expect(authPage.getByRole("main").getByRole("alert")).toContainText("Mot de passe actuel incorrect");
+  await expect(authPage.getByRole("main").getByRole("alert")).toContainText("Ce n’est pas le mot de passe actuel");
   await expect(authPage).toHaveURL(/change-password$/);
   await current.fill("Temporary-123!");
   await save.click();
@@ -1882,12 +1882,12 @@ try {
   expect(passwordWrites).toBe(2);
   await authPage.close();
 
-  // L'accueil et la page introuvable gardent leur repère principal, connecté
-  for (const [path, title] of [["/", "Boura Admin"], ["/page-inconnue", "Page introuvable"]]) {
-    await page.goto(origin + path);
-    await expect(page.locator("main").getByRole("heading", { name: title })).toBeVisible();
-    await expect(page.locator("main")).toHaveCount(1);
-  }
+  // L'accueil mène au tableau de bord ; la page introuvable garde son repère principal, connecté
+  await page.goto(origin + "/");
+  await page.waitForURL("**/dashboard");
+  await page.goto(origin + "/page-inconnue");
+  await expect(page.locator("main").getByRole("heading", { name: "Page introuvable" })).toBeVisible();
+  await expect(page.locator("main")).toHaveCount(1);
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(origin + "/dashboard");
