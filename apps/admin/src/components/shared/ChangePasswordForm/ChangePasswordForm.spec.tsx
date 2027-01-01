@@ -163,9 +163,19 @@ describe("vérifier, sans rien renvoyer", () => {
     get.mockResolvedValue(me(mustChange));
     await verify(forced);
 
-    expect(await screen.findByText(/n’a pas changé\. Vous pouvez envoyer à nouveau/)).toBeTruthy();
+    expect(await screen.findByText(/Rien ne confirme que votre mot de passe a changé/)).toBeTruthy();
     expect(field("Nouveau mot de passe").value).toBe(NEW);
     expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("puis l’actuel est refusé : le nouveau est sans doute en place", async () => {
+    get.mockResolvedValue(me(true));
+    await verify();
+    await screen.findByText(/Rien ne confirme/);
+    change.mockRejectedValue(refusal(400, "Mot de passe actuel incorrect"));
+    fireEvent.click(screen.getByRole("button", { name: "Enregistrer et continuer" }));
+
+    expect(await screen.findByText(/le nouveau est sans doute déjà en place/)).toBeTruthy();
   });
 
   it("session fermée : demande de se reconnecter", async () => {

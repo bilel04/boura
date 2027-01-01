@@ -84,7 +84,7 @@ describe("adresse déjà prise", () => {
 });
 
 describe("création sans réponse", () => {
-  it("bloque une seconde création puis ouvre le compte trouvé", async () => {
+  it("bloque une seconde création puis ouvre le compte trouvé, sans préparer de mot de passe", async () => {
     create.mockRejectedValue(silent);
     fillNew();
 
@@ -94,7 +94,8 @@ describe("création sans réponse", () => {
 
     click("Vérifier dans la liste");
     await vi.waitFor(() => expect(dialog().getByRole("heading").textContent).toBe("Amel"));
-    expect(screen.getByLabelText(/^Nouveau mot de passe provisoire/)).toBe(document.activeElement);
+    expect(screen.getByText("Ce compte existe.")).toBeTruthy();
+    expect(screen.queryByLabelText(/^Nouveau mot de passe provisoire/)).toBeNull();
   });
 
   it("rend le formulaire quand le compte n’existe pas", async () => {
@@ -161,6 +162,41 @@ describe("nouveau mot de passe d’un compte existant", () => {
     expect(screen.queryByLabelText(/^Nouveau mot de passe provisoire/)).toBeNull();
     expect(screen.getByRole("button", { name: "Enregistrer" })).toBeTruthy();
   });
+});
+
+describe("pendant un envoi", () => {
+  it("ne laisse ni refermer le champ ni couper", async () => {
+    let answer: (user: User) => void = () => {};
+    update.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+    await openAmel();
+    click("Donner un nouveau mot de passe");
+    type(/^Nouveau mot de passe provisoire/, password);
+    click("Remplacer le mot de passe");
+
+    click("Garder le mot de passe actuel");
+    click("Couper l’accès");
+    expect(screen.getByLabelText<HTMLInputElement>(/^Nouveau mot de passe provisoire/).value).toBe(password);
+    expect(dialog().getByRole("heading").textContent).toBe("Amel");
+    answer(amel);
+
+    expect(await screen.findByText("Le mot de passe est remplacé")).toBeTruthy();
+    expect(screen.getAllByDisplayValue(password).some((input) => input.hasAttribute("readonly"))).toBe(true);
+  });
+});
+
+it("une coupure sans réponse ne parle pas du mot de passe saisi", async () => {
+  list.mockResolvedValue([{ ...amel, role: "FLEURISTE" }]);
+  update.mockRejectedValue(silent);
+  await openAmel();
+  click("Donner un nouveau mot de passe");
+  type(/^Nouveau mot de passe provisoire/, password);
+  click("Couper l’accès");
+  click("Couper");
+  expect((await screen.findAllByText(/si l’accès est coupé/)).length).toBeGreaterThan(0);
+  fireEvent.click(screen.getAllByRole("button", { name: "Annuler" })[0]);
+
+  expect(screen.getByText(/si l’accès est coupé/)).toBeTruthy();
+  expect(screen.queryByText(/le mot de passe est remplacé/)).toBeNull();
 });
 
 describe("confirmation d’un accès administrateur", () => {
