@@ -17,6 +17,8 @@ export interface BouquetFilters {
   order: 'ASC' | 'DESC';
   /** Fiches à vérifier : vient de l'adresse, depuis le tableau de bord. */
   check?: BouquetCheck;
+  /** Les bouquets qui portent cette couleur : vient de l'adresse, depuis les couleurs. */
+  colorId?: string;
 }
 
 export type CatalogQuality = Schemas["CatalogQualityDto"];

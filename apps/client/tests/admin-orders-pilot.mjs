@@ -357,7 +357,9 @@ try {
       const status = url.searchParams.get("status");
       const page = Number(url.searchParams.get("page") ?? 1);
       const limit = Number(url.searchParams.get("limit") ?? 10);
-      const items = catalog.filter(item =>
+      // Les deux bouquets qui portent le rose, pour la fenêtre de désactivation
+      const linked = url.searchParams.get("colorId") === roseColor.id;
+      const items = (linked ? catalog.slice(0, 2) : catalog).filter(item =>
         (!search || item.name.toLowerCase().includes(search)) && (!status || item.status === status));
       const start = (page - 1) * limit;
       return route.fulfill({ json: {
@@ -1763,10 +1765,12 @@ try {
   await expect(colorsList).toContainText("#E9A9B8");
   await capture(page, "couleurs-mobile.png");
   await colorsList.getByRole("button", { name: "Désactiver Rose" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Désactiver", exact: true }).click();
-  const colorRefusal = page.getByRole("alertdialog", { name: "Désactivation impossible" });
-  await expect(colorRefusal).toContainText("2 bouquets la portent");
-  expect(colorDeletes).toBe(1);
+  // La couleur est portée : le refus est annoncé avant tout envoi
+  const colorRefusal = page.getByRole("alertdialog", { name: "Désactivation impossible pour l’instant" });
+  await expect(colorRefusal).toContainText("2 bouquets portent cette couleur");
+  await expect(colorRefusal.getByRole("button", { name: "Désactiver", exact: true })).toHaveCount(0);
+  await expect(colorRefusal.getByRole("link", { name: "Voir les bouquets" })).toHaveAttribute("href", `/bouquets?color=${roseColor.id}`);
+  expect(colorDeletes).toBe(0);
   await capture(page, "couleur-refus-mobile.png");
   await colorRefusal.getByRole("button", { name: "Compris" }).click();
 

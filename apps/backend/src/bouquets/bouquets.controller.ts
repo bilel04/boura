@@ -7,6 +7,7 @@ import {
   Body,
   Param,
   Query,
+  ParseUUIDPipe,
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
@@ -232,6 +233,8 @@ export class BouquetsAdminController {
     @Query('sortBy') sortBy?: string,
     @Query('order') order?: 'ASC' | 'DESC',
     @Query('check') check?: string,
+    @Query('colorId', new ParseUUIDPipe({ optional: true })) colorId?: string,
+    @Query('productId', new ParseUUIDPipe({ optional: true })) productId?: string,
   ) {
     return this.bouquetsService.findAllAdmin({
       page: positiveInt(page, 1),
@@ -242,6 +245,8 @@ export class BouquetsAdminController {
       sortBy,
       order,
       check,
+      colorId,
+      productId,
     });
   }
 

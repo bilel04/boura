@@ -112,3 +112,13 @@ describe("qualité du catalogue au tableau de bord", () => {
     await waitFor(() => expect(screen.getByText("Tout est en ordre")).toBeTruthy());
   });
 });
+
+describe("liste ouverte depuis une couleur", () => {
+  it("filtre sur la couleur et permet de retirer la pastille", async () => {
+    address = "color=poudre";
+    show(<BouquetsView />);
+    expect(list).toHaveBeenCalledWith(expect.objectContaining({ colorId: "poudre" }));
+    fireEvent.click(screen.getByRole("button", { name: /Retirer le filtre couleur/ }));
+    expect(router.replace).toHaveBeenCalledWith("/bouquets", { scroll: false });
+  });
+});
