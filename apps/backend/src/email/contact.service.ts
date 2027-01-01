@@ -36,6 +36,7 @@ export class ContactService implements OnModuleInit {
         if (message) await this.emailService.sendContactEmail(message, queuedAt, await this.brand(), id);
       },
       describe: ({ emailId }) => this.describe('Message de contact', emailId),
+      alertLabel: 'Message de contact',
     });
     this.jobRegistry.register(JobType.CONTACT_ACKNOWLEDGEMENT, {
       run: async ({ emailId }, { id, queuedAt }) => {
@@ -43,6 +44,7 @@ export class ContactService implements OnModuleInit {
         if (message) await this.emailService.sendContactConfirmation(message, queuedAt, await this.brand(), id);
       },
       describe: ({ emailId }) => this.describe('Accusé de réception', emailId),
+      alertLabel: 'Accusé de réception',
     });
   }
 

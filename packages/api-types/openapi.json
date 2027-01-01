@@ -11017,6 +11017,9 @@
           "amount": {
             "type": "number"
           },
+          "discount": {
+            "type": "number"
+          },
           "date": {
             "format": "date-time",
             "type": "string"
@@ -11025,6 +11028,7 @@
         "required": [
           "method",
           "amount",
+          "discount",
           "date"
         ]
       },

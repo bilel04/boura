@@ -61,7 +61,9 @@ export class GdprItemDto {
 }
 
 export class GdprPaymentDto {
+  /** Somme versée, remise déduite. */
   amount!: number;
+  discount!: number;
 
   @ApiProperty({ enum: PaymentMethod, enumName: 'PaymentMethod' })
   method!: PaymentMethod;

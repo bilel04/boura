@@ -3320,6 +3320,7 @@ export interface components {
         GdprPaymentDto: {
             method: components["schemas"]["PaymentMethod"];
             amount: number;
+            discount: number;
             /** Format: date-time */
             date: string;
         };

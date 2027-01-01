@@ -14,6 +14,9 @@ import { Notification, NotificationType } from '../notifications/entities/notifi
 import { NotificationsGateway } from '../notifications/notifications.gateway';
 import { NotificationsService } from '../notifications/notifications.service';
 import { Order, OrderSource } from '../orders/entities/order.entity';
+import { OrderPayment } from '../orders/entities/order-payment.entity';
+import { PaymentStatus } from '../orders/enums/payment-status.enum';
+import { RateLimiterService } from '../common/rate-limit/rate-limiter.service';
 import { OrderRetentionService } from '../orders/order-retention.service';
 import { enqueue } from './enqueue';
 import { Job } from './entities/job.entity';
@@ -241,6 +244,41 @@ postgres('File de tâches sur PostgreSQL', () => {
     expect(acks[0].html + acks[0].text).not.toMatch(/Gagnez-un-lot|piege/);
   });
 
+  it('n’écrit ni le nom ni l’adresse d’un visiteur dans l’alerte d’un message abandonné', async () => {
+    await db.query('DELETE FROM emails');
+    const email = { sendContactEmail: jest.fn().mockRejectedValue(new Error('coupé')), sendContactConfirmation: jest.fn() };
+    registry = new JobRegistry();
+    const contact = new ContactService(db.getRepository(EmailEntity), db, email as unknown as EmailService, registry, new ConfigService(), shopInfo);
+    contact.onModuleInit();
+    await contact.receive({ name: 'Amal', email: 'amal@boura.test', subject: 'Question', message: 'Bonjour à tous' } as never);
+    await db.query(`UPDATE jobs SET attempts = $1 WHERE type = 'CONTACT_MESSAGE'`, [RETRY_DELAYS_MS.length]);
+    await drain(runner());
+
+    const alerts = await db.getRepository(Notification).find();
+    expect(alerts.map((alert) => alert.payload)).toEqual([expect.objectContaining({ reference: 'Message de contact' })]);
+  });
+
+  it('n’envoie pas plus de trois liens d’export par jour à la même adresse', async () => {
+    const { gdpr, sendDataExportLink } = await exportSetup();
+    for (let request = 0; request < 5; request++) await gdpr.requestExport('amal@boura.test');
+    await drain(runner());
+
+    expect(sendDataExportLink).toHaveBeenCalledTimes(3);
+  });
+
+  it('exporte la somme versée, remise déduite', async () => {
+    const { gdpr, sendDataExportLink } = await exportSetup();
+    const { id } = await db.getRepository(Order).findOneByOrFail({});
+    await db.getRepository(OrderPayment).save({
+      orderId: id, amount: 100, discountAmount: 10, paymentStatus: PaymentStatus.PAID,
+    });
+    await gdpr.requestExport('amal@boura.test');
+    await drain(runner());
+
+    const exported = await gdpr.exportByToken(links(sendDataExportLink)[0].link.split('#token=')[1]);
+    expect(exported.orders[0].payments).toEqual([expect.objectContaining({ amount: 90, discount: 10 })]);
+  });
+
   it('supprime les messages de contact de plus de douze mois', async () => {
     await db.query('DELETE FROM emails');
     await db.query(
@@ -280,7 +318,7 @@ postgres('File de tâches sur PostgreSQL', () => {
     const gdpr = new GdprService(
       db.getRepository(Order), new JwtService(),
       new ConfigService({ JWT_SECRET: 's', FRONTEND_CLIENT_URL: 'https://boura.tn' }),
-      { sendDataExportLink } as unknown as EmailService, db, registry, shopInfo,
+      { sendDataExportLink } as unknown as EmailService, db, registry, shopInfo, new RateLimiterService(),
     );
     gdpr.onModuleInit();
     return { gdpr, sendDataExportLink };

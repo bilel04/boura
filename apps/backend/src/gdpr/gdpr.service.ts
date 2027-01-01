@@ -12,6 +12,9 @@ import { EmailEntity } from '../email/entities/email.entity';
 import { OrderPayment } from '../orders/entities/order-payment.entity';
 import { OrderRefund } from '../orders/entities/order-refund.entity';
 import { sameEmail } from '../users/find-by-email';
+import { RATE_LIMITS } from '../common/rate-limit/rate-limit';
+import { RateLimiterService } from '../common/rate-limit/rate-limiter.service';
+import { cents } from '../orders/order-amounts';
 import { EmailService } from '../email/email.service';
 import { enqueue } from '../jobs/enqueue';
 import { JobRegistry } from '../jobs/job-registry';
@@ -34,6 +37,7 @@ export class GdprService implements OnModuleInit {
     private readonly dataSource: DataSource,
     private readonly jobRegistry: JobRegistry,
     private readonly shopInfo: ShopInfoService,
+    private readonly limiter: RateLimiterService,
   ) {}
 
   onModuleInit(): void {
@@ -59,6 +63,9 @@ export class GdprService implements OnModuleInit {
    * sa durée ne disent rien. L'exécutant décide ensuite s'il y a quelque chose à envoyer.
    */
   async requestExport(email: string): Promise<void> {
+    // Compté par destinataire : changer d'adresse IP ne permet pas d'inonder quelqu'un.
+    // Au-delà, rien ne part et la réponse reste la même
+    if (this.limiter.consume(`gdpr-export:${email}`, RATE_LIMITS.exportRecipient)) return;
     await this.dataSource.transaction((manager) => enqueue(manager, JobType.DATA_EXPORT_LINK, { email }));
   }
 
@@ -183,7 +190,11 @@ export class GdprService implements OnModuleInit {
           })) ?? [],
         payments: payments
           .filter((payment) => payment.orderId === order.id)
-          .map(({ amount, paymentMethod, paidAt }) => ({ amount, method: paymentMethod, date: paidAt })),
+          // `amount` solde la commande, remise comprise : la personne a versé la différence
+          .map(({ amount, discountAmount, paymentMethod, paidAt }) => ({
+            amount: (cents(amount) - cents(discountAmount)) / 100, discount: discountAmount,
+            method: paymentMethod, date: paidAt,
+          })),
         refunds: refunds
           .filter((refund) => refund.orderId === order.id)
           .map(({ amount, refundedAt }) => ({ amount, date: refundedAt })),
