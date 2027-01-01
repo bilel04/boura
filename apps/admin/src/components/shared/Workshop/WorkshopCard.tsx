@@ -1,41 +1,25 @@
-import { Check, Clock, Printer, Store, TriangleAlert, Truck, Undo2, X } from "lucide-react";
+import { Check, Clock, Printer, Scissors, Store, TriangleAlert, Truck, Undo2, X } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { Notice } from "@/components/shared/Notice";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { formatHour } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { deadline } from "@/lib/workshop-deadline";
 import type { WorkshopOrder } from "@/types";
 import { reference, type PrintJob } from "./PrintArea";
-
-export const shopDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis" });
-export const shopTime = new Intl.DateTimeFormat("fr-FR", { timeZone: "Africa/Tunis", hour: "2-digit", minute: "2-digit" });
-
-const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
-
-/** L'échéance d'une commande : en retard, dans la dernière heure, ou plus tard. */
-function deadline(order: WorkshopOrder, now: Date) {
-  const pending = order.status !== "READY" && order.status !== "CANCELLED";
-  const today = shopDay.format(now);
-  const time = shopTime.format(now);
-  const slot = order.slotStart;
-  const hour = slot ? formatHour(slot) : null;
-  const late = pending && (order.date < today || (order.date === today && !!slot && slot < time));
-  if (late) return { late, tone: "red" as const, icon: TriangleAlert, label: hour ? `En retard · avant ${hour}` : "En retard" };
-  const soon = pending && order.date === today && !!slot && minutes(slot) - minutes(time) <= 60;
-  return { late, tone: soon ? ("ochre" as const) : ("mauve" as const), icon: Clock, label: hour ? `Avant ${hour}` : "Dans la journée" };
-}
 
 const printClass =
   "flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-2 font-semibold text-primary-hover hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring";
 
-export function WorkshopCard({ order, date, now, onPrint, children }: {
+export function WorkshopCard({ order, date, now, urgent = false, onPrint, children }: {
   readonly order: WorkshopOrder;
   /** Le jour affiché : une commande plus ancienne le dit. */
   readonly date: string;
   readonly now: Date;
-  /** Absent : rien à imprimer, la commande est annulée. */
+  /** Vue des urgences : le temps restant et la colonne en grand. */
+  readonly urgent?: boolean;
+  /** Absent : rien à imprimer (annulée, ou mode concentré). */
   readonly onPrint?: (kind: PrintJob["kind"]) => void;
   /** Les gestes, en bas de la carte. */
   readonly children: ReactNode;
@@ -46,11 +30,15 @@ export function WorkshopCard({ order, date, now, onPrint, children }: {
   return (
     <article
       aria-label={`Commande ${reference(order)}`}
+      data-order={order.id}
+      tabIndex={-1}
       // Nommée, la carte glisse d’une colonne à l’autre. Annulée, elle est rendue deux fois.
       style={cancelled ? undefined : { viewTransitionName: `order-${order.id}` }}
       className={cn(
         "space-y-2 rounded-2xl border bg-card p-4 text-sm",
-        due.late && "border-destructive",
+        "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+        due.late && "border-2 border-destructive",
+        due.soon && "border-2 border-warning",
         cancelled && "border-destructive bg-rose-soft",
       )}
     >
@@ -61,9 +49,17 @@ export function WorkshopCard({ order, date, now, onPrint, children }: {
         </p>
       )}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Badge tone={due.tone} icon={due.icon} size="sm">{due.label}</Badge>
+        <Badge tone={due.late ? "red" : due.soon ? "ochre" : "mauve"} icon={due.late ? TriangleAlert : Clock} size="sm">{due.label}</Badge>
         <h3 className="text-muted-foreground tabular-nums">n° {reference(order)}</h3>
       </div>
+      {urgent && due.left && (
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="font-heading text-2xl font-semibold text-primary">{due.left}</p>
+          <Badge tone="mauve" icon={order.status === "PREPARING" ? Scissors : Clock} size="sm">
+            {order.status === "PREPARING" ? "En cours" : "À préparer"}
+          </Badge>
+        </div>
+      )}
       <p className="flex items-center gap-2 font-semibold text-mauve">
         <ModeIcon aria-hidden className="size-4 shrink-0" />
         <span>
@@ -114,30 +110,32 @@ export function WorkshopCard({ order, date, now, onPrint, children }: {
 }
 
 /** « Commencer », « Prêt » et le retour en arrière, selon la colonne. */
-export function WorkshopActions({ status, disabled, onStep }: {
+export function WorkshopActions({ status, number, disabled, onStep }: {
   readonly status: WorkshopOrder["status"];
+  /** Dit au lecteur d'écran de quelle commande il s'agit. */
+  readonly number: string;
   readonly disabled: boolean;
   readonly onStep: (offset: 1 | -1) => void;
 }) {
   return (
     <div className="flex gap-2 pt-1">
       {status === "CONFIRMED" && (
-        <Button type="button" size="lg" className="flex-1" disabled={disabled} onClick={() => onStep(1)}>Commencer</Button>
+        <Button type="button" size="lg" className="flex-1" aria-label={`Commencer la n° ${number}`} disabled={disabled} onClick={() => onStep(1)}>Commencer</Button>
       )}
       {status === "PREPARING" && (
         <>
-          <Button type="button" variant="outline" size="icon-lg" className="rounded-full" aria-label="Remettre à préparer"
+          <Button type="button" variant="outline" size="icon-lg" className="rounded-full" aria-label={`Remettre à préparer la n° ${number}`}
             disabled={disabled} onClick={() => onStep(-1)}>
             <Undo2 aria-hidden />
           </Button>
-          <Button type="button" size="lg" className="flex-1" disabled={disabled} onClick={() => onStep(1)}>
+          <Button type="button" size="lg" className="flex-1" aria-label={`Marquer prête la n° ${number}`} disabled={disabled} onClick={() => onStep(1)}>
             <Check aria-hidden />
             Prêt
           </Button>
         </>
       )}
       {status === "READY" && (
-        <Button type="button" variant="outline" size="lg" className="flex-1" disabled={disabled} onClick={() => onStep(-1)}>
+        <Button type="button" variant="outline" size="lg" className="flex-1" aria-label={`Remettre en cours la n° ${number}`} disabled={disabled} onClick={() => onStep(-1)}>
           <Undo2 aria-hidden />
           Remettre en cours
         </Button>

@@ -20,10 +20,11 @@ import type { ReactNode, RefObject } from "react";
  * de saisie s'y inscrivent, les menus et notifications la consultent.
  */
 type Proceed = () => void;
-type Kind = "settings" | "form" | "page" | "uncertain" | "pageUncertain";
+type Kind = "settings" | "form" | "page" | "uncertain" | "pageUncertain" | "slots";
 
 interface Guard {
   kind: () => Kind;
+  pending?: () => string | undefined;
   /** Pendant un enregistrement, on ne quitte pas. */
   busy?: () => boolean;
   /** Ferme la fenêtre de saisie ; absent pour les Réglages. */
@@ -56,6 +57,7 @@ export function SettingsNavigationProvider({
     kind: Kind;
     open: boolean;
     proceed: Proceed;
+    pending?: string;
   } | null>(null);
 
   useEffect(() => {
@@ -77,7 +79,7 @@ export function SettingsNavigationProvider({
       left.current = false;
       const active = document.activeElement as HTMLElement | null;
       if (active?.matches(FIELDS)) field.current = active;
-      setQuestion({ kind: current.kind(), open: true, proceed });
+      setQuestion({ kind: current.kind(), open: true, proceed, pending: current.pending?.() });
       return true;
     }
     return {
@@ -160,6 +162,7 @@ export function SettingsNavigationProvider({
         onStay={stay}
         onLeave={leave}
         onCloseAutoFocus={restoreFocus}
+        pending={question?.pending}
       />
     </GuardContext.Provider>
   );
@@ -187,6 +190,8 @@ interface UnsavedForm {
   readonly uncertain?: boolean;
   /** La saisie occupe un écran entier, pas une fenêtre. */
   readonly page?: boolean;
+  /** Écran des créneaux : ce qui attend, nommé dans la question. */
+  readonly pending?: string;
   readonly busy: RefObject<boolean>;
   readonly close: () => void;
   readonly title: RefObject<HTMLElement | null>;
@@ -200,14 +205,15 @@ export function useUnsavedForm({
   dirty,
   uncertain,
   page,
+  pending,
   busy,
   close,
   title,
 }: UnsavedForm) {
   const context = useContext(GuardContext);
-  const latest = useRef({ uncertain, close });
+  const latest = useRef({ uncertain, close, pending });
   useEffect(() => {
-    latest.current = { uncertain, close };
+    latest.current = { uncertain, close, pending };
   });
 
   const register = context?.register;
@@ -216,7 +222,9 @@ export function useUnsavedForm({
     if (!dirty || !register || !ask) return;
     const closeWindow = () => latest.current.close();
     const unregister = register({
+      pending: () => latest.current.pending,
       kind: () => {
+        if (latest.current.pending) return "slots";
         if (page) return latest.current.uncertain ? "pageUncertain" : "page";
         return latest.current.uncertain ? "uncertain" : "form";
       },

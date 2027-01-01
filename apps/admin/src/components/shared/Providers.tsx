@@ -21,7 +21,7 @@ function AppShell({ children }: { readonly children: React.ReactNode }) {
       <div className="flex min-h-screen w-full overflow-x-hidden">
         {showSidebar && <Sidebar />}
         <div
-          className={`flex-1 min-w-0 overflow-x-hidden ${showSidebar ? "lg:ml-64" : ""}`}
+          className={`flex-1 min-w-0 overflow-x-hidden ${showSidebar ? "wide:ml-64" : ""}`}
         >
           {children}
         </div>

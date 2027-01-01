@@ -34,7 +34,8 @@ export const useZones = () => useQuery({ queryKey: slotKeys.zones, queryFn: zone
 export function useCatalogMutation<TVariables, TResult>(
   mutationFn: (variables: TVariables) => Promise<TResult>,
   // Ici plutôt qu'à l'appel de `mutate` : ces messages partent même si l'écran a changé
-  callbacks?: { onSuccess?: (result: TResult, variables: TVariables) => void; onError?: (error: Error) => void },
+  // `networkMode: "always"` : hors ligne, l'envoi échoue au lieu de partir seul plus tard
+  callbacks?: { networkMode?: "always"; mutationKey?: readonly unknown[]; onSuccess?: (result: TResult, variables: TVariables) => void; onError?: (error: Error, variables: TVariables) => void },
 ) {
   const queryClient = useQueryClient();
   return useMutation({
