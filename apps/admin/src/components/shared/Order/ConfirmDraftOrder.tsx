@@ -1,5 +1,7 @@
 "use client";
 
+import { orderKeys } from "@/queries/orders";
+import { useQueryClient } from "@tanstack/react-query";
 import { FieldError } from "@/components/shared/FieldError";
 import { Notice } from "@/components/shared/Notice";
 import { useSettingsNavigation, useUnsavedForm } from "@/components/shared/Settings/SettingsNavigation";
@@ -33,7 +35,6 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { PAYMENT_METHOD_LABELS } from "./order-payments.helpers";
 import { OrderChoice } from "./OrderChoice";
-import { QuoteGap } from "./QuoteGap";
 import { Step3Items } from "./Step3Items";
 
 const inputClass =
@@ -130,6 +131,7 @@ function Confirmation({
   onHold: (order: Order | undefined) => void;
 }) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [step, setStep] = useState(1);
   const paymentFormId = useId();
   const stepHeading = useRef<HTMLHeadingElement>(null);
@@ -153,8 +155,6 @@ function Confirmation({
   const [overbook, setOverbook] = useState(false);
   const [cashShop, setCashShop] = useState<Shop>(order.shop);
   const locked = useRef(false);
-  // Ce que la réservation disait à l'ouverture : la base de l'écart
-  const [quote] = useState(order);
   const [uncertain, setUncertain] = useState(false);
   const [checked, setChecked] = useState<"confirmed" | "draft" | "failed">();
   const [checking, setChecking] = useState(false);
@@ -204,10 +204,10 @@ function Confirmation({
   const dirty =
     asArticles(items) !== initialArticles ||
     paymentMode !== "none" ||
-    discount !== String(quote.discountAmount || "") ||
-    discountNotes !== (quote.discountNotes ?? "");
+    discount !== String(order.discountAmount || "") ||
+    discountNotes !== (order.discountNotes ?? "");
 
-  useUnsavedForm({ dirty: dirty && !done, page: true, busy: locked, close: () => {}, title: stepHeading });
+  useUnsavedForm({ dirty: (dirty || uncertain) && !done, uncertain, page: true, busy: locked, close: () => {}, title: stepHeading });
   const confirmLeave = useSettingsNavigation();
 
   function close() {
@@ -232,7 +232,13 @@ function Confirmation({
         setUncertain(false);
         onHold(undefined);
         setChecked("draft");
-      } else setChecked("confirmed");
+      } else {
+        // La fiche ne doit pas se rouvrir sur l'ancien état gardé en mémoire
+        queryClient.setQueryData(orderKeys.detail(order.id), fresh);
+        void queryClient.invalidateQueries({ queryKey: orderKeys.all });
+        setDone(true);
+        setChecked("confirmed");
+      }
     } catch {
       setChecked("failed");
     } finally {
@@ -288,6 +294,7 @@ function Confirmation({
     } catch (err) {
       if (isUncertain(err)) {
         setUncertain(true);
+        void queryClient.invalidateQueries({ queryKey: orderKeys.detail(order.id) });
       } else {
         onHold(undefined);
         setError((err as ApiError).message);
@@ -575,7 +582,6 @@ function Confirmation({
               <dd>{formatPrice((step === 2 ? remaining : balance) / 100)}</dd>
             </div>
           </dl>
-          <QuoteGap quote={quote} items={items} totalCents={total} />
         </aside>
         {step === 2 && (
           <div className="flex flex-wrap justify-end gap-2 border-t pt-4 md:col-span-2">

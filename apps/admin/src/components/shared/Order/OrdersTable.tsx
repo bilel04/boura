@@ -26,7 +26,7 @@ import { SHOP_LABELS, SHOP_ROW_CLASSES } from "@/components/shared/ShopSelect";
 import { useSearchInAddress } from "@/hooks/useSearchInAddress";
 import { formatDeliveryDay, formatInstantHour, formatMoment, formatPrice } from "@/lib/format";
 import { depositLabel, orderMention } from "@/lib/order-mention";
-import { requestSale, usePendingEntry } from "@/lib/pending-entry";
+import { openEntry, usePendingEntry } from "@/lib/pending-entry";
 import { ORDER_STATUS_CONFIG } from "@/lib/order-status.config";
 import { PAYMENT_STATUS_CONFIG } from "@/lib/payment-status.config";
 import {
@@ -105,7 +105,8 @@ export function OrdersTable() {
   // La liste reste lisible, mais elle date : on le dit, filtres intacts
   const stale = Boolean(data) && (isError || offline);
   const updatedAt = dataUpdatedAt ? formatInstantHour(new Date(dataUpdatedAt).toISOString()) : "";
-  const pending = usePendingEntry();
+  const pendingSale = usePendingEntry("sale");
+  const pendingReservation = usePendingEntry("reservation");
 
   // Une page qui n'existe plus (commande annulée, ancien lien) ramène à la dernière
   const lastPage = data?.total ? Math.ceil(data.total / LIMIT) : 0;
@@ -143,7 +144,9 @@ export function OrdersTable() {
 
   return (
     <div className="space-y-4 w-full">
-      {pending && <PendingEntryCard key={pending.clientRequestId} entry={pending} />}
+      {[pendingSale, pendingReservation].map(
+        (entry) => entry && !entry.sending && <PendingEntryCard key={entry.clientRequestId} entry={entry} />,
+      )}
       <Dialog
         open={draftFilters !== null}
         onOpenChange={(open) => setDraftFilters(open ? criteria : null)}
@@ -303,7 +306,7 @@ export function OrdersTable() {
           </EmptyState>
         ) : (
           <EmptyState title="Aucune commande pour le moment" text="Les commandes enregistrées apparaîtront ici." icon={Inbox}>
-            <Button type="button" onClick={requestSale}>
+            <Button type="button" onClick={(event) => openEntry("sale", event.currentTarget)}>
               <Plus aria-hidden /> Commande sur place
             </Button>
           </EmptyState>

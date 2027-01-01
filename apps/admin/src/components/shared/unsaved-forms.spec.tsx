@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { api, ApiError } from "@/lib/api/axios";
 import { releaseBack } from "@/lib/history-guard";
 import { logout } from "@/services/account";
@@ -31,7 +32,7 @@ import { NotificationToastContainer } from "./Notification/NotificationToast";
 import {
   SettingsNavigationProvider,
   useSettingsNavigation,
-  useUnsavedSettings,
+  useUnsavedForm, useUnsavedSettings,
 } from "./Settings/SettingsNavigation";
 
 const router = { push: vi.fn() };
@@ -422,6 +423,34 @@ describe("Réglages", () => {
     await tick();
     expect(reloadWarned()).toBe(protectedAfter);
     if (protectedAfter) expect(leave(() => {})).toBe(true);
+    post.mockRestore();
+  });
+
+  function Confirmation({ uncertain }: { readonly uncertain: boolean }) {
+    const busy = useRef(false);
+    const title = useRef<HTMLHeadingElement>(null);
+    useUnsavedForm({ dirty: true, uncertain, page: true, busy, close: () => {}, title });
+    return <h1 ref={title}>Confirmation</h1>;
+  }
+
+  it("une page sans réponse ne dit pas que rien n’est enregistré", () => {
+    show(<Confirmation uncertain />);
+    act(() => void leave(() => {}));
+    const dialog = screen.getByRole("alertdialog");
+    expect(dialog.textContent).toContain("peut-être déjà confirmée");
+    expect(dialog.textContent).not.toContain("pas encore été enregistrées");
+  });
+
+  it("une page reste protégée après une déconnexion sans réponse", async () => {
+    const post = vi.spyOn(api, "post").mockRejectedValue(offline);
+    show(<Confirmation uncertain={false} />);
+    act(() => void leave(() => void logout()));
+    click("Abandonner les modifications");
+    await tick();
+    expect(reloadWarned()).toBe(true);
+    let asked = false;
+    act(() => { asked = Boolean(leave(() => {})); });
+    expect(asked).toBe(true);
     post.mockRestore();
   });
 

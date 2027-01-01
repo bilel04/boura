@@ -1,12 +1,15 @@
 /**
- * Une vente ou une réservation envoyée sans réponse. Gardée en mémoire seulement :
- * ni le nom ni le téléphone du client ne restent sur l'appareil.
+ * Les fenêtres de vente et de réservation, et les envois restés sans réponse.
+ * Gardés en mémoire seulement : ni le nom ni le téléphone du client ne restent
+ * sur l'appareil.
  */
-import { useSyncExternalStore } from "react";
+import { useSyncExternalStore, type RefObject } from "react";
 import { ApiError } from "@/lib/api/axios";
 
+export type EntryKind = "sale" | "reservation";
+
 export interface PendingEntry {
-  kind: "sale" | "reservation";
+  kind: EntryKind;
   clientRequestId: string;
   sentAt: number;
   name: string;
@@ -14,13 +17,21 @@ export interface PendingEntry {
   /** Une réservation n'a pas encore de total. */
   total: number | null;
   deposit: boolean;
+  /** L'envoi est parti, la réponse est attendue. */
+  sending?: boolean;
   /** L'API a confirmé l'enregistrement : la saisie n'a plus à être gardée. */
   saved?: boolean;
 }
 
-let entry: PendingEntry | null = null;
-let reopen = 0;
-let sales = 0;
+// Une case par sorte : fermer ou envoyer une réservation ne touche pas à la vente
+let entries: Partial<Record<EntryKind, PendingEntry>> = {};
+let opened: Partial<Record<EntryKind, boolean>> = {};
+const resumes: Record<EntryKind, number> = { sale: 0, reservation: 0 };
+/** Le bouton qui a ouvert la fenêtre : le focus y revient. */
+export const entryTriggers: Record<EntryKind, RefObject<HTMLButtonElement | null>> = {
+  sale: { current: null },
+  reservation: { current: null },
+};
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((listener) => listener());
 
@@ -29,31 +40,53 @@ function subscribe(listener: () => void) {
   return () => void listeners.delete(listener);
 }
 
-export function setPendingEntry(next: PendingEntry | null) {
-  entry = next;
+export function setPendingEntry(next: PendingEntry) {
+  entries = { ...entries, [next.kind]: next };
+  emit();
+}
+
+export function clearPendingEntry(kind: EntryKind) {
+  if (!entries[kind]) return;
+  entries = { ...entries, [kind]: undefined };
+  emit();
+}
+
+export function openEntry(kind: EntryKind, trigger: HTMLButtonElement | null = null) {
+  entryTriggers[kind].current = trigger;
+  opened = { ...opened, [kind]: true };
+  emit();
+}
+
+export function closeEntry(kind: EntryKind) {
+  if (!opened[kind]) return;
+  opened = { ...opened, [kind]: false };
   emit();
 }
 
 /** « Reprendre la saisie » : la fenêtre restée en mémoire se rouvre. */
-export function resumeEntry() {
-  reopen += 1;
+export function resumeEntry(kind: EntryKind) {
+  resumes[kind] += 1;
+  openEntry(kind);
+}
+
+/** On quitte l'espace connecté : rien ne doit rester pour le compte suivant. */
+export function resetEntries() {
+  entries = {};
+  opened = {};
   emit();
 }
 
-/** Ouvre la vente sur place depuis un autre endroit de l'écran. */
-export function requestSale() {
-  sales += 1;
-  emit();
-}
-
+export const usePendingEntry = (kind: EntryKind) =>
+  useSyncExternalStore(subscribe, () => entries[kind] ?? null, () => null);
 /** La saisie à garder en mémoire, fenêtre fermée. */
-export const useKeptEntry = (kind: PendingEntry["kind"]) => {
-  const pending = usePendingEntry();
-  return pending?.kind === kind && !pending.saved;
+export const useKeptEntry = (kind: EntryKind) => {
+  const pending = usePendingEntry(kind);
+  return Boolean(pending && !pending.saved);
 };
-export const useSaleSignal = () => useSyncExternalStore(subscribe, () => sales, () => 0);
-export const usePendingEntry = () => useSyncExternalStore(subscribe, () => entry, () => null);
-export const useResumeSignal = () => useSyncExternalStore(subscribe, () => reopen, () => 0);
+export const useEntryOpen = (kind: EntryKind) =>
+  useSyncExternalStore(subscribe, () => Boolean(opened[kind]), () => false);
+export const useResumeSignal = (kind: EntryKind) =>
+  useSyncExternalStore(subscribe, () => resumes[kind], () => 0);
 
 /** Sans refus clair de l'API, la commande existe peut-être : on ne sait pas. */
 export const isUncertain = (error: unknown) =>

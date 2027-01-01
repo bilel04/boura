@@ -439,6 +439,21 @@ postgres('Confirmation sur PostgreSQL', () => {
     expect((await queries.findAllPaginated({ clientRequestId: randomUUID() })).data).toEqual([]);
   });
 
+  it('attend la fin d’un envoi en cours avant de répondre qu’il n’existe pas', async () => {
+    const clientRequestId = randomUUID();
+    // Un autre envoi tient le verrou de cet identifiant, comme une vente en train de s'écrire
+    const writing = db.createQueryRunner();
+    await writing.startTransaction();
+    await writing.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [clientRequestId]);
+    let answered = false;
+    const lookup = queries.findAllPaginated({ clientRequestId }).then((page) => { answered = true; return page; });
+    await new Promise((done) => setTimeout(done, 300));
+    expect(answered).toBe(false);
+    await writing.commitTransaction();
+    await writing.release();
+    expect((await lookup).data).toEqual([]);
+  });
+
   it('prépare pour la personne qui reçoit un texte sans prix, ni nom de qui offre, ni note', async () => {
     const draft = await entry.createDraft({
       customerName: 'Nadia Trabelsi', customerPhone: '55123456', deliveryType: DeliveryType.LIVRAISON,
@@ -447,6 +462,12 @@ postgres('Confirmation sur PostgreSQL', () => {
       recipientName: 'Salma', recipientPhone: '22987654',
     }, randomUUID());
     const { service } = messageJob();
+    // Pas d'annonce avant la validation
+    expect((await service.preview(draft.id)).recipient).toBeNull();
+    await entry.confirmDraftWithItems(draft.id, {
+      items: [{ productType: ProductType.CUSTOM, bouquetName: 'Composition', quantity: 1, unitPrice: 20, customComposition: [] }],
+      paymentAmount: 0, paymentStatus: PaymentStatus.PENDING,
+    });
     const { recipient } = await service.preview(draft.id);
     expect(recipient).toEqual({
       name: 'Salma', phone: '22987654',

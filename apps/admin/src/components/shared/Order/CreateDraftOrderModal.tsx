@@ -17,7 +17,7 @@ import {
 import { DELIVERY_TYPES, ORDER_SOURCES, PAYMENT_METHODS } from "@/lib/enums";
 import type { PaymentMethod } from "@/lib/enums";
 import { ApiError } from "@/lib/api/axios";
-import { isUncertain, setPendingEntry, useKeptEntry, useResumeSignal } from "@/lib/pending-entry";
+import { clearPendingEntry, isUncertain, setPendingEntry, useKeptEntry, useResumeSignal } from "@/lib/pending-entry";
 import { capitalize, formatDate, formatHours, formatPrice, formatShortDay } from "@/lib/format";
 import { useDeliveryZones } from "@/queries/delivery-zones";
 import {
@@ -207,7 +207,7 @@ function Reservation({ shown, onClose, triggerRef }: Omit<ModalProps, "open"> & 
   }
 
   // « Reprendre la saisie », après vérification : elle redevient modifiable
-  const resume = useResumeSignal();
+  const resume = useResumeSignal("reservation");
   const [resumed, setResumed] = useState(resume);
   if (resumed !== resume) {
     setResumed(resume);
@@ -216,7 +216,7 @@ function Reservation({ shown, onClose, triggerRef }: Omit<ModalProps, "open"> & 
   }
 
   function finish(id: string) {
-    setPendingEntry(null);
+    clearPendingEntry("reservation");
     onClose();
     // Sans e-mail, le client n'a rien reçu : la fiche s'ouvre sur le message à lui envoyer
     router.push(`/orders/${id}${form.getValues("customerEmail") ? "" : "?message=RECEIVED"}`);
@@ -229,7 +229,10 @@ function Reservation({ shown, onClose, triggerRef }: Omit<ModalProps, "open"> & 
     setBusy(true);
     setError("");
     let savedId = "";
-    const sentAt = Date.now();
+    const entry = {
+      kind: "reservation" as const, clientRequestId, sentAt: Date.now(), name: values.customerName,
+      phone: values.customerPhone, total: null, deposit: withDeposit,
+    };
     try {
       if (step < 2) {
         const valid = await form.trigger(
@@ -249,6 +252,8 @@ function Reservation({ shown, onClose, triggerRef }: Omit<ModalProps, "open"> & 
         setError(payment.error.issues[0].message);
         return;
       }
+      // Gardée dès l'envoi : quitter l'écran avant la réponse ne la perd pas
+      setPendingEntry({ ...entry, sending: true });
       const order = await draft.mutateAsync({
         clientRequestId,
         customerName: values.customerName,
@@ -276,19 +281,19 @@ function Reservation({ shown, onClose, triggerRef }: Omit<ModalProps, "open"> & 
       finish(order.id);
     } catch (cause) {
       if (savedId) {
+        // La réservation existe, l'acompte est à vérifier : on le garde sous les yeux
+        setPendingEntry(entry);
         setError("Réservation créée. Vérifiez l’acompte dans la fiche avant tout nouvel encaissement.");
       } else if (
         cause instanceof ApiError &&
         !isUncertain(cause) &&
         !(cause.statusCode === 409 && cause.messages[0]?.includes("autre contenu"))
       ) {
+        clearPendingEntry("reservation");
         setError(cause.message);
       } else {
         setVerifyReservation(true);
-        setPendingEntry({
-          kind: "reservation", clientRequestId, sentAt, name: values.customerName,
-          phone: values.customerPhone, total: null, deposit: withDeposit,
-        });
+        setPendingEntry(entry);
         setError("La réponse n’est pas arrivée. La réservation existe peut-être déjà.");
       }
     } finally {
@@ -304,7 +309,7 @@ function Reservation({ shown, onClose, triggerRef }: Omit<ModalProps, "open"> & 
       return;
     }
     // Fermer une saisie reprise, c'est l'abandonner ; sans réponse, elle reste à retrouver
-    if (!verifyReservation) setPendingEntry(null);
+    if (!verifyReservation) clearPendingEntry("reservation");
     onClose();
     if (verifyReservation) router.push("/orders");
   }

@@ -2,34 +2,9 @@
 
 import { Button } from "@/components/ui/button";
 import { Plus } from "lucide-react";
-import { setPendingEntry, usePendingEntry, useResumeSignal, useSaleSignal } from "@/lib/pending-entry";
-import { useEffect, useRef, useState } from "react";
-import { CreateDraftOrderModal } from "./CreateDraftOrderModal";
-import { CreateWalkInOrderModal } from "./CreateWalkInOrderModal";
+import { openEntry } from "@/lib/pending-entry";
 
 export function OrderCreationActions() {
-  const [draftOpen, setDraftOpen] = useState(false);
-  const [walkInOpen, setWalkInOpen] = useState(false);
-  const draftTrigger = useRef<HTMLButtonElement>(null);
-  const walkInTrigger = useRef<HTMLButtonElement>(null);
-  const pending = usePendingEntry();
-  // « Reprendre la saisie » depuis la liste rouvre la fenêtre concernée
-  const resume = useResumeSignal();
-  const [resumed, setResumed] = useState(resume);
-  if (resumed !== resume) {
-    setResumed(resume);
-    if (pending?.kind === "sale") setWalkInOpen(true);
-    if (pending?.kind === "reservation") setDraftOpen(true);
-  }
-  const sale = useSaleSignal();
-  const [requested, setRequested] = useState(sale);
-  if (requested !== sale) {
-    setRequested(sale);
-    setWalkInOpen(true);
-  }
-  // La saisie gardée ne survit pas à l'écran : la carte non plus
-  useEffect(() => () => setPendingEntry(null), []);
-
   return (
     <>
       <div
@@ -40,8 +15,7 @@ export function OrderCreationActions() {
         <Button
           type="button"
           variant="outline"
-          ref={draftTrigger}
-          onClick={() => setDraftOpen(true)}
+          onClick={(event) => openEntry("reservation", event.currentTarget)}
           className="min-h-11 min-w-0 rounded-full border-primary text-primary"
         >
           <Plus aria-hidden className="size-4" />
@@ -50,8 +24,7 @@ export function OrderCreationActions() {
         </Button>
         <Button
           type="button"
-          ref={walkInTrigger}
-          onClick={() => setWalkInOpen(true)}
+          onClick={(event) => openEntry("sale", event.currentTarget)}
           className="min-h-11 min-w-0 rounded-full"
         >
           <Plus aria-hidden className="size-4" />
@@ -59,16 +32,6 @@ export function OrderCreationActions() {
           <span className="hidden lg:inline">Commande sur place</span>
         </Button>
       </div>
-      <CreateDraftOrderModal
-        open={draftOpen}
-        triggerRef={draftTrigger}
-        onClose={() => setDraftOpen(false)}
-      />
-      <CreateWalkInOrderModal
-        open={walkInOpen}
-        triggerRef={walkInTrigger}
-        onClose={() => setWalkInOpen(false)}
-      />
     </>
   );
 }

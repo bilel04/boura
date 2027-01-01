@@ -20,6 +20,7 @@ import { orderReceivedPayload } from './order-received';
 import { trackingUrl } from './tracking-url';
 
 const CLOSED = [OrderStatus.DELIVERED, OrderStatus.CANCELLED];
+const ANNOUNCED = [OrderStatus.CONFIRMED, OrderStatus.PREPARING, OrderStatus.READY];
 
 /**
  * Les messages d'étape au client : envoyés par e-mail depuis la file, ou préparés
@@ -88,7 +89,7 @@ export class OrderMessageJob implements JobHandler<JobType.ORDER_MESSAGE>, OnMod
     const kinds: MessageKind[] = [];
     if (order.status === OrderStatus.PENDING || order.status === OrderStatus.DRAFT) kinds.push('RECEIVED');
     if (awaitsPayment(order)) kinds.push('RECEIVED', 'REMINDER');
-    if ([OrderStatus.CONFIRMED, OrderStatus.PREPARING, OrderStatus.READY].includes(order.status)) {
+    if (ANNOUNCED.includes(order.status)) {
       if (out) kinds.push('OUT');
       kinds.push('CONFIRMED');
     }
@@ -102,7 +103,8 @@ export class OrderMessageJob implements JobHandler<JobType.ORDER_MESSAGE>, OnMod
     return {
       phone: order.customerPhone ?? '',
       customerName: order.customerName,
-      recipient: order.isGift && order.recipientPhone && !CLOSED.includes(order.status)
+      // Pas d'annonce de fleurs tant que la commande n'est ni validée ni, s'il le faut, payée
+      recipient: order.isGift && order.recipientPhone && ANNOUNCED.includes(order.status)
         ? { name: order.recipientName ?? '', phone: order.recipientPhone, text: recipientText(order) }
         : null,
       messages: kinds.map((kind) => {

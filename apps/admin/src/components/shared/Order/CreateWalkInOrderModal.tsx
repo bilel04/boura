@@ -22,7 +22,7 @@ import {
 } from "@/lib/enums";
 import type { PaymentMethod, PaymentStatus } from "@/lib/enums";
 import { ApiError } from "@/lib/api/axios";
-import { isUncertain, setPendingEntry, useKeptEntry, useResumeSignal } from "@/lib/pending-entry";
+import { clearPendingEntry, isUncertain, setPendingEntry, useKeptEntry, useResumeSignal } from "@/lib/pending-entry";
 import { Notice } from "@/components/shared/Notice";
 import { DISCOUNT_BEYOND_ITEMS, discountCents } from "@/lib/discount";
 import { formatDate, formatInstantHour, formatPrice } from "@/lib/format";
@@ -200,7 +200,7 @@ function WalkInOrder({ shown, onClose, triggerRef }: Omit<ModalProps, "open"> & 
   }
 
   // « Reprendre la saisie », après vérification : elle redevient modifiable
-  const resume = useResumeSignal();
+  const resume = useResumeSignal("sale");
   const [resumed, setResumed] = useState(resume);
   if (resumed !== resume) {
     setResumed(resume);
@@ -211,7 +211,7 @@ function WalkInOrder({ shown, onClose, triggerRef }: Omit<ModalProps, "open"> & 
   function close() {
     if (submitting.current) return;
     // Fermer une saisie reprise, c'est l'abandonner ; sans réponse, elle reste à retrouver
-    if (!verifySale) setPendingEntry(null);
+    if (!verifySale) clearPendingEntry("sale");
     onClose();
   }
 
@@ -273,6 +273,12 @@ function WalkInOrder({ shown, onClose, triggerRef }: Omit<ModalProps, "open"> & 
     submitting.current = true;
     const sent = Date.now();
     setSentAt(sent);
+    const entry = {
+      kind: "sale" as const, clientRequestId, sentAt: sent, name: order.customerName,
+      phone: order.customerPhone, total: total / 100, deposit: false,
+    };
+    // Gardée dès l'envoi : quitter l'écran avant la réponse ne la perd pas
+    setPendingEntry({ ...entry, sending: true });
     try {
       const sale = await mutateAsync({
         clientRequestId,
@@ -304,19 +310,15 @@ function WalkInOrder({ shown, onClose, triggerRef }: Omit<ModalProps, "open"> & 
           received > 0 ? paymentNotes.trim() || undefined : undefined,
       });
       toast.success(`Commande ${sale.orderNumber} créée`);
-      setPendingEntry(null);
+      clearPendingEntry("sale");
       onClose();
       router.push(`/orders/${sale.id}`);
     } catch (err) {
       // Le même envoi est déjà enregistré avec un autre contenu : à vérifier, pas à refaire
       const uncertain = isUncertain(err) || (err instanceof ApiError && err.statusCode === 409 && err.messages[0]?.includes("autre contenu"));
       setVerifySale(uncertain);
-      if (uncertain) {
-        setPendingEntry({
-          kind: "sale", clientRequestId, sentAt: sent, name: order.customerName,
-          phone: order.customerPhone, total: total / 100, deposit: false,
-        });
-      }
+      if (uncertain) setPendingEntry(entry);
+      else clearPendingEntry("sale");
       setError(uncertain ? "" : (err as ApiError).message);
     } finally {
       submitting.current = false;

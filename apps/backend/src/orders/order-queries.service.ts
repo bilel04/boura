@@ -39,6 +39,13 @@ export class OrderQueriesService {
     } = dto;
     const skip = (page - 1) * limit;
 
+    // Un envoi encore en traitement tient ce verrou : on attend sa fin avant de conclure qu'il n'existe pas
+    if (clientRequestId) {
+      await this.ordersRepository.manager.transaction((manager) =>
+        manager.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [clientRequestId]),
+      );
+    }
+
     const qb = this.ordersRepository
       .createQueryBuilder('order')
       .leftJoinAndSelect('order.items', 'items')

@@ -37,6 +37,11 @@ export function moneyNow(order: Order): { label: string; amount: number; detail:
     };
   }
   if (order.status === "DRAFT") {
+    // Sans article, le total n'est que la livraison : le prix reste à fixer
+    if (!order.items?.length) {
+      const fee = order.finalAmount > 0 ? ` · livraison ${formatPrice(order.finalAmount)}` : "";
+      return { label: "Acompte encaissé", amount: paid, detail: `Prix à fixer à la confirmation${fee}`, due: false };
+    }
     const left = Math.max(0, Math.round((order.finalAmount - paid) * 100)) / 100;
     const detail = paid > 0 ? `Encaissé ${formatPrice(paid)} · reste ${formatPrice(left)}` : "";
     return { label: "Montant provisoire", amount: order.finalAmount, detail, due: false };

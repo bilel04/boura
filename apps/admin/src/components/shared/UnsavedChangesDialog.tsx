@@ -25,6 +25,14 @@ const COPY = {
     leave: "Abandonner les modifications",
     variant: "destructiveOutline",
   },
+  // Confirmation restée sans réponse : on ne sait pas si elle est enregistrée
+  pageUncertain: {
+    title: "Quitter cette confirmation\u00a0?",
+    text: "La commande est peut-être déjà confirmée. Vérifiez sa fiche avant toute nouvelle confirmation. Si vous quittez, cette saisie sera perdue.",
+    stay: "Rester sur la page",
+    leave: "Quitter la page",
+    variant: "neutral",
+  },
   // Création restée sans réponse : le bouquet existe peut-être
   uncertain: {
     title: "Quitter cette saisie\u00a0?",

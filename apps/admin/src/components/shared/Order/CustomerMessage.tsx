@@ -18,7 +18,8 @@ import { nextAction } from "./OrderStatusActions";
 /** Le prénom suffit pour choisir à qui écrire. */
 const firstName = (name: string) => name.trim().split(/\s+/)[0];
 
-const CLOSED = ["DELIVERED", "CANCELLED"];
+/** La personne qui reçoit n'est prévenue qu'une fois la commande validée. */
+const ANNOUNCED = ["CONFIRMED", "PREPARING", "READY"];
 
 /**
  * Le client sans e-mail ne reçoit rien tout seul, et la personne qui reçoit un
@@ -32,7 +33,7 @@ export function CustomerMessage({ order, open, onOpen, onClose }: {
   readonly onOpen: () => void;
   readonly onClose: () => void;
 }) {
-  const recipient = Boolean(order.isGift && order.recipientPhone) && !CLOSED.includes(order.status);
+  const recipient = Boolean(order.isGift && order.recipientPhone) && ANNOUNCED.includes(order.status);
   const buyer = !order.customerEmail && Boolean(order.customerPhone);
   if (!buyer && !recipient) {
     return order.customerEmail || order.customerPhone ? null : (
@@ -108,11 +109,9 @@ function MessageDialog({ order, preferred, onClose }: {
             <dd className="font-semibold">{action ?? "Aucune"}</dd>
           </div>
           <div>
-            {/* Avant le prix arrêté, le solde est ce qui resterait sur le montant provisoire */}
-            <dt className="text-muted-foreground">Solde</dt>
-            <dd className="font-semibold tabular-nums">
-              {formatPrice(order.status === "DRAFT" ? Math.max(0, order.finalAmount - order.paidAmount) : money.amount)}
-            </dd>
+            {/* Le même libellé que la fiche : une somme à rendre n'est pas un solde à payer */}
+            <dt className="text-muted-foreground">{money.label}</dt>
+            <dd className="font-semibold tabular-nums">{formatPrice(money.amount)}</dd>
           </div>
         </dl>
         {recipient && (

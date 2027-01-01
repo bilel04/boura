@@ -3,7 +3,7 @@
 import { Notice } from "@/components/shared/Notice";
 import { Button } from "@/components/ui/button";
 import { formatInstantHour, formatPrice } from "@/lib/format";
-import { resumeEntry, setPendingEntry, type PendingEntry } from "@/lib/pending-entry";
+import { clearPendingEntry, resumeEntry, setPendingEntry, type PendingEntry } from "@/lib/pending-entry";
 import { orderKeys } from "@/queries/orders";
 import { ordersService } from "@/services/orders";
 import { useQuery } from "@tanstack/react-query";
@@ -37,7 +37,7 @@ export function PendingEntryCard({ entry }: { readonly entry: PendingEntry }) {
   }, [saved, entry]);
 
   function openFound(id: string) {
-    setPendingEntry(null);
+    clearPendingEntry(entry.kind);
     router.push(`/orders/${id}`);
   }
 
@@ -64,7 +64,7 @@ export function PendingEntryCard({ entry }: { readonly entry: PendingEntry }) {
       ) : known ? (
         <Notice tone="ochre" icon={SearchX}>
           <p>Aucune {noun} enregistrée pour cet envoi, vérification faite à {time(query.dataUpdatedAt)}.</p>
-          <Button type="button" className="mt-2 min-h-11 rounded-full" onClick={resumeEntry}>
+          <Button type="button" className="mt-2 min-h-11 rounded-full" onClick={() => resumeEntry(entry.kind)}>
             Reprendre la saisie
           </Button>
         </Notice>
@@ -79,7 +79,7 @@ export function PendingEntryCard({ entry }: { readonly entry: PendingEntry }) {
             <Button type="button" className="min-h-11 rounded-full" disabled={query.fetchStatus === "fetching"} onClick={() => void query.refetch()}>
               Vérifier à nouveau
             </Button>
-            <Button type="button" variant="neutral" className="min-h-11 rounded-full" onClick={resumeEntry}>
+            <Button type="button" variant="neutral" className="min-h-11 rounded-full" onClick={() => resumeEntry(entry.kind)}>
               Revenir à la saisie
             </Button>
           </div>
