@@ -451,6 +451,7 @@ postgres('Contrat : réponses réelles sur PostgreSQL', () => {
     );
     const exported = await call('POST', '/gdpr/export', { body: { token: exportToken } });
     expect(exported.totalOrders).toBe(1);
+    expect(exported.contactMessages).toEqual([expect.objectContaining({ subject: 'Question' })]);
 
     // ── Suppressions et fin de session ──
     cookie = manager;

@@ -14,6 +14,7 @@ import { Notification, NotificationType } from '../notifications/entities/notifi
 import { NotificationsGateway } from '../notifications/notifications.gateway';
 import { NotificationsService } from '../notifications/notifications.service';
 import { Order, OrderSource } from '../orders/entities/order.entity';
+import { OrderRetentionService } from '../orders/order-retention.service';
 import { enqueue } from './enqueue';
 import { Job } from './entities/job.entity';
 import { JobRegistry } from './job-registry';
@@ -218,6 +219,53 @@ postgres('File de tâches sur PostgreSQL', () => {
       ['amal@boura.test', 'boutique@boura.test'],
     );
     expect(await db.getRepository(Job).countBy({ status: JobStatus.DONE })).toBe(2);
+  });
+
+  it('n’écrit qu’un accusé par jour à la même adresse, sans rien recopier de la saisie', async () => {
+    await db.query('DELETE FROM emails');
+    const email = new EmailService(new ConfigService({ RESEND_API_KEY: 're_test', ADMIN_EMAIL: 'boutique@boura.test' }));
+    const send = jest.fn().mockResolvedValue({ data: { id: '1' }, error: null });
+    Object.assign(email, { resend: { emails: { send } } });
+    registry = new JobRegistry();
+    const contact = new ContactService(db.getRepository(EmailEntity), db, email, registry, new ConfigService(), shopInfo);
+    contact.onModuleInit();
+    const message = { name: 'Gagnez-un-lot', email: 'Cible@boura.test', subject: 'http://piege.test', message: 'Bonjour à tous' };
+
+    await Promise.all([message, { ...message, email: 'cible@boura.test' }].map((sent) => contact.receive(sent as never)));
+    await drain(runner());
+
+    const mails = send.mock.calls.map(([mail]) => mail as { to: string; html: string; text: string });
+    const acks = mails.filter((mail) => mail.to !== 'boutique@boura.test');
+    expect(mails).toHaveLength(3);
+    expect(acks).toHaveLength(1);
+    expect(acks[0].html + acks[0].text).not.toMatch(/Gagnez-un-lot|piege/);
+  });
+
+  it('supprime les messages de contact de plus de douze mois', async () => {
+    await db.query('DELETE FROM emails');
+    await db.query(
+      `INSERT INTO emails (name, email, phone_number, subject, message, created_at) VALUES
+         ('Vieux', 'a@boura.test', '', 'Sujet', 'Message', now() - interval '13 months'),
+         ('Récent', 'b@boura.test', '', 'Sujet', 'Message', now() - interval '11 months')`,
+    );
+    await new OrderRetentionService(db).purgeContactMessages();
+    expect(await db.query('SELECT name FROM emails')).toEqual([{ name: 'Récent' }]);
+  });
+
+  it('exporte aussi les messages de contact, même sans commande', async () => {
+    const { gdpr, sendDataExportLink } = await exportSetup();
+    await db.query('DELETE FROM emails');
+    await db.query(
+      `INSERT INTO emails (name, email, phone_number, subject, message)
+       VALUES ('Nour', 'Nour@boura.test', '', 'Sujet', 'Mon message')`,
+    );
+    await gdpr.requestExport('nour@boura.test');
+    await drain(runner());
+
+    const token = links(sendDataExportLink)[0].link.split('#token=')[1];
+    await expect(gdpr.exportByToken(token)).resolves.toMatchObject({
+      totalOrders: 0, contactMessages: [expect.objectContaining({ name: 'Nour', message: 'Mon message' })],
+    });
   });
 
   const exportSetup = async () => {

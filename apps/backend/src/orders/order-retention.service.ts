@@ -2,11 +2,12 @@ import { Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@ne
 import { DataSource } from 'typeorm';
 
 export const RECIPIENT_RETENTION_DAYS = 90;
+export const CONTACT_RETENTION_MONTHS = 12;
 const EVERY_MS = 24 * 60 * 60 * 1000;
 
 /**
  * La personne qui reçoit un cadeau n'a rien demandé : ce qui la désigne est
- * effacé après la fin de la commande.
+ * effacé après la fin de la commande. Les messages de contact, eux, sont supprimés.
  */
 @Injectable()
 export class OrderRetentionService implements OnApplicationBootstrap, OnModuleDestroy {
@@ -17,7 +18,9 @@ export class OrderRetentionService implements OnApplicationBootstrap, OnModuleDe
 
   onApplicationBootstrap(): void {
     const run = () => {
-      void this.eraseRecipients().catch((error: unknown) => this.logger.error('Effacement impossible', error));
+      for (const erase of [() => this.eraseRecipients(), () => this.purgeContactMessages()]) {
+        void erase().catch((error: unknown) => this.logger.error('Effacement impossible', error));
+      }
     };
     this.timer = setInterval(run, EVERY_MS);
     this.timer.unref();
@@ -26,6 +29,13 @@ export class OrderRetentionService implements OnApplicationBootstrap, OnModuleDe
 
   onModuleDestroy(): void {
     clearInterval(this.timer);
+  }
+
+  async purgeContactMessages(): Promise<void> {
+    await this.dataSource.query(
+      'DELETE FROM emails WHERE created_at < now() - make_interval(months => $1)',
+      [CONTACT_RETENTION_MONTHS],
+    );
   }
 
   async eraseRecipients(): Promise<void> {

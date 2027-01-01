@@ -7,7 +7,11 @@ import { primaryOrigin } from '../common/origins';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, DataSource, Raw, Repository } from 'typeorm';
+import { In, DataSource, IsNull, Raw, Repository } from 'typeorm';
+import { EmailEntity } from '../email/entities/email.entity';
+import { OrderPayment } from '../orders/entities/order-payment.entity';
+import { OrderRefund } from '../orders/entities/order-refund.entity';
+import { sameEmail } from '../users/find-by-email';
 import { EmailService } from '../email/email.service';
 import { enqueue } from '../jobs/enqueue';
 import { JobRegistry } from '../jobs/job-registry';
@@ -64,8 +68,9 @@ export class GdprService implements OnModuleInit {
    * composent le même e-mail et ne l'envoient qu'une fois.
    */
   private async sendExportLink(email: string, { id, queuedAt }: JobRun): Promise<void> {
-    const hasOrders = await this.orderRepository.exists({ where: this.whereEmail(email) });
-    if (!hasOrders) return;
+    const known = await this.orderRepository.exists({ where: this.whereEmail(email) })
+      || await this.orderRepository.manager.existsBy(EmailEntity, { email: sameEmail(email) });
+    if (!known) return;
 
     const age = Math.max(0, Date.now() - queuedAt.getTime());
     const issuedAt = Math.floor((queuedAt.getTime() + age - (age % EXPORT_LINK_WINDOW_MS)) / 1000);
@@ -114,10 +119,26 @@ export class GdprService implements OnModuleInit {
       order: { createdAt: 'ASC' },
     });
 
+    const payments = await this.orderRepository.manager.find(OrderPayment, {
+      where: { orderId: In(orders.map((order) => order.id)) },
+      order: { paidAt: 'ASC' },
+    });
+    const refunds = await this.orderRepository.manager.find(OrderRefund, {
+      where: { orderId: In(orders.map((order) => order.id)), voidedAt: IsNull() },
+      order: { refundedAt: 'ASC' },
+    });
+    const messages = await this.orderRepository.manager.find(EmailEntity, {
+      where: { email: sameEmail(email) },
+      order: { createdAt: 'ASC' },
+    });
+
     return {
       exportedAt: new Date().toISOString(),
       email,
       totalOrders: orders.length,
+      contactMessages: messages.map(({ name, phoneNumber, subject, message, createdAt }) => ({
+        name, phone: phoneNumber || null, subject, message, createdAt,
+      })),
       orders: orders.map((order) => ({
         orderNumber: order.orderNumber,
         status: order.status,
@@ -158,7 +179,14 @@ export class GdprService implements OnModuleInit {
             quantity: item.quantity,
             unitPrice: item.unitPrice,
             subtotal: item.subtotal,
+            composition: item.customComposition?.map(({ productName, quantity }) => ({ name: productName, quantity })) ?? null,
           })) ?? [],
+        payments: payments
+          .filter((payment) => payment.orderId === order.id)
+          .map(({ amount, paymentMethod, paidAt }) => ({ amount, method: paymentMethod, date: paidAt })),
+        refunds: refunds
+          .filter((refund) => refund.orderId === order.id)
+          .map(({ amount, refundedAt }) => ({ amount, date: refundedAt })),
         // La référence du mandat n'est pas une donnée de la personne et reste à l'admin
         moneyTransfers: transfers
           .filter((transfer) => transfer.orderId === order.id)

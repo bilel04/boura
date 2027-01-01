@@ -401,7 +401,7 @@ postgres('Journal des migrations : compte de l’API', () => {
     await owner.query('CREATE TABLE storage.buckets (name text, public boolean, file_size_limit bigint, allowed_mime_types text[])');
     await owner.query(`INSERT INTO storage.buckets VALUES ('products', true, 5242880, ARRAY['image/png', 'image/gif'])`);
     const of = await run();
-    expect(of('1', 'appliquées')).toContain('PaymentSafety1761900000000');
+    expect(of('1', 'appliquées')).toContain('PersonalData1762000000000');
     expect(of('2', 'boura_api')).toBe('SELECT');
     expect(of('2', 'boura_backup')).toBe('SELECT');
     expect(of('2', 'anon')).toBe('aucun');

@@ -16,6 +16,7 @@ import { NEW_MEMBER_TEMPLATE, NewMember, newMemberVariables } from './templates/
 import {
   PaymentDetailsChangedPayload, paymentDetailsChangedHtml, paymentDetailsChangedText,
 } from './templates/payment-details-changed.template';
+import { maskEmail } from '../common/mask-email';
 import { primaryOrigin } from '../common/origins';
 import type { Brand } from './templates/brand';
 
@@ -107,7 +108,7 @@ export class EmailService {
       html: contactEmailHtml(dto, receivedAt, brand),
       text: contactEmailText(dto, receivedAt),
     }, jobId);
-    this.logger.log(`✅ Contact email sent to ${adminEmail} from ${dto.name} (${dto.email})`);
+    this.logger.log(`✅ Contact email sent (job ${jobId})`);
   }
 
   async sendPaymentDetailsChanged(payload: PaymentDetailsChangedPayload, brand: Brand, jobId: string): Promise<void> {
@@ -129,7 +130,7 @@ export class EmailService {
       html: orderConfirmationHtml(payload),
       text: orderConfirmationText(payload),
     }, jobId);
-    this.logger.log(`✅ Order confirmation sent to ${payload.customerEmail} for ${payload.orderNumber}`);
+    this.logger.log(`✅ Order confirmation sent for ${payload.orderNumber}`);
   }
 
   async sendPaymentRequest(payload: PaymentRequestPayload, jobId: string): Promise<void> {
@@ -159,10 +160,10 @@ export class EmailService {
       from: `${this.fromName} <${this.fromEmail}>`,
       to: dto.email,
       subject: 'Nous avons bien reçu votre message',
-      html: contactConfirmationHtml(dto, receivedAt, brand),
-      text: contactConfirmationText(dto, receivedAt, brand),
+      html: contactConfirmationHtml(receivedAt, brand),
+      text: contactConfirmationText(receivedAt, brand),
     }, jobId);
-    this.logger.log(`✅ Contact confirmation sent to ${dto.email}`);
+    this.logger.log(`✅ Contact confirmation sent to ${maskEmail(dto.email)}`);
   }
 
   async sendDataExportLink(email: string, exportUrl: string, expiresAt: Date, issuedAt: Date, brand: Brand, jobId: string): Promise<void> {
@@ -173,6 +174,6 @@ export class EmailService {
       html: dataExportHtml(exportUrl, expiresAt, issuedAt, brand),
       text: dataExportText(exportUrl, expiresAt, issuedAt),
     }, jobId);
-    this.logger.log(`✅ Data export link sent to ${email}`);
+    this.logger.log(`✅ Data export link sent to ${maskEmail(email)}`);
   }
 }

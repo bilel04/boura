@@ -1,6 +1,7 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, MoreThan, Repository } from 'typeorm';
+import { sameEmail } from '../users/find-by-email';
 import { enqueue } from '../jobs/enqueue';
 import { JobRegistry } from '../jobs/job-registry';
 import { JobType } from '../jobs/job.types';
@@ -47,6 +48,12 @@ export class ContactService implements OnModuleInit {
 
   async receive(dto: ContactDto): Promise<void> {
     await this.dataSource.transaction(async (manager) => {
+      // Un seul accusé par jour et par adresse : le formulaire ne doit pas servir à inonder quelqu'un.
+      // Le verrou empêche deux envois simultanés de ne pas se voir
+      await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`contact:${dto.email.toLowerCase()}`]);
+      const acknowledged = await manager.existsBy(EmailEntity, {
+        email: sameEmail(dto.email), createdAt: MoreThan(new Date(Date.now() - 24 * 3_600_000)),
+      });
       const { id } = await manager.save(EmailEntity, {
         name: dto.name,
         email: dto.email,
@@ -55,7 +62,9 @@ export class ContactService implements OnModuleInit {
         message: dto.message,
       });
       await enqueue(manager, JobType.CONTACT_MESSAGE, { emailId: id }, `contact-message:${id}`);
-      await enqueue(manager, JobType.CONTACT_ACKNOWLEDGEMENT, { emailId: id }, `contact-ack:${id}`);
+      if (!acknowledged) {
+        await enqueue(manager, JobType.CONTACT_ACKNOWLEDGEMENT, { emailId: id }, `contact-ack:${id}`);
+      }
     });
   }
 

@@ -3305,12 +3305,28 @@ export interface components {
             paid: number;
             refunded: number;
         };
+        GdprCompositionDto: {
+            name: string;
+            quantity: number;
+        };
         GdprItemDto: {
             type: components["schemas"]["ProductType"];
+            composition: components["schemas"]["GdprCompositionDto"][] | null;
             name: string;
             quantity: number;
             unitPrice: number;
             subtotal: number;
+        };
+        GdprPaymentDto: {
+            method: components["schemas"]["PaymentMethod"];
+            amount: number;
+            /** Format: date-time */
+            date: string;
+        };
+        GdprRefundDto: {
+            amount: number;
+            /** Format: date-time */
+            date: string;
         };
         GdprTransferDto: {
             service: components["schemas"]["TransferService"];
@@ -3330,8 +3346,18 @@ export interface components {
             delivery: components["schemas"]["GdprDeliveryDto"];
             amounts: components["schemas"]["GdprAmountsDto"];
             items: components["schemas"]["GdprItemDto"][];
+            payments: components["schemas"]["GdprPaymentDto"][];
+            refunds: components["schemas"]["GdprRefundDto"][];
             moneyTransfers: components["schemas"]["GdprTransferDto"][];
             notes: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        GdprContactMessageDto: {
+            name: string;
+            phone: string | null;
+            subject: string;
+            message: string;
             /** Format: date-time */
             createdAt: string;
         };
@@ -3340,6 +3366,7 @@ export interface components {
             email: string;
             totalOrders: number;
             orders: components["schemas"]["GdprOrderDto"][];
+            contactMessages: components["schemas"]["GdprContactMessageDto"][];
         };
         TourSlotDto: {
             start: string | null;
