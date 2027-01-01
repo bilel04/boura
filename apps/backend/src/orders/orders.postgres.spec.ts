@@ -500,13 +500,115 @@ postgres('Confirmation sur PostgreSQL', () => {
     expect(await service.countUnread(otherAdminId)).toBe(1);
   });
 
+  // Un client différent à chaque commande : un même client n'en garde que trois en attente
+  let buyers = 0;
   const webOrder = (product: Product, customerName: string) => ({
-    customerName, customerEmail: 'client@example.test', customerPhone: '+21620000000',
+    customerName, customerEmail: `client${++buyers}@example.test`, customerPhone: `+2162${String(buyers).padStart(7, '0')}`,
     deliveryType: DeliveryType.MAGASIN, shop: Shop.MIDOUN, clientRequestId: randomUUID(), ...booking(),
     items: [{
       productType: ProductType.CUSTOM, bouquetName: 'Composition', quantity: 1, unitPrice: product.price,
       customComposition: [{ productId: product.id, productName: product.name, quantity: 1, unitPrice: product.price }],
     }],
+  });
+
+  describe('Commandes en attente d’un même client', () => {
+    const from = (product: Product, email: string, phone: string) => ({
+      ...webOrder(product, 'Client assidu'), customerEmail: email, customerPhone: phone,
+    });
+
+    it('refuse la quatrième, par e-mail comme par téléphone, sauf renvoi d’une commande enregistrée', async () => {
+      const { product } = await pendingSale(20);
+      const first = from(product, 'limite@example.test', '+21622000001');
+      const kept = await entry.create(first);
+      await entry.create({ ...first, clientRequestId: randomUUID() });
+      await entry.create({ ...first, clientRequestId: randomUUID() });
+
+      await expect(entry.create({ ...first, clientRequestId: randomUUID(), customerPhone: '+21622000002' }))
+        .rejects.toMatchObject({ response: { code: 'TOO_MANY_PENDING' } });
+      await expect(entry.create({ ...first, clientRequestId: randomUUID(), customerEmail: 'autre-limite@example.test' }))
+        .rejects.toMatchObject({ response: { code: 'TOO_MANY_PENDING' } });
+      await expect(entry.create(first)).resolves.toMatchObject({ id: kept.id });
+
+      // Une commande traitée libère une place
+      await lifecycle.updateStatus(kept.id, { status: OrderStatus.CONFIRMED });
+      await expect(entry.create({ ...first, clientRequestId: randomUUID() })).resolves.toBeDefined();
+    });
+
+    it('tient la limite quand les envois arrivent ensemble', async () => {
+      const { product } = await pendingSale(20);
+      const order = from(product, 'rafale@example.test', '+21622000003');
+      const results = await Promise.allSettled(
+        Array.from({ length: 5 }, () => entry.create({ ...order, clientRequestId: randomUUID() })),
+      );
+      expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(3);
+    });
+
+    it('ne compte pas une commande dont la date est passée', async () => {
+      const { product } = await pendingSale(20);
+      const order = from(product, 'ancien@example.test', '+21622000004');
+      for (let i = 0; i < 3; i++) await entry.create({ ...order, clientRequestId: randomUUID() });
+      await db.query(`UPDATE orders SET delivery_date = $1 WHERE customer_email = $2`, [addDays(shopDay(), -1), order.customerEmail]);
+
+      await expect(entry.create({ ...order, clientRequestId: randomUUID() })).resolves.toBeDefined();
+    });
+  });
+
+  describe('Rupture des bouquets et stock', () => {
+    const bouquetOf = async (...products: Product[]) => {
+      const category = await db.manager.save(db.manager.create(Category, { name: `Stock ${randomUUID()}` }));
+      const bouquet = await db.manager.save(db.manager.create(Bouquet, {
+        name: `Bouquet ${randomUUID()}`, description: 'Composition de test', categoryId: category.id,
+        status: BouquetStatus.OUT_OF_STOCK,
+      }));
+      await db.manager.insert(BouquetComposition, products.map(({ id }) => ({ bouquetId: bouquet.id, productId: id, quantity: 1 })));
+      return bouquet;
+    };
+    const empty = () => db.manager.save(Product, {
+      name: `Tige ${randomUUID()}`, description: '', price: 1, stockQuantity: 0, stockAlertThreshold: 0,
+    });
+    const statusOf = async ({ id }: Bouquet) => (await db.manager.findOneByOrFail(Bouquet, { id })).status;
+    const stockAuthor = () => db.manager.save(User, {
+      email: `stock-${randomUUID()}@example.test`, name: 'Stock', passwordHash: 'test',
+    });
+
+    it('remet en vente quand les deux produits manquants sont réassortis en même temps', async () => {
+      const [first, second] = [await empty(), await empty()];
+      const bouquet = await bouquetOf(first, second);
+      const { id: author } = await stockAuthor();
+      const stock = new StockService(db);
+      const restock = { quantity: 5, operation: 'ADD' as const };
+      let other: Promise<unknown> = Promise.resolve();
+
+      // Le premier réassort reste ouvert pendant que le second arrive
+      await db.transaction(async (manager) => {
+        await stock.adjust(manager, first.id, restock, author);
+        await stock.syncBouquets(manager, first.id);
+        other = productsService().updateStock(second.id, restock, author);
+        await new Promise((resolve) => setTimeout(resolve, 300));
+      });
+      await other;
+
+      expect(await statusOf(bouquet)).toBe(BouquetStatus.AVAILABLE);
+    });
+
+    it('n’enregistre pas le stock quand le statut ne peut pas suivre', async () => {
+      const product = await empty();
+      await bouquetOf(product);
+      const stock = new StockService(db);
+      jest.spyOn(stock, 'syncBouquets').mockRejectedValue(new Error('panne'));
+      const service = new ProductsService(db.getRepository(Product), db.getRepository(StockMovement), db, stock);
+
+      await expect(service.updateStock(product.id, { quantity: 5, operation: 'ADD' }, (await stockAuthor()).id))
+        .rejects.toThrow('panne');
+
+      expect((await db.manager.findOneByOrFail(Product, { id: product.id })).stockQuantity).toBe(0);
+    });
+
+    it('refuse un stock négatif écrit directement en base', async () => {
+      const product = await empty();
+      await expect(db.manager.update(Product, product.id, { stockQuantity: -1 }))
+        .rejects.toMatchObject({ driverError: { constraint: 'CHK_products_positive' } });
+    });
   });
 
   // Le travail mis en file, exécuté comme le ferait la file
@@ -702,7 +804,7 @@ postgres('Confirmation sur PostgreSQL', () => {
     const order = await entry.create(webOrder(product, 'Ancienne'));
     const open = async () => [
       await queries.findByOrderNumberWithToken(order.orderNumber, order.verificationToken),
-      await queries.checkByNumberAndEmail(order.orderNumber, 'client@example.test'),
+      await queries.checkByNumberAndEmail(order.orderNumber, order.customerEmail),
     ].map(Boolean);
     const closed = (days: number, refundPending = false) => db.manager.update(Order, order.id, {
       status: OrderStatus.DELIVERED, closedAt: new Date(Date.now() - days * 86_400_000), refundPending,
@@ -788,7 +890,7 @@ postgres('Confirmation sur PostgreSQL', () => {
     const { product } = await pendingSale(5);
     const before = await db.manager.count(Order);
     await expect(entry.create({
-      customerName: 'Client', customerEmail: 'client@example.test', customerPhone: '20000000',
+      customerName: 'Client', customerEmail: 'ancien-prix@example.test', customerPhone: '21999001',
       deliveryType: DeliveryType.MAGASIN, shop: Shop.MIDOUN, clientRequestId: randomUUID(), ...booking(),
       items: [{
         productType: ProductType.CUSTOM, bouquetName: 'Composition', quantity: 1, unitPrice: 4,
@@ -1031,7 +1133,9 @@ postgres('Confirmation sur PostgreSQL', () => {
         deliveryType: DeliveryType.LIVRAISON, deliveryZone: name, deliveryAddress: '1 rue des Roses',
       };
       const outcomes = await Promise.allSettled(Array.from({ length: 30 }, () =>
-        crowded.create({ ...order, clientRequestId: randomUUID() })));
+        crowded.create({ ...order, ...webOrder(product, 'Affluence'), ...{
+          deliveryType: DeliveryType.LIVRAISON, deliveryZone: name, deliveryAddress: '1 rue des Roses',
+        } })));
       expect(outcomes.filter((outcome) => outcome.status === 'rejected')).toEqual([]);
     } finally {
       await pool.destroy();
@@ -1215,7 +1319,7 @@ postgres('Confirmation sur PostgreSQL', () => {
   it('une commande en ligne à retirer au magasin n’a pas besoin de zone', async () => {
     const { product } = await pendingSale(5);
     const order = await entry.create({
-      customerName: 'Client', customerEmail: 'retrait@example.test', customerPhone: '20000000',
+      customerName: 'Client', customerEmail: 'retrait@example.test', customerPhone: '21999002',
       deliveryType: DeliveryType.MAGASIN, shop: Shop.MIDOUN, clientRequestId: randomUUID(), ...booking(),
       items: [{
         productType: ProductType.CUSTOM, bouquetName: 'Composition', quantity: 1, unitPrice: 5,

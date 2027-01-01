@@ -29,6 +29,9 @@ function makeBouquet(overrides: Partial<Bouquet> = {}): Bouquet {
   } as unknown as Bouquet;
 }
 
+/** Ce que le service fait dans une transaction, joué avec un gestionnaire simulé. */
+type InTransaction = (manager: object) => Promise<unknown>;
+
 // ── Mocks ──────────────────────────────────────────────────────────────────────
 
 const mockBouquetsRepo = {
@@ -46,8 +49,9 @@ const mockCompositionsRepo = {
   create: jest.fn(),
   save: jest.fn(),
   remove: jest.fn(),
+  createQueryBuilder: jest.fn(),
   // Recalcul du statut après un changement de composition
-  manager: { query: jest.fn().mockResolvedValue([]) },
+  manager: { query: jest.fn().mockResolvedValue([]), transaction: jest.fn() },
 };
 
 const mockProductsRepo = { findOne: jest.fn() };
@@ -83,10 +87,18 @@ describe('BouquetsService', () => {
 
     service = module.get<BouquetsService>(BouquetsService);
 
-    mockBouquetsRepo.manager.transaction.mockImplementation(cb => cb({
-      create: (_entity: typeof Bouquet, data: object) => mockBouquetsRepo.create(data),
+    mockBouquetsRepo.manager.transaction.mockImplementation((cb: InTransaction) => cb({
+      create: (_entity: typeof Bouquet, data: object): unknown => mockBouquetsRepo.create(data),
       save: mockBouquetsRepo.save,
+      update: async (_entity: typeof Bouquet, id: string, data: object) => { await mockBouquetsRepo.update(id, data); },
+      createQueryBuilder: (entity?: typeof BouquetComposition): unknown =>
+        entity ? mockCompositionsRepo.createQueryBuilder(entity) : mockBouquetsRepo.createQueryBuilder(),
       query: jest.fn().mockResolvedValue([]),
+    }));
+    mockCompositionsRepo.manager.transaction.mockImplementation((cb: InTransaction) => cb({
+      save: mockCompositionsRepo.save,
+      remove: mockCompositionsRepo.remove,
+      query: mockCompositionsRepo.manager.query,
     }));
     mockBouquetsRepo.findOne.mockResolvedValue(makeBouquet());
     mockBouquetsRepo.update.mockResolvedValue(undefined);

@@ -1,4 +1,4 @@
-import { Index,
+import { Check, Index,
   Entity,
   PrimaryGeneratedColumn,
   Column,
@@ -10,6 +10,7 @@ import { Bouquet } from './bouquet.entity';
 import { Product } from '../../products/entities/product.entity';
 
 @Entity('bouquet_compositions')
+@Check('CHK_bouquet_compositions_positive', '"quantity" > 0')
 @Index('IDX_bouquet_compositions_product_id', ['productId'])
 @Unique(['bouquetId', 'productId']) // Un produit ne peut être qu'une fois dans un bouquet
 export class BouquetComposition {

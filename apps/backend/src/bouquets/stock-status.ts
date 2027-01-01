@@ -22,14 +22,19 @@ const SHORT = `EXISTS (
  * tiges passe en rupture, un bouquet en rupture qui n'en manque plus revient en
  * vente. Les bouquets « sur commande » et retirés ne bougent pas.
  *
- * À appeler après tout changement de stock, de seuil ou de composition. Une seule
- * instruction : le statut est revérifié à l'écriture, un retrait fait au même
- * moment par l'admin n'est pas écrasé.
+ * À appeler après tout changement de stock, de seuil ou de composition, dans la
+ * même transaction : les deux sont enregistrés ensemble, ou pas du tout.
  */
 export async function syncBouquetStock(
   db: Pick<EntityManager, 'query'>,
   { productIds = [], bouquetIds = [] }: { productIds?: string[]; bouquetIds?: string[] },
 ): Promise<{ soldOut: number; restored: number }> {
+  // Les bouquets concernés sont pris avant d'être jugés : deux changements de stock
+  // simultanés passent l'un après l'autre, et le second voit ce que le premier a écrit.
+  await db.query(
+    `SELECT b.id FROM bouquets b WHERE ${CONCERNED} ORDER BY b.id FOR NO KEY UPDATE`,
+    [productIds, bouquetIds],
+  );
   const [counts] = await db.query<{ sold_out: number; restored: number }[]>(
     `WITH sold_out AS (
        UPDATE bouquets b SET status = 'out_of_stock', is_featured = false

@@ -1,4 +1,4 @@
-import {
+import { Check,
   Entity,
   PrimaryGeneratedColumn,
   Column,
@@ -8,6 +8,7 @@ import {
 import { decimalTransformer } from '../../common/decimal.transformer';
 
 @Entity('products')
+@Check('CHK_products_positive', '"price" >= 0 AND "stock_quantity" >= 0 AND "max_stock" >= 0 AND "stock_alert_threshold" >= 0')
 export class Product {
   @PrimaryGeneratedColumn('uuid')
   id!: string;

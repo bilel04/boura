@@ -222,15 +222,11 @@ export class ProductsService {
   ): Promise<Product> {
     const current = await this.findOne(id); // Vérifier existence
     const { unit } = updateProductDto;
-    if (unit && unit !== current.unit) {
-      await this.productsRepository.manager.transaction(async (manager) => {
-        await this.lockUnits(manager, unit);
-        await manager.update(Product, id, updateProductDto);
-      });
-    } else {
-      await this.productsRepository.update(id, updateProductDto);
-    }
-    if (updateProductDto.stockAlertThreshold != null) await this.stock.syncBouquets(id);
+    await this.productsRepository.manager.transaction(async (manager) => {
+      if (unit && unit !== current.unit) await this.lockUnits(manager, unit);
+      await manager.update(Product, id, updateProductDto);
+      if (updateProductDto.stockAlertThreshold != null) await this.stock.syncBouquets(manager, id);
+    });
 
     return this.findOne(id);
   }
@@ -254,15 +250,15 @@ export class ProductsService {
     createdById: string,
   ): Promise<Product> {
     const { quantity, operation } = updateStockDto;
-    const newStock = await this.productsRepository.manager.transaction((manager) =>
-      this.stock.adjust(manager, id, updateStockDto, createdById),
-    );
+    const newStock = await this.productsRepository.manager.transaction(async (manager) => {
+      const stock = await this.stock.adjust(manager, id, updateStockDto, createdById);
+      await this.stock.syncBouquets(manager, id);
+      return stock;
+    });
 
     this.logger.log(
       `Stock mis à jour: produit ${id} - ${operation} ${quantity} → stock: ${newStock}`,
     );
-
-    await this.stock.syncBouquets(id);
 
     return this.findOne(id);
   }

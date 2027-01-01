@@ -35,6 +35,7 @@ import { confirmationAmounts, walkInAmounts } from './order-amounts';
 import { insertSaleLines } from './sale-lines';
 import { createStatusEvent } from './status-history';
 import { buildWebOrderLines } from './web-order-lines';
+import { assertPendingLimit } from './pending-limit';
 
 /** Un retrait ou un achat pour soi ne garde rien sur un destinataire. */
 function giftFields(dto: {
@@ -105,6 +106,8 @@ export class OrderEntryService {
         }
         return manager.findOneOrFail(Order, { where: { id: previous.id }, relations: ['items'] });
       }
+      // Après le renvoi : une commande déjà enregistrée n'est pas refusée parce qu'elle a atteint la limite
+      await assertPendingLimit(manager, createOrderDto.customerEmail, createOrderDto.customerPhone);
 
       const { price: deliveryPrice, shop: zoneShop } = await this.deliveryFor(manager, createOrderDto).catch((error: unknown) => {
         if (!(error instanceof NotFoundException)) throw error;
