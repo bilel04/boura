@@ -34,7 +34,7 @@ const all = () => ({
   enRoute: orderMessageHtml(message),
   rappel: paymentRequestHtml(reminder),
   contact: contactEmailHtml(contact, at, brand),
-  accuse: contactConfirmationHtml(contact, at, brand),
+  accuse: contactConfirmationHtml(at, brand),
   export: dataExportHtml('https://boura.tn/export#token=abc', at, at, brand),
 });
 

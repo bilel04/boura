@@ -4,6 +4,7 @@ import { Repository } from 'typeorm';
 import * as bcrypt from 'bcryptjs';
 import { randomUUID } from 'node:crypto';
 import { findByEmail } from '../users/find-by-email';
+import { maskEmail } from '../common/mask-email';
 import { User, accessOpen } from '../users/entities/user.entity';
 import { LoginDto } from './dto/login.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
@@ -39,18 +40,18 @@ export class AuthService {
     const matches = await bcrypt.compare(password, user?.passwordHash ?? ABSENT_HASH);
 
     if (!user || !matches) {
-      this.logger.warn(`Tentative de connexion échouée: ${email}`);
+      this.logger.warn(`Tentative de connexion échouée: ${maskEmail(email)}`);
       throw new UnauthorizedException('Identifiants invalides');
     }
 
     if (!accessOpen(user)) {
-      this.logger.warn(`Compte désactivé - tentative de connexion: ${email}`);
+      this.logger.warn(`Compte désactivé - tentative de connexion: ${maskEmail(email)}`);
       throw new UnauthorizedException('Compte désactivé');
     }
 
     const token = await this.openSession(user);
     await this.usersRepository.update(user.id, { lastLoginAt: new Date() });
-    this.logger.log(`Connexion réussie: ${email} (${user.role})`);
+    this.logger.log(`Connexion réussie: ${maskEmail(email)} (${user.role})`);
 
     return {
       token,
@@ -86,7 +87,7 @@ export class AuthService {
       );
       if (!affected) throw new BadRequestException('Mot de passe actuel incorrect');
     });
-    this.logger.log(`Mot de passe changé: ${user.email}`);
+    this.logger.log(`Mot de passe changé: ${maskEmail(user.email)}`);
     return this.openSession({ id: userId, email: user.email, passwordHash });
   }
 

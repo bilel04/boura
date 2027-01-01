@@ -10950,6 +10950,21 @@
           "refunded"
         ]
       },
+      "GdprCompositionDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "quantity"
+        ]
+      },
       "GdprItemDto": {
         "type": "object",
         "properties": {
@@ -10959,6 +10974,13 @@
                 "$ref": "#/components/schemas/ProductType"
               }
             ]
+          },
+          "composition": {
+            "nullable": true,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GdprCompositionDto"
+            }
           },
           "name": {
             "type": "string"
@@ -10975,10 +10997,55 @@
         },
         "required": [
           "type",
+          "composition",
           "name",
           "quantity",
           "unitPrice",
           "subtotal"
+        ]
+      },
+      "GdprPaymentDto": {
+        "type": "object",
+        "properties": {
+          "method": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PaymentMethod"
+              }
+            ]
+          },
+          "amount": {
+            "type": "number"
+          },
+          "discount": {
+            "type": "number"
+          },
+          "date": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "method",
+          "amount",
+          "discount",
+          "date"
+        ]
+      },
+      "GdprRefundDto": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "number"
+          },
+          "date": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "date"
         ]
       },
       "GdprTransferDto": {
@@ -11069,6 +11136,18 @@
               "$ref": "#/components/schemas/GdprItemDto"
             }
           },
+          "payments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GdprPaymentDto"
+            }
+          },
+          "refunds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GdprRefundDto"
+            }
+          },
           "moneyTransfers": {
             "type": "array",
             "items": {
@@ -11094,8 +11173,39 @@
           "delivery",
           "amounts",
           "items",
+          "payments",
+          "refunds",
           "moneyTransfers",
           "notes",
+          "createdAt"
+        ]
+      },
+      "GdprContactMessageDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "subject": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "phone",
+          "subject",
+          "message",
           "createdAt"
         ]
       },
@@ -11116,13 +11226,20 @@
             "items": {
               "$ref": "#/components/schemas/GdprOrderDto"
             }
+          },
+          "contactMessages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GdprContactMessageDto"
+            }
           }
         },
         "required": [
           "exportedAt",
           "email",
           "totalOrders",
-          "orders"
+          "orders",
+          "contactMessages"
         ]
       },
       "TourSlotDto": {

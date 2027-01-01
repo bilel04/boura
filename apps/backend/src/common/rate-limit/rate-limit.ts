@@ -8,6 +8,7 @@ export const RATE_LIMITS = {
   general: { limit: 300, windowSeconds: 60 },
   contact: { limit: 5, windowSeconds: FIFTEEN_MINUTES },
   gdpr: { limit: 5, windowSeconds: FIFTEEN_MINUTES },
+  exportRecipient: { limit: 3, windowSeconds: 24 * 60 * 60 },
   order: { limit: 10, windowSeconds: 5 * 60 },
   loginAccount: { limit: 5, windowSeconds: FIFTEEN_MINUTES },
   loginAddress: { limit: 20, windowSeconds: FIFTEEN_MINUTES },

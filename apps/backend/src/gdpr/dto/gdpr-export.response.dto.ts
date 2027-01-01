@@ -1,6 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { ProductType } from '../../orders/entities/order-item.entity';
 import { DeliveryType, OrderSource, OrderStatus } from '../../orders/entities/order.entity';
+import { PaymentMethod } from '../../orders/entities/order-payment.entity';
 import { TransferService, TransferStatus } from '../../payments/entities/money-transfer.entity';
 import { PaymentStatus } from '../../orders/enums/payment-status.enum';
 
@@ -41,6 +42,11 @@ export class GdprAmountsDto {
   refunded!: number;
 }
 
+export class GdprCompositionDto {
+  name!: string;
+  quantity!: number;
+}
+
 export class GdprItemDto {
   @ApiProperty({ enum: ProductType, enumName: 'ProductType' })
   type!: ProductType;
@@ -49,6 +55,33 @@ export class GdprItemDto {
   quantity!: number;
   unitPrice!: number;
   subtotal!: number;
+
+  @ApiProperty({ type: () => [GdprCompositionDto], nullable: true })
+  composition!: GdprCompositionDto[] | null;
+}
+
+export class GdprPaymentDto {
+  /** Somme versée, remise déduite. */
+  amount!: number;
+  discount!: number;
+
+  @ApiProperty({ enum: PaymentMethod, enumName: 'PaymentMethod' })
+  method!: PaymentMethod;
+
+  date!: Date;
+}
+
+export class GdprRefundDto {
+  amount!: number;
+  date!: Date;
+}
+
+export class GdprContactMessageDto {
+  name!: string;
+  phone!: string | null;
+  subject!: string;
+  message!: string;
+  createdAt!: Date;
 }
 
 export class GdprTransferDto {
@@ -79,6 +112,8 @@ export class GdprOrderDto {
   gift!: GdprGiftDto | null;
   amounts!: GdprAmountsDto;
   items!: GdprItemDto[];
+  payments!: GdprPaymentDto[];
+  refunds!: GdprRefundDto[];
   moneyTransfers!: GdprTransferDto[];
   notes!: string | null;
 
@@ -93,4 +128,5 @@ export class GdprExportDto {
   email!: string;
   totalOrders!: number;
   orders!: GdprOrderDto[];
+  contactMessages!: GdprContactMessageDto[];
 }

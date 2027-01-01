@@ -42,7 +42,7 @@ Certitude : **C** confirmé dans le code ou par essai, **H** hypothèse, **V** �
 | 5 | Chiffrement facultatif du jeton de suivi, contrôle des suppressions de photos |
 | Revue | Activation du chiffrement en deux temps ; compte `boura_backup` en lecture seule ; base sauvegardée même si une photo échoue ; chemin des photos contrôlé après décodage ; droits de `boura_secure_table()` retirés après restauration |
 
-Restent : durées de conservation des commandes et des messages de contact, à décider.
+Messages de contact : supprimés après 12 mois. Reste : la purge des commandes au-delà de la durée annoncée.
 
 ## Audit de la production après le premier déploiement
 
