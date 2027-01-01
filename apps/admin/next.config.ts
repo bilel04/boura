@@ -36,7 +36,8 @@ const nextConfig: NextConfig = {
     // Lue par proxy.ts pour la politique de sécurité, comme pour les photos ci-dessous
     SUPABASE_URL: process.env.SUPABASE_URL ?? "",
   },
-  allowedDevOrigins: ['192.168.1.20'],
+  // Essais depuis un téléphone : box de la maison, ou partage de connexion (172.20.10.x)
+  allowedDevOrigins: ['192.168.1.20', '172.20.10.*'],
   async headers() {
     return [
       {
