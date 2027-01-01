@@ -164,13 +164,17 @@ export function DayView({ shop, date, onDate, onWeek, failures, onFailure }: {
   const day = calendar.data?.[0];
   const exceptions = day?.slots.filter((slot) => slot.exception) ?? [];
   const short = formatShortDay(date);
+  // Journée fermée ou créneau retiré : plus de carte pour reprendre l’envoi raté, il s’abandonne ici
+  const orphans = day ? Object.keys(failures).filter((key) => key.startsWith(`${date}|${shop}|`)
+    && (day.closed || !day.slots.some((slot) => key.endsWith(`|${slot.slotId}`)))) : [];
+  const content = useRef<HTMLDivElement>(null);
   // Proposé tant que la valeur à l'écran est bien celle de cet appui
   const done = saved?.context === date
     && day?.slots.find((slot) => slot.slotId === saved.slot.slotId)?.capacity === saved.capacity
     ? saved : undefined;
 
   return (
-    <div className={`grid gap-3 ${done ? "pb-32" : ""}`}>
+    <div ref={content} tabIndex={-1} className={`grid gap-3 outline-none ${done ? "pb-32" : ""}`}>
       <div className="flex flex-wrap items-center gap-2">
         <DayNavigator date={date} onDate={onDate} />
         {day && !day.closed && day.slots.length > 0 && (
@@ -181,6 +185,19 @@ export function DayView({ shop, date, onDate, onWeek, failures, onFailure }: {
       </div>
       {calendar.isPending && <ListSkeleton label="Chargement des créneaux" />}
       {calendar.isError && <ListError title="Impossible de charger les créneaux" onRetry={() => void calendar.refetch()} />}
+      {orphans.length > 0 && (
+        <Notice tone="red">
+          <span className="block">
+            Non enregistré : {orphans.map((key) => `${failures[key]} places`).join(", ")} demandées pour {day?.closed ? "cette journée, maintenant fermée" : "un créneau qui n’est plus proposé ce jour"}.
+          </span>
+          <Button type="button" variant="neutral" className="mt-2 rounded-full" onClick={() => {
+            content.current?.focus({ preventScroll: true });
+            orphans.forEach((key) => onFailure(key));
+          }}>
+            Abandonner la saisie
+          </Button>
+        </Notice>
+      )}
       {day?.closed && <ClosedDayPanel key={`${date}-${shop}`} date={date} shop={shop} />}
       {day && !day.closed && !day.slots.length && (
         <EmptyState title="Aucun créneau ce jour" text="Ajoutez-en dans la semaine type.">

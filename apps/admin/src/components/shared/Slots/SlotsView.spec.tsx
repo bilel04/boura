@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SlotsView } from "./SlotsView";
 
 vi.mock("@/components/shared/Header/Header", () => ({ Header: () => null }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/lib/format", async (original) => ({ ...(await original<object>()), shopToday: () => "2027-01-04" }));
 
 window.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
@@ -74,5 +75,35 @@ describe("créneaux : un envoi raté ne s’oublie pas", () => {
     await screen.findByText("Non enregistré : 9 places demandées pour ce jour.");
     fireEvent.click(screen.getByRole("button", { name: "Jour suivant" }));
     expect(await screen.findByRole("button", { name: /^Revenir au / })).toBeTruthy();
+  });
+
+  it("s’abandonne même quand la journée a été fermée entre-temps", async () => {
+    let closed = false;
+    vi.spyOn(slotsService, "calendar").mockImplementation(async () => [{ date: "2027-01-04", closed, slots: [server] }] as never);
+    vi.spyOn(slotsService, "setDay").mockImplementation(async () => {
+      closed = true;
+      throw new Error("Réseau");
+    });
+    vi.spyOn(slotsService, "dayOrders").mockResolvedValue([]);
+    open();
+    fireEvent.click(await more());
+    fireEvent.click(await screen.findByRole("button", { name: "Abandonner la saisie" }));
+    expect(screen.queryByText(/^Non enregistré/)).toBeNull();
+    // Plus rien n'attend : quitter la page ne demande rien
+    expect(window.dispatchEvent(new Event("beforeunload", { cancelable: true }))).toBe(true);
+  });
+});
+
+describe("créneaux : désactiver un créneau vaut aussi pour la date à part", () => {
+  it("ne promet pas que la date garde sa valeur", async () => {
+    server = { ...day, capacity: 12, exception: true };
+    open();
+    await more();
+    fireEvent.click(screen.getByRole("button", { name: /Semaine type/ }));
+    fireEvent.click(await more());
+    expect(await screen.findByText(/garde sa capacité : 12\./)).toBeTruthy();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Ouvert" }));
+    expect(screen.getByText(/ne proposera plus ce créneau non plus/)).toBeTruthy();
+    expect(screen.queryByText(/garde sa capacité/)).toBeNull();
   });
 });

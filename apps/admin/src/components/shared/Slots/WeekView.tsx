@@ -53,12 +53,13 @@ function Hours({ start, end, onStart, onEnd }: {
   );
 }
 
-function SlotCard({ slot, draft = {}, onDraft, kept }: {
+function SlotCard({ slot, draft = {}, onDraft, date, exception }: {
   readonly slot: Slot;
   readonly draft?: UpdateSlotDto;
   readonly onDraft: (id: string, update: (draft: UpdateSlotDto) => UpdateSlotDto) => void;
-  /** La date de la vue « Un jour » a sa propre valeur : la semaine type ne la change pas. */
-  readonly kept?: string;
+  readonly date: string;
+  /** La capacité propre à la date de la vue « Un jour » : la semaine type ne la change pas. */
+  readonly exception?: number;
 }) {
   const title = useRef<HTMLHeadingElement>(null);
   const [hoursOpen, setHoursOpen] = useState(draft.startTime !== undefined || draft.endTime !== undefined);
@@ -113,7 +114,14 @@ function SlotCard({ slot, draft = {}, onDraft, kept }: {
             <p role="status" className="text-sm font-semibold text-warning-ink">
               Non enregistré{value.capacity !== slot.capacity && ` · avant : ${slot.capacity} bouquets`}
             </p>
-            {kept && <p className="text-sm text-muted-foreground">{kept}</p>}
+            {/* Un créneau désactivé n'est vendu à aucune date, valeur à part ou non */}
+            {exception !== undefined && (
+              <p className="text-sm text-muted-foreground">
+                {value.isActive
+                  ? `Le ${formatShortDay(date)} garde sa capacité : ${exception}.`
+                  : `Le ${formatShortDay(date)} ne proposera plus ce créneau non plus, malgré sa capacité à part.`}
+              </p>
+            )}
             <div className="flex flex-wrap gap-2">
               <Button type="submit" className="h-auto min-h-11 flex-[1_1_12rem] rounded-full py-2 whitespace-normal" disabled={save.isPending}>
                 Enregistrer pour tous les {dayName(slot.weekday)}s
@@ -195,10 +203,8 @@ export function WeekView({ shop, date, weekday, onWeekday, drafts, onDraft }: {
   const calendar = useSlotCalendar(date, shop);
   const day = dayName(weekday);
   const daySlots = slots.data?.filter((slot) => slot.shop === shop && slot.weekday === weekday);
-  const kept = (id: string) => {
-    const exception = calendar.data?.[0]?.slots.find((slot) => slot.slotId === id && slot.exception);
-    return exception && `Le ${formatShortDay(date)} garde sa valeur : ${exception.capacity}.`;
-  };
+  const exception = (id: string) =>
+    calendar.data?.[0]?.slots.find((slot) => slot.slotId === id && slot.exception)?.capacity;
 
   return (
     <div className="grid gap-3">
@@ -219,7 +225,7 @@ export function WeekView({ shop, date, weekday, onWeekday, drafts, onDraft }: {
       )}
       {daySlots && daySlots.length > 0 && (
         <ul aria-label={`Créneaux du ${day}`} className="grid items-start gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {daySlots.map((slot) => <SlotCard key={slot.id} slot={slot} draft={drafts[slot.id]} onDraft={onDraft} kept={kept(slot.id)} />)}
+          {daySlots.map((slot) => <SlotCard key={slot.id} slot={slot} draft={drafts[slot.id]} onDraft={onDraft} date={date} exception={exception(slot.id)} />)}
         </ul>
       )}
       {daySlots && (adding ? (
