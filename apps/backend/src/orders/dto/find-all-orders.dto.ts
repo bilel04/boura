@@ -1,4 +1,4 @@
-import { IsDateString, IsEnum, IsIn, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
+import { IsDateString, IsEnum, IsIn, IsInt, IsOptional, IsString, Max, Min, IsUUID } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { ADMIN_MAX_PAGE_SIZE } from '../../bouquets/pagination';
@@ -41,6 +41,11 @@ export class FindAllOrdersDto {
   @IsOptional()
   @IsDateString()
   deliveryDateTo?: string;
+
+  @ApiPropertyOptional({ description: 'Identifiant d’envoi : retrouve une saisie dont la réponse n’est pas arrivée' })
+  @IsOptional()
+  @IsUUID()
+  clientRequestId?: string;
 
   @ApiPropertyOptional({
     description: 'Recherche par numéro de commande ou email client',

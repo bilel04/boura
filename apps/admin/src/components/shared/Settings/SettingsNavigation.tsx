@@ -20,7 +20,7 @@ import type { ReactNode, RefObject } from "react";
  * de saisie s'y inscrivent, les menus et notifications la consultent.
  */
 type Proceed = () => void;
-type Kind = "settings" | "form" | "uncertain";
+type Kind = "settings" | "form" | "page" | "uncertain";
 
 interface Guard {
   kind: () => Kind;
@@ -153,7 +153,7 @@ export function SettingsNavigationProvider({
         </AlertDialogContent>
       </AlertDialog>
       <UnsavedChangesDialog
-        kind={question?.kind === "uncertain" ? "uncertain" : "form"}
+        kind={question && question.kind !== "settings" ? question.kind : "form"}
         open={Boolean(question && !settings && question.open)}
         onStay={stay}
         onLeave={leave}
@@ -183,6 +183,8 @@ export function useUnsavedSettings(isDirty: boolean) {
 interface UnsavedForm {
   readonly dirty: boolean;
   readonly uncertain?: boolean;
+  /** La saisie occupe un écran entier, pas une fenêtre. */
+  readonly page?: boolean;
   readonly busy: RefObject<boolean>;
   readonly close: () => void;
   readonly title: RefObject<HTMLElement | null>;
@@ -195,6 +197,7 @@ interface UnsavedForm {
 export function useUnsavedForm({
   dirty,
   uncertain,
+  page,
   busy,
   close,
   title,
@@ -211,7 +214,7 @@ export function useUnsavedForm({
     if (!dirty || !register || !ask) return;
     const closeWindow = () => latest.current.close();
     const unregister = register({
-      kind: () => (latest.current.uncertain ? "uncertain" : "form"),
+      kind: () => (latest.current.uncertain ? "uncertain" : page ? "page" : "form"),
       busy: () => busy.current,
       close: closeWindow,
       fallback: () => title.current?.focus(),
@@ -231,7 +234,7 @@ export function useUnsavedForm({
       void releaseBack();
       stopUnloadWarning();
     };
-  }, [dirty, register, ask, busy, title]);
+  }, [dirty, register, ask, busy, title, page]);
 
   return function requestClose() {
     if (busy.current) return;

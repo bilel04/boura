@@ -2575,6 +2575,11 @@ export interface components {
             partiallyPaid: number;
             orders: components["schemas"]["DailyPaymentItemDto"][];
         };
+        OrderRecipientMessageDto: {
+            name: string;
+            phone: string;
+            text: string;
+        };
         OrderMessageTextDto: {
             /** @enum {string} */
             kind: "RECEIVED" | "REMINDER" | "CONFIRMED" | "OUT" | "DELIVERED" | "CANCELLED" | "REFUNDED" | "MOVED";
@@ -2583,6 +2588,7 @@ export interface components {
             blocked: string | null;
         };
         OrderMessagesDto: {
+            recipient: components["schemas"]["OrderRecipientMessageDto"] | null;
             phone: string;
             customerName: string;
             messages: components["schemas"]["OrderMessageTextDto"][];
@@ -2634,6 +2640,8 @@ export interface components {
         };
         CreateDraftOrderDto: {
             shop?: components["schemas"]["Shop"];
+            /** Format: uuid */
+            clientRequestId?: string;
             customerName: string;
             /** Format: email */
             customerEmail?: string;
@@ -2669,6 +2677,8 @@ export interface components {
             discountAmount?: number;
             discountNotes?: string;
             paymentNotes?: string;
+            /** Format: uuid */
+            clientRequestId?: string;
             customerName: string;
             /** Format: email */
             customerEmail?: string;
@@ -4853,6 +4863,8 @@ export interface operations {
                 deliveryDateFrom?: string;
                 /** @description Date de livraison maximum (YYYY-MM-DD) */
                 deliveryDateTo?: string;
+                /** @description Identifiant d’envoi : retrouve une saisie dont la réponse n’est pas arrivée */
+                clientRequestId?: string;
                 /** @description Numéro, email ou nom client */
                 search?: string;
                 page?: number;

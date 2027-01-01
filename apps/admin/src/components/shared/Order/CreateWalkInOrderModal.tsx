@@ -22,8 +22,10 @@ import {
 } from "@/lib/enums";
 import type { PaymentMethod, PaymentStatus } from "@/lib/enums";
 import { ApiError } from "@/lib/api/axios";
+import { isUncertain, setPendingEntry, useKeptEntry, useResumeSignal } from "@/lib/pending-entry";
+import { Notice } from "@/components/shared/Notice";
 import { DISCOUNT_BEYOND_ITEMS, discountCents } from "@/lib/discount";
-import { formatDate, formatPrice } from "@/lib/format";
+import { formatDate, formatInstantHour, formatPrice } from "@/lib/format";
 import { useDeliveryZones } from "@/queries/delivery-zones";
 import { useCreateWalkInOrder } from "@/queries/order-creation";
 import { walkInItemsSchema, walkInOrderSchema } from "@/schemas/order.schema";
@@ -33,7 +35,7 @@ import type {
 } from "@/schemas/order.schema";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { addDays } from "date-fns";
-import { ChevronLeft, X } from "lucide-react";
+import { ChevronLeft, Search, WifiOff, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import type { FormEvent, ReactNode, RefObject } from "react";
@@ -99,10 +101,12 @@ interface ModalProps {
 }
 
 export function CreateWalkInOrderModal({ open, ...props }: ModalProps) {
-  return open ? <WalkInOrder {...props} /> : null;
+  // Une vente restée sans réponse garde sa saisie, fenêtre fermée
+  const kept = useKeptEntry("sale");
+  return open || kept ? <WalkInOrder shown={open} {...props} /> : null;
 }
 
-function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
+function WalkInOrder({ shown, onClose, triggerRef }: Omit<ModalProps, "open"> & { readonly shown: boolean }) {
   const router = useRouter();
   const [step, setStep] = useState(0);
   const [dateChoice, setDateChoice] =
@@ -128,6 +132,9 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
   const [error, setError] = useState("");
   const [verifySale, setVerifySale] = useState(false);
   const submitting = useRef(false);
+  // Une saisie, un identifiant : la renvoyer ne crée pas une seconde vente
+  const [clientRequestId] = useState(() => crypto.randomUUID());
+  const [sentAt, setSentAt] = useState(0);
   const [overbook, setOverbook] = useState(false);
   // Sans choix : la boutique de la zone, sinon Midoun
   const [picked, setPicked] = useState<{ place: string; shop: Shop }>();
@@ -192,8 +199,25 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
     }
   }
 
+  // « Reprendre la saisie », après vérification : elle redevient modifiable
+  const resume = useResumeSignal();
+  const [resumed, setResumed] = useState(resume);
+  if (resumed !== resume) {
+    setResumed(resume);
+    setVerifySale(false);
+    setError("");
+  }
+
   function close() {
-    if (!submitting.current) onClose();
+    if (submitting.current) return;
+    // Fermer une saisie reprise, c'est l'abandonner ; sans réponse, elle reste à retrouver
+    if (!verifySale) setPendingEntry(null);
+    onClose();
+  }
+
+  function check() {
+    onClose();
+    router.push("/orders");
   }
 
   function back() {
@@ -247,8 +271,11 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
     }
 
     submitting.current = true;
+    const sent = Date.now();
+    setSentAt(sent);
     try {
       const sale = await mutateAsync({
+        clientRequestId,
         customerName: order.customerName,
         customerPhone: order.customerPhone,
         customerEmail: order.customerEmail || undefined,
@@ -277,19 +304,20 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
           received > 0 ? paymentNotes.trim() || undefined : undefined,
       });
       toast.success(`Commande ${sale.orderNumber} créée`);
+      setPendingEntry(null);
       onClose();
       router.push(`/orders/${sale.id}`);
     } catch (err) {
-      const uncertain =
-        !(err instanceof ApiError) ||
-        err.statusCode === 0 ||
-        err.statusCode >= 500;
+      // Le même envoi est déjà enregistré avec un autre contenu : à vérifier, pas à refaire
+      const uncertain = isUncertain(err) || (err instanceof ApiError && err.statusCode === 409 && err.messages[0]?.includes("autre contenu"));
       setVerifySale(uncertain);
-      setError(
-        uncertain
-          ? "L’enregistrement n’a pas pu être confirmé. Vérifiez la liste des commandes avant de ressaisir cette vente."
-          : err.message,
-      );
+      if (uncertain) {
+        setPendingEntry({
+          kind: "sale", clientRequestId, sentAt: sent, name: order.customerName,
+          phone: order.customerPhone, total: total / 100, deposit: false,
+        });
+      }
+      setError(uncertain ? "" : (err as ApiError).message);
     } finally {
       submitting.current = false;
     }
@@ -297,7 +325,7 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
 
   return (
     <Dialog
-      open
+      open={shown}
       onOpenChange={(open) => {
         if (!open) close();
       }}
@@ -340,6 +368,15 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
           ref={formBody}
           className="min-h-0 overflow-y-auto overscroll-contain p-4 max-sm:flex-1 sm:px-6"
         >
+          {verifySale && (
+            <Notice tone="ochre" icon={WifiOff} role="alert" className="mb-3">
+              <p className="font-semibold">La réponse n’est pas arrivée</p>
+              <p>
+                La vente envoyée à {formatInstantHour(new Date(sentAt).toISOString())} est peut-être déjà enregistrée.
+                Vérifiez avant toute nouvelle saisie. Rien n’est effacé ici.
+              </p>
+            </Notice>
+          )}
           <div className="grid min-w-0 gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,16rem)]">
             <section className="min-w-0 space-y-3 rounded-xl border bg-card p-4">
               <h2
@@ -799,20 +836,23 @@ function WalkInOrder({ onClose, triggerRef }: Omit<ModalProps, "open">) {
           </div>
         </div>
         <footer className="flex shrink-0 flex-wrap justify-end gap-2 border-t bg-card px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6">
-          <Button
+          {verifySale && (
+            <Button type="button" className="min-h-11 flex-1 rounded-full" onClick={check}>
+              <Search aria-hidden className="size-4" /> Vérifier dans les commandes
+            </Button>
+          )}
+          {!verifySale && <Button
             type="button"
             variant="neutral"
             className="mr-auto min-h-11 rounded-full"
             disabled={isPending}
-            onClick={step === 0 || verifySale ? close : back}
+            onClick={step === 0 ? close : back}
           >
             <ChevronLeft aria-hidden className="size-4" />
-            {verifySale
-              ? "Revenir aux commandes"
-              : step === 0
+            {step === 0
                 ? "Annuler"
                 : "Retour"}
-          </Button>
+          </Button>}
           {!verifySale &&
             (step === 2 ? (
               <Button

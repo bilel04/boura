@@ -12,7 +12,7 @@ import type { OrderMessagesDto } from './dto/order-messages.dto';
 import { OrderRefund } from './entities/order-refund.entity';
 import { Order, OrderStatus } from './entities/order.entity';
 import {
-  awaitsPayment, MESSAGE_TITLES, MessageFacts, messageLines, MessageKind, missingPayTo,
+  awaitsPayment, MESSAGE_TITLES, MessageFacts, messageLines, MessageKind, missingPayTo, recipientText,
 } from './order-messages';
 import { orderMessageView } from './order-message-view';
 import { appointmentRef } from './order-notice';
@@ -102,6 +102,9 @@ export class OrderMessageJob implements JobHandler<JobType.ORDER_MESSAGE>, OnMod
     return {
       phone: order.customerPhone ?? '',
       customerName: order.customerName,
+      recipient: order.isGift && order.recipientPhone && !CLOSED.includes(order.status)
+        ? { name: order.recipientName ?? '', phone: order.recipientPhone, text: recipientText(order) }
+        : null,
       messages: kinds.map((kind) => {
         const blocked = kind === 'REMINDER' || (kind === 'RECEIVED' && awaitsPayment(order))
           ? missingPayTo(order, payTo)

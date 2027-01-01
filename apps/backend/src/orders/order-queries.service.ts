@@ -33,6 +33,7 @@ export class OrderQueriesService {
       search,
       deliveryDateFrom,
       deliveryDateTo,
+      clientRequestId,
       page = 1,
       limit = 10,
     } = dto;
@@ -77,6 +78,10 @@ export class OrderQueriesService {
 
     if (deliveryDateTo) {
       qb.andWhere('order.deliveryDate <= :deliveryDateTo', { deliveryDateTo });
+    }
+
+    if (clientRequestId) {
+      qb.andWhere('order.clientRequestId = :clientRequestId', { clientRequestId });
     }
 
     if (search?.trim()) {

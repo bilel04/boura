@@ -37,7 +37,8 @@ export function moneyNow(order: Order): { label: string; amount: number; detail:
     };
   }
   if (order.status === "DRAFT") {
-    const detail = paid > 0 ? `Encaissé ${formatPrice(paid)}` : "";
+    const left = Math.max(0, Math.round((order.finalAmount - paid) * 100)) / 100;
+    const detail = paid > 0 ? `Encaissé ${formatPrice(paid)} · reste ${formatPrice(left)}` : "";
     return { label: "Montant provisoire", amount: order.finalAmount, detail, due: false };
   }
   if (order.status === "CANCELLED") {

@@ -12,7 +12,7 @@ import { formatDate, formatPrice } from "@/lib/format";
 import { lastOrderListHref } from "@/lib/order-list";
 import { useOrder } from "@/queries/orders";
 import type { Order } from "@/types";
-import { Gift, Package, SearchX } from "lucide-react";
+import { Gift, Lock, Package, SearchX } from "lucide-react";
 import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
 import { CancelOrder } from "./CancelOrder";
@@ -90,7 +90,7 @@ export function OrderDetail({ orderId, initialMessage }: OrderDetailProps) {
         backHref={backHref}
       />
       {/* La carte argent longe toute la colonne ; sur mobile elle suit la carte « maintenant » */}
-      <main className="grid min-w-0 gap-3 bg-herbier-canvas px-4 pt-2 pb-6 sm:px-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:grid-rows-[repeat(5,auto)_1fr] lg:gap-x-4">
+      <main className="grid min-w-0 gap-3 bg-herbier-canvas px-4 pt-2 pb-6 sm:px-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:grid-rows-[repeat(8,auto)_1fr] lg:gap-x-4">
         <section
           aria-label="Suivi de commande"
           className="min-w-0 rounded-2xl border border-primary bg-card p-4 lg:col-start-1"
@@ -106,19 +106,37 @@ export function OrderDetail({ orderId, initialMessage }: OrderDetailProps) {
             <CancelOrder key={order.id} order={order} />
           </OrderStatusActions>
           {!mandate && <OrderTransfers order={order} />}
-          <CustomerMessage order={order} open={message} onOpen={() => setMessage("")} onClose={closeMessage} />
         </section>
 
-        <div className="min-w-0 self-start lg:col-start-2 lg:row-span-6 lg:row-start-1">
+        <div className="min-w-0 self-start lg:col-start-2 lg:row-span-9 lg:row-start-1">
           <OrderPaymentsPanel order={order} />
         </div>
+
+        <CustomerMessage order={order} open={message} onOpen={() => setMessage("")} onClose={closeMessage} />
+
+        {order.notes && (
+          <section aria-labelledby="internal-note" className="min-w-0 space-y-1 self-start rounded-2xl border border-dashed bg-card p-4 text-sm lg:col-start-1">
+            <h2 id="internal-note" className="flex items-center gap-2 font-heading text-lg text-mauve">
+              <Lock aria-hidden className="size-5" />
+              Note interne
+            </h2>
+            <p className="break-words whitespace-pre-wrap">{order.notes}</p>
+            <p className="text-muted-foreground">Visible par l’équipe. Jamais reprise dans un message.</p>
+          </section>
+        )}
+
+        {!closed && (
+          <section aria-label="Consigne pour l’atelier" className="min-w-0 self-start rounded-2xl border bg-card px-4 py-2 text-sm lg:col-start-1">
+            <WorkshopNote key={`${order.id}-${order.workshopNote ?? ""}`} order={order} />
+          </section>
+        )}
 
         {order.isGift && <GiftCard order={order} />}
 
         <section aria-label={recipientTitle(order)} className="min-w-0 self-start lg:col-start-1">
           <Fold title={recipientTitle(order)}
             summary={order.deliveryType === "MAGASIN" ? `Boutique de ${SHOP_LABELS[order.shop]}` : order.deliveryAddress || order.deliveryZone || ""}>
-            <Delivery order={order} closed={closed} />
+            <Delivery order={order} />
           </Fold>
         </section>
 
@@ -175,7 +193,7 @@ const recipientTitle = (order: Order) =>
 const partTitle = "text-xs font-semibold tracking-wide text-muted-foreground uppercase";
 
 /** Qui commande, puis où va la commande. La date et le créneau sont en haut de la fiche. */
-function Delivery({ order, closed }: { readonly order: Order; readonly closed: boolean }) {
+function Delivery({ order }: { readonly order: Order }) {
   const pickup = order.deliveryType === "MAGASIN";
   return (
     <div className="space-y-4 text-sm">
@@ -199,8 +217,6 @@ function Delivery({ order, closed }: { readonly order: Order; readonly closed: b
         )}
         {order.deliveryNotes && <p className="break-words text-muted-foreground">Note : {order.deliveryNotes}</p>}
       </div>
-      {order.notes && <p className="break-words text-muted-foreground">Note interne : {order.notes}</p>}
-      {!closed && <WorkshopNote key={`${order.id}-${order.workshopNote ?? ""}`} order={order} />}
     </div>
   );
 }

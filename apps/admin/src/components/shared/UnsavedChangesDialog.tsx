@@ -18,6 +18,13 @@ const COPY = {
     leave: "Abandonner les modifications",
     variant: "destructiveOutline",
   },
+  page: {
+    title: "Abandonner les modifications\u00a0?",
+    text: "Vos modifications n’ont pas encore été enregistrées. Si vous quittez cette page, elles seront perdues. L’acompte encaissé ne change pas.",
+    stay: "Continuer la saisie",
+    leave: "Abandonner les modifications",
+    variant: "destructiveOutline",
+  },
   // Création restée sans réponse : le bouquet existe peut-être
   uncertain: {
     title: "Quitter cette saisie\u00a0?",

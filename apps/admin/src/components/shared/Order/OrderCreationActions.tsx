@@ -2,7 +2,8 @@
 
 import { Button } from "@/components/ui/button";
 import { Plus } from "lucide-react";
-import { useRef, useState } from "react";
+import { setPendingEntry, usePendingEntry, useResumeSignal, useSaleSignal } from "@/lib/pending-entry";
+import { useEffect, useRef, useState } from "react";
 import { CreateDraftOrderModal } from "./CreateDraftOrderModal";
 import { CreateWalkInOrderModal } from "./CreateWalkInOrderModal";
 
@@ -11,6 +12,23 @@ export function OrderCreationActions() {
   const [walkInOpen, setWalkInOpen] = useState(false);
   const draftTrigger = useRef<HTMLButtonElement>(null);
   const walkInTrigger = useRef<HTMLButtonElement>(null);
+  const pending = usePendingEntry();
+  // « Reprendre la saisie » depuis la liste rouvre la fenêtre concernée
+  const resume = useResumeSignal();
+  const [resumed, setResumed] = useState(resume);
+  if (resumed !== resume) {
+    setResumed(resume);
+    if (pending?.kind === "sale") setWalkInOpen(true);
+    if (pending?.kind === "reservation") setDraftOpen(true);
+  }
+  const sale = useSaleSignal();
+  const [requested, setRequested] = useState(sale);
+  if (requested !== sale) {
+    setRequested(sale);
+    setWalkInOpen(true);
+  }
+  // La saisie gardée ne survit pas à l'écran : la carte non plus
+  useEffect(() => () => setPendingEntry(null), []);
 
   return (
     <>
