@@ -3,12 +3,14 @@
 import { FieldError } from "@/components/shared/FieldError";
 
 import { Header } from "@/components/shared/Header/Header";
+import { PasswordField } from "@/components/shared/PasswordField";
 import { EmptyState, ListError, ListSkeleton } from "@/components/shared/LoadState";
 import { Notice } from "@/components/shared/Notice";
 import { SHOP_LABELS, ShopSelect } from "@/components/shared/ShopSelect";
 import { Badge, type Tone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { ApiError } from "@/lib/api/axios";
 import { formatDayMonth, formatPrice, formatSeen, initialsOf, shopToday } from "@/lib/format";
 import { useCurrentUser, type CurrentUser } from "@/lib/session";
 import { teamService } from "@/services/team";
@@ -16,13 +18,13 @@ import { toursService } from "@/services/tours";
 import { ROLE_LABELS } from "@/lib/enums";
 import type { Role, Shop } from "@/types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Clock, Copy, X, type LucideIcon } from "lucide-react";
+import { Check, CircleDashed, CircleHelp, Clock, KeyRound, LoaderCircle, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { toast } from "sonner";
+import { CopyButton, field, Handover, type HandoverData } from "./Handover";
 
-const field = "min-h-11 w-full rounded-lg border border-input bg-card px-3 py-2";
 const teamKey = ["team"] as const;
 
 const dayLabel = (date: string) => date.split("-").reverse().join("/");
@@ -56,7 +58,18 @@ function StateBadge({ user }: { readonly user: CurrentUser }) {
 
 const roleOf = (user: CurrentUser) =>
   ROLE_LABELS[user.role] + (user.role === "FLEURISTE" ? ` · ${SHOP_LABELS[user.shop]}` : "");
-const lastSeen = (user: CurrentUser) => (user.lastLoginAt ? formatSeen(user.lastLoginAt) : "Jamais");
+const NeverSeen = () => <Badge tone="mauve" icon={CircleDashed} size="sm">Jamais connecté</Badge>;
+
+const EMAIL_TAKEN = "existe déjà";
+const OWN_PASSWORD_REFUSED = "Mot de passe incorrect";
+
+const normalized = (email: string) => email.trim().toLowerCase();
+
+/** Le compte d'une adresse, sur une liste relue à l'instant. */
+async function findByEmail(email: string) {
+  const users = await teamService.list();
+  return users.find((user) => normalized(user.email) === normalized(email));
+}
 
 /** Un mot de passe provisoire qui passe les règles de l'API, sans caractères ambigus. */
 function suggestPassword() {
@@ -70,15 +83,6 @@ function suggestPassword() {
     [chars[i], chars[j]] = [chars[j], chars[i]];
   }
   return chars.join("");
-}
-
-async function copyPassword(password: string) {
-  try {
-    await navigator.clipboard.writeText(password);
-    toast.success("Mot de passe copié");
-  } catch {
-    toast.error("Copie impossible : sélectionnez le mot de passe.");
-  }
 }
 
 /** Avertit, sans bloquer : un livreur peut avoir des arrêts à faire et de l'argent sur lui. */
@@ -119,9 +123,13 @@ function CutConfirmation({ account, pending, onCut, onKeep }: {
   );
 }
 
-function AccountDialog({ account, self, onClose }: {
+function AccountDialog({ account, self, recovering, opener, onOpenAccount, onClose }: {
   readonly account: CurrentUser | null;
   readonly self: boolean;
+  /** Ouvert pour donner un nouveau mot de passe : le champ est déjà là. */
+  readonly recovering: boolean;
+  readonly opener: RefObject<HTMLElement | null>;
+  readonly onOpenAccount: (user: CurrentUser, recovering?: boolean) => void;
   readonly onClose: () => void;
 }) {
   const queryClient = useQueryClient();
@@ -135,21 +143,46 @@ function AccountDialog({ account, self, onClose }: {
   const [endsOn, setEndsOn] = useState(ended ? "" : (account?.accessEndsOn ?? ""));
   const [password, setPassword] = useState("");
   const [ownPassword, setOwnPassword] = useState("");
-  // Compte créé sans e-mail : cette fenêtre est le dernier endroit où lire le mot de passe
-  const [unsent, setUnsent] = useState<{ email: string; password: string }>();
+  const [recover, setRecover] = useState(recovering);
+  // Cette fenêtre est alors le dernier endroit où lire le mot de passe
+  const [handover, setHandover] = useState<HandoverData>();
+  const [duplicate, setDuplicate] = useState<CurrentUser>();
+  // Adresse d'une création restée sans réponse : rien ne se recrée avant vérification
+  const [unverified, setUnverified] = useState<string>();
+  const [verification, setVerification] = useState<"running" | "absent" | "failed">();
   const [cutting, setCutting] = useState(false);
   const cutButton = useRef<HTMLButtonElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
+  const emailInput = useRef<HTMLInputElement>(null);
+  const newPasswordInput = useRef<HTMLInputElement>(null);
+  const ownPasswordInput = useRef<HTMLInputElement>(null);
+  const recoverButton = useRef<HTMLButtonElement>(null);
+  const locked = useRef(false);
   const state = account && access(account);
   // Donner ou reprendre un accès admin redemande le mot de passe de qui agit
   const confirms = !self && role === "ADMIN" && (!account || account.role !== "ADMIN" || !!password);
+  const changed = !!account && (name.trim() !== account.name || email.trim() !== account.email || role !== account.role
+    || (role === "FLEURISTE" && shop !== account.shop)
+    || (role !== "ADMIN" && endsOn !== (account.accessEndsOn ?? "")));
+
   function keep() {
     flushSync(() => setCutting(false));
     cutButton.current?.focus();
   }
+  function giveNewPassword() {
+    flushSync(() => setRecover(true));
+    newPasswordInput.current?.focus();
+  }
+  function keepPassword() {
+    flushSync(() => { setRecover(false); setPassword(""); });
+    save.reset();
+    recoverButton.current?.focus();
+  }
+
   const save = useMutation({
     mutationFn: async (change: { isActive?: boolean }) => {
       // Couper n’envoie que la coupure : la saisie en cours, masquée, ne part pas avec
-      if (account && change.isActive === false) return teamService.update(account.id, { isActive: false });
+      if (account && change.isActive === false) return teamService.update(account.id, { isActive: false }).then(() => undefined);
       const dto = {
         name: name.trim(), email: email.trim(), role,
         ...(role === "FLEURISTE" ? { shop } : {}),
@@ -158,145 +191,284 @@ function AccountDialog({ account, self, onClose }: {
         ...(confirms ? { currentPassword: ownPassword } : {}),
         ...change,
       };
-      if (account) return teamService.update(account.id, dto);
-      const { accessEmailSent } = await teamService.create({ isActive: true, ...dto, password });
-      // Une API antérieure ne dit rien : seul un échec annoncé retient la fenêtre.
       // Les valeurs envoyées, et non la saisie, qui a pu changer pendant l’attente
-      return accessEmailSent === false ? { unsent: { email: dto.email, password } } : undefined;
+      const sent = { name: dto.name, email: dto.email, password };
+      if (account) {
+        await teamService.update(account.id, dto);
+        return password ? { ...sent, kind: "replaced" as const } : undefined;
+      }
+      const { accessEmailSent } = await teamService.create({ isActive: true, ...dto, password });
+      // Une API antérieure ne dit rien : seul un échec annoncé retient la fenêtre
+      return accessEmailSent === false ? { ...sent, kind: "created" as const } : undefined;
     },
     onSuccess: (result, change) => {
       void queryClient.invalidateQueries({ queryKey: teamKey });
-      if (result && "unsent" in result) return setUnsent(result.unsent);
+      if (result) return setHandover(result);
       toast.success(change.isActive === false ? "Accès coupé" : account ? "Compte enregistré" : "Compte créé");
       onClose();
     },
+    onError: async (error) => {
+      const status = error instanceof ApiError ? error.statusCode : 0;
+      const sentEmail = email;
+      if (!account && (status === 0 || status >= 500)) return setUnverified(sentEmail);
+      if (status === 400 && error.message === OWN_PASSWORD_REFUSED) return ownPasswordInput.current?.focus();
+      if (status !== 409 || !error.message.includes(EMAIL_TAKEN)) return;
+      const other = await findByEmail(sentEmail).catch(() => undefined);
+      void queryClient.invalidateQueries({ queryKey: teamKey });
+      if (!other || other.id === account?.id) return;
+      flushSync(() => setDuplicate(other));
+      emailInput.current?.focus();
+    },
+    onSettled: () => { locked.current = false; },
   });
+
+  function send(change: { isActive?: boolean }) {
+    if (locked.current) return;
+    locked.current = true;
+    setDuplicate(undefined);
+    setVerification(undefined);
+    save.mutate(change);
+  }
 
   function submit(event: FormEvent) {
     event.preventDefault();
+    if (unverified) return;
     // Rétablir : un compte coupé ou terminé redevient ouvert à l'enregistrement
-    save.mutate(state && !state.open ? { isActive: true } : {});
+    send(state && !state.open ? { isActive: true } : {});
   }
 
+  async function verify() {
+    if (!unverified || verification === "running") return;
+    setVerification("running");
+    try {
+      const found = await findByEmail(unverified);
+      void queryClient.invalidateQueries({ queryKey: teamKey });
+      if (found) return onOpenAccount(found, true);
+      setUnverified(undefined);
+      setVerification("absent");
+      save.reset();
+    } catch {
+      setVerification("failed");
+    }
+  }
+
+  // La dernière étape se lit depuis son titre ; la coupure garde son focus sur « Annuler »
+  useEffect(() => {
+    if (handover) title.current?.focus();
+  }, [handover]);
+
+  const status = save.error instanceof ApiError ? save.error.statusCode : save.isError ? 0 : undefined;
+  const silent = status === 0 || (status !== undefined && status >= 500);
+  const ownRefused = status === 400 && save.error?.message === OWN_PASSWORD_REFUSED;
+  const failure = !save.isError || duplicate || ownRefused || (!account && silent) ? null
+    : status === 429 ? "Trop d’essais. Rien n’a été enregistré. Réessayez dans 15 minutes."
+    : account && silent && password
+      ? "Nous ne savons pas si le mot de passe est remplacé. Enregistrez à nouveau : le même mot de passe sera posé."
+      : save.error.message;
+  const heading = handover
+    ? handover.kind === "created" ? "Transmettez l’accès" : "Transmettez le mot de passe"
+    : cutting ? `Couper l’accès de ${account!.name} ?` : account ? account.name : "Nouveau compte";
+  const pending = save.isPending;
+
+  const passwordBlock = (
+    <>
+      <label className="grid gap-1.5">
+        {account ? "Nouveau mot de passe provisoire" : "Mot de passe provisoire"}
+        <input ref={newPasswordInput} className={field} required minLength={12} value={password} autoComplete="off"
+          readOnly={pending} onChange={(event) => setPassword(event.target.value)} />
+        <span className="font-normal text-muted-foreground">
+          12 caractères, avec majuscule, minuscule, chiffre et caractère spécial.{account ? "" : " Sans & < > \". Il sera envoyé par e-mail à la personne."}
+        </span>
+      </label>
+      <div className="grid grid-cols-2 items-start gap-2">
+        <Button type="button" variant="outline" onClick={() => setPassword(suggestPassword())}>Proposer</Button>
+        <CopyButton password={password} className="w-full" />
+      </div>
+    </>
+  );
+
   return (
-    <Dialog open onOpenChange={(open) => { if (!open && !save.isPending && !unsent) onClose(); }}>
-      <DialogContent showCloseButton={false} className="max-h-[92dvh] overflow-y-auto bg-herbier-canvas p-5 sm:max-w-[480px]">
-        <DialogTitle className="font-heading text-xl text-primary">
-          {cutting ? `Couper l’accès de ${account!.name} ?` : account ? account.name : unsent ? "Compte créé" : "Nouveau compte"}
-        </DialogTitle>
-        <DialogDescription>
-          {cutting
-            ? "La session se ferme aussitôt. Le compte et son historique restent."
-            : state ? state.label : "La personne devra changer le mot de passe à sa première connexion."}
-        </DialogDescription>
+    <Dialog open onOpenChange={(open) => { if (!open && !pending && !handover) onClose(); }}>
+      <DialogContent
+        showCloseButton={false}
+        restoreFocusTo={opener}
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          (recovering ? newPasswordInput.current : title.current)?.focus();
+        }}
+        className="flex max-h-[92dvh] flex-col gap-0 overflow-hidden bg-herbier-canvas p-0 sm:max-w-[480px]"
+      >
+        <div className="grid gap-2 px-5 pt-5 pb-3">
+          <DialogTitle ref={title} tabIndex={-1} className="font-heading text-xl text-primary outline-none">
+            {heading}
+          </DialogTitle>
+          <DialogDescription className={handover ? "sr-only" : undefined}>
+            {handover ? "Le mot de passe à donner à la personne."
+              : cutting ? "La session se ferme aussitôt. Le compte et son historique restent."
+              : state ? `${state.label}${account.lastLoginAt ? "" : " · Jamais connecté"}`
+              : "La personne devra changer le mot de passe à sa première connexion."}
+          </DialogDescription>
+        </div>
         {cutting && (
-          <>
-            <CutConfirmation account={account!} pending={save.isPending}
-              onCut={() => save.mutate({ isActive: false })} onKeep={keep} />
+          <div className="grid gap-2 overflow-y-auto px-5 pb-5">
+            <CutConfirmation account={account!} pending={pending}
+              onCut={() => send({ isActive: false })} onKeep={keep} />
             {save.isError && <Notice tone="red">{save.error.message}</Notice>}
-          </>
-        )}
-        {unsent && (
-          <div className="grid gap-3 text-sm">
-            <Notice tone="red">
-              L’envoi de l’e-mail d’accès à {unsent.email} n’a pas abouti. Donnez ce mot de passe de vive voix : il ne sera plus affiché.
-            </Notice>
-            <label className="grid gap-1.5 font-medium">
-              Mot de passe provisoire
-              <input className={field} readOnly value={unsent.password} />
-            </label>
-            <div className="grid grid-cols-2 gap-2">
-              <Button type="button" variant="outline" onClick={() => void copyPassword(unsent.password)}>
-                <Copy aria-hidden />
-                Copier
-              </Button>
-              <Button type="button" onClick={onClose}>Fermer</Button>
-            </div>
           </div>
         )}
+        {handover && (
+          <>
+            <div className="min-h-0 overflow-y-auto px-5 pb-4">
+              <Handover data={handover} />
+            </div>
+            <div className="flex justify-end border-t px-5 py-3">
+              <Button type="button" className="min-h-11 rounded-full" onClick={onClose}>Fermer</Button>
+            </div>
+          </>
+        )}
         {/* Masqué et non retiré : la saisie en cours reste */}
-        <form onSubmit={submit} className={cutting || unsent ? "hidden" : "grid gap-3 text-sm font-medium"}>
-          <label className="grid gap-1.5">
-            Nom
-            <input className={field} required minLength={2} value={name} onChange={(event) => setName(event.target.value)} />
-          </label>
-          <label className="grid gap-1.5">
-            E-mail de connexion
-            <input type="email" className={field} required value={email} onChange={(event) => setEmail(event.target.value)} />
-          </label>
-          <fieldset className="grid gap-1.5">
-            <legend className="mb-1.5">Rôle</legend>
-            {(Object.keys(ROLE_HELP) as Role[]).map((value) => (
-              <label key={value} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border bg-card p-3 has-checked:border-primary has-checked:bg-rose-soft has-disabled:cursor-default">
-                <input type="radio" name="role" className="size-5 shrink-0 accent-primary" value={value}
-                  aria-label={ROLE_LABELS[value]} aria-describedby={`role-${value}`}
-                  checked={role === value} disabled={self} onChange={() => setRole(value)} />
-                <span>
-                  <span className="block font-semibold">{ROLE_LABELS[value]}</span>
-                  <span id={`role-${value}`} className="block font-normal text-muted-foreground">{ROLE_HELP[value]}</span>
-                </span>
-              </label>
-            ))}
-          </fieldset>
-          {role === "FLEURISTE" && <ShopSelect label="Atelier" value={shop} onChange={setShop} />}
-          {role !== "ADMIN" && (
+        <form onSubmit={submit} className={cutting || handover ? "hidden" : "flex min-h-0 flex-col text-sm font-medium"}>
+          <div className="grid min-h-0 gap-3 overflow-y-auto px-5 pb-4">
+            {account && !self && (
+              <div className="grid gap-3 rounded-xl border bg-card p-4">
+                {recover ? (
+                  <>
+                    {passwordBlock}
+                    <ul className="list-disc space-y-1 pl-5 font-normal">
+                      <li>Aucun e-mail n’est envoyé : donnez-le de vive voix.</li>
+                      <li>L’ancien mot de passe ne marchera plus.</li>
+                      <li>Ses sessions ouvertes se fermeront.</li>
+                    </ul>
+                    <button type="button" className="min-h-11 justify-self-start font-semibold text-primary underline" onClick={keepPassword}>
+                      Garder le mot de passe actuel
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <div>
+                      <p className="font-semibold">La personne ne peut pas se connecter ?</p>
+                      <p className="font-normal text-muted-foreground">Donnez-lui un nouveau mot de passe provisoire. Le compte reste le même.</p>
+                    </div>
+                    <Button ref={recoverButton} type="button" variant="outline" className="justify-self-start" onClick={giveNewPassword}>
+                      <KeyRound aria-hidden />
+                      Donner un nouveau mot de passe
+                    </Button>
+                  </>
+                )}
+              </div>
+            )}
+            <label className="grid gap-1.5">
+              Nom
+              <input className={field} required minLength={2} value={name} readOnly={pending} onChange={(event) => setName(event.target.value)} />
+            </label>
+            <label className="grid gap-1.5">
+              E-mail de connexion
+              <input ref={emailInput} type="email" className={`${field} aria-invalid:border-destructive`} required value={email} readOnly={pending}
+                aria-invalid={duplicate ? true : undefined} aria-describedby={duplicate ? "email-taken" : undefined}
+                onChange={(event) => { setEmail(event.target.value); setDuplicate(undefined); }} />
+            </label>
+            {duplicate && (
+              <Notice tone="ochre" role="alert">
+                <div id="email-taken">
+                  <span className="block font-semibold">Cette adresse a déjà un compte</span>
+                  <span className="block font-normal">
+                    {duplicate.name} · {ROLE_LABELS[duplicate.role]} · {duplicate.lastLoginAt ? "déjà connecté" : "jamais connecté"}.{" "}
+                    {account ? "Rien n’a été enregistré." : "Aucun second compte n’a été créé."}
+                  </span>
+                </div>
+                {!account && (
+                  <Button type="button" variant="outline" className="mt-2" onClick={() => onOpenAccount(duplicate)}>
+                    Ouvrir ce compte
+                  </Button>
+                )}
+              </Notice>
+            )}
+            <fieldset className="grid gap-1.5">
+              <legend className="mb-1.5">Rôle</legend>
+              {(Object.keys(ROLE_HELP) as Role[]).map((value) => (
+                <label key={value} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border bg-card p-3 has-checked:border-primary has-checked:bg-rose-soft has-disabled:cursor-default">
+                  <input type="radio" name="role" className="size-5 shrink-0 accent-primary" value={value}
+                    aria-label={ROLE_LABELS[value]} aria-describedby={`role-${value}`}
+                    checked={role === value} disabled={self} onChange={() => setRole(value)} />
+                  <span>
+                    <span className="block font-semibold">{ROLE_LABELS[value]}</span>
+                    <span id={`role-${value}`} className="block font-normal text-muted-foreground">{ROLE_HELP[value]}</span>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+            {role === "FLEURISTE" && <ShopSelect label="Atelier" value={shop} onChange={setShop} />}
+            {role !== "ADMIN" && (
               <label className="grid gap-1.5">
                 {ended ? "Nouvelle date de fin (facultative)" : "Accès jusqu’au (facultatif)"}
-                <input type="date" className={field} min={today} value={endsOn} onChange={(event) => setEndsOn(event.target.value)} />
+                <input type="date" className={field} min={today} value={endsOn} readOnly={pending} onChange={(event) => setEndsOn(event.target.value)} />
                 <span className="font-normal text-muted-foreground">Inclus. Vide : sans limite.</span>
               </label>
-          )}
-          {self ? (
-            <Link href="/change-password" className="flex min-h-11 items-center text-primary underline">
-              Changer mon mot de passe
-            </Link>
-          ) : (
-            <>
-            <label className="grid gap-1.5">
-              {account ? "Nouveau mot de passe provisoire (facultatif)" : "Mot de passe provisoire"}
-              <input className={field} required={!account} minLength={12} value={password} autoComplete="off"
-                onChange={(event) => setPassword(event.target.value)} />
-              <span className="font-normal text-muted-foreground">
-                12 caractères, avec majuscule, minuscule, chiffre et caractère spécial. {account
-                  ? "Donnez-le de vive voix."
-                  : "Sans & < > \". Il sera envoyé par e-mail à la personne."}
-              </span>
-            </label>
-            <div className="grid grid-cols-2 gap-2">
-              <Button type="button" variant="outline" onClick={() => setPassword(suggestPassword())}>Proposer</Button>
-              <Button type="button" variant="outline" disabled={!password} onClick={() => void copyPassword(password)}>
-                <Copy aria-hidden />
-                Copier
-              </Button>
+            )}
+            {self && (
+              <Link href="/change-password" className="flex min-h-11 items-center text-primary underline">
+                Changer mon mot de passe
+              </Link>
+            )}
+            {!account && passwordBlock}
+            {confirms && (
+              <div className="rounded-xl bg-rose-soft p-4">
+                <PasswordField
+                  id="own-password"
+                  label="Votre mot de passe"
+                  autoComplete="current-password"
+                  ref={ownPasswordInput}
+                  required
+                  value={ownPassword}
+                  readOnly={pending}
+                  onChange={(event) => setOwnPassword(event.target.value)}
+                  hint="Le vôtre, pas celui de la personne. Demandé pour un accès administrateur."
+                  error={ownRefused ? "Mot de passe incorrect. C’est le vôtre, pas celui de la personne." : undefined}
+                />
+              </div>
+            )}
+            {self && <p className="font-normal text-muted-foreground">Vous ne pouvez pas changer votre rôle ni couper votre propre accès.</p>}
+            {failure && <FieldError>{failure}</FieldError>}
+            {verification === "absent" && (
+              <p role="status" className="font-normal">Aucun compte avec cette adresse : vous pouvez le créer.</p>
+            )}
+            {account && !self && state?.open && (
+              <div className="border-t pt-3">
+                <Button ref={cutButton} type="button" variant="destructiveOutline" onClick={() => { save.reset(); setCutting(true); }}>
+                  Couper l’accès
+                </Button>
+              </div>
+            )}
+          </div>
+          {unverified && (
+            <div className="px-5 pb-3">
+              <Notice tone="ochre" icon={CircleHelp} role="alert">
+                <span className="block font-semibold">Nous ne savons pas si le compte est créé.</span>
+                <span className="block font-normal">
+                  {verification === "failed"
+                    ? "Toujours pas de réponse. Vérifiez à nouveau dans un instant."
+                    : "La réponse n’est pas arrivée. Ne recréez rien avant d’avoir vérifié."}
+                </span>
+                <Button type="button" variant="outline" className="mt-2" aria-disabled={verification === "running"} onClick={() => void verify()}>
+                  {verification === "running" ? "Vérification…" : "Vérifier dans la liste"}
+                </Button>
+              </Notice>
             </div>
-            </>
           )}
-          {confirms && (
-            <label className="grid gap-1.5">
-              Votre mot de passe
-              <input type="password" className={field} required autoComplete="current-password" value={ownPassword}
-                onChange={(event) => setOwnPassword(event.target.value)} />
-              <span className="font-normal text-muted-foreground">Demandé pour un accès administrateur.</span>
-            </label>
-          )}
-          {self && <p className="font-normal text-muted-foreground">Vous ne pouvez pas changer votre rôle ni couper votre propre accès.</p>}
-          {save.isError && <FieldError>{save.error.message}</FieldError>}
-          <div className="flex flex-wrap justify-end gap-2">
-            <Button type="button" variant="neutral" className="min-h-11 rounded-full" disabled={save.isPending} onClick={onClose}>
+          <div className="flex flex-wrap justify-end gap-2 border-t px-5 py-3">
+            <Button type="button" variant="neutral" className="min-h-11 rounded-full aria-disabled:cursor-default aria-disabled:opacity-60"
+              aria-disabled={pending} onClick={() => { if (!locked.current) onClose(); }}>
               Annuler
             </Button>
-            <Button type="submit" className="min-h-11 rounded-full" disabled={save.isPending}>
-              {!account ? "Créer le compte" : state && !state.open ? "Rétablir l’accès" : "Enregistrer"}
+            <Button type="submit" className="min-h-11 rounded-full aria-disabled:cursor-default aria-disabled:opacity-60"
+              aria-disabled={pending || !!unverified}>
+              {pending && <LoaderCircle aria-hidden className="size-4 motion-safe:animate-spin" />}
+              {!account ? "Créer le compte"
+                : state && !state.open ? "Rétablir l’accès"
+                : password && !changed ? "Remplacer le mot de passe" : "Enregistrer"}
             </Button>
           </div>
         </form>
-        {account && !self && state?.open && !cutting && (
-          <div className="border-t pt-3">
-            <Button ref={cutButton} type="button" variant="destructiveOutline" onClick={() => { save.reset(); setCutting(true); }}>
-              Couper l’accès
-            </Button>
-          </div>
-        )}
       </DialogContent>
     </Dialog>
   );
@@ -305,14 +477,20 @@ function AccountDialog({ account, self, onClose }: {
 export function TeamPanel() {
   const { data: me } = useCurrentUser();
   const users = useQuery({ queryKey: teamKey, queryFn: teamService.list });
-  // `null` : nouveau compte ; rien : aucune fenêtre
-  const [edited, setEdited] = useState<CurrentUser | null>();
+  // `account: null` : nouveau compte ; rien : aucune fenêtre
+  const [edited, setEdited] = useState<{ account: CurrentUser | null; recovering?: boolean }>();
+  const opener = useRef<HTMLElement | null>(null);
+  // Le focus revient au bouton d'origine, même après « Ouvrir ce compte »
+  function openFrom(button: HTMLElement, account: CurrentUser | null) {
+    opener.current = button;
+    setEdited({ account });
+  }
   // Coupés et terminés en bas de liste
   const sorted = [...(users.data ?? [])].sort((a, b) => Number(access(b).open) - Number(access(a).open));
 
   const nameOf = (user: CurrentUser) => user.name + (user.id === me?.id ? " (vous)" : "");
   const openAccount = (user: CurrentUser) => (
-    <Button type="button" variant="outline" aria-label={`Ouvrir le compte de ${user.name}`} onClick={() => setEdited(user)}>
+    <Button type="button" variant="outline" aria-label={`Ouvrir le compte de ${user.name}`} onClick={(event) => openFrom(event.currentTarget, user)}>
       Ouvrir
     </Button>
   );
@@ -323,7 +501,7 @@ export function TeamPanel() {
       <main className="space-y-4 p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-muted-foreground">Qui peut se connecter, et à quoi</p>
-          <Button type="button" className="min-h-11 rounded-full" onClick={() => setEdited(null)}>Créer un compte</Button>
+          <Button type="button" className="min-h-11 rounded-full" onClick={(event) => openFrom(event.currentTarget, null)}>Créer un compte</Button>
         </div>
         {users.isPending && <ListSkeleton label="Chargement de l’équipe" />}
         {users.isError && <ListError title="Impossible de charger l’équipe" onRetry={() => void users.refetch()} />}
@@ -340,8 +518,11 @@ export function TeamPanel() {
                     <div className="min-w-0 space-y-1 text-sm">
                       <p className="break-words font-semibold">{nameOf(user)}</p>
                       <p className="text-muted-foreground">{roleOf(user)} · {access(user).until}</p>
-                      <p className="text-muted-foreground">Dernière connexion : {lastSeen(user)}</p>
-                      <StateBadge user={user} />
+                      {user.lastLoginAt && <p className="text-muted-foreground">Dernière connexion : {formatSeen(user.lastLoginAt)}</p>}
+                      <div className="flex flex-wrap gap-2">
+                        {!user.lastLoginAt && <NeverSeen />}
+                        <StateBadge user={user} />
+                      </div>
                     </div>
                   </div>
                   {openAccount(user)}
@@ -364,7 +545,7 @@ export function TeamPanel() {
                       <td className="py-2 pr-3 font-semibold break-words">{nameOf(user)}</td>
                       <td className="pr-3">{roleOf(user)}</td>
                       <td className="pr-3">{access(user).until}</td>
-                      <td className="pr-3">{lastSeen(user)}</td>
+                      <td className="pr-3">{user.lastLoginAt ? formatSeen(user.lastLoginAt) : <NeverSeen />}</td>
                       <td className="pr-3"><StateBadge user={user} /></td>
                       <td className="py-2 text-right">{openAccount(user)}</td>
                     </tr>
@@ -375,8 +556,16 @@ export function TeamPanel() {
           </>
         )}
       </main>
-      {edited !== undefined && (
-        <AccountDialog key={edited?.id ?? "new"} account={edited} self={edited?.id === me?.id} onClose={() => setEdited(undefined)} />
+      {edited && (
+        <AccountDialog
+          key={edited.account?.id ?? "new"}
+          account={edited.account}
+          self={!!edited.account && edited.account.id === me?.id}
+          recovering={!!edited.recovering && edited.account?.id !== me?.id}
+          opener={opener}
+          onOpenAccount={(account, recovering) => setEdited({ account, recovering })}
+          onClose={() => setEdited(undefined)}
+        />
       )}
     </>
   );

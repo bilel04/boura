@@ -10,17 +10,18 @@ const TONES: Record<"ochre" | "red" | "teal", { className: string; icon: LucideI
 };
 
 /** Encadré d'information : ocre pour avertir, rouge pour une erreur, sarcelle quand tout va bien. */
-export function Notice({ tone, icon, action, className, children }: {
+export function Notice({ tone, icon, action, role, className, children }: {
   readonly tone: keyof typeof TONES;
   readonly icon?: LucideIcon;
   readonly action?: ReactNode;
+  readonly role?: "alert" | "status";
   readonly className?: string;
   readonly children: ReactNode;
 }) {
   const Icon = icon ?? TONES[tone].icon;
   return (
     <div
-      role={tone === "red" ? "alert" : "status"}
+      role={role ?? (tone === "red" ? "alert" : "status")}
       className={cn("flex items-start gap-3 rounded-xl p-3 text-sm font-medium", TONES[tone].className, className)}
     >
       <Icon aria-hidden className="mt-0.5 size-4 shrink-0" />

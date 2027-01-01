@@ -2,9 +2,11 @@
 
 import { LoadErrorScreen } from "@/components/shared/LoadError/LoadErrorScreen";
 import { useLoadFailure } from "@/components/shared/LoadError/useLoadFailure";
+import { LOGO } from "@/components/shared/LoadError/logo";
 import { type CurrentUser, useCurrentUser } from "@/lib/session";
 import { homeFor } from "@/lib/home";
 import { LoaderCircle } from "lucide-react";
+import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 
@@ -14,9 +16,11 @@ function redirectFor(user: CurrentUser | null, pathname: string): string | null 
   const onChangePassword = pathname.startsWith("/change-password");
   if (!user) return onLogin ? null : "/login";
   if (user.mustChangePassword) return onChangePassword ? null : "/change-password";
-  if (onLogin || onChangePassword) return homeFor(user.role);
-  // L'API refuse tout le reste à une fleuriste et à un livreur : autant ne pas y aller
   const home = homeFor(user.role);
+  if (onLogin || pathname === "/") return home;
+  // Un changement volontaire reste ouvert à tout compte connecté
+  if (onChangePassword) return null;
+  // L'API refuse tout le reste à une fleuriste et à un livreur : autant ne pas y aller
   return user.role === "ADMIN" || pathname === home ? null : home;
 }
 
@@ -43,9 +47,12 @@ export function SessionGate({ children }: { readonly children: React.ReactNode }
   if (isPending || target) {
     return (
       <main className="grid min-h-screen w-full place-items-center">
-        <div role="status">
-          <LoaderCircle aria-hidden className="size-6 text-primary motion-safe:animate-spin" />
-          <span className="sr-only">Chargement…</span>
+        <div className="grid justify-items-center gap-6 px-4">
+          <Image src={LOGO.src} width={LOGO.width} height={LOGO.height} alt="Boura by Cha" unoptimized className="h-14 w-auto" />
+          <div role="status" className="flex items-center gap-3 text-sm text-muted-foreground">
+            <LoaderCircle aria-hidden className="size-5 text-primary motion-safe:animate-spin" />
+            Ouverture de votre espace…
+          </div>
         </div>
       </main>
     );
