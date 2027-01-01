@@ -1878,6 +1878,13 @@ try {
   expect(passwordWrites).toBe(2);
   await authPage.close();
 
+  // L'accueil et la page introuvable gardent leur repère principal, connecté
+  for (const [path, title] of [["/", "Boura Admin"], ["/page-inconnue", "Page introuvable"]]) {
+    await page.goto(origin + path);
+    await expect(page.locator("main").getByRole("heading", { name: title })).toBeVisible();
+    await expect(page.locator("main")).toHaveCount(1);
+  }
+
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(origin + "/dashboard");
   const bell = page.getByRole("button", { name: /^Notifications/ });
@@ -2919,7 +2926,8 @@ try {
   {
     const phoneless = await openPage({ viewport: { width: 390, height: 844 } });
     const noEmail = { ...order, customerEmail: "", customerPhone: "+21620000111", statusHistory: [] };
-    const link = "https://boura.tn/order-confirmation/BR-TEST-1284#token=t";
+    // Un jeton réel : 64 caractères sans coupure possible
+    const link = `https://boura.tn/order-confirmation/BR-TEST-1284#token=${"a1b2c3d4".repeat(8)}`;
     await phoneless.route("**/fixture-api/**", route => {
       const { pathname } = new URL(route.request().url());
       if (pathname.endsWith("/admin/orders/pilot/messages")) {
@@ -2947,6 +2955,25 @@ try {
     const href = await dialog.getByRole("link", { name: "Ouvrir WhatsApp" }).getAttribute("href");
     expect(href).toBe(`https://wa.me/21620000111?text=${encodeURIComponent(`Votre commande est confirmée.\nSuivi : ${link}`)}`);
     await capture(phoneless, "c8-whatsapp.png");
+    for (const [width, height] of [[320, 640], [1440, 900], [390, 844]]) {
+      await phoneless.setViewportSize({ width, height });
+      expect([width, await dialog.evaluate(element => element.scrollWidth - element.clientWidth)]).toEqual([width, 0]);
+      for (const control of [dialog.getByRole("link", { name: "Ouvrir WhatsApp" }), dialog.getByRole("button", { name: "Copier le texte" })]) {
+        await control.focus();
+        await expect(control).toBeFocused();
+        await expectWithinViewport(control);
+      }
+      // Rien n'est tronqué : le texte entier est à l'écran
+      await expect(dialog.getByLabel("Texte du message")).toHaveText(`Votre commande est confirmée.\nSuivi : ${link}`, { useInnerText: true });
+      await capture(phoneless, `c8-whatsapp-${width}.png`);
+    }
+    await phoneless.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin });
+    await dialog.getByRole("button", { name: "Copier le texte" }).click();
+    expect(await phoneless.evaluate(() => navigator.clipboard.readText())).toBe(`Votre commande est confirmée.\nSuivi : ${link}`);
+    await dialog.getByRole("button", { name: "Fermer" }).click();
+    await expect(phoneless.getByRole("main")).toHaveCount(1);
+    await expect(phoneless.locator("main main")).toHaveCount(0);
+    await phoneless.getByRole("button", { name: "Prévenir sur WhatsApp" }).click();
     await dialog.getByRole("button", { name: "Rappel de paiement" }).click();
     await expect(dialog.getByRole("alert")).toContainText("Il manque le RIB");
     await expect(dialog.getByRole("link", { name: "Ouvrir WhatsApp" })).toHaveCount(0);

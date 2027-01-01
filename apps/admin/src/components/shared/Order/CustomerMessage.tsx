@@ -70,7 +70,7 @@ function MessageDialog({ order, preferred, onClose }: {
 
   return (
     <Dialog open onOpenChange={(next) => { if (!next) onClose(); }}>
-      <DialogContent showCloseButton={false} className="max-h-[92dvh] overflow-y-auto bg-herbier-canvas p-5 sm:max-w-[480px]">
+      <DialogContent showCloseButton={false} className="max-h-[92dvh] grid-cols-[minmax(0,1fr)] overflow-y-auto bg-herbier-canvas p-5 sm:max-w-[480px]">
         <DialogTitle className="font-heading text-xl text-primary">Message WhatsApp</DialogTitle>
         <DialogDescription>À {order.customerName} · {order.customerPhone}</DialogDescription>
         {query.isPending && <p role="status">Préparation du message…</p>}
@@ -100,7 +100,7 @@ function MessageDialog({ order, preferred, onClose }: {
         )}
         {message && !message.blocked && (
           <>
-            <p aria-label="Texte du message" className="whitespace-pre-wrap break-words rounded-xl bg-teal-soft p-3 text-sm">
+            <p aria-label="Texte du message" className="min-w-0 whitespace-pre-wrap wrap-anywhere rounded-xl bg-teal-soft p-3 text-sm">
               {message.text}
             </p>
             <p className="text-sm text-muted-foreground">L’envoi reste à faire dans WhatsApp.</p>

@@ -16,7 +16,7 @@ export default function SettingsPage() {
   return (
     <>
       <Header title="Réglages" />
-      <div className="min-w-0 bg-herbier-canvas p-4 sm:p-6">
+      <main className="min-w-0 bg-herbier-canvas p-4 sm:p-6">
         <section className="mx-auto max-w-lg space-y-4 rounded-xl border bg-card p-6 text-center">
           <LockKeyhole aria-hidden className="mx-auto size-6 text-primary" />
           <h2 className="font-heading text-2xl text-primary">Accès réservé</h2>
@@ -25,7 +25,7 @@ export default function SettingsPage() {
             <Link href="/dashboard">Retour au tableau de bord</Link>
           </Button>
         </section>
-      </div>
+      </main>
     </>
   );
 }

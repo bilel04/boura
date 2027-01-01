@@ -65,7 +65,7 @@ export function OpeningBar({ shop, computedAt }: OpeningBarData) {
         {highlight && (
           <p
             className={cn(
-              "font-heading text-gold-light",
+              "font-heading text-gold-pale",
               !full && "text-lg",
               full && counter && "text-7xl leading-none lg:text-8xl",
               full && !counter && "max-w-60 text-4xl leading-tight sm:max-w-none lg:text-5xl",

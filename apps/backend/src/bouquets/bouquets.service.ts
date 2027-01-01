@@ -17,6 +17,7 @@ import { Bouquet, BouquetStatus } from './entities/bouquet.entity';
 import { uniqueBouquetSlug } from './unique-slug';
 import { BOUQUET_CHECKS, BouquetCheck, checkSql, NOT_RETIRED_SQL } from './quality';
 import {
+  budgetPriceSql,
   effectivePriceSql,
   parsePriceRanges,
   PriceRange,
@@ -37,6 +38,7 @@ import {
 } from './popularity';
 
 const EFFECTIVE_PRICE_ALIAS = 'effective_price';
+const SORT_PRICE_ALIAS = 'sort_price';
 const POPULARITY_ALIAS = 'popularity';
 
 export const BOUQUET_SORT_OPTIONS = [
@@ -241,10 +243,18 @@ export class BouquetsService {
           .addOrderBy('bouquet.id', 'ASC');
         break;
       case 'price_asc':
-        query.orderBy(EFFECTIVE_PRICE_ALIAS, 'ASC', 'NULLS LAST').addOrderBy('bouquet.id', 'ASC');
+        // Un prix inconnu, 0 compris, reste à la fin dans les deux sens
+        query
+          .addSelect(budgetPriceSql('bouquet'), SORT_PRICE_ALIAS)
+          .orderBy(SORT_PRICE_ALIAS, 'ASC', 'NULLS LAST')
+          .addOrderBy('bouquet.id', 'ASC');
         break;
       case 'price_desc':
-        query.orderBy(EFFECTIVE_PRICE_ALIAS, 'DESC', 'NULLS LAST').addOrderBy('bouquet.id', 'ASC');
+        // Un prix inconnu, 0 compris, reste à la fin dans les deux sens
+        query
+          .addSelect(budgetPriceSql('bouquet'), SORT_PRICE_ALIAS)
+          .orderBy(SORT_PRICE_ALIAS, 'DESC', 'NULLS LAST')
+          .addOrderBy('bouquet.id', 'ASC');
         break;
       case 'name_asc':
         query.orderBy('bouquet.name', 'ASC');
@@ -367,7 +377,7 @@ export class BouquetsService {
 
     query.andWhere(
       `EXISTS (
-        SELECT 1 FROM (SELECT ${effectivePriceSql('bouquet')} AS value OFFSET 0) AS effective
+        SELECT 1 FROM (SELECT ${budgetPriceSql('bouquet')} AS value OFFSET 0) AS effective
         WHERE ${conditions.join(' AND ')}
       )`,
       parameters,
@@ -465,7 +475,7 @@ export class BouquetsService {
     cutoffHour: number,
   ): Promise<Record<string, string> | undefined> {
     const [sql, parameters] = this.filteredQuery(filters, cutoffHour, 'price')
-      .select(effectivePriceSql('bouquet'), 'value')
+      .select(budgetPriceSql('bouquet'), 'value')
       .getQueryAndParameters();
 
     // Les bornes viennent de `PRICE_BANDS`, jamais de la requête

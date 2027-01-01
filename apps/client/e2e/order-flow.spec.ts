@@ -51,6 +51,44 @@ test.describe("ordering flow", () => {
   const sent = (page: Page) =>
     expect(page).toHaveURL(new RegExp(`/order-confirmation/${ORDER_NUMBER}#token=`));
 
+  for (const width of [320, 375, 430]) {
+    test(`the cart keeps names and unit prices whole at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await addToCart(page);
+      await page.goto("/panier");
+
+      const name = page.getByRole("main").getByRole("heading", { name: BOUQUETS[0].name });
+      expect(await name.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+      const amount = page.getByText("Prix unitaire").locator("span");
+      await expect(amount).toHaveText(/\d+,\d{3}\sTND/);
+      expect(await amount.evaluate((el) => el.getClientRects().length)).toBe(1);
+      // Aucun montant de la page ne se coupe entre le chiffre et « TND »
+      const amounts = page.getByRole("main").getByText(/^\d+,\d{3}\sTND$/);
+      for (const rects of await amounts.evaluateAll((all) => all.map((el) => el.getClientRects().length))) expect(rects).toBe(1);
+      for (const box of await amounts.evaluateAll((all) => all.map((el) => el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)))) {
+        expect(box).toBeLessThan(1.5);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
+      await expect(page.getByRole("button", { name: `Retirer ${BOUQUETS[0].name}` })).toBeInViewport();
+    });
+  }
+
+  for (const width of [320, 375, 390, 430, 768]) {
+    test(`the confirmation keeps every amount on one line at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(`/order-confirmation/${ORDER_NUMBER}?token=${ORDER_TOKEN}`);
+      const amounts = page.getByRole("main").getByText(/^\d+,\d{3}\sTND$/);
+      await expect(amounts.first()).toBeVisible();
+      // Un montant coupé occupe deux hauteurs de ligne
+      const lines = await amounts.evaluateAll((all) =>
+        all.map((el) => el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)),
+      );
+      expect(lines.length).toBeGreaterThanOrEqual(5);
+      for (const height of lines) expect(height).toBeLessThan(1.5);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
+    });
+  }
+
   test("from a product card to the confirmation page", async ({ page, api }) => {
     const date = inThreeDays();
     await addToCart(page);

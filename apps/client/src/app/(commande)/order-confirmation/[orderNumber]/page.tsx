@@ -209,9 +209,10 @@ export default function OrderConfirmationPage() {
             {order.items.map((item) => (
               <div
                 key={item.id}
-                className="flex justify-between items-center py-3 border-b border-current last:border-0"
+                // Sous 640 px, le total passe sous l'image : le nom garde sa largeur
+                className="grid grid-cols-[5rem_minmax(0,1fr)] items-start gap-x-4 gap-y-2 py-3 border-b border-current last:border-0 sm:grid-cols-[5rem_minmax(0,1fr)_auto]"
               >
-                <div className="relative w-20 h-20 flex-shrink-0 rounded-lg overflow-hidden bg-gray-100">
+                <div className="relative w-20 h-20 rounded-lg overflow-hidden bg-gray-100">
                   {item.bouquetImage ? (
                     <Image
                       src={item.bouquetImage}
@@ -225,48 +226,47 @@ export default function OrderConfirmationPage() {
                     </div>
                   )}
                 </div>
-                <div className="flex-1 min-w-0 px-4">
-                  <div className="flex items-start justify-between gap-4">
-                    <div>
-                      <p className="font-semibold text-gray-900 mb-1">
-                        Bouquet: {item.bouquetName}  
-                      </p>
-                      <p className="text-sm text-gray-600">
-                        Prix unitaire: {formatPrice(item.unitPrice)} 
-                      </p>
-                       <p className="text-sm text-gray-600">
-                        Quantité: {item.quantity}
-                      </p>
-                    </div>
-
-                    {/* Prix total */}
-                    <p className="font-bold text-gray-900 text-lg">
-                      {formatPrice(item.unitPrice * item.quantity)}
-                    </p>
-                  </div>
+                <div className="min-w-0">
+                  <p className="font-semibold text-gray-900 wrap-break-word mb-1">
+                    Bouquet: {item.bouquetName}
+                  </p>
+                  <p className="text-sm text-gray-600">
+                    Prix unitaire : <span className="whitespace-nowrap">{formatPrice(item.unitPrice)}</span>
+                  </p>
+                  <p className="text-sm text-gray-600">
+                    Quantité: {item.quantity}
+                  </p>
                 </div>
+
+                {/* Prix total */}
+                <p className="col-span-2 flex items-baseline justify-between gap-4 sm:col-span-1 sm:justify-end">
+                  <span className="text-sm text-gray-600 sm:sr-only">Total</span>
+                  <span className="font-bold text-gray-900 text-lg whitespace-nowrap">
+                    {formatPrice(item.unitPrice * item.quantity)}
+                  </span>
+                </p>
               </div>
             ))}
           </div>
 
           <div className="mt-6 pt-6 border-t border-current space-y-2">
-            <div className="flex justify-between text-sm">
+            <div className="flex flex-wrap justify-between gap-x-4 text-sm">
               <span className="text-gray-600">Sous-total</span>
-              <span className="font-semibold">
+              <span className="font-semibold whitespace-nowrap">
                 {formatPrice(order.totalAmount - order.deliveryPrice)}
               </span>
             </div>
-            <div className="flex justify-between text-sm">
+            <div className="flex flex-wrap justify-between gap-x-4 text-sm">
               <span className="text-gray-600">Frais de livraison</span>
-              <span className="font-semibold">
+              <span className="font-semibold whitespace-nowrap">
                 {order.deliveryPrice > 0
                   ? `${formatPrice(order.deliveryPrice)}`
                   : "Gratuite"}
               </span>
             </div>
-            <div className="flex justify-between items-baseline pt-2 border-t border-current">
+            <div className="flex flex-wrap justify-between items-baseline gap-x-4 pt-2 border-t border-current">
               <span className="text-lg font-bold text-gray-900">Total</span>
-              <span className="text-2xl font-bold text-gold">
+              <span className="text-2xl font-bold text-gold whitespace-nowrap">
                 {formatPrice(order.finalAmount)}
               </span>
             </div>

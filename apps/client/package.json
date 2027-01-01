@@ -14,8 +14,12 @@
     "test:smoke:opening": "cross-env E2E_OPENING=true playwright test --project=opening && cross-env E2E_OPENING=true E2E_ORDERING=closed playwright test --project=opening",
     "test:smoke:api-down": "cross-env E2E_API_DOWN=true playwright test --project=api-down",
     "test:smoke:coming-soon": "cross-env E2E_COMING_SOON=true playwright test --project=coming-soon",
-    "test:visual": "playwright test --project=desktop --project=mobile",
-    "test:visual:update": "playwright test --project=desktop --project=mobile --update-snapshots"
+    "test:visual": "node e2e/run-visual.mjs",
+    "test:visual:open": "node e2e/run-visual.mjs open",
+    "test:visual:closed": "node e2e/run-visual.mjs closed",
+    "test:visual:coming-soon": "node e2e/run-visual.mjs coming-soon",
+    "test:visual:candidates": "node e2e/run-visual.mjs --candidates",
+    "test:visual:update": "node e2e/run-visual.mjs --update-snapshots=all"
   },
   "dependencies": {
     "@boura/storefront": "workspace:*",

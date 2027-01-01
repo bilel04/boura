@@ -104,7 +104,7 @@ export function PaymentPanel({ orderNumber, token, info, paid, total, shopAddres
       {rejected && (
         <Alert title="L’agence n’a pas accepté la référence">Vérifiez-la sur votre reçu et envoyez-la de nouveau. Vous avez un nouveau délai.</Alert>
       )}
-      {paid > 0 && <p role="status" className="font-semibold">{formatPrice(paid)} reçus sur {formatPrice(total)}</p>}
+      {paid > 0 && <p role="status" className="font-semibold"><span className="whitespace-nowrap">{formatPrice(paid)}</span> reçus sur <span className="whitespace-nowrap">{formatPrice(total)}</span></p>}
 
       {declared ? (
         <div role="status">
@@ -115,7 +115,7 @@ export function PaymentPanel({ orderNumber, token, info, paid, total, shopAddres
         <>
           <div>
             <p className="text-sm text-subtle">{paid > 0 ? "Reste à recevoir" : info.choice === "SHOP" ? "À payer" : "À recevoir par le bénéficiaire"}</p>
-            <p className="text-2xl font-semibold">{formatPrice(info.amountDue)}</p>
+            <p className="text-2xl font-semibold whitespace-nowrap">{formatPrice(info.amountDue)}</p>
             {info.choice !== "SHOP" && <p className="text-sm">Ce montant doit arriver <strong>en dinars et en entier</strong> : le change et les frais sont à votre charge.</p>}
           </div>
           {info.dueAt && <p><strong>Avant</strong> {dueLabel(info.dueAt)} (heure de Tunis)</p>}

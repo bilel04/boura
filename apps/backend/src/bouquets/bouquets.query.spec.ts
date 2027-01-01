@@ -31,6 +31,7 @@ describe('BouquetsService — SQL de findAllPaginated', () => {
   // Le prix effectif tel que TypeORM le rend, espaces normalisés : le test ne
   // dépend ni de la mise en forme du helper ni de la façon dont TypeORM le cite.
   let EFFECTIVE_PRICE: string;
+  let BUDGET_PRICE: string;
 
   beforeAll(async () => {
     const dataSource = new DataSource({
@@ -62,6 +63,8 @@ describe('BouquetsService — SQL de findAllPaginated', () => {
       .getQuery()
       .replace(/\s+/g, ' ')
       .replace(/^SELECT (.*) AS "price" FROM .*$/, '$1');
+    // Dans un filtre de budget, 0 vaut « Prix sur demande » : un prix inconnu
+    BUDGET_PRICE = `NULLIF(${EFFECTIVE_PRICE}, 0)`;
   });
 
   // Commandes comptées renvoyées par la requête du seuil de popularité
@@ -151,7 +154,7 @@ describe('BouquetsService — SQL de findAllPaginated', () => {
     it('filtre minPrice et maxPrice sur le prix effectif, pas sur la colonne price', async () => {
       await service.findAllPaginated({ ...page, minPrice: 60, maxPrice: 100 });
 
-      expect(captured.sql).toContain(`(SELECT ${EFFECTIVE_PRICE} AS value OFFSET 0) AS effective WHERE effective.value >= $2 AND effective.value <= $3`);
+      expect(captured.sql).toContain(`(SELECT ${BUDGET_PRICE} AS value OFFSET 0) AS effective WHERE effective.value >= $2 AND effective.value <= $3`);
       expect(captured.parameters).toEqual(['available', 60, 100]);
     });
 
@@ -162,7 +165,7 @@ describe('BouquetsService — SQL de findAllPaginated', () => {
       });
 
       expect(captured.sql).toContain(
-        `(SELECT ${EFFECTIVE_PRICE} AS value OFFSET 0) AS effective WHERE ((effective.value <= $2) OR (effective.value >= $3))`,
+        `(SELECT ${BUDGET_PRICE} AS value OFFSET 0) AS effective WHERE ((effective.value <= $2) OR (effective.value >= $3))`,
       );
       expect(captured.parameters).toEqual(['available', 60, 100]);
     });
@@ -171,7 +174,7 @@ describe('BouquetsService — SQL de findAllPaginated', () => {
       await service.findAllPaginated({ ...page, priceRanges: [{ min: 60, max: 100 }] });
 
       expect(captured.sql).toContain(
-        `(SELECT ${EFFECTIVE_PRICE} AS value OFFSET 0) AS effective WHERE ((effective.value >= $2 AND effective.value <= $3))`,
+        `(SELECT ${BUDGET_PRICE} AS value OFFSET 0) AS effective WHERE ((effective.value >= $2 AND effective.value <= $3))`,
       );
     });
 
@@ -182,15 +185,15 @@ describe('BouquetsService — SQL de findAllPaginated', () => {
         priceRanges: [{ max: 60 }],
       });
 
-      expect(captured.sql).toContain(`(SELECT ${EFFECTIVE_PRICE} AS value OFFSET 0) AS effective WHERE effective.value >= $2 AND ((effective.value <= $3))`);
+      expect(captured.sql).toContain(`(SELECT ${BUDGET_PRICE} AS value OFFSET 0) AS effective WHERE effective.value >= $2 AND ((effective.value <= $3))`);
     });
 
     it('trie par prix effectif, les prix inconnus en dernier', async () => {
       await service.findAllPaginated({ ...page, sortBy: 'price_asc' });
-      expect(captured.sql).toContain('ORDER BY effective_price ASC NULLS LAST, "bouquet"."id" ASC');
+      expect(captured.sql).toContain('ORDER BY sort_price ASC NULLS LAST, "bouquet"."id" ASC');
 
       await service.findAllPaginated({ ...page, sortBy: 'price_desc' });
-      expect(captured.sql).toContain('ORDER BY effective_price DESC NULLS LAST, "bouquet"."id" ASC');
+      expect(captured.sql).toContain('ORDER BY sort_price DESC NULLS LAST, "bouquet"."id" ASC');
     });
 
     it('expose le prix effectif calculé en SQL sur chaque bouquet', async () => {
@@ -496,7 +499,7 @@ describe('BouquetsService — SQL de findAllPaginated', () => {
 
       expect(categoryQuery.sql).not.toContain('"category_id" IN');
       expect(categoryQuery.sql).toContain('ILIKE');
-      expect(categoryQuery.sql).toContain(`(SELECT ${EFFECTIVE_PRICE} AS value OFFSET 0) AS effective WHERE ((effective.value <= $3))`);
+      expect(categoryQuery.sql).toContain(`(SELECT ${BUDGET_PRICE} AS value OFFSET 0) AS effective WHERE ((effective.value <= $3))`);
       expect(categoryQuery.parameters).toEqual(['available', '%rose%', 60]);
     });
 

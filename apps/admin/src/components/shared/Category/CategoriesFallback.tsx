@@ -21,7 +21,7 @@ export function CategoriesFallback({
   return (
     <>
       <Header title={colors ? "Couleurs" : "Catégories"} />
-      <div className="flex flex-col items-center justify-center py-24 gap-4 text-center">
+      <main className="flex flex-col items-center justify-center py-24 gap-4 text-center">
         <div className="rounded-full bg-red-50 p-4">
           <AlertTriangle className="h-8 w-8 text-red-500" />
         </div>
@@ -38,7 +38,7 @@ export function CategoriesFallback({
           <RefreshCw className="h-4 w-4" />
           Réessayer
         </Button>
-      </div>
+      </main>
     </>
   );
 }

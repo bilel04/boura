@@ -16,6 +16,8 @@
   /* Accents: the plain shade is for light backgrounds, -light for dark ones. */
   --color-gold: #b88c17;
   --color-gold-light: #e7c766;
+  /* Texte doré sur fond rose : 4,9:1, là où gold-light n'atteint que 3,8:1 */
+  --color-gold-pale: #f7e3a1;
   --color-gold-dark: #9a7310;
   --color-rose: #a23e55;
   --color-rose-light: #c0566c;

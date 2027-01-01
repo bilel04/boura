@@ -10,7 +10,7 @@ export function ShopContact({ type, className }: { type: "phone" | "email"; clas
   return (
     <a
       href={type === "phone" ? phoneHref(shop.phone) : `mailto:${shop.email}`}
-      className={cn("text-brand underline-offset-2 hover:underline", type === "phone" && "whitespace-nowrap", className)}
+      className={cn("text-brand underline underline-offset-2", type === "phone" && "whitespace-nowrap", className)}
     >
       {type === "phone" ? shop.phone : shop.email}
     </a>
