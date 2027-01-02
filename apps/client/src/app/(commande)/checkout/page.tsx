@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Container } from "@/components/ui/container";
 import { PageShell } from "@/components/ui/page-shell";
 import { useCart } from "@/contexts/cart";
-import { getDeliveryPrice, useDeliveryZones } from "@/hooks/use-delivery-zones";
+import { useDeliveryZones } from "@/hooks/use-delivery-zones";
 import { useCreateOrder } from "@/hooks/use-orders";
 import { usePaymentOptions } from "@/hooks/use-payment-options";
 import { useShopInfo } from "@/hooks/use-shop-info";
@@ -22,6 +22,7 @@ import {
   EMPTY_DRAFT, giftDelivery, loadSaved, newSaved, paymentChoices, store, validate,
   type Draft, type Errors, type Step,
 } from "@/lib/checkout/draft";
+import { deliveryFee, totalOf } from "@/lib/checkout/price";
 import { formatPrice } from "@/lib/format";
 import { trackingPath } from "@/lib/tracking-link";
 
@@ -98,9 +99,10 @@ function Tunnel() {
       : []),
   ];
   const delivery = draft.deliveryType === "LIVRAISON";
-  const feeUnknown = delivery && draft.deliveryZone !== "" && !zones.data?.some((zone) => zone.name === draft.deliveryZone);
-  const zonePrice = delivery ? getDeliveryPrice(zones.data, draft.deliveryZone) : 0;
-  const total = Math.round((state.total + zonePrice) * 1000) / 1000;
+  const fee = deliveryFee(draft, zones.data, zones.isError);
+  const total = totalOf(state.total, fee);
+  // Une zone choisie dont le tarif manque : on n'avance pas
+  const feeUnknown = total === null && draft.deliveryZone !== "";
 
   useEffect(() => {
     if (!placed) store({ draft, step, clientRequestId });
@@ -243,7 +245,8 @@ function Tunnel() {
       deliveryDate: draft.date,
       slotId: draft.slotId,
       deliveryNotes: draft.deliveryNotes.trim() || undefined,
-      expectedTotal: total,
+      // La validation de l’étape 2 a déjà refusé des frais inconnus
+      expectedTotal: total ?? state.total,
       items: state.items.map((item) => ({
         productType: "BOUQUET",
         bouquetId: item.bouquetId,
@@ -303,7 +306,7 @@ function Tunnel() {
   return (
     <Shell>
       <StepProgress step={step} />
-      <p className="mb-4 text-sm">{quantity} bouquet{quantity > 1 ? "s" : ""} · {formatPrice(total)}{feeUnknown && " + livraison"}</p>
+      <p className="mb-4 text-sm">{quantity} bouquet{quantity > 1 ? "s" : ""} · {formatPrice(total ?? state.total)}{total === null && " + livraison"}</p>
       <h1 ref={heading} tabIndex={-1} className="font-heading mb-5 text-3xl font-semibold text-brand-dark outline-none">
         {step === 4 ? "Vérifiez avant d’envoyer" : STEP_TITLES[step - 1]}
       </h1>
@@ -338,8 +341,7 @@ function Tunnel() {
           <ReviewStep
             draft={draft}
             items={state.items}
-            zonePrice={feeUnknown ? null : zonePrice}
-            total={feeUnknown ? null : total}
+            fee={fee}
             choice={choice}
             shops={shops}
             slotLabel={slot ? `${slot.startTime} – ${slot.endTime}` : ""}
