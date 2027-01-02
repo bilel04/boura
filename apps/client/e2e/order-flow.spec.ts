@@ -675,4 +675,19 @@ test.describe("ordering flow", () => {
     await page.getByRole("button", { name: "Vérifier ma commande" }).click();
     expect((await request).postDataJSON()).toMatchObject({ email: "client@example.com" });
   });
+
+  test("sent offline, the order is not left waiting nor sent later on its own", async ({ page, context }) => {
+    await toReview(page);
+    // Le simulacre répond même hors ligne : la requête est coupée avec le réseau
+    let posts = 0;
+    await page.route(`${MOCK_API_URL}/orders`, (route) => { posts++; return route.abort(); });
+    await context.setOffline(true);
+    await envoyer(page).click();
+    await expect(page.getByRole("heading", { name: "Nous n’avons pas reçu la réponse" })).toBeVisible();
+
+    await context.setOffline(false);
+    await page.getByRole("button", { name: "Vérifier ma commande" }).click();
+    await expect(page.getByRole("heading", { name: "Aucune commande enregistrée" })).toBeVisible();
+    expect(posts).toBe(1);
+  });
 });

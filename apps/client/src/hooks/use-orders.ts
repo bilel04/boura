@@ -14,6 +14,8 @@ export const orderKeys = {
  */
 export function useCreateOrder() {
   return useMutation({
+    // Hors ligne, l'envoi échoue au lieu d'attendre puis de partir seul au retour du réseau
+    networkMode: "always",
     mutationFn: (data: CreateOrderDTO) => ordersService.createOrder(data),
   });
 }
