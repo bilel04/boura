@@ -21,12 +21,14 @@ export function PaymentCard({ order, prepaid, children }: {
 }) {
   const paid = order.paymentStatus === PaymentStatus.PAID;
   const later = order.deliveryType === DeliveryType.MAGASIN ? "au retrait" : "à la livraison";
-  const remaining = paid ? 0 : Math.max(0, Math.round((order.finalAmount - order.paidAmount) * 1000) / 1000);
-  const badge = paid ? "Payé"
+  const refunded = order.paymentStatus === PaymentStatus.REFUNDED;
+  const remaining = paid || refunded ? 0 : Math.max(0, Math.round((order.finalAmount - order.paidAmount) * 1000) / 1000);
+  const badge = refunded ? "Remboursé"
+    : paid ? "Payé"
     : order.depositAmount > 0 ? "Acompte reçu"
       : order.paidAmount > 0 ? "Payé en partie"
         : prepaid ? "Paiement attendu" : later.replace(/^./, (first) => first.toUpperCase());
-  const Icon = paid || order.paidAmount > 0 ? CircleCheck : Clock;
+  const Icon = paid || refunded || order.paidAmount > 0 ? CircleCheck : Clock;
 
   return (
     <section className="space-y-4 rounded-lg border border-subtle bg-surface p-4">

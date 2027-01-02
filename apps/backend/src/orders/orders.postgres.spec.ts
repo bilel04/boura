@@ -712,6 +712,19 @@ postgres('Confirmation sur PostgreSQL', () => {
     expect(sendOrderConfirmation).not.toHaveBeenCalled();
   });
 
+  it('confirme une commande attendant son paiement quand la remise la solde', async () => {
+    const { order } = await pendingSale(5);
+    await db.manager.update(Order, order.id, { status: OrderStatus.AWAITING_PAYMENT, paidAmount: 8 });
+
+    await lifecycle.applyDiscount(order.id, { discountAmount: 1 });
+    expect(await db.manager.findOneByOrFail(Order, { id: order.id })).toMatchObject({ status: OrderStatus.AWAITING_PAYMENT });
+
+    await lifecycle.applyDiscount(order.id, { discountAmount: 2 });
+    expect(await db.manager.findOneByOrFail(Order, { id: order.id })).toMatchObject({
+      status: OrderStatus.CONFIRMED, paymentStatus: PaymentStatus.PAID,
+    });
+  });
+
   it('montre la remise accordée avant l’envoi', async () => {
     const { product } = await pendingSale(5);
     const order = await entry.create(webOrder(product, 'Remisée'));

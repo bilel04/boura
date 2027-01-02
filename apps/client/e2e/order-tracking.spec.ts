@@ -83,6 +83,43 @@ test.describe("order tracking", () => {
     await expect(page.getByRole("main")).toContainText(/Reste à payer\s*0,000/);
   });
 
+  test("a refunded order is not shown as partly paid", async ({ page }) => {
+    await order(page, { status: "DELIVERED", paymentStatus: "REFUNDED", paidAmount: 185 });
+    await track(page);
+    const main = page.getByRole("main");
+    await expect(main).toContainText("Remboursé");
+    await expect(main).not.toContainText("Payé en partie");
+    await expect(main).toContainText(/Reste à payer\s*0,000/);
+  });
+
+  test("an order settled while still awaiting asks for no transfer", async ({ page }) => {
+    await order(page, { status: "AWAITING_PAYMENT", paymentStatus: "PAID", paymentChoice: "BANK_TRANSFER", paidAmount: 185 });
+    await page.route(`${ORDER}/payment`, (route) => route.fulfill({ json: { choice: "BANK_TRANSFER", awaiting: true, amountDue: 0, rib: "RIB-TEST", dueAt: null } }));
+    await track(page);
+    await expect(h1(page, "Paiement reçu en entier")).toBeVisible();
+    await expect(page.getByRole("main")).not.toContainText("RIB-TEST");
+    await expect(page.getByRole("main")).not.toContainText("à verser");
+  });
+
+  test("retrying the instructions keeps the button and its focus", async ({ page }) => {
+    await order(page, { status: "AWAITING_PAYMENT", paymentChoice: "BANK_TRANSFER" });
+    let release = () => {};
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    let calls = 0;
+    await page.route(`${ORDER}/payment`, async (route) => {
+      if (++calls > 1) await held;
+      await route.fulfill(answer(500));
+    });
+    await track(page);
+    const retry = page.getByRole("main").getByRole("button", { name: /Réessayer|Nouvel essai/ });
+    await retry.click();
+    await expect(retry).toHaveText("Nouvel essai…");
+    await expect(retry).toBeFocused();
+    release();
+    await expect(retry).toHaveText("Réessayer");
+    await expect(retry).toBeFocused();
+  });
+
   test("the recipient message carries no price and no buyer", async ({ page, context }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await order(page, { isGift: true, recipientName: "Leïla" });

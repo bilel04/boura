@@ -114,6 +114,9 @@ export default function OrderConfirmationPage() {
   const awaiting = order.status === OrderStatus.AWAITING_PAYMENT;
   const pending = order.status === OrderStatus.PENDING;
   const delivered = order.status === OrderStatus.DELIVERED;
+  const refunded = order.paymentStatus === PaymentStatus.REFUNDED;
+  // Soldée ou remboursée : plus aucune consigne, même si la commande n’a pas encore avancé
+  const due = awaiting && !paid && !refunded;
   const justPaid = paid && (awaiting || pending);
   const title = isCancelled
     ? "Commande annulée"
@@ -130,8 +133,8 @@ export default function OrderConfirmationPage() {
       : delivered
         ? "Merci, et à bientôt chez Boura."
         : justPaid ? "La boutique confirme votre commande et vous écrit."
-          : order.depositAmount > 0 && !paid ? "La boutique a reçu votre acompte."
-            : awaiting
+          : order.depositAmount > 0 && !paid && !refunded ? "La boutique a reçu votre acompte."
+            : due
               ? order.paidAmount > 0 ? "La boutique a reçu une partie du paiement." : "Votre créneau est réservé. Le paiement n’est pas encore reçu."
               : pending && !prepaid ? `La boutique vous confirme la commande. Vous payez ${delivery ? "à la livraison" : "au retrait"}.`
                 : paid ? "Votre paiement est reçu." : "Votre commande est enregistrée.";
@@ -160,7 +163,7 @@ export default function OrderConfirmationPage() {
           <div className="min-w-0 space-y-6">
             {!isCancelled && !isDraft && (
               <PaymentCard order={order} prepaid={prepaid}>
-                {awaiting && payment.data && (
+                {due && payment.data && (
                   <PaymentPanel
                     orderNumber={order.orderNumber}
                     token={token}
@@ -169,12 +172,13 @@ export default function OrderConfirmationPage() {
                     shopAddress={shopAddress}
                   />
                 )}
-                {awaiting && !payment.data && payment.isError && (
+                {/* Le compteur d’erreurs tient pendant le nouvel essai : l’encadré et le focus restent */}
+                {due && !payment.data && payment.errorUpdateCount > 0 && (
                   <div role="alert" className="space-y-2 rounded-lg border border-amber-700 p-3">
                     <p className="flex gap-2 font-semibold"><TriangleAlert aria-hidden className="mt-0.5 size-5 shrink-0 text-amber-800" />Les consignes de paiement ne se chargent pas</p>
                     <p className="text-sm">Votre commande reste enregistrée et votre créneau réservé.</p>
                     <div className="flex flex-wrap items-center gap-x-4">
-                      <Button type="button" variant="secondary" disabled={payment.isFetching} onClick={() => payment.refetch()}>
+                      <Button type="button" variant="secondary" aria-disabled={payment.isFetching} onClick={() => { if (!payment.isFetching) payment.refetch(); }}>
                         {payment.isFetching ? "Nouvel essai…" : "Réessayer"}
                       </Button>
                       <CallShop phone={shopInfo.phone} />
