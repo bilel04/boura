@@ -17,3 +17,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: googleapis/release-please-action@v5
+        # Sans cible, l'action prend la branche par défaut du dépôt (develop)
+        with:
+          target-branch: main
