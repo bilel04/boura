@@ -21,6 +21,10 @@ const VISUAL = {
   launchOptions: { args: ["--lang=fr-FR", "--font-render-hinting=none"] },
 };
 
+// Chrome complet pour les parcours : la version allégée sans écran se fige parfois
+// en CI pendant un défilement. Les captures visuelles la gardent (références).
+const BROWSER = { ...devices["Desktop Chrome"], channel: "chromium" };
+
 export default defineConfig({
   testDir: "./e2e",
   outputDir: "./e2e/.results",
@@ -48,22 +52,22 @@ export default defineConfig({
     {
       name: "smoke",
       testIgnore: /(visual|coming-soon|opening|opening-api-down)\.spec\.ts/,
-      use: { ...devices["Desktop Chrome"] },
+      use: BROWSER,
     },
     {
       name: "opening",
       testMatch: /opening\.spec\.ts/,
-      use: { ...devices["Desktop Chrome"] },
+      use: BROWSER,
     },
     {
       name: "api-down",
       testMatch: /opening-api-down\.spec\.ts/,
-      use: { ...devices["Desktop Chrome"] },
+      use: BROWSER,
     },
     {
       name: "coming-soon",
       testMatch: "**/coming-soon.spec.ts",
-      use: { ...devices["Desktop Chrome"] },
+      use: BROWSER,
     },
     {
       name: "desktop",
