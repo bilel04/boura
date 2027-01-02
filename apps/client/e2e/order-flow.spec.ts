@@ -450,6 +450,59 @@ test.describe("ordering flow", () => {
     await remove.click();
     await undo.click();
     await expect(page.getByRole("main")).toContainText(`${bouquet.name} n’est plus disponible à la commande`);
+    await expect(page.getByRole("link", { name: "Voir la fiche" })).toBeFocused();
+    await expect(page.getByRole("heading", { name: "Votre panier est vide" })).toBeVisible();
+  });
+
+  test("the clear-cart question reopens after Escape on a restored cart", async ({ page }) => {
+    await addToCart(page);
+    await page.goto("/panier");
+    await page.getByRole("button", { name: `Retirer ${bouquet.name} du panier` }).click();
+    await page.getByRole("button", { name: `Annuler la suppression de ${bouquet.name}` }).click();
+
+    const clear = page.getByRole("button", { name: "Vider le panier" });
+    const question = page.getByRole("dialog", { name: "Vider le panier" });
+    await clear.click();
+    await page.keyboard.press("Escape");
+    await expect(question).toBeHidden();
+    await clear.click();
+    await expect(question).toBeVisible();
+  });
+
+  test("a chosen zone is not asked again while the fees load, and retry stays put", async ({ page }) => {
+    await addToCart(page);
+    await page.goto("/checkout");
+    await page.getByRole("radio", { name: /Pour moi/ }).check();
+    await next(page);
+    await page.locator('select[name="deliveryZone"]').selectOption(zone.name);
+
+    let release = () => {};
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    await page.route(`${MOCK_API_URL}/delivery-zones*`, async (route) => {
+      await held;
+      await route.fulfill({ status: 500, json: { statusCode: 500, message: ["Panne"] } });
+    });
+    await page.goto("/panier");
+    await expect(page.getByText(`Chargement du tarif pour ${zone.name}`)).toBeVisible();
+    await expect(page.getByRole("main")).not.toContainText("dès que vous choisissez");
+    release();
+    const retry = page.getByRole("button", { name: /Réessayer|Nouvel essai/ });
+    await expect(retry).toHaveText("Réessayer");
+
+    await page.route(`${MOCK_API_URL}/delivery-zones*`, () => {});
+    await retry.click();
+    await expect(retry).toHaveText("Nouvel essai…");
+    await expect(recap(page)).toContainText("Tarif indisponible");
+  });
+
+  test("a line whose price was erased does not come back at zero", async ({ page }) => {
+    await addToCart(page);
+    await page.goto("/panier");
+    await page.route(`${MOCK_API_URL}/bouquets/slug/*`, (route) =>
+      route.fulfill({ json: { ...bouquet, price: 0, effectivePrice: 0 } }));
+    await page.getByRole("button", { name: `Retirer ${bouquet.name} du panier` }).click();
+    await page.getByRole("button", { name: `Annuler la suppression de ${bouquet.name}` }).click();
+    await expect(page.getByRole("main")).toContainText("n’est plus disponible à la commande");
     await expect(page.getByRole("heading", { name: "Votre panier est vide" })).toBeVisible();
   });
 });

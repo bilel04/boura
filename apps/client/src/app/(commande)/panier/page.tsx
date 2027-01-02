@@ -55,7 +55,9 @@ export default function PanierPage() {
     const undo = removed.find((entry) => entry.item.bouquetId === id);
     return undo ? [{ id, undo }] : [];
   });
-  const fee = deliveryFee(choice, zones.data, zones.isError);
+  // Pendant un nouvel essai, la panne reste dite : le bouton ne disparaît pas sous le doigt
+  const fee = deliveryFee(choice, zones.data, zones.errorUpdateCount > 0);
+  const chosenZone = choice?.deliveryType === 'LIVRAISON' ? choice.deliveryZone : '';
 
   // Le bouton touché a disparu : le focus va à la ligne annoncée
   useEffect(() => {
@@ -67,14 +69,6 @@ export default function PanierPage() {
   useEffect(() => {
     const timeouts = timeoutsRef.current;
     return () => { timeouts.forEach(clearTimeout); };
-  }, []);
-
-  useEffect(() => {
-    const dialog = clearModalRef.current;
-    if (!dialog) return;
-    const handleClose = () => setShowClearModal(false);
-    dialog.addEventListener('close', handleClose);
-    return () => dialog.removeEventListener('close', handleClose);
   }, []);
 
   useEffect(() => {
@@ -110,6 +104,8 @@ export default function PanierPage() {
     restoring.current.add(id);
     patch(id, { checking: true, problem: undefined });
     const refuse = (problem: string, gone: boolean) => {
+      // Le bouton disparaît au profit de la fiche : le focus le suit
+      if (gone) focusNext.current = `undo-${id}`;
       patch(id, { checking: false, problem, gone });
       setAnnouncement(problem);
     };
@@ -118,7 +114,8 @@ export default function PanierPage() {
       // Le panier a été vidé pendant la vérification
       if (!restoring.current.has(id)) return;
       const price = bouquet.effectivePrice ?? bouquet.price;
-      if (bouquet.status !== 'available' || price == null) {
+      // Un prix effacé peut revenir à 0 : l’API refuserait la commande
+      if (bouquet.status !== 'available' || !price) {
         refuse(`${item.name} n’est plus disponible à la commande. Le reste du panier n’a pas changé.`, true);
         return;
       }
@@ -360,12 +357,18 @@ export default function PanierPage() {
                 <div className="mb-6">
                   <OrderTotals subtotal={state.total} fee={fee} />
                   {fee.kind === 'unknown' && (
-                    <p className="mt-3 text-sm text-gray-600">Les frais s’affichent dès que vous choisissez la zone. Le retrait est sans frais.</p>
+                    <p className="mt-3 text-sm text-gray-600">
+                      {!chosenZone ? 'Les frais s’affichent dès que vous choisissez la zone. Le retrait est sans frais.'
+                        : zones.data ? `La livraison à ${chosenZone} n’est plus proposée. Choisissez une autre zone à la commande.`
+                        : `Chargement du tarif pour ${chosenZone}…`}
+                    </p>
                   )}
                   {fee.kind === 'unavailable' && (
                     <div className="mt-3 text-sm text-gray-600">
                       <p>Les tarifs ne se chargent pas. Vous pouvez continuer : rien n’est envoyé sans le total exact.</p>
-                      <button type="button" className="min-h-11 cursor-pointer text-brand-dark underline" onClick={() => void zones.refetch()}>Réessayer</button>
+                      <button type="button" aria-disabled={zones.isFetching} className="min-h-11 cursor-pointer text-brand-dark underline aria-disabled:opacity-60" onClick={() => { if (!zones.isFetching) void zones.refetch(); }}>
+                        {zones.isFetching ? 'Nouvel essai…' : 'Réessayer'}
+                      </button>
                     </div>
                   )}
                 </div>
@@ -402,6 +405,7 @@ export default function PanierPage() {
       {/* Modal confirmation vider panier */}
       <dialog
         ref={clearModalRef}
+        onClose={() => setShowClearModal(false)}
         aria-labelledby="clear-cart-title"
         className="m-auto p-0 border-0 rounded-xl bg-transparent w-full max-w-sm backdrop:bg-black/40 backdrop:backdrop-blur-sm"
       >
