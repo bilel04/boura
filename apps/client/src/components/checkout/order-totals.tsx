@@ -3,6 +3,13 @@ import { formatPrice } from "@/lib/format";
 import { CircleCheck, TriangleAlert } from "lucide-react";
 import type { ReactNode } from "react";
 
+/** Ce que le montant affiché comprend, ou non. */
+export function totalNote(fee: Fee, total: number | null) {
+  if (total === null) return "Hors livraison";
+  if (fee.kind === "pickup") return "Retrait sans frais";
+  return fee.kind === "zone" && fee.price === 0 ? "Livraison gratuite" : "Livraison comprise";
+}
+
 const Row = ({ label, children }: { readonly label: ReactNode; readonly children: ReactNode }) => (
   <div className="flex flex-wrap justify-between gap-x-4">
     <dt className="text-muted-foreground">{label}</dt>
@@ -29,9 +36,7 @@ export function OrderTotals({ subtotal, fee, total = totalOf(subtotal, fee) }: {
   readonly total?: number | null;
 }) {
   const known = total !== null;
-  const note = !known ? "Hors livraison"
-    : fee.kind === "pickup" ? "Retrait sans frais"
-    : fee.kind === "zone" && fee.price === 0 ? "Livraison gratuite" : "Livraison comprise";
+  const note = totalNote(fee, total);
 
   return (
     <dl className="space-y-2">

@@ -5,7 +5,10 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 
 import { Alert, STEP_TITLES, StepProgress } from "@/components/checkout/fields";
-import { ContactStep, RecipientStep, ReviewStep, WhenWhereStep, type ShopChoice } from "@/components/checkout/steps";
+import { PriceChanged, SendOutcome, Warning, type Outcome, type PriceLine } from "@/components/checkout/notices";
+import { totalNote } from "@/components/checkout/order-totals";
+import { ContactStep, OrderCard, RecipientStep, ReviewStep, WhenWhereStep, type ShopChoice } from "@/components/checkout/steps";
+import { longDate } from "@/components/checkout/calendar";
 import { Button } from "@/components/ui/button";
 import { Container } from "@/components/ui/container";
 import { PageShell } from "@/components/ui/page-shell";
@@ -17,6 +20,7 @@ import { useShopInfo } from "@/hooks/use-shop-info";
 import { useOpenSlots } from "@/hooks/use-slots";
 import { bouquetsService } from "@/lib/api/bouquets-service";
 import { ApiError } from "@/lib/api/client";
+import ordersService from "@/lib/api/orders-service";
 import type { CreateOrderDTO } from "@/lib/api/types";
 import {
   EMPTY_DRAFT, giftDelivery, loadSaved, newSaved, paymentChoices, store, validate,
@@ -25,6 +29,8 @@ import {
 import { deliveryFee, totalOf } from "@/lib/checkout/price";
 import { formatPrice } from "@/lib/format";
 import { trackingPath } from "@/lib/tracking-link";
+import { cn } from "@/lib/utils";
+import { ArrowLeft } from "lucide-react";
 
 interface Failure {
   title: string;
@@ -33,11 +39,24 @@ interface Failure {
   reused?: boolean;
 }
 
-const Shell = ({ children }: { readonly children: ReactNode }) => (
+const Shell = ({ children, wide }: { readonly children: ReactNode; readonly wide?: boolean }) => (
   <PageShell>
-    <Container className="max-w-xl">{children}</Container>
+    <Container className={cn("max-w-xl py-6 lg:py-10", wide && "lg:max-w-6xl")}>{children}</Container>
   </PageShell>
 );
+
+/** Au-delà, on dit que l'envoi dure : la requête abandonne à dix secondes. */
+const SLOW_AFTER = 5000;
+const BACK = "mb-4 inline-flex min-h-11 items-center gap-2 text-brand-dark underline";
+
+/** Ce qui reste de la saisie quand le créneau est à rechoisir. */
+function kept(draft: Draft) {
+  if (!draft.isGift || !draft.recipientName.trim()) return "Le reste de votre saisie est gardé.";
+  const others = [draft.recipientPhone && "son numéro", draft.address.trim() && "l’adresse", draft.cardMessage.trim() && "le mot de la carte"].filter(Boolean);
+  const all = [`le nom de ${draft.recipientName.trim()}`, ...others];
+  const last = all.pop();
+  return `Nous gardons ${all.length ? `${all.join(", ")} et ${last}` : last}.`;
+}
 
 const noSubscription = () => () => {};
 
@@ -77,6 +96,10 @@ function Tunnel() {
   const [accepted, setAccepted] = useState(false);
   const [acceptError, setAcceptError] = useState("");
   const [placed, setPlaced] = useState(false);
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const [lostSlot, setLostSlot] = useState("");
+  const [priceChange, setPriceChange] = useState<{ previousTotal: number | null; fee: number; prices: Record<string, number> } | null>(null);
+  const [slow, setSlow] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const shown = useRef(step);
@@ -116,7 +139,24 @@ function Tunnel() {
     window.scrollTo(0, 0);
   }, [step]);
 
+  useEffect(() => {
+    if (!createOrder.isPending) return;
+    const timer = setTimeout(() => setSlow(true), SLOW_AFTER);
+    return () => clearTimeout(timer);
+  }, [createOrder.isPending]);
+
+  const slotLabel = slot ? `${slot.startTime} – ${slot.endTime}` : "";
+
   const update = (patch: Partial<Draft>) => {
+    // Changer de lieu libère le créneau : on dit lequel, et pourquoi
+    if (draft.slotId && patch.slotId === "" && ("deliveryType" in patch || "deliveryZone" in patch || "shop" in patch)) {
+      const where = delivery ? `la livraison à ${draft.deliveryZone}` : `le retrait à ${shops.find((shop) => shop.id === draft.shop)?.name ?? "la boutique"}`;
+      setLostSlot(`Votre créneau ${slotLabel} valait pour ${where}. Les places dépendent du lieu.`);
+    }
+    if (patch.slotId) {
+      setLostSlot("");
+      setFailure(null);
+    }
     setDraft((current) => ({ ...current, ...patch }));
     setErrors((current) => {
       const next = { ...current };
@@ -130,6 +170,7 @@ function Tunnel() {
 
   const go = (next: Step) => {
     setFailure(null);
+    setLostSlot("");
     setResumed(false);
     setStep(next);
   };
@@ -173,6 +214,11 @@ function Tunnel() {
 
   const retype = async (error: ApiError) => {
     if (error.code === "PRICE_CHANGED") {
+      const before = {
+        previousTotal: total,
+        fee: fee.kind === "zone" ? fee.price : 0,
+        prices: Object.fromEntries(state.items.map((item) => [item.bouquetId, item.price])),
+      };
       try {
         const bouquets = await Promise.all(state.items.map((item) => bouquetsService.getBouquetBySlug(item.slug)));
         updatePrices(Object.fromEntries(bouquets.map((bouquet, index) => {
@@ -184,7 +230,7 @@ function Tunnel() {
       } catch {
         return setFailure({ title: "Le prix a changé", text: "Impossible d’actualiser le panier. Réessayez dans un instant." });
       }
-      return setFailure({ title: "Le prix a changé", text: "Vérifiez le nouveau total avant d’envoyer." });
+      return setPriceChange(before);
     }
     if (error.code === "SLOT_FULL" || error.code === "SLOT_UNAVAILABLE" || error.code === "SLOT_TOO_SOON_TO_PREPAY") {
       update({ slotId: "" });
@@ -192,7 +238,7 @@ function Tunnel() {
       void day.refetch();
       return setFailure(
         error.code === "SLOT_FULL"
-          ? { title: `Le créneau ${slot ? `${slot.startTime} – ${slot.endTime} ` : ""}vient de se remplir`, text: "Choisissez-en un autre. Le reste de votre saisie est gardé." }
+          ? { title: `Le créneau ${slot ? `${slotLabel} ` : ""}vient de se remplir`, text: `Choisissez-en un autre. ${kept(draft)}` }
           : { title: "Choisissez un autre créneau", text: error.message },
       );
     }
@@ -211,22 +257,20 @@ function Tunnel() {
     }
     void day.refetch();
     void paymentOptions.refetch();
-    setFailure({
-      title: "La commande n’a pas pu être envoyée",
-      text: error.statusCode === 0 || error.statusCode >= 500
-        ? "Vérifiez votre connexion puis réessayez. Un nouvel envoi ne crée pas de seconde commande."
-        : error.message,
-    });
+    setFailure({ title: "La commande n’a pas pu être envoyée", text: error.message });
   };
 
   const send = async () => {
     if (createOrder.isPending) return;
+    setOutcome(null);
     if (blocked(1) || blocked(2) || blocked(3) || !choice) return;
     if (!accepted) {
       setAcceptError("Acceptez les conditions générales de vente pour commander");
       return focusError();
     }
     setFailure(null);
+    setPriceChange(null);
+    setSlow(false);
     const order: CreateOrderDTO = {
       clientRequestId,
       customerName: draft.name.trim(),
@@ -263,9 +307,29 @@ function Tunnel() {
       store(null);
       clearCart();
       router.push(trackingPath(created.orderNumber, created.verificationToken));
-    } catch (error) {
-      await retype(error instanceof ApiError ? error : new ApiError(0, ["Erreur de connexion au serveur"], "Network Error"));
+    } catch (caught) {
+      const error = caught instanceof ApiError ? caught : new ApiError(0, ["Erreur de connexion au serveur"], "Network Error");
+      // Sans réponse, la commande existe peut-être : on vérifie avant de renvoyer
+      if (error.statusCode === 0 || error.statusCode >= 500) {
+        return setOutcome({ kind: "lost", total: total ?? state.total, when: `${longDate(draft.date)}, ${slotLabel}` });
+      }
+      await retype(error);
       window.scrollTo(0, 0);
+    }
+  };
+
+  const check = async () => {
+    if (outcome?.kind !== "lost" || outcome.checking) return;
+    setOutcome({ ...outcome, checking: true, failed: false });
+    try {
+      const found = await ordersService.lookup(clientRequestId, draft.email.trim());
+      if (!found) return setOutcome({ kind: "absent", total: outcome.total, when: outcome.when });
+      setPlaced(true);
+      store(null);
+      clearCart();
+      setOutcome({ kind: "found", total: found.finalAmount, when: outcome.when, orderNumber: found.orderNumber, token: found.verificationToken });
+    } catch {
+      setOutcome({ ...outcome, checking: false, failed: true });
     }
   };
 
@@ -283,7 +347,23 @@ function Tunnel() {
     setClientRequestId(crypto.randomUUID());
     setErrors({});
     setAccepted(false);
+    setPriceChange(null);
+    setLostSlot("");
   };
+
+  if (outcome) {
+    return (
+      <Shell>
+        <SendOutcome
+          outcome={outcome}
+          onCheck={() => void check()}
+          onResend={() => void send()}
+          onReview={() => setOutcome(null)}
+          onTrack={() => { if (outcome.kind === "found") router.push(trackingPath(outcome.orderNumber, outcome.token)); }}
+        />
+      </Shell>
+    );
+  }
 
   if (placed) {
     return <Shell><p role="status">Commande envoyée. Ouverture du suivi…</p></Shell>;
@@ -303,10 +383,23 @@ function Tunnel() {
     );
   }
 
+  const priceLines: PriceLine[] = priceChange
+    ? [
+        ...state.items.filter((item) => priceChange.prices[item.bouquetId] !== item.price)
+          .map((item) => ({ label: item.name, before: priceChange.prices[item.bouquetId], after: item.price })),
+        ...(fee.kind === "zone" && fee.price !== priceChange.fee ? [{ label: `Livraison à ${fee.zone}`, before: priceChange.fee, after: fee.price }] : []),
+      ]
+    : [];
+  const sendLabel = priceChange ? "Accepter et envoyer" : "Envoyer la commande";
+
   return (
-    <Shell>
+    <Shell wide>
+      <div className="justify-center lg:grid lg:grid-cols-[minmax(0,36rem)_22rem] lg:items-start lg:gap-10">
+      <div>
+      {step === 1
+        ? <Link href="/panier" className={BACK}><ArrowLeft aria-hidden className="size-4" />Retour au panier</Link>
+        : <button type="button" className={cn(BACK, "cursor-pointer")} onClick={() => go((step - 1) as Step)}><ArrowLeft aria-hidden className="size-4" />Retour</button>}
       <StepProgress step={step} />
-      <p className="mb-4 text-sm">{quantity} bouquet{quantity > 1 ? "s" : ""} · {formatPrice(total ?? state.total)}{total === null && " + livraison"}</p>
       <h1 ref={heading} tabIndex={-1} className="font-heading mb-5 text-3xl font-semibold text-brand-dark outline-none">
         {step === 4 ? "Vérifiez avant d’envoyer" : STEP_TITLES[step - 1]}
       </h1>
@@ -332,9 +425,19 @@ function Tunnel() {
         </div>
       )}
 
-      <form ref={form} noValidate onSubmit={submit}>
+      {lostSlot && step === 2 && (
+        <div className="mb-5">
+          <Warning title="Choisissez à nouveau un créneau"><p>{lostSlot} {kept(draft)}</p></Warning>
+        </div>
+      )}
+      {priceChange && step === 4 && (
+        <div className="mb-5"><PriceChanged lines={priceLines} previousTotal={priceChange.previousTotal} total={total} /></div>
+      )}
+
+      {/* La barre du bas ne doit pas recouvrir le champ qui a le focus */}
+      <form ref={form} noValidate onSubmit={submit} className="[&_input]:scroll-mb-44 [&_select]:scroll-mb-44 [&_textarea]:scroll-mb-44">
         {step === 1 && <RecipientStep draft={draft} errors={errors} update={update} />}
-        {step === 2 && <WhenWhereStep draft={draft} errors={errors} update={update} zones={zones.data ?? []} zonesFailed={zones.isError} shops={shops} quantity={quantity} bouquetIds={bouquetIds} />}
+        {step === 2 && <WhenWhereStep draft={draft} errors={errors} update={update} zones={zones.data ?? []} zonesFailed={zones.isError} shops={shops} quantity={quantity} bouquetIds={bouquetIds} fee={fee} total={total} />}
         {step === 3 && <ContactStep draft={draft} errors={errors} update={update} choices={choices} choice={choice} options={paymentOptions.data} failed={paymentOptions.isError} />}
         {step === 3 && errors.paymentChoice && <p className="mt-2 text-sm text-red-700">{errors.paymentChoice}</p>}
         {step === 4 && (
@@ -344,7 +447,7 @@ function Tunnel() {
             fee={fee}
             choice={choice}
             shops={shops}
-            slotLabel={slot ? `${slot.startTime} – ${slot.endTime}` : ""}
+            slotLabel={slotLabel}
             options={paymentOptions.data}
             accepted={accepted}
             acceptError={acceptError}
@@ -353,16 +456,31 @@ function Tunnel() {
           />
         )}
 
-        <div className="mt-8 grid gap-3">
+        {createOrder.isPending && slow && (
+          <div className="mt-5">
+            <Warning title="La réponse prend plus de temps que prévu">
+              <p>Gardez cette page ouverte. Votre commande est en cours d’envoi, ne la renvoyez pas.</p>
+            </Warning>
+          </div>
+        )}
+
+        <div className="sticky bottom-0 z-10 -mx-4 mt-8 border-t border-border bg-background px-4 py-3 lg:static lg:mx-0 lg:border-0 lg:p-0">
+          <p className="mb-2 flex flex-wrap items-baseline gap-x-2 lg:hidden">
+            <span className="font-bold">{total === null ? "Sous-total" : "Total"}</span>
+            <span className="text-sm text-muted-foreground">{totalNote(fee, total)}</span>
+            <span className="ml-auto text-xl font-bold whitespace-nowrap text-brand-dark">{formatPrice(total ?? state.total)}</span>
+          </p>
           {/* Une clé par étape : le clic qui ouvre la dernière ne l'envoie pas */}
-          <Button key={step} type="submit" disabled={createOrder.isPending}>
-            {step < 4 ? "Continuer" : createOrder.isPending ? "Envoi en cours…" : "Envoyer la commande"}
+          <Button key={step} type="submit" disabled={createOrder.isPending} className="w-full lg:w-auto lg:min-w-64">
+            {step < 4 ? "Continuer" : createOrder.isPending ? "Envoi en cours…" : sendLabel}
           </Button>
-          {step > 1 && (
-            <Button key="back" type="button" variant="secondary" onClick={() => go((step - 1) as Step)}>Retour</Button>
-          )}
         </div>
       </form>
+      </div>
+      <aside className="sticky top-4 hidden lg:block">
+        <OrderCard items={state.items} fee={fee} />
+      </aside>
+      </div>
     </Shell>
   );
 }

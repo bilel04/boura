@@ -1,7 +1,7 @@
 "use client";
 
 import { OrderTotals } from "@/components/checkout/order-totals";
-import type { Fee } from "@/lib/checkout/price";
+import { totalOf, type Fee } from "@/lib/checkout/price";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Input, Select, Textarea } from "@/components/ui/field";
@@ -67,7 +67,9 @@ export function RecipientStep({ draft, errors, update }: StepProps) {
   );
 }
 
-export function WhenWhereStep({ draft, errors, update, zones, zonesFailed, shops, quantity, bouquetIds }: StepProps & {
+export function WhenWhereStep({ draft, errors, update, zones, zonesFailed, shops, quantity, bouquetIds, fee, total }: StepProps & {
+  readonly fee: Fee;
+  readonly total: number | null;
   readonly zones: DeliveryZone[];
   readonly zonesFailed: boolean;
   readonly shops: ShopChoice[];
@@ -77,6 +79,17 @@ export function WhenWhereStep({ draft, errors, update, zones, zonesFailed, shops
   const delivery = draft.deliveryType === "LIVRAISON";
   // Les places sont celles de l'atelier : changer de mode, de zone ou de boutique redemande le créneau
   const place = (patch: Partial<Draft>) => update({ ...patch, slotId: "" });
+  // Toujours présent : le changement de montant est annoncé
+  const amount = (
+    <div aria-live="polite">
+      {total !== null && (fee.kind === "zone" || fee.kind === "pickup") && (
+        <p className="rounded-lg bg-soft p-3 text-sm font-semibold">
+          {fee.kind === "pickup" ? "Retrait sans frais." : fee.price === 0 ? `Livraison à ${fee.zone} gratuite.` : `Livraison à ${fee.zone} : ${formatPrice(fee.price)}.`}{" "}
+          Nouveau total : {formatPrice(total)}.
+        </p>
+      )}
+    </div>
+  );
 
   return (
     <div className="space-y-5">
@@ -99,6 +112,7 @@ export function WhenWhereStep({ draft, errors, update, zones, zonesFailed, shops
             )}
           </TextField>
           {zonesFailed && <p role="alert" className="text-sm text-red-700">Les zones de livraison ne se chargent pas. Réessayez dans un instant ou choisissez le retrait.</p>}
+          {amount}
           <TextField label="Adresse" error={errors.address}>
             {(props) => <Textarea {...props} name="address" rows={2} autoComplete="street-address" value={draft.address} onChange={(e) => update({ address: e.target.value })} />}
           </TextField>
@@ -113,6 +127,7 @@ export function WhenWhereStep({ draft, errors, update, zones, zonesFailed, shops
           ))}
         </fieldset>
       )}
+      {!delivery && amount}
 
       <TextField label={delivery ? "Repère et consignes (facultatif)" : "Consignes (facultatif)"}>
         {(props) => <Textarea {...props} name="deliveryNotes" rows={2} maxLength={500} value={draft.deliveryNotes} onChange={(e) => update({ deliveryNotes: e.target.value })} />}
@@ -205,9 +220,11 @@ export function ContactStep({ draft, errors, update, choices, choice, options, f
             {hints[value]}
           </ChoiceCard>
         ))}
-        {giftDelivery(draft) && <p className="text-sm">Pour un cadeau livré, on ne paie pas à la remise : votre proche n’a rien à régler.</p>}
+        {giftDelivery(draft) && <p className="text-sm">Pour un cadeau livré, le paiement se fait avant la remise : votre proche n’a rien à régler.</p>}
       </fieldset>
-      <div aria-live="polite" className="text-sm">{choice && <NextStep choice={choice} draft={draft} options={options} />}</div>
+      <div aria-live="polite" className="text-sm">
+        {choice && <div className="rounded-lg bg-soft p-4 empty:hidden"><NextStep choice={choice} draft={draft} options={options} /></div>}
+      </div>
     </div>
   );
 }
@@ -220,6 +237,58 @@ function Summary({ title, step, onEdit, children }: { readonly title: string; re
         <button type="button" className="min-h-11 px-2 text-brand-dark underline" onClick={() => onEdit(step)} aria-label={`Modifier : ${title}`}>Modifier</button>
       </div>
       <div className="text-sm break-words">{children}</div>
+    </section>
+  );
+}
+
+/** Les articles et leur total : à droite sur ordinateur, dans la vérification sur téléphone. */
+export function OrderCard({ items, fee, className }: { readonly items: CartItem[]; readonly fee: Fee; readonly className?: string }) {
+  return (
+    <section className={cn("space-y-3 rounded-lg border bg-surface p-4", BORDER, className)}>
+      <h2 className="font-heading text-xl font-semibold text-brand-dark">Votre commande</h2>
+      <ul className="space-y-1 text-sm">
+        {items.map((item) => (
+          <li key={item.id} className="flex flex-wrap justify-between gap-x-3">
+            <span className="break-words">{item.name} × {item.quantity}</span>
+            <span className="ml-auto whitespace-nowrap">{formatPrice(item.price * item.quantity)}</span>
+          </li>
+        ))}
+      </ul>
+      <OrderTotals subtotal={items.reduce((sum, item) => sum + item.price * item.quantity, 0)} fee={fee} />
+    </section>
+  );
+}
+
+/** Ce qui est dû, quand, et ce que l'envoi engage : aucun paiement n'est encore reçu. */
+function ToPay({ total, choice, draft, options }: { readonly total: number; readonly choice: PaymentChoice; readonly draft: Draft; readonly options?: PaymentOptions }) {
+  const delivery = draft.deliveryType === "LIVRAISON";
+  const cash = choice === "CASH";
+  const amounts = cash
+    ? [["Total", formatPrice(total)], ["À payer maintenant", "Rien"], [delivery ? "À payer à la livraison" : "À payer au retrait", formatPrice(total)]]
+    : [["Total", formatPrice(total)], ["À payer avant la remise", formatPrice(total)], ["Reste ensuite", formatPrice(0)]];
+  const before = !cash && options?.dueAt ? `, avant ${dueLabel(options.dueAt)} (heure de Tunis)` : "";
+  const next = {
+    CASH: delivery ? "Vous payez en espèces à la livraison." : "Vous payez en espèces au retrait.",
+    SHOP: `Passez payer ${formatPrice(total)} à la boutique${before}.`,
+    MONEY_TRANSFER: `Envoyez le mandat de ${formatPrice(total)}${before}, puis saisissez la référence sur la page de suivi.`,
+    BANK_TRANSFER: `Faites le virement de ${formatPrice(total)}${before}.`,
+  }[choice];
+
+  return (
+    <section className="space-y-2">
+      <h2 className="font-heading text-xl font-semibold text-brand-dark">Ce que vous payez</h2>
+      <dl className={cn("grid divide-y rounded-lg border bg-surface sm:grid-cols-3 sm:divide-x sm:divide-y-0", BORDER)}>
+        {amounts.map(([label, value]) => (
+          <div key={label} className="flex flex-wrap items-baseline justify-between gap-x-3 p-3 sm:block">
+            <dt className="text-sm text-muted-foreground">{label}</dt>
+            <dd className="ml-auto text-lg font-bold whitespace-nowrap text-brand-dark">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="rounded-lg bg-soft p-4 text-sm">
+        <p className="font-semibold">Envoyer la commande ne vaut pas paiement</p>
+        <p className="mt-1">Une fois envoyée, la commande est enregistrée et votre créneau réservé. {next}</p>
+      </div>
     </section>
   );
 }
@@ -238,6 +307,8 @@ export function ReviewStep({ draft, items, fee, choice, shops, slotLabel, option
   readonly acceptError?: string;
 }) {
   const delivery = draft.deliveryType === "LIVRAISON";
+  const total = totalOf(items.reduce((sum, item) => sum + item.price * item.quantity, 0), fee);
+  const shop = shops.find((candidate) => candidate.id === draft.shop);
   return (
     <div className="space-y-4">
       <Summary title="Pour qui" step={1} onEdit={onEdit}>
@@ -250,7 +321,7 @@ export function ReviewStep({ draft, items, fee, choice, shops, slotLabel, option
         {delivery ? (
           <p>Livraison à {draft.deliveryZone} · {draft.address}{draft.isGift && ` · ${draft.recipientPhone}`}</p>
         ) : (
-          <p>Retrait à {shops.find((shop) => shop.id === draft.shop)?.name ?? "la boutique choisie"}</p>
+          <p>Retrait à {shop ? `${shop.name}, ${shop.address}` : "la boutique choisie"}</p>
         )}
         {draft.deliveryNotes.trim() && <p>{draft.deliveryNotes}</p>}
       </Summary>
@@ -259,17 +330,8 @@ export function ReviewStep({ draft, items, fee, choice, shops, slotLabel, option
         <p>{choice ? paymentLabel(choice, draft) : "Moyen de paiement à choisir"}{choice && choice !== "CASH" && options?.dueAt && `, avant ${dueLabel(options.dueAt)}`}</p>
       </Summary>
 
-      <div className="space-y-3 rounded-lg bg-soft p-4">
-        <ul className="space-y-1">
-          {items.map((item) => (
-            <li key={item.id} className="flex flex-wrap justify-between gap-x-3">
-              <span>{item.name} × {item.quantity}</span>
-              <span className="ml-auto whitespace-nowrap">{formatPrice(item.price * item.quantity)}</span>
-            </li>
-          ))}
-        </ul>
-        <OrderTotals subtotal={items.reduce((sum, item) => sum + item.price * item.quantity, 0)} fee={fee} />
-      </div>
+      <OrderCard items={items} fee={fee} className="lg:hidden" />
+      {total !== null && choice && <ToPay total={total} choice={choice} draft={draft} options={options} />}
 
       <label className="flex min-h-11 items-center gap-3">
         <input type="checkbox" name="terms" className="size-5 accent-brand" checked={accepted} aria-invalid={Boolean(acceptError)} onChange={(e) => onAccept(e.target.checked)} />

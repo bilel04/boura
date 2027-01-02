@@ -27,4 +27,5 @@ export const PUBLIC_ROUTES = [
   'POST /gdpr/export',
   'POST /gdpr/export/request',
   'POST /orders',
+  'POST /orders/lookup',
 ];

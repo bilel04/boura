@@ -2127,6 +2127,38 @@
         ]
       }
     },
+    "/api/orders/lookup": {
+      "post": {
+        "operationId": "OrdersPublicController_lookup",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LookupOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderLookupDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Commande déjà reçue pour un envoi, sans en créer",
+        "tags": [
+          "OrdersPublic"
+        ]
+      }
+    },
     "/api/orders/verify": {
       "post": {
         "operationId": "OrdersPublicController_verifyOrder",
@@ -7336,6 +7368,39 @@
           "depositAmount",
           "items",
           "createdAt"
+        ]
+      },
+      "LookupOrderDto": {
+        "type": "object",
+        "properties": {
+          "clientRequestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          }
+        },
+        "required": [
+          "clientRequestId",
+          "email"
+        ]
+      },
+      "OrderLookupDto": {
+        "type": "object",
+        "properties": {
+          "order": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PublicOrderDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "order"
         ]
       },
       "VerifyOrderDto": {
