@@ -364,4 +364,92 @@ test.describe("ordering flow", () => {
     await page.reload();
     await expect(page.getByText(ORDER_NUMBER).first()).toBeVisible();
   });
+
+  const recap = (page: Page) => page.getByRole("main").locator("dl");
+
+  async function addTwo(page: Page) {
+    await addToCart(page);
+    const card = page.getByRole("link", { name: BOUQUETS[1].name });
+    await card.hover();
+    await card.getByRole("button").first().click();
+    await expect(page.getByRole("banner").getByRole("link", { name: "Panier" })).toContainText("2");
+    await page.goto("/panier");
+  }
+
+  test("the cart promises no total before the zone, then the one checkout asks", async ({ page }) => {
+    await addToCart(page);
+    await page.goto("/panier");
+    await expect(recap(page)).toContainText("Calculée selon la zone");
+    await expect(recap(page)).toContainText("Hors livraison");
+    await expect(page.getByRole("main")).not.toContainText("Gratuite");
+
+    await page.goto("/checkout");
+    await page.getByRole("radio", { name: /Pour moi/ }).check();
+    await next(page);
+    await page.locator('select[name="deliveryZone"]').selectOption(zone.name);
+    await page.goto("/panier");
+    await expect(recap(page)).toContainText(`Livraison à ${zone.name}`);
+    await expect(recap(page)).toContainText(`Total`);
+    await expect(recap(page)).toContainText(`${bouquet.price! + zone.price},000`);
+  });
+
+  test("pickup and a free zone say so, a failing API says the fee is unknown", async ({ page }) => {
+    await page.route(`${MOCK_API_URL}/delivery-zones*`, (route) => route.fulfill({ json: [{ ...zone, price: 0 }] }));
+    await toStepTwo(page);
+    await page.locator('select[name="deliveryZone"]').selectOption(zone.name);
+    await page.goto("/panier");
+    await expect(recap(page)).toContainText("Gratuite");
+    await expect(recap(page)).toContainText("Livraison gratuite");
+
+    await page.goto("/checkout");
+    await page.getByRole("radio", { name: "Retrait" }).check();
+    await page.goto("/panier");
+    await expect(recap(page)).toContainText("Sans frais");
+
+    await page.evaluate(() => sessionStorage.removeItem("boura.checkout"));
+    await fail(page, "/delivery-zones*");
+    await page.reload();
+    await expect(recap(page)).toContainText("Tarif indisponible");
+    await expect(recap(page)).toContainText("Hors livraison");
+  });
+
+  test("a removed line comes back with its quantity, and focus follows", async ({ page }) => {
+    await addTwo(page);
+    const second = page.getByRole("group", { name: BOUQUETS[1].name });
+    await second.getByRole("button", { name: "Augmenter la quantité" }).click();
+    await second.getByRole("button", { name: `Retirer ${BOUQUETS[1].name} du panier` }).click();
+
+    const undo = page.getByRole("button", { name: `Annuler la suppression de ${BOUQUETS[1].name}` });
+    await expect(undo).toBeFocused();
+    await expect(page.getByRole("status").filter({ hasText: `${BOUQUETS[1].name} retiré du panier` })).toHaveCount(1);
+    await expect(page.getByRole("group", { name: bouquet.name })).toBeVisible();
+
+    await undo.press("Enter");
+    await expect(second).toBeFocused();
+    await expect(second).toContainText("130,000");
+
+    // La première ligne retirée : le focus passe à la suivante
+    await page.getByRole("button", { name: `Retirer ${bouquet.name} du panier` }).click();
+    await expect(second).toBeFocused();
+  });
+
+  test("the last line can be restored, unless the shop no longer sells it", async ({ page }) => {
+    await addToCart(page);
+    await page.goto("/panier");
+    const remove = page.getByRole("button", { name: `Retirer ${bouquet.name} du panier` });
+    const undo = page.getByRole("button", { name: `Annuler la suppression de ${bouquet.name}` });
+
+    await remove.click();
+    await expect(page.getByRole("heading", { name: "Votre panier est vide" })).toBeVisible();
+    await expect(undo).toBeFocused();
+    await undo.click();
+    await expect(page.getByRole("group", { name: bouquet.name })).toBeFocused();
+
+    await page.route(`${MOCK_API_URL}/bouquets/slug/*`, (route) =>
+      route.fulfill({ json: { ...bouquet, status: "out_of_stock" } }));
+    await remove.click();
+    await undo.click();
+    await expect(page.getByRole("main")).toContainText(`${bouquet.name} n’est plus disponible à la commande`);
+    await expect(page.getByRole("heading", { name: "Votre panier est vide" })).toBeVisible();
+  });
 });

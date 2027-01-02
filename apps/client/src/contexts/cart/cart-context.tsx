@@ -46,6 +46,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     dispatch({ type: 'REMOVE_ITEM', payload: { id } });
   }, []);
 
+  const restoreItem = useCallback((item: CartItem, index: number) => {
+    dispatch({ type: 'RESTORE_ITEM', payload: { item, index } });
+  }, []);
+
   // Mettre à jour la quantité d'un item
   const updateQuantity = useCallback((id: string, quantity: number) => {
     dispatch({ type: 'UPDATE_QUANTITY', payload: { id, quantity } });
@@ -77,6 +81,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     state,
     addItem,
     removeItem,
+    restoreItem,
     updateQuantity,
     updatePrices: prices => dispatch({ type: 'UPDATE_PRICES', payload: prices }),
     clearCart,

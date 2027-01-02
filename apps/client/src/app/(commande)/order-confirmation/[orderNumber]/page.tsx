@@ -1,5 +1,6 @@
 "use client";
 
+import { OrderTotals } from "@/components/checkout/order-totals";
 import { useOrderByNumberWithToken } from "@/hooks/use-orders";
 import { DeliveryType, OrderStatus, PaymentStatus } from "@/lib/api/types";
 import { formatDate, formatPrice } from "@/lib/format";
@@ -249,27 +250,12 @@ export default function OrderConfirmationPage() {
             ))}
           </div>
 
-          <div className="mt-6 pt-6 border-t border-current space-y-2">
-            <div className="flex flex-wrap justify-between gap-x-4 text-sm">
-              <span className="text-gray-600">Sous-total</span>
-              <span className="font-semibold whitespace-nowrap">
-                {formatPrice(order.totalAmount - order.deliveryPrice)}
-              </span>
-            </div>
-            <div className="flex flex-wrap justify-between gap-x-4 text-sm">
-              <span className="text-gray-600">Frais de livraison</span>
-              <span className="font-semibold whitespace-nowrap">
-                {order.deliveryPrice > 0
-                  ? `${formatPrice(order.deliveryPrice)}`
-                  : "Gratuite"}
-              </span>
-            </div>
-            <div className="flex flex-wrap justify-between items-baseline gap-x-4 pt-2 border-t border-current">
-              <span className="text-lg font-bold text-gray-900">Total</span>
-              <span className="text-2xl font-bold text-gold whitespace-nowrap">
-                {formatPrice(order.finalAmount)}
-              </span>
-            </div>
+          <div className="mt-6 pt-6 border-t border-current">
+            <OrderTotals
+              subtotal={order.totalAmount - order.deliveryPrice}
+              fee={delivery ? { kind: "zone", zone: order.deliveryZone ?? "votre adresse", price: order.deliveryPrice } : { kind: "pickup" }}
+              total={order.finalAmount}
+            />
           </div>
         </div>
 

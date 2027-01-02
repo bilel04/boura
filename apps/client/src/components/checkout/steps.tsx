@@ -1,5 +1,7 @@
 "use client";
 
+import { OrderTotals } from "@/components/checkout/order-totals";
+import type { Fee } from "@/lib/checkout/price";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Input, Select, Textarea } from "@/components/ui/field";
@@ -222,12 +224,10 @@ function Summary({ title, step, onEdit, children }: { readonly title: string; re
   );
 }
 
-export function ReviewStep({ draft, items, zonePrice, total, choice, shops, slotLabel, options, accepted, onAccept, onEdit, acceptError }: {
+export function ReviewStep({ draft, items, fee, choice, shops, slotLabel, options, accepted, onAccept, onEdit, acceptError }: {
   readonly draft: Draft;
   readonly items: CartItem[];
-  /** `null` tant que les frais de la zone sont inconnus. */
-  readonly zonePrice: number | null;
-  readonly total: number | null;
+  readonly fee: Fee;
   readonly choice?: PaymentChoice;
   readonly shops: ShopChoice[];
   readonly slotLabel: string;
@@ -259,24 +259,17 @@ export function ReviewStep({ draft, items, zonePrice, total, choice, shops, slot
         <p>{choice ? paymentLabel(choice, draft) : "Moyen de paiement à choisir"}{choice && choice !== "CASH" && options?.dueAt && `, avant ${dueLabel(options.dueAt)}`}</p>
       </Summary>
 
-      <dl className="space-y-1 rounded-lg bg-soft p-4">
-        {items.map((item) => (
-          <div key={item.id} className="flex justify-between gap-3">
-            <dt>{item.name} × {item.quantity}</dt>
-            <dd className="whitespace-nowrap">{formatPrice(item.price * item.quantity)}</dd>
-          </div>
-        ))}
-        {delivery && (
-          <div className="flex justify-between gap-3">
-            <dt>Livraison {draft.deliveryZone}</dt>
-            <dd>{zonePrice === null ? "à confirmer" : formatPrice(zonePrice)}</dd>
-          </div>
-        )}
-        <div className="flex justify-between gap-3 border-t border-subtle pt-2 font-semibold">
-          <dt>Total</dt>
-          <dd>{total === null ? "à confirmer" : formatPrice(total)}</dd>
-        </div>
-      </dl>
+      <div className="space-y-3 rounded-lg bg-soft p-4">
+        <ul className="space-y-1">
+          {items.map((item) => (
+            <li key={item.id} className="flex flex-wrap justify-between gap-x-3">
+              <span>{item.name} × {item.quantity}</span>
+              <span className="ml-auto whitespace-nowrap">{formatPrice(item.price * item.quantity)}</span>
+            </li>
+          ))}
+        </ul>
+        <OrderTotals subtotal={items.reduce((sum, item) => sum + item.price * item.quantity, 0)} fee={fee} />
+      </div>
 
       <label className="flex min-h-11 items-center gap-3">
         <input type="checkbox" name="terms" className="size-5 accent-brand" checked={accepted} aria-invalid={Boolean(acceptError)} onChange={(e) => onAccept(e.target.checked)} />
