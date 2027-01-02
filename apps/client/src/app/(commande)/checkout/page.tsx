@@ -49,6 +49,13 @@ const Shell = ({ children, wide }: { readonly children: ReactNode; readonly wide
 const SLOW_AFTER = 5000;
 const BACK = "mb-4 inline-flex min-h-11 items-center gap-2 text-brand-dark underline";
 
+/** Pourquoi la vérification n’a rien dit : la connexion n’est pas toujours en cause. */
+function checkFailure(status: number) {
+  if (status === 0) return "La vérification n’a pas abouti. Vérifiez votre connexion puis réessayez.";
+  if (status === 429) return "Trop d’essais. Patientez quelques minutes avant de vérifier à nouveau.";
+  return "La vérification n’est pas disponible pour le moment.";
+}
+
 /** Ce qui reste de la saisie quand le créneau est à rechoisir. */
 function kept(draft: Draft) {
   if (!draft.isGift || !draft.recipientName.trim()) return "Le reste de votre saisie est gardé.";
@@ -153,6 +160,8 @@ function Tunnel() {
       const where = delivery ? `la livraison à ${draft.deliveryZone}` : `le retrait à ${shops.find((shop) => shop.id === draft.shop)?.name ?? "la boutique"}`;
       setLostSlot(`Votre créneau ${slotLabel} valait pour ${where}. Les places dépendent du lieu.`);
     }
+    // L’ancien et le nouveau prix comparés ne valent que pour le lieu refusé
+    if ("deliveryType" in patch || "deliveryZone" in patch || "shop" in patch) setPriceChange(null);
     if (patch.slotId) {
       setLostSlot("");
       setFailure(null);
@@ -221,14 +230,15 @@ function Tunnel() {
       };
       try {
         const bouquets = await Promise.all(state.items.map((item) => bouquetsService.getBouquetBySlug(item.slug)));
+        // Avant le panier : des tarifs restés anciens donneraient un faux « nouveau total »
+        await zones.refetch({ throwOnError: true });
         updatePrices(Object.fromEntries(bouquets.map((bouquet, index) => {
           const price = bouquet.effectivePrice ?? bouquet.price;
           if (price == null) throw new Error("Prix indisponible");
           return [state.items[index].bouquetId, price];
         })));
-        await zones.refetch();
       } catch {
-        return setFailure({ title: "Le prix a changé", text: "Impossible d’actualiser le panier. Réessayez dans un instant." });
+        return setFailure({ title: "Le prix a changé", text: "Impossible d’actualiser les prix. Vérifiez votre connexion puis envoyez à nouveau." });
       }
       return setPriceChange(before);
     }
@@ -301,6 +311,13 @@ function Tunnel() {
       })),
     };
 
+    // Ce qui part : la saisie peut changer pendant l’attente
+    const sentOrder = {
+      total: total ?? state.total,
+      when: `${longDate(draft.date)}, ${slotLabel}`,
+      clientRequestId: order.clientRequestId,
+      email: order.customerEmail!,
+    };
     try {
       const created = await createOrder.mutateAsync(order);
       setPlaced(true);
@@ -309,9 +326,10 @@ function Tunnel() {
       router.push(trackingPath(created.orderNumber, created.verificationToken));
     } catch (caught) {
       const error = caught instanceof ApiError ? caught : new ApiError(0, ["Erreur de connexion au serveur"], "Network Error");
-      // Sans réponse, la commande existe peut-être : on vérifie avant de renvoyer
-      if (error.statusCode === 0 || error.statusCode >= 500) {
-        return setOutcome({ kind: "lost", total: total ?? state.total, when: `${longDate(draft.date)}, ${slotLabel}` });
+      // Sans réponse, la commande existe peut-être : on vérifie avant de renvoyer.
+      // La boutique fermée aux commandes a répondu, elle : rien n’est enregistré.
+      if (error.code !== "ORDERING_DISABLED" && (error.statusCode === 0 || error.statusCode >= 500)) {
+        return setOutcome({ kind: "lost", ...sentOrder });
       }
       await retype(error);
       window.scrollTo(0, 0);
@@ -320,16 +338,16 @@ function Tunnel() {
 
   const check = async () => {
     if (outcome?.kind !== "lost" || outcome.checking) return;
-    setOutcome({ ...outcome, checking: true, failed: false });
+    setOutcome({ ...outcome, checking: true, failure: undefined });
     try {
-      const found = await ordersService.lookup(clientRequestId, draft.email.trim());
-      if (!found) return setOutcome({ kind: "absent", total: outcome.total, when: outcome.when });
+      const found = await ordersService.lookup(outcome.clientRequestId, outcome.email);
+      if (!found) return setOutcome({ ...outcome, kind: "absent" });
       setPlaced(true);
       store(null);
       clearCart();
-      setOutcome({ kind: "found", total: found.finalAmount, when: outcome.when, orderNumber: found.orderNumber, token: found.verificationToken });
-    } catch {
-      setOutcome({ ...outcome, checking: false, failed: true });
+      setOutcome({ ...outcome, kind: "found", total: found.finalAmount, orderNumber: found.orderNumber, token: found.verificationToken });
+    } catch (error) {
+      setOutcome({ ...outcome, checking: false, failure: checkFailure(error instanceof ApiError ? error.statusCode : 0) });
     }
   };
 
@@ -356,6 +374,7 @@ function Tunnel() {
       <Shell>
         <SendOutcome
           outcome={outcome}
+          phone={shopInfo.phone}
           onCheck={() => void check()}
           onResend={() => void send()}
           onReview={() => setOutcome(null)}

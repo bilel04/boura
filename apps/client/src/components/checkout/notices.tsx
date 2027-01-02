@@ -58,14 +58,24 @@ export function PriceChanged({ lines, previousTotal, total }: {
   );
 }
 
-export type Outcome =
-  | { kind: "lost"; total: number; when: string; checking?: boolean; failed?: boolean }
-  | { kind: "absent"; total: number; when: string }
-  | { kind: "found"; total: number; when: string; orderNumber: string; token: string };
+/** Ce qui a été envoyé, gardé tel quel pour vérifier. */
+interface Sent {
+  total: number;
+  when: string;
+  clientRequestId: string;
+  email: string;
+}
+
+export type Outcome = Sent & (
+  | { kind: "lost"; checking?: boolean; failure?: string }
+  | { kind: "absent" }
+  | { kind: "found"; orderNumber: string; token: string }
+);
 
 /** L'envoi resté sans réponse : on vérifie avant de renvoyer. */
-export function SendOutcome({ outcome, onCheck, onResend, onReview, onTrack }: {
+export function SendOutcome({ outcome, phone, onCheck, onResend, onReview, onTrack }: {
   readonly outcome: Outcome;
+  readonly phone: string;
   readonly onCheck: () => void;
   readonly onResend: () => void;
   readonly onReview: () => void;
@@ -99,7 +109,13 @@ export function SendOutcome({ outcome, onCheck, onResend, onReview, onTrack }: {
       </dl>
       {outcome.kind === "lost" && (
         <>
-          {outcome.failed && <p role="alert" className="text-sm text-red-700">La vérification n’a pas abouti. Vérifiez votre connexion puis réessayez, ou appelez la boutique.</p>}
+          {outcome.failure && (
+            <div role="alert" className="text-sm">
+              <p className="text-red-700">{outcome.failure}</p>
+              <p>Vous pouvez aussi <a href={`tel:${phone.replace(/\s/g, "")}`} className="text-brand-dark underline">appeler la boutique</a>.</p>
+              <button type="button" className="min-h-11 text-brand-dark underline" onClick={onReview}>Relire ma commande</button>
+            </div>
+          )}
           <Button className="w-full" onClick={onCheck} aria-disabled={outcome.checking}>
             {outcome.checking ? "Vérification…" : "Vérifier ma commande"}
           </Button>

@@ -610,4 +610,69 @@ test.describe("ordering flow", () => {
     await expect(envoyer(page)).toBeInViewport();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   });
+
+  test("a shop closed to orders is not a lost answer", async ({ page }) => {
+    await toReview(page);
+    await page.route(`${MOCK_API_URL}/orders`, (route) => route.fulfill({
+      status: 503, json: { statusCode: 503, code: "ORDERING_DISABLED", message: ["La commande en ligne n'est pas encore ouverte."] },
+    }));
+    await envoyer(page).click();
+    await expect(page.getByRole("main")).toContainText("La commande en ligne n'est pas encore ouverte.");
+    await expect(page.getByRole("heading", { name: "Nous n’avons pas reçu la réponse" })).toHaveCount(0);
+  });
+
+  test("the price comparison leaves with the place it was made for", async ({ page, api }) => {
+    await toReview(page);
+    api.refuseNextOrder = "PRICE_CHANGED";
+    await envoyer(page).click();
+    await expect(page.getByRole("heading", { name: "Le prix a changé" })).toBeVisible();
+    await page.getByRole("button", { name: "Modifier : Quand et où" }).click();
+    await page.getByRole("radio", { name: "Retrait" }).check();
+    await page.locator(`input[name="slotId"][value="${SLOT_ID}"]`).check();
+    await next(page);
+    await next(page);
+    await step(page, 4);
+    await expect(page.getByRole("heading", { name: "Le prix a changé" })).toHaveCount(0);
+    await expect(envoyer(page)).toBeVisible();
+  });
+
+  test("with fees that cannot be reloaded, no new total is claimed", async ({ page, api }) => {
+    await toReview(page);
+    await fail(page, "/delivery-zones*");
+    api.refuseNextOrder = "PRICE_CHANGED";
+    await envoyer(page).click();
+    await expect(page.getByRole("main")).toContainText("Impossible d’actualiser les prix");
+    await expect(page.getByRole("main")).not.toContainText("Nouveau total");
+  });
+
+  test("a check that fails says why, offers a way out, and asks for what was sent", async ({ page }) => {
+    await toReview(page);
+    await page.route(`${MOCK_API_URL}/orders`, (route) => route.abort());
+    const asked: unknown[] = [];
+    await page.route(`${MOCK_API_URL}/orders/lookup`, (route) => {
+      asked.push(route.request().postDataJSON().email);
+      return route.fulfill({ status: 429, json: { statusCode: 429, message: ["Trop"] } });
+    });
+    await envoyer(page).click();
+    await page.getByRole("button", { name: "Vérifier ma commande" }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "Trop d’essais" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "appeler la boutique" })).toHaveAttribute("href", /^tel:/);
+    expect(asked).toEqual(["client@example.com"]);
+    await page.getByRole("button", { name: "Relire ma commande" }).click();
+    await step(page, 4);
+  });
+
+  test("an email corrected while waiting does not hide the order sent", async ({ page }) => {
+    await toReview(page);
+    let drop = () => {};
+    const held = new Promise<void>((resolve) => { drop = resolve; });
+    await page.route(`${MOCK_API_URL}/orders`, async (route) => { await held; await route.abort(); });
+    await envoyer(page).click();
+    await page.getByRole("button", { name: "Modifier : Coordonnées et paiement" }).click();
+    await page.locator('input[name="email"]').fill("autre@example.com");
+    drop();
+    const request = page.waitForRequest(`${MOCK_API_URL}/orders/lookup`);
+    await page.getByRole("button", { name: "Vérifier ma commande" }).click();
+    expect((await request).postDataJSON()).toMatchObject({ email: "client@example.com" });
+  });
 });
