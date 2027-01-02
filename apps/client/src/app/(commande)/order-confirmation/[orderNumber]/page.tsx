@@ -3,20 +3,32 @@
 import { OrderTotals } from "@/components/checkout/order-totals";
 import { useOrderByNumberWithToken } from "@/hooks/use-orders";
 import { DeliveryType, OrderStatus, PaymentStatus } from "@/lib/api/types";
-import { formatDate, formatPrice } from "@/lib/format";
-import { AlertCircle, CheckCircle, Clock, FileEdit, XCircle } from "lucide-react";
+import { formatDate, formatHour, formatPrice } from "@/lib/format";
+import { TriangleAlert } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { OrderTimeline } from "@/components/order/order-timeline";
+import { PaymentCard } from "@/components/order/payment-card";
+import { RecipientMessage } from "@/components/order/recipient-message";
+import { CallShop, TrackingProblem, type Problem } from "@/components/order/tracking-problem";
+import { Button } from "@/components/ui/button";
+import { ApiError } from "@/lib/api/client";
+import { ORDERING_ENABLED } from "@/lib/features";
 import { PaymentPanel } from "@/components/order/payment-panel";
 import { usePaymentInfo } from "@/hooks/use-payment-info";
 import { useShopInfo } from "@/hooks/use-shop-info";
-import { phoneHref } from "@/lib/site";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { readTrackingToken, trackingPath } from "@/lib/tracking-link";
 import { PageShell } from "@/components/ui/page-shell";
 import { Container } from "@/components/ui/container";
+
+/** Seul un refus de l'API met le lien en cause ; le reste est une panne. */
+function problemOf(error: unknown): Problem {
+  const status = error instanceof ApiError ? error.statusCode : 0;
+  if (status === 0) return navigator.onLine ? "service" : "offline";
+  return status >= 500 || status === 429 ? "service" : "link";
+}
 
 // L'heure de la boutique, quel que soit le fuseau du visiteur
 const handoverDay = new Intl.DateTimeFormat("fr-FR", { timeZone: "Africa/Tunis", weekday: "long", day: "numeric", month: "long" });
@@ -55,11 +67,7 @@ export default function OrderConfirmationPage() {
     return () => window.removeEventListener("hashchange", read);
   }, [orderNumber, router]);
 
-  const {
-    data: order,
-    isLoading,
-    isError,
-  } = useOrderByNumberWithToken(orderNumber, token || "");
+  const { data: order, error, isLoading, fetchStatus, refetch } = useOrderByNumberWithToken(orderNumber, token || "");
 
   useEffect(() => {
     // Scroll to top
@@ -75,208 +83,199 @@ export default function OrderConfirmationPage() {
     ? shopInfo.houmtSoukAddress || "Boura Houmt Souk. Appelez la boutique pour l’adresse."
     : shopInfo.address;
 
-  if (!token || isLoading) {
+  const problem = error ? problemOf(error) : null;
+  // Hors ligne, la lecture attend le réseau sans échouer
+  const waiting = !order && fetchStatus === "paused";
+
+  if (token && (problem === "link" || (!order && (problem || waiting)))) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="text-center">
-          <div className="w-16 h-16 border-4 border-brand border-t-transparent rounded-full animate-spin mx-auto mb-4" />
-          <p className="text-gray-600">Vérification de votre commande...</p>
-        </div>
-      </div>
+      <PageShell>
+        <Container className="max-w-xl py-6 lg:py-10">
+          <TrackingProblem kind={waiting ? "offline" : problem!} orderNumber={orderNumber} phone={shopInfo.phone} onRetry={() => refetch()} />
+        </Container>
+      </PageShell>
     );
   }
 
-  if (isError || !order) {
+  if (!token || isLoading || !order) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center px-4">
-        <div className="max-w-md text-center">
-          <AlertCircle className="w-16 h-16 text-red-500 mx-auto mb-4" />
-          <h1 className="text-2xl font-bold text-gray-900 mb-2">
-            Accès refusé
-          </h1>
-          <p className="text-gray-600 mb-6">
-            Le lien de confirmation est invalide ou a expiré.
-          </p>
-          <Link
-            href={`/order-verify?orderNumber=${orderNumber}`}
-            className="inline-block bg-brand text-white px-6 py-3 rounded-lg font-semibold hover:bg-brand-dark transition"
-          >
-            Vérifier avec votre email
-          </Link>
+      <PageShell>
+        <div role="status" className="py-24 text-center">
+          <div aria-hidden className="mx-auto mb-4 size-12 animate-spin rounded-full border-4 border-brand border-t-transparent motion-reduce:animate-none" />
+          <p className="text-muted-foreground">Vérification de votre commande…</p>
         </div>
-      </div>
+      </PageShell>
     );
   }
+
   const isCancelled = order.status === OrderStatus.CANCELLED;
   const isDraft = order.status === OrderStatus.DRAFT;
   const delivery = order.deliveryType === DeliveryType.LIVRAISON;
   const awaiting = order.status === OrderStatus.AWAITING_PAYMENT;
+  const pending = order.status === OrderStatus.PENDING;
+  const delivered = order.status === OrderStatus.DELIVERED;
+  const justPaid = paid && (awaiting || pending);
   const title = isCancelled
     ? "Commande annulée"
     : isDraft
       ? "Commande en brouillon"
-      : awaiting
-        ? "En attente de votre paiement"
-        : order.status === OrderStatus.DELIVERED
-          ? delivery ? "Commande livrée" : "Commande retirée"
-          : order.status === OrderStatus.PENDING ? "Merci pour votre commande !" : "Commande confirmée";
+      : delivered
+        ? delivery ? "Commande livrée" : "Commande retirée"
+        : justPaid ? "Paiement reçu en entier"
+          : awaiting || pending ? "Commande enregistrée" : "Commande confirmée";
   const lead = isCancelled
     ? "Cette commande a été annulée. Contactez-nous si vous avez des questions."
     : isDraft
       ? "Cette commande est en cours de traitement. Nous vous contacterons prochainement."
-      : awaiting
-        ? "Votre créneau est réservé jusqu’à l’échéance."
-        : order.status === OrderStatus.DELIVERED
-          ? "Merci, et à bientôt chez Boura."
-          : paid ? "Votre paiement est reçu." : "Votre commande a été enregistrée.";
-  const Icon = isCancelled ? XCircle : isDraft ? FileEdit : awaiting ? Clock : CheckCircle;
+      : delivered
+        ? "Merci, et à bientôt chez Boura."
+        : justPaid ? "La boutique confirme votre commande et vous écrit."
+          : order.depositAmount > 0 && !paid ? "La boutique a reçu votre acompte."
+            : awaiting
+              ? order.paidAmount > 0 ? "La boutique a reçu une partie du paiement." : "Votre créneau est réservé. Le paiement n’est pas encore reçu."
+              : pending && !prepaid ? `La boutique vous confirme la commande. Vous payez ${delivery ? "à la livraison" : "au retrait"}.`
+                : paid ? "Votre paiement est reçu." : "Votre commande est enregistrée.";
+  const slot = order.slotStart && order.slotEnd ? { from: formatHour(order.slotStart), to: formatHour(order.slotEnd) } : null;
+  const day = formatDate(order.deliveryDate, "EEEE d MMMM");
+  const card = "rounded-lg border border-border bg-surface p-4";
+  const sectionTitle = "font-heading text-xl font-semibold text-brand-dark";
 
   return (
     <PageShell>
-      <Container className="max-w-2xl">
-        <div className="mb-6 text-center">
-          <Icon aria-hidden className={`mx-auto mb-3 size-12 ${isCancelled ? "text-red-700" : "text-brand"}`} />
-          <h1 className="font-heading text-3xl font-semibold text-brand-dark">{title}</h1>
-          <p className="mt-2 text-muted-foreground">{lead}</p>
-          <p className="mt-3 text-sm text-subtle">Numéro de commande</p>
-          <p className="font-semibold">{order.orderNumber}</p>
-        </div>
+      <Container className="max-w-xl py-6 lg:max-w-6xl lg:py-10">
+        <header className="mb-6 space-y-2">
+          <h1 className="font-heading text-3xl font-semibold text-balance text-brand-dark lg:text-4xl">{title}</h1>
+          <p className="text-muted-foreground">{lead}</p>
+          <p className="text-sm">Numéro <strong className="text-base whitespace-nowrap">{order.orderNumber}</strong></p>
+        </header>
 
-        {awaiting && payment.data && (
-          <PaymentPanel
-            orderNumber={order.orderNumber}
-            token={token}
-            info={payment.data}
-            paid={order.paidAmount}
-            total={order.finalAmount}
-            shopAddress={shopAddress}
-          />
-        )}
-        {awaiting && payment.isError && (
-          <p role="alert" className="mb-6 text-red-700">Les consignes de paiement ne se chargent pas. Actualisez la page ou appelez la boutique.</p>
-        )}
-
-        {!isCancelled && !isDraft && (
-          <div className="mb-6">
-            <OrderTimeline status={order.status} prepaid={prepaid} deliveryType={order.deliveryType} />
+        {problem && (
+          <div role="alert" className="mb-6 flex flex-wrap items-center gap-x-4 rounded-lg border border-amber-700 bg-surface p-4">
+            <p>Ce suivi n’a pas pu être actualisé. Voici le dernier état reçu.</p>
+            <Button type="button" variant="secondary" onClick={() => refetch()}>Réessayer</Button>
           </div>
         )}
 
-        <div className="mb-6 rounded-lg border border-border bg-surface p-4">
-          <h2 className="font-semibold">{delivery ? "Livraison" : "Retrait en magasin"}</h2>
-          <p className="first-letter:uppercase">
-            {formatDate(order.deliveryDate)}
-            {order.slotStart && order.slotEnd
-              ? `, de ${order.slotStart} à ${order.slotEnd}`
-              : ` à ${order.deliveryTime || "heure à confirmer"}`}
-          </p>
-          <p className="whitespace-pre-line">
-            {delivery ? order.deliveryAddress : shopAddress}
-          </p>
-          {order.isGift && order.recipientName && <p>Pour {order.recipientName}</p>}
-          {order.cardMessage && <p>Carte : « {order.cardMessage} »</p>}
-          {order.deliveryNotes && <p>{order.deliveryNotes}</p>}
-          <h2 className="mt-3 font-semibold">Vos coordonnées</h2>
-          <p className="break-words">{order.customerName} · {order.customerEmail} · {order.customerPhone}</p>
-        </div>
-
-        {order.handedOver && (
-          <div className="mb-6 rounded-lg border border-border bg-surface p-4">
-            <h2 className="font-semibold">Remise</h2>
-            <p className="break-words">Remis à {order.handedOver.to}</p>
-            <p className="first-letter:uppercase">
-              {handoverDay.format(new Date(order.handedOver.at))} à {handoverTime.format(new Date(order.handedOver.at))}
-            </p>
-          </div>
-        )}
-
-        {(Boolean(order.refunds?.length) || order.refundDue) && (
-          <div className="mb-6 rounded-lg border border-border bg-surface p-4">
-            <h2 className="font-semibold">Remboursement</h2>
-            {order.refunds?.map((refund) => (
-              <p key={refund.at}>{formatPrice(refund.amount)} rendus le {handoverDay.format(new Date(refund.at))}</p>
-            ))}
-            {order.refundDue && <p>La boutique doit encore vous rembourser : elle vous appelle.</p>}
-          </div>
-        )}
-
-        {/* Order Items */}
-        <div className="bg-white rounded-lg shadow-sm p-6 md:p-8 mb-6">
-          <h2 className="text-xl font-bold text-gray-900 mb-6">
-            Articles commandés
-          </h2>
-
-          <div className="space-y-4">
-            {order.items.map((item) => (
-              <div
-                key={item.id}
-                // Sous 640 px, le total passe sous l'image : le nom garde sa largeur
-                className="grid grid-cols-[5rem_minmax(0,1fr)] items-start gap-x-4 gap-y-2 py-3 border-b border-current last:border-0 sm:grid-cols-[5rem_minmax(0,1fr)_auto]"
-              >
-                <div className="relative w-20 h-20 rounded-lg overflow-hidden bg-gray-100">
-                  {item.bouquetImage ? (
-                    <Image
-                      src={item.bouquetImage}
-                      alt={item.bouquetName}
-                      fill
-                      className="object-cover"
-                    />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center text-2xl">
-                      🌸
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+          <div className="min-w-0 space-y-6">
+            {!isCancelled && !isDraft && (
+              <PaymentCard order={order} prepaid={prepaid}>
+                {awaiting && payment.data && (
+                  <PaymentPanel
+                    orderNumber={order.orderNumber}
+                    token={token}
+                    info={payment.data}
+                    paid={order.paidAmount}
+                    shopAddress={shopAddress}
+                  />
+                )}
+                {awaiting && !payment.data && payment.isError && (
+                  <div role="alert" className="space-y-2 rounded-lg border border-amber-700 p-3">
+                    <p className="flex gap-2 font-semibold"><TriangleAlert aria-hidden className="mt-0.5 size-5 shrink-0 text-amber-800" />Les consignes de paiement ne se chargent pas</p>
+                    <p className="text-sm">Votre commande reste enregistrée et votre créneau réservé.</p>
+                    <div className="flex flex-wrap items-center gap-x-4">
+                      <Button type="button" variant="secondary" disabled={payment.isFetching} onClick={() => payment.refetch()}>
+                        {payment.isFetching ? "Nouvel essai…" : "Réessayer"}
+                      </Button>
+                      <CallShop phone={shopInfo.phone} />
                     </div>
-                  )}
-                </div>
-                <div className="min-w-0">
-                  <p className="font-semibold text-gray-900 wrap-break-word mb-1">
-                    Bouquet: {item.bouquetName}
-                  </p>
-                  <p className="text-sm text-gray-600">
-                    Prix unitaire : <span className="whitespace-nowrap">{formatPrice(item.unitPrice)}</span>
-                  </p>
-                  <p className="text-sm text-gray-600">
-                    Quantité: {item.quantity}
-                  </p>
-                </div>
+                  </div>
+                )}
+              </PaymentCard>
+            )}
 
-                {/* Prix total */}
-                <p className="col-span-2 flex items-baseline justify-between gap-4 sm:col-span-1 sm:justify-end">
-                  <span className="text-sm text-gray-600 sm:sr-only">Total</span>
-                  <span className="font-bold text-gray-900 text-lg whitespace-nowrap">
-                    {formatPrice(item.unitPrice * item.quantity)}
-                  </span>
+            {!isCancelled && !isDraft && (
+              <section>
+                <h2 className={`${sectionTitle} mb-3`}>Avancement</h2>
+                <OrderTimeline
+                  status={order.status}
+                  prepaid={prepaid}
+                  deliveryType={order.deliveryType}
+                  paymentNote={order.paidAmount > 0 ? "En partie reçu" : "Attendu"}
+                />
+              </section>
+            )}
+
+            <section className={`${card} space-y-1`}>
+              <h2 className={sectionTitle}>{delivery ? "Livraison" : "Retrait en boutique"}</h2>
+              <p className="font-semibold first-letter:uppercase">
+                {day}{slot ? `, ${slot.from} – ${slot.to}` : `, ${order.deliveryTime || "heure à confirmer"}`}
+              </p>
+              <p className="whitespace-pre-line wrap-break-word">
+                {delivery ? [order.deliveryZone, order.deliveryAddress].filter(Boolean).join(" · ") : shopAddress}
+              </p>
+              {order.isGift && order.recipientName && <p className="wrap-break-word">Pour {order.recipientName}</p>}
+              {order.cardMessage && <p className="wrap-break-word">Carte : « {order.cardMessage} »</p>}
+              {order.deliveryNotes && <p className="wrap-break-word">{order.deliveryNotes}</p>}
+              <h3 className="pt-2 font-semibold">Vos coordonnées</h3>
+              <p className="wrap-break-word">{order.customerName} · {order.customerEmail} · {order.customerPhone}</p>
+            </section>
+
+            {order.handedOver && (
+              <section className={card}>
+                <h2 className={sectionTitle}>Remise</h2>
+                <p className="wrap-break-word">Remis à {order.handedOver.to}</p>
+                <p className="first-letter:uppercase">
+                  {handoverDay.format(new Date(order.handedOver.at))} à {handoverTime.format(new Date(order.handedOver.at))}
                 </p>
-              </div>
-            ))}
+              </section>
+            )}
+
+            {(Boolean(order.refunds?.length) || order.refundDue) && (
+              <section className={card}>
+                <h2 className={sectionTitle}>Remboursement</h2>
+                {order.refunds?.map((refund) => (
+                  <p key={refund.at}>{formatPrice(refund.amount)} rendus le {handoverDay.format(new Date(refund.at))}</p>
+                ))}
+                {order.refundDue && <p>La boutique doit encore vous rembourser : elle vous appelle.</p>}
+              </section>
+            )}
           </div>
 
-          <div className="mt-6 pt-6 border-t border-current">
-            <OrderTotals
-              subtotal={order.totalAmount - order.deliveryPrice}
-              fee={delivery ? { kind: "zone", zone: order.deliveryZone ?? "votre adresse", price: order.deliveryPrice } : { kind: "pickup" }}
-              total={order.finalAmount}
-            />
+          <section className={`${card} min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1`}>
+            <h2 className={`${sectionTitle} mb-3`}>Votre commande</h2>
+            <ul className="mb-4 space-y-3">
+              {order.items.map((item) => (
+                <li key={item.id} className="flex flex-wrap items-start gap-3">
+                  {item.bouquetImage && (
+                    <span className="relative size-12 shrink-0 overflow-hidden rounded-md bg-soft">
+                      <Image src={item.bouquetImage} alt="" fill sizes="48px" className="object-cover" />
+                    </span>
+                  )}
+                  <span className="min-w-0 flex-1 wrap-break-word">
+                    {item.bouquetName} × {item.quantity}
+                    {item.quantity > 1 && <span className="block text-sm text-subtle">Prix unitaire : <span className="whitespace-nowrap">{formatPrice(item.unitPrice)}</span></span>}
+                  </span>
+                  <span className="ml-auto whitespace-nowrap">{formatPrice(item.unitPrice * item.quantity)}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="border-t border-border pt-3">
+              <OrderTotals
+                subtotal={order.totalAmount - order.deliveryPrice}
+                fee={delivery ? { kind: "zone", zone: order.deliveryZone ?? "votre adresse", price: order.deliveryPrice } : { kind: "pickup" }}
+                total={order.finalAmount}
+              />
+            </div>
+          </section>
+
+          <div className="min-w-0 space-y-6 lg:col-start-1">
+            {delivery && order.isGift && order.recipientName && !isCancelled && !isDraft && !delivered && (
+              <RecipientMessage
+                name={order.recipientName}
+                when={slot ? `${day}, entre ${slot.from} et ${slot.to}` : day}
+                place={order.deliveryZone}
+                phone={shopInfo.phone}
+              />
+            )}
+            <div className="flex flex-wrap items-center gap-x-6">
+              <CallShop phone={shopInfo.phone} />
+              <Link href="/bouquets" className="inline-flex min-h-11 items-center text-brand-dark underline">
+                {ORDERING_ENABLED ? "Continuer mes achats" : "Voir les bouquets"}
+              </Link>
+              <Link href="/" className="inline-flex min-h-11 items-center text-brand-dark underline">Retour à l’accueil</Link>
+            </div>
           </div>
-        </div>
-
-        <p className="mb-6 text-center">
-          <a href={phoneHref(shopInfo.phone)} className="text-brand-dark underline">Appeler la boutique · {shopInfo.phone}</a>
-        </p>
-
-        {/* Actions */}
-        <div className="flex flex-col sm:flex-row gap-4">
-          <Link
-            href="/"
-            className="flex-1 text-center px-6 py-3 bg-brand text-white rounded-lg font-semibold hover:bg-brand-dark transition"
-          >
-            Retour à l&apos;accueil
-          </Link>
-          <Link
-            href="/bouquets"
-            className="flex-1 text-center px-6 py-3 border-2 border-brand text-brand rounded-lg font-semibold hover:bg-brand hover:text-white transition"
-          >
-            Continuer mes achats
-          </Link>
         </div>
       </Container>
     </PageShell>

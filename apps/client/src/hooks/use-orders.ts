@@ -52,6 +52,8 @@ export function useOrderByNumberWithToken(orderNumber: string, token: string) {
 
 export function useVerifyOrder() {
   return useMutation({
+    // Hors ligne, l'envoi échoue tout de suite au lieu d'attendre sans rien dire
+    networkMode: "always",
     mutationFn: ({
       orderNumber,
       email,
