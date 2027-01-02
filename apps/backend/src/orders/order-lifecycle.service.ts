@@ -22,6 +22,7 @@ import { OrderQueriesService } from './order-queries.service';
 import { takeOrderStock } from './order-stock';
 import { canTransition, preparationStarted } from './order-transitions';
 import { createStatusEvent } from './status-history';
+import { confirmPaidOrder } from '../payments/confirm-paid-order';
 
 /** La vie d'une commande enregistrée : ses changements de statut et sa remise. */
 @Injectable()
@@ -260,6 +261,8 @@ export class OrderLifecycleService {
         finalAmount: finalCents / 100,
         paymentStatus,
       });
+      // Une remise qui solde la commande vaut paiement reçu : rien ne reste à attendre
+      if (paymentStatus === PaymentStatus.PAID) await confirmPaidOrder(manager, id);
 
       return manager.findOneOrFail(Order, { where: { id }, relations: ['items'] });
     });

@@ -1,13 +1,12 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { Alert, BORDER, TextField } from "@/components/checkout/fields";
+import { Alert, TextField } from "@/components/checkout/fields";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/field";
 import { useDeclareTransfer, type PaymentInfo } from "@/hooks/use-payment-info";
 import { ApiError } from "@/lib/api/client";
 import { formatPrice } from "@/lib/format";
-import { cn } from "@/lib/utils";
 
 export const dueLabel = (due: string) =>
   new Intl.DateTimeFormat("fr-FR", { timeZone: "Africa/Tunis", weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit" }).format(new Date(due));
@@ -19,7 +18,7 @@ function Account({ label, value }: { readonly label: string; readonly value: str
     <div className="flex items-center justify-between gap-3">
       <div className="min-w-0">
         <p className="text-sm text-subtle">{label}</p>
-        <p className="font-semibold break-all">{value}</p>
+        <p className="font-semibold wrap-break-word">{value}</p>
       </div>
       <button type="button" className="min-h-11 shrink-0 px-2 text-brand-dark underline" onClick={copy} aria-label={`Copier : ${label}`}>
         {copied ? "Copié" : "Copier"}
@@ -86,12 +85,11 @@ function TransferForm({ orderNumber, token, correcting, onSent }: {
 }
 
 /** Ce qu'il reste à faire pour une commande payée d'avance. */
-export function PaymentPanel({ orderNumber, token, info, paid, total, shopAddress }: {
+export function PaymentPanel({ orderNumber, token, info, paid, shopAddress }: {
   readonly orderNumber: string;
   readonly token: string;
   readonly info: PaymentInfo;
   readonly paid: number;
-  readonly total: number;
   readonly shopAddress: string;
 }) {
   const [correcting, setCorrecting] = useState(false);
@@ -100,11 +98,10 @@ export function PaymentPanel({ orderNumber, token, info, paid, total, shopAddres
   const rejected = transfer && info.transferStatus === "REJECTED";
 
   return (
-    <section className={cn("mb-6 space-y-4 rounded-lg border bg-surface p-4", BORDER)}>
+    <div className="space-y-4">
       {rejected && (
         <Alert title="L’agence n’a pas accepté la référence">Vérifiez-la sur votre reçu et envoyez-la de nouveau. Vous avez un nouveau délai.</Alert>
       )}
-      {paid > 0 && <p role="status" className="font-semibold"><span className="whitespace-nowrap">{formatPrice(paid)}</span> reçus sur <span className="whitespace-nowrap">{formatPrice(total)}</span></p>}
 
       {declared ? (
         <div role="status">
@@ -112,19 +109,18 @@ export function PaymentPanel({ orderNumber, token, info, paid, total, shopAddres
           <p className="text-sm">La boutique va retirer l’argent à l’agence. Vous recevrez un e-mail dès que le paiement est confirmé. Votre créneau reste réservé. La référence n’est pas réaffichée.</p>
         </div>
       ) : (
-        <>
-          <div>
-            <p className="text-sm text-subtle">{paid > 0 ? "Reste à recevoir" : info.choice === "SHOP" ? "À payer" : "À recevoir par le bénéficiaire"}</p>
-            <p className="text-2xl font-semibold whitespace-nowrap">{formatPrice(info.amountDue)}</p>
-            {info.choice !== "SHOP" && <p className="text-sm">Ce montant doit arriver <strong>en dinars et en entier</strong> : le change et les frais sont à votre charge.</p>}
-          </div>
-          {info.dueAt && <p><strong>Avant</strong> {dueLabel(info.dueAt)} (heure de Tunis)</p>}
+        <div className="space-y-2 rounded-lg bg-soft p-3">
+          <p>{paid > 0 ? "Solde à verser" : info.choice === "SHOP" ? "À payer à la boutique" : "Somme à verser"} : <strong className="whitespace-nowrap">{formatPrice(info.amountDue)}</strong></p>
+          {info.dueAt
+            ? <p>Avant {dueLabel(info.dueAt)}, heure de Tunis</p>
+            : paid > 0 && <p>Avant la remise du bouquet. La boutique vous précise la date.</p>}
           {info.choice === "SHOP" && <p className="whitespace-pre-line">Passez payer à la boutique avec votre numéro de commande :{"\n"}{shopAddress}</p>}
           {info.beneficiary && <Account label="Bénéficiaire" value={info.beneficiary} />}
           {info.rib && <Account label="RIB" value={info.rib} />}
           {info.iban && <Account label="IBAN" value={info.iban} />}
-          {info.choice === "BANK_TRANSFER" && <p className="text-sm">Indiquez {orderNumber} en libellé du virement.</p>}
-        </>
+          {info.choice === "BANK_TRANSFER" && <p className="text-sm">Indiquez <strong>{orderNumber}</strong> en libellé du virement.</p>}
+          {info.choice !== "SHOP" && <p className="text-sm">La somme doit arriver <strong>en dinars et en entier</strong> : le change et les frais sont à votre charge.</p>}
+        </div>
       )}
 
       {transfer && (declared && !correcting ? (
@@ -132,6 +128,6 @@ export function PaymentPanel({ orderNumber, token, info, paid, total, shopAddres
       ) : (
         <TransferForm orderNumber={orderNumber} token={token} correcting={declared} onSent={() => setCorrecting(false)} />
       ))}
-    </section>
+    </div>
   );
 }

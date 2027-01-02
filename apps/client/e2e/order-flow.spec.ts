@@ -166,7 +166,7 @@ test.describe("ordering flow", () => {
     });
 
     // La page de suivi demande le mandat
-    await expect(page.getByRole("heading", { level: 1, name: "En attente de votre paiement" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Commande enregistrée" })).toBeVisible();
     await expect(page.getByText("Boura Test")).toBeVisible();
     await page.getByRole("button", { name: "Envoyer la référence" }).click();
     await expect(page.getByText("Référence : 6 à 40 lettres ou chiffres")).toBeVisible();
@@ -329,7 +329,7 @@ test.describe("ordering flow", () => {
     await fail(page, "/shop-info");
     await page.goto(`/order-confirmation/${ORDER_NUMBER}#token=${ORDER_TOKEN}`);
     await expect(page.getByText("Boura Houmt Souk. Appelez la boutique")).toBeVisible();
-    await expect(page.getByText("Confirmation en attente")).toBeVisible();
+    await expect(page.getByText("Confirmation de la boutique")).toBeVisible();
   });
 
   test("order tracking shows only status and date for a number and e-mail", async ({ page }) => {
@@ -674,5 +674,20 @@ test.describe("ordering flow", () => {
     const request = page.waitForRequest(`${MOCK_API_URL}/orders/lookup`);
     await page.getByRole("button", { name: "Vérifier ma commande" }).click();
     expect((await request).postDataJSON()).toMatchObject({ email: "client@example.com" });
+  });
+
+  test("sent offline, the order is not left waiting nor sent later on its own", async ({ page, context }) => {
+    await toReview(page);
+    // Le simulacre répond même hors ligne : la requête est coupée avec le réseau
+    let posts = 0;
+    await page.route(`${MOCK_API_URL}/orders`, (route) => { posts++; return route.abort(); });
+    await context.setOffline(true);
+    await envoyer(page).click();
+    await expect(page.getByRole("heading", { name: "Nous n’avons pas reçu la réponse" })).toBeVisible();
+
+    await context.setOffline(false);
+    await page.getByRole("button", { name: "Vérifier ma commande" }).click();
+    await expect(page.getByRole("heading", { name: "Aucune commande enregistrée" })).toBeVisible();
+    expect(posts).toBe(1);
   });
 });
