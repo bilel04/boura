@@ -435,6 +435,9 @@ postgres('Contrat : réponses réelles sur PostgreSQL', () => {
     await call('GET', '/orders/number/{orderNumber}', {
       params: { orderNumber: online.orderNumber }, headers: { 'x-tracking-token': online.verificationToken },
     });
+    await call('POST', '/orders/lookup', {
+      anonymous: true, body: { clientRequestId: randomUUID(), email: 'amal@boura.test' },
+    });
     const check = await call('POST', '/orders/verify', {
       body: { orderNumber: online.orderNumber, email: 'Amal@Boura.test' },
     });

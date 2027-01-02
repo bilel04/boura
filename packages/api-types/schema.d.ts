@@ -702,6 +702,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/orders/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Commande déjà reçue pour un envoi, sans en créer */
+        post: operations["OrdersPublicController_lookup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/orders/verify": {
         parameters: {
             query?: never;
@@ -2400,6 +2417,15 @@ export interface components {
             handedOver?: components["schemas"]["HandedOverDto"] | null;
             refunds?: components["schemas"]["PublicRefundDto"][];
             refundDue?: boolean;
+        };
+        LookupOrderDto: {
+            /** Format: uuid */
+            clientRequestId: string;
+            /** Format: email */
+            email: string;
+        };
+        OrderLookupDto: {
+            order: components["schemas"]["PublicOrderDto"] | null;
         };
         VerifyOrderDto: {
             orderNumber: string;
@@ -4819,6 +4845,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PublicOrderDto"];
+                };
+            };
+        };
+    };
+    OrdersPublicController_lookup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LookupOrderDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderLookupDto"];
                 };
             };
         };

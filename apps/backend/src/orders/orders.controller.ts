@@ -19,6 +19,7 @@ import { OrderLifecycleService } from './order-lifecycle.service';
 import { OrderQueriesService } from './order-queries.service';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { OrderCheckDto, VerifyOrderDto } from './dto/verify-order.dto';
+import { LookupOrderDto, OrderLookupDto } from './dto/lookup-order.dto';
 import { RescheduleOrderDto } from './dto/reschedule-order.dto';
 import { UpdateStatusDto } from './dto/update-status.dto';
 import { WorkshopNoteDto } from './dto/workshop.dto';
@@ -102,6 +103,16 @@ export class OrdersPublicController {
     }
 
     return order;
+  }
+
+  @Public()
+  @Post('lookup')
+  @HttpCode(HttpStatus.OK)
+  @RateLimit('order')
+  @ApiOperation({ summary: 'Commande déjà reçue pour un envoi, sans en créer' })
+  @ApiOkResponse({ type: OrderLookupDto })
+  lookup(@Body() { clientRequestId, email }: LookupOrderDto): Promise<OrderLookupDto> {
+    return this.orderQueries.findSubmitted(clientRequestId, email);
   }
 
   // En POST : l'adresse e-mail ne reste pas dans l'URL ni dans les journaux

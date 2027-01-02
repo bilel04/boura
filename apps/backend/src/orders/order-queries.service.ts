@@ -4,9 +4,10 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, IsNull } from 'typeorm';
 import { FindAllOrdersDto } from './dto/find-all-orders.dto';
 import type { PublicOrderDto } from './dto/order.response.dto';
+import type { OrderLookupDto } from './dto/lookup-order.dto';
 import type { OrderCheckDto } from './dto/verify-order.dto';
 import { PaginatedResponseDto } from './dto/paginated-orders.dto';
-import { DeliveryType, Order, OrderStatus } from './entities/order.entity';
+import { DeliveryType, Order, OrderSource, OrderStatus } from './entities/order.entity';
 import { TO_DELIVER_STATUSES } from './order-transitions';
 import { Delivery, DeliveryStatus } from '../deliveries/entities/delivery.entity';
 import { tokenMatches } from './tracking-token.vault';
@@ -140,6 +141,21 @@ export class OrderQueriesService {
     return order && !trackingExpired(order)
       ? { orderNumber: order.orderNumber, status: order.status, deliveryDate: order.deliveryDate ? String(order.deliveryDate) : null }
       : null;
+  }
+
+  /**
+   * Retrouve un envoi dont la réponse s'est perdue, sans rien créer. Le verrou est
+   * celui de la création : une commande en cours d'enregistrement est attendue.
+   */
+  async findSubmitted(clientRequestId: string, email: string): Promise<OrderLookupDto> {
+    const order = await this.ordersRepository.manager.transaction(async (manager) => {
+      await manager.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [clientRequestId]);
+      return manager.findOne(Order, {
+        where: { clientRequestId, customerEmail: email.toLowerCase().trim(), orderSource: OrderSource.APP },
+        relations: ['items'],
+      });
+    });
+    return { order: order && !trackingExpired(order) ? await this.publicView(order) : null };
   }
 
   private async publicView(order: Order): Promise<PublicOrderDto> {

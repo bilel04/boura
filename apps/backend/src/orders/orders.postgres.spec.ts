@@ -958,6 +958,27 @@ postgres('Confirmation sur PostgreSQL', () => {
     );
   });
 
+  it('retrouve un envoi en ligne par son identifiant et son e-mail, sans rien créer', async () => {
+    const clientRequestId = randomUUID();
+    const { product } = await pendingSale(5);
+    const dto = {
+      customerName: 'Réponse Perdue', customerEmail: 'perdue@example.test', customerPhone: '+21622000077',
+      deliveryType: DeliveryType.MAGASIN, shop: Shop.MIDOUN, clientRequestId, ...booking(),
+      items: [{
+        productType: ProductType.CUSTOM, bouquetName: 'Composition', quantity: 1, unitPrice: Number(product.price),
+        customComposition: [{ productId: product.id, productName: product.name, quantity: 1, unitPrice: Number(product.price) }],
+      }],
+    };
+    await expect(queries.findSubmitted(clientRequestId, dto.customerEmail)).resolves.toEqual({ order: null });
+
+    const created = await entry.create(dto);
+    const found = await queries.findSubmitted(clientRequestId, ' Perdue@Example.test ');
+    expect(found.order).toMatchObject({ orderNumber: created.orderNumber, verificationToken: created.verificationToken });
+    await expect(queries.findSubmitted(clientRequestId, 'autre@example.test')).resolves.toEqual({ order: null });
+    await expect(queries.findSubmitted(randomUUID(), dto.customerEmail)).resolves.toEqual({ order: null });
+    expect(await db.manager.countBy(Order, { customerEmail: dto.customerEmail })).toBe(1);
+  });
+
   it('refuse un ancien prix avant la création de la commande', async () => {
     const { product } = await pendingSale(5);
     const before = await db.manager.count(Order);

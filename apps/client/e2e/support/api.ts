@@ -200,6 +200,8 @@ export interface MockApi {
   shopInfo: Record<string, string>;
   /** A test sets it to refuse the next order with a 409 carrying this code. */
   refuseNextOrder?: string;
+  /** What POST /orders/lookup answers; no order by default. */
+  lookup?: Order;
 }
 
 export const SHOP_INFO: Record<string, string> = {
@@ -313,7 +315,8 @@ export async function mockApi(page: Page): Promise<MockApi> {
       lastOrder = order(dto);
       return json(lastOrder, 201);
     }
-    if (key === `GET /orders/number/${ORDER_NUMBER}`) return json(lastOrder);
+    if (key === "POST /orders/lookup") return json({ order: api.lookup ?? null });
+    if (key === `GET /orders/number/${ORDER_NUMBER}`) return json(api.lookup ?? lastOrder);
     if (key === "POST /orders/verify") {
       const { orderNumber, status, deliveryDate } = lastOrder;
       return json({ orderNumber, status, deliveryDate });

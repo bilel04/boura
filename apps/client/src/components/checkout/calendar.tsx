@@ -99,7 +99,7 @@ export function SlotPicker({ draft, quantity, bouquetIds, onPick, error }: {
             />
             <span className="font-medium">{slot.startTime} – {slot.endTime}</span>
             <span className="ml-auto text-sm text-muted-foreground">
-              {!slot.available ? "Complet" : slot.remaining ? `Plus que ${slot.remaining} place${slot.remaining > 1 ? "s" : ""}` : ""}
+              {!slot.available ? "Complet" : slot.remaining ? `Plus que ${slot.remaining} place${slot.remaining > 1 ? "s" : ""}` : "Disponible"}
             </span>
           </label>
         ))}
