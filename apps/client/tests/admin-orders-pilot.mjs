@@ -2607,6 +2607,7 @@ try {
     await courier.route("**/fixture-api/**", route => {
       const { pathname } = new URL(route.request().url());
       if (pathname.endsWith("/courier/tour")) return route.fulfill({ json: { date: today, cashHeld, stops } });
+      if (pathname.endsWith("/shop-info")) return route.fulfill({ json: { phone: "+216 22 123 456", houmtSoukPhone: "" } });
       const action = /\/courier\/deliveries\/(\w+)\/(\w+)$/.exec(pathname);
       if (!action) return route.fulfill({ status: 403, json: { message: "Accès refusé" } });
       const [, id, kind] = action;
@@ -2662,7 +2663,8 @@ try {
     await giving.getByRole("button", { name: "Confirmer la remise" }).click();
     await expect(giving).toHaveCount(0);
     await expect(courier.getByText("Hors ligne", { exact: true })).toBeVisible();
-    await expect(courier.getByRole("status").filter({ hasText: "En attente d’envoi : la remise de la n° 018" })).toBeVisible();
+    await expect(courier.getByRole("status").filter({ hasText: "1 action gardée sur ce téléphone" })).toBeVisible();
+    await expect(first).toContainText("En attente d’envoi");
     await expect(first).toContainText("Remis à Sonia Jlassi");
     await expect(courier.getByText("Espèces à remettre à la boutique")).toBeVisible();
     await capture(courier, "c7-hors-ligne.png", true);
@@ -2671,7 +2673,9 @@ try {
     await expect(first).toContainText("Remis à Sonia Jlassi");
     offline = false;
     await courier.evaluate(() => window.dispatchEvent(new Event("online")));
-    await expect(courier.getByRole("status").filter({ hasText: "En attente d’envoi" })).toHaveCount(0);
+    await expect(courier.getByRole("status").filter({ hasText: "gardée sur ce téléphone" })).toHaveCount(0);
+    await expect(courier.getByRole("status").filter({ hasText: "1 remise enregistrée." })).toBeVisible();
+    await expect(first).toContainText("Enregistrée");
     const deliveries = sent.filter(entry => entry.id === "d1" && entry.kind === "deliver");
     expect(deliveries.length).toBeGreaterThan(1);
     expect(new Set(deliveries.map(entry => entry.actionId)).size).toBe(1);
@@ -2687,7 +2691,7 @@ try {
     await giving.getByRole("button", { name: "Confirmer la remise" }).click();
     offline = false;
     await courier.evaluate(() => window.dispatchEvent(new Event("online")));
-    const refusal = courier.getByRole("alert").filter({ hasText: "Refusé : la remise de la n° 021" });
+    const refusal = courier.getByRole("alert").filter({ hasText: "Remise refusée · n° 021" });
     await expect(refusal).toContainText("annulée");
     // La remise est envoyée malgré le départ refusé : la boutique en est prévenue
     expect(sent.filter(entry => entry.id === "d2" && entry.kind === "deliver").length).toBeGreaterThan(0);
@@ -2701,7 +2705,7 @@ try {
     const banner = courier.locator("header").first();
     await expect(banner).toContainText("14 h – 16 h");
     await expect(banner).not.toContainText("9 h – 12 h");
-    await expect(courier.getByRole("heading", { level: 2, name: /9 h – 12 h/ })).not.toHaveClass(/sr-only/);
+    await expect(courier.getByRole("heading", { level: 3, name: /9 h – 12 h/ })).not.toHaveClass(/sr-only/);
     await expect(courier.getByRole("heading", { level: 2, name: /14 h – 16 h/ })).not.toHaveClass(/sr-only/);
     // Un arrêt d'hier encore en route ne change pas la date de l'en-tête
     const dayNumber = date => new RegExp(`\\b${Number(date.slice(8))}\\b`);
@@ -2803,7 +2807,7 @@ try {
     await free.getByLabel(/n° 021/).check();
     await tour.getByRole("button", { name: "Monter la n° 021" }).click();
     await capture(boss, "c7-affectation.png", true);
-    await tour.getByRole("button", { name: "Affecter à Karim" }).click();
+    await boss.getByRole("button", { name: "Affecter à Karim" }).click();
     await expect(boss.getByText("Tournée enregistrée")).toBeVisible();
     expect(saved).toEqual([{ courierId: "karim", date: today, shop: "MIDOUN", slotStart: "09:00", orderIds: ["o21", "o18"], previous: [] }]);
     await expect(tour.getByRole("list", { name: "Arrêts" }).getByRole("listitem")).toHaveCount(2);
@@ -2840,14 +2844,14 @@ try {
     await boss.reload();
     await expect(free).toContainText("Chez Yassine, qui ne peut plus répondre");
     await free.getByLabel(/n° 018/).check();
-    await expect(tour.getByRole("button", { name: "Affecter à Karim" })).toBeEnabled();
+    await expect(boss.getByRole("button", { name: "Affecter à Karim" })).toBeEnabled();
 
     couriers.push({ id: "ex", name: "Yassine", accessEndsOn: null, available: false });
     orders.push(entry("o16", "016", { name: "Mme Gharbi" }));
     await boss.reload();
     await free.getByLabel(/n° 016/).check();
     await tour.getByRole("button", { name: /Yassine/ }).click();
-    await expect(tour.getByRole("button", { name: "Affecter à Yassine" })).toBeDisabled();
+    await expect(boss.getByRole("button", { name: "Affecter à Yassine" })).toBeDisabled();
     await expect(free).toContainText("L’accès de Yassine est fermé");
     await free.getByLabel(/n° 016/).uncheck();
     await expect(free.getByLabel(/n° 016/)).toBeDisabled();
