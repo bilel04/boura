@@ -13,6 +13,8 @@ const CART_STORAGE_KEY = 'boura-cart';
 // Cart Provider Component
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [state, dispatch] = useReducer(cartReducer, initialCartState);
+  // Faux tant que le panier sauvegardé n'a pas été relu
+  const [hydrated, markHydrated] = useReducer(() => true, false);
 
   // Charger le panier depuis localStorage au montage
   useEffect(() => {
@@ -25,16 +27,19 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     } catch (error) {
       console.error('Error loading cart from localStorage:', error);
     }
+    markHydrated();
   }, []);
 
   // Sauvegarder le panier dans localStorage à chaque changement
+  // Jamais avant la relecture : le panier vide du montage l'écraserait
   useEffect(() => {
+    if (!hydrated) return;
     try {
       localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(state.items));
     } catch (error) {
       console.error('Error saving cart to localStorage:', error);
     }
-  }, [state.items]);
+  }, [state.items, hydrated]);
 
   // Ajouter un item au panier
   const addItem = useCallback((item: Omit<CartItem, 'id' | 'quantity'>) => {
