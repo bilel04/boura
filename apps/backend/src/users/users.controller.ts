@@ -18,7 +18,7 @@ import { Role } from './entities/user.entity';
 import { User } from './entities/user.entity';
 import { ApiCreatedResponse, ApiOkResponse } from '@nestjs/swagger';
 import { MessageDto } from '../common/dto/common.response.dto';
-import { UserDto } from './dto/user.response.dto';
+import { CreatedUserDto, UserDto } from './dto/user.response.dto';
 
 @Controller('admin/users')
 @Roles(Role.ADMIN) // Toutes les routes réservées aux ADMIN
@@ -39,9 +39,12 @@ export class UsersController {
 
   @Post()
   @HttpCode(HttpStatus.CREATED)
-  @ApiCreatedResponse({ type: UserDto })
-  async create(@Body() createUserDto: CreateUserDto): Promise<User> {
-    return this.usersService.create(createUserDto);
+  @ApiCreatedResponse({ type: CreatedUserDto })
+  async create(
+    @Body() createUserDto: CreateUserDto,
+    @CurrentUser() actor: User,
+  ): Promise<User & { accessEmailSent: boolean }> {
+    return this.usersService.create(createUserDto, actor.id);
   }
 
   @Patch(':id')

@@ -4,12 +4,13 @@ import {
   type PurchasableBouquet,
   type PurchaseVariant,
 } from "./add-to-cart-button";
-import { OrderingSoonNotice } from "./ordering-soon-notice";
+import { BouquetContact } from "./bouquet-contact";
 
 interface PurchaseActionProps {
   bouquet: PurchasableBouquet;
   variant: PurchaseVariant;
-  // Annoncé livrable le jour même : pendant la fermeture, le visiteur est renvoyé vers le téléphone
+  // Pendant la fermeture, la fiche annonce la disponibilité à demander
+  status?: string;
   deliverableToday?: boolean;
 }
 
@@ -20,17 +21,23 @@ interface PurchaseActionProps {
 export function PurchaseAction({
   bouquet,
   variant,
+  status,
   deliverableToday = false,
 }: PurchaseActionProps) {
   if (ORDERING_ENABLED) {
     return <AddToCartButton bouquet={bouquet} variant={variant} />;
   }
 
-  // A card only leads to the bouquet page, which carries the notice.
+  // A card only leads to the bouquet page, which carries the contact actions.
   return variant === "detail" ? (
-    <OrderingSoonNotice
-      bouquetName={bouquet.name}
-      deliverableToday={deliverableToday}
+    <BouquetContact
+      bouquet={{
+        name: bouquet.name,
+        slug: bouquet.slug ?? bouquet.id,
+        price: bouquet.price,
+        status,
+        deliverableToday,
+      }}
     />
   ) : null;
 }

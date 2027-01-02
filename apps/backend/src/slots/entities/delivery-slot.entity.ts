@@ -1,8 +1,9 @@
 import { Shop } from '../../common/shop';
-import { Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
+import { Check, Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 
 /** La semaine type : par boutique, des créneaux par jour de semaine. */
 @Entity('delivery_slots')
+@Check('CHK_delivery_slots_positive', '"capacity" >= 0')
 @Index('UQ_delivery_slots_active_hours', ['shop', 'weekday', 'startTime', 'endTime'], { unique: true, where: '"is_active"' })
 export class DeliverySlot {
   @PrimaryGeneratedColumn('uuid')

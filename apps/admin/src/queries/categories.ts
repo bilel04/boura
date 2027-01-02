@@ -89,7 +89,12 @@ export function useCreateCategory() {
 
 export function useUpdateCategory() {
   const queryClient = useQueryClient();
-  return useMutation<Category, Error, { id: string; dto: UpdateCategoryDto }>({
+  return useMutation<
+    Category,
+    Error,
+    // Le lien n'est envoyé que s'il a changé
+    { id: string; dto: Omit<UpdateCategoryDto, "slug"> & { slug?: string } }
+  >({
     mutationFn: ({ id, dto }) => categoryService.update(id, {
       name: dto.name,
       slug: dto.slug || undefined,

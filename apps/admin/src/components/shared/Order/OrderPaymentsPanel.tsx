@@ -60,6 +60,8 @@ export function RecordPaymentDialog({
   const [notes, setNotes] = useState("");
   const [error, setError] = useState("");
   const [verifyEntry, setVerifyEntry] = useState(false);
+  // Une saisie, un identifiant : la renvoyer n'encaisse pas deux fois
+  const [requestId] = useState(() => crypto.randomUUID());
   const locked = useRef(false);
   const recordPayment = useRecordPayment(order.id);
   const recordDeposit = useRecordDeposit(order.id);
@@ -77,20 +79,21 @@ export function RecordPaymentDialog({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (locked.current || verifyEntry) return;
-    if (!deposit && settlementCents > remaining) {
+    if (locked.current) return;
+    // Un renvoi repart tel quel : le solde affiché peut déjà compter la première saisie
+    if (!verifyEntry && !deposit && settlementCents > remaining) {
       setError(
         `Le paiement et la remise dépassent le solde de ${formatPrice(remaining / 100)}.`,
       );
       return;
     }
-    if (!deposit && discountCents > itemsLeft) {
+    if (!verifyEntry && !deposit && discountCents > itemsLeft) {
       setError(DISCOUNT_BEYOND_ITEMS);
       return;
     }
     setError("");
     locked.current = true;
-    const payment = { shop, paymentMethod: method, notes: notes.trim() || undefined };
+    const payment = { requestId, shop, paymentMethod: method, notes: notes.trim() || undefined };
     try {
       if (deposit) {
         await recordDeposit.mutateAsync({
@@ -113,11 +116,12 @@ export function RecordPaymentDialog({
         err.statusCode > 0 &&
         err.statusCode < 500
       ) {
+        setVerifyEntry(false);
         setError(err.message);
       } else {
         setVerifyEntry(true);
         setError(
-          "Vérifiez l’historique des paiements avant de ressaisir cet encaissement.",
+          "Réponse non reçue. Réessayez ici : cette saisie ne sera comptée qu’une fois. Sinon, vérifiez l’historique avant de ressaisir.",
         );
       }
     } finally {
@@ -139,14 +143,24 @@ export function RecordPaymentDialog({
       onSubmit={submit}
       footer={
         verifyEntry ? (
-          <Button
-            type="button"
-            variant="neutral"
-            className="min-h-11 w-full rounded-full"
-            onClick={close}
-          >
-            Retour à la fiche
-          </Button>
+          <>
+            <Button
+              type="submit"
+              className="min-h-11 w-full rounded-full sm:w-auto"
+              disabled={pending}
+            >
+              {pending ? "Enregistrement…" : "Réessayer"}
+            </Button>
+            <Button
+              type="button"
+              variant="neutral"
+              className="min-h-11 w-full rounded-full"
+              disabled={pending}
+              onClick={close}
+            >
+              Retour à la fiche
+            </Button>
+          </>
         ) : (
           <Button
             type="submit"

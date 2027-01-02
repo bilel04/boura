@@ -2,17 +2,19 @@ import { DeliveryType, OrderStatus } from "@/lib/api/types";
 import { Check } from "lucide-react";
 
 /** Le parcours de la commande ; l'étape « Paiement » n'existe que pour un paiement d'avance. */
-export function OrderTimeline({ status, prepaid, deliveryType }: {
+export function OrderTimeline({ status, prepaid, deliveryType, paymentNote }: {
   readonly status: OrderStatus;
   readonly prepaid: boolean;
   readonly deliveryType: DeliveryType;
+  /** « Attendu » ou « En partie reçu », à côté de l’étape en cours. */
+  readonly paymentNote?: string;
 }) {
   if (status === OrderStatus.CANCELLED || status === OrderStatus.DRAFT) return null;
 
   const labels = [
-    "Commande reçue",
+    "Commande enregistrée",
     ...(prepaid ? ["Paiement"] : []),
-    status === OrderStatus.PENDING ? "Confirmation en attente" : "Confirmée",
+    status === OrderStatus.PENDING || status === OrderStatus.AWAITING_PAYMENT ? "Confirmation de la boutique" : "Confirmée",
     "En préparation",
     "Prête",
     deliveryType === DeliveryType.LIVRAISON ? "Livrée" : "Retirée",
@@ -37,6 +39,7 @@ export function OrderTimeline({ status, prepaid, deliveryType }: {
             </span>
             <span className={`text-sm ${active ? "font-semibold text-brand-dark" : done ? "" : "text-subtle"}`}>
               {label}
+              {active && label === "Paiement" && paymentNote && <span className="font-normal text-subtle"> · {paymentNote}</span>}
               {done && <span className="sr-only"> (terminé)</span>}
             </span>
           </li>

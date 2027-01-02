@@ -20,10 +20,33 @@ export interface CourierAction {
 
 export type NewCourierAction = Omit<CourierAction, "actionId" | "at">;
 
+/** Un refus de l'API, avec ce que le livreur avait fait : la carte en tire ses consignes. */
+export interface Refusal {
+  id: string;
+  message: string;
+  deliveryId?: string;
+  reference?: string;
+  kind?: CourierAction["kind"];
+  collected?: number;
+  deliveredTo?: string;
+  /** Quand l’API a refusé : la tournée lue avant ne dit pas encore où en est l’arrêt. */
+  at?: number;
+}
+
+/** Le bilan d'un renvoi après une coupure. */
+export interface SyncReport {
+  at: string;
+  delivered: number;
+  failed: number;
+  refused: number;
+}
+
+const NOTHING = { delivered: 0, failed: 0, refused: 0, departed: 0 };
+
 interface Stored {
   queue: CourierAction[];
   /** Refus de l'API, affichés jusqu'à « J'ai vu ». */
-  refusals: { id: string; message: string }[];
+  refusals: Refusal[];
   /** Arrêts annulés que le livreur a vus. */
   seen: string[];
 }
@@ -31,20 +54,13 @@ interface Stored {
 const EMPTY: Stored = { queue: [], refusals: [], seen: [] };
 const RETRY_MS = 10_000;
 
-const DESCRIPTIONS = { depart: "le départ", deliver: "la remise", fail: "l’absence" };
-export const describeAction = (action: CourierAction) =>
-  `${DESCRIPTIONS[action.kind]} de la n° ${action.reference}`;
-
 /** Un refus ne passera jamais ; le reste (réseau, serveur, session) se réessaie. */
 const refused = (error: unknown) =>
   error instanceof ApiError && [400, 404, 409].includes(error.statusCode);
 
-function refusalMessage(action: CourierAction, error: ApiError) {
-  const reason = error.statusCode === 404
-    ? "Cette livraison n’est plus dans votre tournée. Appelez la boutique, surtout si vous avez encaissé."
-    : error.message;
-  return `Refusé : ${describeAction(action)}. ${reason}`;
-}
+const refusalMessage = (error: ApiError) => error.statusCode === 404
+  ? "Cette livraison n’est plus dans votre tournée."
+  : error.message;
 
 function read(key: string): Stored | null {
   try {
@@ -66,6 +82,12 @@ export function useCourierQueue(userId: string, onAnswer: (action: CourierAction
   const memory = useRef(stored);
   const unwritable = useRef(false);
   const sending = useRef(false);
+  const [sendingId, setSendingId] = useState<string>();
+  const [report, setReport] = useState<SyncReport>();
+  // Vrai quand une action a dû attendre : c'est là qu'un bilan se dit
+  const [startedWaiting] = useState(() => stored.queue.length > 0);
+  const waited = useRef(startedWaiting);
+  const tally = useRef({ ...NOTHING });
   const [unreachable, setUnreachable] = useState(false);
   const [online, setOnline] = useState(() => window.navigator.onLine);
 
@@ -93,14 +115,17 @@ export function useCourierQueue(userId: string, onAnswer: (action: CourierAction
         const action = load().queue[0];
         if (!action) break;
         const { actionId, deliveryId, kind, at, deliveredTo, collected, reason, note } = action;
+        setSendingId(actionId);
         try {
           const stop = await courierService.send(deliveryId, kind, { actionId, at, deliveredTo, collected, reason, note });
           // L'écran reçoit la réponse avant que l'action quitte la file : rien ne revient en arrière
           onAnswer(action, stop);
           update((current) => ({ ...current, queue: current.queue.filter((item) => item.actionId !== actionId) }));
+          tally.current[kind === "deliver" ? "delivered" : kind === "fail" ? "failed" : "departed"] += 1;
           setUnreachable(false);
         } catch (error) {
           if (!refused(error)) {
+            waited.current = true;
             setUnreachable(true);
             break;
           }
@@ -109,13 +134,29 @@ export function useCourierQueue(userId: string, onAnswer: (action: CourierAction
           update((current) => ({
             ...current,
             queue: current.queue.filter((item) => item.actionId !== actionId),
-            refusals: [...current.refusals, { id: actionId, message: refusalMessage(action, error as ApiError) }],
+            refusals: [...current.refusals, {
+              id: actionId, message: refusalMessage(error as ApiError),
+              deliveryId, reference: action.reference, kind, collected, deliveredTo, at: Date.now(),
+            }],
           }));
+          tally.current.refused += 1;
+          // Un refus est une réponse : le réseau est revenu
+          setUnreachable(false);
           onAnswer(action);
         }
       }
+      // Tout est parti : le bilan ne se dit qu'après une attente
+      if (!load().queue.length) {
+        const { delivered, failed, refused: refusedCount, departed } = tally.current;
+        if (waited.current && delivered + failed + refusedCount + departed > 0) {
+          setReport({ at: new Date().toISOString(), delivered, failed, refused: refusedCount });
+        }
+        waited.current = false;
+        tally.current = { ...NOTHING };
+      }
     } finally {
       sending.current = false;
+      setSendingId(undefined);
     }
   }, [load, update, onAnswer]);
 
@@ -146,13 +187,18 @@ export function useCourierQueue(userId: string, onAnswer: (action: CourierAction
   return {
     ...stored,
     offline: !online || unreachable,
+    /** L'action que l'API est en train de recevoir. */
+    sendingId,
+    report,
     push(action: NewCourierAction) {
       const complete = { ...action, actionId: crypto.randomUUID(), at: new Date().toISOString() };
+      if (!window.navigator.onLine) waited.current = true;
+      setReport(undefined);
       update((current) => ({ ...current, queue: [...current.queue, complete] }));
       void flush();
     },
-    dismissRefusal(id: string) {
-      update((current) => ({ ...current, refusals: current.refusals.filter((item) => item.id !== id) }));
+    dismissRefusals(ids: string[]) {
+      update((current) => ({ ...current, refusals: current.refusals.filter((item) => !ids.includes(item.id)) }));
     },
     dismissCancelled(deliveryId: string) {
       update((current) => ({ ...current, seen: [...current.seen.slice(-50), deliveryId] }));

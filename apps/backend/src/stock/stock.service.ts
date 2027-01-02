@@ -240,9 +240,9 @@ export class StockService {
     await syncBouquetStock(manager, { productIds: products.map((product) => product.id) });
   }
 
-  /** Accorde les bouquets au stock d'un produit, une fois le changement enregistré. */
-  async syncBouquets(productId: string): Promise<void> {
-    const { soldOut, restored } = await syncBouquetStock(this.dataSource, {
+  /** Accorde les bouquets au stock d'un produit, dans la transaction qui le change. */
+  async syncBouquets(manager: EntityManager, productId: string): Promise<void> {
+    const { soldOut, restored } = await syncBouquetStock(manager, {
       productIds: [productId],
     });
     if (soldOut + restored > 0) {

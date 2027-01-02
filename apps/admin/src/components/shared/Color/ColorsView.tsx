@@ -20,7 +20,9 @@ import {
   CatalogStatus,
 } from "../CatalogControls";
 import { CatalogAvailabilityDialog } from "../CatalogAvailabilityDialog";
+import { ColorDeactivationDialog } from "./ColorDeactivationDialog";
 import { ColorDrawer } from "./ColorDrawer";
+import { nearestShade } from "@/lib/shade";
 
 function ColorSwatch({ hex }: { hex: string }) {
   return (
@@ -29,6 +31,21 @@ function ColorSwatch({ hex }: { hex: string }) {
       className="inline-block size-8 shrink-0 rounded-full border border-herbier-field align-middle"
       style={{ backgroundColor: hex }}
     />
+  );
+}
+
+/** Dit en toutes lettres ce que deux pastilles voisines ne montrent pas. */
+function NearShade({ near }: { near?: Color }) {
+  if (!near) return null;
+  return (
+    <p className="flex flex-wrap items-center gap-1.5 text-sm font-normal text-warning-ink">
+      Teinte proche : {near.name} · <span className="font-mono">{near.hex}</span>
+      <span
+        aria-hidden
+        className="size-4 shrink-0 rounded-full border border-herbier-field"
+        style={{ backgroundColor: near.hex }}
+      />
+    </p>
   );
 }
 
@@ -50,6 +67,8 @@ export function ColorsView() {
     `${color.name} ${color.hex}`.toLocaleLowerCase("fr").includes(term),
   );
   const pending = activate.isPending || deactivate.isPending;
+  // Comparée à toute la palette, pas seulement aux résultats de la recherche
+  const near = (color: Color) => nearestShade(color, query.data ?? []);
 
   async function confirmAvailability() {
     if (!target || locked.current) return;
@@ -146,6 +165,7 @@ export function ColorsView() {
                       {color.hex}
                     </code>
                   </div>
+                  <NearShade near={near(color)} />
                   <p className="text-sm text-muted-foreground">
                     Ordre {color.displayOrder} · {bouquetCount(color)}
                   </p>
@@ -190,6 +210,7 @@ export function ColorsView() {
                       </td>
                       <td className="break-words px-3 py-2 font-semibold">
                         {color.name}
+                        <NearShade near={near(color)} />
                       </td>
                       <td className="px-3 py-2 font-mono">{color.hex}</td>
                       <td className="px-3 py-2 tabular-nums">
@@ -216,11 +237,23 @@ export function ColorsView() {
             onClose={() => setDraft(null)}
           />
         )}
-        {target && (
+        {target?.isActive && (
+          <ColorDeactivationDialog
+            color={target}
+            near={near(target)}
+            pending={pending}
+            error={error || undefined}
+            onClose={() => {
+              if (!locked.current) setTarget(null);
+            }}
+            onConfirm={confirmAvailability}
+          />
+        )}
+        {target && !target.isActive && (
           <CatalogAvailabilityDialog
             name={target.name}
             kind="color"
-            activate={!target.isActive}
+            activate
             pending={pending}
             error={error || undefined}
             onClose={() => {

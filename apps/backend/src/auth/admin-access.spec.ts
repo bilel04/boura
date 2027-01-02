@@ -101,7 +101,7 @@ describe("Accès HTTP aux parcours admin", () => {
           provide: SettingsService,
           useValue: { getAdmin: allow, update: allow },
         },
-        { provide: ShopInfoService, useValue: { get: allow, update: allow } },
+        { provide: ShopInfoService, useValue: { get: allow, getForAdmin: allow, update: allow } },
       ],
     }).compile();
     app = module.createNestApplication();

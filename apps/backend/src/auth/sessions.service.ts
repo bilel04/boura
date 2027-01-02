@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { createHash, randomBytes } from 'node:crypto';
 import { Subject } from 'rxjs';
-import { type EntityManager, LessThanOrEqual, Repository } from 'typeorm';
+import { type EntityManager, In, LessThanOrEqual, Repository } from 'typeorm';
 import { Shop } from '../common/shop';
 import { accessOpen, Role, User } from '../users/entities/user.entity';
 import { Session } from './entities/session.entity';
@@ -79,10 +79,14 @@ export class SessionsService {
     return toActive(session);
   }
 
-  /** Vérifie une session déjà ouverte, sans compter cela comme une activité. */
-  async find(sessionId: string): Promise<ActiveSession | null> {
-    const session = await this.load('session.id = :value', sessionId);
-    return session && toActive(session);
+  /**
+   * Vérifie en une requête des sessions déjà ouvertes, sans compter cela comme une
+   * activité. Celles qui ne valent plus rien sont absentes du résultat.
+   */
+  async findMany(sessionIds: string[]): Promise<Map<string, ActiveSession>> {
+    if (!sessionIds.length) return new Map();
+    const found = await this.sessions.find({ where: { id: In(sessionIds) }, relations: { user: true } });
+    return new Map(found.filter(usable).map((session) => [session.id, toActive(session)]));
   }
 
   async revoke(sessionId: string): Promise<void> {
@@ -109,12 +113,12 @@ export class SessionsService {
       .innerJoinAndSelect('session.user', 'user')
       .where(condition, { value })
       .getOne();
-    const usable =
-      !!session && accessOpen(session.user) &&
-      session.expiresAt.getTime() > Date.now() &&
-      session.lastSeenAt.getTime() > Date.now() - SESSION_IDLE_MS;
-    return usable ? session : null;
+    return session && usable(session) ? session : null;
   }
+}
+
+function usable({ user, expiresAt, lastSeenAt }: Session): boolean {
+  return accessOpen(user) && expiresAt.getTime() > Date.now() && lastSeenAt.getTime() > Date.now() - SESSION_IDLE_MS;
 }
 
 function toActive({ id, expiresAt, user }: Session): ActiveSession {

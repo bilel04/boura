@@ -1,17 +1,19 @@
 import type { Page } from "@playwright/test";
-import { BOUQUETS, ORDER_NUMBER, ORDER_TOKEN } from "./support/api";
+import { BOUQUETS, CATEGORIES, ORDER_NUMBER, ORDER_TOKEN, SLOT_ID, ZONES } from "./support/api";
+import { capture, captureScreen, VISUAL_NOW } from "./support/capture";
 import { ORDERING_OPEN } from "./support/env";
 import { expect, test } from "./support/test";
 
-// Reference captures of every screen. They are the "before" of the redesign:
-// a change meant to be invisible must leave them untouched, and a change meant
-// to be visible updates them on purpose (pnpm test:visual:update).
+// Reference captures of every screen, one set per ordering mode: a change meant
+// to be invisible must leave them untouched, and a change meant to be visible
+// updates them on purpose (pnpm test:visual:update).
 
 const PUBLIC_PAGES: [name: string, path: string][] = [
   ["home", "/"],
   ["bouquets", "/bouquets"],
   ["bouquet", `/bouquets/${BOUQUETS[0].slug}`],
   ["categories", "/categories"],
+  ["occasion", `/occasions/${CATEGORIES[0].slug}`],
   ["contact", "/contact"],
   ["cgv", "/cgv"],
   ["livraison", "/livraison"],
@@ -34,20 +36,9 @@ async function fillCart(page: Page) {
   await page.addInitScript((items) => localStorage.setItem("boura-cart", JSON.stringify(items)), CART);
 }
 
-async function capture(page: Page, name: string) {
-  // Walk down the page so lazy images start loading, then wait for all of them.
-  await page.evaluate(async () => {
-    for (let y = 0; y < document.body.scrollHeight; y += window.innerHeight) {
-      window.scrollTo(0, y);
-      await new Promise((resolve) => setTimeout(resolve, 50));
-    }
-    window.scrollTo(0, 0);
-  });
-  await page.waitForFunction(
-    () => document.fonts.status === "loaded" && Array.from(document.images).every((img) => img.complete),
-  );
-  await expect(page).toHaveScreenshot(`${name}.png`, { fullPage: true, animations: "disabled" });
-}
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(VISUAL_NOW);
+});
 
 for (const [name, path] of PUBLIC_PAGES) {
   test(name, async ({ page }) => {
@@ -60,27 +51,52 @@ test("cookie-banner", async ({ browser, baseURL }, testInfo) => {
   // A bare context: the shared fixture would dismiss the banner.
   const context = await browser.newContext({ ...testInfo.project.use, baseURL });
   const page = await context.newPage();
+  await page.clock.setFixedTime(VISUAL_NOW);
   await page.goto("/cgv");
   await expect(page.getByRole("dialog", { name: "Gestion des cookies" })).toBeVisible();
 
-  await expect(page).toHaveScreenshot("cookie-banner.png", { animations: "disabled" });
+  await captureScreen(page, "cookie-banner");
   await context.close();
 });
 
 test("cookie-preferences", async ({ browser, baseURL }, testInfo) => {
   const context = await browser.newContext({ ...testInfo.project.use, baseURL });
   const page = await context.newPage();
+  await page.clock.setFixedTime(VISUAL_NOW);
   await page.goto("/cgv");
   await page.getByRole("button", { name: "Personnaliser" }).click();
   await expect(page.getByRole("dialog", { name: "Préférences cookies" })).toBeVisible();
 
-  await expect(page).toHaveScreenshot("cookie-preferences.png", { animations: "disabled" });
+  await captureScreen(page, "cookie-preferences");
   await context.close();
 });
 
 test("not-found", async ({ page }) => {
   await page.goto("/cette-page-n-existe-pas");
   await capture(page, "not-found");
+});
+
+test("comment-commander", async ({ page }) => {
+  test.skip(ORDERING_OPEN, "page de la vitrine");
+  await page.goto("/commande-en-ligne");
+  await capture(page, "comment-commander");
+});
+
+test.describe("navigation mobile", () => {
+  test.beforeEach(({ isMobile }) => {
+    test.skip(!isMobile, "en-tête du téléphone");
+  });
+
+  test("navigation", async ({ page }) => {
+    await page.goto("/bouquets");
+    await captureScreen(page, "navigation");
+  });
+
+  test("recherche", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Rechercher", exact: true }).click();
+    await captureScreen(page, "navigation-recherche");
+  });
 });
 
 test.describe("ordering screens", () => {
@@ -97,18 +113,38 @@ test.describe("ordering screens", () => {
     await capture(page, "panier");
   });
 
+  test("panier à 320 px", async ({ page, isMobile }) => {
+    test.skip(!isMobile, "téléphone");
+    await page.setViewportSize({ width: 320, height: 700 });
+    await fillCart(page);
+    await page.goto("/panier");
+    await capture(page, "panier-320");
+  });
+
   test("checkout", async ({ page }) => {
+    const next = () => page.getByRole("button", { name: "Continuer" }).click();
     await fillCart(page);
     await page.goto("/checkout");
     await capture(page, "checkout-1-informations");
 
-    await page.locator('input[name="firstName"]').fill("Mohamed");
-    await page.locator('input[name="lastName"]').fill("Ben Ahmed");
+    await page.getByRole("radio", { name: /Pour moi/ }).check();
+    await next();
+    await expect(page.getByText("Étape 2 sur 4")).toBeVisible();
+    await page.locator('select[name="deliveryZone"]').selectOption(ZONES[0].name);
+    await page.locator('[name="address"]').fill("12 rue des Jasmins");
+    await page.locator('[data-date="2026-12-18"]').click();
+    await page.locator(`input[name="slotId"][value="${SLOT_ID}"]`).check();
+    await capture(page, "checkout-2-livraison");
+
+    await next();
+    await page.locator('input[name="name"]').fill("Mohamed Ben Ahmed");
     await page.locator('input[name="email"]').fill("client@example.com");
     await page.locator('input[name="phone"]').fill("23 345 678");
-    await page.getByRole("button", { name: "Suivant" }).click();
-    await expect(page.locator('select[name="deliveryTime"]')).toBeVisible();
-    await capture(page, "checkout-2-livraison");
+    await capture(page, "checkout-3-coordonnees");
+
+    await next();
+    await expect(page.getByText("Étape 4 sur 4")).toBeVisible();
+    await capture(page, "checkout-4-recapitulatif");
   });
 
   test("order-verify", async ({ page }) => {

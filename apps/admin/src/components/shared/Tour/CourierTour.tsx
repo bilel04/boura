@@ -6,23 +6,25 @@ import { Header } from "@/components/shared/Header/Header";
 import { Notice } from "@/components/shared/Notice";
 import { FormSheet } from "@/components/shared/FormSheet";
 import { SHOP_LABELS } from "@/components/shared/ShopSelect";
-import { Badge } from "@/components/ui/badge";
+import { Badge, type Tone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { describeAction, useCourierQueue, type CourierAction, type NewCourierAction } from "@/hooks/useCourierQueue";
+import { useCourierQueue, type CourierAction, type NewCourierAction, type Refusal, type SyncReport } from "@/hooks/useCourierQueue";
+import { useShopPhones } from "@/hooks/useShopPhones";
+import { adviceFor, groupRefusals, type RefusalAdvice } from "@/lib/courier-refusal";
+import { phoneHref } from "@/lib/shop-links";
 import { useWorkshopSignal } from "@/hooks/useWorkshopSignal";
-import { formatHour, formatHours, formatPrice } from "@/lib/format";
+import { formatHour, formatHours, formatInstantHour, formatPrice } from "@/lib/format";
 import { useCurrentUser } from "@/lib/session";
 import { courierService } from "@/services/tours";
 import type { CourierStop, CourierTour as TourData, FailureReason } from "@/types";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Clock, Navigation, Phone, Store, Truck, WifiOff, X } from "lucide-react";
+import { Check, CircleCheck, CircleX, Clock, Navigation, Phone, Send, Smartphone, Store, Truck, Wifi, WifiOff, X, type LucideIcon } from "lucide-react";
 import { Fragment, useCallback, useRef, useState, type FormEvent, type RefObject } from "react";
 import { cn } from "@/lib/utils";
 
 const field = "min-h-11 w-full rounded-lg border border-input bg-card px-3 py-2 text-base";
 // Des cibles de 56 px : le livreur touche l'écran dehors, en marchant
 const big = "h-14 w-full text-base";
-const time = new Intl.DateTimeFormat("fr-FR", { timeZone: "Africa/Tunis", hour: "numeric", minute: "2-digit" });
 const heading = new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" });
 
 const REASONS: [FailureReason, string][] = [
@@ -45,6 +47,21 @@ const isOpen = (stop: CourierStop) =>
   !stop.cancelled && (stop.status === "ASSIGNED" || stop.status === "OUT");
 
 type ShownStop = CourierStop & { waiting: boolean };
+type StopState = "refused" | "sending" | "waiting" | "saved" | "todo" | "out";
+
+const STATES: Record<StopState, { label: string; tone: Tone; icon: LucideIcon }> = {
+  refused: { label: "Refusée, à refaire", tone: "red", icon: CircleX },
+  sending: { label: "Envoi en cours", tone: "blue", icon: Send },
+  waiting: { label: "En attente d’envoi", tone: "ochre", icon: Smartphone },
+  saved: { label: "Enregistrée", tone: "green", icon: CircleCheck },
+  todo: { label: "À faire", tone: "neutral", icon: Clock },
+  out: { label: "En route", tone: "teal", icon: Truck },
+};
+
+function StateBadge({ state }: { readonly state: StopState }) {
+  const { label, tone, icon } = STATES[state];
+  return <Badge tone={tone} icon={icon} size="sm">{label}</Badge>;
+}
 type FormKind = "deliver" | "fail";
 
 /** L'arrêt tel qu'il sera une fois les actions en attente envoyées. */
@@ -72,16 +89,21 @@ interface SheetProps {
 
 const about = (stop: CourierStop) => `n° ${referenceOf(stop)} · pour ${stop.name}`;
 
-function DeliverSheet({ stop, triggerRef, onClose, onSubmit }: SheetProps & {
+function DeliverSheet({ stop, triggerRef, onClose, onSubmit, offline, earlier }: SheetProps & {
+  readonly offline: boolean;
+  /** La remise refusée qu'on refait. */
+  readonly earlier?: Refusal;
   readonly onSubmit: (deliveredTo: string, collected: number) => void;
 }) {
-  const [deliveredTo, setDeliveredTo] = useState("");
+  const [deliveredTo, setDeliveredTo] = useState(earlier?.deliveredTo ?? "");
   // La somme cochée, pas une simple case : si elle change, il faut recocher
   const [received, setReceived] = useState<number | null>(null);
   const [tried, setTried] = useState(false);
   const due = stop.amountDue;
   const confirmed = due === 0 || received === due;
   const named = deliveredTo.trim().length >= 2;
+  const already = earlier?.collected ?? 0;
+  const gap = Math.round(due * 100) - Math.round(already * 100);
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -93,6 +115,14 @@ function DeliverSheet({ stop, triggerRef, onClose, onSubmit }: SheetProps & {
     <FormSheet title="Remise au destinataire" description={about(stop)} pending={false} keepOnOutside
       triggerRef={triggerRef} onClose={onClose} onSubmit={submit}
       footer={<Button type="submit" className={big}>Confirmer la remise</Button>}>
+      {offline && <p className="font-semibold text-warning-ink">Hors ligne : la remise sera gardée sur ce téléphone.</p>}
+      {already > 0 && gap !== 0 && (
+        <Notice tone="ochre" className="text-base">
+          Vous aviez reçu {formatPrice(already)}. {gap > 0
+            ? `Il reste ${formatPrice(gap / 100)} à demander.`
+            : `Vous devez rendre ${formatPrice(-gap / 100)}.`}
+        </Notice>
+      )}
       <div className="grid gap-1.5">
         <label className="grid gap-1.5 text-base font-medium">
           Remis à
@@ -163,8 +193,11 @@ const sameGroup = (a: CourierStop, b: CourierStop) => a.date === b.date && a.slo
 const contact = "h-14 flex-1 rounded-full bg-rose text-base text-primary hover:bg-rose/80";
 
 /** L'arrêt à faire : où aller en grand, et les gestes sous le pouce. */
-function CurrentStop({ stop, onForm, onDepart }: {
+function CurrentStop({ stop, rank, total, state, onForm, onDepart }: {
   readonly stop: ShownStop;
+  readonly rank: number;
+  readonly total: number;
+  readonly state: StopState;
   readonly onForm: (kind: FormKind, trigger: HTMLButtonElement) => void;
   readonly onDepart: () => void;
 }) {
@@ -172,40 +205,41 @@ function CurrentStop({ stop, onForm, onDepart }: {
   return (
     <article aria-label={`Arrêt ${referenceOf(stop)}`} className="space-y-3">
       <div className="space-y-3 rounded-2xl border bg-card p-5">
-        {stop.status === "OUT" && <Badge tone="teal" icon={Truck}>En route</Badge>}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="font-semibold">Arrêt {rank} sur {total}</p>
+          {state !== "todo" && <StateBadge state={state} />}
+        </div>
         <h3 className="font-heading text-4xl font-semibold break-words text-primary">{stop.zone ?? "Zone non précisée"}</h3>
-        <p className="flex items-center gap-2 text-lg font-semibold">
+        <div>
+          <p className="text-lg font-semibold break-words">{stop.address}</p>
+          {stop.landmark && <p className="break-words text-muted-foreground">Repère : {stop.landmark}</p>}
+        </div>
+        <p className="flex items-center gap-2">
           <Clock aria-hidden className="size-5 shrink-0 text-mauve" />
           {stop.slotStart ? `Livraison prévue : ${slotLabel(stop)}` : "Livraison sans heure fixée"}
         </p>
         <p className="flex items-center gap-2">
           <Store aria-hidden className="size-5 shrink-0 text-mauve" />
-          {stop.status === "OUT" ? "Retiré" : "À retirer"} à {SHOP_LABELS[stop.shop]}
+          {stop.status === "OUT" ? "Retiré" : "À retirer"} à {SHOP_LABELS[stop.shop]} · n° {referenceOf(stop)}
         </p>
-        <div>
-          <p className="text-lg font-semibold break-words">{stop.address}</p>
-          {stop.landmark && <p className="break-words text-muted-foreground">Repère : {stop.landmark}</p>}
-        </div>
-        <div className="space-y-3 border-t pt-3">
-          <p>Pour {stop.name} · {bouquetsLabel(stop)}</p>
-          {stop.amountDue > 0 ? (
-            <p className="flex flex-wrap items-center justify-between gap-x-3 rounded-2xl bg-warning-soft px-4 py-3 text-warning-ink">
-              <span className="font-semibold">À encaisser en espèces</span>
-              <span className="text-2xl font-bold tabular-nums">{formatPrice(stop.amountDue)}</span>
-            </p>
-          ) : !stop.blocked && <Notice tone="teal" className="text-base">Déjà payé : rien à encaisser.</Notice>}
-          <div className="flex gap-2">
-            {stop.phone && (
-              <Button asChild className={contact}>
-                <a href={`tel:${stop.phone}`}><Phone aria-hidden />Appeler</a>
-              </Button>
-            )}
+        <p>Pour {stop.name} · {bouquetsLabel(stop)}</p>
+        {stop.amountDue > 0 ? (
+          <p className="rounded-2xl bg-warning-soft px-4 py-3 text-warning-ink">
+            <span className="block font-semibold">À encaisser en espèces</span>
+            <span className="block text-2xl font-bold tabular-nums">{formatPrice(stop.amountDue)}</span>
+          </p>
+        ) : !stop.blocked && <Notice tone="teal" className="text-base">Déjà payé : rien à encaisser.</Notice>}
+        <div className="flex gap-2">
+          {stop.phone && (
             <Button asChild className={contact}>
-              <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(map)}`} target="_blank" rel="noreferrer">
-                <Navigation aria-hidden />Itinéraire
-              </a>
+              <a href={`tel:${stop.phone}`}><Phone aria-hidden />Appeler</a>
             </Button>
-          </div>
+          )}
+          <Button asChild className={contact}>
+            <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(map)}`} target="_blank" rel="noreferrer">
+              <Navigation aria-hidden />Itinéraire
+            </a>
+          </Button>
         </div>
       </div>
       {/* Sur téléphone, le geste reste en bas de l'écran */}
@@ -220,7 +254,9 @@ function CurrentStop({ stop, onForm, onDepart }: {
         {stop.status === "OUT" && (
           <div className="grid grid-cols-[1fr_2fr] gap-2">
             <Button type="button" variant="outline" className={cn(big, "rounded-full")} onClick={(event) => onForm("fail", event.currentTarget)}>Absent</Button>
-            <Button type="button" className={cn(big, "rounded-full")} onClick={(event) => onForm("deliver", event.currentTarget)}>Remis à…</Button>
+            <Button type="button" className={cn(big, "rounded-full")} onClick={(event) => onForm("deliver", event.currentTarget)}>
+              {state === "refused" ? "Refaire la remise" : "Remis à…"}
+            </Button>
           </div>
         )}
       </div>
@@ -228,49 +264,81 @@ function CurrentStop({ stop, onForm, onDepart }: {
   );
 }
 
-/** Le rang, la destination, l'heure prévue et ce qu'il y aura à encaisser. */
-function StopSummary({ stop, rank }: { readonly stop: ShownStop; readonly rank: number }) {
+/** Un arrêt de la liste : son rang, son état, et ce qu'il faut en savoir. */
+function StopRow({ stop, rank, state, onOpen }: {
+  readonly stop: ShownStop;
+  readonly rank: number;
+  readonly state: StopState;
+  readonly onOpen?: () => void;
+}) {
+  const closed = !isOpen(stop);
+  const delivered = stop.status === "DELIVERED";
+  const at = stop.closedAt ? ` à ${formatInstantHour(stop.closedAt)}` : "";
+  const detail = !closed
+    ? `${amountNote(stop)} · retrait ${SHOP_LABELS[stop.shop]}`
+    : delivered
+      ? `Remis à ${stop.deliveredTo ?? stop.name}${at}${stop.collected > 0 ? ` · ${formatPrice(stop.collected)} reçus` : ""}`
+      : `${reasonLabel(stop.failureReason)} · ${stop.waiting ? "à signaler à" : "signalé à"} la boutique`;
+  const title = [closed ? null : stop.zone, stop.name].filter(Boolean).join(" · ");
   return (
-    <>
-      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-rose font-bold text-primary">{rank}</span>
-      <span className="min-w-0">
-        <span className="flex flex-wrap items-center gap-x-2 font-semibold">
-          <span className="break-words">{stop.zone ?? "Zone non précisée"}</span>
-          {stop.status === "OUT" && <Badge tone="teal" icon={Truck} size="sm">En route</Badge>}
-        </span>
-        <span className="block text-sm break-words text-muted-foreground">
-          {slotLabel(stop)} · retrait {SHOP_LABELS[stop.shop]} · {stop.name} · {amountNote(stop)}
-        </span>
+    <div className={cn("flex items-start gap-3 rounded-2xl border bg-card p-4", state === "refused" && "bg-error-container/30")}>
+      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-rose font-bold text-primary">
+        {delivered ? <Check aria-hidden className="size-5" /> : rank}
       </span>
-    </>
+      <div className="min-w-0 flex-1 space-y-1">
+        <p className="font-semibold break-words">{title}</p>
+        <div className="flex flex-wrap gap-1.5">
+          {closed && !delivered && <Badge tone="red" icon={X} size="sm">Absent</Badge>}
+          <StateBadge state={state} />
+        </div>
+        <p className="text-sm break-words text-muted-foreground">n° {referenceOf(stop)} · {detail}</p>
+        {onOpen && (
+          <Button type="button" variant="outline" className="min-h-12 rounded-full px-5" onClick={onOpen}>Ouvrir cet arrêt</Button>
+        )}
+      </div>
+    </div>
   );
 }
 
-/** Un arrêt terminé : à qui, quand, et ce qui a été reçu. */
-function ClosedStop({ stop }: { readonly stop: ShownStop }) {
-  const delivered = stop.status === "DELIVERED";
+function RefusalCard({ advice, phone, onSeen }: {
+  readonly advice: RefusalAdvice;
+  readonly phone: string | null | undefined;
+  /** Absent tant que la remise est à refaire. */
+  readonly onSeen?: () => void;
+}) {
   return (
-    <article aria-label={`Arrêt ${referenceOf(stop)}`} className="rounded-2xl border bg-card p-4">
-      <p className="flex flex-wrap items-center justify-between gap-2 font-semibold">
-        <span className="break-words">{stop.name}</span>
-        {!delivered ? <Badge tone="red" icon={X}>Absent</Badge>
-          : stop.collected > 0 && <span className="tabular-nums">+ {formatPrice(stop.collected)}</span>}
-      </p>
-      <p className="text-sm break-words text-muted-foreground">
-        {delivered
-          ? `Remis à ${stop.deliveredTo ?? stop.name}${stop.closedAt ? ` à ${time.format(new Date(stop.closedAt))}` : ""}`
-          : `${reasonLabel(stop.failureReason)} · signalé à la boutique`}
-        {` · n° ${referenceOf(stop)}`}
-      </p>
-    </article>
+    <div role="alert" className="space-y-3 rounded-2xl border-2 border-destructive bg-card p-5">
+      <h2 className="font-heading text-2xl text-destructive">{advice.title}</h2>
+      <p>{advice.text}</p>
+      {advice.steps.length > 0 && (
+        <ol className="list-decimal space-y-1 pl-5">{advice.steps.map((step) => <li key={step}>{step}</li>)}</ol>
+      )}
+      {phone && (
+        <Button asChild variant="outline" className={cn(big, "rounded-full")}>
+          <a href={phoneHref(phone)}><Phone aria-hidden />Appeler la boutique</a>
+        </Button>
+      )}
+      {onSeen && <Button type="button" variant="neutral" className={cn(big, "rounded-full")} onClick={onSeen}>J’ai vu</Button>}
+    </div>
   );
 }
+
+const counted = (count: number, one: string, many: string) => (count ? `${count} ${count > 1 ? many : one}` : null);
+const summaryOf = ({ delivered, failed, refused }: SyncReport) => [
+  counted(delivered, "remise enregistrée", "remises enregistrées"),
+  counted(failed, "absence signalée", "absences signalées"),
+  counted(refused, "refusée", "refusées"),
+].filter(Boolean).join(", ") || "Tout est enregistré";
 
 function Tour({ userId }: { readonly userId: string }) {
   const queryClient = useQueryClient();
   const tour = useQuery({
     queryKey: ["courier-tour", userId],
-    queryFn: courierService.tour,
+    // L'heure de la demande : une réponse à une autre action ne vaut pas une relecture
+    queryFn: async () => {
+      const readAt = Date.now();
+      return { ...await courierService.tour(), readAt };
+    },
     staleTime: 0,
     // Le filet quand le temps réel se tait ; c'est aussi ce qui fait changer de jour
     refetchInterval: 30_000,
@@ -279,7 +347,7 @@ function Tour({ userId }: { readonly userId: string }) {
   useWorkshopSignal(refresh, "tours:changed");
   const answered = useCallback((action: CourierAction, stop?: CourierStop) => {
     if (stop) {
-      queryClient.setQueryData<TourData>(["courier-tour", userId], (data) => {
+      queryClient.setQueryData<TourData & { readAt: number }>(["courier-tour", userId], (data) => {
         if (!data) return data;
         // Un envoi répété est peut-être déjà compté : ne pas l'ajouter deux fois
         const counted = data.stops.some((item) => item.id === stop.id && item.status === "DELIVERED");
@@ -294,6 +362,7 @@ function Tour({ userId }: { readonly userId: string }) {
     refresh();
   }, [queryClient, userId, refresh]);
   const queue = useCourierQueue(userId, answered);
+  const phones = useShopPhones();
   const [chosen, setChosen] = useState<string>();
   const [form, setForm] = useState<{ stop: string; kind: FormKind }>();
   const trigger = useRef<HTMLButtonElement>(null);
@@ -304,16 +373,42 @@ function Tour({ userId }: { readonly userId: string }) {
   // La livraison en cours est ouverte ; à défaut, la prochaine
   const current = stops.find((stop) => isOpen(stop) && stop.status === "OUT") ?? stops.find(isOpen);
   const opened = stops.find((stop) => stop.id === (form?.stop ?? chosen) && isOpen(stop))?.id ?? current?.id;
+  // Ce qu'il faut encore régler, arrêt par arrêt
+  const refusals = groupRefusals(queue.refusals).map(({ main, ids }) => ({
+    main, ids, advice: adviceFor(main, tour.data?.stops.find((stop) => stop.id === main.deliveryId)),
+  }));
+  const redoOf = (id: string) => refusals.find((item) => item.advice.redo && item.main.deliveryId === id);
+  const stateOf = (stop: ShownStop): StopState => {
+    const pending = queue.queue.filter((action) => action.deliveryId === stop.id);
+    // Hors ligne, un essai ne se dit pas « en cours » : rien ne passe
+    if (pending.length) {
+      return !queue.offline && pending.some((action) => action.actionId === queue.sendingId) ? "sending" : "waiting";
+    }
+    if (!isOpen(stop)) return "saved";
+    if (redoOf(stop.id)) return "refused";
+    return stop.status === "OUT" ? "out" : "todo";
+  };
+  const aside = refusals.reduce((sum, item) => sum + item.advice.aside, 0) / 100;
   // L’en-tête annonce la livraison en cours si elle est d’aujourd’hui ; sinon il garde la date du jour
   const headerGroup = current && current.date === tour.data?.date ? groupLabel(current) : undefined;
   // La feuille suit l'arrêt : une mise à jour ne la ferme pas, une annulation si
   const filling = stops.find((stop) => stop.id === form?.stop && stop.status === "OUT" && !stop.cancelled);
 
   // L'argent reçu et pas encore envoyé est aussi dans la poche du livreur
-  const pendingCash = queue.queue.reduce((sum, action) => sum + Math.round((action.collected ?? 0) * 100), 0);
+  // Une réponse perdue laisse l'action en attente alors que la boutique l'a déjà comptée
+  const pendingCash = queue.queue
+    .filter((action) => tour.data?.stops.find((stop) => stop.id === action.deliveryId)?.status !== "DELIVERED")
+    .reduce((sum, action) => sum + Math.round((action.collected ?? 0) * 100), 0);
   const held = (Math.round((tour.data?.cashHeld ?? 0) * 100) + pendingCash) / 100;
 
   function act(stop: ShownStop, action: Omit<NewCourierAction, "deliveryId" | "reference">) {
+    // Refait ou déclaré absent : le refus précédent n'a plus à rester à l'écran.
+    // Absent ne rend pas l'argent : un refus qui en porte reste jusqu'à « J'ai vu »
+    if (action.kind !== "depart") {
+      queue.dismissRefusals(queue.refusals
+        .filter((item) => item.deliveryId === stop.id && (action.kind === "deliver" || !item.collected))
+        .map((item) => item.id));
+    }
     queue.push({ ...action, deliveryId: stop.id, reference: referenceOf(stop) });
     setForm(undefined);
     setChosen(undefined);
@@ -322,49 +417,49 @@ function Tour({ userId }: { readonly userId: string }) {
   const cancelled = stops.filter((stop) => stop.cancelled);
   const active = stops.filter((stop) => !stop.cancelled);
   const shown = active.find((stop) => stop.id === opened);
-  const others = active.filter((stop) => isOpen(stop) && stop.id !== opened);
   const closed = active.filter((stop) => !isOpen(stop));
   const delivered = closed.filter((stop) => stop.status === "DELIVERED").length;
   const finished = !!tour.data && !stops.some(isOpen) && closed.length > 0;
   const tourStops = shown ? active.filter((stop) => sameGroup(stop, shown)) : [];
   const rankOf = (stop: ShownStop) => active.filter((item) => sameGroup(item, stop)).findIndex((item) => item.id === stop.id) + 1;
   const severalGroups = new Set(stops.map(groupLabel)).size > 1;
-  // Chaque liste titre ses changements de créneau : un arrêt ne tombe jamais sous le titre d'un autre
-  const groupTitles = (above?: CourierStop) => {
-    let last = above && groupLabel(above);
-    return (stop: CourierStop) => {
-      const label = groupLabel(stop);
-      if (label === last) return null;
-      last = label;
-      return label;
-    };
-  };
-  // L’en-tête le dit déjà, tant qu’il n’y a qu’un créneau
-  const heading2 = (label: string | null) => label && (
-    <h2 className={cn("font-semibold first-letter:uppercase", !severalGroups && label === headerGroup && "sr-only")}>{label}</h2>
-  );
-  const currentTitle = groupTitles();
-  // La suite prolonge le créneau de l'arrêt affiché au-dessus
-  const nextTitle = groupTitles(shown);
-  const closedTitle = groupTitles();
+  // La liste titre ses changements de créneau : un arrêt ne tombe jamais sous le titre d'un autre
+  const groups = [...new Set(active.map(groupLabel))];
+  const groupTitle = (label: string) => severalGroups && <h3 className="font-semibold first-letter:uppercase">{label}</h3>;
+  const shop = shown?.shop ?? active[0]?.shop;
+  const cashNote = [
+    pendingCash > 0 ? `dont ${formatPrice(pendingCash / 100)} en attente d’envoi` : null,
+    aside > 0 ? `${formatPrice(aside)} gardés à part, pas encore comptés` : null,
+  ].filter(Boolean).join(" · ") || "Encaissées et pas encore rendues";
 
   return (
     <>
-      <Header title="Ma tournée" subtitle={headerGroup} actions={queue.offline && (
-        <span role="status"><Badge tone="ochre" icon={WifiOff}>Hors ligne</Badge></span>
-      )} />
+      <Header title="Ma tournée" subtitle={headerGroup} />
       <main className={cn("mx-auto max-w-xl space-y-4 p-4 text-base lg:max-w-5xl", shown && "max-md:pb-52")}>
+        <div className="flex flex-wrap gap-2 empty:hidden">
+          <span role="status" className="empty:hidden">
+            {queue.offline
+              ? <Badge tone="ochre" icon={WifiOff}>Hors ligne</Badge>
+              : queue.report && <Badge tone="teal" icon={Wifi}>En ligne · {formatInstantHour(queue.report.at)}</Badge>}
+          </span>
+          {shop && <Badge tone="mauve" icon={Store}>Départ {SHOP_LABELS[shop]}</Badge>}
+        </div>
         {queue.queue.length > 0 && (
-          <Notice tone="ochre">
-            En attente d’envoi : {queue.queue.map((action) => `${describeAction(action)}, ${time.format(new Date(action.at))}`).join(" ; ")}.
+          <Notice tone="ochre" icon={Smartphone} className="text-base">
+            <p className="font-bold">
+              {queue.queue.length > 1 ? `${queue.queue.length} actions gardées` : "1 action gardée"} sur ce téléphone
+            </p>
+            <p>Envoi automatique au retour du réseau. Rien à refaire.</p>
           </Notice>
         )}
-        {queue.refusals.map((refusal) => (
-          <Notice key={refusal.id} tone="red" className="flex-wrap text-base" action={
-            <Button type="button" variant="neutral" onClick={() => queue.dismissRefusal(refusal.id)}>J’ai vu</Button>
-          }>
-            {refusal.message}
-          </Notice>
+        <p role="status" className="font-bold empty:hidden">
+          {!queue.queue.length && queue.report ? `${summaryOf(queue.report)}.` : ""}
+        </p>
+        {refusals.map(({ main, ids, advice }) => (
+          <RefusalCard key={main.id} advice={advice} phone={phones[tour.data?.stops.find((stop) => stop.id === main.deliveryId)?.shop ?? shop ?? "MIDOUN"]}
+            // Avec de l'argent en poche, on n'acquitte qu'après avoir relu la tournée
+            onSeen={advice.redo || (advice.aside > 0 && (!tour.data || tour.data.readAt < (main.at ?? 0)))
+              ? undefined : () => queue.dismissRefusals(ids)} />
         ))}
 
         {tour.isPending && <p role="status">Chargement…</p>}
@@ -387,11 +482,11 @@ function Tour({ userId }: { readonly userId: string }) {
         {finished && (
           <section className="space-y-2 rounded-3xl bg-primary p-6 text-primary-foreground">
             <p className="flex items-center gap-3 font-semibold"><Check aria-hidden className="size-5" />Tournée terminée</p>
-            {held > 0 && (
+            {(held > 0 || aside > 0) && (
               <>
                 <p>Espèces à remettre à la boutique</p>
                 <p className="font-heading text-5xl tabular-nums">{formatPrice(held)}</p>
-                <p className="text-sm">Encaissées et pas encore rendues</p>
+                <p className="text-sm">{cashNote}</p>
               </>
             )}
             <p>
@@ -403,68 +498,55 @@ function Tour({ userId }: { readonly userId: string }) {
         <div className={cn("space-y-4", shown && "lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start lg:gap-6 lg:space-y-0")}>
           {shown && (
             <div className="space-y-3">
-              {heading2(currentTitle(shown))}
-              <div className="space-y-2">
-                <p className="flex items-baseline justify-between gap-2">
-                  <span className="font-semibold">Arrêt {rankOf(shown)} sur {tourStops.length}</span>
-                  <span className="text-muted-foreground tabular-nums">n° {referenceOf(shown)}</span>
-                </p>
-                <div aria-hidden className="flex gap-1.5">
-                  {tourStops.map((stop) => (
-                    <span key={stop.id} className={cn("h-1.5 flex-1 rounded-full", stop.id === shown.id || !isOpen(stop) ? "bg-primary" : "bg-rose")} />
-                  ))}
-                </div>
-              </div>
-              <CurrentStop key={shown.id} stop={shown}
+              {/* L’en-tête le dit déjà, tant qu’il n’y a qu’un créneau */}
+              <h2 className={cn("font-semibold first-letter:uppercase", !severalGroups && groupLabel(shown) === headerGroup && "sr-only")}>
+                {groupLabel(shown)}
+              </h2>
+              <CurrentStop key={shown.id} stop={shown} rank={rankOf(shown)} total={tourStops.length} state={stateOf(shown)}
                 onForm={(kind, button) => { trigger.current = button; setForm({ stop: shown.id, kind }); }}
                 onDepart={() => act(shown, { kind: "depart" })} />
             </div>
           )}
 
-          <div className="space-y-3">
-            {shown && (
-              <section className={cn("space-y-2 lg:rounded-2xl lg:border lg:bg-card lg:p-4", !others.length && "max-lg:hidden")}>
-                <p className="font-semibold text-mauve">
-                  <span className="lg:hidden">Ensuite</span>
-                  <span className="max-lg:hidden">Tournée</span>
-                </p>
-                <div className="flex items-center gap-3 py-1 max-lg:hidden">
-                  <StopSummary stop={shown} rank={rankOf(shown)} />
-                </div>
-                {others.map((stop) => (
-                  <Fragment key={stop.id}>
-                    {heading2(nextTitle(stop))}
-                    <article aria-label={`Arrêt ${referenceOf(stop)}`}>
-                      <button type="button" className="flex min-h-14 w-full cursor-pointer items-center gap-3 rounded-xl py-1 text-left hover:bg-muted"
-                        onClick={() => { setChosen(stop.id); setForm(undefined); }}>
-                        <StopSummary stop={stop} rank={rankOf(stop)} />
-                      </button>
-                    </article>
-                  </Fragment>
-                ))}
-              </section>
+          <div className="space-y-4">
+            {!finished && (held > 0 || aside > 0) && (
+              <AmountBox tone="due" label="Espèces à remettre à la boutique" amount={formatPrice(held)}>{cashNote}</AmountBox>
             )}
-            {closed.length > 0 && (
-              <section className="space-y-2">
-                <p className="font-semibold text-mauve">Détail</p>
-                {closed.map((stop) => (
-                  <Fragment key={stop.id}>
-                    {heading2(closedTitle(stop))}
-                    <ClosedStop stop={stop} />
+            {active.length > 0 && (
+              <section aria-label="Tous les arrêts" className="space-y-2">
+                <h2 className="font-heading text-lg text-primary">Tous les arrêts</h2>
+                {groups.map((label) => (
+                  <Fragment key={label}>
+                    {groupTitle(label)}
+                    <ul className="space-y-2">
+                      {active.filter((stop) => groupLabel(stop) === label).map((stop) => {
+                        const row = (
+                          <StopRow stop={stop} rank={rankOf(stop)} state={stateOf(stop)}
+                            onOpen={isOpen(stop) && stop.id !== opened ? () => {
+                              setChosen(stop.id);
+                              setForm(undefined);
+                              window.scrollTo?.({ top: 0 });
+                            } : undefined} />
+                        );
+                        // L'arrêt affiché au-dessus porte déjà son nom d'article
+                        return (
+                          <li key={stop.id}>
+                            {stop.id === opened ? row : <article aria-label={`Arrêt ${referenceOf(stop)}`}>{row}</article>}
+                          </li>
+                        );
+                      })}
+                    </ul>
                   </Fragment>
                 ))}
               </section>
             )}
           </div>
         </div>
-
-        {!finished && held > 0 && <AmountBox tone="due" label="Espèces à remettre à la boutique" amount={formatPrice(held)}>
-            Encaissées et pas encore rendues
-          </AmountBox>}
       </main>
 
       {filling && form?.kind === "deliver" && (
         <DeliverSheet key={filling.id} stop={filling} triggerRef={trigger} onClose={() => setForm(undefined)}
+          offline={queue.offline} earlier={redoOf(filling.id)?.main}
           onSubmit={(deliveredTo, collected) => act(filling, { kind: "deliver", deliveredTo, collected })} />
       )}
       {filling && form?.kind === "fail" && (

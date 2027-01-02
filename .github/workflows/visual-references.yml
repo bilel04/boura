@@ -1,0 +1,37 @@
+name: Références visuelles
+# Ne tourne que lorsque la liste des captures validées change. Elle refait les
+# captures, exige exactement les empreintes validées, puis les commite.
+on:
+  push:
+    branches-ignore: [main, develop]
+    paths: ["apps/client/e2e/validation-visuelle.txt"]
+permissions:
+  contents: write
+
+jobs:
+  references:
+    runs-on: ubuntu-24.04
+    container: mcr.microsoft.com/playwright:v1.63.0-noble
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Captures des trois modes
+        run: pnpm --filter @boura/client test:visual:candidates
+      - name: Ce sont les captures validées
+        run: node apps/client/e2e/fingerprints.mjs | diff apps/client/e2e/validation-visuelle.txt -
+      - name: Commiter les références
+        run: |
+          rm -rf apps/client/e2e/__screenshots__
+          cp -r apps/client/e2e/.candidates apps/client/e2e/__screenshots__
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add apps/client/e2e/__screenshots__
+          git commit -m "test(client): références visuelles validées des trois modes, produites par la CI"
+          git push

@@ -1,41 +1,52 @@
-import type { PaymentRequestKind } from '../../jobs/job.types';
+import type { PaymentRequestKind as JobKind } from '../../jobs/job.types';
 import { PaymentChoice } from '../../orders/entities/order.entity';
+import { button, greeting, paymentBlock } from './blocks';
+import type { Brand } from './brand';
 import { esc } from './esc';
+import { money } from './format';
+import { footerText, layout } from './layout';
+import { paymentContent, ReceivedPayment } from './order-received.template';
 
-export interface PaymentRequestPayload {
+/** Les consignes à la commande passent par l'e-mail « Commande reçue ». */
+type PaymentRequestKind = Exclude<JobKind, 'INSTRUCTIONS'>;
+
+export interface PaymentRequestPayload extends Brand {
   kind: PaymentRequestKind;
   customerEmail: string;
   customerName: string;
   orderNumber: string;
-  choice: PaymentChoice;
+  payment: Exclude<ReceivedPayment, { method: 'HANDOVER' }>;
   amountDue: number;
-  dueAt: Date;
-  beneficiary: string;
-  rib: string;
   secureUrl: string;
 }
 
+/** Les consignes en phrases simples, que WhatsApp reprend. */
+interface Instructions {
+  choice: PaymentChoice;
+  amountDue: number;
+  beneficiary: string;
+  rib: string;
+  iban?: string;
+  orderNumber: string;
+}
 export const PAYMENT_SUBJECTS: Record<PaymentRequestKind, string> = {
-  INSTRUCTIONS: 'Nous avons bien reçu votre commande',
   REMINDER: 'Rappel : paiement attendu',
   REJECTED: 'Votre mandat n’a pas pu être retiré',
 };
 
 const INTRO: Record<PaymentRequestKind, string> = {
-  INSTRUCTIONS: 'Nous avons bien reçu votre commande. Elle sera confirmée à réception du paiement.',
   REMINDER: 'Nous n’avons pas encore reçu votre paiement.',
   REJECTED: 'L’agence a refusé la référence de votre mandat. Vérifiez-la et saisissez-la à nouveau sur la page de suivi.',
 };
 
-export function paymentInstructions(
-  p: Pick<PaymentRequestPayload, 'choice' | 'amountDue' | 'beneficiary' | 'rib' | 'orderNumber'>,
-): string[] {
+export function paymentInstructions(p: Instructions): string[] {
   const amount = `${p.amountDue.toFixed(3)} TND`;
   if (p.choice === PaymentChoice.BANK_TRANSFER) {
     return [
       `Faites un virement de ${amount}.`,
       `Bénéficiaire : ${p.beneficiary}`,
       `RIB : ${p.rib}`,
+      ...(p.iban ? [`IBAN : ${p.iban}`] : []),
       `Indiquez ${p.orderNumber} en motif.`,
     ];
   }
@@ -49,52 +60,41 @@ export function paymentInstructions(
   return [`Réglez ${amount} à la boutique avant la remise.`];
 }
 
-export const paymentDeadline = (dueAt: Date) =>
-  `${dueAt.toLocaleDateString('fr-TN', { timeZone: 'Africa/Tunis', weekday: 'long', day: 'numeric', month: 'long' })} à ${dueAt.toLocaleTimeString('fr-TN', { timeZone: 'Africa/Tunis', hour: '2-digit', minute: '2-digit' })} (heure de Tunis)`;
+const BUTTON = 'Suivre ma commande';
 
 export function paymentRequestText(p: PaymentRequestPayload): string {
+  const content = paymentContent(p.payment, p.orderNumber);
   return [
+    PAYMENT_SUBJECTS[p.kind],
+    `Commande ${p.orderNumber}`,
+    '',
     `Bonjour ${p.customerName},`,
     '',
     INTRO[p.kind],
-    `Commande ${p.orderNumber}`,
     '',
-    ...paymentInstructions(p),
+    content.heading.toUpperCase(),
+    `${content.amountName} : ${money(p.amountDue)}`,
+    ...content.lines,
     '',
-    `Sans paiement avant le ${paymentDeadline(p.dueAt)}, la commande sera annulée.`,
+    `${BUTTON} : ${p.secureUrl}`,
     '',
-    `Suivre votre commande : ${p.secureUrl}`,
-    '',
-    'Boura, fleuriste à Djerba',
+    ...footerText(p.contact),
   ].join('\n');
 }
 
 export function paymentRequestHtml(p: PaymentRequestPayload): string {
-  return `<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-</head>
-<body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; background-color: #f4f4f4; margin: 0; padding: 0;">
-  <div style="max-width: 600px; margin: 20px auto; background: white; border-radius: 8px; overflow: hidden;">
-    <div style="background: #277475; color: white; padding: 24px 20px; text-align: center;">
-      <h1 style="margin: 0; font-size: 22px;">${esc(PAYMENT_SUBJECTS[p.kind])}</h1>
-      <p style="margin: 6px 0 0;">Commande ${esc(p.orderNumber)}</p>
-    </div>
-    <div style="padding: 24px 20px;">
-      <p>Bonjour ${esc(p.customerName)},</p>
-      <p>${esc(INTRO[p.kind])}</p>
-      <div style="background: #f0f7f4; border: 2px solid #277475; border-radius: 8px; padding: 16px 20px;">
-        ${paymentInstructions(p).map((line) => `<p style="margin: 4px 0;">${esc(line)}</p>`).join('\n        ')}
-      </div>
-      <p>Sans paiement avant le <strong>${esc(paymentDeadline(p.dueAt))}</strong>, la commande sera annulée.</p>
-      <p style="text-align: center;">
-        <a href="${p.secureUrl}" style="display: inline-block; background: #277475; color: white; padding: 14px 32px; text-decoration: none; border-radius: 25px; font-weight: bold;">Suivre ma commande</a>
-      </p>
-    </div>
-    <div style="background: #f9f9f9; padding: 16px; text-align: center; font-size: 12px; color: #777;">Boura - Fleuriste à Djerba Tunisie</div>
-  </div>
-</body>
-</html>`;
+  const content = paymentContent(p.payment, p.orderNumber);
+  return layout({
+    title: PAYMENT_SUBJECTS[p.kind],
+    preheader: INTRO[p.kind],
+    orderNumber: p.orderNumber,
+    status: 'En attente de paiement',
+    imagesUrl: p.imagesUrl,
+    contact: p.contact,
+    rows: [
+      greeting(p.customerName, esc(INTRO[p.kind])),
+      paymentBlock({ ...content, amount: p.amountDue, details: content.html, imagesUrl: p.imagesUrl }),
+      button(p.secureUrl, BUTTON),
+    ],
+  });
 }

@@ -168,7 +168,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/UserDto"
+                  "$ref": "#/components/schemas/CreatedUserDto"
                 }
               }
             }
@@ -1668,6 +1668,30 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "check",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "colorId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "productId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -1706,6 +1730,27 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AdminBouquetDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "BouquetsAdmin"
+        ]
+      }
+    },
+    "/api/admin/bouquets/quality": {
+      "get": {
+        "operationId": "BouquetsAdminController_quality",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogQualityDto"
                 }
               }
             }
@@ -2082,42 +2127,65 @@
         ]
       }
     },
-    "/api/orders/verify": {
-      "get": {
-        "operationId": "OrdersPublicController_verifyOrder",
-        "parameters": [
-          {
-            "name": "orderNumber",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "example": "BOU-20260404-768",
-              "type": "string"
-            }
-          },
-          {
-            "name": "email",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "example": "client@example.com",
-              "type": "string"
+    "/api/orders/lookup": {
+      "post": {
+        "operationId": "OrdersPublicController_lookup",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LookupOrderDto"
+              }
             }
           }
-        ],
+        },
         "responses": {
           "200": {
             "description": "",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PublicOrderDto"
+                  "$ref": "#/components/schemas/OrderLookupDto"
                 }
               }
             }
           }
         },
-        "summary": "Vérifier commande avec email",
+        "summary": "Commande déjà reçue pour un envoi, sans en créer",
+        "tags": [
+          "OrdersPublic"
+        ]
+      }
+    },
+    "/api/orders/verify": {
+      "post": {
+        "operationId": "OrdersPublicController_verifyOrder",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderCheckDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Statut et date d’une commande, par numéro et email",
         "tags": [
           "OrdersPublic"
         ]
@@ -2215,6 +2283,16 @@
             }
           },
           {
+            "name": "clientRequestId",
+            "required": false,
+            "in": "query",
+            "description": "Identifiant d’envoi : retrouve une saisie dont la réponse n’est pas arrivée",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
             "name": "search",
             "required": false,
             "in": "query",
@@ -2240,6 +2318,7 @@
             "in": "query",
             "schema": {
               "minimum": 1,
+              "maximum": 100,
               "default": 10,
               "example": 10,
               "type": "number"
@@ -3131,6 +3210,77 @@
         },
         "tags": [
           "Notifications"
+        ]
+      }
+    },
+    "/api/shop-info": {
+      "get": {
+        "operationId": "ShopInfoPublicController_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopInfoDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ShopInfoPublic"
+        ]
+      }
+    },
+    "/api/admin/shop-info": {
+      "get": {
+        "operationId": "ShopInfoAdminController_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminShopInfoDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ShopInfoAdmin"
+        ]
+      },
+      "patch": {
+        "operationId": "ShopInfoAdminController_update",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateShopInfoDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminShopInfoDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ShopInfoAdmin"
         ]
       }
     },
@@ -4339,77 +4489,6 @@
         ]
       }
     },
-    "/api/shop-info": {
-      "get": {
-        "operationId": "ShopInfoPublicController_get",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ShopInfoDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "ShopInfoPublic"
-        ]
-      }
-    },
-    "/api/admin/shop-info": {
-      "get": {
-        "operationId": "ShopInfoAdminController_get",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ShopInfoDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "ShopInfoAdmin"
-        ]
-      },
-      "patch": {
-        "operationId": "ShopInfoAdminController_update",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateShopInfoDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ShopInfoDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "ShopInfoAdmin"
-        ]
-      }
-    },
     "/api/admin/tours": {
       "get": {
         "operationId": "ToursController_day",
@@ -4726,7 +4805,8 @@
             "format": "email"
           },
           "password": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 1024
           }
         },
         "required": [
@@ -4867,7 +4947,8 @@
         "type": "object",
         "properties": {
           "currentPassword": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 1024
           },
           "newPassword": {
             "type": "string",
@@ -4899,6 +4980,10 @@
             "minLength": 12,
             "pattern": "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[\\W_]).+$"
           },
+          "currentPassword": {
+            "type": "string",
+            "maxLength": 1024
+          },
           "name": {
             "type": "string",
             "minLength": 2
@@ -4928,6 +5013,71 @@
           "role"
         ]
       },
+      "CreatedUserDto": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Role"
+              }
+            ]
+          },
+          "shop": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Shop"
+              }
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "accessEndsOn": {
+            "type": "string",
+            "nullable": true
+          },
+          "mustChangePassword": {
+            "type": "boolean"
+          },
+          "lastLoginAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "accessEmailSent": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "role",
+          "shop",
+          "id",
+          "email",
+          "name",
+          "isActive",
+          "mustChangePassword",
+          "createdAt",
+          "accessEmailSent"
+        ]
+      },
       "UpdateUserDto": {
         "type": "object",
         "properties": {
@@ -4946,6 +5096,10 @@
             "type": "string",
             "minLength": 12,
             "pattern": "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[\\W_]).+$"
+          },
+          "currentPassword": {
+            "type": "string",
+            "maxLength": 1024
           },
           "name": {
             "type": "string",
@@ -6205,6 +6359,29 @@
           "totalPages"
         ]
       },
+      "CatalogQualityDto": {
+        "type": "object",
+        "properties": {
+          "photo": {
+            "type": "number"
+          },
+          "description": {
+            "type": "number"
+          },
+          "outOfStock": {
+            "type": "number"
+          },
+          "onRequest": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "photo",
+          "description",
+          "outOfStock",
+          "onRequest"
+        ]
+      },
       "BouquetSearchItemDto": {
         "type": "object",
         "properties": {
@@ -7193,6 +7370,80 @@
           "createdAt"
         ]
       },
+      "LookupOrderDto": {
+        "type": "object",
+        "properties": {
+          "clientRequestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          }
+        },
+        "required": [
+          "clientRequestId",
+          "email"
+        ]
+      },
+      "OrderLookupDto": {
+        "type": "object",
+        "properties": {
+          "order": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PublicOrderDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "order"
+        ]
+      },
+      "VerifyOrderDto": {
+        "type": "object",
+        "properties": {
+          "orderNumber": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          }
+        },
+        "required": [
+          "orderNumber",
+          "email"
+        ]
+      },
+      "OrderCheckDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrderStatus"
+              }
+            ]
+          },
+          "deliveryDate": {
+            "type": "string",
+            "nullable": true
+          },
+          "orderNumber": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "deliveryDate",
+          "orderNumber"
+        ]
+      },
       "OrderStatusEventDto": {
         "type": "object",
         "properties": {
@@ -7909,6 +8160,25 @@
           "orders"
         ]
       },
+      "OrderRecipientMessageDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "phone",
+          "text"
+        ]
+      },
       "OrderMessageTextDto": {
         "type": "object",
         "properties": {
@@ -7946,6 +8216,14 @@
       "OrderMessagesDto": {
         "type": "object",
         "properties": {
+          "recipient": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrderRecipientMessageDto"
+              }
+            ]
+          },
           "phone": {
             "type": "string"
           },
@@ -7960,6 +8238,7 @@
           }
         },
         "required": [
+          "recipient",
           "phone",
           "customerName",
           "messages"
@@ -8152,6 +8431,10 @@
               }
             ]
           },
+          "clientRequestId": {
+            "type": "string",
+            "format": "uuid"
+          },
           "customerName": {
             "type": "string",
             "maxLength": 100
@@ -8293,6 +8576,10 @@
           },
           "paymentNotes": {
             "type": "string"
+          },
+          "clientRequestId": {
+            "type": "string",
+            "format": "uuid"
           },
           "customerName": {
             "type": "string",
@@ -8848,7 +9135,8 @@
           "DATA_EXPORT_LINK",
           "PAYMENT_REQUEST",
           "PAYMENT_EXPIRY",
-          "ORDER_MESSAGE"
+          "ORDER_MESSAGE",
+          "PAYMENT_DETAILS_CHANGED"
         ]
       },
       "FailedJobDto": {
@@ -9172,6 +9460,316 @@
           "createdAt"
         ]
       },
+      "ShopInfoDto": {
+        "type": "object",
+        "properties": {
+          "phone": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "hours": {
+            "type": "string"
+          },
+          "instagram": {
+            "type": "string"
+          },
+          "facebook": {
+            "type": "string"
+          },
+          "houmtSoukActive": {
+            "type": "string"
+          },
+          "houmtSoukAddress": {
+            "type": "string"
+          },
+          "houmtSoukPhone": {
+            "type": "string"
+          },
+          "houmtSoukHours": {
+            "type": "string"
+          },
+          "houmtSoukOpeningDate": {
+            "type": "string"
+          },
+          "houmtSoukOpeningStart": {
+            "type": "string"
+          },
+          "houmtSoukOpeningEnd": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "phone",
+          "email",
+          "address",
+          "hours",
+          "instagram",
+          "facebook",
+          "houmtSoukActive",
+          "houmtSoukAddress",
+          "houmtSoukPhone",
+          "houmtSoukHours",
+          "houmtSoukOpeningDate",
+          "houmtSoukOpeningStart",
+          "houmtSoukOpeningEnd"
+        ]
+      },
+      "AdminShopInfoDto": {
+        "type": "object",
+        "properties": {
+          "sources": {
+            "required": [
+              "phone",
+              "email",
+              "address",
+              "hours",
+              "instagram",
+              "facebook",
+              "houmtSoukActive",
+              "houmtSoukAddress",
+              "houmtSoukPhone",
+              "houmtSoukHours",
+              "houmtSoukOpeningDate",
+              "houmtSoukOpeningStart",
+              "houmtSoukOpeningEnd"
+            ],
+            "type": "object",
+            "additionalProperties": true,
+            "properties": {
+              "phone": {
+                "type": "string",
+                "enum": [
+                  "database",
+                  "default"
+                ]
+              },
+              "email": {
+                "type": "string",
+                "enum": [
+                  "database",
+                  "default"
+                ]
+              },
+              "address": {
+                "type": "string",
+                "enum": [
+                  "database",
+                  "default"
+                ]
+              },
+              "hours": {
+                "type": "string",
+                "enum": [
+                  "database",
+                  "default"
+                ]
+              },
+              "instagram": {
+                "type": "string",
+                "enum": [
+                  "database",
+                  "default"
+                ]
+              },
+              "facebook": {
+                "type": "string",
+                "enum": [
+                  "database",
+                  "default"
+                ]
+              },
+              "houmtSoukActive": {
+                "type": "string",
+                "enum": [
+                  "database",
+                  "default"
+                ]
+              },
+              "houmtSoukAddress": {
+                "type": "string",
+                "enum": [
+                  "database",
+                  "default"
+                ]
+              },
+              "houmtSoukPhone": {
+                "type": "string",
+                "enum": [
+                  "database",
+                  "default"
+                ]
+              },
+              "houmtSoukHours": {
+                "type": "string",
+                "enum": [
+                  "database",
+                  "default"
+                ]
+              },
+              "houmtSoukOpeningDate": {
+                "type": "string",
+                "enum": [
+                  "database",
+                  "default"
+                ]
+              },
+              "houmtSoukOpeningStart": {
+                "type": "string",
+                "enum": [
+                  "database",
+                  "default"
+                ]
+              },
+              "houmtSoukOpeningEnd": {
+                "type": "string",
+                "enum": [
+                  "database",
+                  "default"
+                ]
+              }
+            }
+          },
+          "defaults": {
+            "$ref": "#/components/schemas/ShopInfoDto"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "hours": {
+            "type": "string"
+          },
+          "instagram": {
+            "type": "string"
+          },
+          "facebook": {
+            "type": "string"
+          },
+          "houmtSoukActive": {
+            "type": "string"
+          },
+          "houmtSoukAddress": {
+            "type": "string"
+          },
+          "houmtSoukPhone": {
+            "type": "string"
+          },
+          "houmtSoukHours": {
+            "type": "string"
+          },
+          "houmtSoukOpeningDate": {
+            "type": "string"
+          },
+          "houmtSoukOpeningStart": {
+            "type": "string"
+          },
+          "houmtSoukOpeningEnd": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "defaults",
+          "phone",
+          "email",
+          "address",
+          "hours",
+          "instagram",
+          "facebook",
+          "houmtSoukActive",
+          "houmtSoukAddress",
+          "houmtSoukPhone",
+          "houmtSoukHours",
+          "houmtSoukOpeningDate",
+          "houmtSoukOpeningStart",
+          "houmtSoukOpeningEnd"
+        ]
+      },
+      "UpdateShopInfoDto": {
+        "type": "object",
+        "properties": {
+          "phone": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^\\+216 \\d{2} \\d{3} \\d{3}$"
+          },
+          "email": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 120,
+            "format": "email"
+          },
+          "address": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 3,
+            "maxLength": 200
+          },
+          "hours": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 3,
+            "maxLength": 200
+          },
+          "instagram": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          },
+          "facebook": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          },
+          "houmtSoukActive": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "true",
+              "false"
+            ]
+          },
+          "houmtSoukAddress": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 3,
+            "maxLength": 200
+          },
+          "houmtSoukPhone": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^\\+216 \\d{2} \\d{3} \\d{3}$"
+          },
+          "houmtSoukHours": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 3,
+            "maxLength": 200
+          },
+          "houmtSoukOpeningDate": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "houmtSoukOpeningStart": {
+            "type": "string",
+            "nullable": true
+          },
+          "houmtSoukOpeningEnd": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
       "OrderPaymentDto": {
         "type": "object",
         "properties": {
@@ -9263,6 +9861,10 @@
               }
             ]
           },
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
           "amount": {
             "type": "number",
             "minimum": 0.01
@@ -9310,6 +9912,10 @@
                 "$ref": "#/components/schemas/Shop"
               }
             ]
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
           },
           "amount": {
             "type": "number",
@@ -9486,6 +10092,9 @@
           "rib": {
             "type": "string"
           },
+          "iban": {
+            "type": "string"
+          },
           "mandate": {
             "type": "boolean"
           }
@@ -9493,6 +10102,7 @@
         "required": [
           "beneficiary",
           "rib",
+          "iban",
           "mandate"
         ]
       },
@@ -9509,8 +10119,17 @@
             "nullable": true,
             "maxLength": 60
           },
+          "iban": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 60
+          },
           "mandate": {
             "type": "boolean"
+          },
+          "currentPassword": {
+            "type": "string",
+            "maxLength": 1024
           }
         }
       },
@@ -9554,6 +10173,9 @@
             "type": "string"
           },
           "rib": {
+            "type": "string"
+          },
+          "iban": {
             "type": "string"
           }
         },
@@ -10455,6 +11077,21 @@
           "refunded"
         ]
       },
+      "GdprCompositionDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "quantity"
+        ]
+      },
       "GdprItemDto": {
         "type": "object",
         "properties": {
@@ -10464,6 +11101,13 @@
                 "$ref": "#/components/schemas/ProductType"
               }
             ]
+          },
+          "composition": {
+            "nullable": true,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GdprCompositionDto"
+            }
           },
           "name": {
             "type": "string"
@@ -10480,10 +11124,55 @@
         },
         "required": [
           "type",
+          "composition",
           "name",
           "quantity",
           "unitPrice",
           "subtotal"
+        ]
+      },
+      "GdprPaymentDto": {
+        "type": "object",
+        "properties": {
+          "method": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PaymentMethod"
+              }
+            ]
+          },
+          "amount": {
+            "type": "number"
+          },
+          "discount": {
+            "type": "number"
+          },
+          "date": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "method",
+          "amount",
+          "discount",
+          "date"
+        ]
+      },
+      "GdprRefundDto": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "number"
+          },
+          "date": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "date"
         ]
       },
       "GdprTransferDto": {
@@ -10574,6 +11263,18 @@
               "$ref": "#/components/schemas/GdprItemDto"
             }
           },
+          "payments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GdprPaymentDto"
+            }
+          },
+          "refunds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GdprRefundDto"
+            }
+          },
           "moneyTransfers": {
             "type": "array",
             "items": {
@@ -10599,8 +11300,39 @@
           "delivery",
           "amounts",
           "items",
+          "payments",
+          "refunds",
           "moneyTransfers",
           "notes",
+          "createdAt"
+        ]
+      },
+      "GdprContactMessageDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "subject": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "phone",
+          "subject",
+          "message",
           "createdAt"
         ]
       },
@@ -10621,133 +11353,21 @@
             "items": {
               "$ref": "#/components/schemas/GdprOrderDto"
             }
+          },
+          "contactMessages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GdprContactMessageDto"
+            }
           }
         },
         "required": [
           "exportedAt",
           "email",
           "totalOrders",
-          "orders"
+          "orders",
+          "contactMessages"
         ]
-      },
-      "ShopInfoDto": {
-        "type": "object",
-        "properties": {
-          "openingAnnouncement": {
-            "type": "string"
-          },
-          "phone": {
-            "type": "string"
-          },
-          "email": {
-            "type": "string"
-          },
-          "address": {
-            "type": "string"
-          },
-          "hours": {
-            "type": "string"
-          },
-          "instagram": {
-            "type": "string"
-          },
-          "facebook": {
-            "type": "string"
-          },
-          "houmtSoukActive": {
-            "type": "string"
-          },
-          "houmtSoukAddress": {
-            "type": "string"
-          },
-          "houmtSoukPhone": {
-            "type": "string"
-          },
-          "houmtSoukHours": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "openingAnnouncement",
-          "phone",
-          "email",
-          "address",
-          "hours",
-          "instagram",
-          "facebook",
-          "houmtSoukActive",
-          "houmtSoukAddress",
-          "houmtSoukPhone",
-          "houmtSoukHours"
-        ]
-      },
-      "UpdateShopInfoDto": {
-        "type": "object",
-        "properties": {
-          "openingAnnouncement": {
-            "type": "string",
-            "nullable": true,
-            "maxLength": 500
-          },
-          "phone": {
-            "type": "string",
-            "nullable": true,
-            "pattern": "^\\+216 \\d{2} \\d{3} \\d{3}$"
-          },
-          "email": {
-            "type": "string",
-            "nullable": true,
-            "maxLength": 120,
-            "format": "email"
-          },
-          "address": {
-            "type": "string",
-            "nullable": true,
-            "minLength": 3,
-            "maxLength": 200
-          },
-          "hours": {
-            "type": "string",
-            "nullable": true,
-            "minLength": 3,
-            "maxLength": 200
-          },
-          "instagram": {
-            "type": "string",
-            "nullable": true,
-            "maxLength": 200
-          },
-          "facebook": {
-            "type": "string",
-            "nullable": true,
-            "maxLength": 200
-          },
-          "houmtSoukActive": {
-            "type": "string",
-            "nullable": true,
-            "enum": [
-              "true",
-              "false"
-            ]
-          },
-          "houmtSoukAddress": {
-            "type": "string",
-            "nullable": true,
-            "minLength": 3,
-            "maxLength": 200
-          },
-          "houmtSoukPhone": {
-            "type": "string",
-            "nullable": true,
-            "pattern": "^\\+216 \\d{2} \\d{3} \\d{3}$"
-          },
-          "houmtSoukHours": {
-            "type": "string",
-            "nullable": true,
-            "minLength": 3,
-            "maxLength": 200
-          }
-        }
       },
       "TourSlotDto": {
         "type": "object",

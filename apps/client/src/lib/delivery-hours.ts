@@ -33,3 +33,11 @@ export function deliveryHours(slots: Schemas["WeekSlotDto"][]) {
   }
   return groups.map(({ days, hours }) => ({ days: daysLabel(days), hours }));
 }
+
+/** Les créneaux de livraison du jour à Tunis ; vide quand aucun n'est connu. */
+export function todayDeliveryHours(slots: Schemas["WeekSlotDto"][], now: number) {
+  const name = new Intl.DateTimeFormat("fr-FR", { timeZone: "Africa/Tunis", weekday: "long" }).format(now);
+  const today = slots.filter((slot) => slot.weekday === DAYS.indexOf(name));
+  // Ramenés au même jour, le regroupement sert aussi pour un seul
+  return deliveryHours(today)[0]?.hours ?? "";
+}

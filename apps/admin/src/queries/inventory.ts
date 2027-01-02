@@ -1,3 +1,4 @@
+import { bouquetKeys } from "@/queries/bouquets";
 import type { CreateInventoryItemDto } from "@/schemas/inventory.schema";
 import type { UpdateStockPayload } from "@/services/inventory";
 import { inventoryService } from "@/services/inventory";
@@ -62,6 +63,7 @@ export function useCreateProduct() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: inventoryKeys.lists() });
       queryClient.invalidateQueries({ queryKey: inventoryKeys.stats() });
+      queryClient.invalidateQueries({ queryKey: bouquetKeys.quality() });
       queryClient.invalidateQueries({ queryKey: dashboardKeys.stats() });
       queryClient.invalidateQueries({ queryKey: inventoryKeys.lowStock() });
     },
@@ -175,6 +177,8 @@ export function useUpdateStock(itemId: string) {
     onSettled: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: inventoryKeys.all }),
+        // Le stock change le statut des bouquets, pas seulement leur vérification
+        queryClient.invalidateQueries({ queryKey: bouquetKeys.all }),
         queryClient.invalidateQueries({ queryKey: dashboardKeys.stats() }),
       ]);
     },
@@ -195,6 +199,7 @@ export function useAddStock(itemId: string) {
       queryClient.invalidateQueries({ queryKey: inventoryKeys.lists() });
       queryClient.invalidateQueries({ queryKey: inventoryKeys.lowStock() });
       queryClient.invalidateQueries({ queryKey: inventoryKeys.stats() });
+      queryClient.invalidateQueries({ queryKey: bouquetKeys.quality() });
       queryClient.invalidateQueries({ queryKey: dashboardKeys.stats() });
     },
   });
@@ -212,6 +217,7 @@ export function useRemoveProduct() {
       queryClient.removeQueries({ queryKey: inventoryKeys.detail(id) });
       queryClient.invalidateQueries({ queryKey: inventoryKeys.lists() });
       queryClient.invalidateQueries({ queryKey: inventoryKeys.stats() });
+      queryClient.invalidateQueries({ queryKey: bouquetKeys.quality() });
       queryClient.invalidateQueries({ queryKey: dashboardKeys.stats() });
     },
   });

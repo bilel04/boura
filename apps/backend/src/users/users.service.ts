@@ -3,21 +3,29 @@ import {
   NotFoundException,
   ConflictException,
   ForbiddenException,
+  Logger,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import * as bcryptjs from 'bcryptjs';
 import { SessionsService } from '../auth/sessions.service';
-import { Role, User } from './entities/user.entity';
+import { ReauthService } from '../auth/reauth.service';
+import { EmailService } from '../email/email.service';
+import { accessOpen, Role, User } from './entities/user.entity';
+import { normalizeEmail, sameEmail } from './find-by-email';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 
 @Injectable()
 export class UsersService {
+  private readonly logger = new Logger(UsersService.name);
+
   constructor(
     @InjectRepository(User)
     private usersRepository: Repository<User>,
     private readonly sessions: SessionsService,
+    private readonly emails: EmailService,
+    private readonly reauth: ReauthService,
   ) {}
 
   async findAll(): Promise<User[]> {
@@ -64,17 +72,14 @@ export class UsersService {
     return user;
   }
 
-  async create(createUserDto: CreateUserDto): Promise<User> {
-    const { email, password, name, role, isActive, shop, accessEndsOn } = createUserDto;
+  async create(createUserDto: CreateUserDto, actorId: string): Promise<User & { accessEmailSent: boolean }> {
+    // Un nouvel admin serait une porte d'entrée pour qui n'a volé qu'une session
+    if (createUserDto.role === Role.ADMIN) await this.requireActorPassword(actorId, createUserDto.currentPassword);
+    const { password, name, role, isActive, shop, accessEndsOn } = createUserDto;
+    const email = normalizeEmail(createUserDto.email);
 
     // Vérifier si email existe déjà
-    const existingUser = await this.usersRepository.findOne({
-      where: { email },
-    });
-
-    if (existingUser) {
-      throw new ConflictException('Un utilisateur avec cet email existe déjà');
-    }
+    await this.assertEmailFree(email);
 
     // Hash password
     const passwordHash = await bcryptjs.hash(password, 10);
@@ -95,7 +100,21 @@ export class UsersService {
     const savedUser = await this.usersRepository.save(user);
 
     // Relu : seule une entité chargée masque l'empreinte du mot de passe
-    return this.findOne(savedUser.id);
+    const created = await this.findOne(savedUser.id);
+    return Object.assign(created, { accessEmailSent: await this.sendAccess(created, password) });
+  }
+
+  /** Le compte existe déjà : un e-mail perdu se remplace de vive voix, il n'annule rien. */
+  private async sendAccess(user: User, password: string): Promise<boolean> {
+    if (!accessOpen(user)) return false;
+    try {
+      await this.emails.sendNewMember(user, password);
+      return true;
+    } catch (error) {
+      // Jamais le message : il peut reprendre le mot de passe
+      this.logger.error(`E-mail d'accès non envoyé, compte ${user.id} : ${(error as Error).name}`);
+      return false;
+    }
   }
 
   async update(id: string, updateUserDto: UpdateUserDto, actorId: string): Promise<User> {
@@ -107,22 +126,22 @@ export class UsersService {
     if (userId === actorId && (deactivates || changesRole)) {
       throw new ForbiddenException('Vous ne pouvez ni désactiver votre compte ni changer votre rôle');
     }
-
-    // Si email change, vérifier qu'il n'existe pas déjà
-    if (updateUserDto.email && updateUserDto.email !== user.email) {
-      const existingUser = await this.usersRepository.findOne({
-        where: { email: updateUserDto.email },
-      });
-
-      if (existingUser) {
-        throw new ConflictException(
-          'Un utilisateur avec cet email existe déjà',
-        );
-      }
+    // Sans l'ancien mot de passe, une session volée suffirait à s'approprier le compte
+    if (userId === actorId && updateUserDto.password) {
+      throw new ForbiddenException('Changez votre mot de passe depuis l’écran « Changer le mot de passe »');
+    }
+    if (userId !== actorId && (updateUserDto.role ?? user.role) === Role.ADMIN && (updateUserDto.password || changesRole)) {
+      await this.requireActorPassword(actorId, updateUserDto.currentPassword);
     }
 
-    const { password, ...rest } = updateUserDto;
+    const { password, currentPassword: _, ...rest } = updateUserDto;
     const updateData: Partial<User> = { ...rest };
+    if (rest.email) updateData.email = normalizeEmail(rest.email);
+    // Une autre écriture de la même adresse n'est pas un changement d'adresse
+    const changesEmail = !!updateData.email && updateData.email !== normalizeEmail(user.email);
+    if (changesEmail) await this.assertEmailFree(updateData.email!);
+    // Sinon l'écriture en base reste : un ancien jumeau à la casse près rendrait un doublon
+    else delete updateData.email;
     if ((updateUserDto.role ?? user.role) === Role.ADMIN) updateData.accessEndsOn = null;
 
     if (password) {
@@ -135,7 +154,7 @@ export class UsersService {
     const revokesSessions =
       !!password ||
       changesRole ||
-      (!!rest.email && rest.email !== user.email) ||
+      changesEmail ||
       deactivates;
 
     if (revokesSessions) {
@@ -170,6 +189,10 @@ export class UsersService {
     };
   }
 
+  private requireActorPassword(actorId: string, password: string | undefined): Promise<void> {
+    return this.reauth.require(actorId, password, 'Saisissez votre mot de passe pour donner ou changer un accès administrateur');
+  }
+
   /**
    * Verrouille les admins actifs jusqu'à la fin de la transaction : de deux
    * retraits simultanés, le second relit la liste après le premier.
@@ -185,8 +208,9 @@ export class UsersService {
     }
   }
 
-  // Helper pour Auth module (déjà utilisé)
-  async findByEmail(email: string): Promise<User | null> {
-    return this.usersRepository.findOne({ where: { email } });
+  private async assertEmailFree(email: string): Promise<void> {
+    if (await this.usersRepository.existsBy({ email: sameEmail(email) })) {
+      throw new ConflictException('Un utilisateur avec cet email existe déjà');
+    }
   }
 }

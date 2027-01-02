@@ -1,5 +1,5 @@
 import { Shop } from '../../common/shop';
-import { Index,
+import { Check, Index,
   Unique,
   Entity,
   PrimaryGeneratedColumn,
@@ -67,6 +67,7 @@ const HOUR_MINUTE = {
 };
 
 @Entity('orders')
+@Check('CHK_orders_positive', '"delivery_price" >= 0 AND "total_amount" >= 0 AND "discount_amount" >= 0 AND "final_amount" >= 0 AND "paid_amount" >= 0 AND "deposit_amount" >= 0 AND "refunded_amount" >= 0')
 @Index('IDX_orders_created_at', ['createdAt'])
 @Index('IDX_orders_status_created_at', ['status', 'createdAt'])
 @Index('IDX_orders_delivery_date', ['deliveryDate'])

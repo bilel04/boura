@@ -1,12 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { MessageSquareWarning, Truck } from "lucide-react";
+import { LegalPage, LegalSection } from "@/components/ui/legal-page";
+import { ShopContact } from "@/components/ui/shop-contact";
 import { ORDERING_ENABLED } from "@/lib/features";
+import { pageMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  title: "Conditions Générales de Vente",
-  alternates: { canonical: "/cgv" },
-  description:
-    "Conditions générales de vente du site boura.tn — fleurs, bouquets et compositions florales livrés à Djerba, Tunisie.",
+  ...pageMetadata({
+    title: "Conditions Générales de Vente",
+    path: "/cgv",
+    description:
+      "Conditions générales de vente du site boura.tn — fleurs, bouquets et compositions florales livrés à Djerba, Tunisie.",
+  }),
   // Terms of sale are not offered for indexing while nothing is sold online.
   robots: { index: ORDERING_ENABLED, follow: true },
 };
@@ -41,61 +47,18 @@ function Bullet({ children }: Readonly<{ children: React.ReactNode }>) {
 
 export default function CgvPage() {
   return (
-    <div className="min-h-screen bg-linear-to-b from-gray-50 to-white">
-      {/* Hero */}
-      <div
-        className="px-page py-14 text-center bg-brand-gradient"
-      >
-        <p className="text-white/70 text-sm mb-3">
-          Dernière mise à jour : {LAST_UPDATED}
-        </p>
-        <h1
-          className="text-4xl md:text-5xl font-bold text-white font-heading"
-        >
-          Conditions Générales de Vente
-        </h1>
-        <p className="mt-4 text-white/80 max-w-2xl mx-auto text-lg">
-          Toute commande passée sur boura.tn implique l&rsquo;acceptation pleine
-          et entière des présentes CGV.
-        </p>
-      </div>
-
-      <div className="container mx-auto px-4 py-12 max-w-5xl">
-        <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
-          {/* Sommaire */}
-          <aside className="lg:col-span-1">
-            <div className="bg-white rounded-xl shadow-md p-6 sticky top-28">
-              <h2
-                className="text-sm font-bold uppercase tracking-wider mb-4 text-brand"
-              >
-                Sommaire
-              </h2>
-              <nav className="space-y-2">
-                {articles.map((a) => (
-                  <a
-                    key={a.id}
-                    href={`#${a.id}`}
-                    className="block text-sm text-gray-600 hover:text-brand transition-colors py-0.5"
-                  >
-                    {a.title}
-                  </a>
-                ))}
-              </nav>
-            </div>
-          </aside>
-
-          {/* Contenu */}
-          <main className="lg:col-span-3 space-y-10">
+    <LegalPage
+      title="Conditions Générales de Vente"
+      eyebrow={`Dernière mise à jour : ${LAST_UPDATED}`}
+      lead="Toute commande passée sur boura.tn implique l’acceptation pleine et entière des présentes CGV."
+      toc={articles}
+      shortcuts={[
+        { id: "art-7", icon: <Truck aria-hidden className="size-5" />, title: "Livraison", text: "Article 7" },
+        { id: "art-9", icon: <MessageSquareWarning aria-hidden className="size-5" />, title: "Réclamation", text: "Article 9" },
+      ]}
+    >
             {/* Article 1 */}
-            <section
-              id="art-1"
-              className="bg-white rounded-xl shadow-md p-8 scroll-mt-28"
-            >
-              <h2
-                className="text-xl font-bold text-gray-900 mb-4 font-heading"
-              >
-                Article 1 — Identification du Vendeur
-              </h2>
+            <LegalSection id="art-1" title="Article 1 — Identification du Vendeur">
               <ul className="space-y-1.5 text-gray-700">
                 <li>
                   <span className="font-medium">Enseigne :</span> Boura
@@ -121,39 +84,21 @@ export default function CgvPage() {
                 </li>
                 <li>
                   <span className="font-medium">Téléphone :</span>{" "}
-                  <a
-                    href="tel:+21627273760"
-                    className="text-brand hover:underline"
-                  >
-                    +216 27 273 760
-                  </a>
+                  <ShopContact type="phone" />
                 </li>
                 <li>
                   <span className="font-medium">Email :</span>{" "}
-                  <a
-                    href="mailto:contact@boura.tn"
-                    className="text-brand hover:underline"
-                  >
-                    contact@boura.tn
-                  </a>
+                  <ShopContact type="email" />
                 </li>
                 <li>
                   <span className="font-medium">Hébergeur du site :</span>{" "}
                   Netlify, Inc.
                 </li>
               </ul>
-            </section>
+            </LegalSection>
 
             {/* Article 2 */}
-            <section
-              id="art-2"
-              className="bg-white rounded-xl shadow-md p-8 scroll-mt-28"
-            >
-              <h2
-                className="text-xl font-bold text-gray-900 mb-4 font-heading"
-              >
-                Article 2 — Objet
-              </h2>
+            <LegalSection id="art-2" title="Article 2 — Objet">
               <p className="text-gray-700 leading-relaxed">
                 Les présentes CGV s&rsquo;appliquent à la vente en ligne de
                 fleurs, bouquets, compositions florales, plantes et accessoires
@@ -165,18 +110,10 @@ export default function CgvPage() {
                 tout moment. Les CGV applicables sont celles en vigueur à la
                 date de la commande.
               </p>
-            </section>
+            </LegalSection>
 
             {/* Article 3 */}
-            <section
-              id="art-3"
-              className="bg-white rounded-xl shadow-md p-8 scroll-mt-28"
-            >
-              <h2
-                className="text-xl font-bold text-gray-900 mb-4 font-heading"
-              >
-                Article 3 — Produits
-              </h2>
+            <LegalSection id="art-3" title="Article 3 — Produits">
               <p className="text-gray-700 leading-relaxed">
                 Les produits sont présentés avec la plus grande exactitude
                 possible. Les photographies sont fournies à titre indicatif.
@@ -188,18 +125,10 @@ export default function CgvPage() {
                 s&rsquo;engage à respecter le style, la gamme de couleurs et la
                 valeur de la composition commandée.
               </p>
-            </section>
+            </LegalSection>
 
             {/* Article 4 */}
-            <section
-              id="art-4"
-              className="bg-white rounded-xl shadow-md p-8 scroll-mt-28"
-            >
-              <h2
-                className="text-xl font-bold text-gray-900 mb-4 font-heading"
-              >
-                Article 4 — Prix
-              </h2>
+            <LegalSection id="art-4" title="Article 4 — Prix">
               <p className="text-gray-700 leading-relaxed">
                 Les prix sont indiqués en{" "}
                 <span className="font-semibold">
@@ -209,25 +138,17 @@ export default function CgvPage() {
                 validation définitive de la commande (voir la page{" "}
                 <Link
                   href="/livraison"
-                  className="text-brand hover:underline font-medium"
+                  className="text-brand underline underline-offset-2 font-medium"
                 >
                   Livraison
                 </Link>
                 ). Le prix applicable est celui en vigueur au moment de la
                 validation de la commande.
               </p>
-            </section>
+            </LegalSection>
 
             {/* Article 5 */}
-            <section
-              id="art-5"
-              className="bg-white rounded-xl shadow-md p-8 scroll-mt-28"
-            >
-              <h2
-                className="text-xl font-bold text-gray-900 mb-4 font-heading"
-              >
-                Article 5 — Commande
-              </h2>
+            <LegalSection id="art-5" title="Article 5 — Commande">
               <p className="text-gray-700 leading-relaxed mb-4">
                 Le processus de commande comprend les étapes suivantes :
               </p>
@@ -256,21 +177,13 @@ export default function CgvPage() {
                 réception de la commande, puis la{" "}
                 <span className="font-semibold">confirme</span> après
                 vérification (disponibilité et, le cas échéant, paiement
-                d&rsquo;avance), par e-mail récapitulant les éléments. Sans
-                adresse e-mail, le Client est prévenu par téléphone ou WhatsApp.
+                d&rsquo;avance), par <span className="whitespace-nowrap">e-mail</span> récapitulant les éléments. Sans
+                adresse <span className="whitespace-nowrap">e-mail</span>, le Client est prévenu par téléphone ou WhatsApp.
               </p>
-            </section>
+            </LegalSection>
 
             {/* Article 6 */}
-            <section
-              id="art-6"
-              className="bg-white rounded-xl shadow-md p-8 scroll-mt-28"
-            >
-              <h2
-                className="text-xl font-bold text-gray-900 mb-4 font-heading"
-              >
-                Article 6 — Paiement
-              </h2>
+            <LegalSection id="art-6" title="Article 6 — Paiement">
               <p className="text-gray-700 leading-relaxed mb-4">
                 Le règlement s&rsquo;effectue selon l&rsquo;un des moyens
                 suivants :
@@ -326,24 +239,16 @@ export default function CgvPage() {
                 Le Vendeur ne collecte aucune donnée de carte bancaire. Aucun
                 paiement par carte en ligne n&rsquo;est proposé sur ce site.
               </p>
-            </section>
+            </LegalSection>
 
             {/* Article 7 */}
-            <section
-              id="art-7"
-              className="bg-white rounded-xl shadow-md p-8 scroll-mt-28"
-            >
-              <h2
-                className="text-xl font-bold text-gray-900 mb-4 font-heading"
-              >
-                Article 7 — Livraison
-              </h2>
+            <LegalSection id="art-7" title="Article 7 — Livraison">
               <p className="text-gray-700 leading-relaxed">
                 Les modalités, zones, créneaux et frais de livraison sont
                 détaillés dans la page{" "}
                 <Link
                   href="/livraison"
-                  className="text-brand hover:underline font-medium"
+                  className="text-brand underline underline-offset-2 font-medium"
                 >
                   Livraison
                 </Link>
@@ -356,18 +261,10 @@ export default function CgvPage() {
                 d&rsquo;une non-livraison résultant d&rsquo;informations
                 erronées ou incomplètes.
               </p>
-            </section>
+            </LegalSection>
 
             {/* Article 8 */}
-            <section
-              id="art-8"
-              className="bg-white rounded-xl shadow-md p-8 scroll-mt-28"
-            >
-              <h2
-                className="text-xl font-bold text-gray-900 mb-4 font-heading"
-              >
-                Article 8 — Droit de rétractation et exceptions
-              </h2>
+            <LegalSection id="art-8" title="Article 8 — Droit de rétractation et exceptions">
               <p className="text-gray-700 leading-relaxed">
                 Conformément à la{" "}
                 <span className="font-medium">
@@ -408,25 +305,12 @@ export default function CgvPage() {
                 Pour les éventuels produits non périssables et non personnalisés
                 (ex. : vases, accessoires) éligibles à la rétractation, le
                 Client notifie sa décision par email à{" "}
-                <a
-                  href="mailto:contact@boura.tn"
-                  className="text-brand hover:underline"
-                >
-                  contact@boura.tn
-                </a>{". Le Vendeur rembourse le montant payé dans un délai de 10 jours ouvrables à compter du retour du produit. Les frais de retour sont à la charge du Client."}
+                <ShopContact type="email" />{". Le Vendeur rembourse le montant payé dans un délai de 10 jours ouvrables à compter du retour du produit. Les frais de retour sont à la charge du Client."}
               </p>
-            </section>
+            </LegalSection>
 
             {/* Article 9 */}
-            <section
-              id="art-9"
-              className="bg-white rounded-xl shadow-md p-8 scroll-mt-28"
-            >
-              <h2
-                className="text-xl font-bold text-gray-900 mb-4 font-heading"
-              >
-                Article 9 — Garantie de fraîcheur et réclamations
-              </h2>
+            <LegalSection id="art-9" title="Article 9 — Garantie de fraîcheur et réclamations">
               <p className="text-gray-700 leading-relaxed">
                 Le Vendeur s&rsquo;engage à livrer des produits frais et
                 conformes à la commande.
@@ -442,12 +326,7 @@ export default function CgvPage() {
                 <span className="font-semibold">24 à 48 heures</span> à compter
                 de la réception, accompagnée de{" "}
                 <span className="font-medium">photographies</span>, à{" "}
-                <a
-                  href="mailto:contact@boura.tn"
-                  className="text-brand hover:underline"
-                >
-                  contact@boura.tn
-                </a>{"."}
+                <ShopContact type="email" />{"."}
               </p>
               <p className="mt-3 text-gray-700 leading-relaxed">
                 Après vérification, le Vendeur procède, selon le cas, au{" "}
@@ -458,18 +337,10 @@ export default function CgvPage() {
                 ni un défaut d&rsquo;entretien (manque d&rsquo;eau, exposition,
                 etc.).
               </p>
-            </section>
+            </LegalSection>
 
             {/* Article 10 */}
-            <section
-              id="art-10"
-              className="bg-white rounded-xl shadow-md p-8 scroll-mt-28"
-            >
-              <h2
-                className="text-xl font-bold text-gray-900 mb-4 font-heading"
-              >
-                Article 10 — Indisponibilité et substitution
-              </h2>
+            <LegalSection id="art-10" title="Article 10 — Indisponibilité et substitution">
               <p className="text-gray-700 leading-relaxed">
                 Conformément à l&rsquo;article 35 de la loi n° 2000-83, en cas
                 d&rsquo;indisponibilité d&rsquo;un produit commandé (notamment
@@ -486,91 +357,54 @@ export default function CgvPage() {
                   Le remboursement intégral de la somme payée
                 </Bullet>
               </ul>
-            </section>
+            </LegalSection>
 
             {/* Article 11 */}
-            <section
-              id="art-11"
-              className="bg-white rounded-xl shadow-md p-8 scroll-mt-28"
-            >
-              <h2
-                className="text-xl font-bold text-gray-900 mb-4 font-heading"
-              >
-                Article 11 — Données personnelles
-              </h2>
+            <LegalSection id="art-11" title="Article 11 — Données personnelles">
               <p className="text-gray-700 leading-relaxed">
                 Le traitement des données personnelles du Client est régi par la{" "}
                 <Link
                   href="/politique-de-confidentialite"
-                  className="text-brand hover:underline font-medium"
+                  className="text-brand underline underline-offset-2 font-medium"
                 >
                   Politique de confidentialité
                 </Link>{", conforme à la loi organique n° 2004-63 du 27 juillet 2004 relative à la protection des données à caractère personnel."}
               </p>
-            </section>
+            </LegalSection>
 
             {/* Article 12 */}
-            <section
-              id="art-12"
-              className="bg-white rounded-xl shadow-md p-8 scroll-mt-28"
-            >
-              <h2
-                className="text-xl font-bold text-gray-900 mb-4 font-heading"
-              >
-                Article 12 — Propriété intellectuelle
-              </h2>
+            <LegalSection id="art-12" title="Article 12 — Propriété intellectuelle">
               <p className="text-gray-700 leading-relaxed">
                 L&rsquo;ensemble des éléments du site boura.tn (textes,
                 photographies, logos, charte graphique, enseigne « Boura ») est
                 protégé et demeure la propriété exclusive du Vendeur. Toute
                 reproduction non autorisée est interdite.
               </p>
-            </section>
+            </LegalSection>
 
             {/* Article 13 */}
-            <section
-              id="art-13"
-              className="bg-white rounded-xl shadow-md p-8 scroll-mt-28"
-            >
-              <h2
-                className="text-xl font-bold text-gray-900 mb-4 font-heading"
-              >
-                Article 13 — Force majeure
-              </h2>
+            <LegalSection id="art-13" title="Article 13 — Force majeure">
               <p className="text-gray-700 leading-relaxed">
                 La responsabilité du Vendeur ne saurait être engagée en cas
                 d&rsquo;inexécution résultant d&rsquo;un cas de force majeure au
                 sens du droit tunisien (catastrophe naturelle, grève,
                 interruption des réseaux, etc.).
               </p>
-            </section>
+            </LegalSection>
 
             {/* Article 14 */}
-            <section
-              id="art-14"
-              className="bg-white rounded-xl shadow-md p-8 scroll-mt-28"
-            >
-              <h2
-                className="text-xl font-bold text-gray-900 mb-4 font-heading"
-              >
-                Article 14 — Droit applicable et litiges
-              </h2>
+            <LegalSection id="art-14" title="Article 14 — Droit applicable et litiges">
               <p className="text-gray-700 leading-relaxed">
                 Les présentes CGV sont soumises au{" "}
                 <span className="font-semibold">droit tunisien</span>. En cas de
                 litige, le Client peut adresser une réclamation à{" "}
-                <a
-                  href="mailto:contact@boura.tn"
-                  className="text-brand hover:underline"
-                >
-                  contact@boura.tn
-                </a>{" "}
+                <ShopContact type="email" />{" "}
                 afin de rechercher une solution amiable. À défaut
                 d&rsquo;accord, le litige sera porté devant les{" "}
                 <span className="font-medium">tribunaux compétents de Djerba</span>
                 {", conformément aux règles de droit commun."}
               </p>
-            </section>
+            </LegalSection>
 
             <div className="text-center pb-4">
               <Link
@@ -580,9 +414,6 @@ export default function CgvPage() {
                 ← Retour à l&rsquo;accueil
               </Link>
             </div>
-          </main>
-        </div>
-      </div>
-    </div>
+    </LegalPage>
   );
 }

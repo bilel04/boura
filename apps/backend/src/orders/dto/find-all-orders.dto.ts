@@ -1,6 +1,7 @@
-import { IsDateString, IsEnum, IsIn, IsInt, IsOptional, IsString, Min } from 'class-validator';
+import { IsDateString, IsEnum, IsIn, IsInt, IsOptional, IsString, Max, Min, IsUUID } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiPropertyOptional } from '@nestjs/swagger';
+import { ADMIN_MAX_PAGE_SIZE } from '../../bouquets/pagination';
 import { Shop } from '../../common/shop';
 import { OrderStatus } from '../entities/order.entity';
 import { PaymentStatus } from '../enums/payment-status.enum';
@@ -41,6 +42,11 @@ export class FindAllOrdersDto {
   @IsDateString()
   deliveryDateTo?: string;
 
+  @ApiPropertyOptional({ description: 'Identifiant d’envoi : retrouve une saisie dont la réponse n’est pas arrivée' })
+  @IsOptional()
+  @IsUUID()
+  clientRequestId?: string;
+
   @ApiPropertyOptional({
     description: 'Recherche par numéro de commande ou email client',
   })
@@ -55,10 +61,11 @@ export class FindAllOrdersDto {
   @Min(1)
   page?: number = 1;
 
-  @ApiPropertyOptional({ default: 10, minimum: 1 })
+  @ApiPropertyOptional({ default: 10, minimum: 1, maximum: 100 })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
+  @Max(ADMIN_MAX_PAGE_SIZE)
   limit?: number = 10;
 }

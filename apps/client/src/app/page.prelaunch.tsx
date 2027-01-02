@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import { ComingSoonPage } from "@/components/coming-soon/coming-soon-page";
 import { fetchShopInfoCached } from "@/lib/api/server";
 import { prelaunchShopInfo } from "@/lib/prelaunch-shop-info";
+import { jsonLd } from "@/lib/json-ld";
 import { pageMetadata } from "@/lib/seo";
 import { SITE } from "@/lib/site";
+import { localBusinesses } from "@/lib/structured-data";
 
 // Remplace page.tsx quand COMING_SOON_ENABLED vaut "true" : voir pageExtensions
 // dans next.config.ts.
@@ -30,10 +32,13 @@ export default async function PreLaunchPage() {
   const shop = await prelaunchShopInfo(fetchShopInfoCached);
 
   return (
-    <ComingSoonPage
-      phone={shop.phone || SITE.phone}
-      instagram={shop.instagram || SITE.instagram}
-      facebook={shop.facebook || SITE.facebook}
-    />
+    <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(localBusinesses(shop))} />
+      <ComingSoonPage
+        phone={shop.phone || SITE.phone}
+        instagram={shop.instagram || SITE.instagram}
+        facebook={shop.facebook || SITE.facebook}
+      />
+    </>
   );
 }

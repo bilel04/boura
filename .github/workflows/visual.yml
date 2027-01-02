@@ -1,0 +1,43 @@
+name: Captures visuelles
+# Les trois modes sont capturés et joints au résultat. Avec des références validées
+# (e2e/validation-visuelle.txt) ils leur sont comparés ; sinon, à un second passage.
+# Lancement manuel seulement (onglet Actions), pour épargner du temps de CI : à lancer
+# quand l'apparence du site change.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  visual:
+    runs-on: ubuntu-24.04
+    # Image figée : navigateur et polices de secours identiques d'un passage à l'autre.
+    # Sa version suit celle de @playwright/test (et visual-references.yml).
+    container: mcr.microsoft.com/playwright:v1.63.0-noble
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Captures des trois modes
+        run: pnpm --filter @boura/client test:visual:candidates
+      - name: Comparaison
+        run: |
+          if [ ! -f apps/client/e2e/validation-visuelle.txt ]; then export E2E_SNAPSHOT_DIR=.candidates; fi
+          pnpm --filter @boura/client test:visual
+      - name: Empreintes des captures
+        if: always()
+        run: node apps/client/e2e/fingerprints.mjs --annotation
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: captures-visuelles
+          path: |
+            apps/client/e2e/.candidates
+            apps/client/e2e/.results
+          include-hidden-files: true
+          retention-days: 14

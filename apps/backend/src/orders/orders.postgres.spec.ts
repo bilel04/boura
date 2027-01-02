@@ -14,6 +14,9 @@ import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { ConfigService } from '@nestjs/config';
 import { OrderConfirmationJob } from './order-confirmation.job';
+import { orderReceivedText, type OrderReceivedPayload } from '../email/templates/order-received.template';
+import { ShopInfoService } from '../shop-info/shop-info.service';
+import { SHOP_INFO_DEFAULTS } from '../shop-info/shop-info.definitions';
 import { OrderMessageJob } from './order-message.job';
 import { MoneyTransfer, TransferService, TransferStatus } from '../payments/entities/money-transfer.entity';
 import { Job } from '../jobs/entities/job.entity';
@@ -46,6 +49,7 @@ import { OrderRetentionService } from './order-retention.service';
 import { buildWebOrderLines } from './web-order-lines';
 import { SlotsService } from '../slots/slots.service';
 import { PaymentDetailsService } from '../payments/payment-details.service';
+import { ReauthService } from '../auth/reauth.service';
 import { DeliverySlot } from '../slots/entities/delivery-slot.entity';
 import { addDays, weekdayOf } from '../slots/slot-rules';
 import { syncBouquetStock } from '../bouquets/stock-status';
@@ -86,7 +90,7 @@ postgres('Confirmation sur PostgreSQL', () => {
         StockService,
         { provide: SlotsService, useValue: new SlotsService(source, new SettingsService(source.getRepository(Setting))) },
         { provide: SettingsService, useValue: new SettingsService(source.getRepository(Setting)) },
-        { provide: PaymentDetailsService, useValue: new PaymentDetailsService(source.getRepository(Setting)) },
+        { provide: PaymentDetailsService, useValue: new PaymentDetailsService(source.getRepository(Setting), source, {} as ReauthService) },
         { provide: DataSource, useValue: source },
         { provide: PaymentsService, useValue: {} },
         {
@@ -129,7 +133,7 @@ postgres('Confirmation sur PostgreSQL', () => {
         { provide: SlotsService, useValue: new SlotsService(db, new SettingsService(db.getRepository(Setting))) },
         { provide: PaymentsService, useFactory: paymentsService },
         { provide: SettingsService, useFactory: () => new SettingsService(db.getRepository(Setting)) },
-        { provide: PaymentDetailsService, useFactory: () => new PaymentDetailsService(db.getRepository(Setting)) },
+        { provide: PaymentDetailsService, useFactory: () => new PaymentDetailsService(db.getRepository(Setting), db, {} as ReauthService) },
         { provide: DataSource, useValue: db },
         { provide: getRepositoryToken(Order), useValue: db.getRepository(Order) },
         {
@@ -401,6 +405,78 @@ postgres('Confirmation sur PostgreSQL', () => {
     expect(await db.manager.countBy(StockMovement, { productId: product.id })).toBe(1);
   });
 
+  it('rend la vente et la réservation déjà enregistrées à un envoi répété, sans second stock ni encaissement', async () => {
+    const { product } = await pendingSale(5);
+    const adminId = randomUUID();
+    const base = { customerName: 'Renvoi', customerPhone: '20000000', deliveryType: DeliveryType.MAGASIN, deliveryDate: '2026-12-15' };
+    const sale = {
+      ...base, clientRequestId: randomUUID(), orderSource: OrderSource.MAGASIN,
+      items: [{
+        productType: ProductType.CUSTOM, bouquetName: 'Composition', quantity: 1, unitPrice: 20,
+        customComposition: [{ productId: product.id, productName: product.name, quantity: 1, unitPrice: 5 }],
+      }],
+      paymentAmount: 20, paymentStatus: PaymentStatus.PAID, paymentMethod: PaymentMethod.CASH,
+    };
+    // Deux envois en même temps, comme une reprise partie avant la réponse du premier
+    const [first, second] = await Promise.all([entry.createWalkIn(sale, adminId), entry.createWalkIn(sale, adminId)]);
+    expect(second.id).toBe(first.id);
+    expect(await db.manager.countBy(OrderPayment, { orderId: first.id })).toBe(1);
+    expect(await db.manager.countBy(StockMovement, { productId: product.id })).toBe(1);
+    await expect(entry.createWalkIn({ ...sale, paymentAmount: 10, paymentStatus: PaymentStatus.PARTIAL }, adminId))
+      .rejects.toThrow('autre contenu');
+
+    const reservation = { ...base, clientRequestId: randomUUID(), orderSource: OrderSource.PHONE };
+    const draft = await entry.createDraft(reservation, adminId);
+    expect((await entry.createDraft(reservation, adminId)).id).toBe(draft.id);
+    // Un identifiant ne passe pas d'une façon de saisir à l'autre
+    await expect(entry.createDraft({ ...reservation, clientRequestId: sale.clientRequestId }, adminId))
+      .rejects.toThrow('autre contenu');
+
+    const found = await queries.findAllPaginated({ clientRequestId: sale.clientRequestId });
+    expect(found.data.map((order) => order.id)).toEqual([first.id]);
+    // La liste rend l'identifiant : l'admin s'y fie pour dire qu'il s'agit bien de sa saisie
+    expect(found.data[0].clientRequestId).toBe(sale.clientRequestId);
+    expect((await queries.findAllPaginated({ clientRequestId: randomUUID() })).data).toEqual([]);
+  });
+
+  it('attend la fin d’un envoi en cours avant de répondre qu’il n’existe pas', async () => {
+    const clientRequestId = randomUUID();
+    // Un autre envoi tient le verrou de cet identifiant, comme une vente en train de s'écrire
+    const writing = db.createQueryRunner();
+    await writing.startTransaction();
+    await writing.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [clientRequestId]);
+    let answered = false;
+    const lookup = queries.findAllPaginated({ clientRequestId }).then((page) => { answered = true; return page; });
+    await new Promise((done) => setTimeout(done, 300));
+    expect(answered).toBe(false);
+    await writing.commitTransaction();
+    await writing.release();
+    expect((await lookup).data).toEqual([]);
+  });
+
+  it('prépare pour la personne qui reçoit un texte sans prix, ni nom de qui offre, ni note', async () => {
+    const draft = await entry.createDraft({
+      customerName: 'Nadia Trabelsi', customerPhone: '55123456', deliveryType: DeliveryType.LIVRAISON,
+      deliveryZone: (await zone()).name, deliveryAddress: '1 rue des Roses', deliveryDate: '2027-01-02',
+      orderSource: OrderSource.PHONE, notes: 'Cliente fidèle', isGift: true, cardAnonymous: true,
+      recipientName: 'Salma', recipientPhone: '22987654',
+    }, randomUUID());
+    const { service } = messageJob();
+    // Pas d'annonce avant la validation
+    expect((await service.preview(draft.id)).recipient).toBeNull();
+    await entry.confirmDraftWithItems(draft.id, {
+      items: [{ productType: ProductType.CUSTOM, bouquetName: 'Composition', quantity: 1, unitPrice: 20, customComposition: [] }],
+      paymentAmount: 0, paymentStatus: PaymentStatus.PENDING,
+    });
+    const { recipient } = await service.preview(draft.id);
+    expect(recipient).toEqual({
+      name: 'Salma', phone: '22987654',
+      text: 'Bonjour Salma, Boura a des fleurs à vous remettre samedi 2 janvier. Serez-vous à l’adresse prévue ? Répondez à ce message pour nous le dire.',
+    });
+    await lifecycle.updateStatus(draft.id, { status: OrderStatus.CANCELLED, notes: 'Erreur de saisie' });
+    expect((await service.preview(draft.id)).recipient).toBeNull();
+  });
+
   it('rapproche la quantité et le journal des réapprovisionnements concurrents', async () => {
     const products = productsService();
     const admin = await db.manager.save(User, {
@@ -496,13 +572,115 @@ postgres('Confirmation sur PostgreSQL', () => {
     expect(await service.countUnread(otherAdminId)).toBe(1);
   });
 
+  // Un client différent à chaque commande : un même client n'en garde que trois en attente
+  let buyers = 0;
   const webOrder = (product: Product, customerName: string) => ({
-    customerName, customerEmail: 'client@example.test', customerPhone: '+21620000000',
+    customerName, customerEmail: `client${++buyers}@example.test`, customerPhone: `+2162${String(buyers).padStart(7, '0')}`,
     deliveryType: DeliveryType.MAGASIN, shop: Shop.MIDOUN, clientRequestId: randomUUID(), ...booking(),
     items: [{
       productType: ProductType.CUSTOM, bouquetName: 'Composition', quantity: 1, unitPrice: product.price,
       customComposition: [{ productId: product.id, productName: product.name, quantity: 1, unitPrice: product.price }],
     }],
+  });
+
+  describe('Commandes en attente d’un même client', () => {
+    const from = (product: Product, email: string, phone: string) => ({
+      ...webOrder(product, 'Client assidu'), customerEmail: email, customerPhone: phone,
+    });
+
+    it('refuse la quatrième, par e-mail comme par téléphone, sauf renvoi d’une commande enregistrée', async () => {
+      const { product } = await pendingSale(20);
+      const first = from(product, 'limite@example.test', '+21622000001');
+      const kept = await entry.create(first);
+      await entry.create({ ...first, clientRequestId: randomUUID() });
+      await entry.create({ ...first, clientRequestId: randomUUID() });
+
+      await expect(entry.create({ ...first, clientRequestId: randomUUID(), customerPhone: '+21622000002' }))
+        .rejects.toMatchObject({ response: { code: 'TOO_MANY_PENDING' } });
+      await expect(entry.create({ ...first, clientRequestId: randomUUID(), customerEmail: 'autre-limite@example.test' }))
+        .rejects.toMatchObject({ response: { code: 'TOO_MANY_PENDING' } });
+      await expect(entry.create(first)).resolves.toMatchObject({ id: kept.id });
+
+      // Une commande traitée libère une place
+      await lifecycle.updateStatus(kept.id, { status: OrderStatus.CONFIRMED });
+      await expect(entry.create({ ...first, clientRequestId: randomUUID() })).resolves.toBeDefined();
+    });
+
+    it('tient la limite quand les envois arrivent ensemble', async () => {
+      const { product } = await pendingSale(20);
+      const order = from(product, 'rafale@example.test', '+21622000003');
+      const results = await Promise.allSettled(
+        Array.from({ length: 5 }, () => entry.create({ ...order, clientRequestId: randomUUID() })),
+      );
+      expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(3);
+    });
+
+    it('ne compte pas une commande dont la date est passée', async () => {
+      const { product } = await pendingSale(20);
+      const order = from(product, 'ancien@example.test', '+21622000004');
+      for (let i = 0; i < 3; i++) await entry.create({ ...order, clientRequestId: randomUUID() });
+      await db.query(`UPDATE orders SET delivery_date = $1 WHERE customer_email = $2`, [addDays(shopDay(), -1), order.customerEmail]);
+
+      await expect(entry.create({ ...order, clientRequestId: randomUUID() })).resolves.toBeDefined();
+    });
+  });
+
+  describe('Rupture des bouquets et stock', () => {
+    const bouquetOf = async (...products: Product[]) => {
+      const category = await db.manager.save(db.manager.create(Category, { name: `Stock ${randomUUID()}` }));
+      const bouquet = await db.manager.save(db.manager.create(Bouquet, {
+        name: `Bouquet ${randomUUID()}`, description: 'Composition de test', categoryId: category.id,
+        status: BouquetStatus.OUT_OF_STOCK,
+      }));
+      await db.manager.insert(BouquetComposition, products.map(({ id }) => ({ bouquetId: bouquet.id, productId: id, quantity: 1 })));
+      return bouquet;
+    };
+    const empty = () => db.manager.save(Product, {
+      name: `Tige ${randomUUID()}`, description: '', price: 1, stockQuantity: 0, stockAlertThreshold: 0,
+    });
+    const statusOf = async ({ id }: Bouquet) => (await db.manager.findOneByOrFail(Bouquet, { id })).status;
+    const stockAuthor = () => db.manager.save(User, {
+      email: `stock-${randomUUID()}@example.test`, name: 'Stock', passwordHash: 'test',
+    });
+
+    it('remet en vente quand les deux produits manquants sont réassortis en même temps', async () => {
+      const [first, second] = [await empty(), await empty()];
+      const bouquet = await bouquetOf(first, second);
+      const { id: author } = await stockAuthor();
+      const stock = new StockService(db);
+      const restock = { quantity: 5, operation: 'ADD' as const };
+      let other: Promise<unknown> = Promise.resolve();
+
+      // Le premier réassort reste ouvert pendant que le second arrive
+      await db.transaction(async (manager) => {
+        await stock.adjust(manager, first.id, restock, author);
+        await stock.syncBouquets(manager, first.id);
+        other = productsService().updateStock(second.id, restock, author);
+        await new Promise((resolve) => setTimeout(resolve, 300));
+      });
+      await other;
+
+      expect(await statusOf(bouquet)).toBe(BouquetStatus.AVAILABLE);
+    });
+
+    it('n’enregistre pas le stock quand le statut ne peut pas suivre', async () => {
+      const product = await empty();
+      await bouquetOf(product);
+      const stock = new StockService(db);
+      jest.spyOn(stock, 'syncBouquets').mockRejectedValue(new Error('panne'));
+      const service = new ProductsService(db.getRepository(Product), db.getRepository(StockMovement), db, stock);
+
+      await expect(service.updateStock(product.id, { quantity: 5, operation: 'ADD' }, (await stockAuthor()).id))
+        .rejects.toThrow('panne');
+
+      expect((await db.manager.findOneByOrFail(Product, { id: product.id })).stockQuantity).toBe(0);
+    });
+
+    it('refuse un stock négatif écrit directement en base', async () => {
+      const product = await empty();
+      await expect(db.manager.update(Product, product.id, { stockQuantity: -1 }))
+        .rejects.toMatchObject({ driverError: { constraint: 'CHK_products_positive' } });
+    });
   });
 
   // Le travail mis en file, exécuté comme le ferait la file
@@ -512,6 +690,7 @@ postgres('Confirmation sur PostgreSQL', () => {
     new OrderConfirmationJob(
       db.getRepository(Order), { sendOrderConfirmation } as unknown as EmailService,
       new ConfigService({ FRONTEND_CLIENT_URL: 'https://boura.tn' }), registry,
+      { get: () => Promise.resolve(SHOP_INFO_DEFAULTS) } as unknown as ShopInfoService,
     ).onModuleInit();
     const send = (job: Job) => registry.get(JobType.ORDER_CONFIRMATION)!.run(
       job.payload as never, { id: job.id, queuedAt: job.createdAt },
@@ -533,6 +712,19 @@ postgres('Confirmation sur PostgreSQL', () => {
     expect(sendOrderConfirmation).not.toHaveBeenCalled();
   });
 
+  it('confirme une commande attendant son paiement quand la remise la solde', async () => {
+    const { order } = await pendingSale(5);
+    await db.manager.update(Order, order.id, { status: OrderStatus.AWAITING_PAYMENT, paidAmount: 8 });
+
+    await lifecycle.applyDiscount(order.id, { discountAmount: 1 });
+    expect(await db.manager.findOneByOrFail(Order, { id: order.id })).toMatchObject({ status: OrderStatus.AWAITING_PAYMENT });
+
+    await lifecycle.applyDiscount(order.id, { discountAmount: 2 });
+    expect(await db.manager.findOneByOrFail(Order, { id: order.id })).toMatchObject({
+      status: OrderStatus.CONFIRMED, paymentStatus: PaymentStatus.PAID,
+    });
+  });
+
   it('montre la remise accordée avant l’envoi', async () => {
     const { product } = await pendingSale(5);
     const order = await entry.create(webOrder(product, 'Remisée'));
@@ -543,7 +735,9 @@ postgres('Confirmation sur PostgreSQL', () => {
     await send(await queuedFor(order));
 
     expect(sendOrderConfirmation).toHaveBeenCalledWith(
-      expect.objectContaining({ itemsAmount: product.price, discountAmount: 1, finalAmount: product.price - 1 }),
+      expect.objectContaining({
+        amounts: expect.objectContaining({ subtotal: product.price, discount: 1, total: product.price - 1 }),
+      }),
       expect.any(String),
     );
   });
@@ -551,17 +745,22 @@ postgres('Confirmation sur PostgreSQL', () => {
   // Les messages d'étape : la file, puis le texte réellement composé
   const messageJob = (details = { beneficiary: 'Boura', rib: '00 111' }) => {
     const sendOrderMessage = jest.fn().mockResolvedValue(undefined);
+    const sendOrderReceived = jest.fn().mockResolvedValue(undefined);
     const service = new OrderMessageJob(
-      new JobRegistry(), db, { sendOrderMessage } as unknown as EmailService,
+      new JobRegistry(), db, { sendOrderMessage, sendOrderReceived } as unknown as EmailService,
       { get: () => Promise.resolve(details) } as unknown as PaymentDetailsService,
       new ConfigService({ FRONTEND_CLIENT_URL: 'https://boura.tn' }),
+      new ShopInfoService(db.getRepository(Setting)),
     );
     /** Exécute le dernier message de ce genre et rend ce qui serait parti. */
     const sent = async (order: Order, kind: string) => {
       const jobs = await db.manager.find(Job, { where: { type: JobType.ORDER_MESSAGE }, order: { createdAt: 'ASC' } });
       const found = jobs.filter((job) => job.payload.orderId === order.id && job.payload.kind === kind);
       sendOrderMessage.mockClear();
-      await service.run(found.at(-1)!.payload as never, { id: found.at(-1)!.id });
+      sendOrderReceived.mockClear();
+      await service.run(found.at(-1)!.payload as never, { id: found.at(-1)!.id, queuedAt: found.at(-1)!.createdAt });
+      const [received] = (sendOrderReceived.mock.calls[0] ?? []) as OrderReceivedPayload[];
+      if (received) return orderReceivedText(received);
       return (sendOrderMessage.mock.calls[0]?.[0] as { lines: string[] } | undefined)?.lines.join(' ');
     };
     return { service, sent };
@@ -619,8 +818,9 @@ postgres('Confirmation sur PostgreSQL', () => {
     const service = new OrderMessageJob(
       registry, db, { sendOrderMessage: lines } as unknown as EmailService,
       {} as PaymentDetailsService, new ConfigService({ FRONTEND_CLIENT_URL: 'https://boura.tn' }),
+      {} as ShopInfoService,
     );
-    await service.run(first.payload as never, { id: first.id });
+    await service.run(first.payload as never, { id: first.id, queuedAt: first.createdAt });
     expect(lines).not.toHaveBeenCalled();
   });
 
@@ -643,8 +843,10 @@ postgres('Confirmation sur PostgreSQL', () => {
   it('n’annonce pas les seuls frais de livraison comme le prix d’une réservation', async () => {
     const { product } = await pendingSale(5);
     const order = await entry.create(webOrder(product, 'Réservée'));
+    // Une réservation n'a pas encore d'article
+    await db.manager.delete(OrderItem, { orderId: order.id });
     await db.manager.update(Order, order.id, { totalAmount: 8, finalAmount: 8, deliveryPrice: 8 });
-    expect(await messageJob().sent(order, 'RECEIVED')).not.toContain('Total');
+    expect(await messageJob().sent(order, 'RECEIVED')).not.toContain('TOTAL');
   });
 
   it('dit que le reste d’un remboursement partiel est gardé', async () => {
@@ -687,7 +889,7 @@ postgres('Confirmation sur PostgreSQL', () => {
     const order = await entry.create(webOrder(product, 'Ancienne'));
     const open = async () => [
       await queries.findByOrderNumberWithToken(order.orderNumber, order.verificationToken),
-      await queries.findByOrderNumberAndEmail(order.orderNumber, 'client@example.test'),
+      await queries.checkByNumberAndEmail(order.orderNumber, order.customerEmail),
     ].map(Boolean);
     const closed = (days: number, refundPending = false) => db.manager.update(Order, order.id, {
       status: OrderStatus.DELIVERED, closedAt: new Date(Date.now() - days * 86_400_000), refundPending,
@@ -761,20 +963,40 @@ postgres('Confirmation sur PostgreSQL', () => {
     expect(sendOrderConfirmation).toHaveBeenCalledWith(
       expect.objectContaining({
         orderNumber: order.orderNumber,
-        finalAmount: product.price,
-        discountAmount: 0,
-        items: [expect.objectContaining({ bouquetName: 'Composition', subtotal: product.price })],
+        amounts: expect.objectContaining({ total: product.price, discount: 0 }),
+        items: [expect.objectContaining({ name: 'Composition', subtotal: product.price })],
         secureUrl: `https://boura.tn/order-confirmation/${order.orderNumber}#token=${order.verificationToken}`,
       }),
       job.id,
     );
   });
 
+  it('retrouve un envoi en ligne par son identifiant et son e-mail, sans rien créer', async () => {
+    const clientRequestId = randomUUID();
+    const { product } = await pendingSale(5);
+    const dto = {
+      customerName: 'Réponse Perdue', customerEmail: 'perdue@example.test', customerPhone: '+21622000077',
+      deliveryType: DeliveryType.MAGASIN, shop: Shop.MIDOUN, clientRequestId, ...booking(),
+      items: [{
+        productType: ProductType.CUSTOM, bouquetName: 'Composition', quantity: 1, unitPrice: Number(product.price),
+        customComposition: [{ productId: product.id, productName: product.name, quantity: 1, unitPrice: Number(product.price) }],
+      }],
+    };
+    await expect(queries.findSubmitted(clientRequestId, dto.customerEmail)).resolves.toEqual({ order: null });
+
+    const created = await entry.create(dto);
+    const found = await queries.findSubmitted(clientRequestId, ' Perdue@Example.test ');
+    expect(found.order).toMatchObject({ orderNumber: created.orderNumber, verificationToken: created.verificationToken });
+    await expect(queries.findSubmitted(clientRequestId, 'autre@example.test')).resolves.toEqual({ order: null });
+    await expect(queries.findSubmitted(randomUUID(), dto.customerEmail)).resolves.toEqual({ order: null });
+    expect(await db.manager.countBy(Order, { customerEmail: dto.customerEmail })).toBe(1);
+  });
+
   it('refuse un ancien prix avant la création de la commande', async () => {
     const { product } = await pendingSale(5);
     const before = await db.manager.count(Order);
     await expect(entry.create({
-      customerName: 'Client', customerEmail: 'client@example.test', customerPhone: '20000000',
+      customerName: 'Client', customerEmail: 'ancien-prix@example.test', customerPhone: '21999001',
       deliveryType: DeliveryType.MAGASIN, shop: Shop.MIDOUN, clientRequestId: randomUUID(), ...booking(),
       items: [{
         productType: ProductType.CUSTOM, bouquetName: 'Composition', quantity: 1, unitPrice: 4,
@@ -831,11 +1053,10 @@ postgres('Confirmation sur PostgreSQL', () => {
     ]);
     await expect(lifecycle.updateStatus(order.id, { status: OrderStatus.PREPARING })).rejects.toThrow('non autorisée');
     const byToken = await queries.findByOrderNumberWithToken(order.orderNumber, order.verificationToken);
-    const byEmail = await queries.findByOrderNumberAndEmail(order.orderNumber, order.customerEmail);
+    const byEmail = await queries.checkByNumberAndEmail(order.orderNumber, order.customerEmail);
     expect(byToken).not.toBeNull();
-    expect(byEmail).not.toBeNull();
+    expect(byEmail).toEqual({ orderNumber: order.orderNumber, status: OrderStatus.PREPARING, deliveryDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) as string });
     expect(byToken).not.toHaveProperty('statusHistory');
-    expect(byEmail).not.toHaveProperty('statusHistory');
     expect(await db.manager.findOneByOrFail(Product, { id: product.id })).toMatchObject({ stockQuantity: 3 });
     expect(await db.manager.countBy(StockMovement, { productId: product.id })).toBe(1);
   });
@@ -1018,7 +1239,9 @@ postgres('Confirmation sur PostgreSQL', () => {
         deliveryType: DeliveryType.LIVRAISON, deliveryZone: name, deliveryAddress: '1 rue des Roses',
       };
       const outcomes = await Promise.allSettled(Array.from({ length: 30 }, () =>
-        crowded.create({ ...order, clientRequestId: randomUUID() })));
+        crowded.create({ ...order, ...webOrder(product, 'Affluence'), ...{
+          deliveryType: DeliveryType.LIVRAISON, deliveryZone: name, deliveryAddress: '1 rue des Roses',
+        } })));
       expect(outcomes.filter((outcome) => outcome.status === 'rejected')).toEqual([]);
     } finally {
       await pool.destroy();
@@ -1202,7 +1425,7 @@ postgres('Confirmation sur PostgreSQL', () => {
   it('une commande en ligne à retirer au magasin n’a pas besoin de zone', async () => {
     const { product } = await pendingSale(5);
     const order = await entry.create({
-      customerName: 'Client', customerEmail: 'retrait@example.test', customerPhone: '20000000',
+      customerName: 'Client', customerEmail: 'retrait@example.test', customerPhone: '21999002',
       deliveryType: DeliveryType.MAGASIN, shop: Shop.MIDOUN, clientRequestId: randomUUID(), ...booking(),
       items: [{
         productType: ProductType.CUSTOM, bouquetName: 'Composition', quantity: 1, unitPrice: 5,
@@ -1285,13 +1508,9 @@ postgres('Confirmation sur PostgreSQL', () => {
     });
     const order = await db.manager.findOneByOrFail(Order, { id });
 
-    for (const found of [
-      await queries.findByOrderNumberWithToken(order.orderNumber, order.verificationToken),
-      await queries.findByOrderNumberAndEmail(order.orderNumber, 'suivi@example.test'),
-    ]) {
-      expect(found?.items).toHaveLength(1);
-      expect(JSON.stringify(found)).not.toMatch(/Client à rappeler|Geste commercial|createdBy/);
-    }
+    const found = await queries.findByOrderNumberWithToken(order.orderNumber, order.verificationToken);
+    expect(found?.items).toHaveLength(1);
+    expect(JSON.stringify(found)).not.toMatch(/Client à rappeler|Geste commercial|createdBy/);
     expect((await queries.findOne(id)).notes).toBe('Client à rappeler');
   });
 

@@ -35,6 +35,7 @@ import { confirmationAmounts, walkInAmounts } from './order-amounts';
 import { insertSaleLines } from './sale-lines';
 import { createStatusEvent } from './status-history';
 import { buildWebOrderLines } from './web-order-lines';
+import { assertPendingLimit } from './pending-limit';
 
 /** Un retrait ou un achat pour soi ne garde rien sur un destinataire. */
 function giftFields(dto: {
@@ -92,19 +93,10 @@ export class OrderEntryService {
     );
     const { paymentHours } = await this.settings.getAll();
     return this.notifications.transaction(async (manager, notify) => {
-      // Deux envois du même identifiant passent l'un après l'autre
-      await manager.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [clientRequestId]);
-      const previous = await manager.findOne(Order, {
-        where: { clientRequestId },
-        select: { id: true, clientRequestHash: true },
-        loadEagerRelations: false,
-      });
-      if (previous) {
-        if (previous.clientRequestHash !== fingerprint) {
-          throw orderConflict(OrderConflictCode.REQUEST_REUSED, 'Cette commande a déjà été envoyée avec un autre contenu');
-        }
-        return manager.findOneOrFail(Order, { where: { id: previous.id }, relations: ['items'] });
-      }
+      const saved = await this.alreadySaved(manager, clientRequestId, fingerprint);
+      if (saved) return saved;
+      // Après le renvoi : une commande déjà enregistrée n'est pas refusée parce qu'elle a atteint la limite
+      await assertPendingLimit(manager, createOrderDto.customerEmail, createOrderDto.customerPhone);
 
       const { price: deliveryPrice, shop: zoneShop } = await this.deliveryFor(manager, createOrderDto).catch((error: unknown) => {
         if (!(error instanceof NotFoundException)) throw error;
@@ -205,8 +197,30 @@ export class OrderEntryService {
     });
   }
 
-  async createDraft(dto: CreateDraftOrderDto, adminId: string): Promise<Order> {
+  /** Deux envois du même identifiant passent l'un après l'autre : le second reçoit la commande du premier. */
+  private async alreadySaved(manager: EntityManager, clientRequestId: string, fingerprint: string) {
+    await manager.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [clientRequestId]);
+    const previous = await manager.findOne(Order, {
+      where: { clientRequestId },
+      select: { id: true, clientRequestHash: true },
+      loadEagerRelations: false,
+    });
+    if (!previous) return null;
+    if (previous.clientRequestHash !== fingerprint) {
+      throw orderConflict(OrderConflictCode.REQUEST_REUSED, 'Cette commande a déjà été envoyée avec un autre contenu');
+    }
+    return manager.findOneOrFail(Order, { where: { id: previous.id }, relations: ['items'] });
+  }
+
+  async createDraft({ clientRequestId, ...dto }: CreateDraftOrderDto, adminId: string): Promise<Order> {
+    // La façon de saisir entre dans l'empreinte : un identifiant ne sert pas à deux d'entre elles
+    const fingerprint = clientRequestId ? orderFingerprint({ entry: 'draft', ...dto }) : undefined;
     return this.dataSource.transaction(async (manager) => {
+      if (clientRequestId) {
+        const saved = await this.alreadySaved(manager, clientRequestId, fingerprint!);
+        if (saved) return saved;
+      }
+
       // ─── 1. Prix de livraison ────────────────────────────────────────────────
       const { price: deliveryPrice, shop: zoneShop } = await this.deliveryFor(manager, dto);
 
@@ -246,6 +260,8 @@ export class OrderEntryService {
       order.orderSource = dto.orderSource;
       order.notes = dto.notes?.trim() || undefined;
       order.createdBy = adminId;
+      order.clientRequestId = clientRequestId;
+      order.clientRequestHash = fingerprint;
       const savedOrder = await manager.save(order);
       await announce(manager, savedOrder.id, 'RECEIVED');
 
@@ -269,14 +285,21 @@ export class OrderEntryService {
   }
 
   async createWalkIn(
-    dto: CreateWalkInOrderDto,
+    { clientRequestId, ...dto }: CreateWalkInOrderDto,
     adminId: string,
   ): Promise<Order> {
+    const fingerprint = clientRequestId ? orderFingerprint({ entry: 'walk-in', ...dto }) : undefined;
     if (!dto.items?.length) {
       throw new BadRequestException('Ajoutez au moins un article');
     }
     const items = dto.items;
     return this.notifications.transaction(async (manager, notify) => {
+      // Avant tout effet : ni stock ni encaissement ne repartent pour un envoi déjà enregistré
+      if (clientRequestId) {
+        const saved = await this.alreadySaved(manager, clientRequestId, fingerprint!);
+        if (saved) return saved;
+      }
+
       // ─── 1. Prix de livraison ──────────────────────────────────────────────
       const { price: deliveryPrice, shop: zoneShop } = await this.deliveryFor(manager, dto);
 
@@ -320,6 +343,8 @@ export class OrderEntryService {
         paymentStatus,
         orderSource: dto.orderSource,
         createdBy: adminId,
+        clientRequestId,
+        clientRequestHash: fingerprint,
       });
 
       const savedOrder = await manager.save(order);
@@ -434,6 +459,8 @@ export class OrderEntryService {
         discountAmount,
         ...(discountAmount > 0 && dto.discountNotes !== undefined && { discountNotes: dto.discountNotes.trim() }),
         paymentStatus,
+        // L'acompte saisi avant de connaître le prix le dépasse : l'écart est à rendre
+        ...(paidCents > finalCents ? { refundPending: true } : {}),
       });
 
       await this.payments.collectAtSale(manager, draft.id, {

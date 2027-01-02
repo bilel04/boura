@@ -14,8 +14,8 @@ Fait sur `chore/client-smoke-tests`. Tout tourne sur une API simulée (`e2e/supp
 | Commande (dans `apps/client`) | Rôle |
 |---|---|
 | `pnpm test:smoke` | Tests de fumée et parcours de commande, interrupteur ouvert puis fermé. |
-| `pnpm test:visual` | Compare chaque écran à sa capture de référence, en 390 px et 1440 px. |
-| `pnpm test:visual:update` | Remplace les captures de référence, après un changement visuel voulu. |
+| `pnpm test:visual` | Compare chaque écran à sa référence, en 390 px et 1440 px, pour les trois modes (`:closed`, `:open`, `:coming-soon` pour un seul). |
+| `pnpm test:visual:update` | Remplace les références, après un changement visuel voulu et validé. `test:visual:candidates` capture dans `e2e/.candidates` sans les toucher. |
 
 - [x] **E0-1 · Captures de référence** : 14 écrans × 2 largeurs dans `e2e/__screenshots__/`, comparées automatiquement.
 - [x] **E0-2 · Tests de fumée** : chaque route publique répond et affiche son titre ; aucune erreur dans la page, aucun appel d’API imprévu.

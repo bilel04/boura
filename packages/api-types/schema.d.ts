@@ -553,6 +553,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/bouquets/quality": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["BouquetsAdminController_quality"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/bouquets/search": {
         parameters: {
             query?: never;
@@ -686,6 +702,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/orders/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Commande déjà reçue pour un envoi, sans en créer */
+        post: operations["OrdersPublicController_lookup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/orders/verify": {
         parameters: {
             query?: never;
@@ -693,10 +726,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Vérifier commande avec email */
-        get: operations["OrdersPublicController_verifyOrder"];
+        get?: never;
         put?: never;
-        post?: never;
+        /** Statut et date d’une commande, par numéro et email */
+        post: operations["OrdersPublicController_verifyOrder"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1123,6 +1156,38 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["NotificationsController_markAllAsRead"];
+        trace?: never;
+    };
+    "/api/shop-info": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ShopInfoPublicController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/shop-info": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ShopInfoAdminController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["ShopInfoAdminController_update"];
         trace?: never;
     };
     "/api/admin/orders/{orderId}/payments": {
@@ -1575,38 +1640,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/shop-info": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["ShopInfoPublicController_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/admin/shop-info": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["ShopInfoAdminController_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch: operations["ShopInfoAdminController_update"];
-        trace?: never;
-    };
     "/api/admin/tours": {
         parameters: {
             query?: never;
@@ -1773,6 +1806,7 @@ export interface components {
             /** Format: email */
             email: string;
             password: string;
+            currentPassword?: string;
             name: string;
             /** @enum {string} */
             role: "ADMIN" | "FLEURISTE" | "COURIER";
@@ -1780,11 +1814,29 @@ export interface components {
             isActive: boolean;
             accessEndsOn?: string | null;
         };
+        CreatedUserDto: {
+            role: components["schemas"]["Role"];
+            shop: components["schemas"]["Shop"];
+            id: string;
+            email: string;
+            name: string;
+            isActive: boolean;
+            accessEndsOn?: string | null;
+            mustChangePassword: boolean;
+            /** Format: date-time */
+            lastLoginAt?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            accessEmailSent: boolean;
+        };
         UpdateUserDto: {
             shop?: components["schemas"]["Shop"];
             /** Format: email */
             email?: string;
             password?: string;
+            currentPassword?: string;
             name?: string;
             /** @enum {string} */
             role?: "ADMIN" | "FLEURISTE" | "COURIER";
@@ -2118,6 +2170,12 @@ export interface components {
             limit: number;
             totalPages: number;
         };
+        CatalogQualityDto: {
+            photo: number;
+            description: number;
+            outOfStock: number;
+            onRequest: number;
+        };
         BouquetSearchItemDto: {
             id: string;
             name: string;
@@ -2360,6 +2418,25 @@ export interface components {
             refunds?: components["schemas"]["PublicRefundDto"][];
             refundDue?: boolean;
         };
+        LookupOrderDto: {
+            /** Format: uuid */
+            clientRequestId: string;
+            /** Format: email */
+            email: string;
+        };
+        OrderLookupDto: {
+            order: components["schemas"]["PublicOrderDto"] | null;
+        };
+        VerifyOrderDto: {
+            orderNumber: string;
+            /** Format: email */
+            email: string;
+        };
+        OrderCheckDto: {
+            status: components["schemas"]["OrderStatus"];
+            deliveryDate: string | null;
+            orderNumber: string;
+        };
         OrderStatusEventDto: {
             status: components["schemas"]["OrderStatus"];
             changedAt: string;
@@ -2524,6 +2601,11 @@ export interface components {
             partiallyPaid: number;
             orders: components["schemas"]["DailyPaymentItemDto"][];
         };
+        OrderRecipientMessageDto: {
+            name: string;
+            phone: string;
+            text: string;
+        };
         OrderMessageTextDto: {
             /** @enum {string} */
             kind: "RECEIVED" | "REMINDER" | "CONFIRMED" | "OUT" | "DELIVERED" | "CANCELLED" | "REFUNDED" | "MOVED";
@@ -2532,6 +2614,7 @@ export interface components {
             blocked: string | null;
         };
         OrderMessagesDto: {
+            recipient: components["schemas"]["OrderRecipientMessageDto"] | null;
             phone: string;
             customerName: string;
             messages: components["schemas"]["OrderMessageTextDto"][];
@@ -2583,6 +2666,8 @@ export interface components {
         };
         CreateDraftOrderDto: {
             shop?: components["schemas"]["Shop"];
+            /** Format: uuid */
+            clientRequestId?: string;
             customerName: string;
             /** Format: email */
             customerEmail?: string;
@@ -2618,6 +2703,8 @@ export interface components {
             discountAmount?: number;
             discountNotes?: string;
             paymentNotes?: string;
+            /** Format: uuid */
+            clientRequestId?: string;
             customerName: string;
             /** Format: email */
             customerEmail?: string;
@@ -2786,7 +2873,7 @@ export interface components {
             message: string;
         };
         /** @enum {string} */
-        JobType: "ORDER_CONFIRMATION" | "CONTACT_MESSAGE" | "CONTACT_ACKNOWLEDGEMENT" | "DATA_EXPORT_LINK" | "PAYMENT_REQUEST" | "PAYMENT_EXPIRY" | "ORDER_MESSAGE";
+        JobType: "ORDER_CONFIRMATION" | "CONTACT_MESSAGE" | "CONTACT_ACKNOWLEDGEMENT" | "DATA_EXPORT_LINK" | "PAYMENT_REQUEST" | "PAYMENT_EXPIRY" | "ORDER_MESSAGE" | "PAYMENT_DETAILS_CHANGED";
         FailedJobDto: {
             type: components["schemas"]["JobType"];
             id: string;
@@ -2858,6 +2945,84 @@ export interface components {
             /** Format: date-time */
             expiresAt?: string | null;
         };
+        ShopInfoDto: {
+            phone: string;
+            email: string;
+            address: string;
+            hours: string;
+            instagram: string;
+            facebook: string;
+            houmtSoukActive: string;
+            houmtSoukAddress: string;
+            houmtSoukPhone: string;
+            houmtSoukHours: string;
+            houmtSoukOpeningDate: string;
+            houmtSoukOpeningStart: string;
+            houmtSoukOpeningEnd: string;
+        };
+        AdminShopInfoDto: {
+            sources?: {
+                /** @enum {string} */
+                phone: "database" | "default";
+                /** @enum {string} */
+                email: "database" | "default";
+                /** @enum {string} */
+                address: "database" | "default";
+                /** @enum {string} */
+                hours: "database" | "default";
+                /** @enum {string} */
+                instagram: "database" | "default";
+                /** @enum {string} */
+                facebook: "database" | "default";
+                /** @enum {string} */
+                houmtSoukActive: "database" | "default";
+                /** @enum {string} */
+                houmtSoukAddress: "database" | "default";
+                /** @enum {string} */
+                houmtSoukPhone: "database" | "default";
+                /** @enum {string} */
+                houmtSoukHours: "database" | "default";
+                /** @enum {string} */
+                houmtSoukOpeningDate: "database" | "default";
+                /** @enum {string} */
+                houmtSoukOpeningStart: "database" | "default";
+                /** @enum {string} */
+                houmtSoukOpeningEnd: "database" | "default";
+            } & {
+                [key: string]: unknown;
+            };
+            defaults: components["schemas"]["ShopInfoDto"];
+            phone: string;
+            email: string;
+            address: string;
+            hours: string;
+            instagram: string;
+            facebook: string;
+            houmtSoukActive: string;
+            houmtSoukAddress: string;
+            houmtSoukPhone: string;
+            houmtSoukHours: string;
+            houmtSoukOpeningDate: string;
+            houmtSoukOpeningStart: string;
+            houmtSoukOpeningEnd: string;
+        };
+        UpdateShopInfoDto: {
+            phone?: string | null;
+            /** Format: email */
+            email?: string | null;
+            address?: string | null;
+            hours?: string | null;
+            instagram?: string | null;
+            facebook?: string | null;
+            /** @enum {string|null} */
+            houmtSoukActive?: "true" | "false" | null;
+            houmtSoukAddress?: string | null;
+            houmtSoukPhone?: string | null;
+            houmtSoukHours?: string | null;
+            houmtSoukOpeningDate?: string | null;
+            houmtSoukOpeningStart?: string | null;
+            houmtSoukOpeningEnd?: string | null;
+        };
         OrderPaymentDto: {
             shop: components["schemas"]["Shop"];
             paymentMethod: components["schemas"]["PaymentMethod"];
@@ -2878,6 +3043,8 @@ export interface components {
         };
         CreateOrderPaymentDto: {
             shop?: components["schemas"]["Shop"];
+            /** Format: uuid */
+            requestId?: string;
             amount: number;
             discountAmount?: number;
             /** @enum {string} */
@@ -2888,6 +3055,8 @@ export interface components {
         };
         CreateDepositDto: {
             shop?: components["schemas"]["Shop"];
+            /** Format: uuid */
+            requestId?: string;
             amount: number;
             /** @enum {string} */
             paymentMethod?: "CASH" | "CARD" | "VIREMENT" | "CHEQUE" | "WESTERN_UNION" | "MONEYGRAM" | "D17" | "MANDAT_POSTE";
@@ -2933,12 +3102,15 @@ export interface components {
         PaymentDetailsDto: {
             beneficiary: string;
             rib: string;
+            iban: string;
             mandate: boolean;
         };
         UpdatePaymentDetailsDto: {
             beneficiary?: string | null;
             rib?: string | null;
+            iban?: string | null;
             mandate?: boolean;
+            currentPassword?: string;
         };
         /** @enum {string} */
         TransferStatus: "DECLARED" | "COLLECTED" | "REJECTED";
@@ -2951,6 +3123,7 @@ export interface components {
             amountDue: number;
             beneficiary?: string;
             rib?: string;
+            iban?: string;
         };
         DeclareTransferDto: {
             token: string;
@@ -3168,12 +3341,29 @@ export interface components {
             paid: number;
             refunded: number;
         };
+        GdprCompositionDto: {
+            name: string;
+            quantity: number;
+        };
         GdprItemDto: {
             type: components["schemas"]["ProductType"];
+            composition: components["schemas"]["GdprCompositionDto"][] | null;
             name: string;
             quantity: number;
             unitPrice: number;
             subtotal: number;
+        };
+        GdprPaymentDto: {
+            method: components["schemas"]["PaymentMethod"];
+            amount: number;
+            discount: number;
+            /** Format: date-time */
+            date: string;
+        };
+        GdprRefundDto: {
+            amount: number;
+            /** Format: date-time */
+            date: string;
         };
         GdprTransferDto: {
             service: components["schemas"]["TransferService"];
@@ -3193,8 +3383,18 @@ export interface components {
             delivery: components["schemas"]["GdprDeliveryDto"];
             amounts: components["schemas"]["GdprAmountsDto"];
             items: components["schemas"]["GdprItemDto"][];
+            payments: components["schemas"]["GdprPaymentDto"][];
+            refunds: components["schemas"]["GdprRefundDto"][];
             moneyTransfers: components["schemas"]["GdprTransferDto"][];
             notes: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        GdprContactMessageDto: {
+            name: string;
+            phone: string | null;
+            subject: string;
+            message: string;
             /** Format: date-time */
             createdAt: string;
         };
@@ -3203,34 +3403,7 @@ export interface components {
             email: string;
             totalOrders: number;
             orders: components["schemas"]["GdprOrderDto"][];
-        };
-        ShopInfoDto: {
-            openingAnnouncement: string;
-            phone: string;
-            email: string;
-            address: string;
-            hours: string;
-            instagram: string;
-            facebook: string;
-            houmtSoukActive: string;
-            houmtSoukAddress: string;
-            houmtSoukPhone: string;
-            houmtSoukHours: string;
-        };
-        UpdateShopInfoDto: {
-            openingAnnouncement?: string | null;
-            phone?: string | null;
-            /** Format: email */
-            email?: string | null;
-            address?: string | null;
-            hours?: string | null;
-            instagram?: string | null;
-            facebook?: string | null;
-            /** @enum {string|null} */
-            houmtSoukActive?: "true" | "false" | null;
-            houmtSoukAddress?: string | null;
-            houmtSoukPhone?: string | null;
-            houmtSoukHours?: string | null;
+            contactMessages: components["schemas"]["GdprContactMessageDto"][];
         };
         TourSlotDto: {
             start: string | null;
@@ -3493,7 +3666,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["UserDto"];
+                    "application/json": components["schemas"]["CreatedUserDto"];
                 };
             };
         };
@@ -4368,6 +4541,9 @@ export interface operations {
                 categoryId: string;
                 sortBy: string;
                 order: string;
+                check: string;
+                colorId: string;
+                productId: string;
             };
             header?: never;
             path?: never;
@@ -4404,6 +4580,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminBouquetDto"];
+                };
+            };
+        };
+    };
+    BouquetsAdminController_quality: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogQualityDto"];
                 };
             };
         };
@@ -4654,24 +4849,48 @@ export interface operations {
             };
         };
     };
-    OrdersPublicController_verifyOrder: {
+    OrdersPublicController_lookup: {
         parameters: {
-            query: {
-                orderNumber: string;
-                email: string;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LookupOrderDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PublicOrderDto"];
+                    "application/json": components["schemas"]["OrderLookupDto"];
+                };
+            };
+        };
+    };
+    OrdersPublicController_verifyOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerifyOrderDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderCheckDto"];
                 };
             };
         };
@@ -4693,6 +4912,8 @@ export interface operations {
                 deliveryDateFrom?: string;
                 /** @description Date de livraison maximum (YYYY-MM-DD) */
                 deliveryDateTo?: string;
+                /** @description Identifiant d’envoi : retrouve une saisie dont la réponse n’est pas arrivée */
+                clientRequestId?: string;
                 /** @description Numéro, email ou nom client */
                 search?: string;
                 page?: number;
@@ -5352,6 +5573,67 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    ShopInfoPublicController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopInfoDto"];
+                };
+            };
+        };
+    };
+    ShopInfoAdminController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminShopInfoDto"];
+                };
+            };
+        };
+    };
+    ShopInfoAdminController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateShopInfoDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminShopInfoDto"];
+                };
             };
         };
     };
@@ -6086,67 +6368,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GdprExportDto"];
-                };
-            };
-        };
-    };
-    ShopInfoPublicController_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ShopInfoDto"];
-                };
-            };
-        };
-    };
-    ShopInfoAdminController_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ShopInfoDto"];
-                };
-            };
-        };
-    };
-    ShopInfoAdminController_update: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateShopInfoDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ShopInfoDto"];
                 };
             };
         };

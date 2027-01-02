@@ -17,7 +17,7 @@ export const PUBLIC_ROUTES = [
   'GET /orders/number/:orderNumber/payment',
   'POST /orders/number/:orderNumber/transfer',
   'GET /payment-options',
-  'GET /orders/verify',
+  'POST /orders/verify',
   'GET /settings',
   'GET /shop-info',
   'GET /slots',
@@ -27,4 +27,5 @@ export const PUBLIC_ROUTES = [
   'POST /gdpr/export',
   'POST /gdpr/export/request',
   'POST /orders',
+  'POST /orders/lookup',
 ];

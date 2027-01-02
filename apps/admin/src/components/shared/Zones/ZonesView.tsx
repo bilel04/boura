@@ -2,14 +2,14 @@
 
 import { Header } from "@/components/shared/Header/Header";
 import { EmptyState, ListSkeleton, ListError } from "@/components/shared/LoadState";
-import { SHOP_LABELS } from "@/components/shared/ShopSelect";
+import { SHOP_LABELS, SHOPS } from "@/components/shared/ShopSelect";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatPrice } from "@/lib/format";
 import { useShopInfo } from "@/queries/shop-info";
 import { useZones } from "@/queries/slots";
 import type { DeliveryZone } from "@/types";
-import { Check, EyeOff, Plus, X } from "lucide-react";
+import { Check, EyeOff, Plus, Store, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { ZoneSheet } from "./ZoneSheet";
 
@@ -48,49 +48,65 @@ export function ZonesView() {
             {add}
           </EmptyState>
         )}
-        {zones.data && zones.data.length > 0 && (
-          <table className="block w-full text-left text-sm lg:table lg:overflow-hidden lg:rounded-2xl lg:border lg:bg-card">
-            <thead className="sr-only lg:not-sr-only">
-              <tr className="border-b">
-                <th scope="col" className="px-4 py-3 font-medium">Zone</th>
-                <th scope="col" className="px-4 py-3 font-medium">Frais</th>
-                <th scope="col" className="px-4 py-3 font-medium">État</th>
-                <th scope="col" className="px-4 py-3"><span className="sr-only">Action</span></th>
-              </tr>
-            </thead>
-            <tbody className="grid gap-3 lg:table-row-group">
-              {zones.data.map((zone) => (
-                <tr key={zone.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-2xl border bg-card p-4 lg:table-row lg:rounded-none lg:border-0 lg:border-b lg:p-0 lg:last:border-b-0">
-                  <th scope="row" className="min-w-0 break-words font-semibold lg:px-4 lg:py-3">
-                    {zone.name}
-                    <span className="block text-xs font-normal text-muted-foreground">Préparée à {SHOP_LABELS[zone.shop]}</span>
-                  </th>
-                  <td className="text-right font-semibold text-primary tabular-nums lg:px-4 lg:py-3 lg:text-left">{formatPrice(zone.price)}</td>
-                  <td className="lg:px-4 lg:py-3">
-                    {!zone.isActive ? (
-                      <Badge tone="mauve" icon={X} size="sm">Désactivée</Badge>
-                    ) : zone.shop === hidden ? (
-                      <>
-                        <Badge tone="ochre" icon={EyeOff} size="sm">Masquée</Badge>
-                        <span className="block text-xs text-muted-foreground">Boutique fermée au public</span>
-                      </>
-                    ) : (
-                      <Badge tone="teal" icon={Check} size="sm">Proposée</Badge>
-                    )}
-                  </td>
-                  <td className="text-right lg:px-4 lg:py-3">
-                    <Button type="button" variant="outline" className="min-h-11 rounded-full" aria-label={`Modifier · ${zone.name}`} onClick={(event) => open(event.currentTarget, zone)}>
-                      Modifier
-                    </Button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
+        {/* Une boutique sans zone n'a pas de groupe */}
+        {SHOPS.map((group) => {
+          const rows = zones.data?.filter((zone) => zone.shop === group) ?? [];
+          if (!rows.length) return null;
+          return (
+            <section key={group} aria-labelledby={`zones-${group}`} className="overflow-hidden rounded-2xl border bg-card">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b bg-rose-soft/60 px-4 py-3">
+                <h2 id={`zones-${group}`} className="flex items-center gap-2 font-semibold">
+                  <Store aria-hidden className="size-4" />
+                  Préparées à {SHOP_LABELS[group]}
+                </h2>
+                {group === hidden && (
+                  <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                    <EyeOff aria-hidden className="size-4" />
+                    Boutique fermée au public
+                  </p>
+                )}
+              </div>
+              <table aria-labelledby={`zones-${group}`} className="block w-full text-left text-sm lg:table">
+                <thead className="sr-only">
+                  <tr>
+                    <th scope="col">Zone</th>
+                    <th scope="col">Frais</th>
+                    <th scope="col">État</th>
+                    <th scope="col">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="block lg:table-row-group">
+                  {rows.map((zone) => (
+                    <tr key={zone.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 border-b p-4 last:border-b-0 lg:table-row lg:p-0">
+                      <th scope="row" className="min-w-0 break-words font-semibold lg:w-2/5 lg:px-4 lg:py-3">{zone.name}</th>
+                      <td className="text-right font-semibold text-primary tabular-nums lg:px-4 lg:py-3 lg:text-left">
+                        {formatPrice(zone.price)}
+                        {zone.price === 0 && <span className="font-normal text-muted-foreground"> · gratuit</span>}
+                      </td>
+                      <td className="lg:px-4 lg:py-3">
+                        {!zone.isActive ? (
+                          <Badge tone="mauve" icon={X} size="sm">Désactivée</Badge>
+                        ) : group === hidden ? (
+                          <Badge tone="ochre" icon={EyeOff} size="sm">Masquée</Badge>
+                        ) : (
+                          <Badge tone="teal" icon={Check} size="sm">Proposée</Badge>
+                        )}
+                      </td>
+                      <td className="text-right lg:px-4 lg:py-3">
+                        <Button type="button" variant="outline" className="min-h-11 rounded-full" aria-label={`Modifier · ${zone.name}`} onClick={(event) => open(event.currentTarget, zone)}>
+                          Modifier
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
+          );
+        })}
       </main>
       {editing && zones.data && (
-        <ZoneSheet zone={editing.zone} zones={zones.data} triggerRef={opener} onClose={() => setEditing(undefined)} />
+        <ZoneSheet zone={editing.zone} zones={zones.data} closedShop={hidden} triggerRef={opener} onClose={() => setEditing(undefined)} />
       )}
     </>
   );

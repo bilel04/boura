@@ -4,8 +4,9 @@ import {
   IsEmail,
   IsEnum,
   IsOptional,
-  IsString,
+  IsByteLength, IsString,
   MinLength,
+  MaxLength,
   Matches,
 } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
@@ -18,12 +19,20 @@ export class UpdateUserDto {
   email?: string;
 
   @IsString()
+  // bcrypt ignore tout ce qui dépasse 72 octets
+  @IsByteLength(0, 72, { message: 'Le mot de passe est trop long (72 caractères au plus, moins avec des accents)' })
   @MinLength(12, { message: 'Le mot de passe doit contenir au moins 12 caractères' })
   @Matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[\W_]).+$/, {
     message: 'Le mot de passe doit contenir au moins une majuscule, une minuscule, un chiffre et un caractère spécial',
   })
   @IsOptional()
   password?: string;
+
+  /** Le mot de passe de l'admin connecté, redemandé pour donner ou changer un accès admin. */
+  @IsString()
+  @MaxLength(1024)
+  @IsOptional()
+  currentPassword?: string;
 
   @IsString()
   @MinLength(2, { message: 'Le nom doit contenir au moins 2 caractères' })

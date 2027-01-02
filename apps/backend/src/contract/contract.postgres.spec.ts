@@ -271,7 +271,7 @@ postgres('Contrat : réponses réelles sur PostgreSQL', () => {
     await call('GET', '/admin/orders', { query: '?refundPending=true' });
 
     // ── Paiement d'avance par mandat ──
-    await call('PATCH', '/admin/payment-details', { body: { beneficiary: 'Boura SARL', rib: '00 000 0000000000000 00', mandate: true } });
+    await call('PATCH', '/admin/payment-details', { body: { beneficiary: 'Boura SARL', rib: '00 000 0000000000000 00', mandate: true, currentPassword: 'Motdepasse-1!' } });
     await call('GET', '/admin/payment-details');
     await call('GET', '/payment-options');
     const prepaid = await call('POST', '/orders', {
@@ -347,7 +347,8 @@ postgres('Contrat : réponses réelles sur PostgreSQL', () => {
     await call('GET', '/admin/settings');
     await call('PATCH', '/admin/settings', { body: { newBadgeDays: 15 } });
     await call('GET', '/admin/shop-info');
-    await call('PATCH', '/admin/shop-info', { body: { openingAnnouncement: 'Ouvert' } });
+    await call('GET', '/admin/bouquets/quality');
+    await call('PATCH', '/admin/shop-info', { body: { hours: 'Lundi - Samedi : 9h - 18h' } });
     await call('PUT', '/delivery-zones/{id}', { params: { id: zone.id }, body: { description: 'Centre' } });
 
     // ── Atelier ──
@@ -410,8 +411,10 @@ postgres('Contrat : réponses réelles sur PostgreSQL', () => {
     expect(journal.handovers).toHaveLength(1);
     await call('GET', '/admin/orders/{orderId}/payments', { params: { orderId: parcels[0].id } });
     expect((await call('GET', '/admin/notifications/inbox')).map((item: Json) => item.type)).toContain('DELIVERY_FAILED');
-    const proof = await call('GET', '/orders/verify', {
-      anonymous: true, query: `?orderNumber=${parcels[0].orderNumber}&email=porte@boura.test`,
+    const proof = await call('GET', '/orders/number/{orderNumber}', {
+      anonymous: true,
+      params: { orderNumber: parcels[0].orderNumber },
+      headers: { 'x-tracking-token': parcels[0].verificationToken },
     });
     expect(proof.handedOver.to).toBe('Amal');
 
@@ -432,9 +435,13 @@ postgres('Contrat : réponses réelles sur PostgreSQL', () => {
     await call('GET', '/orders/number/{orderNumber}', {
       params: { orderNumber: online.orderNumber }, headers: { 'x-tracking-token': online.verificationToken },
     });
-    await call('GET', '/orders/verify', {
-      query: `?orderNumber=${online.orderNumber}&email=amal@boura.test`,
+    await call('POST', '/orders/lookup', {
+      anonymous: true, body: { clientRequestId: randomUUID(), email: 'amal@boura.test' },
     });
+    const check = await call('POST', '/orders/verify', {
+      body: { orderNumber: online.orderNumber, email: 'Amal@Boura.test' },
+    });
+    expect(Object.keys(check).sort()).toEqual(['deliveryDate', 'orderNumber', 'status']);
     await call('POST', '/email', {
       body: { name: 'Amal', email: 'amal@boura.test', phone: '22123456', subject: 'Question', message: 'Bonjour à toute l’équipe' },
     });
@@ -447,6 +454,7 @@ postgres('Contrat : réponses réelles sur PostgreSQL', () => {
     );
     const exported = await call('POST', '/gdpr/export', { body: { token: exportToken } });
     expect(exported.totalOrders).toBe(1);
+    expect(exported.contactMessages).toEqual([expect.objectContaining({ subject: 'Question' })]);
 
     // ── Suppressions et fin de session ──
     cookie = manager;

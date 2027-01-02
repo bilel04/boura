@@ -48,6 +48,8 @@ const NEW_PASSWORD = 'Autre-Motdepasse-2!';
   const activeAdmins = async () =>
     Number((await db.query(`SELECT count(*) FROM users WHERE role = 'ADMIN' AND is_active`))[0].count);
 
+  const sendNewMember = jest.fn();
+
   beforeAll(async () => {
     admin = new DataSource({ type: 'postgres', url });
     await admin.initialize();
@@ -69,7 +71,9 @@ const NEW_PASSWORD = 'Autre-Motdepasse-2!';
     // Chargés après la configuration : la connexion est lue à l'importation
     const { AppModule } = jest.requireActual<typeof import('../app.module')>('../app.module');
     const { setupApp } = jest.requireActual<typeof import('../app.setup')>('../app.setup');
+    const { EmailService } = jest.requireActual<typeof import('../email/email.service')>('../email/email.service');
     const module = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(EmailService).useValue({ sendNewMember })
       .compile();
 
     app = module.createNestApplication<NestExpressApplication>({ logger: false });
@@ -80,7 +84,10 @@ const NEW_PASSWORD = 'Autre-Motdepasse-2!';
     await db.synchronize();
   }, 60000);
 
-  beforeEach(() => db.query('DELETE FROM users'));
+  beforeEach(async () => {
+    sendNewMember.mockReset().mockResolvedValue(undefined);
+    await db.query('DELETE FROM users');
+  });
 
   afterAll(async () => {
     await app?.close();
@@ -157,6 +164,100 @@ const NEW_PASSWORD = 'Autre-Motdepasse-2!';
     expect((await call('GET', '/admin/users', cookie)).status).toBe(200);
   });
 
+  it('ne se laisse pas prendre un accès admin avec la seule session', async () => {
+    const me = await account();
+    const boss = await account();
+    const florist = await account('FLEURISTE');
+    const admin = { email: 'porte@boura.test', name: 'Porte', role: 'ADMIN', password: NEW_PASSWORD };
+    const patch = (id: string, body: object) => call('PATCH', `/admin/users/${id}`, me.cookie, body);
+
+    // Son propre mot de passe : seulement par le changement, qui demande l'ancien
+    expect((await patch(me.id, { password: NEW_PASSWORD })).status).toBe(403);
+    expect((await patch(me.id, { password: NEW_PASSWORD, currentPassword: PASSWORD })).status).toBe(403);
+    // Créer un admin, en promouvoir un, ou reprendre celui d'un autre
+    expect((await call('POST', '/admin/users', me.cookie, admin)).status).toBe(400);
+    expect((await patch(florist.id, { role: 'ADMIN' })).status).toBe(400);
+    expect((await patch(boss.id, { password: NEW_PASSWORD })).status).toBe(400);
+    expect((await patch(boss.id, { password: NEW_PASSWORD, currentPassword: 'faux' })).status).toBe(400);
+    expect(await activeAdmins()).toBe(2);
+
+    expect((await patch(boss.id, { password: NEW_PASSWORD, currentPassword: PASSWORD })).status).toBe(200);
+    expect((await patch(florist.id, { role: 'ADMIN', currentPassword: PASSWORD })).status).toBe(200);
+    expect(await activeAdmins()).toBe(3);
+  });
+
+  it('compte ensemble les mots de passe faux, quel que soit l’écran', async () => {
+    const me = await account();
+    const wrong = () => call('PATCH', '/auth/change-password', me.cookie, { currentPassword: 'faux', newPassword: NEW_PASSWORD });
+    for (let attempt = 0; attempt < 5; attempt++) expect((await wrong()).status).toBe(400);
+
+    expect((await wrong()).status).toBe(429);
+    const created = await call('POST', '/admin/users', me.cookie, {
+      email: 'porte@boura.test', name: 'Porte', role: 'ADMIN', password: NEW_PASSWORD, currentPassword: PASSWORD,
+    });
+    expect(created.status).toBe(429);
+  });
+
+  const signIn = (email: string, password = PASSWORD) => fetch(`${base}/api/auth/login`, {
+    method: 'POST',
+    headers: { origin: ADMIN_URL, 'content-type': 'application/json' },
+    body: JSON.stringify({ email, password }),
+  });
+
+  it('ignore les majuscules d’une adresse, même sur un compte ancien', async () => {
+    const me = await account();
+    await db.query(`UPDATE users SET email = 'Ancien.Compte@boura.test' WHERE id = $1`, [me.id]);
+    expect((await signIn('ancien.compte@BOURA.test')).status).toBe(200);
+    expect((await signIn('inconnu@boura.test')).status).toBe(401);
+
+    const member = { name: 'Double', role: 'FLEURISTE', password: NEW_PASSWORD };
+    const taken = await call('POST', '/admin/users', me.cookie, { ...member, email: 'ANCIEN.compte@boura.test' });
+    expect(taken.status).toBe(409);
+    const created = await call('POST', '/admin/users', me.cookie, { ...member, email: 'Nouvelle@Boura.test' });
+    expect(created.body.email).toBe('nouvelle@boura.test');
+    // La même adresse écrite autrement ne ferme pas les sessions
+    expect((await call('PATCH', `/admin/users/${me.id}`, me.cookie, { email: 'ancien.compte@boura.test' })).status).toBe(200);
+    expect((await call('GET', '/auth/me', me.cookie)).status).toBe(200);
+  });
+
+  it('renomme un compte qui a un jumeau à la casse près, sans toucher son adresse', async () => {
+    const me = await account();
+    const old = await account('FLEURISTE');
+    const twin = await account('FLEURISTE');
+    await db.query(`UPDATE users SET email = 'Nour@boura.test' WHERE id = $1`, [old.id]);
+    await db.query(`UPDATE users SET email = 'nour@boura.test' WHERE id = $1`, [twin.id]);
+
+    const renamed = await call('PATCH', `/admin/users/${old.id}`, me.cookie, { email: 'Nour@boura.test', name: 'Nour' });
+    expect(renamed.status).toBe(200);
+    expect(renamed.body).toMatchObject({ name: 'Nour', email: 'Nour@boura.test' });
+    // Prendre l'adresse d'un autre reste refusé, quelle que soit la casse
+    expect((await call('PATCH', `/admin/users/${me.id}`, me.cookie, { email: 'NOUR@boura.test' })).status).toBe(409);
+  });
+
+  it('laisse se connecter un ancien mot de passe très long', async () => {
+    const me = await account();
+    const long = `Aa1!${'x'.repeat(300)}`;
+    await db.query(`UPDATE users SET email = 'long@boura.test', password_hash = $2 WHERE id = $1`, [me.id, await bcrypt.hash(long, 4)]);
+    expect((await signIn('long@boura.test', long)).status).toBe(200);
+  });
+
+  it('refuse un nouveau mot de passe que bcrypt tronquerait', async () => {
+    const me = await account();
+    const long = `Aa1!${'é'.repeat(35)}`; // 39 caractères, 74 octets
+    expect((await call('PATCH', '/auth/change-password', me.cookie, { currentPassword: PASSWORD, newPassword: long })).status).toBe(400);
+    expect((await call('POST', '/admin/users', me.cookie, { email: 'long@boura.test', name: 'Long', role: 'FLEURISTE', password: long })).status).toBe(400);
+  });
+
+  it('répond 400, pas 500, à un identifiant ou un paramètre illisible', async () => {
+    const me = await account();
+    for (const path of [
+      '/bouquets/abc', '/bouquets/abc/price', '/bouquets?categories[]=abc', '/bouquets?search=%00',
+      '/bouquets?page=99999999999999999999', '/admin/users/abc', '/admin/bouquets?status=zzz',
+    ]) {
+      expect([path, (await call('GET', path, me.cookie)).status]).toEqual([path, 400]);
+    }
+  });
+
   it('impose la règle des 12 caractères et le changement à la connexion suivante', async () => {
     const me = await account();
     const other = await account('FLEURISTE');
@@ -171,6 +272,31 @@ const NEW_PASSWORD = 'Autre-Motdepasse-2!';
       email: 'nouvelle@boura.test', name: 'Nouvelle', role: 'FLEURISTE', password: NEW_PASSWORD,
     });
     expect(created.body.mustChangePassword).toBe(true);
+  });
+
+  it('envoie ses accès au nouveau membre, à la création seulement et sans les enregistrer', async () => {
+    const me = await account();
+    const member = { email: 'acces@boura.test', name: 'Accès', role: 'COURIER', password: NEW_PASSWORD };
+    const created = await call('POST', '/admin/users', me.cookie, member);
+    expect(created.status).toBe(201);
+    expect(sendNewMember).toHaveBeenCalledTimes(1);
+    expect(sendNewMember).toHaveBeenCalledWith(expect.objectContaining({ id: created.body.id, email: member.email }), NEW_PASSWORD);
+    expect(JSON.stringify(created.body)).not.toContain(NEW_PASSWORD);
+    expect(JSON.stringify(await db.query('SELECT * FROM jobs'))).not.toContain(member.email);
+
+    await call('PATCH', `/admin/users/${created.body.id}`, me.cookie, { password: 'Autre-mot-de-passe-1!' });
+    await call('POST', '/admin/users', me.cookie, { ...member, email: 'ferme@boura.test', isActive: false });
+    expect(sendNewMember).toHaveBeenCalledTimes(1);
+  });
+
+  it('garde le compte quand l’e-mail d’accès échoue', async () => {
+    const me = await account();
+    sendNewMember.mockRejectedValueOnce(new Error('Resend coupé'));
+    const created = await call('POST', '/admin/users', me.cookie, {
+      email: 'garde@boura.test', name: 'Gardée', role: 'ADMIN', password: NEW_PASSWORD, currentPassword: PASSWORD,
+    });
+    expect(created.status).toBe(201);
+    expect(await db.query('SELECT 1 FROM users WHERE id = $1', [created.body.id])).toHaveLength(1);
   });
 
   it('refuse un second créneau actif aux mêmes jour et heures, même demandé deux fois à la fois', async () => {

@@ -124,3 +124,10 @@ export class AvailabilityDto {
 export class PriceDto {
   price!: number;
 }
+
+export class CatalogQualityDto {
+  photo!: number;
+  description!: number;
+  outOfStock!: number;
+  onRequest!: number;
+}

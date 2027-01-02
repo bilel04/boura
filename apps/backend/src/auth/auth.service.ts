@@ -2,12 +2,18 @@ import { BadRequestException, Injectable, Logger, UnauthorizedException } from '
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import * as bcrypt from 'bcryptjs';
+import { randomUUID } from 'node:crypto';
+import { findByEmail } from '../users/find-by-email';
+import { maskEmail } from '../common/mask-email';
 import { User, accessOpen } from '../users/entities/user.entity';
 import { LoginDto } from './dto/login.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { AuthResponseDto } from './dto/auth-response.dto';
 import { SessionsService, type VerifiedAccount } from './sessions.service';
+import { ReauthService } from './reauth.service';
 
+/** Empreinte d'un mot de passe que personne ne connaît, au même coût que les vraies. */
+const ABSENT_HASH = bcrypt.hashSync(randomUUID(), 10);
 
 @Injectable()
 export class AuthService {
@@ -17,6 +23,7 @@ export class AuthService {
     @InjectRepository(User)
     private readonly usersRepository: Repository<User>,
     private readonly sessions: SessionsService,
+    private readonly reauth: ReauthService,
   ) {}
 
   async closeSession(sessionId: string): Promise<void> {
@@ -27,24 +34,24 @@ export class AuthService {
   async login(loginDto: LoginDto): Promise<AuthResponseDto & { token: string }> {
     const { email, password } = loginDto;
 
-    const user = await this.usersRepository.findOne({ where: { email } });
+    const user = await findByEmail(this.usersRepository, email);
 
-    const isPasswordValid =
-      user !== null && (await bcrypt.compare(password, user.passwordHash));
+    // Comparé même sans compte : la durée de la réponse ne dit pas qui existe
+    const matches = await bcrypt.compare(password, user?.passwordHash ?? ABSENT_HASH);
 
-    if (!isPasswordValid) {
-      this.logger.warn(`Tentative de connexion échouée: ${email}`);
+    if (!user || !matches) {
+      this.logger.warn(`Tentative de connexion échouée: ${maskEmail(email)}`);
       throw new UnauthorizedException('Identifiants invalides');
     }
 
     if (!accessOpen(user)) {
-      this.logger.warn(`Compte désactivé - tentative de connexion: ${email}`);
+      this.logger.warn(`Compte désactivé - tentative de connexion: ${maskEmail(email)}`);
       throw new UnauthorizedException('Compte désactivé');
     }
 
     const token = await this.openSession(user);
     await this.usersRepository.update(user.id, { lastLoginAt: new Date() });
-    this.logger.log(`Connexion réussie: ${email} (${user.role})`);
+    this.logger.log(`Connexion réussie: ${maskEmail(email)} (${user.role})`);
 
     return {
       token,
@@ -64,7 +71,7 @@ export class AuthService {
 
     if (!user) throw new UnauthorizedException('Utilisateur introuvable');
 
-    const isValid = await bcrypt.compare(dto.currentPassword, user.passwordHash);
+    const isValid = await this.reauth.matches(userId, dto.currentPassword, user.passwordHash);
     if (!isValid) throw new BadRequestException('Mot de passe actuel incorrect');
     if (dto.newPassword === dto.currentPassword) {
       throw new BadRequestException('Le nouveau mot de passe doit être différent de l’actuel');
@@ -80,7 +87,7 @@ export class AuthService {
       );
       if (!affected) throw new BadRequestException('Mot de passe actuel incorrect');
     });
-    this.logger.log(`Mot de passe changé: ${user.email}`);
+    this.logger.log(`Mot de passe changé: ${maskEmail(user.email)}`);
     return this.openSession({ id: userId, email: user.email, passwordHash });
   }
 

@@ -1,10 +1,15 @@
 import { Shop } from '../../common/shop';
 import { ApiProperty } from '@nestjs/swagger';
-import { IsEnum, IsIn, IsNumber, IsOptional, IsString, Min } from 'class-validator';
+import { IsEnum, IsIn, IsNumber, IsOptional, IsString, IsUUID, Min } from 'class-validator';
 import { PaymentMethod } from 'src/orders/entities/order-payment.entity';
 import { PaymentStatus } from 'src/orders/enums/payment-status.enum';
 
 export class CreateOrderPaymentDto {
+  /** À reprendre tel quel si la saisie est renvoyée. Facultatif le temps que l'admin le transmette partout. */
+  @IsOptional()
+  @IsUUID()
+  requestId?: string;
+
   /** La caisse ; celle de la commande à défaut. */
   @IsOptional()
   @IsEnum(Shop)
@@ -34,6 +39,11 @@ export class CreateOrderPaymentDto {
 }
 
 export class CreateDepositDto {
+  /** À reprendre tel quel si la saisie est renvoyée. Facultatif le temps que l'admin le transmette partout. */
+  @IsOptional()
+  @IsUUID()
+  requestId?: string;
+
   /** La caisse ; celle de la commande à défaut. */
   @IsOptional()
   @IsEnum(Shop)

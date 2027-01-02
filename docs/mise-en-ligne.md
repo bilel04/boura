@@ -9,7 +9,7 @@ La commande en ligne reste fermée. Rien ici n'a encore été essayé chez les h
 | Où | À faire |
 |---|---|
 | Supabase | Base de production et stockage des photos. Le plan Free n'a **aucune sauvegarde** : voir [sauvegarde et restauration](security/backup-restore.md). |
-| Resend | Vérifier le domaine d'envoi (SPF, DKIM). |
+| Resend | Vérifier le domaine d'envoi (SPF, DKIM). Le forfait gratuit s'arrête à 100 e-mails par jour et 3 000 par mois : passer à Pro vers 15 commandes par jour, ou avant une fête. Avec EM4, publier aussi le template `boura-nouveau-membre`. |
 | Railway | Service de l'API, réglé comme dans le [runbook](security/deployment-runbook.md#3-api-sur-railway). |
 | Netlify | Deux sites sur le même dépôt (ci-dessous). |
 
@@ -114,11 +114,12 @@ node scripts/recette.mjs https://api.boura.tn/api https://boura.tn https://admin
 - [ ] Migrations jouées en production, `1761800000000-CancelReason` comprise, après une sauvegarde.
 - [ ] Restauration d'une sauvegarde essayée ([backup-restore.md](security/backup-restore.md)).
 - [ ] Créneaux, capacités, zones et tarifs réels saisis pour Midoun.
-- [ ] Houmt Souk : adresse, téléphone, horaires, zones et créneaux, ou boutique laissée décochée.
+- [ ] Houmt Souk : adresse, téléphone, horaires, date et heures d'ouverture, zones et créneaux, ou boutique laissée décochée.
 - [ ] Bénéficiaire et RIB saisis, ou laissés vides : virement et mandat ne sont alors pas proposés.
 - [ ] Accord écrit de Western Union et MoneyGram (DC6). Sans lui, laisser décochée la case « Proposer le mandat » (Réglages) : le virement reste proposé.
 - [ ] CGV et politique de confidentialité relues par un juriste ; mentions « à compléter » de l'article 1 remplies.
 - [ ] Un e-mail de chaque sorte reçu depuis Resend.
+- [ ] Nouveaux e-mails ([spec-emails.md](spec-emails.md)) : site client déployé **avant** l'API, sinon les images manquent ; IBAN saisi ou laissé vide ; compte d'essai créé pour vérifier l'e-mail d'accès.
 - [ ] Carte 8,5 × 5,5 cm et fiche d'atelier imprimées sur la vraie imprimante, écran essayé sur la vraie tablette.
 
 ### Recette en production, avec de vraies personnes
@@ -142,6 +143,19 @@ Garder cette période courte : les autres adresses répondent avec `noindex`, et
 
 Tant qu'elle est active, `scripts/recette.mjs` signale des échecs sur les fiches bouquet : c'est attendu.
 
+### Ouvrir la vitrine avant la commande (Boura Houmt Souk)
+
+Détails et critères dans [spec-ouverture-houmt-souk.md](spec-ouverture-houmt-souk.md), OH5-2.
+
+1. Sauvegarder la base. Aucune migration pour cette livraison.
+2. Déployer l'API, puis l'admin, dans la foulée : entre les deux, l'ancien écran des Réglages peut refuser d'enregistrer la carte « Boutique ».
+3. Admin, Réglages : saisir l'adresse, le téléphone, les horaires, la date et les heures d'ouverture de Houmt Souk, cocher « Proposer cette boutique sur le site », enregistrer.
+4. Netlify, site client : retirer `COMING_SOON_ENABLED`, garder `NEXT_PUBLIC_ORDERING_ENABLED=false`, puis **recompiler**. Sur l'API, vérifier `ORDERING_ENABLED=false`.
+5. Dérouler la liste « Interrupteur fermé » de [spec-mode-vitrine.md](spec-mode-vitrine.md) § 10, et vérifier la barre sur l'accueil et la page `/houmt-souk` sur un vrai téléphone.
+6. Publier le lien sur Instagram et Facebook **après** ces contrôles.
+
+Ne pas ouvrir la commande en ligne avant l'ouverture de la boutique : le retrait à Houmt Souk serait proposé aussitôt.
+
 ### Bascule
 
 1. Sauvegarder la base.
@@ -158,7 +172,7 @@ Remettre les deux variables à `false` et recompiler le site. Le panier et le pa
 ## 5. Surveillance et retour arrière
 
 - Surveiller `https://<api>/api/health` avec une alerte par e-mail.
-- Le service Railway ne doit pas se mettre en veille (*Serverless* désactivé) : les e-mails partent d'une file traitée par l'API, qui s'arrêterait avec elle.
+- Le service Railway ne doit pas se mettre en veille (*Serverless* désactivé) : les e-mails partent d'une file traitée par l'API, qui s'arrêterait avec elle. Raisons et seuils pour en changer : [spec-emails.md](spec-emails.md) § 4.
 - Les e-mails abandonnés après plusieurs essais apparaissent dans l'admin, sous Réglages, avec « Relancer ».
 - Retour arrière : redéployer la version précédente depuis l'hébergeur.
 - Une session dure 24 h sans activité, 30 jours au plus. Pour déconnecter tout le monde : `DELETE FROM sessions;`.

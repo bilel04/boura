@@ -3,12 +3,17 @@ import { randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
-import { shopDay } from '../common/shop-day';
-import { Notification, NotificationType } from '../notifications/entities/notification.entity';
-import { PaymentMethod } from '../orders/entities/order-payment.entity';
-import { DeliveryType, Order, OrderStatus, PaymentChoice } from '../orders/entities/order.entity';
-import { PaymentStatus } from '../orders/enums/payment-status.enum';
+import * as bcrypt from 'bcryptjs';
+import { User } from '../users/entities/user.entity';
 import { ProductType } from '../orders/entities/order-item.entity';
+import { OrderPayment, PaymentMethod } from '../orders/entities/order-payment.entity';
+import { PaymentDetailsChange } from './entities/payment-details-change.entity';
+import { PaymentDetailsService } from './payment-details.service';
+import { shopDay } from '../common/shop-day';
+import { Shop } from '../common/shop';
+import { Notification, NotificationType } from '../notifications/entities/notification.entity';
+import { DeliveryType, Order, OrderSource, OrderStatus, PaymentChoice } from '../orders/entities/order.entity';
+import { PaymentStatus } from '../orders/enums/payment-status.enum';
 import { Product } from '../products/entities/product.entity';
 import { DeliverySlot } from '../slots/entities/delivery-slot.entity';
 import { addDays, weekdayOf } from '../slots/slot-rules';
@@ -153,8 +158,10 @@ postgres('Paiement d’avance sur PostgreSQL', () => {
     expect(created.status).toBe(OrderStatus.AWAITING_PAYMENT);
     expect(created.paymentDueAt!.getTime()).toBeGreaterThan(Date.now() + 47 * HOUR);
     await runDue();
-    expect(sent.map((mail) => mail.method)).toEqual(['sendPaymentRequest']);
-    expect(sent[0].args[0]).toMatchObject({ kind: 'INSTRUCTIONS', amountDue: 10, choice: 'SHOP' });
+    expect(sent.map((mail) => mail.method)).toEqual(['sendOrderReceived']);
+    expect(sent[0].args[0]).toMatchObject({
+      amounts: { due: 10 }, payment: { method: 'SHOP', shop: 'Boura Midoun', dueAt: created.paymentDueAt },
+    });
 
     await order(PaymentChoice.SHOP);
     await expect(order(PaymentChoice.CASH)).rejects.toThrow('complet');
@@ -177,6 +184,86 @@ postgres('Paiement d’avance sur PostgreSQL', () => {
     await runDue();
     expect((await reload(created.id)).status).toBe(OrderStatus.CANCELLED);
     await expect(order(PaymentChoice.CASH)).resolves.toBeDefined();
+  });
+
+  it('n’écrit qu’un encaissement quand la même saisie est renvoyée, même en même temps', async () => {
+    const created = await order(PaymentChoice.BANK_TRANSFER);
+    const entered = {
+      requestId: randomUUID(), amount: 4, paymentMethod: PaymentMethod.VIREMENT, paymentStatus: PaymentStatus.PARTIAL,
+    };
+    const [first, second] = await Promise.all([
+      payments.recordPayment(created.id, entered, adminId), payments.recordPayment(created.id, entered, adminId),
+    ]);
+    expect(second.id).toBe(first.id);
+    expect(await db.manager.countBy(OrderPayment, { orderId: created.id })).toBe(1);
+    expect((await reload(created.id)).paidAmount).toBe(4);
+    await expect(payments.recordPayment(created.id, { ...entered, amount: 5 }, adminId)).rejects.toThrow('déjà servi');
+
+    // La saisie qui solde se renvoie aussi, après la confirmation
+    const last = { ...entered, requestId: randomUUID(), amount: 6, paymentStatus: PaymentStatus.PAID };
+    const settled = await payments.recordPayment(created.id, last, adminId);
+    expect((await payments.recordPayment(created.id, last, adminId)).id).toBe(settled.id);
+  });
+
+  it('plafonne l’acompte dès que le prix est connu, et signale sinon le trop-perçu à la confirmation', async () => {
+    const draft = () => entry.createDraft({
+      customerName: 'Ali', customerPhone: '+21620000000', deliveryType: DeliveryType.MAGASIN, deliveryDate: date,
+      orderSource: OrderSource.MAGASIN,
+    }, adminId);
+    const line = {
+      productType: ProductType.CUSTOM, bouquetName: 'Composition', quantity: 1, unitPrice: 60,
+      customComposition: [{ productId: product.id, productName: 'Rose', quantity: 1, unitPrice: 60 }],
+    };
+
+    // Prix annoncé à la saisie : le total le porte, même sans article enregistré
+    const priced = await draft();
+    await db.manager.update(Order, priced.id, { totalAmount: 60, finalAmount: 60 });
+    await expect(payments.recordDeposit(priced.id, { amount: 5000 }, adminId)).rejects.toThrow('60.00 TND');
+
+    // Sans prix : rien à comparer à la saisie, la confirmation rattrape l'écart
+    const open = await draft();
+    await payments.recordDeposit(open.id, { amount: 500 }, adminId);
+    await entry.confirmDraftWithItems(open.id, {
+      items: [line], paymentAmount: 0, paymentStatus: PaymentStatus.PAID, paymentMethod: PaymentMethod.CASH,
+    }, adminId);
+    expect(await reload(open.id)).toMatchObject({
+      status: OrderStatus.CONFIRMED, finalAmount: 60, paidAmount: 500, refundPending: true,
+    });
+  });
+
+  it('refuse de rejouer une saisie sur une autre caisse', async () => {
+    const created = await order(PaymentChoice.BANK_TRANSFER);
+    const entered = {
+      requestId: randomUUID(), shop: Shop.MIDOUN, amount: 4,
+      paymentMethod: PaymentMethod.VIREMENT, paymentStatus: PaymentStatus.PARTIAL,
+    };
+    await payments.recordPayment(created.id, entered, adminId);
+    await expect(payments.recordPayment(created.id, { ...entered, shop: Shop.HOUMT_SOUK }, adminId))
+      .rejects.toThrow('caisse de Midoun');
+  });
+
+  it('ne change le compte qu’avec le mot de passe, le note et prévient la boutique', async () => {
+    const details = app.get(PaymentDetailsService);
+    await db.manager.save(User, {
+      id: adminId, email: 'gerant@boura.test', name: 'Gérant', passwordHash: await bcrypt.hash('Motdepasse-1!', 4),
+    });
+    await expect(details.update({ rib: '00 222' }, adminId)).rejects.toThrow('mot de passe');
+    await expect(details.update({ rib: '00 222', currentPassword: 'faux' }, adminId)).rejects.toThrow('incorrect');
+    expect((await details.get()).rib).toBe('00 111');
+    // Rien ne change : rien n'est demandé
+    await expect(details.update({ rib: '00 111', mandate: true }, adminId)).resolves.toBeDefined();
+    expect(await db.manager.count(PaymentDetailsChange)).toBe(0);
+
+    await details.update({ rib: '00 222', currentPassword: 'Motdepasse-1!' }, adminId);
+    expect((await details.get()).rib).toBe('00 222');
+    expect(await db.manager.find(PaymentDetailsChange)).toEqual([
+      expect.objectContaining({ changedBy: adminId, previous: { rib: '00 111' }, next: { rib: '00 222' } }),
+    ]);
+    await runDue();
+    expect(sent.map((mail) => mail.method)).toEqual(['sendPaymentDetailsChanged']);
+    expect(sent[0].args[0]).toMatchObject({
+      author: 'Gérant <gerant@boura.test>', changes: [{ label: 'RIB', previous: '00 111', next: '00 222' }],
+    });
   });
 
   it('n’annule jamais seul un paiement déclaré : l’équipe est alertée', async () => {
@@ -244,6 +331,19 @@ postgres('Paiement d’avance sur PostgreSQL', () => {
     await db.query(`DELETE FROM settings WHERE key = 'payment.rib'`);
     await expect(order(PaymentChoice.BANK_TRANSFER)).rejects.toThrow('virement');
     await db.query(`INSERT INTO settings (key, value) VALUES ('payment.rib', '00 111')`);
+  });
+
+  it('donne l’IBAN avec le virement, et le retire quand il est vide', async () => {
+    const created = await order(PaymentChoice.BANK_TRANSFER);
+    const info = () => transfers.paymentInfo(created.orderNumber, created.verificationToken);
+    await db.query(`INSERT INTO settings (key, value) VALUES ('payment.iban', 'TN59 0000')`);
+    await runDue();
+    expect(await info()).toMatchObject({ rib: '00 111', iban: 'TN59 0000' });
+    expect(sent[0].args[0]).toMatchObject({ payment: { method: 'BANK_TRANSFER', rib: '00 111', iban: 'TN59 0000' } });
+
+    await db.query(`DELETE FROM settings WHERE key = 'payment.iban'`);
+    expect(await info()).toMatchObject({ rib: '00 111' });
+    expect(await info()).not.toHaveProperty('iban');
   });
 
   it('ne laisse sortir la référence ni dans le suivi, ni dans les e-mails, alertes ou travaux', async () => {

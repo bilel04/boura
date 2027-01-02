@@ -3,7 +3,6 @@
  * `settings` sous la clé `shop.<champ>` ; sans ligne, la valeur par défaut vaut.
  */
 export const SHOP_INFO_DEFAULTS = {
-  openingAnnouncement: 'Boura 2 ouvre fin décembre.',
   phone: '+216 27 273 760',
   email: 'contact@boura.tn',
   address: 'Midoun Center, Midoun\nDjerba, Tunisie',
@@ -15,10 +14,16 @@ export const SHOP_INFO_DEFAULTS = {
   houmtSoukAddress: '',
   houmtSoukPhone: '',
   houmtSoukHours: '',
+  // Jour de l'ouverture et heures de ce jour-là, à l'heure de Tunis
+  houmtSoukOpeningDate: '2027-01-10',
+  houmtSoukOpeningStart: '11:00',
+  houmtSoukOpeningEnd: '17:00',
 } as const;
 
 export type ShopInfoKey = keyof typeof SHOP_INFO_DEFAULTS;
 export type ShopInfo = Record<ShopInfoKey, string>;
+export type ShopInfoSource = 'database' | 'default';
+export type AdminShopInfo = ShopInfo & { sources: Record<ShopInfoKey, ShopInfoSource>; defaults: ShopInfo };
 
 export const SHOP_INFO_KEYS = Object.keys(SHOP_INFO_DEFAULTS) as ShopInfoKey[];
 

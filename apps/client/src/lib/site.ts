@@ -5,7 +5,6 @@ import type { Schemas } from "@boura/api-types";
  * de départ avant la réponse et de repli si l'API est indisponible.
  */
 export const SITE = {
-  openingAnnouncement: "Boura 2 ouvre fin décembre.",
   email: "contact@boura.tn",
   phone: "+216 27 273 760",
   address: "Midoun Center, Midoun\nDjerba, Tunisie",
@@ -16,8 +15,8 @@ export const SITE = {
 
 type ShopInfoDto = Schemas["ShopInfoDto"];
 
-/** Coordonnées réglées dans l'admin ; les valeurs de repli n'ont ni annonce ni seconde boutique. */
-type Optional = "openingAnnouncement" | "houmtSoukActive" | "houmtSoukAddress" | "houmtSoukPhone" | "houmtSoukHours";
+/** Coordonnées réglées dans l'admin ; les valeurs de repli n'ont ni seconde boutique ni date d'ouverture. */
+type Optional = "houmtSoukActive" | "houmtSoukAddress" | "houmtSoukPhone" | "houmtSoukHours" | "houmtSoukOpeningDate" | "houmtSoukOpeningStart" | "houmtSoukOpeningEnd";
 export type ShopInfo = Omit<ShopInfoDto, Optional> & Partial<Pick<ShopInfoDto, Optional>>;
 
 /** `+216 27 273 760` → `tel:+21627273760`. */
@@ -33,8 +32,9 @@ export function whatsappHref(message: string, phone: string = SITE.phone) {
   return `https://wa.me/${phoneDigits(phone)}?text=${encodeURIComponent(message)}`;
 }
 
-export function contactHref(bouquetName?: string) {
-  return bouquetName
-    ? `/contact?bouquet=${encodeURIComponent(bouquetName)}`
+/** La page contact, avec le bouquet choisi (son slug). */
+export function contactHref(bouquetSlug?: string) {
+  return bouquetSlug
+    ? `/contact?bouquet=${encodeURIComponent(bouquetSlug)}`
     : "/contact";
 }

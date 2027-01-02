@@ -24,7 +24,7 @@ export function UpdateStockDrawer({
   item: InventoryItem;
   mode: "update" | "restock";
   onClose: () => void;
-  triggerRef?: RefObject<HTMLButtonElement | null>;
+  triggerRef?: RefObject<HTMLElement | null>;
 }) {
   const restock = mode === "restock";
   const [quantity, setQuantity] = useState(

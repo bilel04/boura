@@ -1,4 +1,4 @@
-import {
+import { Check,
   Entity,
   PrimaryGeneratedColumn,
   Column,
@@ -31,6 +31,7 @@ export enum BouquetStatus {
 }
 
 @Entity('bouquets')
+@Check('CHK_bouquets_positive', '"price" >= 0 AND "compare_at_price" >= 0')
 export class Bouquet {
   @PrimaryGeneratedColumn('uuid')
   id!: string;

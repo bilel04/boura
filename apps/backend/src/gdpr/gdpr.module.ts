@@ -6,9 +6,10 @@ import { JobsModule } from '../jobs/jobs.module';
 import { Order } from '../orders/entities/order.entity';
 import { GdprController } from './gdpr.controller';
 import { GdprService } from './gdpr.service';
+import { ShopInfoModule } from '../shop-info/shop-info.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Order]), JwtModule.register({}), EmailsModule, JobsModule],
+  imports: [TypeOrmModule.forFeature([Order]), JwtModule.register({}), EmailsModule, JobsModule, ShopInfoModule],
   controllers: [GdprController],
   providers: [GdprService],
 })

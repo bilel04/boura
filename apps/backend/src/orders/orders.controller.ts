@@ -18,6 +18,8 @@ import { OrderEntryService } from './order-entry.service';
 import { OrderLifecycleService } from './order-lifecycle.service';
 import { OrderQueriesService } from './order-queries.service';
 import { CreateOrderDto } from './dto/create-order.dto';
+import { OrderCheckDto, VerifyOrderDto } from './dto/verify-order.dto';
+import { LookupOrderDto, OrderLookupDto } from './dto/lookup-order.dto';
 import { RescheduleOrderDto } from './dto/reschedule-order.dto';
 import { UpdateStatusDto } from './dto/update-status.dto';
 import { WorkshopNoteDto } from './dto/workshop.dto';
@@ -103,28 +105,25 @@ export class OrdersPublicController {
     return order;
   }
 
-  /**
-   * ALTERNATIVE: Vérifier avec email
-   */
   @Public()
-  @Get('verify')
+  @Post('lookup')
+  @HttpCode(HttpStatus.OK)
   @RateLimit('order')
-  @ApiOperation({ summary: 'Vérifier commande avec email' })
-  @ApiQuery({ name: 'orderNumber', example: 'BOU-20260404-768' })
-  @ApiQuery({ name: 'email', example: 'client@example.com' })
-  @ApiOkResponse({ type: PublicOrderDto })
-  async verifyOrder(
-    @Query('orderNumber') orderNumber: string,
-    @Query('email') email: string,
-  ) {
-    if (!orderNumber || !email) {
-      throw new ForbiddenException('Numéro de commande et email requis');
-    }
+  @ApiOperation({ summary: 'Commande déjà reçue pour un envoi, sans en créer' })
+  @ApiOkResponse({ type: OrderLookupDto })
+  lookup(@Body() { clientRequestId, email }: LookupOrderDto): Promise<OrderLookupDto> {
+    return this.orderQueries.findSubmitted(clientRequestId, email);
+  }
 
-    const order = await this.orderQueries.findByOrderNumberAndEmail(
-      orderNumber,
-      email,
-    );
+  // En POST : l'adresse e-mail ne reste pas dans l'URL ni dans les journaux
+  @Public()
+  @Post('verify')
+  @HttpCode(HttpStatus.OK)
+  @RateLimit('order')
+  @ApiOperation({ summary: 'Statut et date d’une commande, par numéro et email' })
+  @ApiOkResponse({ type: OrderCheckDto })
+  async verifyOrder(@Body() { orderNumber, email }: VerifyOrderDto): Promise<OrderCheckDto> {
+    const order = await this.orderQueries.checkByNumberAndEmail(orderNumber, email);
 
     if (!order) {
       throw new NotFoundException('Commande introuvable avec ces informations');

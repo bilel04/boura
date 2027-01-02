@@ -4,9 +4,10 @@ import { SettingsService } from '../settings/settings.service';
 import { DeliverySlot } from '../slots/entities/delivery-slot.entity';
 import { paymentDueAt } from './payment-due';
 import { ApiOkResponse } from '@nestjs/swagger';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Public } from '../auth/decorators/public.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
-import { Role } from '../users/entities/user.entity';
+import { Role, User } from '../users/entities/user.entity';
 import { PaymentDetailsDto, PaymentOptionsDto, PaymentOptionsQueryDto, UpdatePaymentDetailsDto } from './dto/payment-details.dto';
 import { PaymentDetailsService } from './payment-details.service';
 
@@ -51,7 +52,7 @@ export class PaymentDetailsController {
 
   @Patch()
   @ApiOkResponse({ type: PaymentDetailsDto })
-  update(@Body() dto: UpdatePaymentDetailsDto): Promise<PaymentDetailsDto> {
-    return this.details.update(dto);
+  update(@Body() dto: UpdatePaymentDetailsDto, @CurrentUser() user: User): Promise<PaymentDetailsDto> {
+    return this.details.update(dto, user.id);
   }
 }

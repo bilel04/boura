@@ -1,4 +1,4 @@
-import { Index,
+import { Check, Index,
   Entity,
   PrimaryGeneratedColumn,
   Column,
@@ -15,6 +15,7 @@ export enum ProductType {
 }
 
 @Entity('order_items')
+@Check('CHK_order_items_positive', '"unit_price" >= 0 AND "subtotal" >= 0 AND "quantity" > 0')
 @Index('IDX_order_items_order_id', ['orderId'])
 @Index('IDX_order_items_bouquet_id', ['bouquetId'])
 export class OrderItem {

@@ -1,5 +1,6 @@
 "use client";
 
+import { useSettingsNavigation } from "@/components/shared/Settings/SettingsNavigation";
 import { SHOP_LABELS } from "@/components/shared/ShopSelect";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -9,6 +10,7 @@ import { slotsService } from "@/services/slots";
 import type { ClosedDay, Shop } from "@/types";
 import { X } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState, type FormEvent, type ReactNode, type RefObject } from "react";
 import { toast } from "sonner";
 import { failed } from "./failed";
@@ -127,6 +129,8 @@ export function CloseDayDialog({ date, shop, triggerRef, onClose }: {
 export function ClosedDayPanel({ date, shop }: { readonly date: string; readonly shop: Shop }) {
   const [both, setBoth] = useState(false);
   const orders = useDayOrders(date, shop);
+  const router = useRouter();
+  const confirmLeave = useSettingsNavigation();
   const reopen = useCatalogMutation(slotsService.reopenDay, { onError: failed });
   const count = orders.data?.length;
 
@@ -155,7 +159,9 @@ export function ClosedDayPanel({ date, shop }: { readonly date: string; readonly
               </Button>
               {/* Le volet « Déplacer » est dans la fiche */}
               <Button asChild variant="outline" className="min-h-11 rounded-full">
-                <Link href={`/orders/${order.id}`} aria-label={`Déplacer · ${order.customerName}`}>Déplacer</Link>
+                <Link href={`/orders/${order.id}`} aria-label={`Déplacer · ${order.customerName}`} onNavigate={(event) => {
+                  if (confirmLeave?.(() => router.push(`/orders/${order.id}`))) event.preventDefault();
+                }}>Déplacer</Link>
               </Button>
             </>
           )}

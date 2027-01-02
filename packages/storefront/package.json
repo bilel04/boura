@@ -1,0 +1,37 @@
+{
+  "name": "@boura/storefront",
+  "version": "0.9.0",
+  "private": true,
+  "description": "Ce que le site montre d'un bouquet, partagé avec l'aperçu de l'admin : ni requête, ni réglage lu ici",
+  "exports": {
+    "./availability": "./src/availability.ts",
+    "./availability-note": "./src/availability-note.tsx",
+    "./bouquet": "./src/bouquet.ts",
+    "./bouquet-contact": "./src/bouquet-contact.tsx",
+    "./bouquet-view": "./src/bouquet-view.tsx",
+    "./button": "./src/button.tsx",
+    "./cn": "./src/cn.ts",
+    "./contact-actions": "./src/contact-actions.tsx",
+    "./container": "./src/container.tsx",
+    "./format": "./src/format.ts",
+    "./product-card": "./src/product-card.tsx",
+    "./promotion": "./src/promotion.tsx",
+    "./sticky-contact-bar": "./src/sticky-contact-bar.tsx",
+    "./use-out-of-view": "./src/use-out-of-view.ts",
+    "./use-price-cleared": "./src/use-price-cleared.ts"
+  },
+  "dependencies": {
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "lucide-react": "^0.577.0",
+    "radix-ui": "^1.4.3",
+    "tailwind-merge": "^3.5.0"
+  },
+  "peerDependencies": {
+    "react": "19.2.4"
+  },
+  "devDependencies": {
+    "@types/react": "^19",
+    "react": "19.2.4"
+  }
+}

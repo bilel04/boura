@@ -52,6 +52,12 @@ export const BOUQUETS: Bouquet[] = [
   bouquet(4, "Eclat Royal", 120, false, "c2"),
 ];
 
+// Une liste de vingt bouquets, derrière la recherche « beaucoup » : elle dépasse
+// un lot sans rien changer aux autres tests.
+export const MANY: Bouquet[] = Array.from({ length: 20 }, (_, i) =>
+  bouquet(100 + i, `Gerbe ${String.fromCharCode(65 + i)}`, 61 + i, false, "c1"),
+);
+
 // The count and starting price come from BOUQUETS, as the backend derives them.
 function category(n: number, name: string, slug: string): CategoryListItem {
   const prices = BOUQUETS.filter((b) => b.categoryId === `c${n}`).map((b) => b.effectivePrice!);
@@ -194,6 +200,8 @@ export interface MockApi {
   shopInfo: Record<string, string>;
   /** A test sets it to refuse the next order with a 409 carrying this code. */
   refuseNextOrder?: string;
+  /** What POST /orders/lookup answers; no order by default. */
+  lookup?: Order;
 }
 
 export const SHOP_INFO: Record<string, string> = {
@@ -204,6 +212,9 @@ export const SHOP_INFO: Record<string, string> = {
   instagram: "https://www.instagram.com/boura_by_cha",
   facebook: "https://www.facebook.com/EntretienJardinVentePlanteDecor",
 };
+
+// La fiche « panne-passagere » échoue à la première lecture, puis répond
+let briefOutages = 0;
 
 /**
  * Ce que l'API répond aux lectures. `undefined` : la simulation ne connaît pas
@@ -221,22 +232,31 @@ export function readApi(url: URL, shopInfo = SHOP_INFO): { status: number; body:
     const deliverableOnly = query.get("deliverableToday") === "true";
     const colors = query.getAll("colors[]");
     const categories = query.getAll("categories[]");
-    const data = BOUQUETS.filter(
+    // `?page=2` sans aucun filtre n'existe qu'au-delà d'un lot
+    const beyond = Number(query.get("page")) > 1 && !deliverableOnly && !query.get("search") && !colors.length && !categories.length;
+    const source = query.get("search") === "beaucoup" ? MANY : beyond ? [...BOUQUETS, ...MANY] : BOUQUETS;
+    const data = source.filter(
       (b) =>
         (!deliverableOnly || b.deliverableToday) &&
-        (colors.length === 0 || hasColor(b, colors)) &&
+        (colors.length === 0 || MANY.includes(b) || hasColor(b, colors)) &&
         (categories.length === 0 || categories.includes(b.categoryId)),
     );
+    const page = Number(query.get("page") ?? 1);
+    const limit = Number(query.get("limit") ?? 10);
+    const totalPages = Math.ceil(data.length / limit);
     return ok({
-      data,
-      pagination: { page: 1, limit: data.length, total: data.length, totalPages: 1, hasMore: false },
+      data: data.slice((page - 1) * limit, page * limit),
+      pagination: { page, limit, total: data.length, totalPages, hasMore: page < totalPages },
     });
   }
   if (path.startsWith("/bouquets/slug/")) {
     const slug = path.split("/").pop();
     // Une panne de l'API, à distinguer d'un bouquet inconnu
     if (slug === "panne") return { status: 500, body: {} };
-    const found = BOUQUETS.find((b) => b.slug === slug);
+    if (slug === "panne-passagere") {
+      return briefOutages++ === 0 ? { status: 500, body: {} } : ok({ ...BOUQUETS[0], slug });
+    }
+    const found = [...BOUQUETS, ...MANY].find((b) => b.slug === slug);
     if (!found) return notFound;
     // The page of one bouquet also carries its category and colours; the list does not
     return ok({
@@ -295,7 +315,12 @@ export async function mockApi(page: Page): Promise<MockApi> {
       lastOrder = order(dto);
       return json(lastOrder, 201);
     }
-    if (key === `GET /orders/number/${ORDER_NUMBER}` || key === "GET /orders/verify") return json(lastOrder);
+    if (key === "POST /orders/lookup") return json({ order: api.lookup ?? null });
+    if (key === `GET /orders/number/${ORDER_NUMBER}`) return json(api.lookup ?? lastOrder);
+    if (key === "POST /orders/verify") {
+      const { orderNumber, status, deliveryDate } = lastOrder;
+      return json({ orderNumber, status, deliveryDate });
+    }
     if (key === `GET /orders/number/${ORDER_NUMBER}/payment`) {
       const transfer = api.transfers.length > 0;
       return json({
@@ -318,6 +343,11 @@ export async function mockApi(page: Page): Promise<MockApi> {
   for (const pattern of ["https://images.unsplash.com/**", "**/_next/image?**"]) {
     await page.route(pattern, (route) => route.fulfill({ path: "public/web-app-manifest-512x512.png" }));
   }
+
+  // Aucune mesure d’audience ne part des tests
+  await page.route(/googletagmanager\.com|google-analytics\.com/, (route) =>
+    route.fulfill({ contentType: "text/javascript", body: "" }),
+  );
 
   return api;
 }

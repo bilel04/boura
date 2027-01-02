@@ -26,6 +26,22 @@ describe('UpdateShopInfoDto — téléphone', () => {
   });
 });
 
+describe('UpdateShopInfoDto — ouverture de Houmt Souk', () => {
+  it('accepte une date et des heures', async () => {
+    expect(
+      await errorsOn({ houmtSoukOpeningDate: '2027-01-16', houmtSoukOpeningStart: '10:00', houmtSoukOpeningEnd: '20:00' }),
+    ).toEqual([]);
+  });
+
+  it.each(['2027-02-31', '10/01/2027', '2027-01-10T11:00:00Z'])('refuse la date %p', async (houmtSoukOpeningDate) => {
+    expect(await errorsOn({ houmtSoukOpeningDate })).toEqual(['houmtSoukOpeningDate']);
+  });
+
+  it.each(['24:00', '9:00', '11h'])('refuse l’heure %p', async (houmtSoukOpeningStart) => {
+    expect(await errorsOn({ houmtSoukOpeningStart })).toEqual(['houmtSoukOpeningStart']);
+  });
+});
+
 describe('UpdateShopInfoDto', () => {
   it('accepte les liens par défaut de la boutique', async () => {
     expect(

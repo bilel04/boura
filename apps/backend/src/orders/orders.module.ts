@@ -21,6 +21,7 @@ import { OrderConfirmationJob } from './order-confirmation.job';
 import { OrderMessageJob } from './order-message.job';
 import { PaymentExpiryJob, PaymentRequestJob } from './payment-jobs';
 import { SettingsModule } from '../settings/settings.module';
+import { ShopInfoModule } from '../shop-info/shop-info.module';
 import { OrderRetentionService } from './order-retention.service';
 import { TrackingTokenService } from './tracking-token.service';
 import { WorkshopController } from './workshop.controller';
@@ -38,6 +39,7 @@ import { WorkshopService } from './workshop.service';
     PaymentsModule,
     SlotsModule,
     SettingsModule,
+    ShopInfoModule,
   ],
   controllers: [OrdersPublicController, OrdersAdminController, WorkshopController],
   providers: [OrderEntryService, OrderLifecycleService, OrderQueriesService, OrderConfirmationJob, OrderMessageJob, PaymentRequestJob, PaymentExpiryJob, OrderRetentionService, TrackingTokenService, WorkshopService],

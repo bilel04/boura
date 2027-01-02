@@ -1,7 +1,8 @@
 import {
   IsEmail,
-  IsString,
+  IsByteLength, IsString,
   MinLength,
+  MaxLength,
   Matches,
   IsEnum,
   IsOptional,
@@ -17,11 +18,21 @@ export class CreateUserDto {
   email!: string;
 
   @IsString()
+  // bcrypt ignore tout ce qui dépasse 72 octets
+  @IsByteLength(0, 72, { message: 'Le mot de passe est trop long (72 caractères au plus, moins avec des accents)' })
   @MinLength(12, { message: 'Le mot de passe doit contenir au moins 12 caractères' })
   @Matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[\W_]).+$/, {
     message: 'Le mot de passe doit contenir au moins une majuscule, une minuscule, un chiffre et un caractère spécial',
   })
+  // Envoyé par e-mail : ces caractères s'y liraient « &amp; » ou « &lt; »
+  @Matches(/^[^&<>"]*$/, { message: 'Le mot de passe provisoire ne peut pas contenir & < > "' })
   password!: string;
+
+  /** Le mot de passe de l'admin connecté, exigé pour créer un autre admin. */
+  @IsString()
+  @MaxLength(1024)
+  @IsOptional()
+  currentPassword?: string;
 
   @IsString()
   @MinLength(2, { message: 'Le nom doit contenir au moins 2 caractères' })

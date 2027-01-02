@@ -30,6 +30,8 @@ export const useWorkshopDays = (from: string, shop?: Shop) =>
 export function useWorkshopMove() {
   const queryClient = useQueryClient();
   return useMutation({
+    // Un geste hors ligne échoue : il n'est jamais rejoué tout seul
+    networkMode: "always",
     mutationFn: ({ id, ...dto }: { id: string } & Schemas["WorkshopMoveDto"]) => workshopService.move(id, dto),
     // Confirmée par l’API, la carte rejoint sa colonne sans attendre la relecture
     onSuccess: async (_, { id, status }) => {

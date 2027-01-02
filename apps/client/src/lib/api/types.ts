@@ -58,6 +58,7 @@ export interface CheckoutFormData {
 export type OrderItem = Schemas["PublicOrderItemDto"];
 export type CreateOrderDTO = Schemas["CreateOrderDto"];
 export type Order = Schemas["PublicOrderDto"];
+export type OrderLookup = Schemas["OrderLookupDto"];
 
 // Valeurs utilisées à l'exécution. `satisfies` refuse la compilation si l'API en ajoute
 // ou en retire une.
@@ -78,6 +79,8 @@ export const OrderStatus = {
   CANCELLED: "CANCELLED",
 } as const satisfies { [K in Schemas["OrderStatus"]]: K };
 export type OrderStatus = Schemas["OrderStatus"];
+
+export type OrderCheck = Schemas["OrderCheckDto"];
 
 export const PaymentStatus = {
   PENDING: "PENDING",

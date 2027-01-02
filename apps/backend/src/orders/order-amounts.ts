@@ -6,7 +6,7 @@ interface Line {
   unitPrice: number;
 }
 
-const cents = (amount: number) => Math.round(amount * 100);
+export const cents = (amount: number) => Math.round(amount * 100);
 const itemsCents = (items: Line[]) =>
   items.reduce((sum, item) => sum + cents(item.quantity * item.unitPrice), 0);
 

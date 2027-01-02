@@ -1,6 +1,7 @@
 import type { OrderMessageKind } from '../jobs/job.types';
-import { Shop } from '../common/shop';
-import { paymentDeadline, paymentInstructions } from '../email/templates/payment-request.template';
+import { SHOP_NAMES } from '../common/shop';
+import { paymentDeadline } from '../email/templates/format';
+import { paymentInstructions } from '../email/templates/payment-request.template';
 import { DeliveryType, Order, OrderStatus, PaymentChoice } from './entities/order.entity';
 
 // Ce que la boutique dit à l'acheteur, à un seul endroit : l'e-mail et le message
@@ -20,12 +21,10 @@ export const MESSAGE_TITLES: Record<MessageKind, string> = {
   MOVED: 'Nouveau créneau',
 };
 
-const SHOP_NAMES: Record<Shop, string> = { [Shop.MIDOUN]: 'Midoun', [Shop.HOUMT_SOUK]: 'Houmt Souk' };
-
 export interface MessageFacts {
   order: Order;
   /** Nécessaire quand le paiement est attendu d'avance. */
-  payTo?: { beneficiary: string; rib: string };
+  payTo?: { beneficiary: string; rib: string; iban?: string };
   handedOver?: { to?: string | null; at?: Date | null } | null;
   refund?: { amount: number; refundedAt: Date } | null;
 }
@@ -41,14 +40,28 @@ const day = (value: Date | string) =>
 const at = (date: Date) =>
   `${date.toLocaleDateString('fr-FR', { timeZone: 'Africa/Tunis', day: 'numeric', month: 'long' })} à ${date.toLocaleTimeString('fr-FR', { timeZone: 'Africa/Tunis', hour: '2-digit', minute: '2-digit' })}`;
 
-/** « retrait à Midoun, lundi 28 décembre entre 9 h et 12 h » */
-function appointment(order: Order): string {
-  const where = order.deliveryType === DeliveryType.MAGASIN ? `retrait à ${SHOP_NAMES[order.shop]}` : 'livraison';
+/** « lundi 28 décembre entre 9 h et 12 h » */
+function moment(order: Order): string {
   const hour = (value: string) => value.replace(/^0/, '').replace(':00', ' h').replace(':', ' h ');
   const when = order.slotStart && order.slotEnd
     ? ` entre ${hour(order.slotStart)} et ${hour(order.slotEnd)}`
     : order.deliveryTime ? ` à ${hour(order.deliveryTime)}` : '';
-  return `${where}, ${day(order.deliveryDate)}${when}`;
+  return `${day(order.deliveryDate)}${when}`;
+}
+
+/** « retrait à Midoun, lundi 28 décembre entre 9 h et 12 h » */
+function appointment(order: Order): string {
+  const where = order.deliveryType === DeliveryType.MAGASIN ? `retrait à ${SHOP_NAMES[order.shop]}` : 'livraison';
+  return `${where}, ${moment(order)}`;
+}
+
+/** Ce que reçoit la personne d'un cadeau : ni prix, ni nom de qui offre, ni note. */
+export function recipientText(order: Order): string {
+  const hello = order.recipientName ? `Bonjour ${order.recipientName},` : 'Bonjour,';
+  const ask = order.deliveryType === DeliveryType.MAGASIN
+    ? `des fleurs vous attendent chez Boura, à ${SHOP_NAMES[order.shop]}, ${moment(order)}. Pourrez-vous passer les chercher ?`
+    : `Boura a des fleurs à vous remettre ${moment(order)}. Serez-vous à l’adresse prévue ?`;
+  return `${hello} ${ask} Répondez à ce message pour nous le dire.`;
 }
 
 export const awaitsPayment = (order: Order) =>
@@ -74,6 +87,7 @@ function payLines({ order, payTo }: MessageFacts): string[] {
     orderNumber: order.orderNumber,
     beneficiary: payTo?.beneficiary ?? '',
     rib: payTo?.rib ?? '',
+    iban: payTo?.iban,
   });
 }
 

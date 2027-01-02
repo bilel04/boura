@@ -7,6 +7,7 @@ import {
   Body,
   Param,
   Query,
+  ParseUUIDPipe,
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
@@ -17,7 +18,7 @@ import {
   BouquetSortBy,
 } from './bouquets.service';
 import { parsePriceRanges } from './effective-price';
-import { MAX_PAGE_SIZE, positiveInt } from './pagination';
+import { ADMIN_MAX_PAGE_SIZE, MAX_PAGE_SIZE, positiveInt } from './pagination';
 import { CreateBouquetDto } from './dto/create-bouquet.dto';
 import { UpdateBouquetDto } from './dto/update-bouquet.dto';
 import { AddCompositionDto } from './dto/add-composition.dto';
@@ -33,6 +34,7 @@ import {
   AvailabilityDto,
   BouquetFacetsDto,
   BouquetSearchResponseDto,
+  CatalogQualityDto,
   CompositionDto,
   PaginatedAdminBouquetsDto,
   PaginatedPublicBouquetsDto,
@@ -199,7 +201,6 @@ export class BouquetsPublicController {
   async checkAvailability(
     @Param('id') id: string,
   ): Promise<{ available: boolean }> {
-    await this.bouquetsService.findPublicOne(id);
     const available = await this.bouquetsService.checkAvailability(id);
     return { available };
   }
@@ -208,7 +209,6 @@ export class BouquetsPublicController {
   @Get(':id/price')
   @ApiOkResponse({ type: PriceDto })
   async calculatePrice(@Param('id') id: string): Promise<{ price: number }> {
-    await this.bouquetsService.findPublicOne(id);
     const price = await this.bouquetsService.calculatePrice(id);
     return { price };
   }
@@ -232,16 +232,29 @@ export class BouquetsAdminController {
     @Query('categoryId') categoryId?: string,
     @Query('sortBy') sortBy?: string,
     @Query('order') order?: 'ASC' | 'DESC',
+    @Query('check') check?: string,
+    @Query('colorId', new ParseUUIDPipe({ optional: true })) colorId?: string,
+    @Query('productId', new ParseUUIDPipe({ optional: true })) productId?: string,
   ) {
     return this.bouquetsService.findAllAdmin({
       page: positiveInt(page, 1),
-      limit: positiveInt(limit, 10, MAX_PAGE_SIZE),
+      limit: positiveInt(limit, 10, ADMIN_MAX_PAGE_SIZE),
       search,
       status,
       categoryId,
       sortBy,
       order,
+      check,
+      colorId,
+      productId,
     });
+  }
+
+  // Avant `:id`, qui prendrait « quality » pour un identifiant
+  @Get('quality')
+  @ApiOkResponse({ type: CatalogQualityDto })
+  quality(): Promise<CatalogQualityDto> {
+    return this.bouquetsService.catalogQuality();
   }
 
   @Get('search')
@@ -258,7 +271,7 @@ export class BouquetsAdminController {
     return this.bouquetsService.searchAdmin(
       q,
       positiveInt(page, 1),
-      positiveInt(limit, 10, MAX_PAGE_SIZE),
+      positiveInt(limit, 10, ADMIN_MAX_PAGE_SIZE),
     );
   }
 

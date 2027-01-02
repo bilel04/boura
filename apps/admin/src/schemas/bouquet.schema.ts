@@ -19,7 +19,10 @@ export const compositionItemSchema = z.object({
 
 export const bouquetImagesSchema = z
   .object({
-    main: z.url("URL invalide").optional(),
+    // "" = photo retirée : `undefined` ferait revenir l'ancienne dans le formulaire
+    main: z
+      .union([z.url("URL invalide"), z.literal("").transform(() => undefined)])
+      .optional(),
     thumbnail: z.url("URL invalide").optional(),
     gallery: z.array(z.url("URL invalide")).optional(),
   })

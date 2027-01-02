@@ -61,6 +61,14 @@ export function cartReducer(state: CartState, action: CartAction): CartState {
       };
     }
 
+    case 'RESTORE_ITEM': {
+      const { item, index } = action.payload;
+      // Rajouté entre-temps depuis le catalogue : ne pas le compter deux fois
+      if (state.items.some((present) => present.bouquetId === item.bouquetId)) return state;
+      const items = state.items.toSpliced(index, 0, item);
+      return { items, total: calculateTotal(items), count: calculateCount(items) };
+    }
+
     case 'UPDATE_QUANTITY': {
       const { id, quantity } = action.payload;
 

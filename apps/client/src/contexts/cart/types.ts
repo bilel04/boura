@@ -17,6 +17,7 @@ export interface CartState {
 export type CartAction =
   | { type: 'ADD_ITEM'; payload: Omit<CartItem, 'quantity' | 'id'> }
   | { type: 'REMOVE_ITEM'; payload: { id: string } }
+  | { type: 'RESTORE_ITEM'; payload: { item: CartItem; index: number } }
   | { type: 'UPDATE_QUANTITY'; payload: { id: string; quantity: number } }
   | { type: 'UPDATE_PRICES'; payload: Record<string, number> }
   | { type: 'CLEAR_CART' }
@@ -26,6 +27,8 @@ export interface CartContextType {
   state: CartState;
   addItem: (item: Omit<CartItem, 'id' | 'quantity'>) => void;
   removeItem: (id: string) => void;
+  /** Remet une ligne retirée à sa place, avec sa quantité. */
+  restoreItem: (item: CartItem, index: number) => void;
   updateQuantity: (id: string, quantity: number) => void;
   updatePrices: (prices: Record<string, number>) => void;
   clearCart: () => void;

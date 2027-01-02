@@ -1,12 +1,14 @@
 import { Shop } from '../../common/shop';
-import { Index,
+import { Check, Index,
   Entity,
   PrimaryGeneratedColumn,
   Column,
   ManyToOne,
   JoinColumn,
   CreateDateColumn,
+  Unique,
 } from 'typeorm';
+import { Exclude } from 'class-transformer';
 import { Order } from './order.entity';
 import { CashHandover } from '../../payments/entities/cash-handover.entity';
 import { User } from '../../users/entities/user.entity';
@@ -30,6 +32,8 @@ export enum PaymentType {
 }
 
 @Entity('order_payments')
+@Check('CHK_order_payments_positive', '"amount" >= 0 AND "discount_amount" >= 0')
+@Unique('UQ_order_payments_request_id', ['requestId'])
 @Index('IDX_order_payments_order_id', ['orderId'])
 @Index('IDX_order_payments_paid_at', ['paidAt'])
 @Index('IDX_order_payments_with_courier', ['courierId'], { where: '"courier_id" IS NOT NULL AND "handover_id" IS NULL' })
@@ -101,6 +105,11 @@ export class OrderPayment {
   @ManyToOne(() => CashHandover, { nullable: true })
   @JoinColumn({ name: 'handover_id' })
   handover?: CashHandover;
+
+  /** Une saisie de l'admin, un identifiant : la renvoyer n'encaisse pas deux fois. */
+  @Exclude()
+  @Column({ type: 'uuid', name: 'request_id', nullable: true })
+  requestId?: string | null;
 
   /** Qui a saisi l'encaissement ; vide pour l'historique. */
   @Column({ type: 'uuid', name: 'created_by', nullable: true })

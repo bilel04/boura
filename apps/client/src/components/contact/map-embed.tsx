@@ -18,14 +18,21 @@ function mapsSearchHref(address: string) {
  * La carte vient de Google : elle ne se charge qu'après un clic, car Google
  * reçoit alors l'adresse IP du visiteur et peut déposer ses propres cookies.
  */
-export function MapEmbed({ address }: { address: string }) {
+export function MapEmbed({
+  address,
+  place,
+}: {
+  address: string;
+  /** Une autre boutique que celle de Midoun. */
+  place?: { title: string; src: string; href: string };
+}) {
   const [shown, setShown] = useState(false);
 
   if (shown) {
     return (
       <iframe
-        title="Boura by Cha sur Google Maps"
-        src={MAP_SRC}
+        title={place?.title ?? "Boura by Cha sur Google Maps"}
+        src={place?.src ?? MAP_SRC}
         width="600"
         height="450"
         style={{ border: 0 }}
@@ -51,7 +58,7 @@ export function MapEmbed({ address }: { address: string }) {
           Afficher la carte
         </Button>
         <Button asChild variant="secondary">
-          <a href={mapsSearchHref(address)} target="_blank" rel="noopener noreferrer">
+          <a href={place?.href ?? mapsSearchHref(address)} target="_blank" rel="noopener noreferrer">
             <ExternalLink />
             Ouvrir dans Google Maps
           </a>

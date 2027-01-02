@@ -20,7 +20,7 @@ interface FormSheetProps {
   /** Un appui à côté ne ferme pas : la saisie ne se perd pas sur un geste involontaire. */
   keepOnOutside?: boolean;
   pending: boolean;
-  triggerRef?: RefObject<HTMLButtonElement | null>;
+  triggerRef?: RefObject<HTMLElement | null>;
   onClose: () => void;
   onSubmit: FormEventHandler<HTMLFormElement>;
   footer: ReactNode;

@@ -138,7 +138,9 @@ try {
     hours: "9h - 18h",
     facebook: "https://facebook.com/demo",
     instagram: "https://instagram.com/demo",
-    openingAnnouncement: "Boura 2 ouvre fin décembre.",
+    houmtSoukOpeningDate: "2027-01-10",
+    houmtSoukOpeningStart: "11:00",
+    houmtSoukOpeningEnd: "17:00",
   };
   let paymentJournalLoads = 0;
   const stats = {
@@ -355,7 +357,9 @@ try {
       const status = url.searchParams.get("status");
       const page = Number(url.searchParams.get("page") ?? 1);
       const limit = Number(url.searchParams.get("limit") ?? 10);
-      const items = catalog.filter(item =>
+      // Les deux bouquets qui portent le rose, pour la fenêtre de désactivation
+      const linked = url.searchParams.get("colorId") === roseColor.id;
+      const items = (linked ? catalog.slice(0, 2) : catalog).filter(item =>
         (!search || item.name.toLowerCase().includes(search)) && (!status || item.status === status));
       const start = (page - 1) * limit;
       return route.fulfill({ json: {
@@ -1761,10 +1765,12 @@ try {
   await expect(colorsList).toContainText("#E9A9B8");
   await capture(page, "couleurs-mobile.png");
   await colorsList.getByRole("button", { name: "Désactiver Rose" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Désactiver", exact: true }).click();
-  const colorRefusal = page.getByRole("alertdialog", { name: "Désactivation impossible" });
-  await expect(colorRefusal).toContainText("2 bouquets la portent");
-  expect(colorDeletes).toBe(1);
+  // La couleur est portée : le refus est annoncé avant tout envoi
+  const colorRefusal = page.getByRole("alertdialog", { name: "Désactivation impossible pour l’instant" });
+  await expect(colorRefusal).toContainText("2 bouquets portent cette couleur");
+  await expect(colorRefusal.getByRole("button", { name: "Désactiver", exact: true })).toHaveCount(0);
+  await expect(colorRefusal.getByRole("link", { name: "Voir les bouquets" })).toHaveAttribute("href", `/bouquets?color=${roseColor.id}`);
+  expect(colorDeletes).toBe(0);
   await capture(page, "couleur-refus-mobile.png");
   await colorRefusal.getByRole("button", { name: "Compris" }).click();
 
@@ -1832,7 +1838,7 @@ try {
   await password.fill("rate-limited");
   await login.click();
   const loginAlert = authPage.getByRole("main").getByRole("alert");
-  await expect(loginAlert).toContainText("Trop de tentatives de connexion");
+  await expect(loginAlert).toContainText("Trop de tentatives.");
   await expect.poll(async () => {
     const alert = await loginAlert.boundingBox();
     const input = await email.boundingBox();
@@ -1868,13 +1874,20 @@ try {
   await authPage.setViewportSize({ width: 390, height: 844 });
   await passwordConfirmation.fill("Updated-password-123!");
   await save.click();
-  await expect(authPage.getByRole("main").getByRole("alert")).toContainText("Mot de passe actuel incorrect");
+  await expect(authPage.getByRole("main").getByRole("alert")).toContainText("Ce n’est pas le mot de passe actuel");
   await expect(authPage).toHaveURL(/change-password$/);
   await current.fill("Temporary-123!");
   await save.click();
   await authPage.waitForURL("**/dashboard");
   expect(passwordWrites).toBe(2);
   await authPage.close();
+
+  // L'accueil mène au tableau de bord ; la page introuvable garde son repère principal, connecté
+  await page.goto(origin + "/");
+  await page.waitForURL("**/dashboard");
+  await page.goto(origin + "/page-inconnue");
+  await expect(page.locator("main").getByRole("heading", { name: "Page introuvable" })).toBeVisible();
+  await expect(page.locator("main")).toHaveCount(1);
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(origin + "/dashboard");
@@ -1937,16 +1950,16 @@ try {
   await expect(settingsError).toBeVisible({ timeout: 15_000 });
   failShopLoad = false;
   await page.getByRole("button", { name: "Réessayer", exact: true }).click();
-  const announcement = page.getByLabel("Annonce Boura 2");
+  const shopAddress = page.locator("#shop-address");
   const calculationWindow = page.getByLabel("Popularité calculée sur les derniers (jours)");
   const shopEmail = page.getByLabel("E-mail", { exact: true });
   const saveSettings = page.getByRole("button", { name: "Enregistrer les réglages" });
   // Sections repliées, résumé visible : on ouvre celles du parcours
-  await expect(announcement).toBeHidden();
+  await expect(shopAddress).toBeHidden();
   for (const title of [/^Commandes en ligne et délais Jour même avant 14 h · délai 3 h/, /^Boutique \+216/, /^Catalogue Nouveau : 30 jours/]) {
     await page.getByRole("button", { name: title }).click();
   }
-  await expect(announcement).toHaveValue("Boura 2 ouvre fin décembre.");
+  await expect(shopAddress).toHaveValue("Midoun");
   await expect(saveSettings).toBeDisabled();
   const saveVisibleVertically = () => saveSettings.evaluate(button => {
     const rect = button.getBoundingClientRect();
@@ -1978,18 +1991,18 @@ try {
   await page.getByRole("button", { name: "Rétablir · Commandes pour le jour même : jusqu’à (heure)" }).click();
   await expect(page.getByLabel("Commandes pour le jour même : jusqu’à (heure)", { exact: true })).toHaveValue("12");
   expect(settingsWrites).toHaveLength(0);
-  await announcement.fill("Boura 2 ouvre bientôt à Houmt Souk.");
+  await shopAddress.fill("Midoun Center, Midoun");
   await saveSettings.click();
   await expect(page.getByRole("alert").filter({ hasText: "Enregistrement partiel" })).toBeVisible();
-  await expect(announcement).toHaveValue("Boura 2 ouvre bientôt à Houmt Souk.");
+  await expect(shopAddress).toHaveValue("Midoun Center, Midoun");
   expect(settingsWrites).toEqual([{ sameDayCutoffHour: null }]);
   failShopSave = false;
   await saveSettings.click();
   await expect(page.getByText("Réglages enregistrés.", { exact: true })).toBeVisible();
   expect(settingsWrites).toHaveLength(1);
   expect(shopWrites).toEqual([
-    { openingAnnouncement: "Boura 2 ouvre bientôt à Houmt Souk." },
-    { openingAnnouncement: "Boura 2 ouvre bientôt à Houmt Souk." },
+    { address: "Midoun Center, Midoun" },
+    { address: "Midoun Center, Midoun" },
   ]);
   await capture(page, "reglages-mobile.png", true);
   await page.setViewportSize({ width: 834, height: 1112 });
@@ -2086,7 +2099,7 @@ try {
   await refused.getByRole("button", { name: "Fermer" }).click();
   await todo.getByRole("button", { name: "Commencer" }).click();
   const doing = florist.getByRole("region", { name: "En cours" });
-  await expect(doing.getByRole("button", { name: "Prêt", exact: true })).toBeVisible();
+  await expect(doing.getByRole("button", { name: /^Marquer prête la n°/ })).toBeVisible();
   await doing.getByRole("button", { name: "Remettre à préparer" }).click();
   await expect(todo.getByRole("button", { name: "Commencer" })).toBeVisible();
   expect(workshopMoves).toEqual([
@@ -2099,13 +2112,13 @@ try {
   // Un écran court : la barre reste sous les yeux, page remontée comprise
   await florist.setViewportSize({ width: 834, height: 500 });
   await todo.getByRole("button", { name: "Commencer" }).click();
-  await doing.getByRole("button", { name: "Prêt", exact: true }).click();
+  await doing.getByRole("button", { name: /^Marquer prête la n°/ }).click();
   await expect(florist.getByRole("status").filter({ hasText: "n° 000014 marquée « Prête »" })).toBeVisible();
   await florist.evaluate(() => window.scrollTo(0, 0));
   await expect(undo).toBeInViewport();
   await capture(florist, "atelier-annuler.png");
   await undo.click();
-  await expect(doing.getByRole("button", { name: "Prêt", exact: true })).toBeVisible();
+  await expect(doing.getByRole("button", { name: /^Marquer prête la n°/ })).toBeVisible();
   await expect(undo).toHaveCount(0);
   await doing.getByRole("button", { name: "Remettre à préparer" }).click();
   await expect(todo.getByRole("button", { name: "Commencer" })).toBeVisible();
@@ -2118,8 +2131,8 @@ try {
   ]);
   // Sans réseau : les commandes restent lisibles, sans aucun geste
   await florist.context().setOffline(true);
-  await expect(florist.getByText("Mise à jour interrompue")).toBeVisible();
-  await expect(florist.getByText("Les commandes affichées datent de", { exact: false })).toBeVisible();
+  await expect(florist.getByText(/^Données de \d/)).toBeVisible();
+  await expect(florist.getByText("Les commandes datent de", { exact: false })).toBeVisible();
   await expect(todo.getByRole("button", { name: "Commencer" })).toBeDisabled();
   await capture(florist, "atelier-hors-ligne.png");
   await florist.context().setOffline(false);
@@ -2199,9 +2212,9 @@ try {
   await wall.getByRole("button", { name: "Se connecter" }).click();
   await wall.waitForURL("**/workshop");
   await expect(wall.getByRole("article", { name: "Commande 000014" })).toBeVisible();
-  await expect(wall.getByText("En retard")).toHaveCount(0);
+  await expect(wall.getByRole("article").getByText("En retard")).toHaveCount(0);
   await wall.clock.fastForward("02:00");
-  await expect(wall.getByText("En retard")).toBeVisible();
+  await expect(wall.getByRole("article").getByText("En retard")).toBeVisible();
   await wall.clock.fastForward("10:00:00"); // 00 h 01 à Tunis, le 16
   await expect(wall.getByLabel("Choisir une date")).toHaveValue("2030-01-16");
   await expect.poll(() => requestedDays.at(-1)).toBe("2030-01-16");
@@ -2417,13 +2430,14 @@ try {
     await expect(morning).toBeVisible();
 
     // A4 · semaine type
-    await admin.getByRole("button", { name: "Semaine type", exact: true }).click();
-    await expect(admin.getByRole("heading", { name: "Chaque lundi" })).toBeVisible();
+    await admin.getByRole("button", { name: /^Semaine type/ }).click();
+    await admin.getByRole("button", { name: "Lun", exact: true }).click();
+    await expect(admin.getByRole("heading", { name: "Tous les lundis à Midoun" })).toBeVisible();
     const card = admin.getByRole("form", { name: "Créneau 9 h – 12 h" });
-    await expect(card.getByRole("button", { name: "Enregistrer ce créneau" })).toHaveCount(0);
-    await card.getByRole("switch", { name: "Créneau 9 h – 12 h actif" }).click();
-    await card.getByRole("button", { name: "Enregistrer ce créneau" }).click();
-    await expect(card.getByRole("button", { name: "Enregistrer ce créneau" })).toHaveCount(0);
+    await expect(card.getByRole("button", { name: "Enregistrer pour tous les lundis" })).toHaveCount(0);
+    await card.getByRole("checkbox", { name: "Ouvert" }).click();
+    await card.getByRole("button", { name: "Enregistrer pour tous les lundis" }).click();
+    await expect(card.getByRole("button", { name: "Enregistrer pour tous les lundis" })).toHaveCount(0);
     expect(written().at(-1)).toEqual({ method: "PATCH", path: "/admin/slots/am", body: { isActive: false } });
     await admin.getByRole("button", { name: "Ajouter un créneau" }).click();
     const added = admin.getByRole("form", { name: "Nouveau créneau · lundi" });
@@ -2433,13 +2447,14 @@ try {
     await capture(admin, "c12-semaine-type.png", true);
     // Changer de jour ou de vue ne perd pas une saisie
     await card.getByRole("button", { name: "Plus de places, 9 h – 12 h" }).click();
-    const unsaved = admin.getByRole("status").filter({ hasText: "Non enregistré : lundi." });
+    const unsaved = admin.getByRole("status").filter({ hasText: "Non enregistré : tous les lundis à Midoun." });
     await admin.getByRole("button", { name: "Mar", exact: true }).click();
     await expect(unsaved).toBeVisible();
-    await admin.getByRole("button", { name: "Un jour", exact: true }).click();
-    await admin.getByRole("button", { name: "Semaine type", exact: true }).click();
+    await admin.getByRole("button", { name: /^Un jour/ }).click();
+    await admin.getByRole("button", { name: /^Semaine type/ }).click();
     await admin.getByRole("button", { name: "Lun", exact: true }).click();
-    await card.getByRole("button", { name: "Enregistrer ce créneau" }).click();
+    await card.getByRole("button", { name: "Enregistrer pour tous les lundis" }).click();
+    await expect(card.getByRole("button", { name: "Enregistrer pour tous les lundis" })).toHaveCount(0);
     await expect(unsaved).toHaveCount(0);
     expect(written().at(-1)).toEqual({ method: "PATCH", path: "/admin/slots/am", body: { capacity: 6 } });
 
@@ -2523,6 +2538,8 @@ try {
     await expect(admin.getByRole("alert").filter({ hasText: "1 e-mail non envoyé" })).toBeVisible();
     await admin.getByRole("button", { name: /^Paiement d’avance Sans bénéficiaire · sans RIB/ }).click();
     await admin.getByLabel("Bénéficiaire").fill("Boura Démo");
+    // Changer le compte redemande le mot de passe
+    await admin.getByLabel("Votre mot de passe").fill("Password-123!");
     await admin.getByRole("button", { name: /^Commandes en ligne et délais/ }).click();
     await admin.getByLabel("Délai minimum avant le créneau (heures)").fill("80");
     await expect(admin.getByRole("status").filter({ hasText: "2 modifications non enregistrées" })).toBeVisible();
@@ -2538,7 +2555,7 @@ try {
     await save.click();
     await expect(admin.getByText("Réglages enregistrés.", { exact: true })).toBeVisible();
     expect(written().slice(beforeSave).map(({ path, body }) => [path, body]).sort()).toEqual([
-      ["/admin/payment-details", { beneficiary: "Boura Démo" }],
+      ["/admin/payment-details", { beneficiary: "Boura Démo", currentPassword: "Password-123!" }],
       ["/admin/settings", { prepHours: 4 }],
     ]);
     await admin.getByRole("button", { name: "Voir les e-mails" }).click();
@@ -2590,6 +2607,7 @@ try {
     await courier.route("**/fixture-api/**", route => {
       const { pathname } = new URL(route.request().url());
       if (pathname.endsWith("/courier/tour")) return route.fulfill({ json: { date: today, cashHeld, stops } });
+      if (pathname.endsWith("/shop-info")) return route.fulfill({ json: { phone: "+216 22 123 456", houmtSoukPhone: "" } });
       const action = /\/courier\/deliveries\/(\w+)\/(\w+)$/.exec(pathname);
       if (!action) return route.fulfill({ status: 403, json: { message: "Accès refusé" } });
       const [, id, kind] = action;
@@ -2645,7 +2663,8 @@ try {
     await giving.getByRole("button", { name: "Confirmer la remise" }).click();
     await expect(giving).toHaveCount(0);
     await expect(courier.getByText("Hors ligne", { exact: true })).toBeVisible();
-    await expect(courier.getByRole("status").filter({ hasText: "En attente d’envoi : la remise de la n° 018" })).toBeVisible();
+    await expect(courier.getByRole("status").filter({ hasText: "1 action gardée sur ce téléphone" })).toBeVisible();
+    await expect(first).toContainText("En attente d’envoi");
     await expect(first).toContainText("Remis à Sonia Jlassi");
     await expect(courier.getByText("Espèces à remettre à la boutique")).toBeVisible();
     await capture(courier, "c7-hors-ligne.png", true);
@@ -2654,7 +2673,9 @@ try {
     await expect(first).toContainText("Remis à Sonia Jlassi");
     offline = false;
     await courier.evaluate(() => window.dispatchEvent(new Event("online")));
-    await expect(courier.getByRole("status").filter({ hasText: "En attente d’envoi" })).toHaveCount(0);
+    await expect(courier.getByRole("status").filter({ hasText: "gardée sur ce téléphone" })).toHaveCount(0);
+    await expect(courier.getByRole("status").filter({ hasText: "1 remise enregistrée." })).toBeVisible();
+    await expect(first).toContainText("Enregistrée");
     const deliveries = sent.filter(entry => entry.id === "d1" && entry.kind === "deliver");
     expect(deliveries.length).toBeGreaterThan(1);
     expect(new Set(deliveries.map(entry => entry.actionId)).size).toBe(1);
@@ -2670,7 +2691,7 @@ try {
     await giving.getByRole("button", { name: "Confirmer la remise" }).click();
     offline = false;
     await courier.evaluate(() => window.dispatchEvent(new Event("online")));
-    const refusal = courier.getByRole("alert").filter({ hasText: "Refusé : la remise de la n° 021" });
+    const refusal = courier.getByRole("alert").filter({ hasText: "Remise refusée · n° 021" });
     await expect(refusal).toContainText("annulée");
     // La remise est envoyée malgré le départ refusé : la boutique en est prévenue
     expect(sent.filter(entry => entry.id === "d2" && entry.kind === "deliver").length).toBeGreaterThan(0);
@@ -2684,7 +2705,7 @@ try {
     const banner = courier.locator("header").first();
     await expect(banner).toContainText("14 h – 16 h");
     await expect(banner).not.toContainText("9 h – 12 h");
-    await expect(courier.getByRole("heading", { level: 2, name: /9 h – 12 h/ })).not.toHaveClass(/sr-only/);
+    await expect(courier.getByRole("heading", { level: 3, name: /9 h – 12 h/ })).not.toHaveClass(/sr-only/);
     await expect(courier.getByRole("heading", { level: 2, name: /14 h – 16 h/ })).not.toHaveClass(/sr-only/);
     // Un arrêt d'hier encore en route ne change pas la date de l'en-tête
     const dayNumber = date => new RegExp(`\\b${Number(date.slice(8))}\\b`);
@@ -2786,7 +2807,7 @@ try {
     await free.getByLabel(/n° 021/).check();
     await tour.getByRole("button", { name: "Monter la n° 021" }).click();
     await capture(boss, "c7-affectation.png", true);
-    await tour.getByRole("button", { name: "Affecter à Karim" }).click();
+    await boss.getByRole("button", { name: "Affecter à Karim" }).click();
     await expect(boss.getByText("Tournée enregistrée")).toBeVisible();
     expect(saved).toEqual([{ courierId: "karim", date: today, shop: "MIDOUN", slotStart: "09:00", orderIds: ["o21", "o18"], previous: [] }]);
     await expect(tour.getByRole("list", { name: "Arrêts" }).getByRole("listitem")).toHaveCount(2);
@@ -2823,14 +2844,14 @@ try {
     await boss.reload();
     await expect(free).toContainText("Chez Yassine, qui ne peut plus répondre");
     await free.getByLabel(/n° 018/).check();
-    await expect(tour.getByRole("button", { name: "Affecter à Karim" })).toBeEnabled();
+    await expect(boss.getByRole("button", { name: "Affecter à Karim" })).toBeEnabled();
 
     couriers.push({ id: "ex", name: "Yassine", accessEndsOn: null, available: false });
     orders.push(entry("o16", "016", { name: "Mme Gharbi" }));
     await boss.reload();
     await free.getByLabel(/n° 016/).check();
     await tour.getByRole("button", { name: /Yassine/ }).click();
-    await expect(tour.getByRole("button", { name: "Affecter à Yassine" })).toBeDisabled();
+    await expect(boss.getByRole("button", { name: "Affecter à Yassine" })).toBeDisabled();
     await expect(free).toContainText("L’accès de Yassine est fermé");
     await free.getByLabel(/n° 016/).uncheck();
     await expect(free.getByLabel(/n° 016/)).toBeDisabled();
@@ -2915,7 +2936,8 @@ try {
   {
     const phoneless = await openPage({ viewport: { width: 390, height: 844 } });
     const noEmail = { ...order, customerEmail: "", customerPhone: "+21620000111", statusHistory: [] };
-    const link = "https://boura.tn/order-confirmation/BR-TEST-1284#token=t";
+    // Un jeton réel : 64 caractères sans coupure possible
+    const link = `https://boura.tn/order-confirmation/BR-TEST-1284#token=${"a1b2c3d4".repeat(8)}`;
     await phoneless.route("**/fixture-api/**", route => {
       const { pathname } = new URL(route.request().url());
       if (pathname.endsWith("/admin/orders/pilot/messages")) {
@@ -2943,11 +2965,30 @@ try {
     const href = await dialog.getByRole("link", { name: "Ouvrir WhatsApp" }).getAttribute("href");
     expect(href).toBe(`https://wa.me/21620000111?text=${encodeURIComponent(`Votre commande est confirmée.\nSuivi : ${link}`)}`);
     await capture(phoneless, "c8-whatsapp.png");
+    for (const [width, height] of [[320, 640], [1440, 900], [390, 844]]) {
+      await phoneless.setViewportSize({ width, height });
+      expect([width, await dialog.evaluate(element => element.scrollWidth - element.clientWidth)]).toEqual([width, 0]);
+      for (const control of [dialog.getByRole("link", { name: "Ouvrir WhatsApp" }), dialog.getByRole("button", { name: "Copier le texte" })]) {
+        await control.focus();
+        await expect(control).toBeFocused();
+        await expectWithinViewport(control);
+      }
+      // Rien n'est tronqué : le texte entier est à l'écran
+      await expect(dialog.getByLabel("Texte du message")).toHaveText(`Votre commande est confirmée.\nSuivi : ${link}`, { useInnerText: true });
+      await capture(phoneless, `c8-whatsapp-${width}.png`);
+    }
+    await phoneless.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin });
+    await dialog.getByRole("button", { name: "Copier le texte" }).click();
+    expect(await phoneless.evaluate(() => navigator.clipboard.readText())).toBe(`Votre commande est confirmée.\nSuivi : ${link}`);
+    await dialog.getByRole("button", { name: "Fermer" }).click();
+    await expect(phoneless.getByRole("main")).toHaveCount(1);
+    await expect(phoneless.locator("main main")).toHaveCount(0);
+    await phoneless.getByRole("button", { name: "Préparer le message" }).click();
     await dialog.getByRole("button", { name: "Rappel de paiement" }).click();
     await expect(dialog.getByRole("alert")).toContainText("Il manque le RIB");
     await expect(dialog.getByRole("link", { name: "Ouvrir WhatsApp" })).toHaveCount(0);
     await dialog.getByRole("button", { name: "Fermer" }).click();
-    await phoneless.getByRole("button", { name: "Prévenir sur WhatsApp" }).click();
+    await phoneless.getByRole("button", { name: "Préparer le message" }).click();
     await expect(dialog).toBeVisible();
     await phoneless.close();
   }

@@ -1,16 +1,19 @@
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import type { ShopInfo, ShopInfoKey } from "@/types/shop-info";
+import { normalizeTunisianPhone, phoneHref, SHOP_MESSAGES, whatsappHref } from "@/lib/shop-links";
+import type { AdminShopInfo, ShopInfo, ShopInfoKey } from "@/types/shop-info";
+import { Camera, Globe, Mail, MessageCircle, Phone, type LucideIcon } from "lucide-react";
 import { SettingsCard } from "./SettingsCard";
+import { ShopLinks, type ShopLink } from "./ShopLinks";
 
 interface ShopField {
   key: ShopInfoKey;
   label: string;
   help?: string;
   multiline?: boolean;
-  type?: "email" | "tel" | "url";
-  max: number;
+  type?: "email" | "tel" | "url" | "date" | "time";
+  max?: number;
 }
 
 const FIELDS: ShopField[] = [
@@ -19,26 +22,74 @@ const FIELDS: ShopField[] = [
     label: "Téléphone",
     type: "tel",
     max: 30,
-    help: "Numéro tunisien à 8 chiffres. Utilisé pour les commandes par téléphone.",
+    help: "Numéro tunisien à 8 chiffres. Utilisé aussi pour WhatsApp.",
   },
   { key: "email", label: "E-mail", type: "email", max: 120 },
   { key: "address", label: "Adresse", multiline: true, max: 200 },
   { key: "hours", label: "Horaires", multiline: true, max: 200 },
   { key: "facebook", label: "Facebook", type: "url", max: 200 },
   { key: "instagram", label: "Instagram", type: "url", max: 200 },
-  {
-    key: "openingAnnouncement",
-    label: "Annonce Boura 2",
-    multiline: true,
-    max: 500,
-    help: "Texte affiché sur la page publique Boura 2.",
-  },
   { key: "houmtSoukAddress", label: "Adresse", multiline: true, max: 200 },
   { key: "houmtSoukPhone", label: "Téléphone", type: "tel", max: 30 },
   { key: "houmtSoukHours", label: "Horaires", multiline: true, max: 200 },
+  {
+    key: "houmtSoukOpeningDate",
+    label: "Date d’ouverture",
+    type: "date",
+    help: "Jour de l’inauguration.",
+  },
+  { key: "houmtSoukOpeningStart", label: "Ce jour-là, ouvre à", type: "time" },
+  {
+    key: "houmtSoukOpeningEnd",
+    label: "Ce jour-là, ferme à",
+    type: "time",
+    help: "Heure de Tunis.",
+  },
 ];
 
 type ShopDraft = Partial<ShopInfo>;
+
+/** Une boutique proposée doit dire où elle est et comment l'appeler : l'API refuse tout l'enregistrement sinon. */
+function isRequired(key: ShopInfoKey, info: AdminShopInfo, draft: ShopDraft) {
+  return (
+    (key === "houmtSoukPhone" || key === "houmtSoukAddress") &&
+    (draft.houmtSoukActive ?? info.houmtSoukActive) === "true"
+  );
+}
+
+/** Les champs qui bloquent l'enregistrement, chacun avec sa raison. */
+export function shopErrors(info: AdminShopInfo, draft: ShopDraft) {
+  const errors: Partial<Record<ShopInfoKey, string>> = {};
+  for (const { key } of FIELDS) {
+    const value = draft[key];
+    const touched = value !== undefined || draft.houmtSoukActive !== undefined;
+    if (touched && isRequired(key, info, draft) && !(value ?? info[key] ?? "").trim()) {
+      errors[key] = "Obligatoire tant que la boutique est proposée sur le site.";
+    } else if (value !== undefined && value !== info[key]) {
+      const error = shopFieldError(key, value);
+      if (error) errors[key] = error;
+    }
+  }
+  return errors;
+}
+
+/** Ce que devient un champ, dit sous lui : enregistré, par défaut, modifié ou vide. */
+function originText(key: ShopInfoKey, info: AdminShopInfo, draft: ShopDraft) {
+  const value = (draft[key] ?? info[key] ?? "").trim();
+  const modified = draft[key] !== undefined && value !== info[key];
+  const fallback = info.defaults?.[key];
+  if (!value) {
+    // L'erreur dit déjà quoi faire
+    if (isRequired(key, info, draft)) return;
+    if (key === "houmtSoukPhone") return { modified, text: "Vide : le site donne le numéro de Midoun." };
+    if (fallback === "") return { modified, text: "Vide : rien ne s’affiche." };
+    if (fallback) return { modified, text: `Vide : la valeur par défaut reviendra, ${fallback.replace("\n", ", ")}.` };
+  }
+  if (modified) return { modified, text: "Modifié, pas encore enregistré" };
+  const source = info.sources?.[key];
+  if (!source) return;
+  return { modified, saved: source === "database", text: source === "database" ? "Valeur enregistrée" : "Valeur par défaut" };
+}
 
 export function shopFieldError(key: ShopInfoKey, value: string) {
   const raw = value.trim();
@@ -75,17 +126,17 @@ export function ShopInfoFields({
   draft,
   onChange,
 }: {
-  info: ShopInfo;
+  info: AdminShopInfo;
   draft: ShopDraft;
   onChange: (key: ShopInfoKey, value: string) => void;
 }) {
+  const errors = shopErrors(info, draft);
+
   function field(name: ShopInfoKey) {
     const { key, label, help, multiline, type } = FIELDS.find((one) => one.key === name)!;
     const id = `shop-${key}`;
-    const error =
-      draft[key] !== undefined && draft[key] !== info[key]
-        ? shopFieldError(key, draft[key])
-        : undefined;
+    const error = errors[key];
+    const origin = originText(key, info, draft);
     const props = {
       id,
       value: draft[key] ?? info[key],
@@ -94,7 +145,7 @@ export function ShopInfoFields({
       ) => onChange(key, event.target.value),
       "aria-invalid": Boolean(error),
       "aria-describedby":
-        [help && `${id}-help`, error && `${id}-error`]
+        [help && `${id}-help`, error && `${id}-error`, origin && `${id}-origin`]
           .filter(Boolean)
           .join(" ") || undefined,
       className:
@@ -118,9 +169,53 @@ export function ShopInfoFields({
             {error}
           </p>
         )}
+        {origin && (
+          <p id={`${id}-origin`} className={origin.modified ? "text-sm font-medium text-warning-ink" : "text-sm text-muted-foreground"}>
+            {origin.text}
+          </p>
+        )}
+        {origin?.saved && !isRequired(key, info, draft) && (
+          <button
+            type="button"
+            className="min-h-11 cursor-pointer text-sm font-medium text-primary underline underline-offset-4"
+            aria-label={`Rétablir la valeur par défaut · ${label}${key.startsWith("houmtSouk") ? " de Houmt Souk" : ""}`}
+            onClick={() => onChange(key, "")}
+          >
+            Rétablir la valeur par défaut
+          </button>
+        )}
       </div>
     );
   }
+
+  /** La valeur que le site montrera : la saisie, ou le défaut si le champ est vidé. */
+  const effective = (key: ShopInfoKey) => (draft[key] ?? info[key] ?? "").trim() || (info.defaults?.[key] ?? "");
+
+  function phoneLinks(phone: string, shop: keyof typeof SHOP_MESSAGES, place: string): ShopLink[] {
+    const number = shopFieldError("phone", phone) ? null : normalizeTunisianPhone(phone);
+    return [
+      { label: `Appeler ${place}`, icon: Phone, href: number ? phoneHref(number) : undefined, target: number ?? undefined },
+      {
+        label: `WhatsApp ${place}`,
+        icon: MessageCircle,
+        href: number ? whatsappHref(SHOP_MESSAGES[shop], number) : undefined,
+        target: number ? `wa.me/${number.replace(/\D/g, "")}` : undefined,
+      },
+    ];
+  }
+
+  function onlineLink(key: "email" | "facebook" | "instagram", label: string, icon: LucideIcon): ShopLink {
+    const value = effective(key);
+    const valid = value && !shopFieldError(key, value);
+    return {
+      label,
+      icon,
+      href: valid ? (key === "email" ? `mailto:${value}` : value) : undefined,
+      target: value.replace(/^https:\/\/(www\.)?/, ""),
+    };
+  }
+
+  const houmtShown = (draft.houmtSoukActive ?? info.houmtSoukActive) === "true";
 
   return (
     <div className="grid items-start gap-6 xl:grid-cols-2 2xl:grid-cols-3">
@@ -128,7 +223,9 @@ export function ShopInfoFields({
         title="Boutique de Midoun"
         description="Affichée sur la vitrine. Un champ vide rétablit sa valeur par défaut."
       >
-        {(["phone", "address", "hours"] as const).map(field)}
+        {field("phone")}
+        <ShopLinks text="Le numéro de Midoun, partout sur le site." links={phoneLinks(effective("phone"), "MIDOUN", "Midoun")} />
+        {(["address", "hours"] as const).map(field)}
       </SettingsCard>
       <SettingsCard
         title="Boutique de Houmt Souk"
@@ -143,10 +240,29 @@ export function ShopInfoFields({
           />
           Proposer cette boutique sur le site
         </label>
-        {(["houmtSoukPhone", "houmtSoukAddress", "houmtSoukHours", "openingAnnouncement"] as const).map(field)}
+        {field("houmtSoukPhone")}
+        <ShopLinks
+          text={houmtShown ? "Sur la page Houmt Souk du site." : "Pas encore visible : la boutique n’est pas proposée sur le site."}
+          links={phoneLinks(effective("houmtSoukPhone") || effective("phone"), "HOUMT_SOUK", "Houmt Souk")}
+        />
+        {([
+          "houmtSoukAddress",
+          "houmtSoukHours",
+          "houmtSoukOpeningDate",
+          "houmtSoukOpeningStart",
+          "houmtSoukOpeningEnd",
+        ] as const).map(field)}
       </SettingsCard>
-      <SettingsCard title="En ligne">
+      <SettingsCard title="En ligne" description="Pour les deux boutiques.">
         {(["email", "facebook", "instagram"] as const).map(field)}
+        <ShopLinks
+          text="Dans le pied de page du site."
+          links={[
+            onlineLink("email", "E-mail", Mail),
+            onlineLink("facebook", "Facebook", Globe),
+            onlineLink("instagram", "Instagram", Camera),
+          ]}
+        />
       </SettingsCard>
     </div>
   );

@@ -43,6 +43,7 @@ function makeQb(overrides: Partial<Record<string, jest.Mock>> = {}) {
     addSelect: jest.fn().mockReturnThis(),
     leftJoinAndSelect: jest.fn().mockReturnThis(),
     orderBy: jest.fn().mockReturnThis(),
+    addOrderBy: jest.fn().mockReturnThis(),
     skip: jest.fn().mockReturnThis(),
     take: jest.fn().mockReturnThis(),
     where: jest.fn().mockReturnThis(),
@@ -154,17 +155,16 @@ describe('OrderQueriesService', () => {
     });
   });
 
-  // ── findByOrderNumberAndEmail() ────────────────────────────────────────────
+  // ── checkByNumberAndEmail() ────────────────────────────────────────────
 
-  describe('findByOrderNumberAndEmail()', () => {
+  describe('checkByNumberAndEmail()', () => {
     it('normalise l\'email (trim + lowercase) avant la requête', async () => {
       mockOrdersRepo.findOne.mockResolvedValue(makeOrder());
 
-      await service.findByOrderNumberAndEmail('BOU-001', '  Jean@Example.com  ');
+      await service.checkByNumberAndEmail('BOU-001', '  Jean@Example.com  ');
 
       expect(mockOrdersRepo.findOne).toHaveBeenCalledWith({
         where: { orderNumber: 'BOU-001', customerEmail: 'jean@example.com' },
-        relations: ['items'],
       });
     });
   });

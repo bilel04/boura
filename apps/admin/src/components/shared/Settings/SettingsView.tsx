@@ -15,7 +15,7 @@ import type {
   SettingKey,
   SettingSource,
 } from "@/types/settings";
-import type { ShopInfo, ShopInfoKey } from "@/types/shop-info";
+import type { AdminShopInfo, ShopInfo, ShopInfoKey } from "@/types/shop-info";
 import { AlertTriangle, CheckCircle2, Loader2 } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -25,7 +25,7 @@ import { PaymentDetailsFields } from "./PaymentDetailsFields";
 import { useUnsavedSettings } from "./SettingsNavigation";
 import { SettingsSection } from "./SettingsSection";
 import { SettingsSkeleton } from "./SettingsSkeleton";
-import { ShopInfoFields, shopFieldError } from "./ShopInfoForm";
+import { shopErrors, ShopInfoFields } from "./ShopInfoForm";
 
 type SectionId = "payment" | "delivery" | "shop" | "catalog" | "emails";
 
@@ -126,7 +126,7 @@ function SettingsPageFrame({ actions, children }: { readonly actions?: ReactNode
   return (
     <>
       <Header title="Réglages" actions={actions} />
-      <div className="min-w-0 bg-herbier-canvas p-4 sm:p-6 lg:p-8">{children}</div>
+      <main className="min-w-0 bg-herbier-canvas p-4 sm:p-6 lg:p-8">{children}</main>
     </>
   );
 }
@@ -136,7 +136,7 @@ function SettingsForm({
   shop,
 }: {
   settings: AdminSettings;
-  shop: ShopInfo;
+  shop: AdminShopInfo;
 }) {
   const formId = useId();
   const updateSettings = useUpdateSettings();
@@ -146,6 +146,7 @@ function SettingsForm({
   const failedJobs = useFailedJobs();
   const failedCount = failedJobs.data?.length ?? 0;
   const [paymentDraft, setPaymentDraft] = useState<Partial<PaymentDetails>>({});
+  const [password, setPassword] = useState("");
   // Deux états : plusieurs sections ouvertes sur téléphone, une seule à l'écran sur ordinateur
   const [open, setOpen] = useState<SectionId[]>([]);
   const [current, setCurrent] = useState<SectionId>("payment");
@@ -198,9 +199,12 @@ function SettingsForm({
   const changedPayment = (Object.keys(paymentDraft) as (keyof PaymentDetails)[]).filter(
     (key) => trimmed(paymentDraft[key]) !== payment.data?.[key],
   );
+  const askPassword = changedPayment.some((key) => key !== "mandate");
+  // Changement annulé : le mot de passe saisi ne reste pas en mémoire
+  if (!askPassword && password) setPassword("");
   const invalid = [
     ...changedNumbers.filter((key) => numberErrors[key]),
-    ...changedShop.filter((key) => shopFieldError(key, shopDraft[key] ?? "")),
+    ...(Object.keys(shopErrors(shop, shopDraft)) as ShopInfoKey[]),
   ];
   const changes = changedNumbers.length + changedShop.length + changedPayment.length;
   const dirty = changes > 0;
@@ -245,6 +249,15 @@ function SettingsForm({
       return;
     }
 
+    if (askPassword && !password) {
+      flushSync(() => {
+        show("payment");
+        setFeedback({ saved: false, message: "Rien n’a été enregistré. Saisissez votre mot de passe pour changer le compte." });
+      });
+      formRef.current?.querySelector<HTMLElement>("#payment-password")?.focus();
+      return;
+    }
+
     setFeedback(undefined);
     setSaving(true);
     const [numbers, contacts, coordinates] = await Promise.allSettled([
@@ -264,13 +277,17 @@ function SettingsForm({
           ),
         ),
       changedPayment.length &&
-        updatePayment.mutateAsync(
-          Object.fromEntries(changedPayment.map((key) => [key, trimmed(paymentDraft[key])])),
-        ),
+        updatePayment.mutateAsync({
+          ...Object.fromEntries(changedPayment.map((key) => [key, trimmed(paymentDraft[key])])),
+          ...(askPassword && { currentPassword: password }),
+        }),
     ]);
     if (numbers.status === "fulfilled") setNumberDraft({});
     if (contacts.status === "fulfilled") setShopDraft({});
-    if (coordinates.status === "fulfilled") setPaymentDraft({});
+    if (coordinates.status === "fulfilled") {
+      setPaymentDraft({});
+      setPassword("");
+    }
     setSaving(false);
 
     const results = [
@@ -436,6 +453,12 @@ function SettingsForm({
         details={payment.data}
         draft={paymentDraft}
         failed={payment.isError}
+        askPassword={askPassword}
+        password={password}
+        onPassword={(next) => {
+          setFeedback(undefined);
+          setPassword(next);
+        }}
         onRetry={() => void payment.refetch()}
         onChange={(key, next) => {
           setFeedback(undefined);

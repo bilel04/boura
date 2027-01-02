@@ -22,6 +22,7 @@ import {
 export const bouquetKeys = {
   all: ["bouquets"] as const,
   search: (q: string) => ["bouquets", "search", q] as const,
+  quality: () => ["bouquets", "quality"] as const,
   lists: () => [...bouquetKeys.all, "list"] as const,
   list: (filters?: Partial<BouquetFilters>, page?: number) =>
     [...bouquetKeys.lists(), filters, page] as const,
@@ -55,11 +56,46 @@ export function useBouquets(filters: Partial<BouquetFilters>, page: number) {
       if (filters.categoryId) params.categoryId = filters.categoryId;
       if (filters.sortBy) params.sortBy = filters.sortBy;
       if (filters.order) params.order = filters.order;
+      if (filters.check) params.check = filters.check;
+      if (filters.colorId) params.colorId = filters.colorId;
 
       return bouquetService.getAll(params);
     },
     staleTime: 30_000,
     placeholderData: (prev) => prev, // garde les données précédentes pendant le chargement de la nouvelle page
+  });
+}
+
+const LINKED_PAGE_SIZE = 10;
+
+/**
+ * Les bouquets touchés par une couleur ou un produit, retirés compris. Rien n'est
+ * gardé d'une ouverture à l'autre : un ancien « 0 bouquet » ne doit pas autoriser
+ * une désactivation.
+ */
+export function useLinkedBouquets(link: { colorId: string } | { productId: string }) {
+  return useInfiniteQuery<PaginatedBouquets>({
+    queryKey: [...bouquetKeys.all, "linked", link],
+    queryFn: ({ pageParam }) =>
+      bouquetService.getAll({
+        ...link,
+        page: pageParam as number,
+        limit: LINKED_PAGE_SIZE,
+        sortBy: "name",
+        order: "ASC",
+      }),
+    initialPageParam: 1,
+    getNextPageParam: (lastPage) =>
+      lastPage.page < lastPage.totalPages ? lastPage.page + 1 : undefined,
+    gcTime: 0,
+  });
+}
+
+/** Requête à part : une panne ici ne cache pas les commandes du tableau de bord. */
+export function useCatalogQuality() {
+  return useQuery({
+    queryKey: bouquetKeys.quality(),
+    queryFn: () => bouquetService.quality(),
   });
 }
 

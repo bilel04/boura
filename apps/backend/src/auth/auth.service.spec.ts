@@ -3,9 +3,11 @@ import { BadRequestException, UnauthorizedException } from '@nestjs/common';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import * as bcrypt from 'bcryptjs';
 
-jest.mock('bcryptjs', () => ({ compare: jest.fn() }));
+jest.mock('bcryptjs', () => ({ compare: jest.fn(), hashSync: () => 'empreinte-factice' }));
 
 import { AuthService } from './auth.service';
+import { ReauthService } from './reauth.service';
+import { RateLimiterService } from '../common/rate-limit/rate-limiter.service';
 import { SessionsService } from './sessions.service';
 import { Role, User } from '../users/entities/user.entity';
 
@@ -30,6 +32,7 @@ function makeUser(overrides: Partial<User> = {}): User {
 
 const mockUsersRepository = {
   findOne: jest.fn(),
+  find: jest.fn(),
   update: jest.fn(),
 };
 
@@ -44,6 +47,8 @@ describe('AuthService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         AuthService,
+        ReauthService,
+        RateLimiterService,
         { provide: getRepositoryToken(User), useValue: mockUsersRepository },
         { provide: SessionsService, useValue: { create: () => Promise.resolve('identifiant') } },
       ],
@@ -58,7 +63,7 @@ describe('AuthService', () => {
     const validDto = { email: 'test@example.com', password: 'Passw0rd!secure' };
 
     it('succeeds on valid credentials', async () => {
-      mockUsersRepository.findOne.mockResolvedValue(makeUser());
+      mockUsersRepository.find.mockResolvedValue([makeUser()]);
       jest.spyOn(bcrypt, 'compare').mockResolvedValue(true as never);
       const result = await service.login(validDto);
 
@@ -66,20 +71,28 @@ describe('AuthService', () => {
     });
 
     it('rejects on wrong password', async () => {
-      mockUsersRepository.findOne.mockResolvedValue(makeUser());
+      mockUsersRepository.find.mockResolvedValue([makeUser()]);
       jest.spyOn(bcrypt, 'compare').mockResolvedValue(false as never);
 
       await expect(service.login(validDto)).rejects.toThrow(UnauthorizedException);
     });
 
+    it('compare aussi sans compte, pour que la durée ne dise pas qui existe', async () => {
+      mockUsersRepository.find.mockResolvedValue([]);
+      jest.spyOn(bcrypt, 'compare').mockResolvedValue(false as never);
+
+      await expect(service.login(validDto)).rejects.toThrow(UnauthorizedException);
+      expect(bcrypt.compare).toHaveBeenCalledWith(validDto.password, 'empreinte-factice');
+    });
+
     it('rejects when the email does not exist', async () => {
-      mockUsersRepository.findOne.mockResolvedValue(null);
+      mockUsersRepository.find.mockResolvedValue([]);
 
       await expect(service.login(validDto)).rejects.toThrow(UnauthorizedException);
     });
 
     it('rejects when the account is inactive', async () => {
-      mockUsersRepository.findOne.mockResolvedValue(makeUser({ isActive: false }));
+      mockUsersRepository.find.mockResolvedValue([makeUser({ isActive: false })]);
       jest.spyOn(bcrypt, 'compare').mockResolvedValue(true as never);
 
       await expect(service.login(validDto)).rejects.toThrow(UnauthorizedException);

@@ -106,7 +106,7 @@ export function Sidebar() {
       {/* Overlay — mobile only */}
       {isOpen && (
         <div
-          className="fixed inset-0 bg-black/40 z-30 lg:hidden"
+          className="fixed inset-0 bg-black/40 z-30 wide:hidden"
           onClick={close}
           aria-hidden="true"
         />
@@ -116,11 +116,11 @@ export function Sidebar() {
         id="admin-sidebar"
         className={`
           fixed top-0 left-0 h-full z-40
-          w-4/5 max-w-xs lg:w-64
+          w-4/5 max-w-xs wide:w-64
           bg-surface-container-lowest border-r border-outline-variant
           flex flex-col
           transition-transform duration-300 ease-in-out
-          lg:visible lg:translate-x-0
+          wide:visible wide:translate-x-0
           ${isOpen ? "visible translate-x-0" : "invisible -translate-x-full"}
         `}
       >
@@ -135,7 +135,7 @@ export function Sidebar() {
           </div>
 
           {/* Bouton X — mobile uniquement */}
-          <Button type="button" variant="outline" size="icon" onClick={close} className="size-11 shrink-0 lg:hidden" aria-label="Fermer le menu">
+          <Button type="button" variant="outline" size="icon" onClick={close} className="size-11 shrink-0 wide:hidden" aria-label="Fermer le menu">
             <X aria-hidden className="size-5" />
           </Button>
         </div>

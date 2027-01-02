@@ -4,18 +4,23 @@ import { DataSource, IsNull } from 'typeorm';
 import { Delivery, DeliveryStatus } from '../deliveries/entities/delivery.entity';
 import { EmailService } from '../email/email.service';
 import { JobRegistry } from '../jobs/job-registry';
-import { JobHandler, JobPayloads, JobType } from '../jobs/job.types';
+import { JobHandler, JobPayloads, JobRun, JobType } from '../jobs/job.types';
+import { emailBrand } from '../email/templates/brand';
 import { PaymentDetailsService } from '../payments/payment-details.service';
+import { ShopInfoService } from '../shop-info/shop-info.service';
 import type { OrderMessagesDto } from './dto/order-messages.dto';
 import { OrderRefund } from './entities/order-refund.entity';
 import { Order, OrderStatus } from './entities/order.entity';
 import {
-  awaitsPayment, MESSAGE_TITLES, MessageFacts, messageLines, MessageKind, missingPayTo,
+  awaitsPayment, MESSAGE_TITLES, MessageFacts, messageLines, MessageKind, missingPayTo, recipientText,
 } from './order-messages';
+import { orderMessageView } from './order-message-view';
 import { appointmentRef } from './order-notice';
+import { orderReceivedPayload } from './order-received';
 import { trackingUrl } from './tracking-url';
 
 const CLOSED = [OrderStatus.DELIVERED, OrderStatus.CANCELLED];
+const ANNOUNCED = [OrderStatus.CONFIRMED, OrderStatus.PREPARING, OrderStatus.READY];
 
 /**
  * Les messages d'étape au client : envoyés par e-mail depuis la file, ou préparés
@@ -29,13 +34,14 @@ export class OrderMessageJob implements JobHandler<JobType.ORDER_MESSAGE>, OnMod
     private readonly emailService: EmailService,
     private readonly details: PaymentDetailsService,
     private readonly configService: ConfigService,
+    private readonly shopInfo: ShopInfoService,
   ) {}
 
   onModuleInit(): void {
     this.registry.register(JobType.ORDER_MESSAGE, this);
   }
 
-  async run({ orderId, kind, ref }: JobPayloads[JobType.ORDER_MESSAGE], { id }: { id: string }): Promise<void> {
+  async run({ orderId, kind, ref }: JobPayloads[JobType.ORDER_MESSAGE], { id, queuedAt }: JobRun): Promise<void> {
     const facts = await this.facts(orderId, kind === 'REFUNDED' ? ref : undefined);
     // Les destinataires ne sont jamais écrits : seule l'adresse de l'acheteur sert
     if (!facts?.order.customerEmail) return;
@@ -50,11 +56,19 @@ export class OrderMessageJob implements JobHandler<JobType.ORDER_MESSAGE>, OnMod
       MOVED: !CLOSED.includes(order.status) && appointmentRef(order) === ref,
     };
     if (!stillTrue[kind]) return;
+    if (kind === 'RECEIVED') {
+      await this.emailService.sendOrderReceived(orderReceivedPayload(order, {
+        config: this.configService, shopInfo: await this.shopInfo.get(),
+      }), id);
+      return;
+    }
+    const brand = { config: this.configService, shopInfo: await this.shopInfo.get() };
     await this.emailService.sendOrderMessage({
       customerEmail: order.customerEmail,
       customerName: order.customerName,
       orderNumber: order.orderNumber,
-      title: MESSAGE_TITLES[kind],
+      ...orderMessageView(kind, { order, handedOver, refund }, orderReceivedPayload(order, brand), queuedAt),
+      ...emailBrand(brand.config, brand.shopInfo),
       lines: messageLines(kind, { order, handedOver, refund }),
       secureUrl: trackingUrl(this.configService, order),
     }, id);
@@ -75,7 +89,7 @@ export class OrderMessageJob implements JobHandler<JobType.ORDER_MESSAGE>, OnMod
     const kinds: MessageKind[] = [];
     if (order.status === OrderStatus.PENDING || order.status === OrderStatus.DRAFT) kinds.push('RECEIVED');
     if (awaitsPayment(order)) kinds.push('RECEIVED', 'REMINDER');
-    if ([OrderStatus.CONFIRMED, OrderStatus.PREPARING, OrderStatus.READY].includes(order.status)) {
+    if (ANNOUNCED.includes(order.status)) {
       if (out) kinds.push('OUT');
       kinds.push('CONFIRMED');
     }
@@ -89,6 +103,10 @@ export class OrderMessageJob implements JobHandler<JobType.ORDER_MESSAGE>, OnMod
     return {
       phone: order.customerPhone ?? '',
       customerName: order.customerName,
+      // Pas d'annonce de fleurs tant que la commande n'est ni validée ni, s'il le faut, payée
+      recipient: order.isGift && order.recipientPhone && ANNOUNCED.includes(order.status)
+        ? { name: order.recipientName ?? '', phone: order.recipientPhone, text: recipientText(order) }
+        : null,
       messages: kinds.map((kind) => {
         const blocked = kind === 'REMINDER' || (kind === 'RECEIVED' && awaitsPayment(order))
           ? missingPayTo(order, payTo)

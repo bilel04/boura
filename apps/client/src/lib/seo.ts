@@ -38,3 +38,9 @@ export function pageMetadata({
     },
   };
 }
+
+/** Texte ramené à la longueur d'une description de page. */
+export const summary = (text: string) => {
+  const flat = text.replace(/\s+/g, " ").trim();
+  return flat.length > 160 ? `${flat.slice(0, 157).trimEnd()}…` : flat;
+};

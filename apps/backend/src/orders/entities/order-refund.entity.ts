@@ -1,10 +1,11 @@
 import { Shop } from '../../common/shop';
-import { Column, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn, Unique } from 'typeorm';
+import { Check, Column, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn, Unique } from 'typeorm';
 import { decimalTransformer } from '../../common/decimal.transformer';
 import { Order } from './order.entity';
 
 /** Argent rendu en espèces. Une erreur de saisie s'annule : la ligne reste. */
 @Entity('order_refunds')
+@Check('CHK_order_refunds_positive', '"amount" >= 0')
 @Unique('UQ_order_refunds_request_id', ['requestId'])
 @Index('IDX_order_refunds_order_id', ['orderId'])
 @Index('IDX_order_refunds_refunded_at', ['refundedAt'])

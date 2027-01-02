@@ -76,6 +76,7 @@ function InventoryContent({
     search: initialSearch,
     ...(initialLowStock && { lowStock: true, available: true }),
   });
+  const searchInput = useRef<HTMLInputElement>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const createTrigger = useRef<HTMLButtonElement>(null);
   function openCreate(event: MouseEvent<HTMLButtonElement>) {
@@ -160,6 +161,7 @@ function InventoryContent({
                   className="pointer-events-none absolute left-3 top-3.5 size-4 text-muted-foreground"
                 />
                 <Input
+                  ref={searchInput}
                   aria-label="Rechercher un produit"
                   placeholder="Rechercher un produit…"
                   value={filters.search}
@@ -204,7 +206,7 @@ function InventoryContent({
           </EmptyState>
         ) : (
           <>
-            <InventoryTable items={items} total={total} />
+            <InventoryTable items={items} total={total} fallbackRef={searchInput} />
             {products.isFetchNextPageError && (
               <p role="alert" className="text-destructive">
                 Impossible de charger la page suivante.

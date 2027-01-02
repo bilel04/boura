@@ -1,26 +1,34 @@
 'use client';
 
+import { OccasionArch } from '@/app/occasions/occasion-arch';
+import { occasionSummary } from '@/app/occasions/occasion-header';
+import { CustomBouquetActions } from '@/components/commerce/custom-bouquet';
 import { ErrorState } from '@/components/errors/error-state';
+import { Button } from '@/components/ui/button';
 import { Container } from '@/components/ui/container';
 import { PageShell } from '@/components/ui/page-shell';
 import { useCategories } from '@/hooks/use-categories';
-import { formatPrice } from '@/lib/format';
-import { useShopInfo } from '@/hooks/use-shop-info';
-import { phoneHref } from '@/lib/site';
+import { ORDERING_ENABLED } from '@/lib/features';
+import { occasionHref } from '@/lib/occasions';
+import { ORDER_MESSAGE } from '@/lib/whatsapp-message';
 import { cn } from '@/lib/utils';
-import { ArrowRight, ChevronRight, Flower2, Phone } from 'lucide-react';
-import Image from 'next/image';
+import { ArrowRight, ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 
-const GRID = 'grid grid-cols-1 gap-6 pt-9 md:grid-cols-2 lg:grid-cols-3';
+const GRID = 'flex flex-col gap-7 pt-9 lg:grid lg:grid-cols-3 lg:items-start lg:gap-x-8 lg:gap-y-12';
+// La première occasion, en grand
+const BIG = 'flex flex-col gap-4 lg:col-span-2 lg:flex-row lg:items-center lg:gap-9';
+const ROW = 'flex items-center gap-4.5 lg:flex-col lg:items-stretch';
+const BIG_ARCH = 'aspect-square w-full lg:aspect-[4/5] lg:w-[46%]';
+const ROW_ARCH = 'aspect-[4/5] w-31 lg:aspect-[1/1] lg:w-full';
 
 function GridSkeleton() {
   return (
     <div className={GRID}>
-      {[1, 2, 3, 4, 5, 6].map((i) => (
-        <div key={i} className="overflow-hidden rounded-[18px] bg-surface">
-          <div className="aspect-[4/3] animate-pulse bg-soft" />
-          <div className="space-y-3 p-5">
+      {[0, 1, 2, 3].map((i) => (
+        <div key={i} className={i === 0 ? BIG : ROW}>
+          <div className={cn('arch animate-pulse bg-soft', i === 0 ? BIG_ARCH : ROW_ARCH)} />
+          <div className="flex-1 space-y-3">
             <div className="h-6 w-1/2 animate-pulse rounded bg-soft" />
             <div className="h-4 w-full animate-pulse rounded bg-soft" />
             <div className="h-4 w-1/4 animate-pulse rounded bg-soft" />
@@ -32,8 +40,12 @@ function GridSkeleton() {
 }
 
 export function CategoriesList() {
-  const shop = useShopInfo();
-  const { data: categories, isLoading, isError } = useCategories({ fresh: true });
+  const { data: categories, isLoading, isError, refetch } = useCategories({ fresh: true });
+  const allBouquets = (
+    <Link href="/bouquets" className="inline-flex min-h-11 items-center font-medium text-brand-dark underline">
+      Voir tous les bouquets
+    </Link>
+  );
 
   return (
     <PageShell>
@@ -64,65 +76,52 @@ export function CategoriesList() {
 
         {isLoading ? (
           <GridSkeleton />
-        ) : isError ? (
-          <ErrorState
-            title="Impossible de charger les catégories"
-            message="Une erreur est survenue lors du chargement. Veuillez réessayer."
-            onRetry={() => window.location.reload()}
-          />
+        ) : isError && !categories ? (
+          <div className="flex flex-col items-center gap-2 pt-9">
+            <div className="w-full">
+              <ErrorState
+                title="Impossible de charger les catégories"
+                message="Une erreur est survenue lors du chargement. Veuillez réessayer."
+                onRetry={() => refetch()}
+              />
+            </div>
+            {allBouquets}
+          </div>
         ) : !categories || categories.length === 0 ? (
-          <p className="py-20 text-center text-muted-foreground">
-            Aucune catégorie disponible pour le moment
-          </p>
+          <div className="flex flex-col items-center gap-4 py-20 text-center">
+            <p className="text-muted-foreground">Aucune catégorie disponible pour le moment</p>
+            <Button asChild>
+              <Link href="/bouquets">Voir tous les bouquets</Link>
+            </Button>
+          </div>
         ) : (
           <div className={GRID}>
             {categories.map((category, index) => {
-              // The first category opens the grid on a wide card.
               const big = index === 0;
+              const summary = occasionSummary(category);
 
               return (
                 <Link
                   key={category.id}
-                  href={`/bouquets?category=${category.slug}`}
-                  className={cn(
-                    'group flex flex-col overflow-hidden rounded-[18px] bg-surface text-foreground transition-[translate,box-shadow] duration-200 hover:-translate-y-[3px] hover:shadow-xl',
-                    big && 'md:col-span-2 md:flex-row',
-                  )}
+                  href={occasionHref(category)}
+                  className={cn('group text-foreground', big ? BIG : ROW)}
                 >
-                  <div
-                    className={cn(
-                      'relative flex aspect-[4/3] items-center justify-center bg-soft text-brand-dark',
-                      big && 'md:aspect-auto md:min-h-[320px] md:flex-[1.25]',
-                    )}
-                  >
-                    {category.imageUrl ? (
-                      <Image
-                        src={category.imageUrl}
-                        alt=""
-                        fill
-                        priority={index < 3}
-                        sizes={
-                          big
-                            ? '(min-width: 1280px) 460px, (min-width: 768px) 55vw, 100vw'
-                            : '(min-width: 1280px) 380px, (min-width: 768px) 45vw, 100vw'
-                        }
-                        className="object-cover"
-                      />
-                    ) : (
-                      <Flower2 aria-hidden className="size-12" />
-                    )}
-                  </div>
+                  <OccasionArch
+                    imageUrl={category.imageUrl}
+                    priority={index < 3}
+                    sizes={
+                      big
+                        ? '(min-width: 1024px) 380px, 100vw'
+                        : '(min-width: 1024px) 380px, 124px'
+                    }
+                    className={big ? BIG_ARCH : ROW_ARCH}
+                  />
 
-                  <div
-                    className={cn(
-                      'flex flex-1 flex-col gap-2 px-[22px] pt-5 pb-[22px]',
-                      big && 'md:justify-center md:p-8',
-                    )}
-                  >
+                  <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                     <h2
                       className={cn(
-                        'font-heading text-[23px] font-semibold',
-                        big && 'md:text-3xl',
+                        'font-heading font-semibold wrap-break-word text-brand-dark',
+                        big ? 'text-3xl lg:text-[40px]' : 'text-[23px]',
                       )}
                     >
                       {category.name}
@@ -132,24 +131,16 @@ export function CategoriesList() {
                         {category.description}
                       </p>
                     )}
-                    {category.bouquetCount > 0 && (
-                      <p className="text-sm text-subtle">
-                        {category.bouquetCount} bouquet
-                        {category.bouquetCount > 1 ? 's' : ''}
-                        {category.minPrice != null &&
-                          ` · dès ${formatPrice(category.minPrice)}`}
-                      </p>
+                    {summary ? (
+                      <p className="text-sm font-semibold">{summary}</p>
+                    ) : (
+                      <p className="text-sm font-medium text-rose">Composition sur mesure</p>
                     )}
-                    <span
-                      className={cn(
-                        'mt-auto flex items-center gap-1.5 pt-3 text-[15px] font-semibold text-brand-dark',
-                        big && 'md:mt-0',
-                      )}
-                    >
+                    <span className="flex min-h-9 items-center gap-1.5 text-[15px] font-semibold text-brand-dark">
                       Voir
                       <ArrowRight
                         aria-hidden
-                        className="size-4 transition-transform duration-200 group-hover:translate-x-[3px]"
+                        className="size-4 transition-transform duration-200 group-hover:translate-x-[3px] motion-reduce:transition-none"
                       />
                     </span>
                   </div>
@@ -169,13 +160,7 @@ export function CategoriesList() {
               et votre budget.
             </p>
           </div>
-          <a
-            href={phoneHref(shop.phone)}
-            className="inline-flex items-center gap-2.5 rounded-full bg-brand px-6 py-3.5 text-[15px] font-semibold text-white transition-colors hover:bg-brand-dark"
-          >
-            <Phone aria-hidden className="size-4" />
-            {shop.phone}
-          </a>
+          <CustomBouquetActions message={ORDERING_ENABLED ? undefined : ORDER_MESSAGE} />
         </div>
       </Container>
     </PageShell>

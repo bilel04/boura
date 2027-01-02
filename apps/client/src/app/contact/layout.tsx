@@ -2,7 +2,7 @@ import { pageMetadata } from "@/lib/seo";
 
 // La page est un composant navigateur : ses métadonnées sont posées ici
 export const metadata = pageMetadata({
-  title: "Contact",
+  title: "Contacter votre fleuriste à Djerba",
   description:
     "Contacter Boura, fleuriste à Djerba : téléphone, WhatsApp, adresse et formulaire.",
   path: "/contact",

@@ -1,15 +1,21 @@
+import { ContactActions } from "@/components/commerce/contact-actions";
 import { BouquetFinder } from "@/components/home/bouquet-finder";
 import { FeaturedBouquets } from "@/components/home/featured-bouquets";
+import { VitrineFinder } from "@/components/home/vitrine-finder";
+import { OpeningCarousel } from "@/components/opening/opening-carousel";
 import { QuickCategories } from "@/components/quick-categories";
 import { Container, Section } from "@/components/ui/container";
 import { Reveal } from "@/components/ui/reveal";
 import { bouquetKeys } from "@/lib/api/bouquet-keys";
 import { fetchFeaturedBouquets, fetchSettings, fetchShopInfo, readAt } from "@/lib/api/server";
 import { ORDERING_ENABLED } from "@/lib/features";
+import { HOW_TO_ORDER } from "@/lib/how-to-order";
 import { jsonLd } from "@/lib/json-ld";
 import { SeedQueries } from "@/lib/seed-queries";
-import { SITE_URL } from "@/lib/seo";
-import type { ShopInfo } from "@/lib/site";
+import { opening } from "@/lib/opening";
+import { visibleOffers } from "@/lib/opening-offers";
+import { ORDER_MESSAGE } from "@/lib/whatsapp-message";
+import { HOUMT_SOUK, localBusinesses } from "@/lib/structured-data";
 import { ArrowRight, BadgeCheck, HandHeart, Truck } from "lucide-react";
 import type { Metadata } from "next";
 import { existsSync } from "node:fs";
@@ -24,6 +30,9 @@ const LOCAL_HERO_IMAGE = "/images/hero-boutique.png";
 const HERO_IMAGE = existsSync(join(process.cwd(), "public", LOCAL_HERO_IMAGE))
   ? LOCAL_HERO_IMAGE
   : "https://images.unsplash.com/photo-1487070183336-b863922373d4?w=1920&h=1080&fit=crop";
+
+// La carte Marina reste sans photo tant que ce fichier n'est pas déposé (next.config.ts)
+const marinaPhoto = process.env.HAS_MARINA_PHOTO === "true" ? "/images/ouverture/marina.webp" : undefined;
 
 const HEADING =
   "font-heading text-[clamp(1.75rem,3vw,2.375rem)] font-semibold text-balance text-brand-dark";
@@ -44,12 +53,13 @@ const TRUST = [
   {
     icon: Truck,
     color: "text-gold-dark",
-    title: "Livraison 7j/7",
-    text: "Remise en main propre à domicile, au bureau ou dans un établissement.",
+    title: ORDERING_ENABLED ? "Livraison 7j/7" : "Livraison à Djerba",
+    text: ORDERING_ENABLED
+      ? "Remise en main propre à domicile, au bureau ou dans un établissement."
+      : "À domicile, au bureau ou dans un établissement. Le jour se fixe avec la boutique.",
   },
 ];
 
-// Ordering by phone or message while online ordering is closed.
 const STEPS = ORDERING_ENABLED
   ? [
       {
@@ -65,46 +75,9 @@ const STEPS = ORDERING_ENABLED
         text: "Le bouquet est composé puis livré en main propre. Je suis ma commande en ligne.",
       },
     ]
-  : [
-      {
-        title: "Je choisis",
-        text: "Un bouquet parmi notre collection, selon l'occasion.",
-      },
-      {
-        title: "J’appelle Boura",
-        text: "J’appelle la boutique avec le nom du bouquet pour convenir du retrait ou de la livraison.",
-      },
-      {
-        title: "Boura s'occupe du reste",
-        text: "Le bouquet est composé puis livré en main propre à Djerba.",
-      },
-    ];
+  : HOW_TO_ORDER;
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };
-
-// Sans coordonnées ni horaires structurés tant que la boutique ne les a pas
-// validés : des valeurs fausses seraient reprises par les moteurs de recherche
-function localBusiness(shop: ShopInfo) {
-  return {
-    "@context": "https://schema.org",
-    "@type": "Florist",
-    name: "Boura",
-    image: `${SITE_URL}/web-app-manifest-512x512.png`,
-    logo: `${SITE_URL}/logo.svg`,
-    "@id": SITE_URL,
-    url: SITE_URL,
-    telephone: shop.phone,
-    email: shop.email,
-    priceRange: "$$",
-    address: {
-      "@type": "PostalAddress",
-      streetAddress: shop.address.replace(/\s*\n\s*/g, ", "),
-      addressLocality: "Djerba",
-      addressCountry: "TN",
-    },
-    sameAs: [shop.facebook, shop.instagram],
-  };
-}
 
 export default async function HomePage() {
   // Rendu à chaque visite : les bouquets mis en avant viennent de l'API
@@ -116,12 +89,25 @@ export default async function HomePage() {
     fetchShopInfo().catch(() => undefined),
   ]);
 
+  const computedAt = readAt();
+
   return (
     <>
       {shop && (
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={jsonLd(localBusiness(shop))}
+          dangerouslySetInnerHTML={jsonLd(localBusinesses(shop))}
+        />
+      )}
+
+      {shop && opening(shop, computedAt) && (
+        <OpeningCarousel
+          shop={shop}
+          computedAt={computedAt}
+          offers={visibleOffers()}
+          address={(shop.houmtSoukAddress ?? "").split("\n").map((line) => line.trim().replace(/,$/, "")).filter(Boolean).join(", ")}
+          directions={HOUMT_SOUK.hasMap}
+          marinaPhoto={marinaPhoto}
         />
       )}
 
@@ -139,17 +125,20 @@ export default async function HomePage() {
             <div className="absolute inset-0 bg-linear-to-t from-[rgb(16_46_44/0.85)] via-[rgb(16_46_44/0.35)] via-55% to-transparent to-85%" />
 
             <div className="relative flex flex-col gap-4 p-[clamp(1.5rem,4vw,3rem)]">
-              <span
-                style={{ animationDelay: "150ms" }}
-                className="animate-fade-in-up text-[13px] font-medium tracking-[0.2em] text-gold-light uppercase motion-reduce:animate-none"
-              >
-                Fleuriste à Djerba
-              </span>
-              <h1
-                style={{ animationDelay: "300ms" }}
-                className="max-w-[560px] animate-fade-in-up font-heading text-[clamp(2.5rem,5vw,4rem)] leading-[1.04] font-semibold text-white motion-reduce:animate-none"
-              >
-                Offrez de la Beauté
+              {/* Le métier et le lieu font partie du titre : ce sont les mots cherchés */}
+              <h1 className="flex flex-col gap-4">
+                <span
+                  style={{ animationDelay: "150ms" }}
+                  className="animate-fade-in-up text-[13px] font-medium tracking-[0.2em] text-gold-light uppercase motion-reduce:animate-none"
+                >
+                  Fleuriste à Djerba
+                </span>{" "}
+                <span
+                  style={{ animationDelay: "300ms" }}
+                  className="max-w-[560px] animate-fade-in-up font-heading text-[clamp(2.5rem,5vw,4rem)] leading-[1.04] font-semibold text-white motion-reduce:animate-none"
+                >
+                  Offrez de la Beauté
+                </span>
               </h1>
               <p
                 style={{ animationDelay: "450ms" }}
@@ -176,16 +165,20 @@ export default async function HomePage() {
             style={{ animationDelay: "250ms" }}
             className="animate-fade-in-up motion-reduce:animate-none"
           >
-            <BouquetFinder />
+            {ORDERING_ENABLED ? <BouquetFinder /> : <VitrineFinder />}
           </div>
         </div>
 
-        <QuickCategories />
         {!ORDERING_ENABLED && (
-          <Link href="/commande-en-ligne#boura-2" className="mt-4 inline-flex items-center gap-2 font-semibold text-brand-dark">
-            Découvrir Boura 2 <ArrowRight aria-hidden className="size-4" />
-          </Link>
+          <SeedQueries at={computedAt} entries={[[["shop-info"], shop]]}>
+            <div className="flex flex-col gap-3 pt-6 md:flex-row md:items-center">
+              <p className="font-medium">Une idée précise ? Contactez la boutique.</p>
+              <ContactActions message={ORDER_MESSAGE} primaryLabel="WhatsApp" callLabel="Appeler" row />
+            </div>
+          </SeedQueries>
         )}
+
+        <QuickCategories />
       </Container>
 
       <Section className="flex flex-col gap-7">
@@ -238,7 +231,7 @@ export default async function HomePage() {
 
       <Section className="flex flex-col gap-7">
         <Reveal>
-          <h2 className={HEADING}>Comment ça marche ?</h2>
+          <h2 className={HEADING}>{ORDERING_ENABLED ? "Comment ça marche ?" : "Comment commander ?"}</h2>
         </Reveal>
         <ol className="grid grid-cols-1 gap-5 md:grid-cols-3">
           {STEPS.map(({ title, text }, index) => (

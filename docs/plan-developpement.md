@@ -31,6 +31,8 @@ C5 à C9 viennent de la spec. C10 à C12 viennent des maquettes et des vérifica
 | 8 | C12 | Réglages et page Livraison | A4, A5, A6, A9, A10 (4) | Moyenne | C13 |
 | 9 | C9 | Ouverture | — | Moyenne | C5 à C8, C11, et A10 |
 
+**Ajout du 28 décembre 2026.** Les user stories EM1 à EM4 complètent C8 et l'écran Équipe : IBAN, nouvel e-mail « Commande reçue », accès envoyé à un nouveau membre. Elles sont développées, pas encore livrées ; détail dans [spec-emails.md](spec-emails.md).
+
 Une branche et une pull request par tâche.
 
 **Pourquoi cet ordre**

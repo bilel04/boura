@@ -4,7 +4,8 @@ import { getBouquetPrice } from "@/lib/api/transform-utils";
 import type { Bouquet } from "@/lib/api/types";
 import { jsonLd } from "@/lib/json-ld";
 import { SeedQueries } from "@/lib/seed-queries";
-import { pageMetadata, SITE_URL } from "@/lib/seo";
+import { breadcrumb } from "@/lib/structured-data";
+import { pageMetadata, SITE_URL, summary } from "@/lib/seo";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
@@ -15,17 +16,12 @@ type Props = { params: Promise<{ slug: string }> };
 // Une seule requête pour les métadonnées et pour la page
 const getBouquet = cache(fetchBouquetBySlug);
 
-const summary = (text: string) => {
-  const flat = text.replace(/\s+/g, " ").trim();
-  return flat.length > 160 ? `${flat.slice(0, 157).trimEnd()}…` : flat;
-};
-
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const bouquet = await getBouquet((await params).slug);
   if (!bouquet) return { title: "Bouquet introuvable" };
 
   return pageMetadata({
-    title: bouquet.name,
+    title: `${bouquet.name}, livraison à Djerba`,
     description: summary(bouquet.description),
     path: `/bouquets/${bouquet.slug ?? bouquet.id}`,
     image: bouquet.images?.main,
@@ -75,6 +71,15 @@ export default async function BouquetPage({ params }: Props) {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(productData(bouquet))} />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={jsonLd(
+          breadcrumb([
+            { name: "Nos Bouquets", path: "/bouquets" },
+            { name: bouquet.name, path: `/bouquets/${bouquet.slug ?? bouquet.id}` },
+          ]),
+        )}
+      />
       <SeedQueries
         at={readAt()}
         entries={[

@@ -22,3 +22,8 @@ export class UserDto {
   createdAt!: Date;
   updatedAt?: Date;
 }
+
+export class CreatedUserDto extends UserDto {
+  /** Faux : l'administrateur doit donner le mot de passe lui-même. */
+  accessEmailSent!: boolean;
+}

@@ -30,6 +30,8 @@ const storagePattern = storage && {
 };
 
 const nextConfig: NextConfig = {
+  // Le paquet partagé avec le site est livré en TypeScript
+  transpilePackages: ["@boura/storefront"],
   env: {
     // Lue par proxy.ts pour la politique de sécurité, comme pour les photos ci-dessous
     SUPABASE_URL: process.env.SUPABASE_URL ?? "",
@@ -47,6 +49,11 @@ const nextConfig: NextConfig = {
           // Les pages reçoivent de proxy.ts une politique plus stricte, qui remplace celle-ci
           { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
         ],
+      },
+      // La dernière règle l'emporte : l'aperçu s'affiche dans un cadre de l'admin
+      {
+        source: "/preview",
+        headers: [{ key: "Content-Security-Policy", value: "frame-ancestors 'self'" }],
       },
     ];
   },
