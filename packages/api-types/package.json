@@ -1,6 +1,6 @@
 {
   "name": "@boura/api-types",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "private": true,
   "description": "Types générés depuis l'API Boura : ne pas modifier schema.d.ts à la main",
   "types": "index.ts",
